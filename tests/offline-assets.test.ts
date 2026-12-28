@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import * as assets from "../modules/offline/offline-assets";
-import { buildOfflineAssets, readBuildId } from "../modules/offline/offline-assets-server";
+import { buildOfflineAssets, readBuildId, versionLabel } from "../modules/offline/offline-assets-server";
 import { storeApp } from "../modules/offline/ui/offline";
 import type { OfflineApp } from "../modules/ui/offline-marker";
 
@@ -40,6 +40,9 @@ test("the asset list names the deployed client files and omits source maps and s
   ]);
   assert.equal(list.build, "Bld123");
   assert.equal(list.version, "0.6.0");
+  // A :beta image is built from the release before it and says so.
+  assert.equal(versionLabel("0.16.1", "beta"), "0.16.1 Beta");
+  assert.deepEqual([versionLabel("0.16.1", "release"), versionLabel("0.16.1", ""), versionLabel("", "beta")], ["0.16.1", "0.16.1", ""]);
   assert.equal(list.bytes, 5 + 100 + 20 + 30 + 70);
 });
 

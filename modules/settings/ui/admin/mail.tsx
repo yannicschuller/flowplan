@@ -6,22 +6,23 @@ import { adminRequestError } from "../admin-directory";
 import { useState } from "react";
 import { ArrowClockwise, Check, CheckCircle, PaperPlaneTilt, Trash } from "@phosphor-icons/react";
 import type { MailFailure, MailFailures } from "@/modules/notifications/mail-failures";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, ResponsiveTable, SaveState, StatusBadge, type Column } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, EmptyState, ResponsiveTable, SaveState, StatusBadge, type Column } from "@/modules/ui/ui/form-primitives";
 import { useAdmin, useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { dateTime, num } from "./monitoring-format";
-import { useAdminSave, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
+import { useAdminSaveButton, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 export default function MailSection() {
   const t = useT();
   const docs = useDocs();
   const { data, load, onError } = useAdminData();
   const [to, setTo] = useState("");
-  const [status, run] = useAdminSave();
+  const [status, run] = useAdminSaveButton();
   const [note, setNote] = useState("");
   if (!data) return <AdminLoading />;
   const mail = data.mail;
@@ -140,10 +141,10 @@ export default function MailSection() {
             </div>
             <div className="setting-control min-w-[0] admin-inline-form">
               <input id="mail-test-to" className="control-md" type="email" required value={to} onChange={(e) => setTo(e.target.value)} />
-              <button className="button" disabled={status.state === "saving"}>
-                <PaperPlaneTilt size={16} aria-hidden /> {t("Test-E-Mail senden", "Send test email")}
-              </button>
-              {status.state === "error" && <SaveState status={status} />}
+              <ConfirmButton type="submit" className="button" disabled={status.state === "saving"} state={confirmOf(status)} icon={<PaperPlaneTilt size={16} aria-hidden />} done={t("Gesendet", "Sent")}>
+                {t("Test-E-Mail senden", "Send test email")}
+              </ConfirmButton>
+              <SaveState status={status} errorOnly />
             </div>
           </form>
         </SettingGroup>
@@ -165,14 +166,16 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       const question = body.id
         ? t("Diese E-Mail verwerfen? Sie wird nicht mehr gesendet.", "Discard this e-mail? It will not be sent.")
         : t(`Alle ${failures.openTotal} offenen aufgegebenen E-Mails verwerfen? Sie werden nicht mehr gesendet.`, `Discard all ${failures.openTotal} open given-up e-mails? They will not be sent.`);
-      if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return;
+      if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return false;
     }
     setBusy(true);
     try {
       await api("/api/admin/operations", body);
       await load();
+      return true;
     } catch (error) {
       onError(adminRequestError(error, t));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -183,9 +186,9 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const open = failures.openTotal;
   const buttons = (f: MailFailure) => (
     <span className="admin-text-actions">
-      <button type="button" className="text-button" disabled={busy} onClick={press({ action: "mail.retry", id: f.id })}>
+      <ConfirmButton className="text-button" disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
         {t("Erneut senden", "Send again")}
-      </button>
+      </ConfirmButton>
       {!f.resolvedAt && (
         <button type="button" className="text-button" disabled={busy} onClick={press({ action: "mail.resolve", id: f.id })}>
           {t("Erledigt", "Resolved")}
@@ -210,9 +213,9 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       actions={
         open > 0 ? (
           <span className="admin-text-actions">
-            <button type="button" className="button" disabled={busy} onClick={press({ action: "mail.retry" })}>
-              <ArrowClockwise size={16} aria-hidden /> {open > 1 ? t("Alle erneut senden", "Send all again") : t("Erneut senden", "Send again")}
-            </button>
+            <ConfirmButton className="button" disabled={busy} icon={<ArrowClockwise size={16} aria-hidden />} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry" })}>
+              {open > 1 ? t("Alle erneut senden", "Send all again") : t("Erneut senden", "Send again")}
+            </ConfirmButton>
             <button type="button" className="button" disabled={busy} onClick={press({ action: "mail.resolve" })}>
               <Check size={16} aria-hidden /> {open > 1 ? t("Alle als erledigt markieren", "Mark all as resolved") : t("Als erledigt markieren", "Mark as resolved")}
             </button>

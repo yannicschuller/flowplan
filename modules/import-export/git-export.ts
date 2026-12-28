@@ -36,6 +36,7 @@ import { documentChanged } from "@/modules/document-model/document-live";
 import { replacedState } from "@/modules/document-model/document-lineage";
 import { markdownToHtmlAsync } from "./markdown-import";
 import { splitFrontmatter } from "./frontmatter";
+import { SUBPAGE_WORDS } from "./export-words";
 import { numberedInFrontmatter } from "@/modules/document-model/block-captions";
 import { frontmatterAliases, pageAliases, storedAliases } from "@/modules/shared/aliases";
 import { syncMetaFromFrontmatter } from "@/modules/documents/page-properties-server";
@@ -121,6 +122,7 @@ export function exportedLink(href: string, file: string, folders: Map<string, st
   const block = /^\^([A-Za-z0-9-]{1,64})$/.exec(decodeURIComponent(anchor))?.[1];
   return `/#page=${pageId}${block ? `&block=${block}` : ""}`;
 }
+const SUBPAGES = new RegExp(`\\n+## (?:${SUBPAGE_WORDS.join("|")})\\n[\\s\\S]*$`);
 async function updateDocument(user: Identity, pageId: string, markdown: string, link: (href: string) => string | null = (href) => (/^(https?:|mailto:|\/#page=)/i.test(href) ? href : null)) {
   const page = await requirePage(user, pageId, true);
   if (page.kind !== "document" || page.locked) return false;
@@ -140,7 +142,7 @@ async function updateDocument(user: Identity, pageId: string, markdown: string, 
     metaChanged = true;
   }
   const body = text.replace(/^\s*#\s+[^\n]*\n+/, "")
-    .replace(/\n+## (Unterseiten|Sub-pages)\n[\s\S]*$/, "");
+    .replace(SUBPAGES, "");
   const html = await markdownToHtmlAsync(
     body.replace(/^!\[Cover\]\([^)]*\)\n+/, ""),
     (href, kind) => (kind === "image" ? (/^(https?:|mailto:|\/#page=)/i.test(href) ? href : null) : link(href)),

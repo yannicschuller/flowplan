@@ -13,6 +13,7 @@ import { documentError, documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useCallback, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api } from "@/modules/ui/ui/ui";
@@ -139,21 +140,7 @@ export function MarkdownSourceView({
       <div className="markdown-source-head flex flex-wrap items-center justify-between gap-fixed-8">
         <strong>{editable ? t("Als Markdown bearbeiten", "Edit as Markdown") : t("Markdown-Ansicht", "Markdown view")}</strong>
         <span className="markdown-source-actions inline-flex flex-wrap gap-fixed-6">
-          <button
-            type="button"
-            className="button compact"
-            disabled={!source}
-            onClick={async () => {
-              const mine = ticket.current;
-              try {
-                await navigator.clipboard.writeText(text);
-              } catch {
-                if (mine === ticket.current) onError(t("Kopieren nicht möglich.", "Copying failed."));
-              }
-            }}
-          >
-            {t("Kopieren", "Copy")}
-          </button>
+          <CopyButton className="button compact" disabled={!source} value={text} onRefused={onError} />
           <button type="button" className="button compact" onClick={onClose}>
             {edited ? t("Verwerfen", "Discard") : t("Schließen", "Close")}
           </button>

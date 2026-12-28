@@ -93,7 +93,7 @@ export async function guestUpload(token: string, pageId: string, file: File) {
     // Whiteboards and notebooks: guests edit them without uploads (#280).
     if (page.kind === "whiteboard" || page.kind === "notebook")
       throw new HttpError(403, "Hochladen ist für Gäste nicht möglich.");
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     await limitShareRequests(token);
     await limitGuestUploads(token);
     await purgeUnusedGuestUploads();

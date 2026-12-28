@@ -23,7 +23,7 @@ export function TablePager({ page, size, total, busy, onPage }: { page: number; 
       {button(0, t("Erste Seite", "First page"), <CaretDoubleLeft size={14} aria-hidden="true" />, page <= 0)}
       {button(page - 1, t("Vorherige Seite", "Previous page"), <CaretLeft size={14} aria-hidden="true" />, page <= 0)}
       <span className="table-pager-range" role="status">
-        {t(`${n(from)}–${n(to)} von ${n(total)}`, `${n(from)}–${n(to)} of ${n(total)}`)}
+        {t(`${n(from)}–${n(to)} von ${n(total)}`, `${n(from)}–${n(to)} of ${n(total)}||range`)}
       </span>
       {button(page + 1, t("Nächste Seite", "Next page"), <CaretRight size={14} aria-hidden="true" />, page >= last)}
       {button(last, t("Letzte Seite", "Last page"), <CaretDoubleRight size={14} aria-hidden="true" />, page >= last)}

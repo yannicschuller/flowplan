@@ -207,7 +207,7 @@ test("Als Link kopieren: the link round-trips into the same proposal; the settin
     const link = await field.inputValue();
     expect(link.startsWith(`${origin}/#setup?config=v1.`)).toBe(true);
     if (!isMobile(info)) {
-      await expect(assistant.getByText("Link kopiert – wer ihn als Admin öffnet, sieht diesen Vorschlag zum Prüfen.")).toBeVisible();
+      await expect(assistant.getByText("Wer den Link als Admin öffnet, sieht diesen Vorschlag zum Prüfen.")).toBeVisible();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
     }
     await shot(page, info, "839-admin-export");

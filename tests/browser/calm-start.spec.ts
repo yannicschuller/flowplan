@@ -249,7 +249,7 @@ test("sharing with an unknown address without e-mail says so and offers the link
     await expect(dialog.locator(".page-people [role=status]")).toContainText("Diese Instanz verschickt keine E-Mails");
     const pending = dialog.locator(".page-people li").filter({ hasText: "neu@example.test" });
     await pending.getByRole("button", { name: "Einladungslink für neu@example.test kopieren" }).click();
-    await expect(page.getByText("Einladungslink kopiert.").or(page.getByText(/\/\?invite=/))).toBeVisible();
+    await expect(pending.locator('[data-confirm="done"]').or(page.getByText(/\/\?invite=/))).toBeVisible();
     // The link stays there for later.
     const shares = await (await page.request.get(`${origin}/api/pages/${created.id}/shares`)).json();
     expect(shares.pending[0].inviteToken).toMatch(/^[\w-]{20,}$/);

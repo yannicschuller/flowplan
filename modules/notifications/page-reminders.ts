@@ -41,6 +41,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { pageRemindersTable } from "./db-schema/page-reminders";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
+import { journalLocked } from "@/modules/workspaces/page-lock-check";
 import { notificationHooks } from "./notification-hooks";
 import { cellText } from "@/modules/shared/cell-text";
 import { isEncryptedPage } from "@/modules/workspaces/encrypted-space";
@@ -189,6 +190,8 @@ export async function listPageReminders(user: Identity, input: Parameters<Comman
     .orderBy(asc(pr.at), asc(pr.created_at))
     .limit(MAX_PAGE_REMINDERS);
   const readable = new Map<string, Page | null>();
+  // Databases locked for the person: their records have no title here.
+  const locked = new Set<string>();
   const done = doneCache();
   const reminders: PageReminder[] = [];
   for (const r of rows) {
@@ -196,10 +199,11 @@ export async function listPageReminders(user: Identity, input: Parameters<Comman
       // The whole page row goes to pageRole and mayHear: raw, so no column is left out.
       const page = await one<Page>("SELECT * FROM pages WHERE id=?", r.page_id);
       readable.set(r.page_id, page && (await pageRole(user, page)) ? page : null);
+      if (page && (await journalLocked(user, page))) locked.add(r.page_id);
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await notificationHooks().recordAccess.mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(toPageReminder(r, r.row_id && locked.has(page.id) ? "" : await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }

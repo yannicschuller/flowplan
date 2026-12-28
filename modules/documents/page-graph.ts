@@ -15,7 +15,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
-import { journalLocked, lockedPageIds } from "@/modules/page-locks/page-locks";
+import { journalLocked, lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { htmlParagraphs } from "@/modules/document-model/text-diff";
 import { rewriteDocument } from "@/modules/document-model/document-rewrite";
 import { assertRowAccess, rowRoleResolver } from "@/modules/record-access/row-access";
@@ -296,8 +296,11 @@ export async function linkMention(
 ) {
   const sourcePage = await requirePage(user, source.pageId, true);
   const targetPage = await requirePage(user, target.pageId);
+  // Like every other edit of a document; the title is compared with its text.
+  await requireUnlocked(user, sourcePage);
+  await requireUnlocked(user, targetPage);
   if (target.rowId) await requireRow(user, targetPage.id, target.rowId);
-  if (sourcePage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (sourcePage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (source.rowId) {
     const [row] = await orm
       .select({ id: rowsTable.id, access: rowsTable.access, created_by: rowsTable.created_by })

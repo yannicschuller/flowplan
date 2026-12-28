@@ -48,7 +48,8 @@ export function storageText(usedBytes: number, limitMb: number, t: T, tag: strin
     const bare = limit.slice(0, -3);
     return t(`${amount(usedBytes, usedUnit, tag)} von ${bare} ${limitUnit}`, `${amount(usedBytes, usedUnit, tag)} of ${bare} ${limitUnit}`);
   }
-  return t(`${amount(usedBytes, usedUnit, tag)} ${usedUnit} von ${limit}`, `${amount(usedBytes, usedUnit, tag)} ${usedUnit} of ${limit}`);
+  const used = `${amount(usedBytes, usedUnit, tag)} ${usedUnit}`;
+  return t(`${used} von ${limit}`, `${used} of ${limit}`);
 }
 
 // Where the storage comes from, short: the group (several with add-ons),

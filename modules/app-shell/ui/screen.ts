@@ -27,6 +27,8 @@ export type Screen =
   | "mail"
   // All calendars of the workspace in one (#1738, modules/screens/ui/all-calendars.tsx): #calendars.
   | "calendars"
+  // An office file in K-Note's own editor (modules/office/ui/): #office/<file>.
+  | "office"
   // Every page a level at a time (modules/app-shell/ui/browse/browse-screen.tsx):
   // #browse, #browse/<tab>, #browse/all/<space>.
   | "browse";

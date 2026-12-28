@@ -5,7 +5,8 @@
 // what to do when it did not arrive. Administrators also see where the
 // relay is and what this instance calls itself.
 import { useRef, useState } from "react";
-import { CheckCircle, CircleNotch, WarningCircle, Info } from "@phosphor-icons/react";
+import { CheckCircle, WarningCircle, Info } from "@phosphor-icons/react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, friendlyError } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
@@ -141,15 +142,18 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
   const [error, setError] = useState("");
   const sending = useRef(false);
   async function send() {
-    if (sending.current) return;
+    if (sending.current) return false;
     sending.current = true;
     setReport(null);
     setBusy(true);
     setError("");
     try {
-      setReport(await api<PushTestReport>("/api/push", { action: "test" }));
+      const sent = await api<PushTestReport>("/api/push", { action: "test" });
+      setReport(sent);
+      return sent.targets.length > 0 && sent.targets.every((target) => target.status === "delivered");
     } catch {
       setError(friendlyError(null));
+      return false;
     } finally {
       sending.current = false;
       setBusy(false);
@@ -161,10 +165,9 @@ export default function PushTest({ thisBrowser = null, actions }: { thisBrowser?
     <div className="display-grid gap-2.5 min-w-0">
       <div className={cn(PUSH_ACTIONS, "m-0")}>
         {actions}
-        <button type="button" className="button" onClick={send} disabled={busy} aria-busy={busy} aria-describedby="push-test-hint">
-          {busy && <CircleNotch size={14} aria-hidden className="spin" />}
-          {busy ? t("Wird gesendet …", "Sending …") : t("Testbenachrichtigung senden", "Send test notification")}
-        </button>
+        <ConfirmButton className="button" onClick={send} disabled={busy} done={t("Gesendet", "Sent")} aria-describedby="push-test-hint">
+          {t("Testbenachrichtigung senden", "Send test notification")}
+        </ConfirmButton>
       </div>
       <p id="push-test-hint" className={QUIET}>
         {t(

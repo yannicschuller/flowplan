@@ -44,6 +44,43 @@ async function setup(page: Page, title: string) {
   await command({ action: "row.create", pageId: db.id, cells: { title: "Ohne Status" } });
   return { db, read };
 }
+// #1822, #1823: a card shows what the view shows. A hidden date stays
+// hidden, and a visible checkbox is there with its name, ticked or not.
+test("gallery cards: hidden dates stay hidden, checkboxes show ticked or not", async ({ page }, info) => {
+  const { db, read } = await setup(page, `Karten ${info.project.name} ${Date.now()}`);
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  const update = async (hiddenFields: string[]) => {
+    const { database } = await read(db.id);
+    const response = await page.request.post("/api/command", {
+      headers: { origin },
+      data: {
+        action: "database.update",
+        pageId: db.id,
+        version: database.version,
+        fields: database.fields.some((f: { id: string }) => f.id === "paid") ? database.fields : [...database.fields, { id: "paid", name: "Bezahlt", type: "checkbox" }],
+        views: [{ id: "cards", name: "Karten", type: "gallery", filters: [], sorts: [], hiddenFields }],
+      },
+    });
+    expect(response.ok(), await response.text()).toBe(true);
+  };
+  await update(["due"]);
+  const paid = await page.request.post("/api/command", { headers: { origin }, data: { action: "row.create", pageId: db.id, cells: { title: "Rechnung", due: "2026-11-20", paid: true } } });
+  expect(paid.ok()).toBe(true);
+  await page.goto(`/#page=${db.id}`);
+  const open = page.locator(".record-card", { hasText: "Mit allem" });
+  const done = page.locator(".record-card", { hasText: "Rechnung" });
+  await expect(open).toBeVisible({ timeout: 30_000 });
+  await expect(open.locator(".card-check")).toHaveText("Bezahlt: Nicht abgehakt");
+  await expect(done.locator(".card-check")).toHaveText("Bezahlt: Abgehakt");
+  await expect(done.locator(".check-display.checked")).toBeVisible();
+  await expect(open.locator(".date-cell")).toHaveCount(0);
+  await expect(done.locator(".date-cell")).toHaveCount(0);
+
+  await update(["paid"]);
+  await page.reload();
+  await expect(open.locator(".date-cell")).toHaveCount(1);
+  await expect(page.locator(".card-check")).toHaveCount(0);
+});
 const opacity = (el: Element) => getComputedStyle(el).opacity;
 
 test("#1014: tinted columns, card lines, grey relations, neutral chips", async ({ page }, info) => {

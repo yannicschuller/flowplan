@@ -1,11 +1,12 @@
 "use client";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Fragment, useId, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
-import { Article, ChartBar, Copy, Info, ListBullets, QrCode, Rows, SlidersHorizontal, Trash } from "@phosphor-icons/react";
+import { Article, ChartBar, Info, ListBullets, QrCode, Rows, SlidersHorizontal, Trash } from "@phosphor-icons/react";
 import { FormQrDialog } from "@/modules/ui/ui/form-qr";
 import { formLink } from "@/modules/forms/form-paths";
 import { PublicSharingNote, usePublicSharing } from "@/modules/publishing/ui/public-sharing-note";
@@ -184,7 +185,7 @@ export default function DatabaseForm({
   const suggestToken = form?.enabled && suggestionsAllowed ? form.token : undefined;
   const suggest = (suggestToken !== undefined && Object.keys(config.suggestions || {}).length ? formSuggestSource(suggestToken) : undefined);
   const builderModal = (
-    <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="above-sheet:w-[min(70rem,calc(100vw-2rem))] above-sheet:max-w-[calc(100vw-var(--safe-left)-var(--safe-right)-2*var(--modal-margin))]">
+    <Modal key="builder" sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="above-sheet:w-[min(70rem,calc(100vw-2rem))] above-sheet:max-w-[calc(100vw-var(--safe-left)-var(--safe-right)-2*var(--modal-margin))]">
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} />}
     </Modal>
   );
@@ -196,7 +197,7 @@ export default function DatabaseForm({
             <SlidersHorizontal /> {editable ? t("Umfrage bearbeiten", "Edit survey") : t("Umfrage ansehen", "View survey")}
           </button>
           <span className="muted">
-            {t(`${rows.length} Antworten`, `${rows.length} answers`)} · {form?.enabled ? t("geöffnet", "open") : t("nicht geöffnet", "not open")}
+            {t(`${rows.length} Antworten`, `${rows.length} answers`)} · {form?.enabled ? t("geöffnet", "open||form") : t("nicht geöffnet", "not open")}
           </span>
         </div>
         <SurveyRunner
@@ -350,15 +351,9 @@ export default function DatabaseForm({
           )}
           {!!form?.enabled && (
             <div className="no-select flex flex-wrap gap-2">
-              <button
-                className="button"
-                onClick={() =>
-                  navigator.clipboard.writeText(formLink(form.token, !form.internal))
-                }
-              >
-                <Copy />
+              <CopyButton className="button" value={formLink(form.token, !form.internal)}>
                 {t("Formularlink kopieren", "Copy form link")}
-              </button>
+              </CopyButton>
               <button className="button" onClick={() => setQr(true)}>
                 <QrCode />
                 {t("QR-Code", "QR code")}

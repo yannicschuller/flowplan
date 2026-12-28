@@ -488,13 +488,13 @@ async function titleTarget(ctx: NodeRun): Promise<TitleTarget> {
   if (c.target === "page") {
     const page = await targetPage(ctx, c.page, true);
     if (page.kind !== "document") throw new StepError("Titel lassen sich nur für Dokumente und Einträge erzeugen.", "validation");
-    if (page.locked) throw new StepError("Diese Seite ist gesperrt.", "permission");
+    if (page.locked) throw new StepError("Diese Seite ist schreibgeschützt.", "permission");
     if (!(await aiMayRead(runner, page.id))) throw new StepError(AI_BLOCKED_MESSAGE, "permission");
     return { kind: "page", page, title: page.title || "" };
   }
   const row = await targetRecord(ctx, c.record);
   const page = await databasePage(ctx, row.page_id, true);
-  if (page.locked) throw new StepError("Diese Datenbank ist gesperrt.", "permission");
+  if (page.locked) throw new StepError("Diese Datenbank ist schreibgeschützt.", "permission");
   const fields = await databaseFields(page.id);
   const titleField = fields[0];
   if (!titleField || titleField.type !== "text") throw new StepError("Die erste Eigenschaft der Datenbank ist kein Text – dort steht kein Titel.", "validation");
@@ -601,7 +601,7 @@ export const aiTitle: NodeImpl = async (ctx) => {
       // raw: a whole-row read of the page (Page), as other modules read it
       const now = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", target.page.id);
       if (!now) throw new StepError("Die Seite gibt es nicht (mehr).", "validation");
-      if (now.locked) throw new StepError("Diese Seite ist gesperrt.", "permission");
+      if (now.locked) throw new StepError("Diese Seite ist schreibgeschützt.", "permission");
       if ((now.title || "") === title || !replaceable(now.title || "")) return false;
       await asCommand(ctx, { action: "page.update", pageId: now.id, patch: { title } });
       return true;

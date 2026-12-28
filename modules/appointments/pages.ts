@@ -5,7 +5,7 @@ import { all, audit, one, run } from "@/modules/platform/db";
 import { mailConfig } from "@/modules/notifications/mail";
 import { assertMayPublish } from "@/modules/publishing/public-sharing";
 import type { Identity } from "@/modules/shared/types";
-import { readConfig, slugOf, validPageSlug, type TypeConfig } from "./config";
+import { readConfig, slugOf, reservedPageSlug, validPageSlug, type TypeConfig } from "./config";
 import { fail } from "./own";
 import { TYPE_BY_LINK, type PageRow, type TypeRow } from "./store";
 
@@ -35,7 +35,7 @@ export const typesOf = async (pageId: string) => (await all<TypeRow>("SELECT * F
 export async function savePage(user: Identity, page: PageRow, b: { slug?: string; title?: string; intro?: string; enabled?: boolean; websites?: string[] }, now: number) {
   const slug = b.slug ?? page.slug;
   if (slug !== page.slug) {
-    if (!validPageSlug(slug)) fail(400, TEXTS.slug);
+    if (!validPageSlug(slug)) fail(400, reservedPageSlug(slug) ? TEXTS.taken : TEXTS.slug);
     if (await one("SELECT 1 FROM appt_pages WHERE slug=? AND id<>?", slug, page.id)) fail(409, TEXTS.taken);
   }
   if (b.enabled && !page.enabled) {

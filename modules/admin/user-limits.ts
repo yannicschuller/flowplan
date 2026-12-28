@@ -46,7 +46,7 @@
 import { USER_LIMIT_FIELDS, type UserLimitField, type LimitAddon, type LimitSource } from "@/modules/shared/user-limit-types";
 export { USER_LIMIT_FIELDS, type UserLimitField, type LimitAddon, type LimitSource } from "@/modules/shared/user-limit-types";
 import { z } from "zod";
-import { and, asc, count, eq, isNotNull, isNull, notLike, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, notLike, sql, type SQL } from "drizzle-orm";
 import { audit, lockFor } from "@/modules/platform/db";
 import { changes, orm, prepared } from "@/modules/platform/orm";
 import { fileVersionsTable } from "@/modules/platform/db-schema/file-versions";
@@ -56,6 +56,8 @@ import { groupsTable } from "@/modules/platform/db-schema/groups";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { notebookStickersTable } from "@/modules/platform/db-schema/notebook-stickers";
 import { notebookTemplatesTable } from "@/modules/platform/db-schema/notebook-templates";
+import { templateFilesTable } from "@/modules/platform/db-schema/template-files";
+import { templatesTable } from "@/modules/platform/db-schema/templates";
 import { transcriptionUsageTable } from "@/modules/platform/db-schema/transcription-usage";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspaceFontsTable } from "@/modules/platform/db-schema/workspace-fonts";
@@ -237,24 +239,42 @@ export async function setUserLimits(userId: string, input: Parameters<typeof use
   return { limits: clean, effective: await effectiveUserLimits(userId) };
 }
 
+// Everything stored that belongs to a person: whose it is, its size, where
+// from. One list for userBytes (what the limit and the person's settings
+// count) and usersUsage (the administration), so both show the same sum.
+const STORED: { person: SQL; size: SQL; from: SQL }[] = [
+  { person: sql`${filesTable.created_by}`, size: sql`${filesTable.size}`, from: sql`${filesTable}` },
+  // Earlier versions of files (#1659) belong to who uploaded each.
+  { person: sql`${fileVersionsTable.created_by}`, size: sql`${fileVersionsTable.size}`, from: sql`${fileVersionsTable}` },
+  // The files kept with saved page templates (modules/templates/template-files.ts).
+  {
+    person: sql`${templatesTable.created_by}`,
+    size: sql`length(${templateFilesTable.data})`,
+    from: sql`${templateFilesTable} inner join ${templatesTable} on ${templatesTable.id}=${templateFilesTable.template_id}`,
+  },
+  // Own stickers and paper templates of notebooks (modules/notebooks/notebook-library.ts).
+  { person: sql`${notebookStickersTable.user_id}`, size: sql`coalesce(length(${notebookStickersTable.data}),0)`, from: sql`${notebookStickersTable}` },
+  { person: sql`${notebookTemplatesTable.created_by}`, size: sql`length(${notebookTemplatesTable.data})`, from: sql`${notebookTemplatesTable}` },
+  // What is not yet part of an office file somebody edits (modules/office/office-live.ts).
+  { person: sql`office_updates.user_id`, size: sql`office_updates.size`, from: sql`office_updates` },
+  { person: sql`office_rooms.state_by`, size: sql`office_rooms.state_size`, from: sql`office_rooms` },
+  // Faces uploaded for a workspace's look (modules/appearance/workspace-fonts.ts).
+  { person: sql`${workspaceFontsTable.created_by}`, size: sql`length(${workspaceFontsTable.data})`, from: sql`${workspaceFontsTable}` },
+];
 // SUM as the database gives it (Drizzle's sum() would map it to text).
 const total = async (query: Promise<{ n: number | null }[]>) => Number((await query)[0]?.n || 0);
 // Prepared once: every command of a limited person measures these before
 // and after (userStorageCheckpoint), and building their SQL each time cost
 // more than running it (#675, a duplicated selection runs one per page).
-const userFigures = prepared(() => {
-  const userId = sql.placeholder("userId");
-  return [
-    orm.select({ n: sql<number | null>`sum(${filesTable.size})` }).from(filesTable).where(eq(filesTable.created_by, userId)),
-    // Earlier versions of files (#1659) belong to who uploaded each.
-    orm.select({ n: sql<number | null>`sum(${fileVersionsTable.size})` }).from(fileVersionsTable).where(eq(fileVersionsTable.created_by, userId)),
-    // Own stickers and paper templates of notebooks (modules/notebooks/notebook-library.ts).
-    orm.select({ n: sql<number | null>`sum(coalesce(length(${notebookStickersTable.data}),0))` }).from(notebookStickersTable).where(eq(notebookStickersTable.user_id, userId)),
-    orm.select({ n: sql<number | null>`sum(length(${notebookTemplatesTable.data}))` }).from(notebookTemplatesTable).where(eq(notebookTemplatesTable.created_by, userId)),
-    // Faces uploaded for a workspace's look (modules/appearance/workspace-fonts.ts).
-    orm.select({ n: sql<number | null>`sum(length(${workspaceFontsTable.data}))` }).from(workspaceFontsTable).where(eq(workspaceFontsTable.created_by, userId)),
-  ].map((query, i) => query.prepare(`user_bytes_${i}`));
-});
+const userFigures = prepared(() =>
+  STORED.map(({ person, size, from }, i) =>
+    orm
+      .select({ n: sql<number | null>`sum(${size})` })
+      .from(from)
+      .where(eq(person, sql.placeholder("userId")))
+      .prepare(`user_bytes_${i}`),
+  ),
+);
 export const userBytes = async (userId: string) => {
   let bytes = 0;
   for (const query of userFigures()) bytes += await total(query.execute({ userId }));
@@ -309,24 +329,18 @@ export async function assertMayCreateWorkspace(user: Pick<Identity, "id" | "isAd
 }
 // For the administration: usage and limits of every account.
 export async function usersUsage() {
-  const f = filesTable,
-    fv = fileVersionsTable,
-    m = membersTable,
+  const m = membersTable,
     u = usersTable,
     tu = transcriptionUsageTable;
-  const fileBytes = await orm
-    .select({ id: f.created_by, n: sql<number | null>`sum(${f.size})` })
-    .from(f)
-    .where(isNotNull(f.created_by))
-    .groupBy(f.created_by);
-  const bytes = new Map(fileBytes.map((r) => [r.id, Number(r.n)]));
-  // Earlier versions of files (#1659) belong to who uploaded each.
-  const versionBytes = await orm
-    .select({ id: fv.created_by, n: sql<number | null>`sum(${fv.size})` })
-    .from(fv)
-    .where(isNotNull(fv.created_by))
-    .groupBy(fv.created_by);
-  for (const r of versionBytes) bytes.set(r.id, (bytes.get(r.id) ?? 0) + Number(r.n));
+  const bytes = new Map<string, number>();
+  for (const { person, size, from } of STORED) {
+    const sums = await orm
+      .select({ id: sql<string>`${person}`, n: sql<number | null>`sum(${size})` })
+      .from(from)
+      .where(isNotNull(person))
+      .groupBy(person);
+    for (const r of sums) bytes.set(r.id, (bytes.get(r.id) ?? 0) + Number(r.n || 0));
+  }
   const owned = new Map((await orm.select({ id: m.user_id, n: count() }).from(m).where(eq(m.role, "owner")).groupBy(m.user_id)).map((r) => [r.id, Number(r.n)]));
   // Every workspace the person belongs to, in any role (the list shows the
   // count, the account's panel the names).

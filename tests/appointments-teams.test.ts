@@ -348,7 +348,9 @@ test("a member leaves: bookings go on with the team, its numbers stay; accounts 
   // Together the others keep it.
   assert.deepEqual([(await row(pair)).host_id, await cohosts(pair.id)], [ben.id, []]);
   assert.equal((await row(alone)).state, "cancelled");
-  assert.ok((await mails()).some((m) => m.subject.startsWith("Cancelled") || m.subject.startsWith("Canceled")));
+  const cancelled = (await mails()).find((m) => m.subject.startsWith("Cancelled") || m.subject.startsWith("Canceled"));
+  // The others are still there: where to book again.
+  assert.ok(cancelled?.text.includes(`/book/${shop.slug}/one`));
   const members = (await teamAppointments(olga, shop.id, soon)).members.map((m) => m.name);
   assert.deepEqual(members, ["Anna", "Ben"]);
   const numbers = (await teamAppointments(olga, shop.id, soon)).numbers;
@@ -365,4 +367,18 @@ test("a member leaves: bookings go on with the team, its numbers stay; accounts 
   await run("UPDATE appt_booking_hosts SET user_id=? WHERE user_id=?", ben.id, anna.id);
   assert.deepEqual([(await row(shared)).host_id, await cohosts(shared.id)], [ben.id, []]);
   assert.deepEqual((await teamAppointments(olga, shop.id, soon)).members.map((m) => [m.name, m.agreed, m.manages]), [["Ben", true, true]]);
+});
+
+test("the last member leaves the team: the cancellation has no link to a page that is gone", async () => {
+  const solo = await team("Solo", [dora]);
+  const only = await type(solo.id, "solo", {});
+  await request(only.id, { page: solo.slug, type: "solo" }, at(29, 10), at(15, 12));
+  const booked = await last();
+  await mails();
+  await endAppointments({ userId: dora.id, workspaceId: wid }, at(15, 12));
+  assert.equal((await one<{ state: string }>("SELECT state FROM appt_bookings WHERE id=?", booked.id))!.state, "cancelled");
+  const mail = (await mails()).find((m) => /^Cancell?ed/.test(m.subject))!;
+  assert.ok(mail);
+  assert.deepEqual((await book.bookingPage(solo.slug))?.types, []);
+  assert.doesNotMatch(mail.text, /\/book\//);
 });

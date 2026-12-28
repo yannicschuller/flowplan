@@ -218,7 +218,7 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
   const name = useId();
   const kinds: { id: MeetingKind; icon: ReactNode; label: string; text: string }[] = [
     { id: "time", icon: <CalendarBlank size={26} weight={draft.kind === "time" ? "fill" : "duotone"} aria-hidden />, label: t("Fester Termin", "Fixed time"), text: t("Du legst Tag und Uhrzeit fest und lädst ein.", "You set the day and time and invite people.") },
-    { id: "poll", icon: <Hourglass size={26} weight={draft.kind === "poll" ? "fill" : "duotone"} aria-hidden />, label: t("Terminabstimmung", "Poll"), text: t("Du schlägst Zeiten vor, alle stimmen ab.", "You propose times, everyone votes.") },
+    { id: "poll", icon: <Hourglass size={26} weight={draft.kind === "poll" ? "fill" : "duotone"} aria-hidden />, label: t("Terminabstimmung", "Poll||times"), text: t("Du schlägst Zeiten vor, alle stimmen ab.", "You propose times, everyone votes.") },
   ];
   return (
     <div className={STEP}>
@@ -461,7 +461,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
       )}
       <div className="mw-card display-grid gap-fixed-10 [background:var(--surface)] min-w-0">
         <strong className="mw-card-title text-md wrap-anywhere">{draft.title.trim() || t("Neues Meeting", "New meeting")}</strong>
-        {poll && <span className="no-select [justify-self:start] rounded-control bg-blue-light px-2 py-px text-sm font-[550] text-primary">{t("Terminabstimmung", "Poll")}</span>}
+        {poll && <span className="no-select [justify-self:start] rounded-control bg-blue-light px-2 py-px text-sm font-[550] text-primary">{t("Terminabstimmung", "Poll||times")}</span>}
         <dl>
           {rows.map((r) => (
             <div key={r.key} data-row={r.key}>

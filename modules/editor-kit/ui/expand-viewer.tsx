@@ -34,7 +34,6 @@ import {
   ArrowSquareOut,
   CaretLeft,
   CaretRight,
-  Check,
   CopySimple,
   CornersIn,
   DownloadSimple,
@@ -44,6 +43,7 @@ import {
   X,
   ClockCounterClockwise,
 } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { openFileVersions } from "@/modules/files/ui/file-version-requests";
 import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
@@ -146,10 +146,8 @@ export default function ExpandViewer({
   const content = shown?.size ?? null;
   // While fitted, a new stage size fits again.
   const fitted = useRef(true);
-  const [copied, setCopied] = useState(false);
   const [failure, setFailure] = useState("");
   const slide = useRef(0);
-  const copyRequest = useRef(0);
   function downloadDiagram(diagram: Extract<ExpandItem, { kind: "diagram" }>, format: "svg" | "png") {
     const id = slide.current;
     setFailure("");
@@ -162,21 +160,6 @@ export default function ExpandViewer({
         if (dialog.current && id === slide.current) setFailure(t("Das hat nicht geklappt.", "That didn't work."));
       });
   }
-  const copySource = (source: string) => {
-    const id = ++copyRequest.current;
-    setCopied(false);
-    setFailure("");
-    const failed = () => {
-      if (dialog.current && id === copyRequest.current) setFailure(t("Kopieren fehlgeschlagen.", "Copying failed."));
-    };
-    try {
-      navigator.clipboard.writeText(source).then(() => {
-        if (dialog.current && id === copyRequest.current) setCopied(true);
-      }).catch(failed);
-    } catch {
-      failed();
-    }
-  };
   const dragged = useRef(false);
   // Whether the press began beside the picture (with the pointer captured,
   // the click lands on the stage even on the picture).
@@ -210,11 +193,9 @@ export default function ExpandViewer({
     const next = stepIndex(index, delta, items.length);
     if (next === index) return;
     slide.current++;
-    copyRequest.current++;
     setIndex(next);
     setNatural(null);
     setView(null);
-    setCopied(false);
     setFailure("");
     fitted.current = true;
   };
@@ -512,15 +493,7 @@ export default function ExpandViewer({
                   PNG
                 </button>
                 {item.source && (
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    title={copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source")}
-                    aria-label={copied ? t("Kopiert", "Copied") : t("Quelltext kopieren", "Copy source")}
-                    onClick={() => copySource(item.source || "")}
-                  >
-                    {copied ? <Check size={16} /> : <CopySimple size={16} />}
-                  </button>
+                  <CopyButton key={index} className={buttonClass} label={t("Quelltext kopieren", "Copy source")} icon={<CopySimple size={16} />} value={item.source} onRefused={setFailure} />
                 )}
               </>
             )}

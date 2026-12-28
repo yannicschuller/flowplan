@@ -23,7 +23,7 @@
 // (read-only), then proposes steps to check and run (modules/ai/ui/ai-plan.tsx,
 // loaded only then). Plain questions go straight to the answer; the switch
 // "Nur antworten" turns plans off.
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
 import { AiModelRadios } from "@/modules/ui/ui/ai-model-choice";
@@ -233,7 +233,6 @@ function Conversation({
   // "Nur antworten": no plans, every input is answered as a question.
   const [onlyAnswer, setOnlyAnswer] = useState(!!stored.onlyAnswer);
   const [actions, setActions] = useState<AiActionsRequest | null>(null);
-  const [copy, setCopy] = useState<{ message: Message; ok: boolean } | null>(null);
   // "Diese Seite": on whenever a page is opened.
   const [withPage, setWithPage] = useState(true);
   const [pageId, setPageId] = useState(currentPage?.id);
@@ -330,10 +329,6 @@ function Conversation({
       root.classList.remove("ask-keyboard");
     };
   }, [sheet, visible]);
-  useSubscription(() => {
-    const timer = copy ? setTimeout(() => setCopy(null), 1600) : undefined;
-    return () => clearTimeout(timer);
-  }, [copy]);
 
   // Where to look and whether the open page goes along – the state, or what
   // a suggestion asks for (it sets both before it sends).
@@ -576,7 +571,7 @@ function Conversation({
               disabled={busy}
               onClick={() => {
                 setMessages([]);
-                setCopy(null);
+
                 setQuestion("");
                 field.current?.focus();
               }}
@@ -697,16 +692,7 @@ function Conversation({
                 )}
                 {!m.streaming && !m.error && !!m.content && !m.plan && (
                   <div className="flex gap-0.5 mt-2 mr-0 mb-0 -ml-1.5">
-                    <button
-                      type="button"
-                      className={TOOL_BUTTON}
-                      aria-label={copy?.message === m && copy.ok ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      title={copy?.message === m && copy.ok ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-                      onClick={async () => setCopy({ message: m, ok: await copyToClipboard(m.content) })}
-                    >
-                      {copy?.message === m && copy.ok ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                    </button>
-                    {copy?.message === m && !copy.ok && <span role="alert">{t("Kopieren nicht möglich.", "Copying failed.")}</span>}
+                    <CopyButton className={TOOL_BUTTON} label={t("Kopieren", "Copy")} icon={<Copy size={15} aria-hidden="true" />} value={m.content} />
                     {m.page && currentPage?.id === m.page.id && currentPage.editable && (
                       <button
                         type="button"

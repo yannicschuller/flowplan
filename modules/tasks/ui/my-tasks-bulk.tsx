@@ -8,13 +8,14 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { DateField } from "@/modules/ui/ui/date-picker";
 import { addDays } from "@/modules/shared/due-range";
 
-export type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
+export type BatchOp = { kind: "due"; due?: string | null; zone?: string } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
 
 export function MyTasksBulk({
   count,
   busy,
   day,
   onBatch,
+  onDay,
   onAssign,
   onMove,
   onClear,
@@ -24,6 +25,8 @@ export function MyTasksBulk({
   // The device's today, for "Heute", "Morgen", "Nächste Woche".
   day: string;
   onBatch: (op: BatchOp) => void;
+  // A new day for all of them, each with its own time of day.
+  onDay: (date: string) => void;
   onAssign: () => void;
   // "In Seite verschieben …": the page picker.
   onMove: () => void;
@@ -61,13 +64,13 @@ export function MyTasksBulk({
       </button>
       {dueOpen && (
         <div className="my-tasks-bulk-due flex flex-wrap items-center gap-1.5 basis-full" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
-          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "due", due: day })}>
+          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onDay(day)}>
             {t("Heute", "Today")}
           </button>
-          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "due", due: addDays(day, 1) })}>
+          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onDay(addDays(day, 1))}>
             {t("Morgen", "Tomorrow")}
           </button>
-          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "due", due: addDays(day, 7) })}>
+          <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onDay(addDays(day, 7))}>
             {t("Nächste Woche", "Next week")}
           </button>
           <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "due", due: null })}>
@@ -78,7 +81,7 @@ export function MyTasksBulk({
             label={t("Datum wählen", "Choose a date")}
             value=""
             disabled={busy}
-            onChange={(due) => due && onBatch({ kind: "due", due })}
+            onChange={(due) => due && onDay(due)}
           />
         </div>
       )}

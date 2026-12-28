@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { templateCategoryIds } from "@/modules/platform/template-categories";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
+import { userStorageCheckpoint } from "@/modules/admin/user-limits";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { id, transaction } from "@/modules/platform/db";
@@ -152,6 +153,7 @@ export async function importTemplate(
   }
   return await transaction(async () => {
     const quota = await quotaCheckpoint(workspaceId);
+    const storage = await userStorageCheckpoint(user);
     const templateId = id();
     await orm.insert(templatesTable).values({
       id: templateId,
@@ -174,6 +176,7 @@ export async function importTemplate(
         data: entries.get(`files/${file.id}`)!,
       });
     await quota();
+    await storage();
     return { id: templateId };
   }, user);
 }

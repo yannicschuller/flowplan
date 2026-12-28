@@ -531,7 +531,7 @@ function PollForm({ run }: { run: RunFeature }) {
           />
         ))}
         <label className={CHECK}>
-          <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t("Mehrfachauswahl", "Multiple choice")}
+          <input type="checkbox" checked={multiple} onChange={(e) => setMultiple(e.target.checked)} /> {t("Mehrfachauswahl", "Multiple choice||several")}
         </label>
         <label className={CHECK}>
           <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> {t("Anonym (keine Namen gespeichert)", "Anonymous (no names stored)")}

@@ -173,13 +173,13 @@ function StudyStats({ stats }: { stats: StudyStatsData }) {
           description={stats.overdue ? t(`Heute mit ${stats.overdue} überfälligen`, `Today including ${stats.overdue} overdue`) : t("Pro Lerntag", "Per study day")}
           labels={stats.forecast.map((f) => short.format(utc(f.day)))}
           tips={stats.forecast.map((f) => long(utc(f.day)))}
-          series={[{ key: "due", label: t("Fällig", "Due"), values: stats.forecast.map((f) => f.due), color: 0 }]}
+          series={[{ key: "due", label: t("Fällig", "Due||cards"), values: stats.forecast.map((f) => f.due), color: 0 }]}
           formatY={(n) => formatNumber(n)}
           height={130}
         />
         <ChartTable
           caption={t("Fällige Karten pro Tag", "Cards due per day")}
-          head={[t("Tag", "Day"), t("Fällig", "Due")]}
+          head={[t("Tag", "Day"), t("Fällig", "Due||cards")]}
           rows={stats.forecast.map((f) => [long(utc(f.day)), formatNumber(f.due)])}
         />
       </section>

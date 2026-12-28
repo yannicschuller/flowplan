@@ -10,12 +10,13 @@ import { isOneOf } from "@/modules/shared/is-one-of";
 import { LinkSimple } from "@phosphor-icons/react";
 import type { Role } from "@/modules/shared/types";
 import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { Hint } from "./share-hint";
 import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestCommand, type ShareRequestEntry } from "./share-request";
 import { showToast } from "@/modules/ui/ui/toast";
-import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
+import { Avatar, api } from "@/modules/ui/ui/ui";
 
 export type Shares = {
   manage: boolean;
@@ -92,11 +93,15 @@ export function PagePeople({
   };
   const copyInvite = async (token: string) => {
     const link = `${location.origin}/?invite=${token}`;
-    if (!(await copyToClipboard(link))) return onError(link);
-    const copied = t("Einladungslink kopiert.", "Invitation link copied.");
+    if (!(await copyToClipboard(link))) {
+      onError(link);
+      return false;
+    }
     // Whoever has the link has the invitation.
-    const warning = t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.");
-    showToast({ text: `${copied} ${warning}` });
+    showToast({
+      text: t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person."),
+    });
+    return true;
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");
@@ -217,17 +222,14 @@ export function PagePeople({
               <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
             </span>
             {inviteToken && (
-              <button
-                type="button"
+              <ConfirmButton
                 className="icon-button"
-                title={t("Einladungslink kopieren", "Copy invitation link")}
+                label={t("Einladungslink kopieren", "Copy invitation link")}
                 aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
-                onClick={() => {
-                  copyInvite(inviteToken).catch(reportError);
-                }}
-              >
-                <LinkSimple size={16} aria-hidden />
-              </button>
+                icon={<LinkSimple size={16} aria-hidden />}
+                done={t("Kopiert", "Copied")}
+                onClick={() => copyInvite(inviteToken)}
+              />
             )}
             {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => command({ action: "page.shareUpdate", email: p.email, role: value }))}
           </li>

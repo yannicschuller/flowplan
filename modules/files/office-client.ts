@@ -5,7 +5,7 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { fileIdOf } from "@/modules/shared/file-cells";
-import { OFFICE_MODES, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode } from "@/modules/files/office-edit";
+import { OFFICE_MODES, officeHash, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode, type OfficeStart } from "@/modules/files/office-edit";
 import { type OfficeOffer } from "@/modules/shared/office-formats";
 import { PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { loadServerMessages, serverMessage } from "@/modules/i18n/server-message";
@@ -49,6 +49,11 @@ export function useOfficeMode(src: string, name: string): OfficeMode | null {
 
 // false: the browser did not let a tab open (too long after the click).
 export function openOfficePage(fileId: string): boolean {
+  // Flowplan's own editors open in the app itself.
+  if (current?.own) {
+    location.hash = officeHash(fileId);
+    return true;
+  }
   const tab = window.open(officePageUrl(fileId), "_blank");
   if (!tab) return false;
   // The page shows a frame of another server: it gets no way back here.
@@ -56,7 +61,8 @@ export function openOfficePage(fileId: string): boolean {
   return true;
 }
 
-type OfficeRequest = { fileId: string; dark: boolean } | { url?: string } | { pageId: string; kind: OfficeKind; name: string };
+type NewFilePlace = { pageId: string } | { spaceId: string };
+type OfficeRequest = { fileId: string; dark: boolean } | { url?: string } | (NewFilePlace & { kind: OfficeKind; name: string; start?: OfficeStart; today?: string });
 const refusal = z.object({ error: z.string().optional() }).catch({});
 export async function postOffice<T>(action: "open" | "test" | "new", body: OfficeRequest, answer: z.ZodType<T>): Promise<T> {
   const r = await fetch(`/api/office/${action}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -67,5 +73,9 @@ export async function postOffice<T>(action: "open" | "test" | "new", body: Offic
   if (PAGE_LOCALE !== "de") await loadServerMessages().catch(() => console.debug("Server messages not loaded"));
   throw new Error(serverMessage(refusal.parse(data).error) || `HTTP ${r.status}`);
 }
-const madeFile = z.object({ id: z.string(), name: z.string() });
-export const newOfficeFile = (pageId: string, kind: OfficeKind, name: string) => postOffice("new", { pageId, kind, name }, madeFile);
+const madeFile = z.object({ id: z.string(), name: z.string(), pageId: z.string() });
+// A template with a date in it means the day it is here, not in UTC.
+const dayHere = (at: Date) => `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+// Into a folder, or into the folder "Office" of a space.
+export const newOfficeFile = (where: NewFilePlace, kind: OfficeKind, name: string, start?: OfficeStart | null) =>
+  postOffice("new", { ...where, kind, name, ...(!!start && { start, today: dayHere(new Date()) }) }, madeFile);

@@ -126,7 +126,7 @@ export async function suggestPageEdits(user: Identity, raw: Parameters<typeof pa
   const page = await requirePage(user, input.pageId, true);
   if (page.workspace_id !== input.workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
   if (page.kind !== "document") throw new HttpError(400, "Änderungsvorschläge gibt es nur für Dokumente.");
-  if (page.locked) throw new HttpError(403, "Die Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(403, "Die Seite ist schreibgeschützt.");
   const resolved = await requireAi(user, "ask", { workspaceId: page.workspace_id, pageId: page.id });
   const local = localModel(resolved.config);
   const outline = pageOutline(await storedDocument(page.id), local ? PAGE_EDIT_LIMITS.outlineChars.local : PAGE_EDIT_LIMITS.outlineChars.remote);

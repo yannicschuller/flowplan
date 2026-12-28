@@ -2,7 +2,7 @@
 // "Schutzpasswort" in a space's settings (#950, modules/page-locks/protected-pages.ts):
 // who manages the space sets it, changes it with the current one or
 // removes it (every protected page of the space opens again). Pages are
-// marked "Geschützt" in their page menu. A lock against glances on the
+// protected with "Mit Passwort schützen" in their page menu. A lock against glances on the
 // server – not encryption: for that there are encrypted spaces.
 // Loaded with the dialog (modules/settings/ui/space-manager.tsx).
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
@@ -93,8 +93,8 @@ function ProtectionForm({ spaceId, onError }: { spaceId: string; onError: (messa
       </legend>
       <p className="muted small">
         {t(
-          "Seiten dieses Bereichs, die als „Geschützt“ markiert sind, öffnen sich erst mit diesem Passwort oder einem Passkey – für 15 Minuten. Das schützt vor neugierigen Blicken, ist aber keine Verschlüsselung: Für echte Verschlüsselung nutze einen verschlüsselten Bereich.",
-          "Pages of this space marked “Protected” open only with this password or a passkey – for 15 minutes. This protects against prying eyes but is not encryption: for real encryption use an encrypted space.",
+          "Seiten dieses Bereichs, die mit Passwort geschützt sind, öffnen sich erst mit diesem Passwort oder einem Passkey – für 15 Minuten. Das schützt vor neugierigen Blicken, ist aber keine Verschlüsselung: Für echte Verschlüsselung nutze einen verschlüsselten Bereich.",
+          "Pages of this space protected with password open only with this password or a passkey – for 15 minutes. This protects against prying eyes but is not encryption: for real encryption use an encrypted space.",
         )}
       </p>
       {status.set && (

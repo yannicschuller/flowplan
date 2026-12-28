@@ -784,7 +784,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
             // A row holds up to 24 (#1495): picked, it starts with more.
             onChange={(v) => set({ style: v, max: v === "row" ? RECENT_ROW_MAX : Math.min(c.max, RECENT_MAX) })}
           />
-          <Count label={t("Anzahl", "Number")} value={c.max} min={2} max={c.style === "row" ? RECENT_ROW_MAX : RECENT_MAX} onChange={(v) => set({ max: v })} />
+          <Count label={t("Anzahl", "Number||count")} value={c.max} min={2} max={c.style === "row" ? RECENT_ROW_MAX : RECENT_MAX} onChange={(v) => set({ max: v })} />
         </>
       );
       break;
@@ -829,7 +829,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       );
       break;
     case "favorites":
-      fields = <Count label={t("Anzahl", "Number")} value={c.max} min={3} max={20} onChange={(v) => set({ max: v })} />;
+      fields = <Count label={t("Anzahl", "Number||count")} value={c.max} min={3} max={20} onChange={(v) => set({ max: v })} />;
       break;
     case "tasks":
       fields = (
@@ -857,7 +857,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
             // #1029: My tasks' filters, in the widget's own filter menu.
             <p className="muted">{t("Was das Widget zeigt, wählst du im Widget selbst – mit dem Filter neben dem Titel, wie in „Meine Aufgaben“.", "What the widget shows is chosen in the widget itself – with the filter next to its title, as in “My tasks”.")}</p>
           )}
-          <Count label={t("Anzahl", "Number")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
+          <Count label={t("Anzahl", "Number||count")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
         </>
       );
       break;
@@ -865,7 +865,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <>
           <Toggle label={t("Nur ungelesene", "Unread only")} checked={!!c.unreadOnly} onChange={(v) => set({ unreadOnly: v })} />
-          <Count label={t("Anzahl", "Number")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
+          <Count label={t("Anzahl", "Number||count")} value={c.max} min={1} max={10} onChange={(v) => set({ max: v })} />
         </>
       );
       break;
@@ -960,7 +960,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <>
           <Toggle label={t("Auch Datenbankeinträge", "Database records too")} checked={!!c.records} onChange={(v) => set({ records: v })} />
-          <Count label={t("Anzahl", "Number")} value={c.max} min={3} max={15} onChange={(v) => set({ max: v })} />
+          <Count label={t("Anzahl", "Number||count")} value={c.max} min={3} max={15} onChange={(v) => set({ max: v })} />
         </>
       );
       break;
@@ -1112,7 +1112,7 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
         ))}
       </fieldset>
       <Toggle label={t("Fällige Aufgaben mit anzeigen", "Show due tasks too")} checked={!!config.tasks} onChange={(v) => set({ tasks: v })} />
-      {config.display !== "month" && <Count label={t("Anzahl", "Number")} value={config.max} min={1} max={10} onChange={(v) => set({ max: v })} />}
+      {config.display !== "month" && <Count label={t("Anzahl", "Number||count")} value={config.max} min={1} max={10} onChange={(v) => set({ max: v })} />}
     </>
   );
 }

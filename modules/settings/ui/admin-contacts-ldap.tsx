@@ -9,6 +9,7 @@
 // (modules/contacts/contacts-ldap-settings.ts).
 import { useState } from "react";
 import { Plugs } from "@phosphor-icons/react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge, CONTROL } from "@/modules/ui/ui/form-primitives";
@@ -116,25 +117,27 @@ export function AdminContactsLdap({
             }
           >
             <span className="no-select inline-flex flex-wrap gap-2">
-              <button
-                type="button"
+              <ConfirmButton
                 className="button primary"
                 disabled={!!busy}
-                onClick={() => act("contacts.ldap.save", { settings: { baseDn: baseDn.trim(), filter: filter.trim(), intervalMinutes: Math.min(1440, Math.max(15, Math.round(interval) || 60)), attributes: attributeNames(attributes) } })}
+                done={t("Gespeichert", "Saved")}
+                onClick={async () => !!(await act("contacts.ldap.save", { settings: { baseDn: baseDn.trim(), filter: filter.trim(), intervalMinutes: Math.min(1440, Math.max(15, Math.round(interval) || 60)), attributes: attributeNames(attributes) } }))}
               >
                 {t("Speichern", "Save")}
-              </button>
-              <button
-                type="button"
+              </ConfirmButton>
+              <ConfirmButton
                 className="button"
                 disabled={!!busy}
+                icon={<Plugs size={16} />}
+                done={t("Verbunden", "Connected")}
                 onClick={async () => {
                   const r = await act("contacts.ldap.test");
                   if (r?.test) setTest(r.test);
+                  return !!r?.test?.ok;
                 }}
               >
-                <Plugs size={16} /> {t("Verbindung testen", "Test connection")}
-              </button>
+                {t("Verbindung testen", "Test connection")}
+              </ConfirmButton>
             </span>
           </SettingRow>
           <SettingRow

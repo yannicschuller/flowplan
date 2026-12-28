@@ -248,6 +248,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
+        title: { de: "Vokabular markieren", en: "Mark vocabulary" },
+        keywords: { de: "vokabular glossar begriff definition erklärung markierung wörterbuch unterstrichen", en: "vocabulary glossary term definition explanation mark dictionary underline" },
+        anchor: "vocabulary-marks",
+        level: "normal",
+      },
+      {
         title: { de: "Google-Einbettungen immer laden", en: "Always load Google embeds" },
         keywords: { de: "google drive docs tabellen präsentationen maps karten einbettung laden karte datenschutz", en: "google drive docs sheets slides maps my maps embed load card privacy" },
         anchor: "google-embeds",
@@ -842,7 +848,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     level: "normal",
     group: "workspace",
     icon: "Timer",
-    title: { de: "Zeiten", en: "Time" },
+    title: { de: "Zeiten", en: "Time||tracked" },
     description: { de: "Erfasste Zeiten aller Datenbanken auswerten, abrechnen und exportieren.", en: "Report, bill and export the time tracked in all databases." },
     keywords: { de: "zeiterfassung stunden abrechnung bericht", en: "time tracking hours billing report" },
   },

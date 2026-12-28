@@ -179,6 +179,14 @@ test("with e-mail the link goes out, and opening it confirms the address", async
   const link = message.text.match(/https:\/\/\S+/)![0];
   assert.match(link, /\/welcome\?token=/);
   const accepted = await create.acceptWelcome({ token: tokenOf(link), password: "adas-own-password" }, "en");
+  // In the language Flowplan knows the administrator by, not the request's.
+  const { withContentLocale } = await import("../modules/platform/content-locale");
+  for (const [locale, name, subject] of [["de", "Cleo", /Konto wurde erstellt/], [null, "Dean", /account was created/]] as const) {
+    await run("UPDATE users SET locale=? WHERE id=?", locale, admin.id);
+    await withContentLocale("en", () => createAccount(admin, { name, email: `${name.toLowerCase()}@example.test` }));
+    await mail.flushMailQueue();
+    assert.match(sent.find((m) => m.to === `${name.toLowerCase()}@example.test`)!.subject, subject);
+  }
   // Created as an administrator.
   assert.equal(accepted.groups.length, 1);
   assert.equal((await one<{ email_verified: number }>("SELECT email_verified FROM local_accounts WHERE user_id=?", created.userId))!.email_verified, 1);

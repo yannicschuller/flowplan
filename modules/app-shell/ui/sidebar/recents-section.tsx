@@ -6,7 +6,7 @@
 // when an opened page has loaded (its visit is recorded then) and on the
 // workspace's live signal.
 import { useCallback, useState } from "react";
-import { Lock, LockKey } from "@phosphor-icons/react";
+import { Key, Lock } from "@phosphor-icons/react";
 import { api, reportError, PageIcon, SIDEBAR_LIST_ICON } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -101,11 +101,11 @@ export function RecentsSection({ shell, section, label }: { shell: ShellModel; s
         >
           <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
           <span>{p.title || t("Ohne Titel", "Untitled")}</span>
-          {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+          {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
           {!!p.protected_at && (
-            <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
-              <LockKey size={12} weight="fill" aria-hidden />
-              <span className="sr-only">{t("Geschützt", "Protected")}</span>
+            <span className="favorite-mark tree-protected inline-flex" title={t("Mit Passwort geschützt", "Protected with password")}>
+              <Key size={12} weight="fill" aria-hidden />
+              <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
             </span>
           )}
         </button>

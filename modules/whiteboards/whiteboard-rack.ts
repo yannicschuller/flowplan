@@ -66,7 +66,7 @@ export const nicPort = (type: PortType) => nicPortTypes.includes(type);
 // i18n-table: 1 – names of device kinds
 export const deviceKindNames = {
   server: ["Server", "Server"],
-  switch: ["Switch", "Switch"],
+  switch: ["Switch", "Switch||network"],
   patch: ["Patchfeld", "Patch panel"],
   router: ["Router", "Router"],
   firewall: ["Firewall", "Firewall"],
@@ -75,7 +75,7 @@ export const deviceKindNames = {
   pdu: ["PDU", "PDU"],
   blank: ["Blindplatte", "Blanking panel"],
   cable: ["Kabelführung", "Cable manager"],
-  shelf: ["Fachboden", "Shelf"],
+  shelf: ["Fachboden", "Shelf||rack"],
   other: ["Sonstiges", "Other"],
 } satisfies Record<DeviceKind, [string, string]>;
 // Suggestions for the roles of a device (#187); a role is stored as typed,

@@ -27,6 +27,7 @@ registerFileContainers({
   replaceFileContent: async (user, fileId, next, options) => (await import("@/modules/file-versions/file-versions")).replaceFileContent(user, fileId, next, options),
   fileCipher: async (user, page, value) => (await import("@/modules/encrypted-folders/e2ee-folders")).fileCipher(user, page, value),
   officeModeOf: async (user, fileId, name) => (await import("@/modules/office/office-sessions")).officeModeOf(user, fileId, name),
+  officeFileReplaced: async (fileId) => await (await import("@/modules/office/office-live")).officeFileReplaced(fileId),
 });
 
 registerPublicTree(async (token) => (await import("@/modules/publishing/publication")).publicTree(token));

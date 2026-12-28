@@ -71,6 +71,14 @@ test("on phones the tab bar keeps the bottom inset once: no second one at the en
   assert.match(css, /\.app-shell:not\(\.keyboard-open, \.focus-mode\) \.main-scroll \{\s*scroll-padding-bottom: 0;\s*\}/);
 });
 
+// #1664: showing the chosen sheet moved the office editors up by the room for
+// the home indicator, their bar under the top bar.
+test("nothing is below an office editor that it could be scrolled to", () => {
+  const css = readFileSync("modules/office/ui/office.css", "utf8");
+  assert.match(css, /\.main-scroll:has\(> \.office-screen\)::after \{\s*display: none;\s*\}/);
+  assert.match(css, /\.office-screen \{[^}]*padding-bottom: var\(--safe-bottom, 0px\);/);
+});
+
 // #1575: on these pages the document scrolls, under the status bar.
 test("the 404 and sign-in pages keep the status bar's room free, also while they scroll", () => {
   const css = readFileSync("app/globals.css", "utf8");

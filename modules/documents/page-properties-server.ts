@@ -428,7 +428,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       // journal PIN the person has not entered.
       for (const page of pages) await requireUnlocked(user, page);
       if (pages.some((p) => p.workspace_id !== b.workspaceId)) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
-      if (pages.some((p) => p.locked)) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (pages.some((p) => p.locked)) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       for (const page of pages) {
         if (await isEncryptedPage(page)) continue;
         const current = (await pageMeta(page.id)).tags;

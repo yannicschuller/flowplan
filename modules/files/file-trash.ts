@@ -60,7 +60,7 @@ async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
   return { file, page };
 }
 async function requireDeletable(user: Identity, page: Page) {
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (!(await mayDeleteFiles(user, page))) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
 }
 // The folders among the pages (#1658, modules/folders/folders.ts) changed: their time,

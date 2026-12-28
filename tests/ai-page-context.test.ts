@@ -416,6 +416,6 @@ test("suggested changes need edit rights, an unlocked document and a page the AI
   await assert.rejects(suggestPageEdits(ben, { workspaceId: wid, pageId: blocked, history }, never), /für die KI gesperrt/);
   const locked = await createPage(wid, space, admin.id, "Gesperrt zum Lesen");
   await run("UPDATE pages SET locked=1 WHERE id=?", locked);
-  await assert.rejects(suggestPageEdits(ben, { workspaceId: wid, pageId: locked, history }, never), /gesperrt/);
+  await assert.rejects(suggestPageEdits(ben, { workspaceId: wid, pageId: locked, history }, never), /schreibgeschützt/);
   assert.equal(mock.chats.length, calls, "no request reached the model");
 });

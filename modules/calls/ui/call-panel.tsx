@@ -524,7 +524,7 @@ function Controls({
         {view.speaker && supported && (
           <>
             <div className={SPLIT}>
-              <button type="button" className={cn(control({ on: view.mic, toolbar: true }), SPLIT_CONTROL)} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
+              <button type="button" className={cn(control({ on: view.mic, toolbar: true }), SPLIT_CONTROL)} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")} aria-label={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
                 {view.mic ? <Microphone size={20} /> : <MicrophoneSlash size={20} />}
               </button>
               <SettingsArrow label={t("Audioeinstellungen", "Audio settings")} open={settings === "audio"} onOpen={(from) => onSettings("audio", from)} />
@@ -806,12 +806,12 @@ function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession 
       <PhoneCall size={18} aria-hidden />
       <span className="text-sm whitespace-nowrap max-phone:flex-1">{t(`Im Anruf · ${people}`, `In the call · ${people}`)}</span>
       {view.call?.recording?.status === "recording" && (
-        <span className="inline-flex items-center gap-1 text-xs text-danger" title={t("Wird aufgezeichnet", "Recording")}>
-          <Record size={14} weight="fill" className="flex-none text-danger" aria-hidden /> {t("Wird aufgezeichnet", "Recording")}
+        <span className="inline-flex items-center gap-1 text-xs text-danger" title={t("Wird aufgezeichnet", "Recording||running")}>
+          <Record size={14} weight="fill" className="flex-none text-danger" aria-hidden /> {t("Wird aufgezeichnet", "Recording||running")}
         </span>
       )}
       {view.speaker && (
-        <button type="button" className={control({ on: view.mic, small: true })} aria-pressed={view.mic} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
+        <button type="button" className={control({ on: view.mic, small: true })} aria-pressed={view.mic} aria-label={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")} title={view.mic ? t("Stummschalten", "Mute||microphone") : t("Mikrofon an", "Unmute||microphone")} onClick={() => session.toggleMic().catch(() => showError("unknown"))}>
           {view.mic ? <Microphone size={18} /> : <MicrophoneSlash size={18} />}
         </button>
       )}

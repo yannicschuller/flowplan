@@ -326,7 +326,7 @@ async function target(user: Identity, pageId: string, rowId: string | null, writ
   await requireUnlocked(user, page);
   if (!rowId && page.kind === "database") throw new HttpError(400, "Kein Dokument.");
   if (write) {
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     // The server would hear the audio and write plaintext into the page.
     if (await isEncryptedPage(page)) throw new HttpError(409, "Besprechungsnotizen sind in verschlüsselten Bereichen nicht verfügbar.");
   }

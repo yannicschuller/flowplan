@@ -2205,8 +2205,8 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
     .selectOption("month");
   await apply();
   await expect(chart.locator("tbody tr")).toHaveText([
-    "2026-0952",
-    "2026-1071",
+    "Sept. 202652",
+    "Okt. 202671",
     "Ohne Wert01",
   ]);
   await expect(chart.locator('svg[aria-label="Liniendiagramm"]')).toBeVisible();
@@ -2409,7 +2409,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
     ),
   ).toBe(false);
   await feed
-    .getByRole("button", { name: "Weitere 1 Einträge anzeigen", exact: true })
+    .getByRole("button", { name: "1 weiteren Eintrag anzeigen", exact: true })
     .click();
   await expect(feed.getByRole("article")).toHaveCount(21);
   await searchView(page, "Suchnadel");
@@ -2874,7 +2874,7 @@ test("grouped tables and lists collapse independently, select visible rows and m
   await searchView(page, "Alpha");
   await expect(page.locator(".record-list-item")).toHaveCount(1);
   await expect(page.locator(".group-view-toolbar")).toContainText(
-    "2 Gruppen · 1 Einträge",
+    "2 Gruppen · 1 Eintrag",
   );
   await searchView(page, "");
   await page
@@ -2896,7 +2896,11 @@ test("grouped tables and lists collapse independently, select visible rows and m
   // The page itself, also with the app's ?rows=… (modules/database-model/ui/page-rows.ts).
   const pageAnswer = (url: URL) => url.pathname === `/api/pages/${p.id}`;
   await page.route(pageAnswer, async (route) => {
-    const response = await route.fetch();
+    // Always the whole answer: a page the app still has asks with its tag
+    // and gets an empty 304.
+    const headers = await route.request().allHeaders();
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
     const data = await response.json();
     await route.fulfill({ response, json: { ...data, role: "viewer" } });
   });

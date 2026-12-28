@@ -9,12 +9,13 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { AnchoredPanel } from "@/modules/ui/ui/anchored-panel";
-import { ArrowSquareOut, CaretDown, CaretRight, Check, Copy, Gear, Globe, Link as LinkIcon, Lock, TrayArrowDown, Users } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, CaretRight, Gear, Globe, Link as LinkIcon, Lock, TrayArrowDown, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/modules/shared/types";
 import type { ShareLink } from "@/modules/publishing/share-links";
 import type { PublicAppearance, PublicAppearanceChange } from "@/modules/publishing/public-appearance";
 import { PERSONAL_FONTS, personalFontOf } from "@/modules/appearance/personal-font";
 import { SYSTEM_FONT, bundledFont } from "@/modules/appearance/theme-fonts";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { Select } from "@/modules/ui/ui/select";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { AiBlockToggle } from "@/modules/ai/ui/ai-settings";
@@ -161,8 +162,6 @@ function SharePanel({
   const id = useId();
   const [tab, setTab] = useState<Tab>("share"),
     [advanced, setAdvanced] = useState(false),
-    [copied, setCopied] = useState<"page" | "public" | null>(null),
-    [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const mayShare = !sharing || sharing.allowed;
@@ -184,16 +183,6 @@ function SharePanel({
     e.preventDefault();
     setTab(list[next].key);
     tabs.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
-  };
-  const copy = async (what: "page" | "public", value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(what);
-      setStatus(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied((c) => (c === what ? null : c)), 1800);
-    } catch {
-      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
   };
   // `again`: only the switch goes along (togglePublished).
   const publish = async ({ again = false, ...patch }: PublishOptions & { again?: boolean }) => {
@@ -397,7 +386,7 @@ function SharePanel({
             {!editable && blockedBy && (
               <p className="sh-publish-reason m-[theme(--spacing-fixed-8)_theme(--spacing-fixed-2)_0] text-secondary-text [font-size:var(--text-md)] [line-height:1.45]" role="note">
                 {blockedBy === "locked"
-                  ? t("Die Seite ist gesperrt – entsperre sie im Seitenmenü, um sie zu veröffentlichen.", "The page is locked – unlock it in the page menu to publish it.")
+                  ? t("Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.", "The page is read-only. Switch that off in the page menu to publish it.")
                   : blockedBy === "module"
                     ? t("Dieser Bereich ist in der Administration abgeschaltet; seine Seiten lassen sich nicht veröffentlichen.", "This feature is switched off in the administration; its pages can't be published.")
                     : t("Zum Veröffentlichen brauchst du Bearbeitungsrechte auf dieser Seite.", "Publishing needs edit rights on this page.")}
@@ -417,10 +406,7 @@ function SharePanel({
               <>
                 <div className="sh-url flex gap-fixed-6 items-center">
                   <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                  <button type="button" className="button compact" onClick={() => copy("public", publicUrl)}>
-                    {copied === "public" ? <Check aria-hidden /> : <Copy aria-hidden />}
-                    {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
                   <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichte Seite öffnen", "Open the published page")}>
                     <ArrowSquareOut aria-hidden />
                   </a>
@@ -605,18 +591,15 @@ function SharePanel({
             ) : (
               <span />
             )}
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={() => copy("page", `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`)}
+              icon={<LinkIcon aria-hidden />}
+              value={() => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id })}`}
+              onRefused={onError}
             >
-              {copied === "page" ? <Check aria-hidden /> : <LinkIcon aria-hidden />}
               {t("Link kopieren", "Copy link")}
-            </button>
+            </CopyButton>
           </div>
-          <p role="status" className="sr-only">
-            {status}
-          </p>
         </div>
   );
 }

@@ -146,7 +146,7 @@ export async function syncDraft(user: Identity, raw: Parameters<CommandRunner>[1
   try {
     Y.applyUpdate(doc, s.state);
     if (b.update) {
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       const before = Y.encodeStateVector(doc);
       Y.applyUpdate(doc, Buffer.from(b.update, "base64"));
       if (Y.encodeStateAsUpdate(doc, before).length > 2) {
@@ -184,7 +184,7 @@ export async function syncDraft(user: Identity, raw: Parameters<CommandRunner>[1
 export async function replaceDraft(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const b = z.object({ pageId: uuid, graph: z.unknown() }).parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   let graph: WorkflowGraph;
   try {
     graph = cleanNotifyGraph(parseGraph(b.graph));

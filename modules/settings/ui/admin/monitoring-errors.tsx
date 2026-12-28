@@ -30,6 +30,7 @@ import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, Magnifyi
 import type { ErrorDetails, UpstreamFailures } from "@/modules/platform/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/modules/platform/error-report";
 import { disclosure } from "./monitoring-disclosure";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { classifyError, describeError } from "@/modules/shared/error-kinds";
@@ -247,7 +248,6 @@ function ErrorGroup({
   onData: (d: ErrorDetails) => Promise<void> | undefined;
 }) {
   const { onError } = useAdmin();
-  const [copied, setCopied] = useState<"" | "report" | "stack">("");
   const [dialog, setDialog] = useState<"" | "issue" | "reported">("");
   const [busy, setBusy] = useState(false);
   type ErrorAction = { action: "errors.mute"; weeks: number } | { action: "errors.reported"; reported: boolean; issueUrl?: string };
@@ -267,16 +267,6 @@ function ErrorGroup({
   const act = (body: ErrorAction) => mark(body).catch((error: Error) => onError(error.message));
   const reported = !!g.mark?.reportedAt;
   const muted = g.mark?.mutedUntil ?? null;
-  const copy = async (what: "report" | "stack", text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(what);
-      setTimeout(() => setCopied(""), 2000);
-    } catch {
-      setCopied("");
-      onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
-    }
-  };
   const where = g.action ? `${g.route} · ${g.action}` : g.route;
   const kind = kindName(g, t);
   const stack = g.frames.map((f) => `at ${frameText(f)}`).join("\n");
@@ -331,7 +321,7 @@ function ErrorGroup({
             rows={g.occurrences}
             rowKey={(o) => `${o.at}-${o.requestId}`}
             columns={[
-              { key: "at", header: t("Zeit", "Time"), primary: true, render: (o) => dateTime(o.at) },
+              { key: "at", header: t("Zeit", "Time||moment"), primary: true, render: (o) => dateTime(o.at) },
               { key: "id", header: t("Fehler-ID", "Error ID"), render: (o) => <code>{o.requestId || "–"}</code> },
               { key: "status", header: "Status", render: (o) => String(o.status) },
               { key: "node", header: t("Instanz", "Instance"), render: (o) => o.node || "–", hideOnPhone: true },
@@ -385,18 +375,18 @@ function ErrorGroup({
             )}
           </div>
           <div className={disclosure.actions}>
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={() => copy("report", issueReport(g))}
+              icon={<Copy size={15} aria-hidden />}
+              value={() => issueReport(g)}
               title={t("Mit Fehler-IDs und Instanznamen – zum Suchen im Log dieser Instanz, nicht für ein öffentliches Issue.", "With error IDs and instance names – to search this instance's log, not for a public issue.")}
             >
-              <Copy size={15} aria-hidden /> {copied === "report" ? t("Kopiert", "Copied") : t("Intern kopieren (mit Fehler-IDs)", "Copy internal report (with error IDs)")}
-            </button>
+              {t("Intern kopieren (mit Fehler-IDs)", "Copy internal report (with error IDs)")}
+            </CopyButton>
             {!!g.frames.length && (
-              <button type="button" className="button compact" onClick={() => copy("stack", stack)}>
-                {copied === "stack" ? t("Kopiert", "Copied") : t("Stack kopieren", "Copy stack")}
-              </button>
+              <CopyButton className="button compact" value={stack}>
+                {t("Stack kopieren", "Copy stack")}
+              </CopyButton>
             )}
           </div>
         </div>

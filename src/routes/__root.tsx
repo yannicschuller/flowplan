@@ -14,6 +14,8 @@ import "@/app/issue-links.css"
 import "@/app/page-properties.css"
 import "@/app/record-sections.css"
 import "@/modules/ui/ui/option-colors.css"
+import "@/app/vocabulary.css"
+import "@/app/tile-look.css"
 import "@/app/timeline.css"
 import "@/app/collections.css"
 import "@/app/library.css"
@@ -81,6 +83,7 @@ import "@/modules/settings/ui/displays.css"
 import "@/app/form-rich-text.css"
 import "@/app/page-loading.css"
 import "@/app/ui-kit.css"
+import "@/app/confirm-button.css"
 import "@/app/public-site.css"
 import { translate } from "@/modules/i18n/i18n"
 import { LocaleProvider } from "@/modules/i18n/ui/i18n"
@@ -96,6 +99,7 @@ import { ConfirmHost } from "@/modules/ui/ui/confirm-dialog"
 import { THEME_SCRIPT } from "@/modules/appearance/theme"
 import { ROUTE_PENDING_SCRIPT } from "@/modules/app-shell/route-pending"
 import { UUID_POLYFILL_SCRIPT } from "@/modules/shared/uuid-polyfill"
+import { ZOD_CONFIG_SCRIPT } from "@/modules/shared/zod-config"
 import { KeepHtmlAttributes } from "@/modules/appearance/ui/html-attributes"
 import { NativeAppZoomLock } from "@/modules/mobile/ui/native-app-zoom-lock"
 import { TouchFeedback } from "@/modules/ui/ui/touch-feedback"
@@ -278,6 +282,7 @@ function Document({ children }: { children: React.ReactNode }) {
               until the app shows that place (modules/app-shell/route-pending.ts). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: ROUTE_PENDING_SCRIPT }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: UUID_POLYFILL_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: ZOD_CONFIG_SCRIPT }} />
         {/* The Android app's own bars instead of the page's safe areas
               (modules/mobile/app-safe-areas.ts, #61). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_BARS_SCRIPT }} />

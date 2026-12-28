@@ -18,11 +18,13 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { timeEntriesTable } from "@/modules/platform/db-schema/time-entries";
 import { widgetFocusTable } from "./db-schema/widget-focus";
 import { runningTimeEntries } from "./mobile-indexes";
+import { storedCells } from "./widget-record-tasks";
 import { HttpError } from "@/modules/platform/http-error";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { ct } from "@/modules/platform/content-locale";
-import { doneRule, writableDueField } from "@/modules/database-model/database-settings-schema";
+import { doneRule, isDone, writableDueField, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
+import { undoRecordCompletion } from "@/modules/database-model/completion-undo";
 import { cleanHtml, escaped, htmlState } from "@/modules/document-model/document-server";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
 import { appendTask as appendTaskItem, taskItemJson } from "@/modules/tasks/task-append";
@@ -80,7 +82,7 @@ export async function captureTarget(user: Identity, pageId: string) {
   if (access.encrypted) throw new HttpError(409, ct("Für verschlüsselte Seiten nicht verfügbar.", "Not available for encrypted pages."));
   if (access.locked) throw new HttpError(423, ct("Dieses Journal ist gesperrt.", "This journal is locked."));
   if (rank[access.role] < 2) throw new HttpError(403, ct("Keine Berechtigung für diese Seite.", "No permission for this page."));
-  if (access.page.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
+  if (access.page.locked) throw new HttpError(409, ct("Diese Seite ist schreibgeschützt.", "This page is read-only."));
   await requireModule(pageModule(access.page));
   if (access.page.kind !== "database" && access.page.kind !== "document")
     throw new HttpError(400, ct("Hierhin kann nicht erfasst werden.", "Cannot capture here."));
@@ -344,7 +346,8 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
   const { page, row } = await requireRow(writer, input.pageId, input.rowId, true);
   const raw = (await orm.select({ fields: databasesTable.fields, settings: databasesTable.settings }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]!;
   const fields: Field[] = JSON.parse(raw.fields);
-  const rule = doneRule(fields, raw.settings ? JSON.parse(raw.settings) : undefined);
+  const settings: DatabaseSettings | undefined = raw.settings ? JSON.parse(raw.settings) : undefined;
+  const rule = doneRule(fields, settings);
   if (!rule || !(await visibleFields(user, page, fields)).includes(rule.field))
     throw new HttpError(400, ct("Diese Datenbank kennt kein „Erledigt“.", "This database has no “done” state."));
   const value =
@@ -353,6 +356,26 @@ async function completeTask(user: Identity, input: z.infer<(typeof actionSchemas
       : input.done
         ? rule.values[0]
         : (rule.field.options || []).find((o) => !rule.values.includes(o)) || "";
+  if (!input.done) {
+    // Open already (reopened elsewhere meanwhile): its state stays.
+    // requireRow reads the row as stored: its cells are JSON text.
+    const cells = typeof row.cells === "string" ? storedCells(row.cells) : row.cells;
+    if (!isDone(rule, cells)) return { done: false };
+    // Un-ticked: back to the status from before, a repeating record's
+    // successor goes and rule and reminders return (modules/database-model/completion-undo.ts).
+    // A status that is gone, or that the workflow does not lead back to,
+    // gives way to the first open one.
+    const from = String(cells[rule.field.id] ?? "");
+    const allowed = settings?.workflow?.field === rule.field.id ? settings.workflow.transitions[from] : undefined;
+    const usable = (before: string | boolean) =>
+      before === true || before === false || ((before === "" || !!rule.field.options?.includes(before)) && (!allowed || allowed.includes(before) || !allowed.includes(String(value))));
+    const reopened = await transaction(
+      () =>
+        undoRecordCompletion(writer, { pageId: page.id, rowId: row.id, field: rule.field.id }, (body) => registeredCommandRunner()(writer, body, true), (before) => (usable(before) ? before : value)),
+      writer,
+    );
+    if (reopened) return { done: false };
+  }
   await registeredCommandRunner()(writer, { action: "row.update", pageId: page.id, rowId: row.id, version: row.version, cells: { [rule.field.id]: value } });
   return { done: input.done };
 }

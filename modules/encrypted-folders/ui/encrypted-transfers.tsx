@@ -2,6 +2,7 @@
 // Uploads, moves and ZIPs of encrypted folders on their way
 // (modules/encrypted-folders/ui/encrypted-files.ts): one panel each at the bottom of the
 // window, beside the other uploads.
+import type { ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
@@ -26,6 +27,8 @@ function Job({ job }: { job: SecretJob }) {
   const t = useT();
   const over = job.state !== "running" && !job.failed.length;
   useTimeout(() => closeJob(job.id), over ? 6000 : null);
+  const lost = job.failed.filter((f) => !f.arrived),
+    left = job.failed.filter((f) => f.arrived);
   const text = job.total ? `${t(`${job.done} von ${job.total}`, `${job.done} of ${job.total}`)} · ${percent(job.share)}` : "";
   return (
     <section className={PANEL} aria-label={job.label} data-state={job.state} data-testid="encrypted-transfer">
@@ -48,16 +51,10 @@ function Job({ job }: { job: SecretJob }) {
       )}
       {job.failed.length > 0 && (
         <>
-          <details className="folder-tree-names text-md" open>
-            <summary className="cursor-pointer">{job.failed.length === 1 ? t("Eine Datei ist nicht angekommen", "One file did not arrive") : t(`${job.failed.length} Dateien sind nicht angekommen`, `${job.failed.length} files did not arrive`)}</summary>
-            <ul className={NAME_LIST}>
-              {job.failed.slice(0, 100).map((f, i) => (
-                <li key={i} className="wrap-anywhere">
-                  {f.name}: {f.error}
-                </li>
-              ))}
-            </ul>
-          </details>
+          <Names files={lost}>{lost.length === 1 ? t("Eine Datei ist nicht angekommen", "One file did not arrive") : t(`${lost.length} Dateien sind nicht angekommen`, `${lost.length} files did not arrive`)}</Names>
+          <Names files={left}>
+            {left.length === 1 ? t("Eine Datei ist angekommen, das Original ist aber noch da", "One file arrived, but the original is still there") : t(`${left.length} Dateien sind angekommen, die Originale sind aber noch da`, `${left.length} files arrived, but the originals are still there`)}
+          </Names>
           {job.state !== "running" && (
             <Button size="sm" className="justify-self-start" onClick={() => retryJob(job.id)}>
               {t("Erneut versuchen", "Retry")}
@@ -66,5 +63,21 @@ function Job({ job }: { job: SecretJob }) {
         </>
       )}
     </section>
+  );
+}
+
+function Names({ files, children }: { files: SecretJob["failed"]; children: ReactNode }) {
+  if (!files.length) return null;
+  return (
+    <details className="folder-tree-names text-md" open>
+      <summary className="cursor-pointer">{children}</summary>
+      <ul className={NAME_LIST}>
+        {files.slice(0, 100).map((f, i) => (
+          <li key={i} className="wrap-anywhere">
+            {f.name}: {f.error}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

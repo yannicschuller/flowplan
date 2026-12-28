@@ -183,11 +183,11 @@ test("all or none, only files of folders, only within the workspace, never into 
   await assert.rejects(move(owner, [file.id], doc), /nur in Ordner/);
   await assert.rejects(move(owner, [file.id], foreign), /innerhalb des Arbeitsbereichs/);
   await run("UPDATE pages SET locked=1 WHERE id=?", to);
-  await assert.rejects(move(owner, [file.id], to), /gesperrt/);
+  await assert.rejects(move(owner, [file.id], to), /schreibgeschützt/);
   assert.equal((await listFolder(owner, to)).blocked, "locked");
   await run("UPDATE pages SET locked=0 WHERE id=?", to);
   await run("UPDATE pages SET locked=1 WHERE id=?", from);
-  await assert.rejects(move(owner, [file.id], to), /gesperrt/);
+  await assert.rejects(move(owner, [file.id], to), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", from);
   // Moved within the same folder: nothing happens.
   assert.deepEqual((await move(owner, [file.id], from)).files, []);

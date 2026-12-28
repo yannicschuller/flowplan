@@ -62,6 +62,7 @@ import {
   Note,
   Sparkle,
   TextAa,
+  BookBookmark,
   BookOpen,
   CaretDown,
   CaretRight,
@@ -109,6 +110,7 @@ import { mathActionResult } from "@/modules/math/math-action";
 import { newPlot } from "@/modules/math/plot-config";
 import type { MathAction } from "@/modules/math/math-solve";
 import { showToast } from "@/modules/ui/ui/toast";
+import { ADD_TERM_EVENT, knownTerm, termToAdd } from "@/modules/vocabulary/ui/vocabulary-store";
 import { safeCollisionPadding, safeInsets } from "@/modules/ui/ui/safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/modules/documents/text-menu-placement";
 import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/modules/ui/text-menu-clipboard";
@@ -644,6 +646,8 @@ export function TextMenu({
   }, [place, editor, compactMenu]);
   if (!editor || !place) return null;
   const { from, to, empty } = editor.state.selection;
+  const newTerm = empty ? null : termToAdd(editor.state.doc.textBetween(from, Math.min(to, from + 400), "\n"));
+  const newTermLabel = newTerm && knownTerm(newTerm) ? t("Im Vokabular öffnen", "Open in vocabulary") : t("Zum Vokabular hinzufügen", "Add to vocabulary");
   const block = reactionBlockAt(editor.state.doc, from);
   const blockNode = block !== null ? editor.state.doc.nodeAt(block) : null;
   const mine = new Set(
@@ -1447,6 +1451,17 @@ export function TextMenu({
             onClick={run(() => editor.commands.openFootnote())}
           >
             <Note size={15} /> <span className={compact ? "sr-only" : undefined}>{t("Fußnote", "Footnote")}</span>
+          </button>
+        )}
+        {/* The selected words as a vocabulary's term (#1799). */}
+        {editable && !empty && newTerm && (
+          <button
+            type="button"
+            role="menuitem"
+            title={compact ? newTermLabel : undefined}
+            onClick={run(() => window.dispatchEvent(new CustomEvent(ADD_TERM_EVENT, { detail: { text: newTerm } })))}
+          >
+            <BookBookmark size={15} /> <span className={compact ? "sr-only" : undefined}>{newTermLabel}</span>
           </button>
         )}
         {!empty && !clipboardRow && !compact && (

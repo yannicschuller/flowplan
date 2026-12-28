@@ -20,6 +20,7 @@ import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { checkedOfficeServer, type Env, OFFICE_TEXTS, officeAddress, officeAllowPrivate, officeServerFromEnv, overHttps, serverAt, type OfficeServer } from "@/modules/instance/office-server-address";
+import { OWN_OFFICE_OFFER } from "@/modules/files/office-edit";
 import { isOfficeExtension, type OfficeExtension, type OfficeOffer } from "@/modules/shared/office-formats";
 import { proofKey, type ProofKeys } from "./office-proof";
 import { safeFetch } from "@/modules/platform/safe-fetch";
@@ -164,11 +165,12 @@ const offerOf = (found: Discovery): Pick<OfficeOffer, "edit" | "view"> => ({
   edit: [...found.actions].filter(([, a]) => a.edit).map(([extension]) => extension),
   view: [...found.actions].filter(([, a]) => !a.edit && a.view).map(([extension]) => extension),
 });
-// For the app (modules/api/api.ts bootstrap): null without an office server. A slow
-// one holds nobody up: until its discovery is read, nothing is offered.
+// For the app (modules/api/api.ts bootstrap): without an office server Flowplan's own
+// editors (null when they are switched off). A slow one holds nobody up:
+// until its discovery is read, nothing is offered.
 export async function officeOffer(patience = 1500): Promise<OfficeOffer | null> {
   const server = await officeServer();
-  if (!server) return null;
+  if (!server) return (await instanceSettings()).officeEditors ? OWN_OFFICE_OFFER : null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const found = await Promise.race([discovery(server), new Promise<null>((done) => (timer = setTimeout(() => done(null), patience)))]);
   clearTimeout(timer);

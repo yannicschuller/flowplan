@@ -106156,6 +106156,2243 @@
         "tests/mime-parse.test.ts"
       ],
       "note": "Measure the synchronous parser budget with CPU time so scheduler stalls do not exhaust it."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "checkConfig",
+        "ensureRepositoryOptions",
+        "dropRepository",
+        "dropLinks",
+        "lockMapping",
+        "saveMapping",
+        "issueSyncLabels",
+        "defaultNames",
+        "createIssueSyncFields",
+        "issueSyncOverview",
+        "issueSyncDatabase",
+        "issueReadCredentials"
+      ],
+      "to": [
+        "modules/issues/issue-connections.ts"
+      ],
+      "note": "Sync fd6f308e: several repositories per database (#1839) ported into issue-connections.ts with the query builder; dropLinks is deleteMappingData. ensureRepositoryOptions, dropRepository, lockMapping and sqlTime are exported for issue-sync.ts. Raw: saveMapping's search of records that name an added repository (dialect jsonKey)."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "issueSyncConfigSchema"
+      ],
+      "to": [
+        "modules/database-model/issue-sync-config.ts"
+      ],
+      "note": "Sync fd6f308e: the schema is in database-model; the repository property is there."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "saveRun",
+        "linkOfIssue",
+        "applyIssue",
+        "storeLink",
+        "pullComments",
+        "pushComments",
+        "pull",
+        "restoreRepositories",
+        "pushCandidates",
+        "push",
+        "pushRecord",
+        "syncIssues",
+        "receiveIssueWebhook"
+      ],
+      "to": [
+        "modules/issues/issue-sync.ts"
+      ],
+      "note": "Sync fd6f308e: one context per repository as upstream, with the query builder. pushRecord also skips a record whose encrypted or unreadable document gives a null body, and saveRun replaces the fork's saveMapState. Raw: restoreRepositories' search (dialect jsonKey)."
+    },
+    {
+      "from": "modules/issues/ui/issue-sync-database.tsx",
+      "names": [
+        "Config",
+        "MapState",
+        "Status",
+        "IssueSyncDialog"
+      ],
+      "to": [
+        "modules/issues/ui/issue-sync-database.tsx"
+      ],
+      "note": "Sync fd6f308e: Config is the schema's type and the state PublicMapState of issue-sync-repos.ts; the dialog keeps useAbortableTask for its requests, reads the 409 with Zod (takenDatabase, takenRepo) and has the repository list as utilities (upstream .issue-sync-repos, .issue-sync-repo, .issue-sync-repos-note)."
+    },
+    {
+      "from": "modules/issues/ui/git-settings.tsx",
+      "names": [
+        "GitSettings"
+      ],
+      "to": [
+        "modules/issues/ui/git-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton ported; requests stay in useAbortableTask."
+    },
+    {
+      "from": "modules/issues/ui/issue-sync-settings.tsx",
+      "names": [
+        "IssueSyncSettings"
+      ],
+      "to": [
+        "modules/issues/ui/issue-sync-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton, ConfirmButton and the list of repositories ported; requests stay in useAbortableTask, layout as utilities."
+    },
+    {
+      "from": "modules/appointments/ui/booking-client.tsx",
+      "names": [
+        "BookingClient",
+        "QuestionField"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-client.tsx",
+        "modules/appointments/ui/styles.ts",
+        "modules/appointments/ui/slot-picker.tsx"
+      ],
+      "note": "Sync fd6f308e: the form as an own history entry ported with useSubscription and a Zod check of the state; upstream's .fp-select and coarse-pointer font size of .booking-field are BOOKING_INPUT and the zone select's pointer-coarse:text-lg."
+    },
+    {
+      "from": "modules/appointments/ui/type-editor.tsx",
+      "names": [
+        "TypeEditor"
+      ],
+      "to": [
+        "modules/appointments/ui/type-editor.tsx"
+      ],
+      "note": "Sync fd6f308e: new types start switched off until saved and the save button confirms, as upstream; the fork's settings dialog parts stay."
+    },
+    {
+      "from": "modules/appointments/ui/page-settings.tsx",
+      "names": [
+        "PageSettings",
+        "TypeList"
+      ],
+      "to": [
+        "modules/appointments/ui/page-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton and new types switched off ported."
+    },
+    {
+      "from": "modules/appointments/ui/embed-settings.tsx",
+      "names": [
+        "EmbedDialog"
+      ],
+      "to": [
+        "modules/appointments/ui/embed-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton ported, layout as utilities."
+    },
+    {
+      "from": "modules/appointments/ui/one-time-links.tsx",
+      "names": [
+        "OneTimeLinks"
+      ],
+      "to": [
+        "modules/appointments/ui/one-time-links.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton ported, layout as utilities."
+    },
+    {
+      "from": "modules/appointments/ui/labels.ts",
+      "names": [
+        "placeLabel"
+      ],
+      "to": [
+        "modules/scheduling/ui/place-label.ts"
+      ],
+      "note": "Sync fd6f308e: the meeting view of scheduling shows it too and must not import appointments; labels.ts re-exports it."
+    },
+    {
+      "from": "modules/calendar/recurrence-detach.ts",
+      "names": [
+        "detachOccurrence"
+      ],
+      "to": [
+        "modules/calendar/recurrence-detach.ts"
+      ],
+      "note": "Sync fd6f308e: the refusal for hidden date properties ported on top of the query builder."
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "patchOf"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts"
+      ],
+      "note": "Sync fd6f308e: translation context of Event ported."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-subscribe.tsx",
+      "names": [
+        "Subscribe",
+        "CalDavSync"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-subscribe.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton ported into the fork's SubscribeDialog."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-sync-dialog.tsx",
+      "names": [
+        "CalendarSyncDialog"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-sync-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton of the sync ported; run answers whether it worked."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-wizard.tsx",
+      "names": [
+        "CalendarWizard",
+        "IcsStep"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton of the address test ported; the test answers whether it worked, layout as utilities."
+    },
+    {
+      "from": "modules/scheduling/reminders.ts",
+      "names": [
+        "schedulingDueRound"
+      ],
+      "to": [
+        "modules/api/notification-hooks.ts"
+      ],
+      "note": "Sync fd6f308e: the rounds of rooms, office and appointments run in the notification hooks, because scheduling must not import office; officeLiveRound belongs there."
+    },
+    {
+      "from": "modules/scheduling/ui/meeting-view.tsx",
+      "names": [
+        "MeetingScreen",
+        "MeetingDetailView"
+      ],
+      "to": [
+        "modules/scheduling/ui/meeting-view.tsx"
+      ],
+      "note": "Sync fd6f308e: the place of a booking, no call or guest link for a meeting in person, browserZone and CopyButton ported."
+    },
+    {
+      "from": "modules/scheduling/ui/meeting-wizard.tsx",
+      "names": [
+        "WhatStep",
+        "Summary"
+      ],
+      "to": [
+        "modules/scheduling/ui/meeting-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: upstream's text changes ported, layout as utilities."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.tsx",
+      "names": [
+        "SidebarCalendar"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "Sync fd6f308e: times of entries over several days ported into the fork's agenda."
+    },
+    {
+      "from": "modules/home/dashboard.ts",
+      "names": [
+        "saveDashboard",
+        "withHiddenLinks",
+        "tileData",
+        "dashboardData"
+      ],
+      "to": [
+        "modules/home/dashboard.ts"
+      ],
+      "note": "Sync fd6f308e: Drizzle queries and typed tiles; hidden tiles and links are kept on save and counted for editors as upstream does; mayKnow, shownTiles and linkedPages live in modules/document-model/dashboard-tiles.ts."
+    },
+    {
+      "from": "modules/home/ui/dashboard-view.tsx",
+      "names": [
+        "DashboardView",
+        "fitValue",
+        "TileBody",
+        "ViewTile",
+        "TileEditor"
+      ],
+      "to": [
+        "modules/home/ui/dashboard-view.tsx"
+      ],
+      "note": "Sync fd6f308e: fitValue is a callback ref, refresh() keeps what is shown when offline and runs through useWorkspaceChanges, drafts are typed TileDraft without casts; page links, looks, several measures and series are ported."
+    },
+    {
+      "from": "modules/home/ui/widgets.tsx",
+      "names": [
+        "AgendaEntry"
+      ],
+      "to": [
+        "modules/home/ui/widgets.tsx"
+      ],
+      "note": "Sync fd6f308e: the start of an entry is checked instead of asserted; the end over midnight is ported."
+    },
+    {
+      "from": "modules/publishing/public-value.ts",
+      "names": [
+        "publicText"
+      ],
+      "to": [
+        "modules/publishing/public-value.ts"
+      ],
+      "note": "Sync fd6f308e: the value takes the type of cellLabel instead of unknown."
+    },
+    {
+      "from": "modules/publishing/ui/publication-domain.tsx",
+      "names": [
+        "PublicationDomain"
+      ],
+      "to": [
+        "modules/publishing/ui/publication-domain.tsx"
+      ],
+      "note": "Sync fd6f308e: run() returns the next state or null; the value is copied with CopyButton, which reports a refusal in its own words."
+    },
+    {
+      "from": "modules/publishing/ui/domain-wizard.tsx",
+      "names": [
+        "DomainWizard"
+      ],
+      "to": [
+        "modules/publishing/ui/domain-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork dialog keeps its layout; CopyButton is ported."
+    },
+    {
+      "from": "modules/publishing/ui/share-dialog.tsx",
+      "names": [
+        "ShareDialog"
+      ],
+      "to": [
+        "modules/publishing/ui/share-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton in the fork's footer, the copied state is gone."
+    },
+    {
+      "from": "modules/publishing/ui/share-links.tsx",
+      "names": [
+        "ShareLinks"
+      ],
+      "to": [
+        "modules/publishing/ui/share-links.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton in the fork rows."
+    },
+    {
+      "from": "modules/publishing/ui/record-share-dialog.tsx",
+      "names": [
+        "RecordShareDialog"
+      ],
+      "to": [
+        "modules/publishing/ui/record-share-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton in the fork dialog."
+    },
+    {
+      "from": "modules/publishing/ui/space-publish-dialog.tsx",
+      "names": [
+        "SpacePublishDialog"
+      ],
+      "to": [
+        "modules/publishing/ui/space-publish-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton in the fork dialog."
+    },
+    {
+      "from": "modules/collect/ui/collect-dialog.tsx",
+      "names": [
+        "CollectDialog"
+      ],
+      "to": [
+        "modules/collect/ui/collect-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton in the fork dialog; a created link is still copied at once."
+    },
+    {
+      "from": "modules/publishing/ui/public-page.tsx",
+      "names": [
+        "publicValue",
+        "renderPublishedPage"
+      ],
+      "to": [
+        "modules/publishing/ui/public-page.tsx"
+      ],
+      "note": "Sync fd6f308e: LocalDay without `long` (the fork writes dates as yyyy-mm-dd); reader, sprints, CardCheck and highlighted text are ported."
+    },
+    {
+      "from": "modules/publishing/ui/public-record.tsx",
+      "names": [
+        "renderPublicRecord",
+        "propertyValue"
+      ],
+      "to": [
+        "modules/publishing/ui/public-record.tsx"
+      ],
+      "note": "Sync fd6f308e: LocalDay without `long`; reader and sprints are ported."
+    },
+    {
+      "from": "modules/publishing/ui/public-views.tsx",
+      "names": [
+        "PublicChart"
+      ],
+      "to": [
+        "modules/publishing/ui/public-views.tsx"
+      ],
+      "note": "Sync fd6f308e: styled with utilities; several series and the reader are ported."
+    },
+    {
+      "from": "modules/screens/ui/database-calendar.tsx",
+      "names": [
+        "DatabaseCalendar"
+      ],
+      "to": [
+        "modules/screens/ui/database-calendar.tsx"
+      ],
+      "note": "Sync fd6f308e: the clock takes no time format in the fork, rows come from rowById/monthLanes; who may move, clear or edit a date follows record-rights as upstream."
+    },
+    {
+      "from": "modules/screens/ui/database-tools.tsx",
+      "names": [
+        "DatabaseTools"
+      ],
+      "to": [
+        "modules/screens/ui/database-tools.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork menu gets the entry \"Vocabulary\"."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Sync fd6f308e: \"Filter\" in a column's menu keeps the fork's filter row (sheet on phones) through addFilter(); the full editor with `start` opens for nested groups and compact views. changeLayout() uses viewTypePatch and is also a row \"Layout\" in the phone's settings dialog. Reading mode hides the trash in the record's More menu (the fork has no footer button). The property dialog's linked database is read with useAbortableTask({ reload: targetChanges }). recordLink() feeds CopyButton and the menu."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "RowTitle"
+      ],
+      "to": [
+        "modules/screens/ui/record-title-editors.tsx"
+      ],
+      "note": "Sync fd6f308e: in record-title-editors.tsx; the notice about a replaced title compares the draft's revision in useLayoutSync."
+    },
+    {
+      "from": "modules/screens/ui/all-calendars.css",
+      "names": [
+        ".all-calendars-dot",
+        "@supports (color: color-mix(in srgb, red, blue)) › .all-calendars-dot"
+      ],
+      "to": [
+        "modules/screens/ui/all-calendars.tsx"
+      ],
+      "note": "Sync fd6f308e: the style sheet stays deleted; DOT in all-calendars.tsx has the colour itself and color-mix() behind supports-[…]."
+    },
+    {
+      "from": "modules/databases/row-queue.ts",
+      "names": [
+        "Unsent"
+      ],
+      "to": [
+        "modules/databases/row-queue.ts"
+      ],
+      "note": "Sync fd6f308e: the body is the zod-derived RowCommand instead of Record<string, unknown>; track() and unsent() are ported."
+    },
+    {
+      "from": "modules/databases/database-operations.ts",
+      "names": [
+        "assertDates"
+      ],
+      "to": [
+        "modules/databases/cell-patch.ts"
+      ],
+      "note": "Sync fd6f308e: in cell-patch.ts, takes Row[\"cells\"]; re-exported from database-operations.ts."
+    },
+    {
+      "from": "modules/databases/type-conversion-server.ts",
+      "names": [
+        "convertTypes"
+      ],
+      "to": [
+        "modules/databases/type-conversion-server.ts"
+      ],
+      "note": "Sync fd6f308e: generic result of keep and typed cells instead of unknown and assertions."
+    },
+    {
+      "from": "modules/databases/type-conversion.ts",
+      "names": [
+        "convertStored"
+      ],
+      "to": [
+        "modules/databases/type-conversion.ts"
+      ],
+      "note": "Sync fd6f308e: isCellText/isCellNumber of database-model/empty-value.ts instead of typeof."
+    },
+    {
+      "from": "modules/databases/ui/chart-measures.tsx",
+      "names": [
+        "ChartMeasures"
+      ],
+      "to": [
+        "modules/databases/ui/chart-measures.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind utilities on .chart-measures and .chart-measure, takes Field[], checked aggregate instead of assertions."
+    },
+    {
+      "from": "modules/databases/ui/column-header-menu.tsx",
+      "names": [
+        "ColumnHeaderMenu"
+      ],
+      "to": [
+        "modules/databases/ui/column-header-menu.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork's menu: its item \"Filtern\" is upstream's \"Filter hinzufügen\"; no second item."
+    },
+    {
+      "from": "modules/databases/ui/database-chart.tsx",
+      "names": [
+        "ChartGraphic",
+        "SeriesGraphic",
+        "AxisTitles"
+      ],
+      "to": [
+        "modules/databases/ui/database-chart.tsx"
+      ],
+      "note": "Sync fd6f308e: utilities on the SVG classes; upstream logic unchanged."
+    },
+    {
+      "from": "modules/databases/ui/database-chart.tsx",
+      "names": [
+        "DatabaseChart",
+        "ChartSettings"
+      ],
+      "to": [
+        "modules/databases/ui/database-chart.tsx"
+      ],
+      "note": "Sync fd6f308e: utilities (the tile variant of .chart-heading too), no assertions; the settings get the stored chart, so saving keeps further values of hidden properties (upstream passes the readable one and drops them)."
+    },
+    {
+      "from": "modules/databases/ui/database-sprints.tsx",
+      "names": [
+        "CompleteSprint"
+      ],
+      "to": [
+        "modules/databases/ui/database-sprints.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork's form state and types; movable() as upstream."
+    },
+    {
+      "from": "modules/databases/ui/formula-editor.tsx",
+      "names": [
+        "FormulaEditor"
+      ],
+      "to": [
+        "modules/databases/ui/formula-editor.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork's effects hooks; text change ported."
+    },
+    {
+      "from": "modules/databases/ui/sticky-table-head.ts",
+      "names": [
+        "useStickyTableHead"
+      ],
+      "to": [
+        "modules/databases/ui/sticky-table-head.ts"
+      ],
+      "note": "Sync fd6f308e: the fork's effects hooks; the selection bar (#1829) is ported as is."
+    },
+    {
+      "from": "modules/databases/ui/database-toolbar.tsx",
+      "names": [
+        "useFilterDraft",
+        "FilterChipBody",
+        "FilterChipRow",
+        "DatabaseToolbarChips"
+      ],
+      "to": [
+        "modules/databases/ui/database-toolbar.tsx"
+      ],
+      "note": "Sync fd6f308e: filterSeed/seed instead of upstream's filterStart/start: no second condition on a property that has one; saved only once edited (#1793). FilterChipRow is the fork's."
+    },
+    {
+      "from": "modules/databases/ui/cell-input.tsx",
+      "names": [
+        "CellInputBody"
+      ],
+      "to": [
+        "modules/databases/ui/cell-input.tsx"
+      ],
+      "note": "Sync fd6f308e: tellReplaced() is not used: an unsubmitted draft is never replaced by another value here."
+    },
+    {
+      "from": "modules/record-access/field-access.ts",
+      "names": [
+        "standingRights"
+      ],
+      "to": [
+        "modules/record-access/field-access.ts"
+      ],
+      "note": "Sync fd6f308e: typed declaration instead of `as Identity`."
+    },
+    {
+      "from": "modules/admin/account-create.ts",
+      "names": [
+        "adminCreateAccount",
+        "sendWelcome",
+        "adminResendWelcome"
+      ],
+      "to": [
+        "modules/admin/account-create.ts"
+      ],
+      "note": "Sync fd6f308e: the welcome mail in the inviter's known language (knownLocale) as upstream; the texts say K-Note, the queries are the query builder."
+    },
+    {
+      "from": "modules/admin/instance-ops.ts",
+      "names": [
+        "workspaceBytes"
+      ],
+      "to": [
+        "modules/instance/workspace-quota.ts"
+      ],
+      "note": "Sync fd6f308e: sums office_updates and office_rooms as upstream; the sum is in modules/instance/workspace-quota.ts, raw sql`` for the two tables without a Drizzle schema."
+    },
+    {
+      "from": "modules/admin/user-limits.ts",
+      "names": [
+        "STORED",
+        "userBytes",
+        "usersUsage"
+      ],
+      "to": [
+        "modules/admin/user-limits.ts"
+      ],
+      "note": "Sync fd6f308e: upstream's list of what counts for a person, as objects with sql`` parts; usersUsage and userBytes both read it, so a new row in upstream's STORED is one new entry here."
+    },
+    {
+      "from": "modules/auth/member-name.ts",
+      "names": [
+        "renameMember"
+      ],
+      "to": [
+        "modules/auth/member-name.ts"
+      ],
+      "note": "Sync fd6f308e: rights are checked before nameManagedBy as upstream, so nobody without rights learns that a name is managed; query builder."
+    },
+    {
+      "from": "modules/auth/ui/login.tsx",
+      "names": [
+        "Login"
+      ],
+      "to": [
+        "modules/auth/ui/login.tsx"
+      ],
+      "note": "Sync fd6f308e: the resend button is upstream's lazy ConfirmButton; the fork's run returns nothing, so it is split into begin and refused, which the button uses. It waits for hydration."
+    },
+    {
+      "from": "modules/auth/ui/two-factor.tsx",
+      "names": [
+        "TwoFactorSettings"
+      ],
+      "to": [
+        "modules/auth/ui/two-factor.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream; copying again clears the note of a refused copy."
+    },
+    {
+      "from": "modules/auth/ui/integration-settings.tsx",
+      "names": [
+        "McpSettings"
+      ],
+      "to": [
+        "modules/auth/ui/integration-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream; a refused copy is said by its toast, not through onError."
+    },
+    {
+      "from": "modules/settings-kit/app-back.ts",
+      "names": [
+        "locationKey"
+      ],
+      "to": [
+        "modules/settings-kit/navigation-place.ts"
+      ],
+      "note": "Sync fd6f308e: the office editor's address, in the fork's navigation-place.ts."
+    },
+    {
+      "from": "modules/settings-kit/history-nav.ts",
+      "names": [
+        "stepOf"
+      ],
+      "to": [
+        "modules/settings-kit/navigation-place.ts"
+      ],
+      "note": "Sync fd6f308e: the office editor's address, in the fork's navigation-place.ts."
+    },
+    {
+      "from": "modules/settings-kit/ui/settings-ui.tsx",
+      "names": [
+        "SaveBar",
+        "SaveActions",
+        "confirmOf",
+        "useSaveState",
+        "useSaveButton",
+        "SaveState"
+      ],
+      "to": [
+        "modules/ui/ui/form-primitives.tsx"
+      ],
+      "note": "Sync fd6f308e: these are in the fork's form primitives; settings-ui.tsx does not re-export them."
+    },
+    {
+      "from": "modules/settings/ui/admin/parts.tsx",
+      "names": [
+        "InstanceText"
+      ],
+      "to": [
+        "modules/settings/ui/admin/parts.tsx"
+      ],
+      "note": "Sync fd6f308e: SaveActions with useAdminSaveButton (new): useAdminSave with the time a button confirms, so secrets stay out of the error. Other admin sections use it where upstream has useSaveButton."
+    },
+    {
+      "from": "modules/settings/ui/admin/mail.tsx",
+      "names": [
+        "MailSection",
+        "GivenUp"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButtons as upstream, errors through adminRequestError and useAdminSaveButton."
+    },
+    {
+      "from": "modules/settings/ui/admin/messengers.tsx",
+      "names": [
+        "MessengersSection"
+      ],
+      "to": [
+        "modules/settings/ui/admin/messengers.tsx"
+      ],
+      "note": "Sync fd6f308e: a state of its own for removing the bot as upstream, with useAdminSave."
+    },
+    {
+      "from": "modules/settings/ui/admin/office-server.tsx",
+      "names": [
+        "OfficeServerSettings"
+      ],
+      "to": [
+        "modules/settings/ui/admin/office-server.tsx"
+      ],
+      "note": "Sync fd6f308e: the switch for the own editors and SaveActions as upstream, on K-Note's layout; K-Note in the texts."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-parts.tsx",
+      "names": [
+        "useOps"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-parts.tsx"
+      ],
+      "note": "Sync fd6f308e: send answers whether the test worked as upstream; errors stay classified by the fork."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-usage.tsx",
+      "names": [
+        "Traffic"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-traffic.tsx"
+      ],
+      "note": "Sync fd6f308e: the table with the time column is in the fork's monitoring-traffic.tsx."
+    },
+    {
+      "from": "modules/settings/ui/admin/update-check-now.tsx",
+      "names": [
+        "UpdateCheckNow"
+      ],
+      "to": [
+        "modules/settings/ui/admin/update-check-now.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton as upstream, with useAdminAction."
+    },
+    {
+      "from": "modules/settings/ui/admin/error-issue-dialog.tsx",
+      "names": [
+        "ErrorIssueDialog"
+      ],
+      "to": [
+        "modules/settings/ui/admin/error-issue-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream; a refused copy stays said in the dialog."
+    },
+    {
+      "from": "modules/settings/ui/admin-directory.tsx",
+      "names": [
+        "AdminDirectory"
+      ],
+      "to": [
+        "modules/settings/ui/admin-directory.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream; a refused copy goes to the directory's error handler."
+    },
+    {
+      "from": "modules/settings/ui/diagnostics-copy.tsx",
+      "names": [
+        "DiagnosticsCopy"
+      ],
+      "to": [
+        "modules/settings/ui/diagnostics-copy.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream; copying again clears the note of a refused copy."
+    },
+    {
+      "from": "modules/settings/ui/user/members.tsx",
+      "names": [
+        "InviteItem",
+        "InviteLinkItem",
+        "InviteLinkSheet"
+      ],
+      "to": [
+        "modules/settings/ui/user/members.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton and CopyButton as upstream; a refused copy never repeats the invitation address, which upstream shows as the error."
+    },
+    {
+      "from": "modules/settings/ui/user/slack-import.tsx",
+      "names": [
+        "SlackImportRow"
+      ],
+      "to": [
+        "modules/settings/ui/user/slack-import.tsx"
+      ],
+      "note": "Sync fd6f308e: waits with waitForJob (#1819) as upstream; the summary is parsed with zod and a failed job is said by the import's own importMessage."
+    },
+    {
+      "from": "modules/settings/ui/user/themes.tsx",
+      "names": [
+        "ThemesSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/themes.tsx"
+      ],
+      "note": "Sync fd6f308e: ThemeSwatch and useThemeName of modules/appearance/ui/theme-swatch.tsx as upstream."
+    },
+    {
+      "from": "modules/settings/ui/user/workspace.tsx",
+      "names": [
+        "WorkspaceSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/workspace.tsx"
+      ],
+      "note": "Sync fd6f308e: the name's button confirms with useSettingsSaveButton (new, modules/settings/ui/user-context.tsx)."
+    },
+    {
+      "from": "modules/settings/ui/user/drive.tsx",
+      "names": [
+        "CopyValue"
+      ],
+      "to": [
+        "modules/settings/ui/user/drive.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton as upstream on K-Note's utilities."
+    },
+    {
+      "from": "modules/settings/ui/user/appearance.tsx",
+      "names": [
+        "AppearanceSection"
+      ],
+      "to": [
+        "modules/settings/ui/user/appearance.tsx"
+      ],
+      "note": "Sync fd6f308e: the vocabulary switch as upstream, saved with useSettingsSave."
+    },
+    {
+      "from": "modules/settings/ui/admin/branding.tsx",
+      "names": [
+        "BrandingTexts"
+      ],
+      "to": [
+        "modules/settings/ui/admin/branding.tsx"
+      ],
+      "note": "Sync fd6f308e: SaveActions as upstream; the draft follows the stored settings during render, not in an effect."
+    },
+    {
+      "from": "modules/comments/ui/page-comment-field.tsx",
+      "names": [
+        "PageCommentField"
+      ],
+      "to": [
+        "modules/comments/ui/page-comment-field.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork's own takeover (FieldTakeOver: the plain field stays until the composer loaded, takes text and caret) instead of upstream's form states, unseen and onReady; ported: Enter in the compact field before the composer is there keeps the wish to send and submits after the takeover."
+    },
+    {
+      "from": "modules/comments/ui/page-comment-form.tsx",
+      "names": [
+        "PageCommentForm"
+      ],
+      "to": [
+        "modules/comments/ui/page-comment-form.tsx"
+      ],
+      "note": "Sync fd6f308e: no unseen/onReady props; the fork's takeOver does what they do."
+    },
+    {
+      "from": "modules/editor-kit/ui/comment-composer.tsx",
+      "names": [
+        "CommentComposer"
+      ],
+      "to": [
+        "modules/editor-kit/ui/comment-composer.tsx"
+      ],
+      "note": "Sync fd6f308e: no onReady prop; the fork's takeOver does what it does."
+    },
+    {
+      "from": "modules/editor-kit/ui/expand-viewer.tsx",
+      "names": [
+        "ExpandViewer"
+      ],
+      "to": [
+        "modules/editor-kit/ui/expand-viewer.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton with the fork's button class, keyed by the slide, a refusal shown in the viewer's own message line (onRefused)."
+    },
+    {
+      "from": "modules/documents/ui/code-block.tsx",
+      "names": [
+        "CodeView"
+      ],
+      "to": [
+        "modules/documents/ui/code-block.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton with useConfirm instead of CopyButton, so the block menu's Copy and the button share one copy function and state."
+    },
+    {
+      "from": "modules/documents/ui/markdown-source.tsx",
+      "names": [
+        "MarkdownSourceView"
+      ],
+      "to": [
+        "modules/documents/ui/markdown-source.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton reports a refusal through onError."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "NewPageDialog"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: office tiles in K-Note's look (Tailwind, lower tiles, descriptions for screen readers only), texts say K-Note, officeTypes checked with satisfies."
+    },
+    {
+      "from": "modules/documents/ui/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "Sync fd6f308e: 'Zum Vokabular hinzufügen' sits in the action row; icon with tooltip in the compact panel."
+    },
+    {
+      "from": "modules/documents/ui/read-only-document.tsx",
+      "names": [
+        "ReadOnlyDocument"
+      ],
+      "to": [
+        "modules/documents/ui/read-only-document.tsx"
+      ],
+      "note": "Sync fd6f308e: the DOM work is the fork's decorateDocument, which marks vocabulary terms and takes the marks away again; readNumber comes from modules/shared/read-number.ts."
+    },
+    {
+      "from": "modules/documents/ui/title-save.ts",
+      "names": [
+        "useTitleSave"
+      ],
+      "to": [
+        "modules/documents/ui/title-save.ts"
+      ],
+      "note": "Sync fd6f308e: travelling lives in createTitleSaver, not in a ref; leaving sends pending ?? travelling as upstream."
+    },
+    {
+      "from": "modules/documents/page-transfer.ts",
+      "names": [
+        "assertMayCarry",
+        "hasOwnRights"
+      ],
+      "to": [
+        "modules/documents/page-transfer.ts"
+      ],
+      "note": "Sync fd6f308e: Drizzle and zod parsing of the stored database, trashed rows and versions; the same refusal."
+    },
+    {
+      "from": "modules/pdf/ink-store.ts",
+      "names": [
+        "saveFileInk",
+        "saveFileRecognized"
+      ],
+      "to": [
+        "modules/pdf/ink-store.ts"
+      ],
+      "note": "Sync fd6f308e: the lock text arrived in the fork's writableFile, which both saves use."
+    },
+    {
+      "from": "modules/pdf/ui/pdf-annotations.tsx",
+      "names": [
+        "usePdfAnnotations"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-annotations.tsx"
+      ],
+      "note": "Sync fd6f308e: the notice about a new file version is set while rendering when the state changes, not in an effect; saveOrDiscard, refused and downloadAnnotated(shown) as upstream."
+    },
+    {
+      "from": "modules/whiteboards/ui/rack-card.tsx",
+      "names": [
+        "CopyValue"
+      ],
+      "to": [
+        "modules/whiteboards/ui/rack-card.tsx"
+      ],
+      "note": "Sync fd6f308e: the fork's CARD_BUTTON class."
+    },
+    {
+      "from": "modules/whiteboards/ui/board-extras.tsx",
+      "names": [
+        "useBoardExtras"
+      ],
+      "to": [
+        "modules/whiteboards/ui/board-extras.tsx"
+      ],
+      "note": "Sync fd6f308e: linkTo is a plain function over api.pageId."
+    },
+    {
+      "from": "modules/whiteboards/ui/frames-panel.tsx",
+      "names": [
+        "FramesPanel"
+      ],
+      "to": [
+        "modules/whiteboards/ui/frames-panel.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton with ACTION_DEFAULT."
+    },
+    {
+      "from": "modules/whiteboards/ui/rich-text.tsx",
+      "names": [
+        "RichText"
+      ],
+      "to": [
+        "modules/whiteboards/ui/rich-text.tsx"
+      ],
+      "note": "Sync fd6f308e: BOARD_HEADING instead of wb-heading; vocabulary marks as upstream."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Sync fd6f308e: no finally in sync: travelling is cleared after the try/catch; sync on hiding reports its error; keep timer, leftWith, beforeunload and visibilitychange as upstream."
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-store.ts",
+      "names": [
+        "refreshVocabulary"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-store.ts"
+      ],
+      "note": "Sync fd6f308e: conditionalGet of the fork's ui.tsx (one typed cache per caller) instead of apiIfChanged."
+    },
+    {
+      "from": "modules/notifications/notification-events.ts",
+      "names": [
+        "display"
+      ],
+      "to": [
+        "modules/notifications/notification-events.ts"
+      ],
+      "note": "Sync fd6f308e: upstream names files, sprints and checklists in a notice with cellLabel (modules/database-model) and databaseSettings (modules/databases), both of a higher layer. The fork reads the sprints through notificationHooks().databases.settings, the file names with Drizzle, and keeps a small copy of the checklist text (checklistItem, checklistText): change it together with cellLabel."
+    },
+    {
+      "from": "modules/workflows/inline.ts",
+      "names": [
+        "runInlineWorkflows"
+      ],
+      "to": [
+        "modules/workflows/dispatch.ts"
+      ],
+      "note": "Sync fd6f308e: the runner reaches triggerMatches as the resolved identity (runnerIdentity), so a trigger never tells of a property the runner may not read; upstream passes a bare { id }. Never pass null here."
+    },
+    {
+      "from": "modules/workflows/events.ts",
+      "names": [
+        "dispatchOne"
+      ],
+      "to": [
+        "modules/workflows/dispatch.ts"
+      ],
+      "note": "Sync fd6f308e: the runner is resolved for every trigger, no longer for booking triggers only: triggerMatches leaves out properties hidden from the runner."
+    },
+    {
+      "from": "modules/workflows/inline.ts",
+      "names": [
+        "batchFor",
+        "ruleRights"
+      ],
+      "to": [
+        "modules/workflows/inline.ts"
+      ],
+      "note": "Sync fd6f308e: the batch carries the stored row (stored), so the values worked out for the rule's person see created_at and updated_at; upstream passes the three columns of batch.row."
+    },
+    {
+      "from": "modules/workflows/nodes/types.ts",
+      "names": [
+        "InlineBatch"
+      ],
+      "to": [
+        "modules/workflows/nodes/types.ts"
+      ],
+      "note": "Sync fd6f308e: stored holds the whole row for ruleRights (inline.ts)."
+    },
+    {
+      "from": "modules/workflows/nodes/records.ts",
+      "names": [
+        "applyTemplateOnce"
+      ],
+      "to": [
+        "modules/workflows/apply-template-once.ts"
+      ],
+      "note": "Sync fd6f308e: takes what the rule's person may not change (locked) and leaves it out of the template; the values of a record created by a rule leave out the same."
+    },
+    {
+      "from": "modules/forms/ui/survey-builder.tsx",
+      "names": [
+        "SurveyBuilder"
+      ],
+      "to": [
+        "modules/forms/ui/survey-builder.tsx"
+      ],
+      "note": "Sync fd6f308e: a form turned into a survey is saved at once by starting at revision 1 (upstream: dirty from the start). Copying uses CopyButton."
+    },
+    {
+      "from": "modules/notifications/ui/webhook-settings.tsx",
+      "names": [
+        "WebhookSettings",
+        "WebhookEditor"
+      ],
+      "to": [
+        "modules/notifications/ui/webhook-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: the test buttons are ConfirmButtons and sendTest answers whether it was sent; copying the Slack address uses CopyButton, a refusal is a toast instead of the line beside the button."
+    },
+    {
+      "from": "modules/notifications/ui/messenger-settings.tsx",
+      "names": [
+        "MessengerSettings"
+      ],
+      "to": [
+        "modules/notifications/ui/messenger-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: act answers whether it worked, for the ConfirmButton of the test message; the note about sending is gone, the button shows it."
+    },
+    {
+      "from": "modules/workflows/ui/automation-task.tsx",
+      "names": [
+        "useTaskSchema"
+      ],
+      "to": [
+        "modules/workflows/ui/automation-task.tsx"
+      ],
+      "note": "Sync fd6f308e: read again on workspace changes through useAbortableTask's reload. The first person, due date and link are filled in only when the schema arrives first; upstream fills an emptied one again after every change."
+    },
+    {
+      "from": "modules/workflows/ui/config-form.tsx",
+      "names": [
+        "ComparedWith",
+        "ComparedValues",
+        "GroupEditor",
+        "CasesEditor"
+      ],
+      "to": [
+        "modules/workflows/ui/config-form.tsx"
+      ],
+      "note": "Sync fd6f308e: as upstream, but read from incomplete drafts through comparison() and written over the untouched rest; .wf-values, .wf-number and .wf-list-item are utilities."
+    },
+    {
+      "from": "modules/workflows/ui/use-kept.ts",
+      "names": [
+        "useKept"
+      ],
+      "to": [
+        "modules/workflows/ui/config-form.tsx"
+      ],
+      "note": "Sync fd6f308e: not used by the fork. useOffered (config-form.tsx) reads the lists through usePanelQuery, kept per account, when a field opens and again on workspace changes; nothing is kept for the whole session."
+    },
+    {
+      "from": "modules/workflows/ui/config-form.tsx",
+      "names": [
+        "useResources",
+        "PageTemplateSelect",
+        "TagPicker"
+      ],
+      "to": [
+        "modules/workflows/ui/config-form.tsx"
+      ],
+      "note": "Sync fd6f308e: useOffered in place of upstream's useKept. A reload cancels the answer under way first."
+    },
+    {
+      "from": "modules/workflows/ui/use-databases.ts",
+      "names": [
+        "useDatabases",
+        "infoOf",
+        "read"
+      ],
+      "to": [
+        "modules/workflows/ui/use-databases.ts"
+      ],
+      "note": "Sync fd6f308e: same behaviour with useWorkspaceChanges (at most every 2 s, none in a hidden tab) and useAbortableTask in place of upstream's own listener with 500 ms."
+    },
+    {
+      "from": "modules/workflows/ui/use-draft.ts",
+      "names": [
+        "useWorkflowDraft"
+      ],
+      "to": [
+        "modules/workflows/ui/use-draft.ts"
+      ],
+      "note": "Sync fd6f308e: changes are kept on the device after 200 ms, a save on its way counts as unsent, leaving asks and saves, hiding the page saves. keep stands above the document listener, so upstream's keepNow is not needed; left is set only once a save was really sent."
+    },
+    {
+      "from": "modules/workflows/conditions.ts",
+      "names": [
+        "withOperator",
+        "conditionFilter"
+      ],
+      "to": [
+        "modules/workflows/conditions.ts"
+      ],
+      "note": "Sync fd6f308e: same results, optional properties are set only when present instead of spread conditionally (lint)."
+    },
+    {
+      "from": "modules/notifications/mail.ts",
+      "names": [
+        "sendSoon"
+      ],
+      "to": [
+        "modules/notifications/mail.ts"
+      ],
+      "note": "Sync fd6f308e: a failure of the early dispatch is logged; upstream drops it."
+    },
+    {
+      "from": "modules/database-model/cell-label.ts",
+      "names": [
+        "CellLabelContext",
+        "ROLLUP_ERROR_TEXT",
+        "rollupNames",
+        "rollupLabel",
+        "checklistText",
+        "cellLabel",
+        "labelOf",
+        "typeLabel"
+      ],
+      "to": [
+        "modules/database-model/cell-label.ts"
+      ],
+      "note": "Sync fd6f308e: values are Row cells narrowed with isCellText/isCellNumber and a zod checklist item instead of casts; dates read as ISO. Upstream's rollup lists, checklists, SLA states and the no-default switch are ported."
+    },
+    {
+      "from": "modules/database-model/field-format.ts",
+      "names": [
+        "calculatedNumberText",
+        "rollupValueText",
+        "displayText",
+        "formatFieldDate"
+      ],
+      "to": [
+        "modules/database-model/field-format.ts"
+      ],
+      "note": "Sync fd6f308e: cell guards instead of typeof; formatFieldDate always writes ISO dates and a 24-hour clock. Upstream's tag parameter, rollupValueText and last_contact/next_step are ported."
+    },
+    {
+      "from": "modules/database-model/record-placeholders.ts",
+      "names": [
+        "placeholderValue",
+        "listedText"
+      ],
+      "to": [
+        "modules/database-model/record-placeholders.ts"
+      ],
+      "note": "Sync fd6f308e: the listed values of a rollup or formula are listedText() with cell guards; sprint returns string|null. Upstream's sprint, SLA, rollup and formula cases are ported."
+    },
+    {
+      "from": "modules/database-model/database-groups.ts",
+      "names": [
+        "databaseGroups"
+      ],
+      "to": [
+        "modules/database-model/database-groups.ts"
+      ],
+      "note": "Sync fd6f308e: cell guards and && spreads; upstream's order of written values and listed rollup values is ported."
+    },
+    {
+      "from": "modules/database-model/database-chart.ts",
+      "names": [
+        "csvNumber",
+        "chartGroups",
+        "chartDateLabel",
+        "chartCsvRows"
+      ],
+      "to": [
+        "modules/database-model/database-chart.ts"
+      ],
+      "note": "Sync fd6f308e: cell guards and && spreads; week and day labels are ISO, months follow upstream."
+    },
+    {
+      "from": "modules/database-model/completion-undo.ts",
+      "names": [
+        "writeNote",
+        "noteRecordCompletion",
+        "undoRecordCompletion",
+        "returnRecordReminders"
+      ],
+      "to": [
+        "modules/database-model/completion-undo.ts"
+      ],
+      "note": "Sync fd6f308e: typed declarations and cell guards instead of casts; the command parameter is the command runner's body. The behaviour is upstream's, the SQL stays raw."
+    },
+    {
+      "from": "modules/database-model/survey.ts",
+      "names": [
+        "validateSurvey"
+      ],
+      "to": [
+        "modules/database-model/survey.ts"
+      ],
+      "note": "Sync fd6f308e: cell guards instead of typeof; numbers go through readNumber()."
+    },
+    {
+      "from": "modules/document-model/vocabulary.ts",
+      "names": [
+        "fittingVocabulary",
+        "vocabularyMarksOf"
+      ],
+      "to": [
+        "modules/document-model/vocabulary.ts"
+      ],
+      "note": "Sync fd6f308e: parameters are the schemas' own input type; the settings schema is in modules/shared/vocabulary-schema.ts."
+    },
+    {
+      "from": "modules/document-model/tile-look.ts",
+      "names": [
+        "compactLook",
+        "tileColor"
+      ],
+      "to": [
+        "modules/document-model/tile-look.ts"
+      ],
+      "note": "Sync fd6f308e: && spreads and a null check instead of typeof; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/document-model/page-property-value.ts",
+      "names": [
+        "parsePropertyValue"
+      ],
+      "to": [
+        "modules/document-model/page-property-value.ts"
+      ],
+      "note": "Sync fd6f308e: zod schemas; the number branch is readNumber()."
+    },
+    {
+      "from": "modules/search/collections.ts",
+      "names": [
+        "evaluateQuery",
+        "recordProperty",
+        "workedOut"
+      ],
+      "to": [
+        "modules/search/collections.ts"
+      ],
+      "note": "Sync fd6f308e: the worked-out value of a record's rollup, formula or progress is workedOut(); recordProperty also returns the field. Upstream's shown texts are ported."
+    },
+    {
+      "from": "modules/marketplace/marketplace-official-extra/databases.ts",
+      "names": [
+        "extraDatabases"
+      ],
+      "to": [
+        "modules/marketplace/marketplace-official-extra/databases.ts"
+      ],
+      "note": "Sync fd6f308e: texts name K-Note."
+    },
+    {
+      "from": "modules/marketplace/plugins.ts",
+      "names": [
+        "pluginsForHome"
+      ],
+      "to": [
+        "modules/marketplace/plugins.ts"
+      ],
+      "note": "Sync fd6f308e: reads the plugins with workspacePlugins(); upstream's viewsWithEdit is ported."
+    },
+    {
+      "from": "modules/import-export/export-words.ts",
+      "names": [
+        "SUBPAGE_WORDS",
+        "RECORD_WORDS"
+      ],
+      "to": [
+        "modules/import-export/export-words.ts"
+      ],
+      "note": "Sync fd6f308e: with the Japanese words of the fork's locale."
+    },
+    {
+      "from": "modules/shared/checkbox-words.ts",
+      "names": [
+        "YES",
+        "NO"
+      ],
+      "to": [
+        "modules/shared/checkbox-words.ts"
+      ],
+      "note": "Sync fd6f308e: with the Japanese words of the fork's locale."
+    },
+    {
+      "from": "modules/import-export/importers/notion-api.ts",
+      "names": [
+        "columnWidths",
+        "columnList",
+        "renderBlocks",
+        "renderBlock"
+      ],
+      "to": [
+        "modules/import-export/importers/notion-api.ts"
+      ],
+      "note": "Sync fd6f308e: typed JSON values (entry, fields, isNumber) instead of Json; columns, toggle headings and unknown blocks as upstream."
+    },
+    {
+      "from": "modules/import-export/zip-import.ts",
+      "names": [
+        "importEntries",
+        "frontmatterProperties",
+        "FLOWPLAN_README",
+        "flowplanLayout",
+        "flowplanCsv"
+      ],
+      "to": [
+        "modules/import-export/zip-import.ts"
+      ],
+      "note": "Sync fd6f308e: Notion's Markdown records still go through recordRows(); a Flowplan or K-Note export takes upstream's rowFiles(), and its unmatched and orphaned record files stay pages (keepAsPage). The README may name K-Note."
+    },
+    {
+      "from": "modules/import-export/ui/import-running.tsx",
+      "names": [
+        "ProgressLine",
+        "ImportRunning"
+      ],
+      "to": [
+        "modules/import-export/ui/import-running.tsx"
+      ],
+      "note": "Sync fd6f308e: fork utilities on the elements; errors through importClientFailure()/importMessage(); the wait is an effect event started once, the component is keyed by the job."
+    },
+    {
+      "from": "modules/import-export/ui/import-wizard.tsx",
+      "names": [
+        "ImportWizard"
+      ],
+      "to": [
+        "modules/import-export/ui/import-wizard.tsx"
+      ],
+      "note": "Sync fd6f308e: a 409 naming the running import is thrown by throwIfBusy() (modules/import-export/ui/action-error.ts); start() clears its lock and progress before showing it. Upstream's ImportBusy, ImportCancelled and ImportRunning are ported."
+    },
+    {
+      "from": "modules/offline/offline-lists.ts",
+      "names": [
+        "WHOLE",
+        "wholeKey",
+        "whole",
+        "openList",
+        "changesOnDevice",
+        "whenFree"
+      ],
+      "to": [
+        "modules/offline/offline-lists.ts"
+      ],
+      "note": "Sync fd6f308e: entries are checked with zod (named, complete); WHOLE is offline-queue.ts queueKeys; the fork's listOnDevice (one list as stored, read only) is under changesOnDevice and is what the offline export reads (modules/offline/ui/offline-rescue.ts)."
+    },
+    {
+      "from": "modules/offline/offline-queue.ts",
+      "names": [
+        "queuedChange",
+        "answerKind",
+        "alreadyApplied"
+      ],
+      "to": [
+        "modules/offline/offline-queue.ts"
+      ],
+      "note": "Sync fd6f308e: queuedChange takes the fork's QueueCommand and parses rowId, cells and base with zod instead of casts; newIdempotencyKey replaces crypto.randomUUID."
+    },
+    {
+      "from": "modules/offline/ui/offline-queue.tsx",
+      "names": [
+        "HttpFailure",
+        "answer",
+        "sameItems",
+        "applied",
+        "once",
+        "useOfflineQueue"
+      ],
+      "to": [
+        "modules/offline/ui/offline-queue.tsx"
+      ],
+      "note": "Sync fd6f308e: entry-wise lists, taking over what a closed window left, leaveField, one tab at a time, failed and conflict lists written before the queue, once()/applied() ported; the effects are useWindowListener/useDocumentListener/useSubscription, the leaving is `leave` in the hook. The fork reads one record (currentRow) after a refusal where upstream calls currentRows."
+    },
+    {
+      "from": "modules/offline/ui/offline.ts",
+      "names": [
+        "lockedKeys"
+      ],
+      "to": [
+        "modules/offline/ui/offline.ts"
+      ],
+      "note": "Sync fd6f308e: changesOnDevice ported with the fork's identifier parse."
+    },
+    {
+      "from": "modules/offline/offline-assets-server.ts",
+      "names": [
+        "offlineAssets"
+      ],
+      "to": [
+        "modules/offline/offline-assets-server.ts"
+      ],
+      "note": "Sync fd6f308e: versionLabel ported; the assets come from FLOWPLAN_START_DIST (Vite)."
+    },
+    {
+      "from": "modules/offline/ui/offline-offer.tsx",
+      "names": [
+        "OfflineOfferPanel",
+        "OfflineOfferPrompt"
+      ],
+      "to": [
+        "modules/offline/ui/offline-offer.tsx"
+      ],
+      "note": "Sync fd6f308e: 60 MB, onStart and closing when switched on elsewhere ported (useWindowListener on OFFLINE_CHANGED); K-Note texts, refreshProblem/storageText from offline-messages.ts."
+    },
+    {
+      "from": "modules/offline/ui/offline-settings.tsx",
+      "names": [
+        "OfflineSettings"
+      ],
+      "to": [
+        "modules/offline/ui/offline-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: ConfirmButton on 'Update now' ported; update() answers whether it worked, messages from offline-messages.ts."
+    },
+    {
+      "from": "modules/offline/ui/offline-mark.tsx",
+      "names": [
+        "OfflinePageNotice"
+      ],
+      "to": [
+        "modules/offline/ui/offline-mark.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton ported; the rest is utilities."
+    },
+    {
+      "from": "modules/encrypted-folders/ui/encrypted-files.ts",
+      "names": [
+        "send",
+        "errorText",
+        "startJob",
+        "transferFiles"
+      ],
+      "to": [
+        "modules/encrypted-folders/ui/encrypted-files.ts"
+      ],
+      "note": "Sync fd6f308e: fileTransfer/OriginalLeft, noConnection, one file id per copy and the lost/left lists ported; the fork's zod parse, Transfer type and logged rejections stay. resumable.ts of the fork is replaced by modules/files/file-transfer.ts."
+    },
+    {
+      "from": "modules/encrypted-folders/ui/encrypted-transfers.tsx",
+      "names": [
+        "Job",
+        "Names"
+      ],
+      "to": [
+        "modules/encrypted-folders/ui/encrypted-transfers.tsx"
+      ],
+      "note": "Sync fd6f308e: lost/left lists ported as utilities (NAME_LIST), useTimeout instead of an effect."
+    },
+    {
+      "from": "modules/encrypted-folders/ui/encrypted-folder-dialogs.tsx",
+      "names": [
+        "SecretVersionsDialog"
+      ],
+      "to": [
+        "modules/encrypted-folders/ui/encrypted-folder-dialogs.tsx"
+      ],
+      "note": "Sync fd6f308e: text key 'Current||version' ported; utilities."
+    },
+    {
+      "from": "modules/encrypted-folders/e2ee-folders.ts",
+      "names": [
+        "requireEncryptedFolder"
+      ],
+      "to": [
+        "modules/encrypted-folders/e2ee-folders.ts"
+      ],
+      "note": "Sync fd6f308e: read-only text ported; the fork's body stays."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "REFUSALS",
+        "replaceFileContent",
+        "keepAsVersion"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync fd6f308e: keepAsVersion and the announcement ported; the open office editor is told through fileContainers().officeFileReplaced (modules/files/file-containers.ts) instead of an import of office-live, which imports this file. A failed unpublish is logged."
+    },
+    {
+      "from": "modules/files/file-transfer.ts",
+      "names": [
+        "fileTransfer"
+      ],
+      "to": [
+        "modules/files/file-transfer.ts"
+      ],
+      "note": "Sync fd6f308e: type parameters for what send and after answer; errorMessage instead of a cast."
+    },
+    {
+      "from": "modules/files/office-client.ts",
+      "names": [
+        "newOfficeFile"
+      ],
+      "to": [
+        "modules/files/office-client.ts"
+      ],
+      "note": "Sync fd6f308e: space, start and today ported through the fork's postOffice with a zod answer."
+    },
+    {
+      "from": "modules/files/office-edit.ts",
+      "names": [
+        "OFFICE_START_IDS",
+        "OWN",
+        "OWN_OFFICE_OFFER",
+        "ownOfficeEdits",
+        "officeKindOf"
+      ],
+      "to": [
+        "modules/files/office-edit.ts"
+      ],
+      "note": "Sync fd6f308e: OWN is a Map, so no casts."
+    },
+    {
+      "from": "modules/files/office-edit.ts",
+      "names": [
+        "OfficeOffer"
+      ],
+      "to": [
+        "modules/shared/office-formats.ts"
+      ],
+      "note": "Sync fd6f308e: `own` belongs to the type in shared."
+    },
+    {
+      "from": "modules/files/photo-metadata.ts",
+      "names": [
+        "clearGps"
+      ],
+      "to": [
+        "modules/files/photo-metadata.ts"
+      ],
+      "note": "Sync fd6f308e: sizes is a Map; the fork's private copy in upload-safety.ts is gone."
+    },
+    {
+      "from": "modules/files/ui/import-client.ts",
+      "names": [
+        "RunningJob",
+        "refusal",
+        "waitForJob",
+        "cancelImport"
+      ],
+      "to": [
+        "modules/files/ui/import-client.ts"
+      ],
+      "note": "Sync fd6f308e: ImportBusy, ImportCancelled, `stopped` and cancelling ported; refusal parses with busySchema (zod), waitForJob has overloads, an answer that is no JSON is logged."
+    },
+    {
+      "from": "modules/files/ui/office-edit-link.tsx",
+      "names": [
+        "OfficeEditLink"
+      ],
+      "to": [
+        "modules/files/ui/office-edit-link.tsx"
+      ],
+      "note": "Sync fd6f308e: the link to the app's own editor (`own`: hash, same tab) ported."
+    },
+    {
+      "from": "modules/folders/office-new.ts",
+      "names": [
+        "newOfficeFile",
+        "officeFolder"
+      ],
+      "to": [
+        "modules/folders/office-new.ts"
+      ],
+      "note": "Sync fd6f308e: starts, today and a space instead of a folder ported; pages are made through registeredCommandRunner and parsed with zod instead of importing api."
+    },
+    {
+      "from": "modules/folders/ui/folder-view.tsx",
+      "names": [
+        "FolderView"
+      ],
+      "to": [
+        "modules/folders/ui/folder-view.tsx"
+      ],
+      "note": "Sync fd6f308e: 'Beginnen mit' (useOfficeStarts) ported."
+    },
+    {
+      "from": "modules/folders/ui/public-folder.tsx",
+      "names": [
+        "PublicFolder"
+      ],
+      "to": [
+        "modules/folders/ui/public-folder.tsx"
+      ],
+      "note": "Sync fd6f308e: LocalDay ported inside the fork's utilities."
+    },
+    {
+      "from": "modules/study/study.ts",
+      "names": [
+        "saveStudySettings"
+      ],
+      "to": [
+        "modules/study/study-deck.ts"
+      ],
+      "note": "Sync fd6f308e: the user parameter and keeping settings that name hidden properties ported."
+    },
+    {
+      "from": "modules/study/study.ts",
+      "names": [
+        "studyExport"
+      ],
+      "to": [
+        "modules/study/study-export.ts"
+      ],
+      "note": "Sync fd6f308e: 'Due||cards' ported."
+    },
+    {
+      "from": "modules/tasks/cross-records.ts",
+      "names": [
+        "crossRecords",
+        "saveRecordView"
+      ],
+      "to": [
+        "modules/tasks/cross-records.ts"
+      ],
+      "note": "Sync fd6f308e: `zone` (the person's day for 'due') and rawValues' fields ported; `zone` is not stored in a view."
+    },
+    {
+      "from": "modules/tasks/due-move.ts",
+      "names": [
+        "dueCells"
+      ],
+      "to": [
+        "modules/tasks/due-move.ts"
+      ],
+      "note": "Sync fd6f308e: the `zone` parameter ported; typed cells instead of casts."
+    },
+    {
+      "from": "modules/tasks/my-task-properties.ts",
+      "names": [
+        "rawValues"
+      ],
+      "to": [
+        "modules/tasks/my-task-properties.ts"
+      ],
+      "note": "Sync fd6f308e: the `fields` parameter (hidden properties) ported."
+    },
+    {
+      "from": "modules/tasks/task-badges.ts",
+      "names": [
+        "myTaskLists"
+      ],
+      "to": [
+        "modules/tasks/task-badges.ts"
+      ],
+      "note": "Sync fd6f308e: the `zone` parameter ported."
+    },
+    {
+      "from": "modules/tasks/my-tasks-filter.ts",
+      "names": [
+        "recordsFilter"
+      ],
+      "to": [
+        "modules/tasks/my-tasks-filter.ts"
+      ],
+      "note": "Sync fd6f308e: only the form of the conditional `zone`."
+    },
+    {
+      "from": "modules/tasks/task-line-edit.ts",
+      "names": [
+        "editTaskLine"
+      ],
+      "to": [
+        "modules/tasks/task-line-edit.ts"
+      ],
+      "note": "Sync fd6f308e: upstream's change ported; the fork's types stay."
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "names": [
+        "stateOf",
+        "lineText",
+        "undoDocTaskCompletion",
+        "changeDocTask",
+        "noteDocCompletion"
+      ],
+      "to": [
+        "modules/tasks/doc-tasks.ts"
+      ],
+      "note": "Sync fd6f308e: the noted completion and its undo ported; no casts or void expressions."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks.tsx",
+      "names": [
+        "MyTasks"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks.tsx"
+      ],
+      "note": "Sync fd6f308e: days in the person's zone (onDay, batchDay, deviceZone) ported into the fork's split files (my-tasks-bulk.tsx, my-tasks-actions.ts, my-tasks-data.ts, my-tasks-undo.ts)."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks-board.tsx",
+      "names": [
+        "MyTasksBoard"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-board.tsx"
+      ],
+      "note": "Sync fd6f308e: valueOnDay and deviceZone ported."
+    },
+    {
+      "from": "modules/platform/background-jobs.ts",
+      "names": [
+        "cancelJob",
+        "jobStopPoint",
+        "jobWrites",
+        "blockingJob",
+        "startJob"
+      ],
+      "to": [
+        "modules/platform/background-jobs.ts"
+      ],
+      "note": "Sync fd6f308e: Drizzle: the SQL is the query builder (changes() counts the rows); a failed sweep is logged instead of ignored. Cancellable jobs ported as upstream has them."
+    },
+    {
+      "from": "modules/platform/user-locale.ts",
+      "names": [
+        "userLocale",
+        "knownLocale"
+      ],
+      "to": [
+        "modules/platform/user-locale.ts"
+      ],
+      "note": "Sync fd6f308e: userLocale falls back to DEFAULT_LOCALE (ja) instead of \"de\"."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrate"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Sync fd6f308e: The vocabulary_marks step reads the columns with pragmaColumnNames."
+    },
+    {
+      "from": "modules/ui/ui/confirm-button.tsx",
+      "names": [
+        "useConfirm",
+        "ConfirmButton",
+        "selectShown",
+        "CopyButton"
+      ],
+      "to": [
+        "modules/ui/ui/confirm-button.tsx"
+      ],
+      "note": "Sync fd6f308e: Effects are useSubscription and useLayoutSync with useEffectEvent, no disable comment; a function value is told by instanceof; the selection is document.getSelection()."
+    },
+    {
+      "from": "modules/ui/ui/use-workspace-changes.ts",
+      "names": [
+        "useWorkspaceChanges"
+      ],
+      "to": [
+        "modules/ui/ui/use-workspace-changes.ts"
+      ],
+      "note": "Sync fd6f308e: The latest callback and pages are useEffectEvent instead of a ref written in an effect."
+    },
+    {
+      "from": "modules/ui/confirmation.ts",
+      "names": [
+        "createConfirmation"
+      ],
+      "to": [
+        "modules/ui/confirmation.ts"
+      ],
+      "note": "Sync fd6f308e: run() is generic over the work's result instead of unknown."
+    },
+    {
+      "from": "modules/ui/upload-retry.ts",
+      "names": [
+        "stillBusy"
+      ],
+      "to": [
+        "modules/ui/upload-retry.ts"
+      ],
+      "note": "Sync fd6f308e: The answer's code is parsed with zod instead of a cast."
+    },
+    {
+      "from": "modules/ui/chunked-upload-client.ts",
+      "names": [
+        "uploadInParts"
+      ],
+      "to": [
+        "modules/ui/chunked-upload-client.ts"
+      ],
+      "note": "Sync fd6f308e: The retried completion of an upload that had arrived is read through Promise.allSettled instead of an empty catch."
+    },
+    {
+      "from": "modules/ui/upload-progress.ts",
+      "names": [
+        "sendWithProgress",
+        "postUpload"
+      ],
+      "to": [
+        "modules/ui/upload-progress.ts"
+      ],
+      "note": "Sync fd6f308e: Upstream's retry with the Idempotency-Key ported; the answer is still read with the fork's zod readAnswer."
+    },
+    {
+      "from": "modules/ui/ui/local-day.tsx",
+      "names": [
+        "localDay"
+      ],
+      "to": [
+        "modules/ui/ui/local-day.tsx"
+      ],
+      "note": "Sync fd6f308e: Options without a conditional empty spread; same result."
+    },
+    {
+      "from": "modules/ui/ui/chip-popover.tsx",
+      "names": [
+        "ChipPopover"
+      ],
+      "to": [
+        "modules/ui/ui/chip-popover.tsx"
+      ],
+      "note": "Sync fd6f308e: The chip is state, not a ref: scrolling it into view goes through the wrapper's ref."
+    },
+    {
+      "from": "modules/ui/ui/confirm-dialog.tsx",
+      "names": [
+        "ConfirmHost"
+      ],
+      "to": [
+        "modules/ui/ui/confirm-dialog.tsx"
+      ],
+      "note": "Sync fd6f308e: The dialog's choices ported beside the fork's cancelAfterEvent."
+    },
+    {
+      "from": "modules/settings-kit/ui/settings-ui.tsx",
+      "names": [
+        "SaveBar",
+        "SaveActions",
+        "confirmOf",
+        "useSaveState",
+        "useSaveButton",
+        "SaveState"
+      ],
+      "to": [
+        "modules/ui/ui/form-primitives.tsx"
+      ],
+      "note": "Sync fd6f308e: These live in form-primitives.tsx. SaveBar adjusts its state while rendering instead of in an effect; SaveActions' default classes carry the fork's utilities of admin-text-actions."
+    },
+    {
+      "from": "modules/workspaces/workspace-live.ts",
+      "names": [
+        "watchChanges"
+      ],
+      "to": [
+        "modules/workspaces/workspace-live.ts"
+      ],
+      "note": "Sync fd6f308e: The watchers sit in the fork's typed global hub."
+    },
+    {
+      "from": "modules/workspaces/ui/page-people.tsx",
+      "names": [
+        "PagePeople"
+      ],
+      "to": [
+        "modules/workspaces/ui/page-people.tsx"
+      ],
+      "note": "Sync fd6f308e: The invitation link is copied with ConfirmButton; the fork's warning toast on a refused copy stays."
+    },
+    {
+      "from": "modules/workspaces/starter-content.ts",
+      "names": [
+        "starterSpaceStatus"
+      ],
+      "to": [
+        "modules/workspaces/starter-content.ts"
+      ],
+      "note": "Sync fd6f308e: The template_draft filter is in the Drizzle query."
+    },
+    {
+      "from": "modules/api/my-tasks-batch.ts",
+      "names": [
+        "undoTasksBatch"
+      ],
+      "to": [
+        "modules/api/my-tasks-batch.ts"
+      ],
+      "note": "Sync fd6f308e: Takes the command runner as an argument; opens() is module level, kept completions are collected in an array instead of a let with casts. Upstream's undo of a completion (the next occurrence goes, a kept one is reported) is the same."
+    },
+    {
+      "from": "modules/scheduling/reminders.ts",
+      "names": [
+        "schedulingDueRound"
+      ],
+      "to": [
+        "modules/api/notification-hooks.ts"
+      ],
+      "note": "Sync fd6f308e: The rounds of collect, office (officeRound, officeLiveRound) and webdav run in the notification hooks."
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "BookingInfo",
+        "bookingInfo"
+      ],
+      "to": [
+        "modules/calls/meeting-bookings.ts",
+        "modules/appointments/registrations.ts"
+      ],
+      "note": "Sync fd6f308e: The booking comes through the bookings slot; place is a structural type there, calls must not import modules/appointments/config.ts."
+    },
+    {
+      "from": "modules/chat/ui/chat-composer.tsx",
+      "names": [
+        "ChatComposer",
+        "MAX_FILES"
+      ],
+      "to": [
+        "modules/chat/ui/chat-composer.tsx"
+      ],
+      "note": "Sync fd6f308e: The limit is CHAT_LIMITS.attachments (no MAX_FILES); tooMany reports synchronously."
+    },
+    {
+      "from": "modules/ai/ui/ai-settings.tsx",
+      "names": [
+        "MyInstructions",
+        "TestButton"
+      ],
+      "to": [
+        "modules/ai/ui/ai-settings.tsx"
+      ],
+      "note": "Sync fd6f308e: MyInstructions confirms with useSaveButton and SaveActions around the settings' command; its heading shows only errors."
+    },
+    {
+      "from": "modules/ai/ui/ai-ask.tsx",
+      "names": [
+        "AskPanel"
+      ],
+      "to": [
+        "modules/ai/ui/ai-ask.tsx"
+      ],
+      "note": "Sync fd6f308e: CopyButton with the fork's TOOL_BUTTON utilities."
+    },
+    {
+      "from": "modules/ai/dashboard-builder.ts",
+      "names": [
+        "sanitizeDashboardProposal",
+        "DEFAULT_SIZE"
+      ],
+      "to": [
+        "modules/ai/dashboard-builder.ts"
+      ],
+      "note": "Sync fd6f308e: links is excluded in tileTypeSchema like flowlet; metric looks and chart series kept as upstream."
+    },
+    {
+      "from": "modules/office/office-start/words.ts",
+      "names": [
+        "OFFICE_START_TEXTS",
+        "WAYS"
+      ],
+      "to": [
+        "modules/office/office-start/words.ts"
+      ],
+      "note": "Sync fd6f308e: Adds Japanese: texts/ja.json, dates yyyy/mm/dd, amounts in yen without decimals, Yu Gothic. A text upstream adds needs ja.json too."
+    },
+    {
+      "from": "modules/office/ui/slides/present.tsx",
+      "names": [
+        "Present"
+      ],
+      "to": [
+        "modules/office/ui/slides/present.tsx"
+      ],
+      "note": "Sync fd6f308e: enterFullscreen/leaveFullscreen/fullscreenElement take the document (modules/shared/fullscreen.ts)."
+    },
+    {
+      "from": "modules/office/ui/sheet/database-panel.tsx",
+      "names": [
+        "DatabasePanel"
+      ],
+      "to": [
+        "modules/office/ui/sheet/database-panel.tsx"
+      ],
+      "note": "Sync fd6f308e: Texts name K-Note."
+    },
+    {
+      "from": "modules/office/ui/sheet/toolbar.tsx",
+      "names": [
+        "Toolbar"
+      ],
+      "to": [
+        "modules/office/ui/sheet/toolbar.tsx"
+      ],
+      "note": "Sync fd6f308e: Texts name K-Note."
+    },
+    {
+      "from": "instrumentation-client.ts",
+      "names": [
+        "shared"
+      ],
+      "to": [
+        "modules/shared/zod-config.ts",
+        "src/routes/__root.tsx"
+      ],
+      "note": "Sync fd6f308e: Zod's jitless switch is an inline script of the document (ZOD_CONFIG_SCRIPT), because it has to run before the first schema is built."
+    },
+    {
+      "from": "app/office/[id]/page.tsx",
+      "names": [
+        "(module scope)",
+        "generateMetadata",
+        "Page"
+      ],
+      "to": [
+        "src/server/office.ts",
+        "src/routes/office.$id.tsx"
+      ],
+      "note": "Sync fd6f308e: the page is a Start route; officeData redirects to K-Note's own editor (#office/<id>) without an office server."
+    },
+    {
+      "from": "app/presenter/page.tsx",
+      "names": [
+        "(module scope)",
+        "PresenterPage"
+      ],
+      "to": [
+        "src/routes/presenter.tsx",
+        "src/server/auth-pages.ts"
+      ],
+      "note": "Sync fd6f308e: presenterData reads `slides` and the route renders SlidesPresenter."
+    },
+    {
+      "from": "modules/i18n/i18n-catalogs-server.ts",
+      "names": [
+        "loadShortTexts"
+      ],
+      "to": [
+        "modules/i18n/i18n-catalogs-server.ts",
+        "modules/i18n/catalog-parts-server.ts"
+      ],
+      "note": "Sync fd6f308e: exported; the part \"base\" of a page's catalogue sets globalThis.flowplanShortTexts."
+    },
+    {
+      "from": "scripts/i18n.mjs",
+      "names": [
+        "add",
+        "regexText",
+        "germans"
+      ],
+      "to": [
+        "scripts/i18n-extract.mjs"
+      ],
+      "note": "Sync fd6f308e: the extraction lives in i18n-extract.mjs: regexText, the `pattern` argument of add and the `germans` map are there; i18n.mjs writes short-texts.json and german-texts.json."
+    },
+    {
+      "from": "app/api/office/files/[id]/[action]/handler.ts",
+      "names": [
+        "refused",
+        "GET",
+        "POST"
+      ],
+      "to": [
+        "app/api/office/files/[id]/[action]/handler.ts"
+      ],
+      "note": "Sync fd6f308e: Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "boardItems",
+        "metricLooks",
+        "glossary",
+        "officeUpload",
+        "ownSheetScene",
+        "SECTION_COVERS",
+        "sectionScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync fd6f308e: JsonMembers and zod (uploadedFile) instead of unknown and casts; SECTION_COVERS is a Map; covers name the fork's files."
+    },
+    {
+      "from": "app/ui-theme.css",
+      "names": [
+        ".main-nav-tabs",
+        ".main-nav-tabs > button",
+        ".main-nav-tabs > button:first-child",
+        ".main-nav-tabs .main-nav-label"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Sync fd6f308e: K-Note owns the sidebar; the sheet is gone."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".menu-switch"
+      ],
+      "to": [
+        "modules/ui/ui/menu-switch.tsx"
+      ],
+      "note": "Sync fd6f308e: Tailwind: utilities on MenuSwitch."
     }
   ]
 }

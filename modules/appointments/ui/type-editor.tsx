@@ -10,6 +10,7 @@ import type { TeamMember, TeamType } from "@/modules/appointments/team";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/modules/appointments/shared";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { OPTION_COLORS, isOptionColor } from "@/modules/shared/option-colors";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { DateField, deviceToday } from "@/modules/ui/ui/date-picker";
@@ -17,7 +18,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { timeZones } from "@/modules/ui/ui/meeting-format";
 import { Select } from "@/modules/ui/ui/select";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import { NumberField, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, NumberField, SaveState, useSaveButton } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
 import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
@@ -34,27 +35,40 @@ const WORKDAY: TimeRange = ["09:00", "17:00"];
 
 // Of a team's type (#1656) also with whom it is: `members` of its page.
 type EditorData = Pick<OwnAppointments, "base" | "rooms" | "calls" | "targets"> & { page: { slug: string } };
-export function TypeEditor({ type, data, members, onClose, onSaved }: { type: OwnType | TeamType; data: EditorData; members?: TeamMember[]; onClose: () => void; onSaved: () => Promise<void> }) {
+// `fresh`: just made with "Terminart hinzufügen" and still off: "Speichern"
+// opens it for booking, closing without saving takes it away again.
+export function TypeEditor({ type, data, members, fresh, onClose, onSaved }: { type: OwnType | TeamType; data: EditorData; members?: TeamMember[]; fresh?: boolean; onClose: () => void; onSaved: () => Promise<void> }) {
   const t = useT();
   const id = useId();
   const [tab, setTab] = useState<Tab>("general");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [status, run] = useSaveState();
-  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: type.enabled, config: type.config, together: "hosts" in type ? type.together : undefined, hosts: "hosts" in type ? type.hosts : undefined };
+  const [isNew, setIsNew] = useState(!!fresh);
+  const [status, run] = useSaveButton();
+  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: isNew || type.enabled, config: type.config, together: "hosts" in type ? type.together : undefined, hosts: "hosts" in type ? type.hosts : undefined };
   const change = (patch: Partial<Draft>) => setDraft({ ...value, ...patch });
   const set = (patch: Partial<TypeConfig>) => change({ config: { ...value.config, ...patch } });
   const save = () =>
     run(async () => {
       const { config, ...rest } = value;
       await api("/api/command", { action: "appointments.update", typeId: type.id, ...rest, name: rest.name.trim(), ...config });
+      setIsNew(false);
       await onSaved();
       setDraft(null);
     });
+  const drop = async () => {
+    await api("/api/command", { action: "appointments.delete", typeId: type.id });
+    await onSaved();
+  };
+  // Escape, the X, a click beside it, and "Verwerfen" of a new one.
+  const close = async () => {
+    if (draft && status.state !== "saving" && !(await confirmDanger(isNew ? t("Diese Terminart verwerfen? Sie ist noch nicht gespeichert.", "Discard this appointment type? It is not saved yet.") : t("Ungespeicherte Änderungen verwerfen?", "Discard unsaved changes?"), t("Verwerfen", "Discard")))) return;
+    if (isNew && status.state !== "saving" && !(await run(async () => (await drop(), true)))) return;
+    onClose();
+  };
   const remove = async () => {
     if (!(await confirmDanger(t(`„${type.name}“ löschen? Was schon gebucht ist, bleibt gebucht.`, `Delete “${type.name}”? What is already booked stays booked.`), t("Löschen", "Delete")))) return;
     const gone = await run(async () => {
-      await api("/api/command", { action: "appointments.delete", typeId: type.id });
-      await onSaved();
+      await drop();
       return true;
     });
     if (gone) onClose();
@@ -63,7 +77,7 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
     <SettingsDialog
       title={value.name || type.name}
       subtitle={t("Terminart", "Appointment type")}
-      onClose={onClose}
+      onClose={() => close()}
       section={tab}
       onSection={setTab}
       sections={[
@@ -76,17 +90,17 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
         { id: "after", label: t("Danach", "Afterwards||appointment"), icon: HandHeart },
       ]}
       footer={
-        draft || status.state !== "idle" ? (
-          <SettingsFooter text={status.state === "idle" ? t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} />}>
-            {draft && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(null)}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !value.name.trim()} onClick={save}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
+        draft || isNew || status.state !== "idle" ? (
+          <SettingsFooter text={status.state === "idle" ? isNew ? t("Noch nicht gespeichert, erst danach buchbar", "Not saved yet, bookable only afterwards") : t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} errorOnly />}>
+            {(draft || isNew) && (
+              <button type="button" className="button" onClick={() => (isNew ? close() : setDraft(null))}>
+                {t("Verwerfen", "Discard")}
+              </button>
+            )}
+            {(draft || isNew || status.state !== "error") && (
+              <ConfirmButton className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={status.state === "saving" || !value.name.trim()} onClick={() => (draft || isNew ? save() : undefined)}>
+                {t("Speichern", "Save")}
+              </ConfirmButton>
             )}
           </SettingsFooter>
         ) : undefined

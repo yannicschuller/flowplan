@@ -269,7 +269,7 @@ export default function FormulaEditor({
             {t("Fehler markieren", "Highlight errors")}
           </button>
           <small>
-            {t("Zeile", "Line")}{" "}{source.slice(0, syntax.start).split("\n").length}, Zeichen{" "}
+            {t("Zeile", "Line||text")}{" "}{source.slice(0, syntax.start).split("\n").length}, Zeichen{" "}
             {syntax.start -
               source.lastIndexOf("\n", Math.max(0, syntax.start - 1))}
           </small>

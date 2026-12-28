@@ -102,9 +102,10 @@ export const notifyPerson: NodeImpl = async (ctx) => {
   const trigger = inline ? undefined : triggerValues(ctx);
   let cells = inline ? { ...inline.cells, ...inline.patch } : trigger?.fields ?? {};
   // The runner's read rules apply to the immediate part as to the queued
-  // one, whose trigger output leaves hidden properties out (§9.1); only the
-  // database rules keep their old way.
+  // one, whose trigger output leaves hidden properties out (§9.1), and
+  // those of a database rule's person to the rule.
   if (inline && !ctx.legacy) cells = ctx.runner ? stripCells(cells, await hiddenFieldsFor(ctx.runner, inline.databasePage, inline.fields)) : {};
+  if (inline && ctx.legacy?.rights) cells = stripCells({ ...ctx.legacy.rights.cells, ...inline.patch }, ctx.legacy.rights.hidden);
   const createdBy = inline ? inline.row.created_by : trigger?.createdBy ?? null;
   // The message is formatted (#330): `body` is its plain text (push, chat
   // apps, widgets, the API), `markup` the inline Markdown the inbox and

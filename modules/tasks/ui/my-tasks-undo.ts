@@ -15,6 +15,7 @@ import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useRef, useState, type RefObject } from "react";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { dismissToast, showUndo, UNDO_COMBO } from "@/modules/ui/ui/toast";
+import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
 import { eventMatches, isMacPlatform } from "@/modules/ui/keymap";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -63,7 +64,10 @@ export function useTickUndo({
     // Its offer goes too (brought back with the keys, not the button).
     if (tick.toast !== undefined) dismissToast(tick.toast);
     try {
-      await api("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
+      const r = await api<{ reason?: string }>("/api/command", { action: "tasks.batch.undo", undo: tick.steps });
+      // One whose next occurrence was edited meanwhile stays completed.
+      if (r.reason) onError(r.reason);
+      window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
     } catch (e) {
       onError(errorText(e));
     }

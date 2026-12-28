@@ -5,9 +5,8 @@ import { tr } from "@/modules/i18n/locale-tag";
 import { orderedGroupRows } from "@/modules/database-model/row-order";
 import type { Field, Row, View, User } from "@/modules/shared/types";
 import { isRequired } from "@/modules/database-model/field-required";
-import { withUnit } from "@/modules/database-model/field-format";
+import { cellLabel, type CellLabelContext } from "./cell-label";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
-import { isCellNumber } from "./empty-value";
 export type DatabaseGroup = {
   key: string;
   label: string;
@@ -16,7 +15,12 @@ export type DatabaseGroup = {
   // The empty group of a required property (#443): records that still
   // need a value.
   missing?: boolean;
+  // What "by name" sorts by where the label is written for reading: a date
+  // or a number as stored ("1. Dez. 2026" is not after "2. Jan. 2026").
+  order?: string;
 };
+// Types whose stored value is not what people read.
+const WRITTEN = new Set<Field["type"]>(["date", "created_at", "updated_at", "last_contact", "next_step", "number", "formula", "rollup"]);
 // Group labels are in the page's language in the browser and German on the
 // server; components may pass their own t.
 export function databaseGroups(
@@ -25,12 +29,15 @@ export function databaseGroups(
   related: Record<string, Row[]>,
   members: Pick<User, "id" | "name">[] = [],
   t: (de: string, en: string) => string = tr,
+  // What a rollup's values need for their names, and the reader's language,
+  // zone and clock on server-rendered pages.
+  names: Pick<CellLabelContext, "fields" | "schemas" | "zone" | "hours" | "tag"> = {},
 ) {
   const groups = new Map<string, DatabaseGroup>();
   // Grouped by a required property (#443, modules/database-model/field-required.ts): the empty
   // group only while records are still empty, named for what they need.
   const required = isRequired(field);
-  function add(value: Row["cells"][string], row?: Row) {
+  function add(value: Row["cells"][string], row?: Row, listed = false) {
     const empty = value === null || value === undefined || value === "";
     const key = groupKey(value);
     if (!groups.has(key)) {
@@ -57,11 +64,11 @@ export function databaseGroups(
                 : // The state of an SLA (#1264) by its name.
                   sla
                   ? t(...SLA_STATE_TEXT[sla])
-                : // Numbers with their own unit (#522), e.g. "12 kg".
-                  field?.type === "number" && isCellNumber(value)
-                  ? withUnit(cellText(value), field)
+                : // Dates, numbers, formulas and rollups as their cells say it.
+                  field && WRITTEN.has(field.type)
+                  ? cellLabel(field, listed ? [value] : value, { ...names, related, members, t }) || cellText(value)
                 : cellText(value);
-      groups.set(key, { key, label, value: empty ? null : value, rows: [], ...(empty && required && { missing: true }) });
+      groups.set(key, { key, label, value: empty ? null : value, rows: [], ...(!empty && field && WRITTEN.has(field.type) && { order: cellText(value) }), ...(empty && required && { missing: true }) });
     }
     if (row) groups.get(key)!.rows.push(row);
   }
@@ -81,7 +88,7 @@ export function databaseGroups(
         const seen = new Set<string>();
         for (const item of value) {
           const key = groupKey(item);
-          if (!seen.has(key)) add(item, row);
+          if (!seen.has(key)) add(item, row, true);
           seen.add(key);
         }
       }
@@ -151,7 +158,7 @@ export function configuredGroups(groups: DatabaseGroup[], view: View) {
   const direction = view.groupSettings.sort === "asc" ? 1 : -1;
   return withCards.sort(
     (a, b) =>
-      a.label.localeCompare(b.label, "de", { numeric: true }) * direction ||
+      (a.order ?? a.label).localeCompare(b.order ?? b.label, "de", { numeric: true }) * direction ||
       a.key.localeCompare(b.key),
   );
 }
@@ -218,8 +225,9 @@ export function databaseSubgroups(
   field: Field,
   related: Record<string, Row[]>,
   members: Pick<User, "id" | "name">[] = [],
+  names?: Parameters<typeof databaseGroups>[5],
 ) {
-  return databaseGroups(group.rows, field, related, members).filter(
+  return databaseGroups(group.rows, field, related, members, undefined, names).filter(
     (g) => g.rows.length,
   );
 }

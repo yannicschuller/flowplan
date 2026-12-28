@@ -54,7 +54,7 @@ export async function relationMatcher(user: Identity, page: Page, fields: readon
   if (!field || field.type !== "relation" || !field.relationPage) throw new HttpError(400, "Abgleich nur für Relationen.");
   const target = await requirePage(user, field.relationPage);
   if (target.kind !== "database" || target.workspace_id !== page.workspace_id) throw new HttpError(400, "Relation muss auf eine Datenbank im Arbeitsbereich zeigen.");
-  if (await journalLocked(user, target)) throw new HttpError(403, "Die verknüpfte Datenbank ist gesperrt.");
+  if (await journalLocked(user, target)) throw new HttpError(403, "Die verknüpfte Datenbank ist schreibgeschützt.");
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id);
   const targetFields = await visibleFields(user, target, raw ? storedFieldsSchema.parse(JSON.parse(raw.fields)) : []);
   const property = targetFields.find((f) => f.id === propertyId);

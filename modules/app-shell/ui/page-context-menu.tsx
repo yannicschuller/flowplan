@@ -11,6 +11,7 @@ import type { useFrameTabs } from "./frame-tabs";
 import type { useCenterPage } from "./use-center-page";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
+import { MenuSwitch } from "@/modules/ui/ui/menu-switch";
 import { promptText } from "@/modules/ui/ui/confirm-dialog";
 import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
@@ -35,7 +36,7 @@ import {
   DownloadSimple,
   FileZip,
   Lock,
-  LockKey,
+  Key,
   Archive,
   DotsThree,
   PencilSimpleLine,
@@ -416,15 +417,17 @@ export function PageContextMenu({
                         <ImageIcon />
                         {t("Cover ändern", "Change cover")}
                       </Dropdown.Item>
-                      <Dropdown.Item
+                      <Dropdown.CheckboxItem
                         className="dropdown-item"
+                        checked={showsFullWidth(target.full_width, allPagesWide)}
                         disabled={allPagesWide}
                         onSelect={() => runWorkspaceAction(act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } }))}
                       >
                         <ArrowsOutLineHorizontal />
-                        {t("Volle Breite", "Full width")} {showsFullWidth(target.full_width, allPagesWide) ? "✓" : ""}
+                        {t("Volle Breite", "Full width")}
                         {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
-                      </Dropdown.Item>
+                        <MenuSwitch on={showsFullWidth(target.full_width, allPagesWide)} />
+                      </Dropdown.CheckboxItem>
                     </PageMenu.Sub>
                   )}
                   {/* A submenu beside the menu; on phones a level of its own. */}
@@ -472,8 +475,9 @@ export function PageContextMenu({
                             {t("Als ZIP herunterladen", "Download as ZIP")}
                           </Dropdown.Item>
                         )}
-                        <Dropdown.Item
+                        <Dropdown.CheckboxItem
                           className="dropdown-item"
+                          checked={!!target.locked}
                           onSelect={() =>
                             act({
                               action: "page.update",
@@ -483,17 +487,20 @@ export function PageContextMenu({
                           }
                         >
                           <Lock />
-                          {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                        </Dropdown.Item>
+                          {t("Schreibgeschützt", "Read-only")}
+                          <MenuSwitch on={!!target.locked} />
+                        </Dropdown.CheckboxItem>
                         {/* Protected pages (#950); unmarking needs the space unlocked. */}
                         {PROTECTABLE_KINDS.includes(target.kind) && (
-                          <Dropdown.Item
+                          <Dropdown.CheckboxItem
                             className="dropdown-item"
+                            checked={!!target.protected_at}
                             onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
                           >
-                            <LockKey />
-                            {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                          </Dropdown.Item>
+                            <Key />
+                            {t("Mit Passwort schützen", "Protect with password")}
+                            <MenuSwitch on={!!target.protected_at} />
+                          </Dropdown.CheckboxItem>
                         )}
                         <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>

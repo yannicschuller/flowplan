@@ -38,27 +38,31 @@ const inTurn = (fileId: string, work: () => Promise<LockAnswer>) =>
     return await work();
   });
 const refused = (lock: OfficeLock | null): LockAnswer => ({ ok: false, current: lock?.lock_id ?? "" });
-const extend = async (fileId: string, now: number): Promise<LockAnswer> => {
-  await run("UPDATE office_locks SET expires_at=? WHERE file_id=?", now + LOCK_MS, fileId);
+const extend = async (fileId: string, now: number, ms = LOCK_MS): Promise<LockAnswer> => {
+  await run("UPDATE office_locks SET expires_at=? WHERE file_id=?", now + ms, fileId);
   return { ok: true };
 };
 
+// The editing session that starts now.
+export async function newSession(fileId: string): Promise<string> {
+  const file = await one<{ version: number; version_session: string | null }>("SELECT version,version_session FROM files WHERE id=?", fileId);
+  return Number(file?.version) === 1 && file?.version_session?.startsWith(NEW_FILE_SESSION) ? file.version_session : id();
+}
 // Lock: takes it, or keeps it when it is held under the same id.
-export const lockFile = (fileId: string, lockId: string, now = Date.now()) =>
+export const lockFile = (fileId: string, lockId: string, now = Date.now(), ms = LOCK_MS) =>
   inTurn(fileId, async () => {
     const held = await currentLock(fileId, now);
-    if (held) return held.lock_id === lockId ? await extend(fileId, now) : refused(held);
+    if (held) return held.lock_id === lockId ? await extend(fileId, now, ms) : refused(held);
     if (await heldOverWebdav(fileId, now)) return { ok: false, current: WEBDAV_LOCK };
-    const file = await one<{ version: number; version_session: string | null }>("SELECT version,version_session FROM files WHERE id=?", fileId);
-    const untouched = Number(file?.version) === 1 && file?.version_session?.startsWith(NEW_FILE_SESSION);
-    const session = untouched ? file!.version_session! : id();
+    const file = await one<{ version: number }>("SELECT version FROM files WHERE id=?", fileId);
+    const session = await newSession(fileId);
     await run(
       "INSERT INTO office_locks(file_id,lock_id,session,version,expires_at) VALUES(?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET lock_id=excluded.lock_id,session=excluded.session,version=excluded.version,expires_at=excluded.expires_at",
       fileId,
       lockId,
       session,
       Number(file?.version ?? 1),
-      now + LOCK_MS,
+      now + ms,
     );
     return { ok: true };
   });

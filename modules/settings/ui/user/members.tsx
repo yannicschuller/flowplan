@@ -6,8 +6,9 @@ import { z } from "zod";
 // a sheet. Links and invitations may bring workspace groups (#861).
 import { displayDate, displayDateTime } from "@/modules/shared/display-date";
 import { useState } from "react";
-import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
+import { EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
 import type { Bootstrap } from "@/modules/shared/types";
+import { ConfirmButton, CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Avatar, Modal } from "@/modules/ui/ui/ui";
@@ -191,8 +192,7 @@ function GroupPicker({ id, value, onChange, disabled, note }: { id: string; valu
 function InviteItem({ invite: i }: { invite: Invite }) {
   const t = useT();
   const roleName = useRoleName();
-  const { boot, act } = useUserSettings();
-  const copy = useCopyLink();
+  const { boot, act, onError } = useUserSettings();
   return (
     <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-invite">
       <span className="ws-item-icon display-grid place-items-center rounded-[theme(--spacing-fixed-10)] [background:var(--surface)] text-secondary-text" aria-hidden>
@@ -217,25 +217,19 @@ function InviteItem({ invite: i }: { invite: Invite }) {
       </div>
       <div className="ws-item-controls min-w-[0]">
         {boot.instance?.mail && (
-          <button
-            type="button"
-            className="button"
-            onClick={settingsHandler(async () => {
-              if (await act({ action: "invite.resend", inviteId: i.id })) showToast({ text: t(`Einladung an ${i.email} erneut gesendet.`, `Invitation sent to ${i.email} again.`) });
-            })}
-          >
+          <ConfirmButton className="button" done={t("Unterwegs", "On its way")} onClick={() => act({ action: "invite.resend", inviteId: i.id })}>
             {t("Erneut senden", "Send again")}
-          </button>
+          </ConfirmButton>
         )}
         {i.token && (
-          <button
-            type="button"
+          <CopyButton
             className="button"
             title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
-            onClick={() => copy(`${location.origin}/?invite=${i.token}`)}
+            value={() => `${location.origin}/?invite=${i.token}`}
+            onRefused={onError}
           >
             {t("Link kopieren", "Copy link")}
-          </button>
+          </CopyButton>
         )}
         <button
           type="button"
@@ -251,20 +245,10 @@ function InviteItem({ invite: i }: { invite: Invite }) {
   );
 }
 
-function useCopyLink() {
-  const t = useT();
-  const { onError } = useUserSettings();
-  return settingsHandler(async (url: string) => {
-    await navigator.clipboard.writeText(url);
-    showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-  }, () => onError(t("Kopieren fehlgeschlagen.", "Copying failed.")));
-}
-
 function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
   const t = useT();
   const roleName = useRoleName();
-  const { act } = useUserSettings();
-  const copy = useCopyLink();
+  const { act, onError } = useUserSettings();
   const until = displayDateTime(l.expiresAt);
   return (
     <li className="ws-item [border-top:theme(--spacing-fixed-1)_solid_var(--border)] ws-invite" data-invite-link={l.id}>
@@ -291,10 +275,9 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
       </div>
       <div className="ws-item-controls min-w-[0]">
         {l.url && (
-          <button type="button" className="button" onClick={() => copy(l.url!)}>
-            <Copy aria-hidden />
+          <CopyButton className="button" value={l.url!} onRefused={onError}>
             {t("Kopieren", "Copy")}
-          </button>
+          </CopyButton>
         )}
         <button
           type="button"
@@ -315,7 +298,6 @@ const inviteLink = z.object({ url: z.string() });
 function InviteLinkSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { boot, mutate, reload, onError } = useUserSettings();
-  const copy = useCopyLink();
   const [role, setRole] = useState("editor"),
     [guest, setGuest] = useState(false),
     [expires, setExpires] = useState("7d"),
@@ -336,10 +318,9 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
             <button type="button" className="button" onClick={onClose}>
               {t("Fertig", "Done")}
             </button>
-            <button type="button" className="button primary" onClick={() => copy(created)}>
-              <Copy aria-hidden />
+            <CopyButton className="button primary" value={created} onRefused={onError}>
               {t("Kopieren", "Copy")}
-            </button>
+            </CopyButton>
           </div>
         </div>
       ) : (

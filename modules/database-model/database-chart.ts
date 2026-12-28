@@ -3,6 +3,10 @@ import type { ChartConfig } from "@/modules/shared/chart-schema";
 export { chartSchema, type ChartConfig } from "@/modules/shared/chart-schema";
 import { isDateFieldType } from "./date-field-types";
 import { cellText } from "@/modules/shared/cell-text";
+import { calculatedNumberText, formatFieldDate } from "./field-format";
+import { cellLabel, type CellLabelContext } from "./cell-label";
+import { validDateValue } from "@/modules/shared/date-values";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { cleanFlowUnit, flowGraph, type FlowGraph } from "@/modules/document-model/flow-diagram";
 import type { Field, Row, User } from "@/modules/shared/types";
 
@@ -10,6 +14,17 @@ import type { Field, Row, User } from "@/modules/shared/types";
 // the data including zero. Values outside are clipped to the plot.
 // The step of an axis that counts whole things: 1, 2 or 5 times a power of
 // ten, about four steps over `span`.
+function roundStep(span: number) {
+  const raw = span / 5,
+    power = 10 ** Math.floor(Math.log10(raw));
+  // Nothing to divide, or numbers at the end of what a number can hold.
+  if (!(raw > 0) || !(power > 0) || span > 1e300) return 0;
+  return roundTo([1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw * (1 - 1e-9))!);
+}
+// Without the noise of binary fractions (0.30000000000000004).
+const roundTo = (n: number) => Number(n.toPrecision(12));
+// A sum without the digits of binary fractions (764.8919999999999).
+const csvNumber = (n: number | null | undefined) => (n === null || n === undefined ? null : Number.isInteger(n) ? n : Number(n.toPrecision(15)));
 function wholeStep(span: number) {
   const raw = span / 4;
   if (raw <= 1) return 1;
@@ -25,6 +40,13 @@ export function chartDomain(extents: number[], config: ChartConfig) {
   if (whole && config.valueMax === undefined && max > 0) {
     const step = wholeStep(max - Math.min(config.valueMin ?? 0, max));
     max = Math.ceil(max / step) * step;
+  }
+  // Sums and averages: round steps too (0, 500, 1,000 …), and the axis ends
+  // on one of them where the person set no limit.
+  const step = whole ? 0 : roundStep(Math.max(max, config.valueMax ?? max) - Math.min(min, config.valueMin ?? min));
+  if (step) {
+    if (config.valueMax === undefined) max = roundTo(Math.ceil(max / step - 1e-9) * step);
+    if (config.valueMin === undefined) min = roundTo(Math.floor(min / step + 1e-9) * step);
   }
   const fixedMin = config.valueMin ?? min,
     fixedMax = config.valueMax ?? max;
@@ -47,6 +69,11 @@ export function chartDomain(extents: number[], config: ChartConfig) {
     const steps = Array.from({ length: Math.max(0, Math.floor(to / step) - first + 1) }, (_, i) => (first + i) * step);
     // A range without a whole number in it (0.2 to 0.8) keeps its quarters.
     if (steps.length) ticks = steps;
+  } else {
+    const every = roundStep(to - from),
+      first = Math.ceil(from / every - 1e-9);
+    const steps = every ? Array.from({ length: Math.max(0, Math.floor(to / every + 1e-9) - first + 1) }, (_, i) => roundTo((first + i) * every)) : [];
+    if (steps.length > 1) ticks = steps;
   }
   return {
     lo,
@@ -187,7 +214,21 @@ function flowConfigError(config: ChartConfig, fields: Field[]): string | null {
     return "Für den Betrag eine Zahl-, Formel- oder Rollup-Eigenschaft wählen.";
   return null;
 }
+// The chart without the further values whose property is not there: hidden
+// from this person or deleted (as a dashboard's tile, modules/home/dashboard.ts).
+export function readableChart(config: ChartConfig, fields: Pick<Field, "id">[]): ChartConfig {
+  if (!config.measures?.length) return config;
+  const measures = config.measures.filter((m) => fields.some((f) => f.id === m.field));
+  return measures.length === config.measures.length ? config : { ...config, measures: measures.length ? measures : undefined };
+}
+// The groups a chart draws, at most MAX_DRAWN. Of a time series the newest
+// periods, in the order chosen; sorted by value and of other groups the first.
+export const MAX_DRAWN = 100;
+export const drawnPoints = <P>(points: P[], config: Pick<ChartConfig, "order">, timeline: boolean) =>
+  timeline && config.order === "label_asc" ? points.slice(-MAX_DRAWN) : points.slice(0, MAX_DRAWN);
 export type ChartPoint = {
+  // What it is sorted by where the label reads otherwise.
+  order?: string;
   key: string;
   label: string;
   value: number | null;
@@ -218,7 +259,45 @@ function numeric(value: Row["cells"][string]): number | null {
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
-type Group = { key: string; label: string; rows: Row[] };
+// The reader's language for the texts a chart writes itself ("Ohne Wert",
+// "Summe von …", #1804); German where no reader is known.
+export type ChartTexts = (de: string, en: string) => string;
+const german: ChartTexts = (de) => de;
+// How a chart writes a value: a sum, average … in the terms of the property
+// it comes from (#1813: "2.254,40 €"), counts and anything else plainly.
+// `whole` drops the decimals of a currency (an axis of whole steps).
+export function chartNumberText(value: number | null, aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[], whole = false, tag: string = LOCALE_TAG) {
+  if (value === null) return "–";
+  const field = aggregate === "count" ? undefined : fields.find((f) => f.id === fieldId);
+  return calculatedNumberText(value, field && whole ? { ...field, decimals: 0 } : field, tag, 4);
+}
+// A date group in the property's date format and the reader's language;
+// `label` ("2024-01", "Woche ab …") is what the groups are sorted by and what
+// the CSV holds.
+export function chartDateLabel(key: string, label: string, field: Field | undefined, bucket: ChartConfig["dateBucket"], t: ChartTexts = german, tag: string = LOCALE_TAG) {
+  // Numbers and results as their cells say them; the empty group and the
+  // merged rest are no values.
+  // What a rollup lists stands in the label as its own property shows it.
+  if (field?.type === "rollup" && field.aggregate?.startsWith("show_")) return label;
+  if (field && VALUED.has(field.type) && key !== "empty" && key !== OTHER_SERIES) {
+    try {
+      const value: unknown = JSON.parse(key);
+      if (isCellNumber(value) || validDateValue(value)) return cellLabel(field, value, { t, tag }) || label;
+    } catch {}
+    return label;
+  }
+  if (!chartDateField(field) || field?.format === "iso") return label;
+  const [, year, month, day] = /^"(\d{4})-(\d{2})(?:-(\d{2}))?"$/.exec(key) || [];
+  if (!month) return label;
+  if (!day) return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${year}-${month}-01T00:00:00Z`));
+  const text = formatFieldDate(`${year}-${month}-${day}`, field, "UTC", undefined, tag);
+  return bucket === "week" ? t(`Woche ab ${text}`, `Week of ${text}`) : text;
+}
+const VALUED = new Set<Field["type"]>(["number", "formula", "rollup", "progress", "time", "last_contact", "next_step"]);
+// What the names of a sprint or of a rollup's listed values come from.
+export type ChartNames = Pick<CellLabelContext, "schemas" | "sprints" | "fields">;
+// `order`: what a group is sorted by where its label reads otherwise.
+type Group = { key: string; label: string; order?: string; rows: Row[] };
 // Groups rows by a property; multi-value cells count once in each group.
 function chartGroups(
   rows: Row[],
@@ -227,10 +306,12 @@ function chartGroups(
   includeEmpty: boolean,
   related: Record<string, Row[]>,
   members: Pick<User, "id" | "name">[],
+  t: ChartTexts,
+  names: ChartNames = {},
 ) {
   const groups = new Map<string, Group>();
   for (const row of rows) {
-    const raw = field ? row.cells[field.id] : "Alle Einträge";
+    const raw = field ? row.cells[field.id] : t("Alle Einträge", "All records");
     const values = Array.isArray(raw)
       ? raw.length
         ? [...new Set(raw)]
@@ -250,25 +331,30 @@ function chartGroups(
       if (added.has(key)) continue;
       added.add(key);
       if (!groups.has(key)) {
-        let label = empty ? "Ohne Wert" : cellText(value);
+        let label = empty ? t("Ohne Wert", "No value") : cellText(value);
         if (!empty && field?.type === "relation")
           label =
             cellText(
               related[field.relationPage || ""]?.find((r) => r.id === value)
                 ?.cells.title,
-            ) || "Nicht verfügbar";
+            ) || t("Nicht verfügbar", "Not available");
         if (
           !empty &&
           field &&
           ["person", "created_by", "updated_by"].includes(field.type)
         )
           label =
-            members.find((m) => m.id === value)?.name || "Unbekannte Person";
+            members.find((m) => m.id === value)?.name || t("Unbekannte Person", "Unknown person");
+        // Formatted text plain, states and sprints by name, what a rollup lists
+        // as its own property shows it.
+        if (!empty && (field?.type === "text" || field?.type === "sla" || field?.type === "sprint" || (field?.type === "rollup" && Array.isArray(raw))))
+          label = cellLabel(field, field.type === "rollup" ? [value] : value, { ...names, related, members, t }) || (field.type === "sprint" ? t("Nicht verfügbar", "Not available") : label);
         if (!empty && field?.type === "checkbox")
-          label = value ? "Abgehakt" : "Nicht abgehakt";
+          label = value ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked");
         if (!empty && chartDateField(field) && config.dateBucket === "week")
-          label = `Woche ab ${label}`;
-        groups.set(key, { key, label, rows: [] });
+          label = t(`Woche ab ${label}`, `Week of ${label}`);
+        const listed = !empty && field?.type === "rollup" && Array.isArray(raw) && (isCellNumber(value) || validDateValue(value));
+        groups.set(key, { key, label, ...(listed && { order: String(value) }), rows: [] });
       }
       groups.get(key)!.rows.push(row);
     }
@@ -310,6 +396,8 @@ export function chartPoints(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
+  names: ChartNames = {},
 ): ChartPoint[] {
   if (chartConfigError(config, fields)) return [];
   const field = fields.find((f) => f.id === config.xField);
@@ -320,6 +408,8 @@ export function chartPoints(
     config.includeEmpty,
     related,
     members,
+    t,
+    { fields, ...names },
   ).map((g) => ({ ...g, ...aggregateRows(g.rows, config) }));
   const direction = config.order.endsWith("desc") ? -1 : 1;
   return points.sort((a, b) => {
@@ -330,7 +420,7 @@ export function chartPoints(
         return ((a.value || 0) - (b.value || 0)) * direction;
     }
     return (
-      a.label.localeCompare(b.label, "de", { numeric: true }) *
+      (a.order ?? a.label).localeCompare(b.order ?? b.label, "de", { numeric: true }) *
         (config.order.startsWith("label") ? direction : 1) ||
       a.key.localeCompare(b.key)
     );
@@ -347,18 +437,28 @@ export const canStack = (config: ChartConfig) =>
 // Splits every group into series. The largest MAX_SERIES - 1 series stay
 // separate, the remainder is merged into "Weitere".
 // Name of one value: "Summe von Umsatz", "Anzahl Einträge".
-export function measureLabel(aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[]) {
-  return aggregate === "count"
-    ? chartAggregates.count
-    : `${chartAggregates[aggregate]} von ${fields.find((f) => f.id === fieldId)?.name || "?"}`;
+export function measureLabel(aggregate: ChartConfig["aggregate"], fieldId: string | undefined, fields: Field[], t: ChartTexts = german) {
+  const name = fields.find((f) => f.id === fieldId)?.name || "?";
+  switch (aggregate) {
+    case "count":
+      return t("Anzahl Einträge", "Number of records");
+    case "sum":
+      return t(`Summe von ${name}`, `Sum of ${name}`);
+    case "average":
+      return t(`Mittelwert von ${name}`, `Average of ${name}`);
+    case "min":
+      return t(`Minimum von ${name}`, `Minimum of ${name}`);
+    case "max":
+      return t(`Maximum von ${name}`, `Maximum of ${name}`);
+  }
 }
 // Main value plus the further values, each as a series.
-function measureSeries(points: ChartPoint[], fields: Field[], config: ChartConfig) {
+function measureSeries(points: ChartPoint[], fields: Field[], config: ChartConfig, t: ChartTexts) {
   const measures = [
     { aggregate: config.aggregate, field: config.yField },
     ...(config.measures || []).map((m) => ({ aggregate: m.aggregate, field: m.field })),
   ];
-  const series = measures.map((m, i) => ({ key: `m${i}`, label: measureLabel(m.aggregate, m.field, fields) }));
+  const series = measures.map((m, i) => ({ key: `m${i}`, label: measureLabel(m.aggregate, m.field, fields, t) }));
   const values = new Map<string, Map<string, SeriesValue>>();
   for (const point of points)
     values.set(
@@ -378,9 +478,11 @@ export function chartSeries(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
+  names: ChartNames = {},
 ): ReturnType<typeof measureSeries> {
   if (config.measures?.length && !chartConfigError(config, fields))
-    return measureSeries(points, fields, config);
+    return measureSeries(points, fields, config, t);
   const field = fields.find((f) => f.id === config.seriesField);
   if (!field || chartConfigError(config, fields))
     return {
@@ -390,7 +492,7 @@ export function chartSeries(
   const all = [
     ...new Map(points.flatMap((p) => p.rows).map((r) => [r.id, r])).values(),
   ];
-  let groups = chartGroups(all, field, config, true, related, members).sort(
+  let groups = chartGroups(all, field, config, true, related, members, t, { fields, ...names }).sort(
     (a, b) =>
       b.rows.length - a.rows.length ||
       a.label.localeCompare(b.label, "de", { numeric: true }),
@@ -401,7 +503,7 @@ export function chartSeries(
       ...groups.slice(0, MAX_SERIES - 1),
       {
         key: OTHER_SERIES,
-        label: "Weitere",
+        label: t("Weitere", "Other"),
         rows: [
           ...new Map(
             rest.flatMap((g) => g.rows).map((r) => [r.id, r]),
@@ -450,13 +552,19 @@ export function chartFlows(
   config: ChartConfig,
   related: Record<string, Row[]> = {},
   members: Pick<User, "id" | "name">[] = [],
+  t: ChartTexts = german,
+  names: ChartNames = {},
+  tag: string = LOCALE_TAG,
 ): ChartFlowResult {
   const empty = { flows: [], graph: flowGraph([]) };
   if (config.kind !== "flow" || chartConfigError(config, fields)) return empty;
   const labels = (fieldId: string | undefined) => {
     const byRow = new Map<string, string[]>();
-    for (const group of chartGroups(rows, fields.find((f) => f.id === fieldId), config, config.includeEmpty, related, members))
-      for (const row of group.rows) byRow.set(row.id, [...(byRow.get(row.id) || []), group.label]);
+    const field = fields.find((f) => f.id === fieldId);
+    for (const group of chartGroups(rows, field, config, config.includeEmpty, related, members, t, { fields, ...names })) {
+      const label = chartDateLabel(group.key, group.label, field, config.dateBucket, t, tag);
+      for (const row of group.rows) byRow.set(row.id, [...(byRow.get(row.id) || []), label]);
+    }
     return byRow;
   };
   const sources = labels(config.xField),
@@ -492,9 +600,9 @@ export function chartCsvRows(
 ): Record<string, string | number | null>[] {
   return points.map((p) => ({
     [t("Gruppe", "Group")]: p.label,
-    ...(withSeries && Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null]))),
+    ...(withSeries && Object.fromEntries(series.map((x) => [x.label, csvNumber(values.get(p.key)?.get(x.key)?.value)]))),
     // With further values the main value is already a column.
-    ...(!measured && { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
+    ...(!measured && { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: csvNumber(p.value) }),
     [t("Einträge", "Records")]: p.rows.length,
   }));
 }

@@ -64,6 +64,19 @@ const workspaceFigures = prepared(() => {
       .from(f)
       .innerJoin(c, eq(c.id, f.chat_channel_id))
       .where(and(isNull(f.page_id), eq(c.workspace_id, workspaceId))),
+    // Office files being edited: what is not in them yet (modules/office/office-live.ts).
+    orm
+      .select({ n: sql`sum(office_updates.size)` })
+      .from(sql`office_updates`)
+      .innerJoin(f, eq(f.id, sql`office_updates.file_id`))
+      .innerJoin(p, eq(p.id, f.page_id))
+      .where(eq(p.workspace_id, workspaceId)),
+    orm
+      .select({ n: sql`sum(office_rooms.state_size)` })
+      .from(sql`office_rooms`)
+      .innerJoin(f, eq(f.id, sql`office_rooms.file_id`))
+      .innerJoin(p, eq(p.id, f.page_id))
+      .where(eq(p.workspace_id, workspaceId)),
   ].map((query, i) => query.prepare(`workspace_bytes_${i}`));
 });
 export async function workspaceBytes(workspaceId: string) {

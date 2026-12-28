@@ -51,7 +51,7 @@ async function target(user: Identity, pageId: string, rowId?: string) {
   }
   const page = await requirePage(user, pageId, true);
   if (page.kind !== "document") throw new HttpError(400, ct("Titel lassen sich nur für Seiten und Einträge vorschlagen.", "Titles can only be suggested for pages and records."));
-  if (page.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
+  if (page.locked) throw new HttpError(409, ct("Diese Seite ist schreibgeschützt.", "This page is read-only."));
   await requireUnlocked(user, page);
   return { page, title: page.title };
 }

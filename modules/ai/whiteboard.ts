@@ -85,7 +85,7 @@ const itemId = z.string().min(1).max(100);
 async function boardFor(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   const resolved = await requireAi(user, "whiteboard", { workspaceId: page.workspace_id, pageId: page.id });
   return { page, resolved };
@@ -409,7 +409,7 @@ export async function generateStructure(user: Identity, raw: Parameters<typeof g
   const b = generateInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // Only the description goes to the model, nothing of the board.
   await requireAi(user, "whiteboard", { workspaceId: page.workspace_id });
   const input = {

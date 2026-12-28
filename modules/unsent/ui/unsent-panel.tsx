@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { waitsForUnlock, type UnsentReason, type WaitingPage } from "@/modules/unsent/unsent";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
 import { Modal, reportError } from "@/modules/ui/ui/ui";
@@ -30,13 +31,13 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
       case undefined:
         return online ? t("Wird gleich gesendet", "Will be sent in a moment") : t("Wird gesendet, sobald die Verbindung zurück ist", "Will be sent once the connection is back");
       case "locked":
-        return t("Die Seite ist gesperrt. Öffne und entsperre sie, dann wird gesendet.", "The page is locked. Open and unlock it, then the changes are sent.");
+        return t("Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, dann wird gesendet.", "The page is read-only. Switch that off in the page menu, then the changes are sent.");
       case "key":
         return t("Wartet, bis du den verschlüsselten Bereich entsperrst", "Waits until you unlock the encrypted space");
       case "gone":
         return t("Die Seite wurde gelöscht, oder du hast keinen Zugriff mehr.", "The page was deleted, or you no longer have access.");
       case "readonly":
-        return t("Du darfst hier nicht mehr schreiben, oder die Seite ist gesperrt.", "You may no longer write here, or the page is locked.");
+        return t("Du darfst hier nicht mehr schreiben, oder die Seite ist schreibgeschützt.", "You may no longer write here, or the page is read-only.");
       case "replaced":
         return t("Die Seite wurde inzwischen durch eine andere Version ersetzt.", "The page was replaced by another version in the meantime.");
       case "large":
@@ -45,13 +46,13 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
         return t("Der Server hat die Änderungen abgelehnt.", "The server refused the changes.");
     }
   };
-  async function copy(page: WaitingPage) {
+  // The page's text; null when it could not be read.
+  async function textOf(page: WaitingPage) {
     try {
-      const texts = await Promise.all(page.names.map(unsentText));
-      await navigator.clipboard.writeText(texts.filter(Boolean).join("\n\n"));
-      showToast({ text: t("Text kopiert", "Text copied") });
+      return (await Promise.all(page.names.map(unsentText))).filter(Boolean).join("\n\n");
     } catch {
       showToast({ text: t("Der Text konnte nicht kopiert werden.", "The text could not be copied."), tone: "error" });
+      return null;
     }
   }
   async function send() {
@@ -103,9 +104,9 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
               {stuck && (
                 <div className="flex flex-wrap gap-1">
                   {page.names.length > 0 && (
-                    <Button size="sm" onClick={() => { copy(page).catch(reportError); }}>
+                    <CopyButton className="ui-button ui-button-secondary ui-size-sm" value={() => textOf(page)}>
                       {t("Text kopieren", "Copy text")}
-                    </Button>
+                    </CopyButton>
                   )}
                   {discarding === page.id ? (
                     <Button

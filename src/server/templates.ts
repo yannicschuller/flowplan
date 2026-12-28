@@ -4,7 +4,8 @@ import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-s
 import { notFound } from "@tanstack/react-router"
 import { publicTemplate, publicTemplates } from "@/modules/templates/public-templates"
 import { publicField } from "@/modules/record-access/public-fields"
-import { displayText } from "@/modules/database-model/field-format"
+import { publicText } from "@/modules/publishing/public-value"
+import { localeTag } from "@/modules/i18n/i18n"
 import { cellText } from "@/modules/shared/cell-text"
 import { HttpError } from "@/modules/platform/http-error"
 import { resolveCatalogDates } from "@/modules/shared/catalog-dates"
@@ -72,7 +73,8 @@ export async function loadTemplate(id: string) {
   )
   const fields = template.fields.filter(publicField)
   const { name, kind, categoryLabel, html } = template
+  const reader = { t, tag: localeTag(locale), hours }
   // Serialize only the text of displayed cells. The stored payload can include private fields.
-  const rows = template.rows.map(({ cells }) => fields.map((f) => (f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours))))
+  const rows = template.rows.map(({ cells }) => fields.map((f) => (f.type === "text" ? cellText(cells[f.id]) : publicText(f, cells[f.id], reader))))
   return { head: preview(name), template: { id, name, kind, categoryLabel, html, rows, fields: fields.map(({ id, name }) => ({ id, name })) } }
 }

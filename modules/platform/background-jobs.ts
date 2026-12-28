@@ -22,7 +22,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, desc, eq, gte, isNotNull, lt, or, sql } from "drizzle-orm";
-import { orm } from "./orm";
+import { changes, orm } from "./orm";
 import { backgroundJobsTable } from "./db-schema/background-jobs";
 import { currentTx, dbContext } from "./db-driver/context";
 import { HttpError, type UpstreamMark } from "@/modules/platform/http-error";
@@ -49,14 +49,53 @@ export const JOB_ALIVE_LIMIT = 60_000;
 const alive: typeof globalThis & { flowplanJobsAlive?: Map<string, ReturnType<typeof setInterval>> } = globalThis;
 const aliveTimers = () => (alive.flowplanJobsAlive ??= new Map());
 
-// Whether a row in state "running" no longer runs anywhere.
-const isInterrupted = (job: { status: string; boot: string; updated_at: number | string }, now: number) =>
-  job.status === "running" && job.boot !== BOOT && (!hasPeers() || now - Number(job.updated_at) > JOB_ALIVE_LIMIT);
+// Whether a row in state "running" no longer runs anywhere. One of this
+// process that is not marked alive any more ended, but its end could not be
+// written (#1819): it must not block the next import until a restart.
+const isInterrupted = (job: { id: string; status: string; boot: string; updated_at: number | string }, now: number) =>
+  job.status === "running" && (job.boot === BOOT ? !aliveTimers().has(job.id) : !hasPeers() || now - Number(job.updated_at) > JOB_ALIVE_LIMIT);
 
 const jobs = backgroundJobsTable;
-const current = new AsyncLocalStorage<{ id: string; reported: number; phase?: string }>();
+const current = new AsyncLocalStorage<{ id: string; reported: number; phase?: string; asked?: number }>();
 
-export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label: string, options: { launched?: boolean } = {}) {
+// Cancelling (#1819): a job started with `cancellable` can be stopped while
+// it only reads. Its row says so in `error`, which nothing else uses while
+// it runs, on any instance: CANCELLABLE, then CANCEL once somebody asked.
+// The work looks with jobStopPoint() and, right before its first change,
+// jobWrites(): from then on it can no longer be cancelled, so a cancelled
+// job never leaves half of its work.
+const CANCELLABLE = "cancellable",
+  CANCEL = "cancel";
+export const JOB_CANCELLED = 499;
+const cancelled = () => new HttpError(JOB_CANCELLED, "Der Import wurde abgebrochen.");
+export async function cancelJob(user: Pick<Identity, "id">, jobId: string) {
+  const asked = await changes(
+    orm
+      .update(jobs)
+      .set({ error: CANCEL })
+      .where(and(eq(jobs.id, jobId), eq(jobs.user_id, user.id), eq(jobs.status, "running"), eq(jobs.launched, 1), eq(jobs.error, CANCELLABLE))),
+  );
+  return asked > 0;
+}
+// Asks at most once a second.
+export async function jobStopPoint() {
+  const job = current.getStore();
+  if (!job || Date.now() - (job.asked ?? 0) < 1000) return;
+  job.asked = Date.now();
+  // A question that fails is no reason to end the work.
+  const read = orm.select({ error: jobs.error }).from(jobs).where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+  const [row] = await read.catch(() => []);
+  if (row?.error === CANCEL) throw cancelled();
+}
+export async function jobWrites() {
+  const job = current.getStore();
+  if (!job) return;
+  if (await changes(orm.update(jobs).set({ error: null }).where(and(eq(jobs.id, job.id), eq(jobs.status, "running"), eq(jobs.error, CANCELLABLE))))) return;
+  job.asked = undefined;
+  await jobStopPoint();
+}
+
+export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label: string, options: { launched?: boolean; cancellable?: boolean } = {}) {
   const jobId = randomUUID(),
     now = Date.now();
   await orm.insert(jobs).values({
@@ -71,8 +110,8 @@ export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label:
     updated_at: now,
     launched: options.launched ? 1 : 0,
     instance: instanceId(),
+    error: options.cancellable ? CANCELLABLE : null,
   });
-  await sweepBackgroundJobs(now);
   const timer = setInterval(
     () => {
       orm
@@ -85,6 +124,7 @@ export async function startJob(user: Pick<Identity, "id">, kind: JobKind, label:
   );
   timer.unref?.();
   aliveTimers().set(jobId, timer);
+  await sweepBackgroundJobs(now).catch(() => console.error("Failed to sweep background jobs"));
   return jobId;
 }
 
@@ -101,22 +141,25 @@ export async function sweepBackgroundJobs(now = Date.now()) {
 
 // `outcome`: what the poll of a launched job answers (see launchJob), as JSON.
 export async function finishJob(jobId: string, cause?: unknown, outcome?: string) {
-  clearInterval(aliveTimers().get(jobId));
-  aliveTimers().delete(jobId);
   const now = Date.now();
-  await orm
-    .update(jobs)
-    .set({
-      status: cause === undefined ? "done" : "failed",
-      // A failed job keeps the progress it had.
-      ...(cause === undefined && { progress: 1 }),
-      error: cause === undefined ? null : errorText(cause).slice(0, 300),
-      updated_at: now,
-      finished_at: now,
-      outcome: outcome ?? null,
-      expires_at: outcome === undefined ? null : now + OUTCOME_MS,
-    })
-    .where(and(eq(jobs.id, jobId), eq(jobs.status, "running")));
+  try {
+    await orm
+      .update(jobs)
+      .set({
+        status: cause === undefined ? "done" : "failed",
+        // A failed job keeps the progress it had.
+        ...(cause === undefined && { progress: 1 }),
+        error: cause === undefined ? null : errorText(cause).slice(0, 300),
+        updated_at: now,
+        finished_at: now,
+        outcome: outcome ?? null,
+        expires_at: outcome === undefined ? null : now + OUTCOME_MS,
+      })
+      .where(and(eq(jobs.id, jobId), eq(jobs.status, "running")));
+  } finally {
+    clearInterval(aliveTimers().get(jobId));
+    aliveTimers().delete(jobId);
+  }
 }
 
 // What a job is at (an import: "Page 812 of 2000", #594), for the page that
@@ -199,8 +242,9 @@ export async function launchJob<T>(
   schedule: (task: () => Promise<void>) => void = (task) => {
     setImmediate(task);
   },
+  options: { cancellable?: boolean } = {},
 ) {
-  const jobId = await startJob(user, kind, label, { launched: true });
+  const jobId = await startJob(user, kind, label, { launched: true, ...options });
   schedule(async () => {
     const area = enterArea("jobs");
     try {
@@ -209,7 +253,7 @@ export async function launchJob<T>(
     } catch (error) {
       // After its request: only the error details of the monitoring see it.
       const failure = error === undefined ? new Error("Job failed") : error;
-      captureJobError(kind, failure);
+      if (!(failure instanceof HttpError && failure.status === JOB_CANCELLED)) captureJobError(kind, failure);
       await finishJob(jobId, failure, JSON.stringify({ error: storedError(failure) })).catch(() => console.error("Failed to record background job failure"));
     } finally {
       area();
@@ -245,11 +289,16 @@ export function restoredError(stored: StoredError | undefined): Error {
 // on any instance of the installation (a job of a stopped instance does
 // not count, see isInterrupted).
 export async function runningJob(user: Pick<Identity, "id">, kind: JobKind, now = Date.now()) {
+  return !!(await blockingJob(user, kind, now));
+}
+// Which one it is, for whoever has to wait for it (#1819).
+export async function blockingJob(user: Pick<Identity, "id">, kind: JobKind, now = Date.now()): Promise<{ job: string; label: string } | null> {
   const rows = await orm
-    .select({ status: jobs.status, boot: jobs.boot, updated_at: jobs.updated_at })
+    .select({ id: jobs.id, label: jobs.label, status: jobs.status, boot: jobs.boot, updated_at: jobs.updated_at })
     .from(jobs)
     .where(and(eq(jobs.user_id, user.id), eq(jobs.kind, kind), eq(jobs.status, "running"), eq(jobs.launched, 1)));
-  return rows.some((job) => !isInterrupted(job, now));
+  const job = rows.find((row) => !isInterrupted(row, now));
+  return job ? { job: job.id, label: job.label } : null;
 }
 // The state of a launched job of the person: running (with its progress),
 // done (with the work's result) or failed (with the error thrown); null when
@@ -259,24 +308,35 @@ export async function jobOutcome(
   user: Pick<Identity, "id">,
   jobId: string,
   now = Date.now(),
-): Promise<{ status: "running"; progress: number | null; step?: JobStep } | { status: "done"; value: unknown } | { status: "failed"; error: unknown } | null> {
-  const [row] = await orm
-    .select({
-      status: sql<"running" | "done" | "failed">`${jobs.status}`,
-      progress: jobs.progress,
-      boot: jobs.boot,
-      updated_at: jobs.updated_at,
-      outcome: jobs.outcome,
-      expires_at: jobs.expires_at,
-    })
-    .from(jobs)
-    .where(and(eq(jobs.id, jobId), eq(jobs.user_id, user.id), eq(jobs.launched, 1)))
-    .limit(1);
+): Promise<{ status: "running"; progress: number | null; step?: JobStep; cancellable?: true; cancelling?: true } | { status: "done"; value: unknown } | { status: "failed"; error: unknown } | null> {
+  const read = async () => {
+    const found = await orm
+      .select({
+        id: jobs.id,
+        status: sql<"running" | "done" | "failed">`${jobs.status}`,
+        progress: jobs.progress,
+        error: jobs.error,
+        boot: jobs.boot,
+        updated_at: jobs.updated_at,
+        outcome: jobs.outcome,
+        expires_at: jobs.expires_at,
+      })
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), eq(jobs.user_id, user.id), eq(jobs.launched, 1)))
+      .limit(1);
+    return found.at(0);
+  };
+  let row = await read();
+  // It may have ended while its row was on the way here (PostgreSQL): the
+  // row still says "running", the process no longer marks it. Its outcome
+  // is written by then, so a second look tells an end from an interruption.
+  if (row && isInterrupted(row, now)) row = await read();
   if (!row) return null;
   if (row.status === "running") {
     if (isInterrupted(row, now)) return null;
     const step = runningStep(row.outcome);
-    return { status: "running", progress: row.progress == null ? null : Math.round(row.progress * 100) / 100, ...(!!step && { step }) };
+    const cancelState = row.error === CANCELLABLE ? { cancellable: true as const } : row.error === CANCEL ? { cancelling: true as const } : {};
+    return { status: "running", progress: row.progress == null ? null : Math.round(row.progress * 100) / 100, ...(!!step && { step }), ...cancelState };
   }
   if (!row.outcome || (row.expires_at !== null && Number(row.expires_at) < now)) return null;
   let parsed: { value?: unknown; error?: StoredError };
@@ -357,7 +417,8 @@ export async function personJobs(user: Pick<Identity, "id">, recentMs = 10 * 60_
       label: job.label,
       status: interrupted ? "interrupted" : job.status,
       progress: job.progress === null ? null : Math.round(job.progress * 100) / 100,
-      error: job.error,
+      // While it runs, the column says whether it can be cancelled.
+      error: job.status === "running" ? null : job.error,
       startedAt: job.started_at,
       finishedAt: job.finished_at,
     };

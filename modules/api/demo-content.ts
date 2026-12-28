@@ -189,7 +189,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
     { id: "n1", type: "sticky", x: 30, y: 60, w: 180, h: 160, text: ct("Schnellere Suche", "Faster search"), fill: "#fff6b6", fontSize: 16 },
     { id: "n2", type: "sticky", x: 240, y: 60, w: 180, h: 160, text: ct("Dunkles Design", "Dark theme"), fill: "#ffd8a8", fontSize: 16 },
     { id: "n3", type: "sticky", x: 30, y: 240, w: 180, h: 160, text: ct("Klick mich: verdeckte Antwort", "Click me: hidden answer"), fill: "#d0bfff", fontSize: 16, covered: true },
-    { id: "s1", type: "shape", shape: "rounded", x: 640, y: 80, w: 200, h: 90, text: ct("Suche", "Search"), fill: "#d3f9d8" },
+    { id: "s1", type: "shape", shape: "rounded", x: 640, y: 80, w: 200, h: 90, text: ct("Suche", "Search||noun"), fill: "#d3f9d8" },
     { id: "s2", type: "shape", shape: "diamond", x: 880, y: 60, w: 160, h: 130, text: "Test?", fill: "#fff3bf" },
     { id: "s3", type: "shape", shape: "ellipse", x: 740, y: 260, w: 200, h: 100, text: "Release", fill: "#e5dbff" },
     { id: "c1", type: "connector", x: 0, y: 0, w: 0, h: 0, from: { id: "s1", x: 0, y: 0 }, to: { id: "s2", x: 0, y: 0 }, endArrow: true, route: "curved" },

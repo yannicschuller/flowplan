@@ -109,7 +109,7 @@ async function pagePlan(user: Identity, pageId: string) {
   if (page.synced || page.journal_date)
     throw new HttpError(400, "Synchronisierte Blöcke und Journaltage lassen sich nicht in eine Datenbank verschieben.");
   // A locked page stays as it is (as for page.move).
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   const file = await pageFile(page);
   const mode: ToRecordMode = page.kind !== "document" ? "subpage" : file ? "file" : "document";

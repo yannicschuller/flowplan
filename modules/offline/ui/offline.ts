@@ -62,7 +62,7 @@ import {
 } from "@/modules/shared/offline-keep";
 import { desktopApp, inDesktopApp } from "@/modules/ui/native-app";
 import { isPendingFile, isPendingPage } from "@/modules/ui/offline-pending";
-import { queueKeys } from "@/modules/offline/offline-queue";
+import { changesOnDevice } from "@/modules/offline/offline-lists";
 import { PERIODIC_SYNC_TAG, disableOffline, notifyWorker, offlineGeneration, type PeriodicSyncRegistration } from "@/modules/ui/offline-disable";
 
 export function warnRefreshFailure(cause: unknown) {
@@ -286,19 +286,13 @@ function lockedKeys(userId: string): (key: string) => boolean {
     pages = new Set<string>(),
     files = new Set<string>();
   try {
-    for (const name of Object.values(queueKeys(userId))) {
-      const list = JSON.parse(localStorage.getItem(name) || "[]");
-      if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        const change = z.util.isObject(item) && "change" in item ? item.change : item;
-        if (!z.util.isObject(change)) continue;
-        const pageId = identifier.safeParse(change.pageId).data;
-        const rowId = identifier.safeParse(change.rowId).data;
-        const fileId = identifier.safeParse(change.fileId).data;
-        if (pageId !== undefined && rowId !== undefined) rows.add(`${pageId}/${rowId}`.toLowerCase());
-        if (pageId !== undefined && !change.rowId) pages.add(pageId.toLowerCase());
-        if (fileId !== undefined) files.add(fileId.toLowerCase());
-      }
+    for (const change of changesOnDevice(localStorage, userId)) {
+      const pageId = identifier.safeParse(change.pageId).data;
+      const rowId = "rowId" in change ? identifier.safeParse(change.rowId).data : undefined;
+      const fileId = "fileId" in change ? identifier.safeParse(change.fileId).data : undefined;
+      if (pageId !== undefined && rowId !== undefined) rows.add(`${pageId}/${rowId}`.toLowerCase());
+      if (pageId !== undefined && !rowId) pages.add(pageId.toLowerCase());
+      if (fileId !== undefined) files.add(fileId.toLowerCase());
     }
   } catch {}
   return (key) => {

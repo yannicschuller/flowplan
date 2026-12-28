@@ -87,6 +87,9 @@ async function scimGroup(raw: string) {
 async function ownedGroup(user: Identity, raw: string | undefined): Promise<GroupRow> {
   const key = z.string().min(1).max(300).parse(raw);
   const scim = await scimGroup(key);
+  // Directory groups belong to no workspace: only who owns one hears of them.
+  if ((scim || isDirectoryKey(key)) && !user.isAdmin && !(await one("SELECT 1 FROM members WHERE user_id=? AND role='owner'", user.id)))
+    throw new HttpError(404, "Gruppe nicht gefunden.");
   if (scim)
     throw new HttpError(409, `Die Gruppe „${scim.display_name}“ wird von SCIM verwaltet (zum Beispiel vom Abrechnungsdienst). Ändere oder lösche sie dort – sonst erstellt SCIM sie gleich wieder.`);
   if (isDirectoryKey(key))

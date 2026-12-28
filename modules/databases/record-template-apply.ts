@@ -25,6 +25,7 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
 import { browserZone, Temporal, validZone } from "@/modules/shared/date-values";
 import { cellText } from "@/modules/shared/cell-text";
+import { databaseSettings } from "./database-settings-store";
 import { isCellText, isEmptyValue } from "@/modules/database-model/empty-value";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
 import { selectedRowTemplate, type RowTemplate } from "./row-documents";
@@ -94,7 +95,8 @@ const names = async (ids: string[]) =>
     : new Map<string, string>();
 
 // How values become text for `actor` (modules/shared/resolve-ahead.ts lookups).
-export function formatFor(actor: Identity | null, zone: string) {
+// `databaseId`: whose sprints a sprint property names.
+export function formatFor(actor: Identity | null, zone: string, databaseId?: string) {
   const people = new Map<string, string>();
   return (pass: LookupPass): PlaceholderFormat => ({
     tag: localeTag(contentLocale()),
@@ -119,6 +121,7 @@ export function formatFor(actor: Identity | null, zone: string) {
       );
       return ids.filter((rid) => rows.has(rid) && !hidden.has(rid)).map((rid) => rows.get(rid)!);
     }),
+    sprint: pass.read(async (sprintId: string) => (databaseId && (await databaseSettings(databaseId)).sprints?.find((s) => s.id === sprintId)?.name) || ""),
     file: pass.read(async (url: string) => {
       const fid = /^\/api\/files\/([0-9a-f-]{36})$/i.exec(url)?.[1];
       return (fid && (await orm.select({ name: filesTable.name }).from(filesTable).where(eq(filesTable.id, fid)).limit(1))[0]?.name) || url.split("/").pop() || url;
@@ -150,7 +153,7 @@ export async function withPlaceholders<T>(
 ): Promise<T> {
   const tz = placeholderZone(zone);
   const space = await spaceName(page.space_id);
-  return withLookups<PlaceholderFormat, T>(formatFor(reader, tz), (fmt) => render(placeholderResolver(page, fields, record, actor, tz, space, fmt)));
+  return withLookups<PlaceholderFormat, T>(formatFor(reader, tz, page.id), (fmt) => render(placeholderResolver(page, fields, record, actor, tz, space, fmt)));
 }
 export const placeholderZone = (zone: string | undefined) => (zone && validZone(zone) ? zone : browserZone());
 // The name of the space a page is in ({{Space}}).

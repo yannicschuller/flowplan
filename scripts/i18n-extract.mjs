@@ -36,6 +36,14 @@ function text(node) {
     return node.quasis.map((q, i) => (i ? `{${i - 1}}` : "") + q.value.cooked).join("");
   return null;
 }
+// /^„(.+)“ ist gesperrt\.$/ → "„{0}“ ist gesperrt."; null where a part has no
+// fixed text (alternatives, optional groups).
+function regexText(source) {
+  let n = 0;
+  const plain = source.replace(/^\^|\$$/g, "").replace(/\((?!\?)[^()|]*\)(?![?*+{])/g, () => `\0${n++}\0`).replace(/\\([.()[\]{}*+?^$|/\\])/g, "\x01$1");
+  if (/(?<!\x01)[()[\]{}*+?^$|\\]/.test(plain) || /(?<!\x01)\./.test(plain)) return null;
+  return plain.replaceAll("\x01", "").replace(/\0(\d+)\0/g, "{$1}");
+}
 const astNode = z.object({ type: z.string() });
 function walk(node, visit) {
   if (!astNode.safeParse(node).success) return;
@@ -65,11 +73,12 @@ const typeOnly = (node) =>
   node.importKind === "type" || node.exportKind === "type" || (node.type === "ImportDeclaration" && node.specifiers.length > 0 && node.specifiers.every((s) => s.importKind === "type"));
 
 // keys: key → first place it occurs; german: key → the German texts next to
-// it; fileKeys: file → its keys; dataKeys: file → its keys in tables and
+// it; germans: the same with those of the error patterns; fileKeys: file → its keys; dataKeys: file → its keys in tables and
 // { de, en } objects; modules: file → { route, imports, lazy }.
 export function scanSources(root) {
   const keys = new Map();
   const german = new Map();
+  const germans = new Map();
   const fileKeys = new Map();
   const dataKeys = new Map();
   const modules = new Map();
@@ -80,12 +89,13 @@ export function scanSources(root) {
     const data = new Set();
     // data: a text in a table or a { de, en } object rather than a call –
     // a value that may travel (to the browser, in an answer) before it is shown.
-    const add = (key, node, de = null, isData = false) => {
+    const add = (key, node, de = null, isData = false, pattern = null) => {
       if (!key || !/\p{L}/u.test(key.replace(/\{\d+\}/g, ""))) return;
       own.add(key);
       if (isData) data.add(key);
       if (!keys.has(key)) keys.set(key, `${rel}:${node.loc.start.line}`);
       if (de) german.set(key, [...(german.get(key) ?? []), de]);
+      for (const each of [de, pattern]) if (each) germans.set(key, (germans.get(key) ?? new Set()).add(each));
     };
     const ast = parse(readFileSync(file, "utf8"), {
       sourceType: "module",
@@ -152,11 +162,11 @@ export function scanSources(root) {
         add(node.value.value, node.value, node.key.type === "StringLiteral" ? node.key.value : null, true);
       // [/^German (.+)$/, "English $1"]
       if (node.type === "ArrayExpression" && node.elements.length === 2 && node.elements[0]?.type === "RegExpLiteral" && node.elements[1]?.type === "StringLiteral")
-        add(node.elements[1].value.replace(/\$(\d)/g, (_, n) => `{${Number(n) - 1}}`), node.elements[1], null, true);
+        add(node.elements[1].value.replace(/\$(\d)/g, (_, n) => `{${Number(n) - 1}}`), node.elements[1], null, true, regexText(node.elements[0].pattern));
     });
     if (own.size) fileKeys.set(rel, own);
     if (data.size) dataKeys.set(rel, data);
     modules.set(rel, info);
   }
-  return { keys, german, fileKeys, dataKeys, modules };
+  return { keys, german, germans, fileKeys, dataKeys, modules };
 }

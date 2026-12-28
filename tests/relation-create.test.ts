@@ -84,7 +84,7 @@ test("only databases the person may create a record in are offered", async () =>
   // Locked.
   await run("UPDATE pages SET locked=1 WHERE id=?", customers);
   assert.deepEqual(await offered(owner), [orders]);
-  await assert.rejects(async () => await command(owner, { action: "row.create", pageId: customers, rowId: id(), cells: { title: "X" } }), /gesperrt/);
+  await assert.rejects(async () => await command(owner, { action: "row.create", pageId: customers, rowId: id(), cells: { title: "X" } }), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", customers);
   assert.deepEqual(await offered(owner), [customers, orders]);
 });

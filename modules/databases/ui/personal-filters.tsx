@@ -107,7 +107,7 @@ export function PersonalFilterBar({
               label={label}
               name={t(`Filter bearbeiten: ${label}`, `Edit filter: ${label}`)}
               active
-              panelLabel={t("Filter", "Filter")}
+              panelLabel={t("Filter", "Filter||noun")}
               panelClassName="chip-popover-filter"
               open={openIndex === index}
               onOpenChange={(open) => {

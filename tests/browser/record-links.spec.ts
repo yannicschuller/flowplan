@@ -49,7 +49,8 @@ test("records are linked from the text, copied as link and list their backlinks"
 
   // "Copy link" puts the record's address on the clipboard.
   await recordAction(page, record, "Link kopieren");
-  await expect(page.getByText("Link kopiert")).toBeVisible();
+  // On the button itself, or as a toast from the phone's menu.
+  await expect(record.locator('[data-confirm="done"]').or(page.getByRole("status").filter({ hasText: "Link kopiert" }))).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#page=${notes}&row=${heating}`);
   expect(errors).toEqual([]);
 });

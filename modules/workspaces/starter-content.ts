@@ -76,7 +76,9 @@ export async function starterSpaceStatus(settings?: InstanceSettings) {
     id: starterSpace,
     name: space?.name ?? null,
     workspace: space?.workspace_name ?? null,
-    pages: space ? Number((await orm.select({ n: count() }).from(pagesTable).where(and(eq(pagesTable.space_id, space.id), isNull(pagesTable.deleted_at))))[0]?.n ?? 0) : 0,
+    pages: space
+      ? Number((await orm.select({ n: count() }).from(pagesTable).where(and(eq(pagesTable.space_id, space.id), isNull(pagesTable.deleted_at), isNull(pagesTable.template_draft))))[0]?.n ?? 0)
+      : 0,
     problem,
   };
 }
@@ -131,7 +133,7 @@ export async function copyStarterContent(settings: InstanceSettings, owner: Iden
     const shielded = await protectedTreeIds(space!.workspace_id);
     const pages = (
       await all<Page>(
-        "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
+        "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id",
         space!.id,
         space!.workspace_id,
       )

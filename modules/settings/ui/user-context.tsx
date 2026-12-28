@@ -11,6 +11,7 @@ import type { ThemeChoice } from "@/modules/appearance/theme";
 import type { Bootstrap } from "@/modules/shared/types";
 import { redactSecrets } from "@/modules/platform/redact";
 import { classifyError } from "@/modules/shared/error-kinds";
+import { DONE_MS } from "@/modules/ui/confirmation";
 import { useSaveState } from "@/modules/ui/ui/form-primitives";
 import { api, ApiError, friendlyError, isOfflineNotice, offlineNotice, reportError } from "@/modules/ui/ui/ui";
 import type { SsoMappingRow } from "@/modules/auth/ui/sso-mappings";
@@ -32,8 +33,8 @@ export function settingsHandler<Args extends unknown[], Result>(action: (...args
   };
 }
 
-export function useSettingsSave() {
-  const [status, run] = useSaveState();
+export function useSettingsSave(shown?: number) {
+  const [status, run] = useSaveState(shown);
   const save = <T,>(write: () => Promise<T>) => run(async () => {
     try {
       return await write();
@@ -43,6 +44,8 @@ export function useSettingsSave() {
   });
   return [status, settingsHandler(save), save] as const;
 }
+// … where a save button confirms it (#1844, useSaveButton of the form primitives).
+export const useSettingsSaveButton = () => useSettingsSave(DONE_MS);
 
 export type InviteLinkRow = {
   id: string;

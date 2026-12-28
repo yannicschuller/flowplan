@@ -45,8 +45,8 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
   return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
 }
-const fails = async <Result>(fn: () => Result | Promise<Result>, status: number) =>
-  assert.rejects(async () => fn(), (e: { status?: number; name?: string }) => e.status === status || (status === 400 && e.name === "ZodError"));
+const fails = async <Result>(fn: () => Result | Promise<Result>, status: number, text?: RegExp) =>
+  assert.rejects(async () => fn(), (e: { status?: number; name?: string; message: string }) => (e.status === status || (status === 400 && e.name === "ZodError")) && (!text || text.test(e.message)));
 const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
 
 const HOUR = 3_600_000,
@@ -115,6 +115,8 @@ test("others cannot take the address or change the types", async () => {
   await fails(() => act(ben, { action: "appointments.update", typeId: typeOf("intro"), name: "x" }), 404);
   await fails(() => act(ben, { action: "appointments.delete", typeId: typeOf("intro") }), 404);
   await fails(() => act(anna, { action: "appointments.page", workspaceId: wid, slug: "Not ok" }), 400);
+  // An address kept free for Flowplan is not free – not one with a wrong letter.
+  await fails(() => act(anna, { action: "appointments.page", workspaceId: wid, slug: "link" }), 400, /schon vergeben/);
 });
 
 let token = "";
@@ -391,6 +393,8 @@ test("leaving: upcoming appointments are cancelled, nothing is left", async () =
   await removeFromWorkspace(ben.id, wid);
   const [mail] = await mails("zoe@example.org");
   assert.match(mail.subject, /^Cancelled/);
+  // The page goes with them: nothing to book again there.
+  assert.doesNotMatch(mail.text, /\/book\//);
   for (const table of ["appt_bookings", "sched_meetings"]) assert.equal((await one<{ n: number }>(`SELECT COUNT(*) n FROM ${table} WHERE ${table === "appt_bookings" ? "host_id" : "organizer_id"}=?`, ben.id))!.n, 0, table);
   assert.equal(await one("SELECT 1 FROM appt_visitors WHERE email='zoe@example.org'"), undefined);
   assert.equal(await book.bookingPage("ben-page"), null);

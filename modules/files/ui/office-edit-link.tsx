@@ -7,8 +7,8 @@
 import { Eye, NotePencil } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { fileIdOf } from "@/modules/shared/file-cells";
-import { useOfficeMode } from "@/modules/files/office-client";
-import { officePageUrl } from "@/modules/files/office-edit";
+import { useOfficeMode, useOfficeOffer } from "@/modules/files/office-client";
+import { officeHash, officePageUrl } from "@/modules/files/office-edit";
 import { cn } from "@/modules/ui/cn";
 
 // A button among a record's files or below a file's card, a tool in a
@@ -24,15 +24,15 @@ const LOOKS = {
 export function OfficeEditLink({ src, name, look = "file", view = false }: { src: string; name: string; look?: keyof typeof LOOKS; view?: boolean }) {
   const t = useT();
   const mode = useOfficeMode(src, name);
+  const own = !!useOfficeOffer()?.own;
   const fileId = fileIdOf(src);
   if (!fileId || !mode || (mode === "view" && !view)) return null;
   const edit = mode === "edit";
   return (
     <a
       className={LOOKS[look]}
-      href={officePageUrl(fileId)}
-      target="_blank"
-      rel="noopener noreferrer"
+      href={own ? officeHash(fileId) : officePageUrl(fileId)}
+      {...(own ? {} : { target: "_blank", rel: "noopener noreferrer" })}
       data-office-edit={mode}
       draggable={false}
       aria-label={edit ? t(`${name} bearbeiten`, `Edit ${name}`) : t(`${name} im Office-Editor ansehen`, `View ${name} in the office editor`)}

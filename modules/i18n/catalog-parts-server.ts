@@ -12,8 +12,8 @@
 // after `pnpm run i18n`), the page gets the whole catalogue as before.
 import { createHash } from "node:crypto";
 import manifest from "./catalog-parts.json" with { type: "json" };
-import { ensureCatalog, SERVER_CATALOGS } from "./i18n-catalogs-server";
-import type { Catalog } from "./i18n-catalogs";
+import { ensureCatalog, loadShortTexts, SERVER_CATALOGS } from "./i18n-catalogs-server";
+import type { Catalog, ShortTexts } from "./i18n-catalogs";
 import { PARTS_GLOBAL, type PartsConfig } from "./catalog-parts-client";
 
 type Manifest = { texts: string; routes: string[][]; head: Record<string, string[]>; lazy: Record<string, string[]>; files: Record<string, string[]> };
@@ -34,7 +34,9 @@ export function headPartsFor(pathname: string | null | undefined): string[] {
   return route ? ["base", route.part] : [...HEAD_PARTS];
 }
 
-type Built = { body: Record<string, string>; version: string };
+// `short`: the German of the short patterns (modules/i18n/i18n-catalogs.ts),
+// with the part every page loads first.
+type Built = { body: Record<string, string>; short?: ShortTexts; version: string };
 type LocaleParts = { whole: boolean; parts: Map<string, Built> };
 const built = new Map<string, Promise<LocaleParts | null>>();
 const version = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
@@ -48,19 +50,21 @@ function slice(catalog: Catalog, keys: readonly string[]): Record<string, string
 const PARTIAL: readonly string[] = ["en-US"];
 const matches = (catalog: Catalog) =>
   createHash("sha256").update(Object.keys(catalog).sort().join("\n")).digest("hex").slice(0, 16) === parts.texts;
-function build(locale: string, catalog: Catalog): LocaleParts {
+function build(locale: string, catalog: Catalog, texts: ShortTexts): LocaleParts {
+  const base = PARTIAL.includes(locale) ? undefined : texts;
   const map = new Map<string, Built>();
   const whole = process.env.NODE_ENV === "development" || (!PARTIAL.includes(locale) && !matches(catalog));
   if (whole) {
     if (process.env.NODE_ENV !== "development")
       console.warn(`[i18n] modules/i18n/catalog-parts.json does not match the "${locale}" catalogue – pages load the whole catalogue. Run pnpm run i18n.`);
     const body = { ...catalog };
-    map.set("base", { body, version: version(JSON.stringify(body)) });
+    map.set("base", { body, short: base, version: version(JSON.stringify([body, base])) });
     return { whole, parts: map };
   }
   for (const [name, keys] of [...Object.entries(parts.head), ...Object.entries(parts.lazy)]) {
     const body = slice(catalog, keys);
-    map.set(name, { body, version: version(JSON.stringify(body)) });
+    const short = name === "base" ? base : undefined;
+    map.set(name, { body, short, version: version(JSON.stringify(short ? [body, short] : body)) });
   }
   return { whole, parts: map };
 }
@@ -70,7 +74,7 @@ export function localeParts(locale: string): Promise<LocaleParts | null> {
   if (!SERVER_CATALOGS.includes(locale)) return Promise.resolve(null);
   let pending = built.get(locale);
   if (!pending) {
-    pending = ensureCatalog(locale).then((catalog) => (catalog ? build(locale, catalog) : null));
+    pending = ensureCatalog(locale).then(async (catalog) => (catalog ? build(locale, catalog, await loadShortTexts()) : null));
     // A catalogue that failed to load is tried again next time.
     pending.then((result) => (result ? undefined : built.delete(locale))).catch((error) => {
       throw error;
@@ -108,9 +112,10 @@ export async function catalogPart(locale: string, file: string) {
   const part = result?.parts.get(match[1]);
   if (!part) return null;
   const json = JSON.stringify(part.body);
+  const short = part.short ? `globalThis.flowplanShortTexts=${JSON.stringify(part.short).replace(/</g, "\\u003c")};\n` : "";
   const body =
     match[2] === "json"
       ? json
-      : `(function(c,l,p){var t=c[l]||(c[l]={});for(var k in p)t[k]=p[k];})(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}),${JSON.stringify(locale)},${json.replace(/</g, "\\u003c")});\n`;
+      : `${short}(function(c,l,p){var t=c[l]||(c[l]={});for(var k in p)t[k]=p[k];})(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}),${JSON.stringify(locale)},${json.replace(/</g, "\\u003c")});\n`;
   return { body, version: part.version, type: match[2] === "json" ? "application/json; charset=utf-8" : "text/javascript; charset=utf-8" };
 }

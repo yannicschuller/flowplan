@@ -441,7 +441,7 @@ export function StudyAnkiImport({
             {preview.warnings.length > 0 && (
               <div className={IMPORT_ERRORS} role="status">
                 <p className={IMPORT_ERRORS_LINE}>
-                  <Warning aria-hidden /> {t("Hinweise", "Notes")}
+                  <Warning aria-hidden /> {t("Hinweise", "Notes||hints")}
                 </p>
                 <ul className={IMPORT_ERRORS_LIST}>
                   {preview.warnings.map((w) => (

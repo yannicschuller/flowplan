@@ -1,5 +1,7 @@
 "use client";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { ConfirmButton, useConfirm } from "@/modules/ui/ui/confirm-button";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
 import { useId, useRef, useState, type ClipboardEvent  } from "react";
@@ -33,7 +35,7 @@ import { CodeLanguagePicker } from "./code-language-picker";
 import { CodeBlockMenu } from "./code-block-menu";
 import { showToast } from "@/modules/ui/ui/toast";
 import { z } from "zod";
-import { Check, Copy, TextAlignLeft } from "@phosphor-icons/react";
+import { Copy, TextAlignLeft } from "@phosphor-icons/react";
 
 // Code, preview or both side by side (#92): a switch in the toolbar. Editors
 // store their choice in the block; readers switch for themselves.
@@ -58,9 +60,8 @@ export function CodeViewSwitch({ view, onChange }: { view: CodeView; onChange: (
 function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const t = useT();
   const id = useId();
-  const [copyStatus, setCopyStatus] = useState("");
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef(0);
+  // Copied from the toolbar or the block's menu: the toolbar button confirms it.
+  const copied = useConfirm();
   // A guess for pasted code in a block without a language: offered, never
   // applied by itself.
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -105,21 +106,15 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
     updateAttributes({ view: next });
   };
   const toggleWrap = () => updateAttributes({ wrap: !node.attrs.wrap });
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(node.textContent);
-      setCopyStatus(t("Code kopiert", "Code copied"));
-      setCopied(true);
-      window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyStatus("");
+  const copy = () =>
+    copied.run(async () => {
+      if (await copyToClipboard(node.textContent)) return true;
       showToast({
         text: t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
         tone: "error",
       });
-    }
-  };
+      return false;
+    });
   const toggleCollapsed = () => {
     if (editable) updateAttributes({ collapsed: !collapsed });
     else setOwnCollapsed(!collapsed);
@@ -217,18 +212,16 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
               <TextAlignLeft size={16} aria-hidden="true" />
             </button>
           )}
-          {/* Visible feedback (#707): a tick on the button for a moment,
-              a failure as an error toast; the status below tells screen
-              readers about the success. */}
-          <button
-            type="button"
-            className={`code-block-icon${copied ? " copied" : ""}`}
-            aria-label={copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-            title={copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+          {/* Visible feedback (#707): the button confirms the copy, a failure
+              is an error toast. */}
+          <ConfirmButton
+            className="code-block-icon"
+            label={t("Kopieren", "Copy")}
+            done={t("Kopiert", "Copied")}
+            icon={<Copy size={16} aria-hidden="true" />}
+            state={copied.state}
             onClick={copy}
-          >
-            {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-          </button>
+          />
           {editable && (
             <CodeBlockMenu
               attrs={attrs}
@@ -283,9 +276,6 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
           {t("Langer Codeblock: Hervorhebung ausgeschaltet.", "Long code block: highlighting turned off.")}
         </p>
       )}
-      <span role="status" className="sr-only" contentEditable={false}>
-        {copyStatus}
-      </span>
     </NodeViewWrapper>
   );
 }

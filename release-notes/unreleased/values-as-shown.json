@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Datenbanken: Werte stehen überall gleich da. Gruppen, Diagramme, Zeitleiste, Abfrageblock, geteilte Seiten, Widgets und Benachrichtigungen zeigen Namen, Daten und Beträge wie die Tabelle, nicht mehr interne IDs, Rohdaten oder Codes.",
+  "en": "Databases: values read the same everywhere. Groups, charts, the timeline, the query block, shared pages, widgets and notifications show names, dates and amounts as the table does, no longer internal ids, raw data or codes.",
+  "fr": "Bases de données : les valeurs s’affichent partout de la même façon. Groupes, graphiques, chronologie, bloc de requête, pages partagées, widgets et notifications montrent noms, dates et montants comme le tableau, et non plus des identifiants internes, des données brutes ou des codes.",
+  "zh": "数据库：各处的值显示一致。分组、图表、时间线、查询块、共享页面、小组件和通知会像表格一样显示名称、日期和金额，不再显示内部 ID、原始数据或代码。",
+  "issues": [1822, 1823, 1802]
+}

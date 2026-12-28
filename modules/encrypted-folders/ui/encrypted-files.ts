@@ -11,9 +11,9 @@ import { api, ApiError } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace, spaceKey, stayUnlocked } from "@/modules/auth/ui/e2ee-store";
 import * as e2ee from "@/modules/auth/e2ee";
 import type { EncryptedFolderListing } from "@/modules/encrypted-folders/e2ee-folders";
-import { resumable } from "@/modules/encrypted-folders/resumable";
 import { drawable, secretKind, secretMime, SECRET_FILE_MAX, SECRET_ZIP_MAX, type SecretFile } from "@/modules/encrypted-folders/encrypted-folder";
 import { sanitizeFileName } from "@/modules/shared/file-name";
+import { fileTransfer, OriginalLeft } from "@/modules/files/file-transfer";
 import { folderChanged, SECRET_TRANSFER_EVENT, type Transfer } from "@/modules/folders/folder-client";
 import { freeFileName } from "@/modules/folders/folder-names";
 import { folderKey, zipNames } from "@/modules/folders/folder-paths";
@@ -27,6 +27,7 @@ import { sendWithProgress } from "@/modules/ui/upload-progress";
 
 type Bytes = Uint8Array<ArrayBuffer>;
 const keysOf = (spaceId: string) => (version: number) => spaceKey(spaceId, version);
+const noConnection = () => t("Keine Verbindung.", "No connection.");
 const noKey = () => new Error(t("Dir fehlt der Schlüssel dieses Bereichs.", "You do not have the key of this space."));
 export const tooLargeText = () => t("Maximal 50 MB pro Datei.", "At most 50 MB per file.");
 
@@ -179,7 +180,7 @@ async function send(form: FormData, size: number, signal?: AbortSignal, onShare?
     return storedSchema.parse(await request.done);
   } catch (error) {
     signal?.throwIfAborted();
-    if (error instanceof TypeError) throw new Error(t("Keine Verbindung.", "No connection."));
+    if (error instanceof TypeError) throw new Error(noConnection());
     throw status && error instanceof Error ? new ApiError(error.message, status) : error;
   } finally {
     signal?.removeEventListener("abort", stop);
@@ -195,11 +196,12 @@ const sealedForm = (sealed: Bytes, fields: Record<string, string>) => {
 const checkSize = (size: number) => {
   if (size > SECRET_FILE_MAX) throw new Error(tooLargeText());
 };
-async function putSecretFile(spaceId: string, folderId: string, file: { name: string; mime: string; bytes: Bytes }, signal?: AbortSignal, onShare?: Report) {
+// `fileId`: chosen by the caller and the same when it is sent again, so the
+// server recognises a file that arrived although its answer was lost.
+async function putSecretFile(spaceId: string, folderId: string, fileId: string, file: { name: string; mime: string; bytes: Bytes }, signal?: AbortSignal, onShare?: Report) {
   checkSize(file.bytes.length);
   const mime = secretMime(file.name, file.mime);
   const stored = await withKey(spaceId, async (key) => {
-    const fileId = crypto.randomUUID();
     const sealed = await e2ee.encryptFolderFile(key, spaceId, fileId, file.bytes);
     const cipher = await e2ee.encryptFileMeta(key, spaceId, fileId, { name: file.name, mime, size: file.bytes.length });
     return await send(sealedForm(sealed, { pageId: folderId, fileId, cipher }), sealed.length, signal, onShare);
@@ -257,7 +259,8 @@ export type SecretJob = {
   // 0 to 1, of all files.
   share: number;
   current: string;
-  failed: { name: string; error: string }[];
+  // `arrived`: only its original was left where it was.
+  failed: { name: string; error: string; arrived: boolean }[];
   finished: string;
 };
 type Item = { name: string; size: number; run: (signal: AbortSignal, onShare: Report) => Promise<void> };
@@ -289,7 +292,7 @@ export function closeJob(id: number) {
   for (const listener of listeners) listener();
 }
 const AT_ONCE = 3;
-const errorText = (message: string | undefined) => serverMessage(message) || t("Das hat nicht geklappt.", "That didn't work.");
+const errorText = (cause: unknown) => ((cause instanceof OriginalLeft ? cause.cause : cause) instanceof TypeError ? noConnection() : serverMessage(errorMessage(cause)) || t("Das hat nicht geklappt.", "That didn't work."));
 
 // `prepare` finds out what there is to do; `after` runs once everything has
 // arrived. The space stays unlocked while a job runs.
@@ -303,7 +306,7 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
     const { signal } = controller;
     aborts.set(id, controller);
     const release = stayUnlocked();
-    const failed: { item: Item | null; name: string; error: string }[] = [];
+    const failed: { item: Item | null; name: string; error: string; arrived: boolean }[] = [];
     let items: Item[] = [];
     change(id, { state: "running", failed: [], current: "" });
     try {
@@ -325,7 +328,7 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
             done++;
           } catch (error) {
             if (signal.aborted) return;
-            failed.push({ item: mine, name: mine.name, error: errorText(errorMessage(error)) });
+            failed.push({ item: mine, name: mine.name, error: errorText(error), arrived: error instanceof OriginalLeft });
           }
           shares.set(mine, 1);
           change(id, { done });
@@ -335,7 +338,7 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
       await Promise.all(Array.from({ length: AT_ONCE }, worker));
       if (!signal.aborted && !failed.length) await after?.();
     } catch (error) {
-      if (!signal.aborted) failed.push({ item: null, name: label, error: errorText(errorMessage(error)) });
+      if (!signal.aborted) failed.push({ item: null, name: label, error: errorText(error), arrived: false });
     } finally {
       release();
     }
@@ -343,7 +346,7 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
     retries.set(id, () => {
       work(failed.some((f) => !f.item) && !again.length ? find : async () => again).catch(console.error);
     });
-    change(id, { state: signal.aborted ? "cancelled" : "done", current: "", failed: failed.map(({ name, error }) => ({ name, error })), finished: finished(done, failed.length > 0) });
+    change(id, { state: signal.aborted ? "cancelled" : "done", current: "", failed: failed.map(({ name, error, arrived }) => ({ name, error, arrived })), finished: finished(done, failed.length > 0) });
   };
   work(prepare).catch(console.error);
   return id;
@@ -411,6 +414,8 @@ export function uploadSecretFiles({
       return files.flatMap((file): Item[] => {
         const target = ids.get(file.path);
         if (!target) return [];
+        const id = crypto.randomUUID();
+        let name: string | null = null;
         return [
           {
             name: file.path ? `${file.path}/${file.name}` : file.name,
@@ -421,7 +426,8 @@ export function uploadSecretFiles({
               checkSize(chosen.size);
               await ensureReadable(chosen);
               const bytes = new Uint8Array(await chosen.arrayBuffer());
-              await putSecretFile(spaceId, target, { name: await (await namesOf(target))(file.name), mime: file.type, bytes }, stop, onShare);
+              name ??= await (await namesOf(target))(file.name);
+              await putSecretFile(spaceId, target, id, { name, mime: file.type, bytes }, stop, onShare);
               folderChanged(target);
             },
           },
@@ -457,44 +463,50 @@ export function transferFiles({ mode, files, from, to, title, purge }: Transfer)
       const free = to.encrypted ? await namesIn(to.folderId, to.spaceId) : null;
       return files.map((file): Item => {
         const known = sources?.get(file.id);
-        const copy = async (signal: AbortSignal, onShare: Report) => {
-          let bytes: Bytes, mime: string;
-          if (from.encrypted) {
-            if (!known || known.broken) throw new Error(t("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
-            bytes = await readSecretFile(from.spaceId, file.id, { signal });
-            mime = known.mime;
-          } else {
+        const wanted = known?.name ?? file.name;
+        let name: string | null = null;
+        // One object each: a command sent again keeps its key.
+        const trash = { action: "file.delete", fileIds: [file.id] },
+          forGood = { action: "file.purge", fileId: file.id };
+        const run = fileTransfer<{ bytes: Bytes; mime: string }>({
+          read: async (signal) => {
+            if (from.encrypted) {
+              if (!known || known.broken) throw new Error(t("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
+              return { bytes: await readSecretFile(from.spaceId, file.id, { signal }), mime: known.mime };
+            }
             const answer = await fetch(`/api/files/${file.id}`, { cache: "no-store", signal });
             if (!answer.ok) throw new Error(t("Die Datei konnte nicht geladen werden.", "The file could not be loaded."));
             if (Number(answer.headers.get("Content-Length")) > SECRET_FILE_MAX) {
               answer.body?.cancel().catch(console.error);
               throw new Error(tooLargeText());
             }
-            bytes = new Uint8Array(await answer.arrayBuffer());
-            mime = answer.headers.get("Content-Type") || "";
-          }
-          const name = known?.name ?? file.name;
-          if (free) await putSecretFile(to.spaceId, to.folderId, { name: await free(name), mime, bytes }, signal, onShare);
-          else {
-            const form = new FormData();
-            form.set("pageId", to.folderId);
-            form.set("file", new File([bytes], name, { type: mime || "application/octet-stream" }), name);
-            await send(form, bytes.length, signal, onShare);
-          }
-          folderChanged(to.folderId);
-        };
-        const trash = async () => {
-          await api("/api/command", { action: "file.delete", fileIds: [file.id] });
-          if (from.folderId) folderChanged(from.folderId);
-        };
-        const purgeOriginal = async () => {
-          await api("/api/command", { action: "file.purge", fileId: file.id });
-        };
-        return {
-          name: file.name,
-          size: known?.size ?? 0,
-          run: resumable(mode === "copy" ? [copy] : purge ? [copy, trash, purgeOriginal] : [copy, trash]),
-        };
+            return { bytes: new Uint8Array(await answer.arrayBuffer()), mime: answer.headers.get("Content-Type") || "" };
+          },
+          send: async ({ bytes, mime }, id, signal, onShare) => {
+            if (free) {
+              name ??= await free(wanted);
+              await putSecretFile(to.spaceId, to.folderId, id, { name, mime, bytes }, signal, onShare);
+            } else {
+              const form = new FormData();
+              form.set("pageId", to.folderId);
+              form.set("fileId", id);
+              form.set("file", new File([bytes], wanted, { type: mime || "application/octet-stream" }), wanted);
+              await send(form, bytes.length, signal, onShare);
+            }
+            folderChanged(to.folderId);
+          },
+          after:
+            mode === "copy"
+              ? []
+              : [
+                  async () => {
+                    await api("/api/command", trash);
+                    if (from.folderId) folderChanged(from.folderId);
+                  },
+                  ...(purge ? [() => api("/api/command", forGood)] : []),
+                ],
+        });
+        return { name: file.name, size: known?.size ?? 0, run };
       });
     },
     { finished: (n) => (mode === "copy" ? t(`${filesText(n)} nach „${title}“ kopiert`, `${filesText(n)} copied to “${title}”`) : t(`${filesText(n)} nach „${title}“ verschoben`, `${filesText(n)} moved to “${title}”`)) },

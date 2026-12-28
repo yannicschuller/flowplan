@@ -18,7 +18,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveActions, useSaveButton } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
 import { useAdmin } from "../admin-context";
 import { BrandAssetRow, uploadBrandFile, type BrandSlot } from "../brand-assets";
@@ -225,7 +225,7 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
     setDraftOf(stored);
     setDraft(view.settings);
   }
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const dirty = JSON.stringify(draft) !== stored;
   const set = (key: keyof Settings, value: string | null) => setDraft((d) => ({ ...d, [key]: value || undefined }));
   const save = async () => {
@@ -282,21 +282,7 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
           </Select>
         </SettingRow>
       )}
-      {(dirty || status.state !== "idle") && (
-        <div className="branding-save">
-          {dirty && (
-            <>
-              <button type="button" className="button" onClick={() => setDraft(view.settings)} disabled={status.state === "saving"}>
-                {t("Verwerfen", "Discard")}
-              </button>
-              <button type="button" className="button primary" onClick={save} disabled={status.state === "saving"}>
-                {t("Speichern", "Save")}
-              </button>
-            </>
-          )}
-          <SaveState status={status} />
-        </div>
-      )}
+      <SaveActions className="branding-save" dirty={dirty} status={status} onDiscard={() => setDraft(view.settings)} onSave={save} />
     </>
   );
 }

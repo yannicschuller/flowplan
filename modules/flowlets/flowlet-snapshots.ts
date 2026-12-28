@@ -41,7 +41,7 @@ async function requireSnapshotHost(user: Identity, pageId: string, rowId: string
   if (!HOSTS.has(page.kind)) throw new HttpError(400, "Standbilder gibt es nur in Dokumenten.");
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (write && page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (write && page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   return page;
 }
 const documentHtml = async (pageId: string, rowId?: string | null) =>

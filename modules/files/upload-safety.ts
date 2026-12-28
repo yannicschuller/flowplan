@@ -6,6 +6,7 @@ import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, re
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "@/modules/platform/http-error";
 import { modelUploadMime } from "@/modules/files/model-formats";
+import { clearGps, photoFormat, photoPlan, type PhotoPlan } from "@/modules/files/photo-metadata";
 import { sanitizeFileName } from "@/modules/shared/file-name";
 
 // sanitizeFileName lives in modules/shared/file-name.ts (the appearance's fonts use it); re-exported for the other importers.
@@ -65,12 +66,21 @@ export function recordingMime(claimed: string, head: Buffer): RecordingMime | nu
 
 /* ---------- Location in photos ---------- */
 
-// Removes the GPS position from JPEG (EXIF GPS data and XMP) and PNG
-// (eXIf chunk), without re-encoding: orientation and colours stay.
+// Whether a file is a photo whose position can be removed, by its type and
+// first bytes. WebP, HEIC and AVIF are recognised by their content alone:
+// many browsers send a .heic without a type.
+export const losesLocation = (mime: string, head: Buffer) => /^image\/(jpeg|png)$/.test(mime) || (otherPhoto(mime) && !!photoFormat(head));
+const otherPhoto = (mime: string) => !mime || mime === "application/octet-stream" || mime.startsWith("image/");
+
+// Removes the GPS position from JPEG (EXIF GPS data and XMP), PNG (eXIf
+// chunk), WebP, HEIC/HEIF and AVIF (modules/files/photo-metadata.ts), without
+// re-encoding: orientation and colours stay.
 export function stripLocation(data: Buffer, mime: string): Buffer {
   try {
     if (mime === "image/jpeg") return stripJpeg(data);
     if (mime === "image/png") return stripPng(data);
+    const plan = otherPhoto(mime) ? photoPlan({ size: data.length, read: (at, length) => data.subarray(at, at + length) }) : null;
+    if (plan) return Buffer.concat(plan.ranges.map((range) => (Buffer.isBuffer(range) ? range : data.subarray(...range))));
   } catch {
     // An unusual file stays as it is rather than failing the upload.
   }
@@ -79,15 +89,16 @@ export function stripLocation(data: Buffer, mime: string): Buffer {
 
 // The same for a file on disk of any size (large uploads, modules/files/multipart-
 // stream.ts): only the metadata is read (JPEG segments before the image
-// data, the headers of PNG chunks), and the file is rewritten – copied range
+// data, the headers of PNG chunks, the lists of the other formats), and the file is rewritten – copied range
 // by range, never held in memory – only when there is a location to remove.
 // Gives the same bytes as stripLocation; true when the file changed.
 export async function stripLocationFile(path: string, mime: string): Promise<boolean> {
-  let plan: { ranges: ([number, number] | Buffer)[] } | null = null;
+  let plan: PhotoPlan | null = null;
   const fd = openSync(path, "r");
   try {
     if (mime === "image/jpeg") plan = jpegPlan(fd);
     else if (mime === "image/png") plan = pngPlan(fd);
+    else if (otherPhoto(mime)) plan = photoPlan({ size: fstatSync(fd).size, read: (at, length) => readAt(fd, at, length) });
   } catch {
     plan = null;
   } finally {
@@ -202,34 +213,6 @@ function stripJpeg(input: Buffer): Buffer {
   }
   keep.push(data.subarray(pos));
   return Buffer.concat(keep);
-}
-// Zeroes the GPS directory of an EXIF block (TIFF header at `tiff`).
-function clearGps(segment: Buffer, tiff: number) {
-  const little = segment.subarray(tiff, tiff + 2).toString("latin1") === "II";
-  const u16 = (at: number) => (little ? segment.readUInt16LE(at) : segment.readUInt16BE(at));
-  const u32 = (at: number) => (little ? segment.readUInt32LE(at) : segment.readUInt32BE(at));
-  const ifd0 = tiff + u32(tiff + 4);
-  const entries = u16(ifd0);
-  for (let i = 0; i < entries; i++) {
-    const entry = ifd0 + 2 + i * 12;
-    if (u16(entry) !== 0x8825) continue;
-    const gps = tiff + u32(entry + 8);
-    if (gps + 2 > segment.length) return;
-    const count = u16(gps);
-    const sizes = new Map([[1, 1], [2, 1], [3, 2], [4, 4], [5, 8], [7, 1], [9, 4], [10, 8]]);
-    for (let k = 0; k < count; k++) {
-      const field = gps + 2 + k * 12;
-      if (field + 12 > segment.length) break;
-      const bytes = (sizes.get(u16(field + 2)) ?? 1) * u32(field + 4);
-      // Values longer than four bytes live elsewhere: zero them too.
-      if (bytes > 4) {
-        const at = tiff + u32(field + 8);
-        if (at + bytes <= segment.length) segment.fill(0, at, at + bytes);
-      }
-      segment.fill(0, field, field + 12);
-    }
-    segment.fill(0, gps, gps + 2);
-  }
 }
 function stripPng(data: Buffer): Buffer {
   if (!data.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) return data;

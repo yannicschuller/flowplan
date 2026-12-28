@@ -26,12 +26,12 @@ import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { imageMimes } from "@/modules/ui/page-appearance";
 import { storeUploadFile } from "@/modules/files/page-upload";
-import { requirePage } from "@/modules/workspaces/permissions";
+import { requireCommentRight, requirePage } from "@/modules/workspaces/permissions";
 import { requireRow } from "@/modules/record-access/require-row";
 import { uploadPath } from "@/modules/platform/storage";
 import type { Identity } from "@/modules/shared/types";
 import { sanitizeDriveName } from "@/modules/shared/file-name";
-import { sanitizeFileName, stripLocationFile, uploadMime } from "@/modules/files/upload-safety";
+import { losesLocation, sanitizeFileName, stripLocationFile, uploadMime } from "@/modules/files/upload-safety";
 import { reusableFile, sha256File } from "@/modules/files/file-hashes";
 import { fileAnswer, linkFile } from "@/modules/files/file-links";
 import { enforceUserStorage, maxUploadMbFor } from "@/modules/admin/user-limits";
@@ -52,12 +52,13 @@ export async function uploadTarget(user: Identity, fields: UploadFields) {
     const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")));
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
     await requireUnlocked(user, p);
+    await requireCommentRight(user, p);
     if (fields.get("rowId")) await requireRow(user, p.id, z.uuid().parse(fields.get("rowId")));
     if (await isEncryptedPage(p)) throw new HttpError(409, "Anhänge an Kommentaren gibt es in verschlüsselten Bereichen nicht.");
     return { p, encrypted: false };
   }
   const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")), true);
-  if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (p.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   // Nothing into a page behind a journal PIN or a protection this session
   // has not opened (#950), as for every other change of it.
   await requireUnlocked(user, p);
@@ -109,7 +110,7 @@ async function versionTarget(user: Identity, fields: UploadFields) {
 
 // The hash of a photo as it was sent: it may lose its location, and the same
 // folder uploaded again is recognised by it (#1660, modules/folders/folder-tree.ts).
-const sentHash = async (path: string, mime: string) => (/^image\/(jpeg|png)$/.test(mime) ? await sha256File(path) : null);
+const sentHash = async (file: UploadedFile, mime: string) => (losesLocation(mime, file.head) ? await sha256File(file.path) : null);
 
 const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
 
@@ -209,7 +210,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     // The same checks as for any upload: the type from the content, no
     // location in photos, a clean name.
     const mime = uploadMime(file.type, file.name, file.head);
-    const sent = await sentHash(file.path, mime);
+    const sent = await sentHash(file, mime);
     const changed = await stripped(file, mime, options);
     return await fileContainers().replaceFileContent(user, fileId, { path: file.path, name: cleanName(file.name, options), mime, size: file.size, sourceSha256: changed ? sent : null }, { expected, session: options.session, sameName: options.sameName });
   }
@@ -270,7 +271,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   // content is bound to, with its encrypted name.
   if (sealedFolder && !claimed) throw new HttpError(400, "Ungültige Eingabe.");
   const cipher = sealedFolder ? await fileContainers().fileCipher(user, p, fields.get("cipher")) : undefined;
-  const sent = folder ? await sentHash(file.path, mime) : null;
+  const sent = folder ? await sentHash(file, mime) : null;
   const changed = !encrypted && (await stripped(file, mime, options));
   const name = encrypted ? "encrypted.bin" : cleanName(file.name, options);
   const sha256 = await sha256File(file.path);

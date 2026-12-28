@@ -15,6 +15,7 @@ import type { Draft } from "@/modules/whiteboards/whiteboard-template-gallery";
 import type { WorkflowEdge, WorkflowNode } from "@/modules/workflows/graph";
 import type { GapKind } from "@/modules/workflows/templates";
 import type { WorkspaceTheme } from "@/modules/appearance/workspace-theme";
+import type { VocabularySettings } from "@/modules/document-model/vocabulary";
 
 export type Text = { de: string; en: string };
 export type ExtraBase = {
@@ -30,7 +31,7 @@ export type ExtraBase = {
 };
 export type ExtraDocument = ExtraBase & { kind: "document"; icon: string; html: string };
 // Example dates as "@+3" (resolved against OFFICIAL_REFERENCE_DAY), or none.
-export type ExtraDatabase = ExtraBase & { kind: "database"; icon: string; fields: Field[]; views: View[]; rows: CatalogRow[] };
+export type ExtraDatabase = ExtraBase & { kind: "database"; icon: string; fields: Field[]; views: View[]; rows: CatalogRow[]; settings?: { vocabulary?: VocabularySettings } };
 export type ExtraWhiteboard = ExtraBase & { kind: "whiteboard"; items: Draft[] };
 // A graph with "$ask:<gap>" tokens where the importing person picks a
 // database, a property, a page or a person (modules/workflows/templates.ts).

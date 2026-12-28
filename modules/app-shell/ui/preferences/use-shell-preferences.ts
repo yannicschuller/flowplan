@@ -22,6 +22,7 @@ import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/do
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/modules/document-model/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
 import { setNextcloudConsent } from "@/modules/nextcloud/nextcloud-consent";
+import { configureVocabulary } from "@/modules/vocabulary/ui/vocabulary-store";
 import { setOfficeOffer } from "@/modules/files/office-client";
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
@@ -227,6 +228,14 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     setOfficeOffer(officeOffer);
     return () => setOfficeOffer(null);
   }, [officeOffer]);
+  // Vocabulary terms marked in texts (#1799, modules/vocabulary/ui/vocabulary-store.ts):
+  // nothing is loaded where there is no vocabulary to read.
+  const vocabularyOf = boot.vocabulary ? boot.workspace.id : null;
+  const vocabularyMarks = boot.vocabularyMarks !== false;
+  useSubscription(() => {
+    configureVocabulary({ workspaceId: vocabularyOf, marks: vocabularyMarks });
+    return () => {};
+  }, [vocabularyOf, vocabularyMarks]);
   const linkIcon = useExternalLinkIcon();
   useSubscription(() => {
     const root = document.documentElement;

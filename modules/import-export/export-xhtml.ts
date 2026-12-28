@@ -79,12 +79,12 @@ export function creditHtml(credit: CoverCredit | null | undefined, ct: (de: stri
 }
 const calloutTitle = (type: string) =>
   ({
-    note: ct("Hinweis", "Note"),
+    note: ct("Hinweis", "Note||callout"),
     tip: ct("Tipp", "Tip"),
     important: ct("Wichtig", "Important"),
     warning: ct("Warnung", "Warning"),
     caution: ct("Achtung", "Caution"),
-  })[type] || ct("Hinweis", "Note");
+  })[type] || ct("Hinweis", "Note||callout");
 // A footnote with its formatting and links (modules/document-model/footnote-format.ts).
 const linkified = (text: string) => noteHtml(text, xml);
 

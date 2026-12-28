@@ -88,13 +88,13 @@ Single properties such as "Salary" or "Internal note" can be limited to certain 
 - Restricted properties show a **lock** in the column header. Whoever may not read a property does not get the column at all; cells someone may only read are read-only and say on hover who may edit them ("Editable only by …").
 - The rules only narrow page and record permissions: whoever may only view the database does not edit a property for "selected groups" either.
 - Everyone with access always sees the **title property** (the first one).
-- The server enforces the rules everywhere: in the database itself, in linked views, dashboards, whiteboard cards, exports (Markdown, CSV, JSON, Word, EPUB, print), versions, through the API and the [MCP server](/mcp), for the [AI](/ai) and in calendar subscriptions. It refuses changes to properties someone may not edit – in the record, through bulk editing, import, API, AI or CalDAV – with a message.
+- The server enforces the rules everywhere: in the database itself, in linked views, dashboards, whiteboard cards, exports (Markdown, CSV, JSON, Word, EPUB, print), versions, through the API and the [MCP server](/mcp), for the [AI](/ai), in calendar subscriptions and in automations (with the rights of the person who saved the rule). It refuses changes to properties someone may not edit – in the record, through bulk editing, import, API, AI or CalDAV – with a message.
 - Restricted properties are never **public**: publications, links with their own permissions, forms, the customer portal and webhooks leave them out, even when a link allows editing.
 - **Full-text search** and the AI's semantic search do not index restricted properties, for anyone.
-- **Formulas, rollups, AI properties, progress and time** that read a hidden property count as hidden for that person as well – their result would otherwise give the value away. A formula with a computed `prop()` name depends on every property. A rollup is hidden when the person may not read the property in the target database.
-- Whoever does not see a property can neither lose nor delete it when changing the schema. Versions of a database with restricted properties are restored by owners only, and records with hidden properties cannot be turned into a page or moved to another database (copying leaves the hidden values out).
+- **Formulas, rollups, AI properties, progress and time** that read a hidden property count as hidden for that person as well. A formula with a computed `prop()` name depends on every property. A rollup is hidden when the person may not read the property in the target database.
+- Whoever does not see a property can neither lose nor delete it when changing the schema. Versions of a database with restricted properties are restored and moved to another workspace only by owners; records with hidden properties cannot be turned into a page or moved to another database (copying leaves the hidden values out).
 
-Filters and sorting of a view that use a hidden property work on empty values for that person; the condition itself (such as the value compared with) stays stored in the view.
+Filters and sorting of a view that use a hidden property work on empty values for that person; the value compared with stays stored in the view.
 
 ## Relations
 

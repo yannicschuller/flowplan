@@ -268,7 +268,7 @@ test("rights: edit the document and add records to the database; values checked"
   await assert.rejects(async () => await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db, dueField: "status" }), /Eigenschaft fehlt/);
   // A locked document.
   await run("UPDATE pages SET locked=1 WHERE id=?", doc);
-  await assert.rejects(async () => await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db }), /gesperrt/);
+  await assert.rejects(async () => await command(anna, { action: "page.tasksToDatabase", pageId: doc, databaseId: db }), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", doc);
   assert.equal((await records(db)).length, 0);
   assert.match(await docHtml(doc), /data-type="taskItem"/);

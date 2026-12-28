@@ -5,6 +5,7 @@ import { orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { validDateValue } from "@/modules/shared/date-values";
 import { foldName } from "@/modules/shared/fold-name";
+import { readNumber } from "@/modules/shared/read-number";
 import { isComputedProperty, MAX_OPTIONS, MAX_TEXT_VALUE, type PageMeta, type PagePropertyDef } from "./page-properties";
 
 type StoredPropertyValue = string | number | true | string[] | null;
@@ -23,7 +24,7 @@ export async function parsePropertyValue(def: PagePropertyDef, value: PageMeta["
   switch (def.type) {
     case "number": {
       const text = propertyString.safeParse(value).data;
-      const number = propertyNumber.safeParse(text?.trim() ? Number(text.replace(",", ".")) : value);
+      const number = propertyNumber.safeParse(text?.trim() ? readNumber(text) : value);
       return number.success ? number.data : bad();
     }
     case "checkbox":

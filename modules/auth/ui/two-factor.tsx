@@ -20,13 +20,13 @@ import {
   startRegistration,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { AppProfilesLink } from "./app-profiles-link";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import type { TwoFactorStatus } from "@/modules/auth/two-factor";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import type { StepUpMethods } from "@/modules/auth/step-up";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 import { StepUpDialog, type Confirm } from "./sign-in-methods";
@@ -236,16 +236,15 @@ export function TwoFactorSettings({
             ))}
           </ol>
           <div className="two-factor-actions flex flex-wrap gap-fixed-8">
-            <button
-              type="button"
+            <CopyButton
               className="button compact"
-              onClick={async () => {
-                const copied = await copyToClipboard(codesText);
-                setNotice(copied ? t("Codes kopiert", "Codes copied") : t("Bitte die Codes von Hand kopieren.", "Please copy the codes by hand."));
+              icon={<Copy size={15} />}
+              value={() => {
+                setNotice("");
+                return codesText;
               }}
-            >
-              <Copy size={15} /> {t("Kopieren", "Copy")}
-            </button>
+              onRefused={() => setNotice(t("Bitte die Codes von Hand kopieren.", "Please copy the codes by hand."))}
+            />
             <a
               className="button compact"
               download="flowplan-recovery-codes.txt"

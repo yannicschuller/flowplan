@@ -92,7 +92,7 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
   const groups = databaseGroups(rows(12.5, 3), f, {});
   assert.deepEqual(
     groups.filter((g) => g.rows.length).map((g) => g.label).sort(),
-    [`12.5${UNIT_SPACE}kg`, `3${UNIT_SPACE}kg`].sort(),
+    [`12,5${UNIT_SPACE}kg`, `3${UNIT_SPACE}kg`].sort(),
   );
   assert.equal(clipboardCell(f, 12.5, { yes: "Ja", no: "Nein", untitled: "", unavailable: "" }), u("12,5 kg"));
   // Typed or pasted with the unit, the number reads.
@@ -110,4 +110,14 @@ test("group labels, the clipboard and the CSV import know the unit; the CSV expo
   // The export writes the stored number.
   const csv = databaseCsv([title, f], [title, f], [{ cells: { title: "A", n: 12.5 } }], { untitled: "", unavailable: "" });
   assert.ok(!String(csv).includes("kg"), String(csv));
+});
+
+// #1802: the footer of a formula column shows the formula's format too.
+test("the calculation below a formula column keeps its currency and unit", () => {
+  const f: Field = { id: "f", name: "F", type: "formula", formula: "1", format: "eur" };
+  const data = [1000, 353.28].map((n, i) => ({ id: String(i), cells: { f: n } })) as unknown as Parameters<typeof columnSummary>[1];
+  assert.equal(nbsp(summaryText(columnSummary(f, data, "sum")!, f)), "Σ 1.353,28 €");
+  assert.ok(!summaryText(columnSummary(f, data, "count")!, f).includes("€"));
+  const bare: Field = { ...f, format: undefined };
+  assert.equal(summaryText(columnSummary(bare, data, "sum")!, bare), "Σ 1.353,28");
 });

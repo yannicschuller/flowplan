@@ -19,6 +19,7 @@ import {
 import { errorMessage } from "@/modules/platform/error-message";
 import { cn } from "@/modules/ui/cn";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { ConfirmButton, useConfirm } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
@@ -102,7 +103,8 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
   const [off, setOff] = useState<WarningTrigger[]>(data.off);
   const [draft, setDraft] = useState<Partial<Record<WarningThreshold, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
+  const [error, setError] = useState("");
+  const saving = useConfirm();
   // The page polls: only another saved value resets what is being changed.
   const saved = data.off.join();
   const [previous, setPrevious] = useState(saved);
@@ -113,15 +115,16 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
   const dirty = Object.keys(draft).length > 0 || [...off].sort().join() !== [...data.off].sort().join();
   const save = async (body: { off: WarningTrigger[]; thresholds: Partial<Record<WarningThreshold, number>> }) => {
     setBusy(true);
-    setNote(null);
+    setError("");
     try {
       await api("/api/admin/monitoring", { action: "warnings.save", ...body });
       setDraft({});
       setOff(body.off);
-      setNote({ text: t("Gespeichert.", "Saved."), error: false });
       onChange();
+      return true;
     } catch (e) {
-      setNote({ text: errorMessage(e) || t("Speichern fehlgeschlagen.", "Saving failed."), error: true });
+      setError(errorMessage(e) || t("Speichern fehlgeschlagen.", "Saving failed."));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -152,7 +155,7 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
             const value = Number(typed.replace(",", ".")) / (isShareThreshold(key) ? 100 : 1);
             if (Number.isFinite(value)) thresholds[key] = value;
           }
-          return save({ off, thresholds });
+          return saving.run(() => save({ off, thresholds }));
         }}
       >
         {WARNING_TRIGGERS.map((trigger) => {
@@ -199,14 +202,14 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
           );
         })}
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          <button type="submit" className="button primary compact" disabled={!dirty || busy}>
+          <ConfirmButton type="submit" className="button primary compact" state={saving.state} done={t("Gespeichert", "Saved")} disabled={!dirty || busy}>
             {t("Speichern", "Save")}
-          </button>
-          <button type="button" className="button compact" disabled={busy} onClick={() => save({ off: [], thresholds: { ...WARNING_DEFAULTS } })}>
+          </ConfirmButton>
+          <ConfirmButton className="button compact" done={t("Gespeichert", "Saved")} disabled={busy} onClick={() => save({ off: [], thresholds: { ...WARNING_DEFAULTS } })}>
             {t("Standardwerte", "Defaults")}
-          </button>
-          <span className={note?.error ? HINT : "muted"} role="status">
-            {note?.text}
+          </ConfirmButton>
+          <span className={HINT} role="status">
+            {error}
           </span>
         </div>
         <p className="muted text-monitoring-small">

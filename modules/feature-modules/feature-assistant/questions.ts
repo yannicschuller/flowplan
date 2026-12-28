@@ -37,7 +37,7 @@ export const QUESTIONS: readonly Question[] = [
     answers: [
       { id: "personal", label: { de: "Persönliches", en: "Personal things" } },
       { id: "work", label: { de: "Arbeit & Projekte", en: "Work & projects" } },
-      { id: "study", label: { de: "Lernen", en: "Learning" } },
+      { id: "study", label: { de: "Lernen", en: "Learning||topic" } },
       { id: "club", label: { de: "Verein & Gemeinschaft", en: "Club & community" } },
     ],
   },

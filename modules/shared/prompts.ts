@@ -19,7 +19,7 @@ export const WRITE_ACTIONS = [
   ["improve", "Verbessern", "Improve", "Rechtschreibung und Grammatik", "Spelling and grammar"],
   ["rephrase", "Umformulieren", "Rephrase", "Gleicher Inhalt, andere Worte", "Same content, other words"],
   ["shorten", "Kürzen", "Shorten", "Auf das Wesentliche", "Down to the essentials"],
-  ["expand", "Erweitern", "Expand", "Mehr Details und Erklärung", "More detail and explanation"],
+  ["expand", "Erweitern", "Expand||text", "Mehr Details und Erklärung", "More detail and explanation"],
   ["simplify", "Einfacher erklären", "Explain more simply", "Kurze Sätze, einfache Wörter", "Short sentences, plain words"],
   ["tone", "Ton ändern", "Change tone", "Sachlich, freundlich oder locker", "Factual, friendly or casual"],
   ["translate", "Übersetzen", "Translate", "In eine andere Sprache", "Into another language"],

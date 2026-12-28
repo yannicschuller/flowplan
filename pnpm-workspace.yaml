@@ -3,4 +3,10 @@ allowBuilds:
   esbuild: true
   ssh2: true
   tesseract.js: false
+  # Only picks its Vue 2 files; superdoc brings Vue 3.
+  vue-demi: false
 nodeLinker: hoisted
+# The same as "overrides" in package.json, which only npm reads.
+overrides:
+  image-size: ^2.0.4
+  "superdoc>pdfjs-dist": ^6.5.438

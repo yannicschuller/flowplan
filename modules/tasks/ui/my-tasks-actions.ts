@@ -11,6 +11,7 @@ import { showUndo } from "@/modules/ui/ui/toast";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/modules/ui/motion";
 import { isClosedStatus, type TaskStatus } from "@/modules/document-model/task-status";
 import { formatTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
+import { dueDay } from "@/modules/database-model/task-order";
 import { dueCells } from "@/modules/tasks/due-move";
 import { optimistic } from "@/modules/tasks/optimistic";
 import { recordRuleOf } from "@/modules/tasks/my-task-repeat";
@@ -18,7 +19,7 @@ import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
 import { taskTicked } from "@/modules/notifications/task-done-sound-client";
 import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { recordKey, sameRecord, sameTask, taskKey, today, type Others, type Task } from "./my-tasks-data";
+import { deviceZone, recordKey, sameRecord, sameTask, taskKey, today, type Others, type Task } from "./my-tasks-data";
 import type { RecordsResult, TaskRecord } from "./my-records";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -210,10 +211,10 @@ export function useTaskActions({
     if (!dueField) return;
     await send(recordKey(record), {
       // A date with a time of day (#1031): its day groups it, the time orders it.
-      apply: () => putRecord(record, { due: due ? due.slice(0, 10) : null, dueAt: due && due.includes("T") ? due : null }),
+      apply: () => putRecord(record, { due: due ? dueDay(due, deviceZone()) : null, dueAt: due && due.includes("T") ? due : null }),
       undo: () => putRecord(record, { due: record.due, dueAt: record.dueAt }),
       commit: () =>
-        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(dueField, record.dueAt ?? record.due, due, record.dueRange) }),
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: dueCells(dueField, record.dueAt ?? record.due, due, record.dueRange, deviceZone()) }),
       reload: reloadRecords,
     });
   };

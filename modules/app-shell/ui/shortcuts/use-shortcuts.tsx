@@ -8,7 +8,7 @@ import { SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { type PlaceLook } from "../frame-tabs";
 import { type ShortcutAction } from "@/modules/ui/keymap";
 import { LIBRARY_HOME, parseLibraryHash } from "@/modules/document-model/library";
-import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, CalendarDots, FolderSimple, Books, ChatsCircle, EnvelopeSimple } from "@phosphor-icons/react";
+import { Tag as TagIcon, Cards, CheckSquare, House, Bell, Trash, GearSix, ImageSquare, Graph, CalendarCheck, CalendarDots, FolderSimple, Books, ChatsCircle, EnvelopeSimple, FileText } from "@phosphor-icons/react";
 import { aiUsable } from "@/modules/ai/client";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { PageIcon } from "@/modules/ui/ui/ui";
@@ -27,11 +27,12 @@ import type { Navigation } from "../navigation/use-navigation";
 import type { NewPageDraft } from "../new-page/use-new-page-draft";
 import type { OpenPageView } from "../page-view/use-open-page-view";
 import type { PaletteHandleState } from "../use-palette-handle";
+import type { Places } from "../navigation/use-places";
 import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { ShortcutState } from "./use-shortcut-state";
 import type { SidePanels } from "../page-view/use-side-panels";
 import type { WorkspaceView } from "../shell-data/use-workspace-view";
-export function useShortcuts({ core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageDraft, pageView, paletteHandle, prefs, shortcutState, sidePanels, view }: { core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; navigation: Navigation; newPageDraft: NewPageDraft; pageView: OpenPageView; paletteHandle: PaletteHandleState; prefs: ShellPreferences; shortcutState: ShortcutState; sidePanels: SidePanels; view: WorkspaceView }) {
+export function useShortcuts({ core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageDraft, pageView, paletteHandle, places, prefs, shortcutState, sidePanels, view }: { core: PageDataState; dialogs: ShellDialogs; docListPlace: DocListPlace; env: ShellEnvironment; frames: ShellFrames; journalOpeners: JournalOpeners; navigation: Navigation; newPageDraft: NewPageDraft; pageView: OpenPageView; paletteHandle: PaletteHandleState; places: Places; prefs: ShellPreferences; shortcutState: ShortcutState; sidePanels: SidePanels; view: WorkspaceView }) {
   "use no memo";
   const { boot, dataRef, screenRef } = core;
   const { comments, setAsk, setCapture, setComments, setFind, setFocusMode } = dialogs;
@@ -43,6 +44,7 @@ export function useShortcuts({ core, dialogs, docListPlace, env, frames, journal
   const { setCreate } = newPageDraft;
   const { openSplitSearch, splitShown, startPresentation } = pageView;
   const { openSearch, palette, searchOpen } = paletteHandle;
+  const { officeFile, officeShown } = places;
   const { commentsShownRef, featureShown, placeShown, toggleTheme, uiAi } = prefs;
   const { setShortcuts, toggleReadingRef } = shortcutState;
   const { askRef, openAsk, showCommentsPanel } = sidePanels;
@@ -191,6 +193,10 @@ export function useShortcuts({ core, dialogs, docListPlace, env, frames, journal
     if (base === "tags" && id) return { title: kept?.title || t("Tag", "Tag"), detail: t("Tags", "Tags"), icon: <TagIcon size={16} /> };
     if (base === "meetings" || base === "meeting")
       return { title: kept?.title || t("Meetings", "Meetings"), detail: id ? t("Meetings", "Meetings") : undefined, icon: <CalendarCheck size={16} /> };
+    if (base === "office") {
+      const name = id === officeFile ? officeShown?.name : undefined;
+      return { title: name || kept?.title || t("Office-Datei", "Office file"), icon: <FileText size={16} />, remember: name ? { title: name } : undefined };
+    }
     if (base === "mail") return { title: kept?.title || t("Mail", "Mail"), icon: <EnvelopeSimple size={16} /> };
     if (base === "chat") {
       const conversation = id ? knownChat(id) : undefined;

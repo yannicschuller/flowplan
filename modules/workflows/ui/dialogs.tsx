@@ -175,7 +175,7 @@ export function ActivateDialog({
             </p>
             {issues.length > 0 && (
               <>
-                <h3>{t("Hinweise", "Notes")}</h3>
+                <h3>{t("Hinweise", "Notes||hints")}</h3>
                 <IssueList issues={issues} labels={labels} onPick={(id) => (onPick(id), onClose())} />
               </>
             )}

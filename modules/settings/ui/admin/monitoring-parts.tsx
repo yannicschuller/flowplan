@@ -215,10 +215,10 @@ export function useOps(load = true) {
         if (test) {
           const { status, error } = test;
           const detail = status !== null && Number.isInteger(status) && status >= 100 && status <= 599 ? `HTTP ${status}` : t("Netzwerkfehler", "Network error");
-          setNote(error ? t(`Test fehlgeschlagen: ${detail}`, `Test failed: ${detail}`) : t("Test-Benachrichtigung gesendet.", "Test notification sent."));
+          setNote(error ? t(`Test fehlgeschlagen: ${detail}`, `Test failed: ${detail}`) : "");
         }
         if (sent) setNote(t(`${sent.length} Warnungen gesendet.`, `${sent.length} alerts sent.`));
-        return true;
+        return !test?.error;
       } catch (error) {
         onError(describeError({ kind: classifyError(error).kind }, t).title);
         return false;

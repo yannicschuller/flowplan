@@ -4,11 +4,10 @@
 // (modules/webdav/webdav-passwords.ts). Only there while the administration has it on
 // (modules/settings/ui/settings.tsx).
 import { useCallback, useId, useState } from "react";
-import { Check, Copy, HardDrives, Trash } from "@phosphor-icons/react";
+import { Copy, HardDrives, Trash } from "@phosphor-icons/react";
 import { displayDate } from "@/modules/shared/display-date";
 import { WEBDAV_NAME_MAX, type WebdavPassword, type WebdavScope, type WebdavSettings } from "@/modules/webdav/webdav-shared";
-import { useTimeout } from "@/modules/ui/ui/browser-effects";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -22,21 +21,10 @@ import { settingsError, useUserSettings } from "../user-context";
 // A value to take over into another program.
 function CopyValue({ label, value }: { label: string; value: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
-  useTimeout(() => setCopied(false), copied ? 2000 : null);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <code className="min-w-0 text-md wrap-anywhere select-all font-code">{value}</code>
-      <button
-        type="button"
-        className="button"
-        aria-label={t(`${label} kopieren`, `Copy ${label}`)}
-        onClick={async () => {
-          if (await copyToClipboard(value)) setCopied(true);
-        }}
-      >
-        {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} <span aria-live="polite">{copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}</span>
-      </button>
+      <CopyButton className="button" aria-label={t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={14} aria-hidden />} value={value} />
     </span>
   );
 }

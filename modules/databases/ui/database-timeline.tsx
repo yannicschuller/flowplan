@@ -5,6 +5,7 @@ import { isCellText } from "@/modules/database-model/empty-value";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { fieldWritable, recordWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/modules/database-model/record-rights";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import {
@@ -216,18 +217,17 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     weekends = localWeekends ?? config.showWeekends,
     range = localRange ? localRange.value : config.range,
     { start, end, invalidEnd } = scheduleFields(fields, view),
-    canEdit = editable && !!start && !invalidEnd,
+    rights = { editable, readOnlyFields },
+    canEdit = editable && !!start && !invalidEnd && fieldWritable(rights, start),
     today = dateDay(todayKey())!;
   // A record without a valid period gets one by pointer (#869) with the
   // rights its bar would need: the record's and both date properties'.
-  const locked = new Set(readOnlyFields || []);
-  const placeable = (row: Row) =>
-    canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && !rowRange(row, start, end);
+  const movable = (row: Row, edge: ScheduleEdge = "move") => editable && !invalidEnd && scheduleWritable(rights, row, start, end, edge);
+  const placeable = (row: Row) => movable(row) && (!end || fieldWritable(rights, end)) && !rowRange(row, start, end);
   // A scheduled record loses its period (#970) with the same rights: dragged
   // back into the title column, from its context menu or the date dialog.
   const hasDates = (row: Row) => [start, end].some((f) => !!f && isCellText(row.cells[f.id]) && row.cells[f.id] !== "");
-  const clearable = (row: Row) =>
-    canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && hasDates(row);
+  const clearable = (row: Row) => movable(row) && hasDates(row);
   // The grid spans the saved range, all records or today's period and the
   // records; the zoom is continuous (modules/databases/ui/timeline-frame.tsx, #390).
   const frame = useTimelineFrame({
@@ -274,6 +274,8 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     .join(" ");
   const relations = dependencyFields(fields, pageId),
     dependencyField = relations.find((f) => f.id === config.dependencyField),
+    // A new or removed arrow writes that property.
+    linkable = canEdit && fieldWritable(rights, dependencyField),
     dependencyType = config.dependencyType || "fs",
     shiftMode: ShiftMode = dependencyField ? settings.shiftMode : "off";
   // Hierarchy, groups and colours (#394).
@@ -681,7 +683,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     row: Row,
     operation: Drag["operation"],
   ) {
-    if (!canEdit || busy || event.button !== 0) return;
+    if (!movable(row, scheduleEdge(operation)) || busy || event.button !== 0) return;
     const target = event.currentTarget,
       pointer = event.pointerId,
       x = event.clientX;
@@ -786,7 +788,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     return { x: event.clientX - (origin?.left || 0), y: event.clientY - (origin?.top || 0) };
   }
   function beginLink(event: ReactPointerEvent<HTMLButtonElement>, row: Row) {
-    if (!canEdit || busy || event.button !== 0) return;
+    if (!linkable || busy || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1067,7 +1069,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
     // The × at the end of the arrows into this bar (#395): for the hovered
     // arrow, or all of them while the row has the keyboard focus.
     const removable =
-      canEdit && bar && dependencyField
+      linkable && recordWritable(rights, row) && bar
         ? lineLinks.filter((l) => l.to === id && l.real.to === row.id && l.real.from === l.from && (hoverLink === l.key || keyLine === id))
         : [];
     const toStart = dependencyType === "fs" || dependencyType === "ss";
@@ -1099,7 +1101,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
               )}
               aria-disabled={busy}
               // Swipes scroll; a held finger moves the bar.
-              style={{ touchAction: canEdit ? "pan-x pan-y" : "auto" }}
+              style={{ touchAction: movable(row) ? "pan-x pan-y" : "auto" }}
               onPointerDown={(event) => begin(event, row, "move")}
               {...handlers}
               onClick={(event) => {
@@ -1112,10 +1114,10 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
                   cancel();
                   return;
                 }
-                if (canEdit && !busy && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+                const operation = event.ctrlKey ? "resize-start" : event.shiftKey ? "resize-end" : "move";
+                if (movable(row, scheduleEdge(operation)) && !busy && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
                   event.preventDefault();
-                  const operation = event.ctrlKey ? "resize-start" : event.shiftKey ? "resize-end" : "move",
-                    days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
+                  const days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
                   if (days) runAction(apply(row, version, { operation, days }));
                 }
               }}
@@ -1127,12 +1129,11 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
                 <BarText name={name} detail={more} />
               </span>
             )}
-            {canEdit &&
-              end &&
+            {end &&
               !milestone &&
               (bar.width >= RESIZE_MIN_WIDTH || resizing) &&
               (["resize-start", "resize-end"] as const).map((operation) =>
-                (operation === "resize-start" ? bar.clippedStart : bar.clippedEnd) ? null : (
+                (operation === "resize-start" ? bar.clippedStart : bar.clippedEnd) || !movable(row, scheduleEdge(operation)) ? null : (
                   <button
                     key={operation}
                     className={`timeline-resize absolute w-fixed-11 p-[0] touch-none z-3 ${operation}`}
@@ -1150,7 +1151,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
                   />
                 ),
               )}
-            {canEdit && dependencyField && !bar.clippedEnd && (
+            {linkable && !bar.clippedEnd && (
               <button
                 className="timeline-link-handle absolute w-fixed-12 h-fixed-12 p-[0] [translate:0_-50%] touch-none z-2"
                 aria-label={t(`Abhängigkeit von ${name} auf einen anderen Eintrag ziehen`, `Drag a dependency from ${name} onto another record`)}
@@ -1168,7 +1169,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
         ) : (
           <button
             className="timeline-unscheduled position-sticky left-[calc(var(--timeline-label)+theme(--spacing-fixed-6))] top-fixed-11 m-[theme(--spacing-fixed-10)_theme(--spacing-fixed-6)]"
-            disabled={!canEdit}
+            disabled={!movable(row)}
             aria-describedby={open ? dragHintId : undefined}
             title={open ? t("Zeitraum wählen – oder die Zeile auf die Timeline ziehen", "Choose a period – or drag the row onto the timeline") : undefined}
             onClick={() => edit(row)}
@@ -1226,7 +1227,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
         .filter((l) => l.shift > 0)
         .map((l) => titleOf(l.from))
         .filter(Boolean);
-    const resolve = canEdit && !loop && shift > 0 ? resolveChange(r) : null;
+    const resolve = movable(r) && !loop && shift > 0 ? resolveChange(r) : null;
     return (
       <div className={`timeline-entry-label${outlined ? " timeline-outline" : ""}`} style={outlined ? indent : undefined}>
         {outlined && (toggle || <span className="timeline-outline-spacer" aria-hidden="true" />)}
@@ -1270,7 +1271,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
             <ArrowLineRight size={17} />
           </button>
         )}
-        {canEdit && (
+        {movable(r) && (
           <button className="icon-button" aria-label={t(`Zeitraum für ${name} bearbeiten`, `Edit period of ${name}`)} disabled={busy} onClick={() => edit(r)}>
             <CalendarBlank size={17} />
           </button>
@@ -1739,7 +1740,7 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
                               `“${titleOf(r.from)}” → “${titleOf(r.to)}” (via ${r.via.map((v) => `“${titleOf(v)}”`).join(" → ")})`,
                             )}
                           </span>
-                          {canEdit && (
+                          {linkable && recordWritable(rights, rows.find((x) => x.id === r.to)) && (
                             <button className="button compact" disabled={busy} onClick={() => runAction(command({ action: "timeline.unlink", from: r.from, to: r.to }))}>
                               {t("Entfernen", "Remove")}
                             </button>

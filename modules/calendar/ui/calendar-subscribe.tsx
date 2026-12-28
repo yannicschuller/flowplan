@@ -1,12 +1,12 @@
 "use client";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { calendarError } from "./calendar-error";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useRef, useState } from "react";
-import { CalendarPlus, Copy } from "@phosphor-icons/react";
+import { useCallback, useState } from "react";
+import { CalendarPlus } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { canInstallProfile, installProfile } from "./caldav-profile-install";
-import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 
@@ -53,7 +53,6 @@ function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [caldav, setCaldav] = useState<boolean>();
-  const linkField = useRef<HTMLInputElement>(null);
   const readFeed = useCallback((signal: AbortSignal) =>
     api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`, undefined, {}, signal), [pageId, viewId]);
   useAbortableTask(readFeed, {
@@ -84,23 +83,12 @@ function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
         <>
           <label className="display-grid gap-1.5 text-[0.8125rem] font-semibold">
             {t("Abo-Link (nur jetzt sichtbar)", "Subscription link (visible only now)")}
-            <input className="font-code text-[0.75rem]" ref={linkField} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
+            <input className="font-code text-[0.75rem]" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
           </label>
           <div className="calendar-subscribe-actions flex flex-wrap gap-fixed-8">
-            <button
-              className="button primary"
-              onClick={async () => {
-                // Success only when it was copied (#747); otherwise the
-                // link is selected in its field to copy by hand.
-                if (await copyToClipboard(url)) setMessage(t("Link kopiert.", "Link copied."));
-                else {
-                  linkField.current?.focus();
-                  setMessage(copyRefusedText(t));
-                }
-              }}
-            >
-              <Copy size={15} /> {t("Kopieren", "Copy")}
-            </button>
+            {/* Refused by the browser (#747): the link is selected in its
+                field to copy by hand. */}
+            <CopyButton className="button primary" value={url} onRefused={setMessage} />
             <a className="button" href={url.replace(/^https?:/, "webcal:")}>
               {t("In Kalender-App öffnen", "Open in calendar app")}
             </a>
@@ -166,19 +154,7 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       {label}
       <span className="copy-field flex gap-fixed-6">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={async (event) => {
-          const input = event.currentTarget.previousElementSibling;
-          setError("");
-          if (!(await copyToClipboard(value))) {
-            if (input instanceof HTMLInputElement) {
-              input.focus();
-              input.select();
-            }
-            setError(copyRefusedText(t));
-          }
-        }}>
-          <Copy size={14} /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button compact" value={value} onRefused={setError} />
       </span>
     </label>
   );

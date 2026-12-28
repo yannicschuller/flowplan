@@ -7,7 +7,8 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
+import { ArrowLeft, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
+import { ConfirmButton, CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
@@ -218,20 +219,25 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
       setBusy(false);
     });
   };
-  const sendTest = (hook: Hook) => run(async () => {
-    setTests((s) => ({ ...s, [hook.id]: t("Wird gesendet …", "Sending …") }));
-    try {
-      const r = await api<{ ok: boolean; status: number | null }>("/api/webhooks/test", { workspaceId, id: hook.id });
-      const result = r.ok && Number.isInteger(r.status)
-        ? t(`Testnachricht zugestellt (HTTP ${r.status}).`, `Test message delivered (HTTP ${r.status}).`)
-        : t(`Fehler: ${deliveryFailure(r.status)}`, `Error: ${deliveryFailure(r.status)}`);
-      setTests((s) => ({ ...s, [hook.id]: result }));
-      refresh();
-    } catch (error) {
-      if (error instanceof ApiError) checkAccess(error);
-      setTests((s) => ({ ...s, [hook.id]: friendlyError(null) }));
-    }
-  });
+  const sendTest = async (hook: Hook) => {
+    let sent = false;
+    await run(async () => {
+      setTests((s) => ({ ...s, [hook.id]: "" }));
+      try {
+        const r = await api<{ ok: boolean; status: number | null }>("/api/webhooks/test", { workspaceId, id: hook.id });
+        const result = r.ok && Number.isInteger(r.status)
+          ? t(`Testnachricht zugestellt (HTTP ${r.status}).`, `Test message delivered (HTTP ${r.status}).`)
+          : t(`Fehler: ${deliveryFailure(r.status)}`, `Error: ${deliveryFailure(r.status)}`);
+        setTests((s) => ({ ...s, [hook.id]: result }));
+        refresh();
+        sent = r.ok;
+      } catch (error) {
+        if (error instanceof ApiError) checkAccess(error);
+        setTests((s) => ({ ...s, [hook.id]: friendlyError(null) }));
+      }
+    });
+    return sent;
+  };
 
   if (view) {
     if (!hooks && failed) return retry;
@@ -333,9 +339,9 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
                 {tests[h.id] && <small className={SMALL} role="status">{tests[h.id]}</small>}
               </div>
               <div className="webhook-actions flex flex-wrap gap-2 settings-narrow:flex-[1_1_100%]">
-                <button type="button" className={cn("button", WIDE_NARROW)} disabled={busy} onClick={() => sendTest(h)}>
-                  <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-                </button>
+                <ConfirmButton className={cn("button", WIDE_NARROW)} disabled={busy} icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => sendTest(h)}>
+                  {t("Testnachricht senden", "Send test message")}
+                </ConfirmButton>
                 <a className={cn("button", WIDE_NARROW)} href={webhookHash(h.id)} aria-label={t(`Webhook ${h.url} bearbeiten`, `Edit webhook ${h.url}`)}>
                   <PencilSimple size={15} aria-hidden /> {t("Bearbeiten", "Edit")}
                 </a>
@@ -370,7 +376,7 @@ function WebhookEditor({
   pages: Page[];
   locale: Locale;
   test?: string;
-  onTest: (hook: Hook) => Promise<void>;
+  onTest: (hook: Hook) => Promise<boolean>;
   busy: boolean;
   run: RunAction;
   retry: React.ReactNode;
@@ -380,7 +386,6 @@ function WebhookEditor({
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => (hook ? draftOf(hook) : emptyDraft(locale))),
     [templateEvent, setTemplateEvent] = useState<NoticeEvent>("row.created"),
-    [copyFailed, setCopyFailed] = useState(false),
     [error, setError] = useState("");
   const mountedRef = useLiveRef(true);
   const editor = useRef<HTMLTextAreaElement | null>(null);
@@ -485,15 +490,6 @@ function WebhookEditor({
       setError(friendlyError(null));
     }
   });
-  const copy = async () => {
-    if (!hook?.repliesUrl) return;
-    try {
-      await navigator.clipboard.writeText(hook.repliesUrl);
-      setCopyFailed(false);
-    } catch {
-      setCopyFailed(true);
-    }
-  };
 
   const addressLabel =
     draft.format === "slack"
@@ -523,7 +519,7 @@ function WebhookEditor({
         inert={busy}
         onSubmit={submit}
       >
-        <SettingGroup id="target" title={t("Ziel", "Target")} description={t("Wohin K-Note die Ereignisse schickt und in welchem Format.", "Where K-Note sends the events and in which format.")}>
+        <SettingGroup id="target" title={t("Ziel", "Target||destination")} description={t("Wohin K-Note die Ereignisse schickt und in welchem Format.", "Where K-Note sends the events and in which format.")}>
           <SettingRow id="webhook-format" label={t("Format", "Format")}>
             <Select id="webhook-format" className={CONTROL.lg} value={draft.format} onChange={(e) => {
               const format = chatFormats.find((value) => value === e.target.value);
@@ -724,16 +720,15 @@ function WebhookEditor({
           <SettingGroup id="delivery" title={t("Zustellung", "Delivery")}>
             <SettingRow label={t("Letzte Zustellung", "Last delivery")} description={test || (hook.lastError && hook.last?.delivered_at ? t(`Letzter Fehler (${when(hook.lastError.at)}): ${friendlyError(null)}`, `Last error (${when(hook.lastError.at)}): ${friendlyError(null)}`) : undefined)}>
               <Delivery hook={hook} />
-              <button type="button" className="button" disabled={busy} onClick={() => onTest(hook)}>
-                <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-              </button>
+              <ConfirmButton className="button" disabled={busy} icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => onTest(hook)}>
+                {t("Testnachricht senden", "Send test message")}
+              </ConfirmButton>
             </SettingRow>
             {hook.repliesUrl && (
               <SettingRow label={t("Request URL für Slack-Events", "Request URL for Slack events")} description={<code>{hook.repliesUrl}</code>}>
-                {copyFailed && <span role="alert">{friendlyError(null)}</span>}
-                <button type="button" className="button" onClick={copy}>
-                  <Copy size={14} aria-hidden /> {t("Adresse kopieren", "Copy address")}
-                </button>
+                <CopyButton className="button" value={hook.repliesUrl}>
+                  {t("Adresse kopieren", "Copy address")}
+                </CopyButton>
               </SettingRow>
             )}
           </SettingGroup>

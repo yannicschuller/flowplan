@@ -112,7 +112,7 @@ import { saveFeatureModules, setFeatureModulesOff, setFeatureModulesStandard, us
 import { suggestFeaturesAi } from "./feature-suggest-client";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { SetupConfig, SetupNote } from "@/modules/feature-modules/feature-assistant/setup-link";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -700,17 +700,16 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
   const [status, setStatus] = useState("");
   // Loaded once the proposal shows, so copying stays within the click.
   useAbortableTask(codec, { onError: () => {} });
-  const copy = async () => {
+  const makeLink = async () => {
     const { encodeSetupConfig, setupHash } = await codec();
     const next = `${location.origin}/${setupHash(encodeSetupConfig(a.exportConfig()))}`;
     setLink(next);
-    const copied = await copyToClipboard(next);
-    setStatus(
-      copied
-        ? t("Link kopiert – wer ihn als Admin öffnet, sieht diesen Vorschlag zum Prüfen.", "Link copied – an administrator who opens it sees this proposal to check.")
-        : t("Kopieren ging nicht – der Link ist markiert, kopiere ihn selbst.", "Copying did not work – the link is selected, copy it yourself."),
-    );
-    if (!copied) requestAnimationFrame(() => input.current?.select());
+    setStatus(t("Wer den Link als Admin öffnet, sieht diesen Vorschlag zum Prüfen.", "An administrator who opens the link sees this proposal to check."));
+    return next;
+  };
+  const refused = () => {
+    setStatus(t("Kopieren ging nicht – der Link ist markiert, kopiere ihn selbst.", "Copying did not work – the link is selected, copy it yourself."));
+    requestAnimationFrame(() => input.current?.select());
   };
   const download = async () => {
     const { setupSettingsFile } = await codec();
@@ -731,9 +730,9 @@ function ProposalExport({ a }: { a: FeatureAssistantState }) {
   return (
     <div className="assistant-export display-grid gap-fixed-6 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
       <div className="assistant-export-buttons flex flex-wrap gap-fixed-8">
-        <button type="button" className="button compact" onClick={copy}>
-          <LinkSimple size={15} aria-hidden /> {t("Als Link kopieren", "Copy as link")}
-        </button>
+        <CopyButton className="button compact" icon={<LinkSimple size={15} aria-hidden />} value={makeLink} onRefused={refused}>
+          {t("Als Link kopieren", "Copy as link")}
+        </CopyButton>
         <button type="button" className="button compact" onClick={download}>
           <DownloadSimple size={15} aria-hidden /> {t("Als Einstellungsdatei herunterladen", "Download as settings file")}
         </button>

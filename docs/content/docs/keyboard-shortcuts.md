@@ -23,7 +23,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>B</kbd> / <kbd>V</kbd> | Seitenleiste / [Dokumentliste](/tabs-and-split-view#dokumentliste) ein- oder ausblenden {since=0.14.1} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Z</kbd> | Fokusmodus ein oder aus |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>K</kbd> | Kommentare ein- oder ausblenden |
-| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (ist die Leiste offen, springt der Fokus hinein; von dort schließt das Kürzel sie) |
+| <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>A</kbd> | [KI fragen](/ask-ai) öffnen oder schließen (bei offener Leiste springt zuerst der Fokus hinein) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>S</kbd> | [Geteilte Ansicht](/tabs-and-split-view#geteilte-ansicht) öffnen oder schließen |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Dokument [präsentieren](/reading-and-presenting#praesentieren) |
 | <kbd>⌘</kbd> <kbd>P</kbd> | Bei geöffneter Seite: [Druckoptionen](/print-and-pdf#drucken-und-pdf), dann drucken (<kbd>Enter</kbd>); sonst der Druck des Browsers |
@@ -40,6 +40,8 @@ Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd
 
 > [!DESKTOP]
 > In der Desktop-App wechselt <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> bzw. <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>P</kbd> zum nächsten [Profil](/desktop-app#mehrere-instanzen-profile), sobald mehr als eines gespeichert ist.
+>
+> Auf dem Mac öffnet <kbd>⌘</kbd> <kbd>,</kbd> ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; **Tiefgestellt** steht im Textmenü.
 
 ### Gehe zu: Tastenfolgen {since=0.14.0}
 
@@ -61,7 +63,7 @@ Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Fa
 
 <kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
 
-Das Suchfeld oben in der Übersicht filtert beim Tippen nach dem Namen einer Aktion oder nach Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>, „strg l“ findet also <kbd>⌘</kbd> <kbd>L</kbd>; <kbd>Esc</kbd> leert das Feld zuerst, ein zweites <kbd>Esc</kbd> schließt die Übersicht.
+Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>, „strg l“ findet also <kbd>⌘</kbd> <kbd>L</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.

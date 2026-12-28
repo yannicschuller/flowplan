@@ -30,7 +30,7 @@ test("page links on a locked page open in the same window, with history", async 
   await command({ action: "page.update", pageId: a.id, patch: { locked: true } });
 
   await page.goto(`/#page=${a.id}`);
-  await expect(page.getByText("Diese Seite ist gesperrt.")).toBeVisible();
+  await expect(page.getByText("Diese Seite ist schreibgeschützt.")).toBeVisible();
   const content = page.getByLabel("Dokumentinhalt", { exact: true });
   const link = content.getByText("Seite B");
   await expect(link).toBeVisible();
@@ -47,7 +47,7 @@ test("page links on a locked page open in the same window, with history", async 
   expect(popups).toBe(0);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#page=${a.id}$`));
-  await expect(page.getByText("Diese Seite ist gesperrt.")).toBeVisible();
+  await expect(page.getByText("Diese Seite ist schreibgeschützt.")).toBeVisible();
 
   // External links still open outside.
   const external = page.waitForEvent("popup");

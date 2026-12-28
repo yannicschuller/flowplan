@@ -152,5 +152,5 @@ export const englishText = (en: string) => {
 export const translate = (locale: Locale) => {
   // Texts missing from the American catalogue are the same in both.
   const lang = locale === "en-US" ? locale : textLocale(locale);
-  return (de: string, en: string) => (lang === "de" ? de : englishText(lang === "en" ? en : translateCatalog(lang, en)));
+  return (de: string, en: string) => (lang === "de" ? de : englishText(lang === "en" ? en : translateCatalog(lang, en, de)));
 };

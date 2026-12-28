@@ -28,6 +28,7 @@ export function RecordMenu({
   y,
   count,
   editable,
+  changeable = editable,
   onOpen,
   onDuplicate,
   onTransfer,
@@ -54,6 +55,9 @@ export function RecordMenu({
   y: number;
   count: number;
   editable: boolean;
+  // Every one of the records may be changed, not only read (record
+  // permissions): moving and deleting take all or none.
+  changeable?: boolean;
   onOpen?: (mode: PageOpenPref) => void;
   onDuplicate: () => void;
   onTransfer: (mode: "copy" | "move") => void;
@@ -137,7 +141,7 @@ export function RecordMenu({
   if (onRemind && !many) items.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });
   if (onUnschedule && !many) items.push({ icon: <CalendarX />, label: t("Termin entfernen", "Unschedule"), run: onUnschedule });
   if (onQrLabels && many) items.push({ icon: <QrCode />, label: t(`QR-Etiketten für ${count} drucken …`, `Print QR labels for ${count} …`), run: onQrLabels });
-  if (editable)
+  if (changeable)
     items.push(
       { icon: <ArrowsLeftRight />, label: many ? t(`${count} verschieben nach …`, `Move ${count} to …`) : t("Verschieben nach …", "Move to …"), run: () => onTransfer("move") },
       ...(onToPage && !many ? [{ icon: <NotePencil />, label: t("In Seite umwandeln …", "Turn into page …"), run: onToPage }] : []),
@@ -237,7 +241,7 @@ function TransferDialogBody({
             : t("Die Kopie bekommt Inhalt und Dateien; das Original bleibt, wo es ist.", "The copy gets the content and files; the original stays where it is.")}
         </p>
         {targets && targets.length > 6 && (
-          <input type="search" aria-label={t("Datenbank suchen", "Search database")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" aria-label={t("Datenbank suchen", "Search database||find")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
         <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
           {error ? <p role="alert">{error}</p> : !targets ? (

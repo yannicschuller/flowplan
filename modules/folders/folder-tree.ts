@@ -66,7 +66,7 @@ async function treeTarget(user: Identity, input: { spaceId: string; parentId?: s
   const { workspaceId, spaceId, parentId } = await filePagePlace(user, { spaceId: input.spaceId, parentId: input.parentId ?? null }, "folder");
   await requireModuleIn("folders", workspaceId);
   const parent = parentId ? await requirePage(user, parentId, true) : null;
-  if (parent?.kind === "folder" && parent.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (parent?.kind === "folder" && parent.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   return { workspaceId, spaceId, parent };
 }
 

@@ -110,7 +110,7 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
           <label htmlFor={`${id}-zone`} className="m-0 flex flex-row items-center gap-1 text-sm font-normal text-muted-foreground">
             <GlobeSimple size={16} aria-hidden /> {t("Zeitzone", "Time zone")}
           </label>
-          <select id={`${id}-zone`} className="w-full min-w-0 hover-none:min-h-11" value={zone} onChange={(e) => onZone(e.target.value)}>
+          <select id={`${id}-zone`} className="w-full min-w-0 hover-none:min-h-11 pointer-coarse:text-lg" value={zone} onChange={(e) => onZone(e.target.value)}>
             {zones.map((z) => (
               <option key={z} value={z}>
                 {z.replaceAll("_", " ")}

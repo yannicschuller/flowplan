@@ -18,6 +18,9 @@ export async function endAppointments(where: { userId: string; workspaceId?: str
   const cond = [where.userId ? "host_id=? AND team_id IS NULL" : "", where.workspaceId ? "workspace_id=?" : ""].filter(Boolean).join(" AND ");
   const params = [where.userId, where.workspaceId].filter((x): x is string => !!x);
   const own = await all<{ id: string }>(`SELECT id FROM appt_bookings WHERE ${cond}`, ...params);
+  const pages = cond.replace("host_id=? AND team_id IS NULL", "user_id=?");
+  // Closed before the mails: they offer no page that is gone in a moment.
+  await run(`UPDATE appt_pages SET enabled=0 WHERE ${pages}`, ...params);
   for (const { id } of [...nobody, ...own]) {
     const b = await bookingById(id);
     if (!b) continue;
@@ -35,7 +38,7 @@ export async function endAppointments(where: { userId: string; workspaceId?: str
     } else await forgetVisitor(b, b.visitor.name);
   }
   await run(`DELETE FROM appt_bookings WHERE ${cond}`, ...params);
-  await run(`DELETE FROM appt_pages WHERE ${cond.replace("host_id=? AND team_id IS NULL", "user_id=?")}`, ...params);
+  await run(`DELETE FROM appt_pages WHERE ${pages}`, ...params);
 }
 
 // Two accounts become one: the page moves; where the target has one in the

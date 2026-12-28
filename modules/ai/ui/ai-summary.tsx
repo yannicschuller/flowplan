@@ -8,7 +8,7 @@
 // (modules/ai/device.ts: its text from the open editor, open tasks by guided
 // generation), the server taking over where the person may use it – in
 // end-to-end encrypted spaces only on the device.
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { aiError } from "./ai-error";
@@ -207,17 +207,7 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
               </button>
             )}
             {answer.trim() && (
-              <button
-                type="button"
-                className="button compact"
-                onClick={async () => {
-                  const current = controller.current;
-                  const copied = await copyToClipboard(cleanAnswer(answer));
-                  if (controller.current === current) setStatus(copied ? t("Kopiert.", "Copied.") : t("Kopieren nicht möglich.", "Copying failed."));
-                }}
-              >
-                <Copy size={14} /> {t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
             )}
             <button type="button" className="button compact" onClick={run}>
               <ArrowClockwise size={14} /> {t("Erneut", "Retry")}

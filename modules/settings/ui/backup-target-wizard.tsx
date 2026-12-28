@@ -42,6 +42,7 @@ import {
   type SftpProblem,
   type TargetProblem,
 } from "@/modules/admin/backup-setup";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
@@ -189,6 +190,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   const runTest = async () => {
     const next = await call("test", { action: "test" });
     if (next?.test) setTest(next.test);
+    return next?.test?.state === "ok";
   };
   // Saves the connection (not active yet) and fetches the host key.
   const saveAndFetch = async () => {
@@ -258,7 +260,7 @@ export function BackupTargetWizard({ onClose }: { onClose: () => void }) {
   };
 
   const steps: StepDialogStep[] = [
-    { id: "kind", label: t("Ziel", "Target"), content: <KindStep draft={draft} onChoose={chooseKind} /> },
+    { id: "kind", label: t("Ziel", "Target||backup"), content: <KindStep draft={draft} onChoose={chooseKind} /> },
     {
       id: "connection",
       label: t("Verbindung", "Connection"),
@@ -615,7 +617,7 @@ function TestStep({
   space: SftpState["status"]["space"];
   busy: string;
   error: string;
-  onTest: () => void;
+  onTest: () => Promise<boolean>;
 }) {
   const t = useT();
   return (
@@ -627,9 +629,9 @@ function TestStep({
         )}
       </p>
       <div className="setup-inline flex flex-wrap items-center gap-fixed-8">
-        <button type="button" className="button" disabled={!!busy || !confirmed} onClick={onTest}>
-          {busy === "test" ? t("Prüft …", "Checking …") : t("Verbindung testen", "Test connection")}
-        </button>
+        <ConfirmButton className="button" disabled={!!busy || !confirmed} done={t("Verbunden", "Connected")} onClick={onTest}>
+          {t("Verbindung testen", "Test connection")}
+        </ConfirmButton>
       </div>
       {!confirmed && <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Bestätige zuerst den Hostschlüssel (Schritt davor).", "Confirm the host key first (the step before).")}</p>}
       {error && (
@@ -722,7 +724,7 @@ function FirstRunStep({ draft, change }: StepProps) {
 function SummaryStep({ draft, hostKey, test, space }: { draft: Draft; hostKey: string | null; test: SftpTest | null; space: SftpState["status"]["space"] }) {
   const t = useT();
   const rows: SummaryRow[] = [
-    { label: t("Ziel", "Target"), value: draft.kind === "storagebox" ? t("Hetzner Storage Box", "Hetzner Storage Box") : t("Eigener SFTP-Server", "Your own SFTP server"), state: "ok" },
+    { label: t("Ziel", "Target||backup"), value: draft.kind === "storagebox" ? t("Hetzner Storage Box", "Hetzner Storage Box") : t("Eigener SFTP-Server", "Your own SFTP server"), state: "ok" },
     { label: t("Server", "Server"), value: `${draft.username.trim()}@${draft.host.trim()}:${draft.port}`, state: "ok" },
     { label: t("Ordner", "Folder"), value: draft.directory.trim() || DEFAULT_BACKUP_FOLDER, state: "ok" },
     { label: t("Anmeldung", "Sign-in"), value: draft.auth === "key" ? t("Privater Schlüssel", "Private key") : t("Passwort", "Password"), state: "ok" },

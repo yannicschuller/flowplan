@@ -55,7 +55,7 @@ export const GROUP_TEXTS = {
     description: { de: "Aufgaben, Termine, Besprechungen und Zusammenarbeit.", en: "Tasks, dates, meetings and working together." },
   },
   learning: {
-    title: { de: "Lernen", en: "Learning" },
+    title: { de: "Lernen", en: "Learning||topic" },
     description: { de: "Wiederholen mit Lernkarten.", en: "Revising with flashcards." },
   },
   sharing: {
@@ -135,7 +135,7 @@ const BLOCK_DETAILS: BlockDetails = {
   comments: {
     icon: "ChatCircleDots",
     description: { de: "Zu Seiten, Textstellen und Einträgen kommentieren und antworten.", en: "Comment on pages, passages and records, and reply." },
-    content: { one: { de: "Kommentar", en: "comment" }, other: { de: "Kommentare", en: "comments" } },
+    content: { one: { de: "Kommentar", en: "comment||count" }, other: { de: "Kommentare", en: "comments" } },
   },
   calendar: {
     icon: "CalendarBlank",
@@ -187,7 +187,7 @@ const BLOCK_DETAILS: BlockDetails = {
   publishing: {
     icon: "Globe",
     description: { de: "Seiten und ganze Bereiche im Web veröffentlichen, mit Seitenleiste und Suche, und Links für Menschen ohne Konto teilen.", en: "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account." },
-    content: { one: { de: "öffentlicher Link", en: "public link" }, other: { de: "öffentliche Links", en: "public links" } },
+    content: { one: { de: "öffentlicher Link", en: "public link||count" }, other: { de: "öffentliche Links", en: "public links" } },
   },
   workflows: {
     icon: "FlowArrow",

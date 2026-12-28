@@ -24,6 +24,7 @@
 // nothing works when an administrator or the person switched it off.
 import { ACTION_LIMITS, actionSchema, cellsSchema, type AiAction } from "./action-schema";
 import { errorMessage } from "@/modules/platform/error-message";
+import { parseCheckbox, readNumber } from "@/modules/database-model/table-database";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -305,10 +306,10 @@ export async function cellPatch(user: Identity, page: Page, input: z.input<typeo
         if (text !== undefined) value = f.options?.find((o) => o.toLocaleLowerCase() === text.trim().toLocaleLowerCase()) ?? text;
         break;
       case "number":
-        if (text?.trim() && !Number.isNaN(Number(text.replace(",", ".")))) value = Number(text.replace(",", "."));
+        if (text !== undefined) value = readNumber(text) ?? text;
         break;
       case "checkbox":
-        if (text !== undefined) value = /^(true|ja|yes|1|x)$/i.test(text.trim());
+        if (text !== undefined) value = parseCheckbox(text) ?? text.trim() === "1";
         break;
       case "checklist":
         value = (Array.isArray(value) ? value : text?.split("\n") ?? [])
@@ -333,7 +334,7 @@ export async function documentTarget(user: Identity, workspaceId: string, pageId
   const page = await requirePage(user, pageId, true);
   if (page.workspace_id !== workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   if (!(await aiMayRead(user, page.id))) throw new HttpError(403, AI_BLOCKED_MESSAGE);
   return page;

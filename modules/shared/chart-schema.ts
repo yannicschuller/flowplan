@@ -1,6 +1,18 @@
 import { z } from "zod";
 import { MAX_FLOW_UNIT } from "./flow-unit";
 
+// Further values next to the main one (e.g. costs beside revenue): each
+// becomes a series. Not combined with seriesField. Also in a dashboard's
+// chart tile (modules/shared/dashboard-schema.ts, #1812).
+export const chartMeasuresSchema = z
+  .array(
+    z.object({
+      field: z.string().min(1).max(500),
+      aggregate: z.enum(["sum", "average", "min", "max"]),
+    }),
+  )
+  .max(4);
+
 export const chartSchema = z.object({
   kind: z.enum(["bar", "horizontal", "line", "donut", "flow"]),
   xField: z.string().min(1).max(500).optional(),
@@ -13,17 +25,7 @@ export const chartSchema = z.object({
   // Optional breakdown of every group into data series.
   seriesField: z.string().min(1).max(500).optional(),
   seriesMode: z.enum(["grouped", "stacked"]).optional(),
-  // Further values next to the main one (e.g. costs beside revenue): each
-  // becomes a series. Not combined with seriesField.
-  measures: z
-    .array(
-      z.object({
-        field: z.string().min(1).max(500),
-        aggregate: z.enum(["sum", "average", "min", "max"]),
-      }),
-    )
-    .max(4)
-    .optional(),
+  measures: chartMeasuresSchema.optional(),
   showLegend: z.boolean().optional(),
   palette: z.enum(["default", "warm", "cool", "pastel", "mono"]).optional(),
   showGrid: z.boolean().optional(),

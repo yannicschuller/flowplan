@@ -317,7 +317,7 @@ function Results({
         return group ? (
           <section key={group.key || "\u0000"} className="query-group">
             <h4 className="query-group-title m-[theme(--spacing-fixed-6)_0_theme(--spacing-fixed-2)] text-secondary-text [font-size:var(--text-md)] [font-weight:600] [letter-spacing:0.01em]">
-              {groupLabel(config, group.key, t)} <span className="query-group-count ml-fixed-4 text-muted-foreground [font-weight:400]">{group.count}</span>
+              {isPropKey(config.group) && group.key ? group.label : groupLabel(config, group.key, t)} <span className="query-group-count ml-fixed-4 text-muted-foreground [font-weight:400]">{group.count}</span>
             </h4>
             {body}
           </section>

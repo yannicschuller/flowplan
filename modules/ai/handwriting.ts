@@ -109,7 +109,7 @@ export async function readsPictures<T>(answer: Promise<T>): Promise<T> {
 export async function recognizeHandwriting(user: Identity, raw: Parameters<typeof input.parse>[0], signal?: AbortSignal) {
   const b = input.parse(raw);
   const page = await requirePage(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   const options = { workspaceId: page.workspace_id, pageId: page.id, signal };
   // The feature and the AI's rules for this page before the picture is even read.

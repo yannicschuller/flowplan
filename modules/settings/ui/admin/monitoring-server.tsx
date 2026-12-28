@@ -321,7 +321,7 @@ export function ServerCard({ s, range }: { s: MonitoringServer; range: "1h" | "2
                 ),
               },
               ...(several ? [{ key: "process", header: t("Prozess", "Process"), render: (g: NativeGrowth) => (g.process > 0 ? t(`Nr. ${g.process}`, `No. ${g.process}`) : "–") }] : []),
-              { key: "at", header: t("Zeit", "Time"), render: (g) => dateTime(g.at) },
+              { key: "at", header: t("Zeit", "Time||moment"), render: (g) => dateTime(g.at) },
               { key: "ms", header: t("Dauer", "Duration"), align: "end", hideOnPhone: true, render: (g) => ms(g.ms) },
               { key: "growth", header: t("Zuwachs", "Growth"), align: "end", render: (g) => `+${num(g.growth / MB)} MB` },
               {

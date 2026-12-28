@@ -4,7 +4,8 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { errorMessage } from "@/modules/platform/error-message";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useCallback, useState } from "react";
-import { Copy, EnvelopeSimple } from "@phosphor-icons/react";
+import { EnvelopeSimple } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { recordPart } from "@/modules/databases/record-context-client";
@@ -30,8 +31,7 @@ export default function TicketThread({
   const t = useT();
   const [thread, setThread] = useState<Thread | null>(null),
     [body, setBody] = useState(""),
-    [busy, setBusy] = useState(false),
-    [copied, setCopied] = useState(false);
+    [busy, setBusy] = useState(false);
   const load = useCallback(() => api<Thread>(`/api/ticket-thread?page=${pageId}&row=${rowId}`), [pageId, rowId]);
   // The first load comes with the record view's other parts.
   const initial = useCallback(() => recordPart(pageId, rowId, "ticketThread", load), [load, pageId, rowId]);
@@ -67,17 +67,9 @@ export default function TicketThread({
           t("Ohne E-Mail-Adresse – die Antwort sieht die Person über ihren Link.", "No e-mail address – the person sees replies through their link.")
         )}
         {thread.ticket.url && (
-          <button
-            type="button"
-            className="text-button inline-flex items-center gap-1"
-            onClick={async () => {
-              await navigator.clipboard.writeText(thread.ticket!.url!);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
-            }}
-          >
-            <Copy aria-hidden /> {copied ? t("Link kopiert", "Link copied") : t("Kundenlink kopieren", "Copy customer link")}
-          </button>
+          <CopyButton className="text-button inline-flex items-center gap-1" value={thread.ticket.url} done={t("Link kopiert", "Link copied")}>
+            {t("Kundenlink kopieren", "Copy customer link")}
+          </CopyButton>
         )}
       </p>
       <ol className="ticket-messages mx-0 mt-0 mb-3.5 display-grid list-none gap-2.5 p-0">

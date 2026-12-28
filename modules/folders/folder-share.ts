@@ -28,7 +28,9 @@ export function publicFolderQuery(state: PublicFolderState, changes: Partial<Pub
   if (next.dir !== "asc") params.set("dir", next.dir);
   if (next.view !== "list") params.set("view", next.view);
   if (next.part > 1) params.set("part", String(next.part));
-  return params.size ? `?${params}` : "";
+  // Not `size`: Safari knows it only since 17.
+  const query = params.toString();
+  return query && `?${query}`;
 }
 
 // `page`: checked by the caller (publicPage). Every address goes through the

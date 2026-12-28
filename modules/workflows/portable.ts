@@ -33,12 +33,20 @@ import { workflowVersionsTable } from "./db-schema/workflow-versions";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
-import type { Identity, Page } from "@/modules/shared/types";
+import { hiddenFieldsFor } from "@/modules/record-access/field-access";
+import type { Field, Identity, Page } from "@/modules/shared/types";
 import { bookingTriggers } from "./booking-triggers";
 import { GRAPH_FORMAT, GRAPH_LIMITS, GRAPH_VERSION, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { draftOf, replaceDraft, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
+
+// The properties of a database the person reads.
+async function readableFields(user: Identity, page: Page): Promise<Field[]> {
+  const fields = await databaseFields(page.id);
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  return fields.filter((f) => !hidden.has(f.id));
+}
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -216,7 +224,7 @@ export async function exportWorkflow(user: Identity, pageId: string): Promise<Wo
       // Titles only of what the person may read.
       const readable = !!(await pageRole(user, p));
       if (p.kind === "database")
-        references[ref] = { kind: "database", title: readable ? p.title : "", ...(readable && { fields: (await databaseFields(p.id)).map((f) => ({ id: f.id, name: f.name, type: f.type })) }) };
+        references[ref] = { kind: "database", title: readable ? p.title : "", ...(readable && { fields: (await readableFields(user, p)).map((f) => ({ id: f.id, name: f.name, type: f.type })) }) };
       else references[ref] = { kind: "page", title: readable ? p.title : "", pageKind: p.kind };
       continue;
     }
@@ -230,8 +238,12 @@ export async function exportWorkflow(user: Identity, pageId: string): Promise<Wo
       references[ref] = { kind: "person", title: person.name };
       continue;
     }
-    const [template] = await orm.select({ name: rowTemplatesTable.name }).from(rowTemplatesTable).where(eq(rowTemplatesTable.id, ref)).limit(1);
-    if (template) references[ref] = { kind: "template", title: template.name };
+    const [template] = await orm.select({ name: rowTemplatesTable.name, page_id: rowTemplatesTable.page_id }).from(rowTemplatesTable).where(eq(rowTemplatesTable.id, ref)).limit(1);
+    if (template) {
+      // raw: a whole-row read of the page (Page), as other modules read it
+      const of = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", template.page_id);
+      references[ref] = { kind: "template", title: of && of.workspace_id === page.workspace_id && (await pageRole(user, of)) ? template.name : "" };
+    }
   }
   const hooks = new Map((await workflowChatHooks(page.workspace_id)).map((h) => [h.id, h]));
   for (const [ref, kind] of keyedIds(graph)) {
@@ -328,7 +340,7 @@ export async function resolveReferences(user: Identity, workspaceId: string, dat
   const used = usedFieldIds(graph);
   for (const [old, ref] of Object.entries(refs)) {
     if (ref.kind !== "database" || !map.has(old)) continue;
-    const now = await databaseFields(map.get(old)!);
+    const now = await readableFields(user, pages.find((p) => p.id === map.get(old))!);
     for (const f of (ref.fields || []).filter((x) => used.has(x.id))) {
       const chosen = mapping[`${old}:${f.id}`];
       const match = (chosen && now.find((x) => x.id === chosen)) || now.find((x) => x.id === f.id && x.type === f.type) || now.find((x) => x.name.toLowerCase() === f.name.toLowerCase() && x.type === f.type) || now.find((x) => x.name.toLowerCase() === f.name.toLowerCase());

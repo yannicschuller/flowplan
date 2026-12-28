@@ -1,5 +1,5 @@
 ---
-keywords: Team einladen, Mitglieder, Rollen, Gäste, Gruppen, Rechte, Arbeitsbereich, Bereich, Struktur, ordnen, Kunden, Arbeitsbereich oder Bereich, Unterseiten, nur lesen, Rechte einschränken, Seitenrechte, Familie, sperren, Seite sperren, entsperren, Passwort, schützen, Seite mit Passwort
+keywords: Team einladen, Mitglieder, Rollen, Gäste, Gruppen, Rechte, Arbeitsbereich, Bereich, Struktur, ordnen, Kunden, Arbeitsbereich oder Bereich, Unterseiten, nur lesen, Rechte einschränken, Seitenrechte, Familie, sperren, Seite sperren, entsperren, schreibgeschützt, Schreibschutz, Passwort, schützen, Seite mit Passwort
 ---
 
 # Mitglieder, Rollen und Rechte
@@ -124,16 +124,21 @@ Auch Admin-Rechte der Instanz geben keinen Zugriff auf Inhalte: Admins sehen nur
 
 ## Seiten sperren und schützen
 
-**Seite sperren** im `…`-Menü einer Seite – oder in ihrem Rechtsklick-Menü in der Seitenleiste, als **Seiten sperren** für mehrere ausgewählte Seiten – schützt eine Seite vor versehentlichen Änderungen. Das ist eine Absicherung, kein Recht: Wer die Seite bearbeiten darf, hebt sie mit **Seite entsperren** wieder auf. Gesperrt ist nur die Seite selbst, nicht ihre Unterseiten.
+Beides steht im `…`-Menü einer Seite und in ihrem Rechtsklick-Menü in der Seitenleiste: {since=0.17.0}
 
-Solange eine Seite gesperrt ist:
+- **Schreibgeschützt** (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das **Seite sperren**.
+- **Mit Passwort schützen** (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt ([Geschützte Seiten](/encrypted-spaces#geschuetzte-seiten)). Bis 0.16 hieß das **Seite schützen**.
 
-- lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist gesperrt – nicht änderbar“,
-- lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter **Veröffentlichen** unter **Teilen** sagt „Die Seite ist gesperrt – entsperre sie im Seitenmenü, um sie zu veröffentlichen.“,
+**Schreibgeschützt** ist eine Absicherung, kein Recht: Der Schalter im Menü (bis 0.17.0 ein Häkchen) zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es **Schreibschützen**.
+
+Solange eine Seite schreibgeschützt ist:
+
+- lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist schreibgeschützt“,
+- lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter **Veröffentlichen** unter **Teilen** sagt „Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.“,
 - endet das Bearbeiten über [Links](/sharing#links-mit-eigenen-berechtigungen); Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,
 - lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und [MCP-Server](/mcp), Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.
 
-**Ein Passwort für einzelne Seiten im Arbeitsbereich gibt es nicht:** Wer eine Seite dort lesen darf, öffnet sie. Um Inhalte weiter zu schützen:
+Um Inhalte weiter zu schützen:
 
 - **Rechte:** Lege sie in einen privaten Bereich oder teile die Seite nur mit ausgewählten Personen (siehe oben).
 - **Journal-PIN:** Ein [Journal lässt sich mit einer PIN sperren](/journal#pin-sperre).

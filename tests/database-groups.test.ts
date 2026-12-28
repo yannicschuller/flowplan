@@ -288,7 +288,7 @@ test("grouped moves reject stale/foreign groups, plain views, viewers and locked
   assert.deepEqual(await rows(page), before);
   assert.deepEqual(await database(page), d);
   await act({ action: "page.update", pageId: page, patch: { locked: true } });
-  await assert.rejects(async () => await act(move), /gesperrt/);
+  await assert.rejects(async () => await act(move), /schreibgeschützt/);
 });
 test("collapsed relation groups remap through page copies, templates, JSON/ZIP and snapshots", async () => {
   const page = await create(),
@@ -417,7 +417,7 @@ test("a grouped gallery moves records between groups and subgroups with the righ
   await assert.rejects(async () => await move({}, viewer), /Berechtigung/);
   await assert.rejects(async () => await move({ viewId: "plain" }), /Gruppe kann nicht bearbeitet werden/);
   await run("UPDATE pages SET locked=1 WHERE id=?", page);
-  await assert.rejects(async () => await move(), /gesperrt/);
+  await assert.rejects(async () => await move(), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", page);
   assert.deepEqual(await rows(page), before);
   await move();

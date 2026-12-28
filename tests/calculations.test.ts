@@ -161,6 +161,14 @@ test("numeric column calculations handle zeros, empty cells, invalid values and 
     /Σ 6 \(1 fehlerhaft\)/,
   );
 });
+test("a rollup that shows a share is summed up as one", () => {
+  const f = { ...field("rollup"), aggregate: "percent_checked" as const },
+    rows = rowsFor(0.25, 0.5);
+  assert.match(summaryText(columnSummary(f, rows, "sum")!, f), /^Σ 75\s?%$/);
+  assert.match(summaryText(columnSummary(f, rows, "average")!, f), /^Ø 37,5\s?%$/);
+  const plain = { ...field("rollup"), aggregate: "sum" as const };
+  assert.equal(summaryText(columnSummary(plain, rows, "sum")!, plain), "Σ 0,75");
+});
 test("count and percentage calculations distinguish row counts, empty cells and list values", () => {
   const f = field("multiselect"),
     rows = rowsFor(["A", "B"], ["A"], [], null);
@@ -372,7 +380,7 @@ test("server protects calculation settings with rights, locks and versions and c
     /Berechnung/,
   );
   await run("UPDATE pages SET locked=1 WHERE id=?", pid);
-  await assert.rejects(async () => await act(input), /gesperrt/);
+  await assert.rejects(async () => await act(input), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", pid);
   await act({ ...input, fields: [fields[0], field("text")] });
   assert.deepEqual((await database(pid)).views[0].calculations, { title: "count" });

@@ -69,7 +69,7 @@ rclone kennt bei Flowplan keine Änderungszeiten und vergleicht deshalb nur die 
 - **Versionen**: Überschreibst du eine Datei, wird das eine neue [Version](/media-library#versionen-einer-datei). Das gilt auch für Programme, die erst eine Zwischendatei schreiben und sie dann umbenennen.
 - **Löschen**: Dateien und Ordner kommen in den [Papierkorb](/pages-and-spaces#papierkorb).
 - **Grenzen**: Größte Datei, Speicherplatz und die Prüfung von Dateien gelten wie beim Hochladen. Fotos verlieren ihren Aufnahmeort.
-- **Sperren**: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im [Office-Editor](/office-editing) niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde.
+- **Sperren**: Öffnet ein Programm eine Datei zum Bearbeiten, kann sie über das Netzlaufwerk und im [Office-Editor](/office-editing) niemand sonst ändern. Umgekehrt ist eine Datei gesperrt, solange sie jemand im Office-Editor bearbeitet; in Flowplans eigenen Editoren von der ersten Änderung bis zum Schließen. Die Web-App selbst beachtet diese Sperren nicht. Eine vergessene Sperre endet nach höchstens einer Stunde.
 
 ## Was nicht geht {since=0.17.0}
 

@@ -16,8 +16,8 @@ import {
 import { followShifts, linkedDelta, planInputs, planShifts, rangePatch, shiftModeOf } from "@/modules/database-model/timeline-plan";
 import { calendarChangeSchema, calendarPatch } from "@/modules/database-model/database-calendar";
 import { assertNoNewTimes } from "./cell-patch";
-import { assertFieldsWritable } from "@/modules/record-access/field-access";
-import type { Field, Identity, Row, View } from "@/modules/shared/types";
+import { assertFieldsWritable, hiddenFieldsFor, HIDDEN_FIELD_MESSAGE } from "@/modules/record-access/field-access";
+import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 import { rowChanged } from "./record-hooks";
 // The properties a write changes: property write rules apply to them as
 // they do for row.update (modules/record-access/field-access.ts, #488).
@@ -31,6 +31,16 @@ function scheduleSettings(stored: { fields: string; views: string; version: numb
   return { fields, views, version: stored.version };
 }
 
+// The properties a view plans with have to be there for the person – before
+// anything is worked out from their values.
+async function requireVisible(user: Identity, page: Page, fields: Field[], used: (Field | undefined)[]) {
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  if (used.some((f) => f && hidden.has(f.id))) throw new HttpError(403, HIDDEN_FIELD_MESSAGE);
+}
+const datesOf = (fields: Field[], view: View) => {
+  const { start, end } = scheduleFields(fields, view);
+  return [start, end];
+};
 const changeSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("set"),
@@ -52,7 +62,7 @@ export async function scheduleRow(
   context?: ReturnType<typeof scheduleSettings>,
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,
@@ -80,6 +90,7 @@ export async function scheduleRow(
       409,
       "Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.",
     );
+  await requireVisible(user, page, db.fields, datesOf(db.fields, view));
   const cells: Row["cells"] = JSON.parse(row.cells),
     change = z.union([changeSchema, calendarChangeSchema]).parse(input.change);
   let patch;
@@ -154,7 +165,7 @@ export async function linkTimeline(
   input: Parameters<CommandRunner>[1],
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,
@@ -167,6 +178,7 @@ export async function linkTimeline(
   if (!view || view.type !== "timeline") throw new HttpError(400, "Timeline-Ansicht fehlt.");
   const field = dependencyFields(fields, pageId).find((f) => f.id === view.timeline?.dependencyField);
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field]);
   const from = z.string().uuid().parse(input.from),
     to = z.string().uuid().parse(input.to);
   const rows = await all<{ id: string; cells: string; version: number; access: string; created_by: string }>(
@@ -201,7 +213,7 @@ export async function linkTimeline(
 // The × at the end of an arrow (#395): `to` no longer waits for `from`.
 export async function unlinkTimeline(user: Identity, pageId: string, input: Parameters<CommandRunner>[1]) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>("SELECT * FROM databases WHERE page_id=?", pageId);
   if (!stored) throw new HttpError(400, "Datenbank fehlt.");
   if (input.version !== stored.version) throw new HttpError(409, "Die Ansicht wurde inzwischen geändert. Bitte neu laden.");
@@ -210,6 +222,7 @@ export async function unlinkTimeline(user: Identity, pageId: string, input: Para
   if (!view || view.type !== "timeline") throw new HttpError(400, "Timeline-Ansicht fehlt.");
   const field = dependencyFields(fields, pageId).find((f) => f.id === view.timeline?.dependencyField);
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field]);
   const from = z.string().uuid().parse(input.from),
     to = z.string().uuid().parse(input.to);
   const target = await one<{ id: string; cells: string; version: number; access: string; created_by: string }>(
@@ -253,7 +266,7 @@ const restoreSchema = z
   .max(2000);
 export async function restoreTimeline(user: Identity, pageId: string, input: Parameters<CommandRunner>[1]) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>("SELECT * FROM databases WHERE page_id=?", pageId);
   if (!stored) throw new HttpError(400, "Datenbank fehlt.");
   const { fields, views } = scheduleSettings(stored);
@@ -264,6 +277,7 @@ export async function restoreTimeline(user: Identity, pageId: string, input: Par
   if (!start || invalidEnd) throw new HttpError(400, "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.");
   // Placed by a formula (#1385): nothing to restore.
   if (computed) throw new HttpError(400, COMPUTED_SCHEDULE_MESSAGE);
+  await requireVisible(user, page, fields, [start, end]);
   const entries = restoreSchema.parse(input.rows);
   const value = (v: string | null) => {
     if (v === null || v === "") return v ?? null;
@@ -307,7 +321,7 @@ export async function cascadeTimeline(
   input: Parameters<CommandRunner>[1],
 ) {
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const stored = await one<{ fields: string; views: string; version: number }>(
     "SELECT * FROM databases WHERE page_id=?",
     pageId,
@@ -326,6 +340,7 @@ export async function cascadeTimeline(
     (f) => f.id === view.timeline?.dependencyField,
   );
   if (!field) throw new HttpError(400, "Keine Abhängigkeiten eingerichtet.");
+  await requireVisible(user, page, fields, [field, ...datesOf(fields, view)]);
   const rows = (await all<{ id: string; cells: string }>(
     "SELECT id,cells FROM rows WHERE page_id=?",
     pageId,

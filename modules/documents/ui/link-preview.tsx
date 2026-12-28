@@ -347,7 +347,7 @@ export function LinkPreview({
           <small>
             {card.preview.space}
             {card.preview.kind === "database"
-              ? t(` · ${card.preview.rows} Einträge`, ` · ${card.preview.rows} records`)
+              ? (card.preview.rows === 1 ? t(" · 1 Eintrag", " · 1 record") : t(` · ${card.preview.rows} Einträge`, ` · ${card.preview.rows} records`))
               : ""}
           </small>
           {card.preview.excerpt && <p>{card.preview.excerpt}</p>}

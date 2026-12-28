@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { releaseChannel } from "@/modules/instance/about";
 import type { OfflineAsset, OfflineAssets } from "./offline-assets";
 
 // Vite's server output, source maps and manifest are private. Use the
@@ -56,11 +57,16 @@ export function readBuildId(distDir: string, files: OfflineAsset[]): string {
 // The development server builds on demand and cannot run offline anyway
 // (it hydrates only with its live-reload connection): nothing to store.
 let cached: OfflineAssets | null = null;
+// The version as Settings → Offline & devices names it; a :beta image is
+// built from the release before it and says so, as under "About Flowplan".
+export function versionLabel(version = process.env.FLOWPLAN_VERSION || "", channel = process.env.FLOWPLAN_CHANNEL) {
+  return version && releaseChannel(channel) === "beta" ? `${version} Beta` : version;
+}
 export function offlineAssets(): OfflineAssets {
   if (process.env.NODE_ENV === "development")
-    return { build: "development", version: process.env.FLOWPLAN_VERSION || "", files: [], bytes: 0 };
+    return { build: "development", version: versionLabel(), files: [], bytes: 0 };
   if (cached) return cached;
-  const version = process.env.FLOWPLAN_VERSION || "";
+  const version = versionLabel();
   if (!process.env.FLOWPLAN_START_DIST) return { build: "development", version, files: [], bytes: 0 };
   const result = buildOfflineAssets(resolve(process.env.FLOWPLAN_START_DIST), version);
   if (process.env.NODE_ENV === "production" && result.files.length) cached = result;

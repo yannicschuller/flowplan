@@ -9,11 +9,12 @@
 // written in the sender's language, people by their names. Relations,
 // rollups and formulas are not read (they come out empty: use a fallback).
 // Pure, for tests/serial-mail.test.ts.
+import { formatFieldNumber } from "@/modules/database-model/field-format";
 import { toPlain } from "@/modules/shared/inline-markdown";
 import type { Row } from "@/modules/shared/types";
 import { isNumber, isText } from "../plain-text";
 
-export type PlaceholderField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string; options?: string[] };
+export type PlaceholderField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; format?: string; unit?: string; options?: string[] };
 export type PlaceholderContext = {
   // BCP 47 tag of the sender's language, for dates and numbers.
   locale: string;
@@ -73,6 +74,8 @@ export function placeholderValue(field: PlaceholderField, value: Row["cells"][st
     case "number": {
       const n = isNumber(value) ? value : Number(value);
       if (!Number.isFinite(n)) return "";
+      // Currency and percent as the cell shows them.
+      if (field.format && !field.unit) return formatFieldNumber(n, { format: field.format }, field.decimals, ctx.locale);
       let out: string;
       try {
         out = n.toLocaleString(ctx.locale, { maximumFractionDigits: isNumber(field.decimals) ? Math.min(10, Math.max(0, field.decimals)) : 2 });

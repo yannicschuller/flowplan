@@ -239,11 +239,11 @@ test("source and host permissions, locks, private spaces, deletion and workspace
   await assert.rejects(async () => await linked(host, a, await change(), viewer), /Berechtigung/);
   await act({ action: "page.update", pageId: host, patch: { locked: true } });
   await linked(host, a, await change(), owner);
-  await assert.rejects(async () => await configure(host, a, (await database(source)).views), /gesperrt/);
+  await assert.rejects(async () => await configure(host, a, (await database(source)).views), /schreibgeschützt/);
   await act({ action: "page.update", pageId: host, patch: { locked: false } });
   await act({ action: "page.update", pageId: source, patch: { locked: true } });
   await configure(host, a, (await database(source)).views);
-  await assert.rejects(async () => await linked(host, a, await change()), /gesperrt/);
+  await assert.rejects(async () => await linked(host, a, await change()), /schreibgeschützt/);
   const privateSpace = (await act({
     action: "space.create",
     workspaceId: wid,
@@ -424,7 +424,7 @@ test("group moves commit source cells and host order atomically, including faile
     records = await rows(source);
   await assert.rejects(
     async () => await move({ from: JSON.stringify(p), to: JSON.stringify(q) }),
-    /gesperrt/,
+    /schreibgeschützt/,
   );
   assert.deepEqual(await stored(host), before);
   assert.deepEqual(await rows(source), records);
@@ -739,4 +739,27 @@ test("an import in an embedding fills the source's properties but never adds any
   assert.equal((await database(source)).fields.length, before);
   await linked(host, a, { action: "rows.import", rows: [{ title: "Importiert" }] });
   assert.ok((await rows(source)).some((r) => r.cells.title === "Importiert"));
+});
+
+// #1838: a record opened from an embedded view offered its icon, cover,
+// reminder and star, and the server refused them all.
+test("a record's icon, cover, repeat, reminder and star are changed through an embedded view", async () => {
+  const { host, source, a, ids } = await fixture();
+  const d = await database(source);
+  await act({ action: "database.update", pageId: source, version: d.version, fields: [...d.fields, { id: "due", name: "Datum", type: "date" }], views: d.views });
+  const row = async () => (await rows(source)).find((r) => r.id === ids[0])!;
+  const change = async <Mutation extends { action: string }>(body: Mutation, actor = owner) => linked(host, a, { rowId: ids[0], version: (await row()).version, ...body }, actor);
+  await change({ action: "row.update", cells: { due: "2030-05-06" } });
+  await change({ action: "row.appearance", icon: "🚀" });
+  assert.equal((await row()).icon, "🚀");
+  await change({ action: "row.repeat", repeat: null });
+  await change({ action: "row.recurrence", recurrence: null });
+  await change({ action: "reminder.set", fieldId: "due", offset: 1440, timeZone: "Europe/Berlin" });
+  assert.equal((await all("SELECT 1 FROM date_reminders WHERE row_id=? AND user_id=?", ids[0], owner.id)).length, 1);
+  await change({ action: "favorite.row", value: true });
+  assert.equal((await all("SELECT 1 FROM row_favorites WHERE row_id=? AND user_id=?", ids[0], owner.id)).length, 1);
+  // The rights stay the source's, and an old version is refused.
+  await assert.rejects(change({ action: "row.appearance", icon: "🎯" }, viewer), /Berechtigung/);
+  await assert.rejects(change({ action: "row.appearance", icon: "🎯", version: 1 }), /inzwischen geändert/);
+  assert.equal((await row()).icon, "🚀");
 });

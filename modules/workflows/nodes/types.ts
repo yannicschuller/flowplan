@@ -29,12 +29,14 @@ export type InlineBatch = {
   fields: Field[];
   // The record as stored when the event happened, and its computed cells.
   row: { id: string; created_by: string | null; cells: Row["cells"] };
+  // The whole stored record, to work its cells out for another reader.
+  stored: Row;
   cells: Row["cells"];
   patch: Row["cells"];
   // Who set each patched field, for the status log (schema 96): a rule's
   // creator, a workflow's runner; null for nobody.
   setBy: Record<string, string | null>;
-  templates: { key: string; template: string; mode: ApplyMode; label: string; by: string | null }[];
+  templates: { key: string; template: string; mode: ApplyMode; label: string; by: string | null; locked: Set<string> }[];
   // The rule or workflow that set the values first, for the record's
   // activity (#1091): "Automation „name“", acting as its owner.
   via?: { name: string; by: string | null };
@@ -56,7 +58,10 @@ export type NodeRun = {
   inline?: InlineBatch;
   // A database rule (not a workflow): its exact old behaviour; `created`
   // counts the records scheduled rules made in this round (their order).
-  legacy?: { ruleId: string; ruleName: string; createdBy: string | null; created: { n: number; ids: string[] } };
+  // `rights`: the record as the rule's person may read it, and the
+  // properties they may not change (modules/record-access/field-access.ts standingRights);
+  // scheduled rules have no record and run as that person.
+  legacy?: { ruleId: string; ruleName: string; createdBy: string | null; created: { n: number; ids: string[] }; rights?: { cells: Row["cells"]; hidden: Set<string>; locked: Set<string> } };
   warn: (message: string) => void;
   attempt: number;
   iteration: string;

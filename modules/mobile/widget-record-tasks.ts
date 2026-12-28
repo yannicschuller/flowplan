@@ -5,7 +5,7 @@ import { all } from "@/modules/platform/db";
 import type { rowsTable } from "@/modules/platform/db-schema/rows";
 import { cellText } from "@/modules/shared/cell-text";
 import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
-import { priorityField, priorityRank, type OrderedTask } from "@/modules/database-model/task-order";
+import { dueDay, priorityField, priorityRank, type OrderedTask } from "@/modules/database-model/task-order";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { visibleFields } from "@/modules/database-model/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
@@ -59,7 +59,8 @@ export const taskDate = z.string().regex(/^\d{4}-\d{2}-\d{2}/);
 // list of the apps: this widget, the calendar widget, the overview's summary
 // (modules/mobile/mobile-devices.ts) and Spotlight (modules/mobile/mobile-capture.ts).
 // `done` (#1158, the "progress" widget): done records too, marked done.
-export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean } = {}) {
+// `zone`: the person's, for the day a date with a time falls on.
+export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean; zone?: string } = {}) {
   const out: (WidgetTask & { order: OrderedTask })[] = [];
   // Cells hold user ids; the LIKE only narrows, assignedTo() decides.
   const like = `%${user.id}%`;
@@ -110,7 +111,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
         if (finished && !options.done) continue;
         const dueOf = recordDueField(due, row.cells);
         const value = dueOf ? row.cells[dueOf.id] : null;
-        const date = taskDate.safeParse(value).data?.slice(0, 10) ?? null;
+        const day = taskDate.safeParse(value).data;
+        const date = day === undefined ? null : dueDay(day, options.zone ?? "UTC");
         if (!keep(date)) continue;
         out.push({
           source: "row",

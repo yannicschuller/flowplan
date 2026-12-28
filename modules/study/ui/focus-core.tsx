@@ -707,7 +707,7 @@ export function FocusSession({
   const labels = { 1: t("Nochmal", "Again"), 2: t("Schwer", "Hard"), 3: t("Gut", "Good"), 4: t("Leicht", "Easy") } satisfies Record<StudyRating, string>;
   const minutes = Math.max(1, Math.round((clockNow - started) / 60_000));
   // The counts: one word for each kind wherever the focus mode names them.
-  const kinds = { new: t("Neu", "New"), learning: t("In der Lernphase", "Learning"), review: t("Fällig", "Due") };
+  const kinds = { new: t("Neu", "New"), learning: t("In der Lernphase", "Learning"), review: t("Fällig", "Due||cards") };
   const current = phase === "card" && shown ? kindOf(shown.card) : null;
   const countsLabel = deck
     ? t(

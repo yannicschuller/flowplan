@@ -8,12 +8,14 @@
 import {
   Archive,
   CalendarBlank,
+  Copy,
   DotsThree,
   FileText,
   Funnel,
   Gear,
   House,
   MagnifyingGlass,
+  PaperPlaneTilt,
   PencilSimple,
   Plus,
   SortAscending,
@@ -24,6 +26,7 @@ import {
   CheckSquare,
 } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
+import { ConfirmButton, CopyButton } from "../confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Button, Chip, CountBadge, IconButton } from "./controls";
 import { DialogHeader, EmptyState, SheetHeader } from "./panels";
@@ -100,6 +103,26 @@ export function UiKitGallery() {
         </Line>
       </Section>
 
+      <Section name="ConfirmButton / CopyButton">
+        {(["idle", "busy", "done"] as const).map((state) => (
+          <Line key={state} caption={`state="${state}"`}>
+            <ConfirmButton className="button" state={state} icon={<Copy />} done={t("Kopiert", "Copied")}>
+              {t("Kopieren", "Copy")}
+            </ConfirmButton>
+            <ConfirmButton className="button primary" state={state} done={t("Gespeichert", "Saved")}>
+              {t("Speichern", "Save")}
+            </ConfirmButton>
+            <ConfirmButton className="button compact" state={state} icon={<PaperPlaneTilt />} done={t("Gesendet", "Sent")}>
+              {t("Testnachricht senden", "Send test message")}
+            </ConfirmButton>
+            <ConfirmButton className="icon-button" state={state} icon={<Copy size={16} />} done={t("Kopiert", "Copied")} label={t("Link kopieren", "Copy link")} />
+          </Line>
+        ))}
+        <Line caption="CopyButton">
+          <CopyButton className="button" value="https://example.org" />
+        </Line>
+      </Section>
+
       <Section name="IconButton">
         {SIZES.map((size) => (
           <Line key={size} caption={`size="${size}"`}>
@@ -116,7 +139,7 @@ export function UiKitGallery() {
         <Line caption="plain / icon / caret">
           <Chip>{t("Web", "Web")}</Chip>
           <Chip icon={<Funnel />} onClick={none} caret>
-            {t("Filter", "Filter")}
+            {t("Filter", "Filter||noun")}
           </Chip>
           <Chip icon={<SortAscending />} onClick={none} caret expanded>
             {t("Sortieren", "Sort")}
@@ -226,7 +249,7 @@ export function UiKitGallery() {
             <p>{t("Seiten durchsuchen", "Search pages")}</p>
           </div>
           <div className="ui-kit-dialog">
-            <SheetHeader title={t("Filter", "Filter")} onClose={none} />
+            <SheetHeader title={t("Filter", "Filter||noun")} onClose={none} />
             <p>{t("Seiten durchsuchen", "Search pages")}</p>
           </div>
         </div>

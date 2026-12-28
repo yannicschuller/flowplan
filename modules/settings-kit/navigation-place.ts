@@ -23,6 +23,8 @@ export function locationKey(fragment: string): string | null {
   }
   const settings = parseSettingsHash(hash);
   if (settings) return "settings";
+  // An office file in its editor (modules/files/office-edit.ts).
+  if (/^office\/[0-9a-f-]{36}$/i.test(hash)) return hash.toLowerCase();
   return TOP_SCREENS.includes(hash) ? hash : null;
 }
 
@@ -51,6 +53,7 @@ export function stepOf(fragment: string): string | null {
   if ((base === "tags" || base === "collection" || base === "space") && id && UUID.test(id) && !rest.length) return `${base}/${id.toLowerCase()}`;
   // A library, a book's and a chapter's overview (#329, modules/document-model/library.ts).
   if (base === "library" && id && UUID.test(id) && rest.length <= 2 && rest.every((r) => UUID.test(r))) return [base, id, ...rest].join("/").toLowerCase();
+  if (base === "office" && UUID.test(id) && !rest.length) return `office/${id.toLowerCase()}`;
   // The chat (#951, modules/chat/chat-client.ts chatHash): the overview and a
   // conversation – a message's link (#chat/<conversation>/<message>) is a
   // part of its conversation, like a block of a page.

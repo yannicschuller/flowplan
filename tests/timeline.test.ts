@@ -242,7 +242,7 @@ test("scheduling changes both dates atomically and enforces row, view, membershi
   );
   assert.deepEqual((await rows(pid))[0], before);
   await run("UPDATE pages SET locked=1 WHERE id=?", pid);
-  await assert.rejects(async () => await schedule(pid, rid, move), /gesperrt/);
+  await assert.rejects(async () => await schedule(pid, rid, move), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", pid);
   await schedule(pid, rid, move, {}, editor);
   const next = (await rows(pid))[0];
@@ -368,7 +368,7 @@ test("linked timelines use their own field mapping and reject stale source, host
   assert.equal((await rows(pid))[0].cells.start, before.cells.start);
   assert.equal((await rows(pid))[0].cells.end, "2026-03-31T17:15:00+02:00");
   await run("UPDATE pages SET locked=1 WHERE id=?", pid);
-  await assert.rejects(async () => await linked(), /gesperrt/);
+  await assert.rejects(async () => await linked(), /schreibgeschützt/);
 });
 test("timeline configuration survives page and space copies, templates, snapshots and ZIP restoration", async () => {
   const { pid } = await fixture(),

@@ -234,3 +234,16 @@ test("drafts left alone expire; recent ones stay", async () => {
   // The template itself stays.
   assert.ok(await templateRow(tid));
 });
+
+test("copying a space leaves open template edits out, one's own and a colleague's", async () => {
+  const space = createdResult(await act({ action: "space.create", workspaceId: wid, name: "To copy" })).id;
+  const page = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Kept" })).id;
+  for (const who of [owner, editor]) {
+    const tid = createdResult(await act({ action: "template.save", pageId: page, name: `Letter of ${who.name}` }, who)).id;
+    const mine = createdResult(await act({ action: "template.draft", workspaceId: wid, templateId: tid }, who)).id;
+    await run("UPDATE pages SET space_id=? WHERE id=?", space, mine);
+  }
+  const { version } = (await one<{ version: number }>("SELECT version FROM spaces WHERE id=?", space))!;
+  const copy = createdResult(await act({ action: "space.duplicate", spaceId: space, version, name: "Copy", visibility: "team" })).id;
+  assert.deepEqual((await all<{ title: string }>("SELECT title FROM pages WHERE space_id=?", copy)).map((p) => p.title), ["Kept"]);
+});

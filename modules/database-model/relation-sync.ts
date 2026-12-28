@@ -115,7 +115,7 @@ export async function restoreRelationPairs(
     ]) {
       const p = await requirePage(actor, page, true);
       if (p.locked)
-        throw new HttpError(409, "Verknüpfte Datenbank ist gesperrt.");
+        throw new HttpError(409, "Verknüpfte Datenbank ist schreibgeschützt.");
       const f = (await relationFields(page)).find((f) => f.id === field);
       if (f?.type !== "relation" || f.relationPage !== target)
         throw new HttpError(
@@ -184,7 +184,7 @@ export async function flushRelationChanges(actor?: Identity) {
       throw new HttpError(403, "Relationsänderung erfordert eine Anmeldung.");
     const page = await requirePage(actor, pageId, true);
     if (page.locked)
-      throw new HttpError(409, "Eine verknüpfte Datenbank ist gesperrt.");
+      throw new HttpError(409, "Eine verknüpfte Datenbank ist schreibgeschützt.");
     writable.set(pageId, page);
     return page;
   }

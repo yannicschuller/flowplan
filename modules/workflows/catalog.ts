@@ -109,7 +109,7 @@ export const RECORD_OUTPUT: OutputField[] = [
   { key: "id", label: ["ID", "ID"], type: "text" },
   { key: "url", label: ["Adresse", "URL"], type: "text" },
   { key: "title", label: ["Titel", "Title"], type: "text" },
-  { key: "number", label: ["Nummer", "Number"], type: "number" },
+  { key: "number", label: ["Nummer", "Number||id"], type: "number" },
   { key: "database", label: ["Datenbank", "Database"], type: "page", children: pageRef },
   // The children are the database's properties (filled in by the editor).
   { key: "fields", label: ["Felder", "Fields"], type: "object" },
@@ -388,14 +388,14 @@ const OUT = {
   changed: ["Geänderte Felder", "Changed fields"],
   date: ["Datum", "Date"],
   level: ["Stufe", "Level"],
-  slaTarget: ["Frist", "Target"],
+  slaTarget: ["Frist", "Target||time"],
   answers: ["Antworten", "Answers"],
   respondent: ["Absender", "Respondent"],
   slot: ["Termin", "Slot"],
   time: ["Uhrzeit", "Time"],
   changes: ["Änderungen", "Changes"],
   tag: ["Tag", "Tag"],
-  comment: ["Kommentar", "Comment"],
+  comment: ["Kommentar", "Comment||noun"],
   id: ["ID", "ID"],
   text: ["Text", "Text"],
   url: ["Adresse", "URL"],
@@ -486,7 +486,7 @@ export function switchCaseIds(config: WorkflowNode["config"]): WorkflowNode["con
   return cases.map((entry) => entry.id);
 }
 
-export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default("") });
+export const switchCaseSchema = z.object({ id: z.string().regex(/^[a-z0-9]{1,12}$/), label: z.string().max(60).default(""), op: z.enum(filterOperators).default("eq"), value: shortTmpl.default(""), values: z.array(shortTmpl).max(100).optional(), to: shortTmpl.optional(), days: z.number().int().min(1).max(36600).optional() });
 const duration = z.object({ amount: z.number().int().min(1).max(100_000), unit: z.enum(["minutes", "hours", "days"]).default("hours") });
 export const durationMs = (d: { amount: number; unit: string }) => d.amount * (d.unit === "minutes" ? 60_000 : d.unit === "hours" ? 3_600_000 : 86_400_000);
 // A URL whose scheme and host are fixed text (§6.6): no placeholder before the path.

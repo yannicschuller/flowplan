@@ -16,7 +16,7 @@ The instance must be able to send e-mail ([setting up e-mail](/configuration-int
 
 Every member has a page of their own in each workspace, under **Settings → Workspace → Appointments**. The **Appointments** button in **Meetings** leads there too.
 
-1. **Add type** and set what others can book with you.
+1. **Add type** and set what others can book with you. It can be booked only once you save it.
 2. **Switch the booking page on**.
 3. **Copy** the address and pass it on, for example `https://flowplan.example.com/book/anna`. Every type has its own address behind it, for example `/book/anna/introduction`.
 

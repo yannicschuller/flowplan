@@ -14,12 +14,30 @@ import { explainFailure } from "@/modules/ui/unreadable-file";
 export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/modules/files/import-limit";
 type SourceResult = Partial<ImportOutcome> & { folders?: number; whiteboards?: number; databases?: number; notebooks?: number; wrapper?: string };
 type SourceReply = SourceResult & { job?: string; ok?: boolean; upload?: string };
-type JobReply = { error?: string } & (
+type JobReply = { error?: string } & JobState & (
   | { status: "running"; progress?: number | null; step?: JobStep }
   | { status: "done"; result: SourceResult }
   | { status: "failed"; code?: number }
 );
-const refusal = (status: number, data: { error?: string } | null) => importRefusal(status, data, serverMessage);
+// Refused because another import of the person still runs (#1819): the
+// assistant shows that one (modules/import-export/ui/import-running.tsx).
+const busySchema = z.object({ running: z.object({ job: z.string(), label: z.string() }) });
+export type RunningJob = z.infer<typeof busySchema>["running"];
+export class ImportBusy extends Error {
+  constructor(
+    message: string,
+    readonly running: RunningJob,
+  ) {
+    super(message);
+  }
+}
+// A background import that was cancelled: nothing was created.
+export class ImportCancelled extends Error {}
+export const refusal = (status: number, cause: unknown) => {
+  const refused = importRefusal(status, cause, serverMessage);
+  const running = status === 409 ? busySchema.safeParse(cause).data?.running : undefined;
+  return running ? new ImportBusy(refused.message, running) : refused;
+};
 
 // Warnings carry a count ("… (3×)"); the text before it is translated.
 export const warningText = (warning: string) => {
@@ -85,41 +103,59 @@ export async function sendImport(query: URLSearchParams, body: File | null, onPr
 
 // Asks for a background import's state until it is done (#163). While the
 // server writes a large import it may not answer for a while: a gateway
-// error of the reverse proxy (502–504) or a lost connection only means
-// asking again later, for up to half an hour without an answer.
+// error of the reverse proxy, a busy server or a lost connection only means
+// asking again later, for up to half an hour without an answer. Giving up
+// at the first of them (#1819) said "failed" while the import went on.
 const PATIENCE_MS = 30 * 60_000;
 // Where an import is (#594): preparing, making or saving page `done` of `total`.
 export type JobStep = { phase: "prepare" | "create" | "write"; done: number; total: number };
-export async function waitForJob(job: string, onProgress: (share: number | null, step?: JobStep) => void) {
+// `cancellable`: it still only reads; `cancelling`: somebody asked for that.
+export type JobState = { cancellable?: boolean; cancelling?: boolean };
+const askAgain = (status: number) => status >= 500 || status === 408 || status === 429;
+type JobProgress = (share: number | null, step?: JobStep, state?: JobState) => void;
+// null: `stopped` said that nobody waits for it any more.
+export async function waitForJob(job: string, onProgress: JobProgress): Promise<SourceResult>;
+export async function waitForJob(job: string, onProgress: JobProgress, stopped: () => boolean): Promise<SourceResult | null>;
+export async function waitForJob(job: string, onProgress: JobProgress, stopped: () => boolean = () => false) {
   let failures = 0,
     lastAnswer = Date.now();
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(10_000, 1000 * 2 ** failures)));
+    if (stopped()) return null;
     let response: Response | null = null;
+    let data: JobReply | null = null;
     try {
       response = await fetch(`/api/import/source/job?id=${encodeURIComponent(job)}`, { cache: "no-store" });
+      data = await response.json().catch(noJson);
     } catch {
       /* no connection right now */
     }
-    if (!response || (response.status >= 502 && response.status <= 504)) {
+    // Also a page of the proxy's instead of the state.
+    if (!response || askAgain(response.status) || (response.ok && !data?.status)) {
       if (Date.now() - lastAnswer > PATIENCE_MS) throw new Error("network");
       failures = Math.min(failures + 1, 4);
       continue;
     }
     failures = 0;
     lastAnswer = Date.now();
-    let data: JobReply | null;
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
     if (!response.ok) throw refusal(response.status, data);
     if (data?.status === "done") return data.result;
+    if (data?.status === "failed" && data.code === 499) throw new ImportCancelled(serverMessage(data.error));
     if (data?.status === "failed") throw new Error(serverMessage(data.error) || String(data.code || 500));
     const share = data?.progress;
-    onProgress(share != null && (z.util.getParsedType(share) === "number" || Number.isNaN(share)) ? share : null, data?.step);
+    onProgress(share != null && (z.util.getParsedType(share) === "number" || Number.isNaN(share)) ? share : null, data?.step, { cancellable: data?.cancellable, cancelling: data?.cancelling });
   }
+}
+
+const noJson = () => {
+  console.warn("Import response was not JSON");
+  return null;
+};
+export async function cancelImport(job: string) {
+  const response = await fetch("/api/import/source/job", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: job, action: "cancel" }) });
+  const data: { cancelled?: boolean } | null = await response.json().catch(noJson);
+  if (!response.ok) throw refusal(response.status, data);
+  return !!data?.cancelled;
 }
 
 export type ImportProgress = { phase: "upload" | "work"; share: number | null };

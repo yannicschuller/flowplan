@@ -536,7 +536,7 @@ export async function recordShareCommand(user: Identity, action: string, raw: Pa
           await dropLiveProjections([existing.token]);
         }
       } else {
-        if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         // "Unterseiten einbeziehen" (#231): kept unless given.
         const includeChildren = z.boolean().optional().parse(b.includeChildren);
         if (includeChildren) await requireSubPagesShareable(user, page, row.id);

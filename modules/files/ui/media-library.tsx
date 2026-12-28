@@ -118,7 +118,7 @@ export function MediaLibrary({
   const t = useT();
   const blockedReason = (why: NonNullable<MediaItem["deleteBlocked"]>) =>
     why === "locked"
-      ? t("Die Seite ist gesperrt: Entsperre sie, um die Datei zu löschen.", "The page is locked: unlock it to delete the file.")
+      ? t("Die Seite ist schreibgeschützt: Hebe den Schreibschutz auf, um die Datei zu löschen.", "The page is read-only: switch that off in the page menu to delete the file.")
       : t("Du kannst diese Seite nur lesen und die Datei deshalb nicht löschen.", "You can only read this page, so you can't delete the file.")
   const [kind, setKind] = useState<MediaKind>("all"),
     [usage, setUsage] = useState<MediaUsage | "duplicates">("all"),

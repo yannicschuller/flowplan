@@ -30,7 +30,7 @@ import { inlineReactionsTable } from "@/modules/platform/db-schema/inline-reacti
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { isGuest, requirePage, pageRole } from "@/modules/workspaces/permissions";
+import { isGuest, requireCommentRight, requirePage, pageRole } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireRow } from "@/modules/record-access/require-row";
@@ -381,6 +381,8 @@ export async function inlineCommentCommand(
     rowId = input.rowId ? z.uuid().parse(input.rowId) : undefined;
   const page = await scope(user, pageId, rowId),
     action = input.action;
+  // Taking back an own message stays possible.
+  if (["thread.create", "thread.reply", "thread.edit", "thread.react"].includes(String(action))) await requireCommentRight(user, page);
   if (action === "thread.create") {
     const threadId = z.uuid().parse(input.threadId),
       messageId = z.uuid().parse(input.messageId),

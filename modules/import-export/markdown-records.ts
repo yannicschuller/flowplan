@@ -2,6 +2,7 @@
 // Obsidian keeps notes): the title from "title:", the first heading or the
 // file name, properties from the frontmatter by name, the rest as the
 // record document. Missing properties can be created with a guessed type.
+import { parseCheckbox, readNumber } from "@/modules/database-model/table-database";
 import { isMultiPerson, personCell } from "@/modules/database-model/person-values";
 import { colorOptions } from "@/modules/database-model/option-colors";
 import { isTagField, syncTagFieldOptions, tagCells } from "@/modules/databases/tag-fields";
@@ -145,7 +146,7 @@ export async function importMarkdownRecords(
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "database") throw new HttpError(400, "Nur in eine Datenbank.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   let paths = [...entries.keys()].filter((p) => /\.(md|markdown)$/i.test(p) && !p.split("/").some((part) => part.startsWith(".")));
   // A Flowplan export: the records are in records/, index.md is the table.
   if (paths.some((p) => p.startsWith("records/"))) paths = paths.filter((p) => p.startsWith("records/"));
@@ -252,11 +253,11 @@ export async function importMarkdownRecords(
       const text = asText(value).trim();
       switch (field.type) {
         case "number": {
-          const n = isNumber(value) ? value : Number(text.replace(",", "."));
-          return text && Number.isFinite(n) ? n : undefined;
+          const n = isNumber(value) ? value : readNumber(text);
+          return n !== null && Number.isFinite(n) ? n : undefined;
         }
         case "checkbox":
-          return isBoolean(value) ? value : /^(true|yes|ja|1|x)$/i.test(text);
+          return isBoolean(value) ? value : (parseCheckbox(text) ?? text === "1");
         case "date":
           return importDate(text) ?? undefined;
         case "select":
@@ -301,7 +302,8 @@ export async function importMarkdownRecords(
     const rowIds = new Map(parsed.map((file) => [file.path, update(file)?.id || id()]));
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     const uploaded = new Map<string, string>();
-    let bytesAdded = 0;
+    // The files being written now; those recorded count as stored.
+    let writing = 0;
     const resolver = (from: string) => async (href: string, kind: "link" | "image") => {
       if (/^(https?:|mailto:)/i.test(href)) return href;
       if (/^[a-z]+:/i.test(href) || href.startsWith("#")) return null;
@@ -318,9 +320,9 @@ export async function importMarkdownRecords(
       if (uploaded.has(target)) return uploaded.get(target)!;
       const fid = id(),
         ext = target.split(".").pop()!.toLowerCase();
-      bytesAdded += data.length;
-      await enforceQuota(page.workspace_id, bytesAdded);
-      await enforceUserStorage(user, bytesAdded);
+      writing += data.length;
+      await enforceQuota(page.workspace_id, writing);
+      await enforceUserStorage(user, writing);
       mkdirSync(dir, { recursive: true });
       writeFileSync(resolve(dir, fid), data);
       onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
@@ -333,6 +335,7 @@ export async function importMarkdownRecords(
         size: data.length,
         created_by: user.id,
       });
+      writing -= data.length;
       const url = `/api/files/${fid}`;
       uploaded.set(target, url);
       return url;

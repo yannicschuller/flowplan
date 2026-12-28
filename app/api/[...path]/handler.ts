@@ -18,6 +18,7 @@ import { bootstrapResponse } from "@/modules/workspaces/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/modules/platform/kept-answers";
 import { linkTargets } from "@/modules/document-model/link-targets";
 import { navigationAncestors, navigationChildren, navigationParams, navigationSection, navigationSectionParams, StaleCursor, withSummaries } from "@/modules/api/navigation";
+import { vocabularyExplanation, workspaceVocabulary } from "@/modules/vocabulary/vocabulary-server";
 import { pageExcerpts } from "@/modules/search/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/modules/platform/content-locale";
 import { notePresence } from "@/modules/document-model/page-presence";
@@ -87,6 +88,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { publishCursor, watchDocument } from "@/modules/document-model/document-live";
 import { documentKey } from "@/modules/shared/live-key";
 import { documentCatchUp, vectorParam } from "@/modules/document-model/document-catch-up";
+import { watchChanges } from "@/modules/workspaces/workspace-live";
 import { watchWorkspace } from "@/modules/app-shell/watch-workspace";
 import { calendarFeed, hasCalendarFeed } from "@/modules/calendar/calendar-feed";
 import { listApiTokens } from "@/modules/auth/api-tokens";
@@ -1152,6 +1154,22 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
       return Response.json(await navigationSection(user, params.workspace, params.name, params), { headers: { "Cache-Control": "no-store" } });
     }
+    // The terms marked in the workspace's texts (#1799, modules/document-model/vocabulary.ts),
+    // with an ETag: 304 right away while nothing they were read from
+    // changed; and what one term means.
+    if (path[0] === "vocabulary" && !path[1]) {
+      const wid = z.uuid().parse(url.searchParams.get("workspace"));
+      const key = `vocabulary\n${wid}\n${JSON.stringify(user)}`;
+      const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
+      if (unchanged) return unchanged;
+      const tracked = await trackedAnswer(async () => {
+        await requireMember(user, wid);
+        return await workspaceVocabulary(user, wid);
+      });
+      return keepAnswer(key, tracked, jsonWithTag(req, tracked.value));
+    }
+    if (path[0] === "vocabulary" && path[1] && path[2] && !path[3])
+      return Response.json(await vocabularyExplanation(user, z.uuid().parse(path[1]), z.uuid().parse(path[2])), { headers: { "Cache-Control": "no-store" } });
     // The start of the text of documents in the document list (#1010):
     // pages one may read, outside encrypted spaces and locks.
     if (path[0] === "page-excerpts" && !path[1])
@@ -1745,9 +1763,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           );
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
-          // Every keepalive checks session and read access again: whoever
-          // loses access stops receiving changes within 15 seconds.
-          const ping = setInterval(async () => {
+          // Every keepalive checks session and read access again, and so does
+          // every change of permissions, memberships or accounts: whoever
+          // loses access stops receiving changes at once.
+          const look = async () => {
             try {
               if (!(await allowed())) {
                 send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
@@ -1757,9 +1776,14 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             } catch {
               stop();
             }
-          }, 15_000);
+          };
+          const ping = setInterval(() => void look(), 15_000);
+          const unfollow = watchChanges(({ trees }) => {
+            if (trees.has("*")) void look();
+          });
           stop = () => {
             clearInterval(ping);
+            unfollow();
             guard?.forget();
             unwatch();
             forget();
@@ -2308,7 +2332,7 @@ async function handlePOST(
         .object({ pageId: z.uuid(), url: z.string().max(2000), credit: z.string().max(500).optional(), gif: z.boolean().optional() })
         .parse(await req.json());
       const p = await requirePage(user, body.pageId, true);
-      if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
+      if (p.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
       await requirePlaintext(p);
       const maxUpload = await maxUploadMbFor(user);
       const image = await downloadImage(body.url, Math.min(maxUpload * 1024 * 1024, body.gif ? GIF_MAX_BYTES : 15 * 1024 * 1024));
@@ -2470,6 +2494,13 @@ async function handlePOST(
         ),
       );
     }
+    // Cancels a running import while it still reads (#1819); `cancelled` is
+    // false once it writes or has ended.
+    if (path.length === 3 && path[0] === "import" && path[1] === "source" && path[2] === "job") {
+      const { cancelJob } = await import("@/modules/platform/background-jobs");
+      const { id: jobId } = z.object({ id: z.uuid(), action: z.literal("cancel") }).parse(await req.json());
+      return Response.json({ cancelled: await cancelJob(user, jobId) });
+    }
     if (path[0] === "import" && path[1] === "tracker") {
       // Jira (CSV) or Trello (JSON) into a new database.
       const data = await readFormData(req);
@@ -2627,10 +2658,11 @@ async function handlePOST(
       // work runs after it, the page asks GET /api/import/source/job for
       // progress and outcome.
       if (fields.get("background") === "1") {
-        const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
-        if (await runningJob(user, "import")) {
+        const { launchJob, blockingJob } = await import("@/modules/platform/background-jobs");
+        const running = await blockingJob(user, "import");
+        if (running) {
           if (kept && !fields.get("upload")) upload.discardImportUpload(user.id, kept);
-          throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+          return importBusy(running);
         }
         const keptId = kept;
         const job = await launchJob(
@@ -2648,6 +2680,7 @@ async function handlePOST(
             }
           },
           (task) => after(task),
+          { cancellable: true },
         );
         return Response.json({ job }, { status: 202 });
       }
@@ -2696,8 +2729,9 @@ async function handlePOST(
         return Response.json({ ok: true });
       }
       await slack.requireSlackImport(user, z.uuid().parse(body.workspaceId), z.uuid().parse(body.spaceId));
-      const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+      const { launchJob, blockingJob } = await import("@/modules/platform/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
       // Cluster mode: the preview may have run on another instance.
       const file = await upload.importUploadFile(user.id, body.upload);
       const job = await launchJob(
@@ -2736,9 +2770,10 @@ async function handlePOST(
       const { requireImportParent, requireSpace } = await import("@/modules/import-export/importers/write");
       await requireSpace(user, body.workspaceId, body.spaceId);
       if (body.parentId) await requireImportParent(user, body.workspaceId, body.spaceId, body.parentId);
-      const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
-      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || [], {}, body.parentId), (task) => after(task));
+      const { launchJob, blockingJob } = await import("@/modules/platform/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
+      const job = await launchJob(user, "import", "Notion", () => importNotion(user, body.workspaceId, body.spaceId, body.token, body.items || [], {}, body.parentId), (task) => after(task), { cancellable: true });
       return Response.json({ job }, { status: 202 });
     }
     // BookStack through its API (#329): "list" the shelves and books the
@@ -2773,10 +2808,11 @@ async function handlePOST(
           if (!dryRun) await Promise.allSettled([noteGettingStarted(user.id, body.workspaceId, "import")]);
           return result;
         });
-      const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
-      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+      const { launchJob, blockingJob } = await import("@/modules/platform/background-jobs");
+      const running = await blockingJob(user, "import");
+      if (running) return importBusy(running);
       if (body.background === false) return Response.json(dryRun ? await work() : await trackJob(user, "import", "BookStack", work));
-      const job = await launchJob(user, "import", "BookStack", work, (task) => after(task));
+      const job = await launchJob(user, "import", "BookStack", work, (task) => after(task), { cancellable: true });
       return Response.json({ job }, { status: 202 });
     }
     // The Markdown/Notion ZIP (modules/import-export/zip-import.ts): the form is streamed,
@@ -2927,6 +2963,10 @@ async function handlePOST(
 }
 
 export const HEAD = GET;
+
+// A second import while one runs: refused, with the one to wait for (#1819).
+const importBusy = (running: { job: string; label: string }) =>
+  Response.json({ error: "Es läuft schon ein Import. Bitte warte, bis er fertig ist.", running }, { status: 409 });
 
 // DELETE /api/avatars (#559): back to the initials, for one's own local
 // account. A change like any POST: same origin, not while read-only.

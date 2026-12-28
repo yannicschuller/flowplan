@@ -15,6 +15,7 @@ import { applyTemplate, auditApply, fillNewRecord } from "@/modules/databases/re
 import { recordStatusChange } from "./status-log";
 import { hasPlaceholders, renderValue } from "./placeholders";
 import { databaseFields, isWorkflowText } from "./nodes/data";
+import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
@@ -34,13 +35,16 @@ export async function legacyCreate(ctx: NodeRun): Promise<{ port: string; output
   const template = templateId ? await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", templateId, c.database) : undefined;
   const cells: Row["cells"] = { ...(!!template && JSON.parse(template.cells)) };
   const entries: [string, Row["cells"][string]][] = Object.entries(c.values || {});
+  const fields = await databaseFields(c.database);
   for (const [fieldId, raw] of entries) cells[fieldId] = isWorkflowText(raw) && hasPlaceholders(raw) ? renderValue(raw, ctx.scope) : raw;
+  // Only what they may change now, as with row.create.
+  for (const fieldId of await unwritableFieldIds(who, page, fields)) delete cells[fieldId];
   const rid = id();
   await orm.insert(rowsTable).values({
     id: rid,
     page_id: c.database,
     // Properties without a value get their default (#411), as with row.create.
-    cells: JSON.stringify(withDefaults(await databaseFields(c.database), cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
+    cells: JSON.stringify(withDefaults(fields, cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
     position: Date.now() + (ctx.legacy?.created.n ?? 0),
     created_by: who.id,
     updated_by: who.id,
@@ -55,7 +59,7 @@ export async function legacyCreate(ctx: NodeRun): Promise<{ port: string; output
 
 // A template on the triggering record, once per rule (or node) and record:
 // the rules' applyTemplateOnce, unchanged.
-export async function applyTemplateOnce(page: Page, rowId: string, key: string, label: string, templateId: string, mode: ApplyMode, actor: Identity | null, fields: Field[], by: string | null = null) {
+export async function applyTemplateOnce(page: Page, rowId: string, key: string, label: string, templateId: string, mode: ApplyMode, actor: Identity | null, fields: Field[], by: string | null = null, locked: ReadonlySet<string> = new Set()) {
   const settings = await databaseSettings(page.id);
   // raw: whole-row reads (RowTemplate, Row), as other modules read them
   const template = await one<RowTemplate>("SELECT * FROM row_templates WHERE id=? AND page_id=?", templateId, page.id);
@@ -65,7 +69,8 @@ export async function applyTemplateOnce(page: Page, rowId: string, key: string, 
   const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
-  const applied = await applyTemplate({ page, row, template, actor, mode });
+  // Without the properties the rule's or workflow's person may not change.
+  const applied = await applyTemplate({ page, row, template, actor, mode, keep: (field, value) => (locked.has(field.id) ? undefined : value) });
   if (Object.keys(applied.cells).length) {
     const next = { ...row.cells, ...applied.cells };
     // The record's activity names the rule or workflow (#1091).

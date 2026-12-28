@@ -357,7 +357,7 @@ test("atomic time commands enforce rights, locks, range consistency and optimist
   );
   assert.deepEqual((await rows(f.pid))[0], before);
   await run("UPDATE pages SET locked=1 WHERE id=?", f.pid);
-  await assert.rejects(async () => await f.schedule(move), /gesperrt/);
+  await assert.rejects(async () => await f.schedule(move), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", f.pid);
   await f.schedule(move);
   assert.deepEqual((await rows(f.pid))[0].cells, {
@@ -440,7 +440,7 @@ test("linked calendars use independent time zones and protect source and embed v
   assert.equal((await rows(f.pid))[0].cells.start, "2026-03-29T12:00:00Z");
   assert.equal((await database(f.pid)).views[0].calendar?.timeZone, "Europe/Berlin");
   await run("UPDATE pages SET locked=1 WHERE id=?", f.pid);
-  await assert.rejects(async () => await act(await input()), /gesperrt/);
+  await assert.rejects(async () => await act(await input()), /schreibgeschützt/);
 });
 test("calendar preferences and timed values survive copies, templates, snapshots and ZIP restoration", async () => {
   const f = await fixture(),

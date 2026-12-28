@@ -10,14 +10,15 @@ import { displayDateTime } from "@/modules/shared/display-date";
 import { useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import type { OpsOverview } from "@/modules/admin/admin-ops";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, EmptyState, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { useAdminSave, AdminStatus, InstanceText, type StatusItem } from "./parts";
+import { useAdminSaveButton, AdminStatus, InstanceText, type StatusItem } from "./parts";
 import { BannersSection } from "./banners";
 import { FeedbackSettings } from "./feedback";
 
@@ -82,7 +83,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
   const [start, setStart] = useState(notice ? localInput(notice.start) : "");
   const [end, setEnd] = useState(notice ? localInput(notice.end) : "");
   const [editing, setEditing] = useState(!!notice);
-  const [status, run] = useAdminSave();
+  const [status, run] = useAdminSaveButton();
   const send = (next: { message: string; start: number; end: number } | null) =>
     run(async () => {
       const answer = await api<OpsOverview>("/api/admin/operations", {
@@ -157,7 +158,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
             <DatePart disabled={status.state === "saving"} id="maintenance-end" className="control-md" type="datetime-local" required min={start || undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
           </SettingRow>
           <div className="setting-row admin-form-actions flex-wrap justify-end">
-            <SaveState status={status} />
+            <SaveState status={status} errorOnly />
             {notice ? (
               <button
                 type="button"
@@ -179,9 +180,9 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
                 {t("Abbrechen", "Cancel")}
               </button>
             )}
-            <button className="button primary" disabled={status.state === "saving"}>
+            <ConfirmButton type="submit" className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={status.state === "saving"}>
               {t("Hinweis speichern", "Save notice")}
-            </button>
+            </ConfirmButton>
           </div>
         </form>
       )}

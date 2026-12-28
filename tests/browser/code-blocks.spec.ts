@@ -85,7 +85,7 @@ fixedToolbarTest("code blocks select languages, preserve literal input, indent, 
   await expect(code).toHaveCSS("white-space", "pre-wrap");
   const text = await code.textContent();
   await block.getByRole("button", { name: "Kopieren", exact: true }).click();
-  await expect(block.getByRole("status")).toHaveText("Code kopiert");
+  await expect(block.getByRole("button", { name: "Kopiert", exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
   await expect
     .poll(async () => (await f.read()).html)

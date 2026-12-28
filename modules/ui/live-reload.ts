@@ -40,3 +40,9 @@ export function liveReload<Timer>(run: () => void, gap: number, env: LiveReloadE
     },
   };
 }
+
+// Whether a signal concerns these pages. None named in the signal: any may
+// have changed (after a lost connection). No pages asked for: every signal.
+export function concernsPages(changed: readonly string[] | null | undefined, pages: readonly (string | undefined)[] | undefined) {
+  return !pages || !changed?.length || pages.some((id) => !!id && changed.includes(id));
+}

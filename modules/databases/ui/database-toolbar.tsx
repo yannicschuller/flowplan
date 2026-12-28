@@ -27,6 +27,7 @@ import {
   FilterConditionFields,
   newFilterCondition,
   useTimeZones,
+  withStartCondition,
 } from "./database-filter-editor";
 import { useFilterClock } from "./use-filter-clock";
 import { FieldTypeIcon } from "./field-type-icon";
@@ -265,24 +266,30 @@ export function DatabaseToolbarChips<Result, FilterResult>({
   );
 }
 
+// The filters with an empty condition on the property a "Filter" named.
+function seededFilters(base: FilterGroup, seed: string | undefined, fields: Field[], editable: boolean): FilterGroup {
+  const field = seed ? fields.find((f) => f.id === seed) : undefined;
+  if (!editable || !field || hasNestedFilterGroups(base) || base.rules.some((rule) => rule.kind === "condition" && rule.field === field.id)) return base;
+  return withStartCondition(base, fields, field.id);
+}
+
 // The filter conditions of a view as the person edits them: changes show at
 // once and are saved 400 ms after the last one (and when the panel or row goes
 // away). A change that arrives from elsewhere replaces the draft unless
 // something is waiting to be saved. A column menu's "Filter" (`seed`) starts
-// with a condition on that property, saved like any change.
+// with a condition on that property, saved once it is edited (#1793).
 function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promise<Result>, seeding: { seed?: string; fields: Field[]; editable: boolean }) {
   const { seed, fields, editable } = seeding;
   const remote = JSON.stringify(effectiveFilterGroup(view));
   const [initial] = useState(() => {
     const base: FilterGroup = JSON.parse(remote);
-    const field = seed ? fields.find((f) => f.id === seed) : undefined;
-    const open = editable && !!field && !hasNestedFilterGroups(base) && base.rules.length + 1 < MAX_FILTER_NODES;
-    if (open && !base.rules.some((rule) => rule.kind === "condition" && rule.field === field.id))
-      return { draft: { ...base, rules: [...base.rules, newFilterCondition([field])] }, seeded: true };
-    return { draft: base, seeded: false };
+    const draft = seededFilters(base, seed, fields, editable);
+    return { draft, seeded: draft !== base };
   });
   const [draft, setDraft] = useState<FilterGroup>(initial.draft);
+  // The seeded condition is a change of ours, saved once it is edited.
   const dirty = useRef(initial.seeded),
+    edited = useRef(false),
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     saveRef = useRef(save),
@@ -297,16 +304,19 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
     mayChange.current = editable;
     if (remote === lastRemote.current) return;
     lastRemote.current = remote;
-    if (!dirty.current) {
-      const next: FilterGroup = JSON.parse(remote);
+    if (!dirty.current || !edited.current) {
+      // An untouched seeded condition stays at the end of the new filters.
+      const stored: FilterGroup = JSON.parse(remote);
+      const next = dirty.current ? seededFilters(stored, seed, fields, editable) : stored;
+      dirty.current = next !== stored;
       latest.current = next;
       setDraft(next);
     }
-  }, [remote, save, editable]);
+  }, [remote, save, editable, seed, fields]);
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (!dirty.current) return;
+    if (!dirty.current || !edited.current) return;
     const next = latest.current;
     if (!filterGroupSchema.safeParse(next).success) return;
     dirty.current = false;
@@ -328,14 +338,9 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
       });
     };
   }, [flush, opened]);
-  useSubscription(() => {
-    if (!initial.seeded) return () => {};
-    const timeout = setTimeout(flush, 400);
-    return () => clearTimeout(timeout);
-  }, [flush, initial.seeded]);
   const change = (next: FilterGroup) => {
     latest.current = next;
-    dirty.current = true;
+    dirty.current = edited.current = true;
     setDraft(next);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 400);
@@ -378,7 +383,7 @@ export function FilterChipBody<Result>({
   me?: string;
 }) {
   const t = useT();
-  const { draft, change } = useFilterDraft(view, save, { seed, fields, editable });
+  const { draft, change, seededIndex } = useFilterDraft(view, save, { seed, fields, editable });
   const zones = useTimeZones();
   const filterNow = useFilterClock(
     hasRelativeFilters(draft) || hasClockFormulas(fields, relatedSchemas),
@@ -511,7 +516,7 @@ export function FilterChipBody<Result>({
             </div>
           );
         return (
-          <div key={index} role="group" aria-label={label} className="chip-condition">
+          <div key={index} role="group" aria-label={label} className="chip-condition" data-focus-value={index === seededIndex ? "" : undefined}>
             <FilterConditionFields
               compact
               node={node}
@@ -707,7 +712,8 @@ export function FilterChipRow<Result>({
                       <option value="or">{t("Mindestens eine trifft zu (ODER)", "At least one applies (OR)")}</option>
                     </Select>
                   )}
-                  <div className="chip-condition">
+                  {/* No button to remove it here: its last control is the value. */}
+                  <div className="chip-condition" data-focus-value={index === seededIndex ? "last" : undefined}>
                     <FilterConditionFields
                       compact
                       node={node}

@@ -7,7 +7,8 @@
 // for the selected device (modules/whiteboards/ui/whiteboard.tsx).
 import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { Check, Copy, X } from "@phosphor-icons/react";
+import { Copy, X } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { deviceKindNames, deviceName, deviceOf, deviceUnits, formatPower, portConnections, zeroU } from "@/modules/whiteboards/whiteboard-rack";
@@ -139,26 +140,9 @@ const FACT = "display-grid grid-cols-[4.75rem_minmax(0,1fr)] gap-2 items-center"
 const FACT_NAME = "text-muted-foreground";
 const FACT_VALUE = "m-0 min-w-0 wrap-anywhere";
 
-function CopyButton({ value, label }: { value: string; label: string }) {
+function CopyValue({ value, label }: { value: string; label: string }) {
   const t = useT();
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className={CARD_BUTTON}
-      aria-label={done ? t("Kopiert", "Copied") : t(`${label} kopieren`, `Copy ${label}`)}
-      title={done ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        } catch {}
-      }}
-    >
-      {done ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-    </button>
-  );
+  return <CopyButton className={CARD_BUTTON} label={t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={13} aria-hidden="true" />} value={value} />;
 }
 
 export function DeviceCard({
@@ -261,7 +245,7 @@ export function DeviceCard({
               <dt className={FACT_NAME}>{a.label}</dt>
               <dd className={`${FACT_VALUE} flex items-center justify-between gap-1 [font-family:var(--font-mono)] text-sm`}>
                 <bdi dir="ltr">{a.value}</bdi>
-                <CopyButton value={a.value} label={a.label === "IP" ? t(`IP-Adresse ${a.value}`, `IP address ${a.value}`) : a.label} />
+                <CopyValue value={a.value} label={a.label === "IP" ? t(`IP-Adresse ${a.value}`, `IP address ${a.value}`) : a.label} />
               </dd>
             </div>
           ))}

@@ -7,10 +7,13 @@ import { and, eq, ne } from "drizzle-orm";
 import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
+import { filesTable } from "@/modules/platform/db-schema/files";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { cellText } from "@/modules/shared/cell-text";
+import { fileIdOf, fileUrls } from "@/modules/shared/file-cells";
+import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { notificationHooks } from "./notification-hooks";
 import { doneRule, dueSetting, guessDueField, isDone, type DoneDueSettings } from "@/modules/shared/done-rule";
 import type { Notice, NoticeEvent, NoticeItem } from "./notification-templates";
@@ -91,8 +94,17 @@ async function relatedTitles(field: Field, ids: string[], reader: Identity | nul
   return (await notificationHooks().recordAccess.visibleRows(reader, page, stored)).map((r) => titleOf(target, JSON.parse(r.cells)));
 }
 
+// How many are ticked, as modules/database-model/cell-label.ts writes it
+// (above this module's layer).
+const checklistItem = z.object({ done: z.unknown().optional() });
+const checklistText = (value: Cells[string]) => {
+  const items = (Array.isArray(value) ? value : []).flatMap((item) => checklistItem.safeParse(item).data ?? []);
+  return items.length ? `${items.filter((item) => item.done).length}/${items.length}` : "";
+};
+
 // A cell as people read it: names instead of user IDs, ✓ for checkboxes.
-async function display(field: Field, value: Cells[string], reader?: Identity | null): Promise<string> {
+// Dates stay ISO: the channel has no reader whose language would fit.
+async function display(field: Field, value: Cells[string], reader: Identity | null | undefined, page: { id: string; fields: Field[] }): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   if (field.type === "checkbox") return value === true ? "✓" : "✗";
   if (field.type === "person" || field.type === "created_by" || field.type === "updated_by") {
@@ -103,6 +115,18 @@ async function display(field: Field, value: Cells[string], reader?: Identity | n
     const ids = (Array.isArray(value) ? value : [value]).filter(isNoticeText).slice(0, 10);
     return (await relatedTitles(field, ids, reader)).filter(Boolean).join(", ");
   }
+  if (field.type === "checklist") return checklistText(value);
+  if (field.type === "files") {
+    const f = filesTable;
+    const names = await mapAsync(fileUrls(value).slice(0, 20), async (url) => {
+      const fid = fileIdOf(url);
+      if (!fid) return url;
+      return (await orm.select({ name: f.name }).from(f).where(and(eq(f.id, fid), eq(f.page_id, page.id))).limit(1))[0]?.name ?? "";
+    });
+    return names.filter(Boolean).join(", ");
+  }
+  if (field.type === "sprint") return (await notificationHooks().databases.settings(page.id)).sprints?.find((s) => s.id === value)?.name ?? "";
+  if (isFormattedText(field, page.fields)) return toPlain(cellText(value));
   if (z.util.isObject(value)) return "";
   return cellText(value);
 }
@@ -140,9 +164,9 @@ export async function buildNotice(event: NoticeEvent, data: NoticeData, actor?: 
     event === "row.updated"
       ? fields.filter((f) => Array.isArray(data.changed) && data.changed.includes(f.id))
       : event === "row.created" || event === "form.submitted"
-        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader)))
+        ? (await filterAsync(fields.slice(1), async (f) => await display(f, cells[f.id], reader, { id: pageId, fields })))
         : [];
-  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader) }));
+  notice.changes = await mapAsync(shown.slice(0, 20), async (f) => ({ name: f.name, value: await display(f, cells[f.id], reader, { id: pageId, fields }) }));
   return notice;
 }
 

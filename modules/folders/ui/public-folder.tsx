@@ -7,6 +7,7 @@ import { requestLocale, serverT } from "@/modules/auth/i18n-server";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/modules/files/file-image-group";
 import { publicFolderQuery, type PublicFolderFile, type PublicFolderState } from "@/modules/folders/folder-share";
 import { sizeText } from "@/modules/shared/size-text";
+import { LocalDay } from "@/modules/ui/ui/local-day";
 import { FileThumb } from "@/modules/files/ui/file-thumb";
 import { fileViewerProps } from "@/modules/files/file-viewer-props";
 import { cn } from "@/modules/ui/cn";
@@ -51,7 +52,6 @@ export async function PublicFolder({
   const t = await serverT();
   const lang = await requestLocale();
   const link = (changes: Partial<PublicFolderState>) => `${path}${publicFolderQuery(state, changes)}`;
-  const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(lang, { timeZone: "UTC" });
   const images = files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: f.url, alt: f.name }));
   const { view } = state;
   const tiles = view === "tiles";
@@ -107,7 +107,7 @@ export async function PublicFolder({
             </a>
             <span className={folderMeta(view, { shared: true })}>
               <span className={folderSize(view)}>{sizeText(file.size, lang)}</span>
-              <span className={cn(META_TEXT, "folder-date")}>{day(file.createdAt)}</span>
+              <span className={cn(META_TEXT, "folder-date")}><LocalDay at={Date.parse(`${file.createdAt.replace(" ", "T")}Z`)} tag={lang} /></span>
             </span>
             <a className={cn(folderMore(view, true), "ui-icon-button ui-size-sm")} href={file.url} download={file.name} aria-label={t(`${file.name} herunterladen`, `Download ${file.name}`)} title={t("Herunterladen", "Download")}>
               <DownloadSimple aria-hidden="true" />

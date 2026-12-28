@@ -10,6 +10,10 @@
 //   values (empty cells do not count): number, date, checkbox, URL, else text.
 import type { Field, FieldType, Row } from "@/modules/shared/types";
 import { escapeInline } from "@/modules/shared/inline-markdown";
+import { yesNoWord } from "@/modules/shared/checkbox-words";
+import { parseNumber } from "@/modules/shared/read-number";
+
+export { parseNumber, readNumber } from "@/modules/shared/read-number";
 
 // The limits of a document's table that becomes a database (written in one
 // transaction): 5,000 rows – a CSV goes in batches and may have more
@@ -21,33 +25,6 @@ export const TABLE_DATABASE_LIMITS = { rows: 5000, columns: 80, name: 200, text:
 // text properties; the title and other types read `text`.
 export type TableCell = { text: string; href?: string; markdown?: string };
 export type TableDatabase = { fields: Field[]; rows: Row["cells"][] };
-
-// Numbers in German or English writing: 12, -3, 1,5, 1.5, .5, 1.234,56,
-// 1,234.56, 1.234.567. Two different separators: the last one is the
-// decimal point; one separator repeated: thousands; one separator once: the
-// decimal point.
-export function parseNumber(raw: string): number | null {
-  // Narrow and non-breaking spaces group thousands too; plain spaces do not
-  // (phone numbers stay text).
-  const value = raw.trim().replace(/[  ]/g, "").replace(/^−/, "-");
-  if (!/^-?(?:\d+(?:[.,]\d+)*|[.,]\d+)$/.test(value)) return null;
-  const dots = value.split(".").length - 1,
-    commas = value.split(",").length - 1;
-  let normal = value;
-  if (dots && commas) {
-    const decimal = value.lastIndexOf(".") > value.lastIndexOf(",") ? "." : ",";
-    const thousands = decimal === "." ? "," : ".";
-    // The decimal point comes once, after every thousands separator.
-    if ((decimal === "." ? dots : commas) !== 1) return null;
-    if (!/^-?\d{1,3}(?:[.,]\d{3})*[.,]\d+$/.test(value)) return null;
-    normal = value.split(thousands).join("").replace(",", ".");
-  } else if (dots > 1 || commas > 1) {
-    if (!/^-?\d{1,3}(?:[.,]\d{3})+$/.test(value)) return null;
-    normal = value.replace(/[.,]/g, "");
-  } else normal = value.replace(",", ".");
-  const number = Number(normal);
-  return Number.isFinite(number) ? number : null;
-}
 
 const validDay = (y: number, m: number, d: number) => {
   if (y < 1 || m < 1 || m > 12 || d < 1) return false;
@@ -67,11 +44,11 @@ export function parseDate(raw: string): string | null {
   return null;
 }
 
-const CHECKED = new Set(["✓", "✔", "☑", "✅", "x", "yes", "ja", "true", "wahr"]);
-const UNCHECKED = new Set(["✗", "✘", "☐", "❌", "no", "nein", "false", "falsch"]);
+const CHECKED = new Set(["✓", "✔", "☑", "✅", "x"]);
+const UNCHECKED = new Set(["✗", "✘", "☐", "❌"]);
 export function parseCheckbox(raw: string): boolean | null {
   const value = raw.trim().toLowerCase();
-  return CHECKED.has(value) ? true : UNCHECKED.has(value) ? false : null;
+  return CHECKED.has(value) ? true : UNCHECKED.has(value) ? false : yesNoWord(value);
 }
 
 const URL_PATTERN = /^(?:https?:\/\/|www\.)[^\s<>"]+\.[^\s<>"]+$|^https?:\/\/[^\s<>"]+$/i;

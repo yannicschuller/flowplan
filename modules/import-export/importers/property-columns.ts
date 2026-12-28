@@ -10,6 +10,7 @@ import type { Field, FieldType } from "@/modules/shared/types";
 import type { FrontmatterValue } from "../frontmatter";
 import { guessPropertyType, type PropertyHints } from "../frontmatter-types";
 import { cleanName, isComputedProperty, MAX_OPTION_LENGTH, MAX_OPTIONS, MAX_PROPERTY_NAME, MAX_TEXT_VALUE } from "@/modules/document-model/page-properties";
+import { readNumber } from "@/modules/shared/read-number";
 import { foldName } from "@/modules/shared/fold-name";
 import { NOT_PROPERTIES } from "@/modules/documents/page-properties-server";
 import { validDateValue } from "@/modules/shared/date-values";
@@ -24,7 +25,7 @@ const plainName = (key: string) => key.replace(/ \([0-9a-f-]{36}\)$/i, "");
 const scalar = (raw: FrontmatterValue) => (Array.isArray(raw) ? raw[0] : raw);
 
 type PropertyCell = string | number | boolean | string[];
-const numericText = z.string().trim().min(1).transform((text) => Number(text.replace(",", ".")));
+const numericText = z.string().trim().min(1).transform((text) => readNumber(text) ?? Number.NaN);
 const numericValue = z.union([z.number(), numericText.pipe(z.number())]);
 
 type Column = { field: Field; hinted: boolean };

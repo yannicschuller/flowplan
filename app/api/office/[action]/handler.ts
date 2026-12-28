@@ -1,7 +1,7 @@
 // Editing office files (#1664), for the app itself:
 //   POST /api/office/open  { fileId, dark?, view? } → where the editor opens
 //        and the token it gets (modules/office/office-sessions.ts). Only with a session.
-//   POST /api/office/new   { pageId, kind, name } → an empty file in a folder
+//   POST /api/office/new   { pageId, kind, name, start?, today? } → a new file in a folder
 //   POST /api/office/test  { url? } → what the office server under this
 //        address can do; for administrators (modules/office/office-server.ts)
 import { z } from "zod";

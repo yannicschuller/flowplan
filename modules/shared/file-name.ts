@@ -7,7 +7,8 @@
 // throw), no space before it, no dot after leading spaces (" .htaccess").
 export function sanitizeFileName(name: string, fallback = "datei") {
   let clean = name
-    .toWellFormed()
+    // As toWellFormed(), which Firefox knows only since 119.
+    .replace(/\p{Surrogate}/gu, "\ufffd")
     .normalize("NFC")
     // Path separators and control characters (C0, DEL and C1).
     .replace(/[\p{Cc}/\\]/gu, "")

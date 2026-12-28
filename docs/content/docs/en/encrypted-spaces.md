@@ -1,5 +1,5 @@
 ---
-keywords: end-to-end, e2e, encryption, password, private, protected page, protection password, lock a page
+keywords: end-to-end, e2e, encryption, password, private, protected page, protection password, lock a page, protect with password
 ---
 
 # Encrypted spaces
@@ -64,7 +64,7 @@ A [folder](/folders) in an encrypted space looks like any other. Your device enc
 - **What works:** upload files and whole folders, rename, move, copy, [versions](/folders), trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.
 - **Limits:** 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.
 - **Moving or copying to a normal space:** your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.
-- **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer.
+- **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer, and its file name stays in the instance's [activity log](/administration#activity-log).
 - Between spaces only the current version comes along.
 
 The server sees how many files there are, their approximate size, who uploaded them when, and the names of the folders (without **Encrypt titles**).
@@ -105,13 +105,13 @@ Under **Manage space → Protection password**, whoever manages the space – it
 
 ### Protect a page
 
-Anyone who may edit a page chooses **Protect page** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a lock, its title stays visible. **Remove protection** works only while the space is unlocked.
+Anyone who may edit a page chooses **Protect with password** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a key, its title stays visible. You switch the protection off in the same place (up to 0.17.0 **Remove password protection**), but only while the space is unlocked.
 
 Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked.
 
 ### Unlock
 
-A protected page first shows **This page is protected**. With the protection password or **Unlock with passkey** the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose **Lock now** in the page menu.
+A protected page first shows **This page is protected**. With the protection password or **Unlock with passkey** the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose **Ask for the password again** in the page menu.
 
 The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under **Settings → Account & security → Passkeys**. In the app for iPhone, iPad and Android, whose window offers no passkeys, you unlock with Face ID, Touch ID or the fingerprint instead (see below); the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.
 

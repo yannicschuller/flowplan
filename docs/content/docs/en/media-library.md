@@ -52,7 +52,7 @@ When a file has changed, upload it as a new version instead of a second file. **
 **Versions …** shows who uploaded which version when, and how large it is. You can view, download and **restore** each one. Restoring makes a new version; the one so far is kept too.
 
 - **The same kind**: a PDF replaces a PDF, a picture a picture. The name stays, the extension follows the new content.
-- **Annotations on PDFs** stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back.
+- **Annotations on PDFs** stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back. If a new version arrives while you are still writing, your strokes can no longer be saved: Flowplan tells you, and **Download with annotations** gives you the PDF you wrote on together with them.
 - **Who may do it?** Everyone who may edit the file's page. People who can only read always see the current version, and so does everyone with a share link.
 - **How long?** Normally the last 20 earlier versions are kept, each for 90 days. They count towards the [storage](/account-limits). Administrators [change both](/administration#limits-retention) – with 0 versions, a new version replaces the content for good – and see under **Storage & backup** how much space they take.
 

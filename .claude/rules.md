@@ -46,6 +46,10 @@ When the maintainer decides something lasting, add it here in the same commit as
 - Releases (server, desktop, app), App Store submissions and anything published only with
   Yannic's explicit OK. `/release-all` prepares, he confirms.
 - flowplan-website `main`/`beta`: only with his OK.
+- Mac App Store (Yannic's decision of 2026-12-26): one App Store entry with the iPhone and Apple TV
+  app (`app.flowplan.mobile`). After server 0.17.0, a TestFlight build with flowplan-app's
+  `mac-store.yml` (he adds the macOS platform in App Store Connect first); then Mac screenshots,
+  and submission only with his OK. The download from flowplan.org stays the full version.
 - The server `:beta` image builds on request and automatically at 08:00, 13:00 and 21:00
   (Europe/Berlin), only when `main` changed since the last beta and all checks are green.
 
@@ -101,8 +105,10 @@ follows them; existing interface is changed only where he picked it.
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
-- The next server release is **0.17.0** (a minor release, Yannic's decision of 2026-12-23; 0.16.1 is
-  released): new sections carry `{since=0.17.0}`, the release runs `release.yml` with `bump: minor`.
+- The next server release is **0.17.1** (a stability release, Yannic's decision of 2026-12-27; 0.17.0 is
+  released): new sections carry `{since=0.17.1}`, the release runs `release.yml` with `bump: patch`.
+  Only corrections and tests, no new features. Done when the rights and data-loss tests are green in
+  CI, no known bug with data loss or wrong rights is open, and he did a short local round.
   `scripts/bring-main.mjs` reads this sentence.
 - The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**
   (`release.yml` with `bump: minor`; the 1.5.2 betas lead to it, there is no 1.5.2 release) and
@@ -130,6 +136,13 @@ follows them; existing interface is changed only where he picked it.
 ## Discord and announcements
 
 - Desktop and app pre-releases (betas) are never posted in Discord and get no @Release Ping.
+
+## Tests by the maintainer
+
+- Test prompts for his local session (`/changes`) cover local things only: a throwaway server in
+  Docker, browsers, the desktop app, iOS simulator and Android emulator with builds from source
+  (2026-12-26). No real instance, no TestFlight, no real devices or accounts; what needs them is
+  listed for him outside the prompt.
 
 ## Billing (flowplan-billing)
 

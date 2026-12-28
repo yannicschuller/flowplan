@@ -4,6 +4,7 @@
 // database – text with placeholders (and a heading with them, #413; both
 // with the placeholder picker), person, due date relative to the run, and
 // for a database the properties it fills.
+import { useWorkspaceChanges } from "@/modules/ui/ui/use-workspace-changes";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -67,6 +68,8 @@ export function taskLabel(a: TaskAction, databases: DatabaseRef[], t: T) {
 // The task database's properties (and whether the person may write there).
 function useTaskSchema(id: string, t: T, onReady: (schema: TaskSchema) => void) {
   const [schema, setSchema] = useState<{ id: string; value: TaskSchema } | null>(null);
+  const [changes, setChanges] = useState(0);
+  useWorkspaceChanges(() => setChanges((n) => n + 1), [id], !!id);
   const selected = useRef("");
   const load = useCallback(async (signal: AbortSignal) => {
     if (!id) return null;
@@ -77,20 +80,23 @@ function useTaskSchema(id: string, t: T, onReady: (schema: TaskSchema) => void) 
         : r.role === "viewer" || !r.role
           ? t("In dieser Datenbank darfst du keine Einträge erstellen – die Regel handelt mit deinen Rechten.", "You may not create records in this database – the rule acts with your rights.")
           : r.page.locked
-            ? t("Diese Datenbank ist gesperrt.", "This database is locked.")
+            ? t("Diese Datenbank ist schreibgeschützt.", "This database is read-only.")
             : undefined;
     return { fields: r.database?.fields || [], settings: r.database?.settings, problem };
   }, [id, t]);
   const current = schema?.id === id ? schema.value : null;
   useAbortableTask(load, {
+    reload: changes,
     onStart: () => {
       if (selected.current !== id && current && !current.problem) onReady(current);
       selected.current = id;
     },
     onSuccess: (value) => {
       if (!value) return;
+      const known = !!current && !current.problem;
       setSchema({ id, value });
-      if (!value.problem) onReady(value);
+      // Read again after a change: a property emptied meanwhile stays empty.
+      if (!value.problem && !known) onReady(value);
     },
     onError: (error) => setSchema({ id, value: { fields: [], problem: serverMessage(error.message) } }),
   });

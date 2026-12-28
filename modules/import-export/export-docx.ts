@@ -84,12 +84,12 @@ const CALLOUT_COLOURS = {
 };
 const calloutTitle = (type: string) =>
   ({
-    note: ct("Hinweis", "Note"),
+    note: ct("Hinweis", "Note||callout"),
     tip: ct("Tipp", "Tip"),
     important: ct("Wichtig", "Important"),
     warning: ct("Warnung", "Warning"),
     caution: ct("Achtung", "Caution"),
-  })[type] || ct("Hinweis", "Note");
+  })[type] || ct("Hinweis", "Note||callout");
 
 type Block = {
   // Paragraph properties of the surrounding blocks: list numbering, indent,

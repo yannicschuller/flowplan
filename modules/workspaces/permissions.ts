@@ -175,7 +175,7 @@ export async function pageRole(user: Identity, page: Page | PageLink): Promise<R
 // page shared in a call they are in now – present in it, not gone stale
 // (modules/calls/store.ts STALE_MS). Ends when they leave, the share stops or
 // the call ends. "commenter" and "viewer" both read; only "commenter"
-// comments (modules/api/api.ts comment.create asks callShareOnly()).
+// comments (requireCommentRight()).
 const CALL_STALE_MS = 70_000;
 type CallShare = "viewer" | "commenter" | "editor";
 export async function callShareRole(user: Pick<Identity, "id">, pageId: string): Promise<CallShare | null> {
@@ -205,6 +205,11 @@ export async function callSharedPages(user: Pick<Identity, "id">): Promise<Reado
 export async function callShareOnly(user: Identity, page: Page) {
   if (user.apiScope || (await storedPageRole(user, page))) return null;
   return await callShareRole(user, page.id);
+}
+// Whoever reads a page may comment on it – except someone it is only shared
+// with in a call as "Lesen" (modules/calls/page-share.ts).
+export async function requireCommentRight(user: Identity, page: Page) {
+  if ((await callShareOnly(user, page)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
 }
 // The role as stored, without a call's share: what may be kept across
 // requests (a share ends with the clock, without a write).

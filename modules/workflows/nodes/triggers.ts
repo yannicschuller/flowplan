@@ -90,6 +90,13 @@ function hasSelection(selection: WorkflowNode["config"][string]) {
   return (Array.isArray(selection) || isWorkflowText(selection) || z.util.isObject(selection)) && !!selection.length;
 }
 
+// A change of a property the runner may not read is none for the workflow:
+// starting it would tell them of it.
+async function hiddenFromRunner(runner: Identity | null, pageId: string | null) {
+  const page = runner && pageId ? await one<Page>("SELECT * FROM pages WHERE id=?", pageId) : undefined;
+  return page && runner ? await hiddenFieldsFor(runner, page, await databaseFields(page.id)) : new Set<string>();
+}
+
 // Whether the event matches the trigger's configuration (the database is
 // matched by the lookup already: scope_id).
 export async function triggerMatches(type: string, config: WorkflowNode["config"], event: WorkflowEvent, payload: Payload, runner: Identity | null): Promise<boolean> {
@@ -110,6 +117,9 @@ export async function triggerMatches(type: string, config: WorkflowNode["config"
         watched = config.fields.filter((field) => changed.includes(field));
       }
       if (!watched.length) return false;
+      const hidden = await hiddenFromRunner(runner, event.page_id);
+      watched = watched.filter((field) => !hidden.has(String(field)));
+      if (!watched.length) return false;
       if (config.from === undefined && config.to === undefined) return true;
       return watched.some((key) => {
         const field = String(key);
@@ -120,6 +130,8 @@ export async function triggerMatches(type: string, config: WorkflowNode["config"
     case "trigger.record.sla":
       return (config.level || "missed") === payload.level && (!config.target || config.target === "any" || config.target === payload.target);
     case "trigger.record.date":
+      // Aimed at one trigger, as the ones below.
+      return !(await hiddenFromRunner(runner, event.page_id)).has(String(config.field || ""));
     case "trigger.schedule":
     case "trigger.manual":
     case "trigger.webhook":

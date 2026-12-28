@@ -50,6 +50,8 @@ export function createTitleSaver(first: TitleField) {
   // The request `kept` comes from: an older one that ends later changes nothing.
   let keptBy = 0;
   let inflight = 0;
+  // The title on its way, until it is answered.
+  let travelling: { pageId: string; title: string } | null = null;
   let chain = Promise.resolve();
 
   // A request came back.
@@ -78,6 +80,7 @@ export function createTitleSaver(first: TitleField) {
       console.warn("Saving a page title failed", cause);
       ok = false;
     }
+    if (travelling === next) travelling = null;
     settle(next, request, ok);
   };
 
@@ -87,6 +90,7 @@ export function createTitleSaver(first: TitleField) {
     if (waiting === null) return;
     pending = null;
     if (waiting.pageId === field.pageId) sent = waiting.title;
+    travelling = waiting;
     inflight++;
     const request = ++newest;
     newestFailed = false;
@@ -136,11 +140,12 @@ export function createTitleSaver(first: TitleField) {
     // the browsers without "beforeunload" (Safari on iOS) and the
     // back-forward cache; whichever comes first sends it, once.
     leave() {
-      const next = pending;
+      // Also one on its way: the browser drops that request with the page.
+      const next = pending ?? travelling;
       if (next === null) return;
       if (!navigator.onLine) return flush();
       clearTimeout(timer);
-      pending = null;
+      pending = travelling = null;
       if (next.pageId === field.pageId) sent = next.title;
       const body = JSON.stringify({ action: "page.update", pageId: next.pageId, patch: { title: next.title } });
       inflight++;

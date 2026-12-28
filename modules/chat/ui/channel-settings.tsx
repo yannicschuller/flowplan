@@ -17,6 +17,7 @@ import { formatClockTime } from "@/modules/ui/clock";
 import { useCallback, useId, useRef, useState, useMemo } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { classifyError } from "@/modules/shared/error-kinds";
 import { redactSecrets } from "@/modules/platform/redact";
@@ -41,7 +42,6 @@ const BUTTONS = "inline-flex flex-wrap gap-2";
 const FOOT_NOTE = "m-0 border-t border-t-border px-4 py-3 text-sm leading-normal text-muted-foreground";
 import type { ChannelPerson } from "@/modules/chat/chat-settings";
 import type { ChatWebhookView } from "@/modules/chat/chat-webhooks";
-import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 
 const EmojiPicker = dynamic(() => import("@/modules/ui/ui/emoji-picker"), { ssr: false });
@@ -931,7 +931,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
   const [name, setName] = useState("");
   // The address just made: shown once, for this webhook.
   const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
-  const [copied, setCopied] = useState<"ok" | "refused" | null>(null);
+  const [refused, setRefused] = useState("");
   // Never an older list over a newer one: the first load may end after the
   // reload of a change.
   const lists = useRef({ sent: 0, shown: 0 });
@@ -960,7 +960,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     const answer = await command({ action: "chat.webhook.create", channelId: channel.id, name: name.trim() });
     if (answer?.webhook && answer.url) {
       setFresh({ id: answer.webhook.id, url: answer.url });
-      setCopied(null);
+      setRefused("");
       setName("");
     }
   };
@@ -973,7 +973,7 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     const answer = await command({ action: "chat.webhook.regenerate", webhookId: w.id });
     if (answer?.url) {
       setFresh({ id: w.id, url: answer.url });
-      setCopied(null);
+      setRefused("");
     }
   };
   const revoke = async (w: ChatWebhookView) => {
@@ -984,7 +984,6 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
     if (!ok) return;
     if (await command({ action: "chat.webhook.revoke", webhookId: w.id })) setFresh((f) => (f?.id === w.id ? null : f));
   };
-  const copy = async (url: string) => setCopied((await copyToClipboard(url)) ? "ok" : "refused");
   const when = (ms: number) => displayDateTime(ms);
   return (
     <Section
@@ -1018,14 +1017,11 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
             <small className="text-sm-plus text-muted-foreground">{t("Kopiere sie jetzt: Sie wird nur dieses eine Mal angezeigt. Wer sie kennt, kann in diesen Kanal posten.", "Copy it now: it is shown only this once. Anyone who knows it can post to this channel.")}</small>
             <span className="flex gap-2 at-sheet:flex-col">
               <input className="input min-w-0 flex-1 font-code text-sm" readOnly value={fresh.url} aria-label={t("Adresse des Webhooks", "The webhook's address")} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="button" onClick={() => runSettingsAction(copy(fresh.url))}>
-                <Copy size={15} aria-hidden="true" />
-                {copied === "ok" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-              </button>
+              <CopyButton key={fresh.url} className="button" icon={<Copy size={15} aria-hidden="true" />} value={fresh.url} onRefused={setRefused} />
             </span>
-            {copied === "refused" && (
+            {refused && (
               <small role="alert" className="text-sm-plus text-muted-foreground">
-                {copyRefusedText(t)}
+                {refused}
               </small>
             )}
           </div>

@@ -14,7 +14,7 @@ A database has as many views as you like, with their own layout, filters, sortin
 
 Click **+** beside the tabs, optionally name the view and choose a layout. {since=0.15.1} **View settings** opens **Layout**, **Property visibility**, **Filter**, **Sort** and **Group** on the right. **Esc** goes back. Phones use **View and properties**. **+ Filter** adds a condition below the tabs. Open **…** for imports and exports or the arrow beside **New** for templates.
 
-Click the active tab, right-click any tab or long-press for settings, links, sidebar shortcuts, duplication and deletion. Drag to reorder or double-click to rename. Deleting a view keeps its records. The last view cannot be deleted.
+Click the active tab, right-click any tab or long-press for settings, links, sidebar shortcuts, duplication and deletion. Drag to reorder or double-click to rename. **View settings → Layout** turns a gallery into a table, for example; filters, sorting, grouping and properties stay. Deleting a view keeps its records. The last view cannot be deleted.
 
 The starred **default view** opens first. Otherwise the first tab opens.
 
@@ -50,7 +50,7 @@ The kanban view groups cards into columns, for example by status, select, person
 - **Columns and swimlanes:** **View settings → Group** opens **Group by**: **Automatic** – the default – takes the first select property, or pick any property. Once a property is picked, **Swimlanes by** splits the board into rows by a second one (**No swimlanes** removes them); **Hide empty groups**, **Sort groups** and **Colour columns** follow below. {since=0.15.1}
 - **Groups** below: ▲▼ reorders, the eye hides a column (the records stay), **Hide all** hides all, **New group** (also after the last column) creates a new option and column. {since=0.15.1}
 - Without a select property, the board offers **Add group**: it creates a "Status" property with your group as its option and groups the board by it; records stay in "No group". {since=0.13.3}
-- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest, then the number of comments. **Colour columns** (on by default) tints each column and its cards in its option's colour.
+- {since=0.14.1} Cards show every ticked property with a value, on fixed lines: title, relations (grey with an icon or dot), people, date, the rest, then the number of comments. {since=0.17.0} Checkboxes unticked too. **Colour columns** (on by default) tints each column and its cards in its option's colour.
 - With multi-select and relations, a card shows in several columns; moving it only replaces that assignment.
 - With a mouse, a pencil (rename in place) and **…** (the record's menu) appear on a card on hover or focus, and the handle at its bottom right. On touch devices the handle stays: drag cards by it (swiping scrolls) and columns by the ⋮⋮ handle in their header. <kbd>Esc</kbd> cancels. {since=0.15.1}
 
@@ -133,7 +133,7 @@ The [timeline](/timeline) shows records with a date range as bars on a time axis
 
 ## Gallery
 
-Cards with a preview image and all ticked, filled-in properties (as on the board). The image comes from content, cover or a files property, filling the card or fitted in.
+Cards with a preview image and all ticked, filled-in properties. The image comes from content, cover or a files property, filling the card or fitted in.
 
 {since=0.14.0} New galleries start with **Cover, else first image**.
 
@@ -141,9 +141,9 @@ Cards with a preview image and all ticked, filled-in properties (as on the board
 
 ## List
 
-Compact rows with the title and up to three filled-in properties, good for long collections. The pencil on hover renames. {since=0.15.1}
+Compact rows with the title and as many filled-in properties as fit (phones: three). {since=0.17.0} The pencil on hover renames. {since=0.15.1}
 
-Drag the titles' right edge to set their width, so the properties follow right after them; double-click it for automatic. {since=0.13.3}
+Drag the titles' right edge to set their width, so the properties follow right after; double-click for automatic. {since=0.13.3}
 
 ## Feed
 
@@ -161,10 +161,12 @@ Tick off tasks with large boxes, grouped: [Checklist](/databases-on-phones#check
 
 **Configure chart** (with edit rights only) chooses columns, bars, line or donut, the grouping and the calculation – count, sum, average, minimum, maximum. Dates group by day, week, month or year; a data point shows its records; **Results as CSV** exports the values you may read.
 
+Charts fit the width; dates and numbers follow their property's format. {since=0.17.0}
+
 - **Series** split every group by another property, side by side or stacked.
 - **More values** put up to four additional calculations next to the main value. Every value becomes a series of its own with a legend; series and more values cannot be combined.
 
-**Sankey diagram (flows)** is one more chart type: every record flows from the value of its **source** to the value of its **target** – two properties such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** such as `€`. Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note says how many) but stay in the table and the CSV.
+**Sankey diagram (flows)** lets every record flow from the value of its **source** to the value of its **target** – such as *From* and *To* – with one per record (count) or the sum of a number property as the amount; optionally with a **unit** (`€`). Equal values are one node, so flows chain over stages. The value table lists every flow; a click shows its records. Flows that close a cycle or have negative amounts are left out of the picture (a note counts them) but stay in the table and the CSV.
 
 ## Form
 

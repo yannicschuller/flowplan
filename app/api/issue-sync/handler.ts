@@ -39,8 +39,8 @@ export const GET = withRequestLocale(async (req: Request) => {
 
 // { op: "test", workspaceId, provider, baseUrl, repo, token?, id? } checks
 // a connection with one API call; { op: "run", pageId } syncs a database now;
-// { op: "labels", pageId, connectionId, repo? } lists the repository's labels
-// and { op: "createFields", pageId, connectionId?, repo?, fields, names?,
+// { op: "labels", pageId, connectionId, repo? | repos? } lists their labels
+// and { op: "createFields", pageId, connectionId?, repo? | repos?, fields, names?,
 // states? } creates properties for unmapped issue fields (#1184).
 export const POST = withRequestLocale(
   withIdempotency(async (req: Request) => {

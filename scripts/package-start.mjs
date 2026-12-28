@@ -133,6 +133,8 @@ const includes = [
   "node_modules/wasm-feature-detect/**/*",
   "node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/*",
   "node_modules/occt-import-js/dist/occt-import-js.wasm",
+  // The spreadsheet editor's engine (app/ironcalc).
+  "node_modules/@ironcalc/wasm/wasm_bg.wasm",
   "node_modules/@mlightcad/libredwg-web/dist/libredwg-web.js",
   "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.{js,wasm}",
   "node_modules/@myriaddreamin/typst-ts-{web-compiler,renderer}/pkg/*.wasm",

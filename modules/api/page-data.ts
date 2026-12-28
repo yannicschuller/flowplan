@@ -18,7 +18,7 @@ import { contactsPageData } from "@/modules/contacts/contacts";
 import { deviceCalendarPageData } from "@/modules/record-access/device-calendar-records";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/database-model/visible-fields";
+import { readableDatabase, visibleFields } from "@/modules/database-model/visible-fields";
 import { pageImages, pageFiles } from "@/modules/document-model/page-covers";
 import { appRows, presentRows } from "@/modules/databases/row-delta";
 import { formSettings } from "@/modules/forms/forms";
@@ -228,7 +228,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       // Properties hidden from this person are left out (modules/record-access/field-access.ts).
-      database: { ...data, fields: await visibleFields(user, p, data.fields) },
+      database: await readableDatabase(user, p, data),
       // Visible properties this person may not change.
       readOnlyFields: await readOnlyFieldIds(user, p, data.fields),
       relationPairs: await relationPairs(pid),

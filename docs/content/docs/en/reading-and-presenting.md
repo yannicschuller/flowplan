@@ -29,6 +29,8 @@ Every heading can be **collapsed**: the small arrow to the left of a heading (it
 
 **Reading mode** in the page's `⋯` menu under **Appearance & layout** {since=0.15.1} (or ++⌘ ⌥ E++, quick search → `> reading`) opens a document **for reading only**: nothing changes by accident, handles and the block menu disappear – handy on the phone and when reading aloud or presenting. The pencil in the top bar switches back to editing. Tasks cannot be ticked off in reading mode – hovering the box shows "Cannot be changed in reading mode". {since=0.9.6} The device remembers the mode per page; permissions stay the same, and others keep their own mode. Database records have the same book icon at the top of the record (see [Databases](/databases)).
 
+Reading mode also leaves out changing the icon and cover and **Move to trash**, for pages and for opened records. Switch back to **Edit** when you need them. Status, date and other properties of a record can still be changed. {since=0.17.0}
+
 Reading mode also covers everything embedded in the page. In **linked databases** the views stay as saved: filters, sorting, groups, columns, widths and view settings can't be changed, and records can't be reordered. The records themselves stay editable as far as your permissions allow: rename them, tick off tasks and checkboxes, change fields and drag board cards to another column. {since=0.16.0} A record opened from there follows its own mode. Other people's changes keep showing up live. Synced blocks, drawings, metrics, function graphs and extension blocks are locked in reading mode.
 
 ### Your own filters {since=0.16.0}

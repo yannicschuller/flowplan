@@ -37,6 +37,7 @@ registerNotificationHooks({
       await (await import("@/modules/collect/collect-visits")).collectRound(now);
       // Office editors nobody has open any more (#1664).
       await (await import("@/modules/office/office-sessions")).officeRound(now);
+      await (await import("@/modules/office/office-live")).officeLiveRound(now);
       // Locks and leftovers of network drives (#1663).
       await (await import("@/modules/webdav/webdav-passwords")).webdavRound(now);
       return fired;

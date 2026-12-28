@@ -1,9 +1,10 @@
 import { ReadOnlyDocument } from "@/modules/documents/ui/read-only-document"
-import { displayText } from "@/modules/database-model/field-format"
+import { publicText } from "@/modules/publishing/public-value"
 import { cellText } from "@/modules/shared/cell-text"
 import { resolveCatalogDates } from "@/modules/shared/catalog-dates"
 import { templateCategories, templateKindLabel } from "@/modules/platform/template-categories"
-import { useT } from "@/modules/i18n/ui/i18n"
+import { localeTag } from "@/modules/i18n/i18n"
+import { useLocale, useT } from "@/modules/i18n/ui/i18n"
 import { createFileRoute } from "@tanstack/react-router"
 import { createServerOnlyFn } from "@tanstack/react-start"
 import { loadTemplate } from "../server/templates"
@@ -16,11 +17,13 @@ export const Route = createFileRoute("/templates/$id")({
 
 function Page() {
   const t = useT()
+  const locale = useLocale()
   const { id } = Route.useParams()
   const data = Route.useLoaderData()
   if (data.builtIn) {
     // Times of date properties without their own format (#1276).
     const { builtIn, rows, hours } = data
+    const reader = { t, tag: localeTag(locale), hours }
     const fields = builtIn.fields || []
     const titles = new Map((builtIn.pages || []).flatMap((p) => (p.rows || []).flatMap((r) => (r.ref ? [[r.ref, r.cells.title] as const] : []))))
     return (
@@ -56,7 +59,7 @@ function Page() {
                   {rows.map((cells, i) => (
                     <tr key={i}>
                       {fields.map((f) => (
-                        <td key={f.id}>{f.type === "text" ? cellText(cells[f.id]) : displayText(f, cells[f.id], "UTC", hours)}</td>
+                        <td key={f.id}>{f.type === "text" ? cellText(cells[f.id]) : publicText(f, cells[f.id], reader)}</td>
                       ))}
                     </tr>
                   ))}
@@ -99,7 +102,7 @@ function Page() {
                               ? cellText(row.cells[f.id])
                               : f.type === "rollup"
                                 ? ""
-                                : displayText(f, resolveCatalogDates(row.cells)[f.id], "UTC", hours)}
+                                : publicText(f, resolveCatalogDates(row.cells)[f.id], reader)}
                         </td>
                       ))}
                     </tr>

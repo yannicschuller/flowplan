@@ -31,7 +31,7 @@ export function reminderLabel(offset: number, timed: boolean, t: (de: string, en
     if (offset === 0) return t(`Am Tag des Termins${suffix}`, `On the day of the event${suffix}`);
     if (offset === 10080) return t(`1 Woche vorher${suffix}`, `1 week before${suffix}`);
     if (offset === 1440) return t(`1 Tag vorher${suffix}`, `1 day before${suffix}`);
-    return t(`${offset / 1440} Tage vorher${suffix}`, `${offset / 1440} days before${suffix}`);
+    return `${t(`${offset / 1440} Tage vorher`, `${offset / 1440} days before`)}${suffix}`;
   }
   if (offset === 0) return t("Zum Zeitpunkt des Termins", "At the time of the event");
   if (offset < 60) return t(`${offset} Minuten vorher`, `${offset} minutes before`);

@@ -40,8 +40,8 @@ export function barColor(
   return (field.options || []).includes(value) ? (withOptionColors([field])[0].optionColors?.[value] ?? "gray") : "gray";
 }
 
-export function timelineGroups(rows: Row[], field: Field, t?: (de: string, en: string) => string) {
-  const groups = databaseGroups(rows, field, {}, [], t).map((g) => ({ key: g.key, label: g.label }));
+export function timelineGroups(rows: Row[], field: Field, t?: (de: string, en: string) => string, names?: Parameters<typeof databaseGroups>[5]) {
+  const groups = databaseGroups(rows, field, {}, [], t, names).map((g) => ({ key: g.key, label: g.label }));
   const keyOf = new Map<string, string>();
   for (const row of rows) {
     const raw = row.cells[field.id];

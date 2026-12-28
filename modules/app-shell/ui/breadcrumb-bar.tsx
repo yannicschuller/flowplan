@@ -6,6 +6,7 @@ import { type StepLook, HistoryButtons } from "@/modules/settings-kit/ui/history
 import { useSettingsBack } from "@/modules/settings-kit/ui/settings-back";
 import type { Bootstrap } from "@/modules/shared/types";
 import type { Screen } from "./screen";
+import type { Places } from "./navigation/use-places";
 import type { PageData } from "./page-data";
 import type { useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { parseLibraryHash, LIBRARY_HOME, libraryHash } from "@/modules/document-model/library";
@@ -14,6 +15,7 @@ import { SETTINGS_DIALOG_MEDIA } from "@/modules/settings-kit/ui/settings-frame"
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { SidebarSimple, ListDashes } from "@phosphor-icons/react";
 import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
+import { pageLocationHash } from "@/modules/ui/page-location";
 import { structuralPath } from "@/modules/document-model/page-path";
 export function BreadcrumbBar({
   t,
@@ -37,6 +39,7 @@ export function BreadcrumbBar({
   librarySpace,
   libraryPlace,
   collectionId,
+  officeShown,
   missingPage,
   pageId,
   busy,
@@ -62,6 +65,7 @@ export function BreadcrumbBar({
   librarySpace: Bootstrap["spaces"][number] | undefined;
   libraryPlace: ReturnType<typeof parseLibraryHash>;
   collectionId: string | null;
+  officeShown: Places["officeShown"];
   missingPage: { id: string; status: number } | null;
   pageId: string | null;
   busy: boolean;
@@ -149,6 +153,8 @@ export function BreadcrumbBar({
             <span>{librarySpace.name}</span>
           )}
         </span>
+      ) : screen === "office" && officeShown ? (
+        <a href={pageLocationHash({ pageId: officeShown.page.id })}>{officeShown.page.title || t("Ohne Titel", "Untitled")}</a>
       ) : (
         <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
           {
@@ -161,6 +167,7 @@ export function BreadcrumbBar({
               mail: t("Mail", "Mail"),
               meetings: t("Meetings", "Meetings"),
               calendars: t("Alle Kalender", "All calendars"),
+              office: t("Office-Datei", "Office file"),
               tags: t("Tags", "Tags"),
               collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
               library: t("Bibliothek", "Library"),

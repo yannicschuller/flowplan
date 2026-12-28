@@ -64,8 +64,8 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
 
   await select([`Alpha ${tag}`, `Beta ${tag}`, `Gamma ${tag}`]);
   await expect(bar).toContainText("3 ausgewählt");
-  await (await more()).getByRole("menuitem", { name: "Seiten sperren" }).click();
-  await expect(toast).toContainText("3 Seiten gesperrt.", { timeout: 15_000 });
+  await (await more()).getByRole("menuitem", { name: "Schreibschützen" }).click();
+  await expect(toast).toContainText("3 Seiten schreibgeschützt.", { timeout: 15_000 });
   for (const id of [a, b, c]) await expect.poll(() => locked(id)).toBe(1);
   // The selection stays; every selected page shows the lock.
   await expect(bar).toContainText("3 ausgewählt");
@@ -73,12 +73,12 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
     await expect(nav.locator(`.page-nav[data-page-id="${id}"] .page-nav-title svg`)).toHaveCount(2);
 
   // Unlocking: from the context menu of a selected page on desktop.
-  if (mobile) await (await more()).getByRole("menuitem", { name: "Seiten entsperren" }).click();
+  if (mobile) await (await more()).getByRole("menuitem", { name: "Schreibschutz aufheben" }).click();
   else {
     await title(`Beta ${tag}`).click({ button: "right" });
-    await page.getByRole("menu", { name: "Aktionen für 3 Seiten" }).getByRole("menuitem", { name: "Seiten entsperren" }).click();
+    await page.getByRole("menu", { name: "Aktionen für 3 Seiten" }).getByRole("menuitem", { name: "Schreibschutz aufheben" }).click();
   }
-  await expect(toast).toContainText("3 Seiten entsperrt.", { timeout: 15_000 });
+  await expect(toast).toContainText("Schreibschutz aufgehoben: 3 Seiten.", { timeout: 15_000 });
   for (const id of [a, b, c]) await expect.poll(() => locked(id)).toBe(0);
   await bar.getByRole("button", { name: "Fertig" }).click();
   await expect(bar).toHaveCount(0);
@@ -86,8 +86,8 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
   // A read-only page in the selection is skipped and counted.
   await select([`Alpha ${tag}`, `Delta ${tag}`]);
   await expect(bar).toContainText("2 ausgewählt");
-  await (await more()).getByRole("menuitem", { name: "Seiten sperren" }).click();
-  await expect(toast).toContainText("1 Seite gesperrt. 1 Seite ohne Bearbeitungsrechte übersprungen.", { timeout: 15_000 });
+  await (await more()).getByRole("menuitem", { name: "Schreibschützen" }).click();
+  await expect(toast).toContainText("1 Seite schreibgeschützt. 1 Seite ohne Bearbeitungsrechte übersprungen.", { timeout: 15_000 });
   expect(await locked(a)).toBe(1);
   expect(await locked(d)).toBe(0);
   await page.screenshot({ path: `test-results/page-tree-verification/${testInfo.project.name}-bulk-lock.png` });

@@ -18,7 +18,7 @@ export async function board(user: Identity, pageId: string, write: boolean) {
   await requireUnlocked(user, page);
   if (write) {
     await requirePlaintext(page);
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   }
   return page;
 }

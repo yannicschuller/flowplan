@@ -116,7 +116,7 @@ async function writableSpace(ctx: Ctx, spaceId: string) {
 async function writablePage(ctx: Ctx, pageId: string) {
   const page = await requirePage(ctx.user, pageId, true);
   if (page.workspace_id !== ctx.workspaceId) throw new HttpError(404, "Seite nicht gefunden.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(ctx.user, page);
   if (!(await aiMayRead(ctx.user, page.id))) throw new HttpError(403, AI_BLOCKED_MESSAGE);
   return page;
@@ -225,7 +225,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
         return { step, view: { target: v.title, title: shown[0]?.value, cells: shown }, needs, touches };
       }
       const page = await databaseTarget(user, workspaceId, step.databaseId);
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       touches.push(page);
       const { cells: patch, fields } = await cellPatch(user, page, step.cells);
       return { step: { ...step, cells: patch }, view: { target: page.title, title: recordTitle(fields, patch), cells: await display(fields, patch) }, needs, touches };
@@ -269,7 +269,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
     }
     case "set_relation": {
       const page = await databaseTarget(user, workspaceId, step.databaseId);
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       touches.push(page);
       const fields = (await readableDatabase(user, page, await database(page.id))).fields;
       const field = fields.find((f) => f.id === step.field) || fields.find((f) => foldName(f.name) === foldName(step.field));
@@ -761,12 +761,12 @@ async function undoOne(user: Identity, workspaceId: string, op: PlanUndo) {
       await registeredCommandRunner()(user, { action: "page.properties", pageId: page.id, tags: op.tags, ...(Object.keys(op.values).length > 0 && { values: op.values }) });
       return;
     case "remove_blocks":
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       await requireUnlocked(user, page);
       await removeBlocks(user, page.id, op.blockIds);
       return;
     case "withdraw": {
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       await requireUnlocked(user, page);
       // Only suggestions of this person with these ids: rejected.
       const ids = new Set(op.suggestionIds);

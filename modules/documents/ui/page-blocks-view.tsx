@@ -254,7 +254,7 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
           </Select>
         </label>
         <label>
-          {t("Sortierung", "Sort")}
+          {t("Sortierung", "Sort||noun")}
           <Select value={c.sort} onChange={(e) => set({ sort: z.enum(["title", "tree", "updated"]).parse(e.target.value) })}>
             <option value="tree">{t("Wie im Seitenbaum", "As in the page tree")}</option>
             <option value="title">{t("Nach Titel", "By title")}</option>
@@ -280,7 +280,7 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
         </Select>
       </label>
       <label>
-        {t("Anzahl", "Number")}
+        {t("Anzahl", "Number||count")}
         <Select value={String(c.limit)} onChange={(e) => set({ limit: Number(e.target.value) })}>
           {RECENT_LIMITS.map((n) => (
             <option key={n} value={n}>

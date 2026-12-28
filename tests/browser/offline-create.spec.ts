@@ -252,7 +252,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   await openNavigation(page, info);
   await expect(page.locator(".offline-mark")).toHaveCount(0, { timeout: 15_000 });
   await closeNavigation(page, info);
-  expect(await page.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.startsWith("flowplan-offline-queue:") && !k.includes(":conflicts") && !k.includes(":failed"))?.[1] || "[]").length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("flowplan-offline-queue:")))).toEqual([]);
 
   // A reload shows everything from the server.
   await page.reload();

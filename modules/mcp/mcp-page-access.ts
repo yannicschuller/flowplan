@@ -11,7 +11,7 @@ export async function changeablePage(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   return page;
 }
 

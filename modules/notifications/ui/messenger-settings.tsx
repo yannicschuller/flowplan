@@ -17,6 +17,7 @@ import {
   type MessengerTarget,
   type TelegramLink,
 } from "@/modules/notifications/messenger-services";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
@@ -62,11 +63,11 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
   }
   const disabled = !!busy || !!form;
   const act = async (key: string, body: { action: "enable" | "remove" | "test"; id: string } | { action: "settings"; preview: boolean } | { action: "settings"; ops: boolean }) => {
-    if (pending.current) return;
+    if (pending.current) return false;
     pending.current = true;
     const testing = body.action === "test";
     setBusy(testing ? `test-${key}` : key);
-    note(key, testing ? { tone: "info", text: t("Wird gesendet …", "Sending …") } : null);
+    note(key, null);
     try {
       if (testing) {
         const answer = await api<{ ok: boolean; error?: string; overview: MessengerOverview }>("/api/messengers", body);
@@ -77,12 +78,14 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
             ? { tone: "ok", text: t("Testnachricht gesendet – sieh in der App nach.", "Test message sent – check the app.") }
             : { tone: "error", text: deliveryError(answer.error, t) },
         );
-      } else {
-        const next = await api<MessengerOverview>("/api/messengers", body);
-        changeRef.current?.(next);
+        return answer.ok;
       }
+      const next = await api<MessengerOverview>("/api/messengers", body);
+      changeRef.current?.(next);
+      return true;
     } catch {
       note(key, { tone: "error", text: friendlyError(null) });
+      return false;
     } finally {
       pending.current = false;
       setBusy(null);
@@ -140,15 +143,9 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
                 {t("Wieder einschalten", "Switch on again")}
               </button>
             )}
-            <button
-              type="button"
-              className="button compact"
-              disabled={disabled || target.blocked}
-              aria-busy={busy === `test-${target.id}`}
-              onClick={() => act(target.id, { action: "test", id: target.id })}
-            >
-              <PaperPlaneTilt size={15} aria-hidden /> {t("Testnachricht senden", "Send test message")}
-            </button>
+            <ConfirmButton className="button compact" disabled={disabled || target.blocked} icon={<PaperPlaneTilt size={15} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => act(target.id, { action: "test", id: target.id })}>
+              {t("Testnachricht senden", "Send test message")}
+            </ConfirmButton>
             {target.mode !== "bot" && !target.blocked && (
               <button type="button" className="button compact" disabled={disabled} onClick={() => setForm({ service: target.service, mode: "own" })}>
                 {t("Ändern", "Change")}

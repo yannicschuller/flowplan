@@ -6,12 +6,14 @@
 // without the comment editor. The plain field keeps taking keys until the
 // composer's editor exists; then the editor takes the latest text and the
 // focus in one task (not during an IME composition or with the caret
-// before the text's end: then at the next chance).
+// before the text's end: then at the next chance). The send key pressed
+// before that sends the comment once the composer has it.
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useRef, useState, type DragEvent } from "react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { Avatar, reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { commentKeySends } from "@/modules/editor-kit/comment-keys";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { FieldTakeOver } from "@/modules/editor-kit/ui/comment-composer";
@@ -54,6 +56,8 @@ export function PageCommentField({
   const composing = useRef(false);
   const pressed = useRef(false);
   const attempt = useRef<() => void>(() => {});
+  // Sent before the composer was there: it goes out with it.
+  const send = useRef(false);
   // Inert until the takeover, so nothing types into the hidden composer.
   const hidden = useRef<HTMLDivElement>(null);
   const [takeOver] = useState<FieldTakeOver>(() => ({
@@ -62,6 +66,7 @@ export function PageCommentField({
     done: () => {
       if (hidden.current) hidden.current.inert = false;
       setTaken(true);
+      if (send.current) setTimeout(() => hidden.current?.querySelector("form")?.requestSubmit());
     },
     bind: (run) => {
       attempt.current = run;
@@ -122,6 +127,16 @@ export function PageCommentField({
           attempt.current();
         }}
         onSelect={() => attempt.current()}
+        onKeyDown={(e) => {
+          if (!commentKeySends(e.nativeEvent, !extra)) return;
+          // Enter sends in the compact field, so an empty one does not start with a line.
+          e.preventDefault();
+          if (!draft.trim()) return;
+          send.current = true;
+          e.currentTarget.setSelectionRange(draft.length, draft.length);
+          use();
+          attempt.current();
+        }}
         onCompositionStart={() => {
           composing.current = true;
         }}

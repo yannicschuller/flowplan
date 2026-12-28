@@ -7,7 +7,7 @@ import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak, TrafficSignal } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple, LinkBreak, TrafficSignal, BookBookmark } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "@/modules/issues/ui/issue-sync-database";
@@ -209,6 +209,8 @@ export function DatabaseTools<Result>({
             {item(<FlowArrow />, t("Statusregeln und Erledigt", "Status rules and done"), () => setPanel("workflow"), settings.workflow ? "✓" : undefined)}
             {/* SLA tracking (#1264): deadlines in working time, a traffic light per record. */}
             {(editable || settings.sla?.enabled) && item(<TrafficSignal />, t("SLA (Fristen)", "SLA (deadlines)"), () => setPanel("sla"), settings.sla?.enabled ? "✓" : undefined)}
+            {/* Terms marked in the workspace (#1799, modules/document-model/vocabulary.ts). */}
+            {(editable || settings.vocabulary) && item(<BookBookmark />, t("Vokabular", "Vocabulary"), () => setPanel("vocabulary"), settings.vocabulary ? "✓" : undefined)}
             {moduleShown("timetracking") && database.fields.some((f) => f.type === "time") && item(<Timer />, t("Zeiten auswerten", "Time report"), () => setPanel("time"))}
             {editable && item(<GitBranch />, t("Git-Anbindung", "Git connection"), () => setPanel("git"), settings.git ? "✓" : undefined)}
             <IssueSyncMenuItem pageId={page.id} />

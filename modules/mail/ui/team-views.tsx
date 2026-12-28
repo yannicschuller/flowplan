@@ -50,7 +50,7 @@ export const viewName = (view: TeamView, t: T) =>
     unassigned: t("Nicht zugewiesen", "Unassigned"),
     open: t("Offen", "Open||status"),
     waiting: t("Wartet", "Waiting"),
-    done: t("Erledigt", "Done"),
+    done: t("Erledigt", "Done||state"),
   })[view];
 
 export const personName = (members: MailSharePerson[], userId: string, me: string, t: T) =>

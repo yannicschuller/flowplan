@@ -90,6 +90,9 @@ test("files, names and pictures of an encrypted folder are ciphertext", async ()
   assert.deepEqual([list.files[0].id, list.files[0].thumb, list.files[0].version], [fileId, true, 1]);
   assert.deepEqual(await e2ee.decryptFileMeta((v) => keys.get(v), spaceId, fileId, list.files[0].cipher), { name: NAME, mime: "application/pdf", size: CONTENT.length });
   assert.equal(await read(keys, spaceId, fileId), CONTENT);
+  // Sent again under its id, as after a lost answer: still one file.
+  await send(ana, { pageId, purpose: "e2ee", fileId, cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, { name: NAME, mime: "application/pdf", size: CONTENT.length }) }, await e2ee.encryptFolderFile(key, spaceId, fileId, utf8(CONTENT)));
+  assert.equal((await listEncryptedFolder(ana, pageId)).total, 1);
   const { thumbs } = await encryptedThumbs(ana, pageId, fileId);
   assert.equal(new TextDecoder().decode(await e2ee.decryptThumb((v) => keys.get(v), spaceId, fileId, thumbs[fileId])), "Bild-81f2");
 
@@ -161,8 +164,8 @@ test("renaming, moving within the space and the trash", async () => {
   const other = await folder(await encryptedSpace());
   await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: other, fileIds: [first] }), refused(409, NOT_HERE));
   await act(ana, { action: "page.update", pageId: b, patch: { locked: true } }).catch(() => run("UPDATE pages SET locked=1 WHERE id=?", b));
-  await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: a, fileIds: [first] }), refused(409, /gesperrt/));
-  await assert.rejects(act(ana, { action: "e2ee.file.meta", pageId: b, fileId: first, thumb: null }), refused(409, /gesperrt/));
+  await assert.rejects(act(ana, { action: "e2ee.file.move", pageId: a, fileIds: [first] }), refused(409, /schreibgeschützt/));
+  await assert.rejects(act(ana, { action: "e2ee.file.meta", pageId: b, fileId: first, thumb: null }), refused(409, /schreibgeschützt/));
 });
 
 test("versions: the content of then under the name of now", async () => {

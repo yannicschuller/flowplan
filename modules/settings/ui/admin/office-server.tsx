@@ -5,15 +5,16 @@
 // what new files are made as. OFFICE_SERVER_URL in the environment wins; the
 // address is then only shown.
 import { useId, useState } from "react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveActions, useSaveButton } from "@/modules/ui/ui/form-primitives";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { errorText } from "@/modules/platform/error-message";
 import { testOfficeServer } from "@/modules/office/office-calls";
 import type { OfficeCheck } from "@/modules/office/office-server";
 import { useAdminData } from "../admin-context";
-import { FixLink, InstanceSelect, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
+import { FixLink, InstanceSelect, InstanceSwitch, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
 
 const PRODUCTS = { collabora: "Collabora Online", onlyoffice: "OnlyOffice", other: "WOPI" } as const;
 
@@ -23,7 +24,7 @@ export function OfficeServerSettings() {
   const id = useId();
   const { data } = useAdminData();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const fixed = data?.officeServerFixed ?? null;
   const stored = fixed ?? settings?.officeServerUrl ?? "";
   const [draft, setDraft] = useSettingDraft(stored);
@@ -37,8 +38,10 @@ export function OfficeServerSettings() {
     setTested({ address, busy: true });
     try {
       settle({ found: await testOfficeServer(fixed === null ? address.trim() : undefined) });
+      return true;
     } catch (e) {
       settle({ error: serverMessage(errorText(e)) });
+      return false;
     }
   }
   const list = (extensions: string[]) => extensions.map((e) => `.${e}`).join(", ");
@@ -48,10 +51,15 @@ export function OfficeServerSettings() {
       id="office-server"
       title={t("Office-Dateien bearbeiten", "Editing office files")}
       description={t(
-        "Word-, Excel-, PowerPoint- und OpenDocument-Dateien direkt in K-Note bearbeiten, auch zu mehreren. Dafür braucht es einen eigenen Office-Server: Collabora Online oder OnlyOffice. Ohne Adresse bleibt es bei der Vorschau.",
-        "Edit Word, Excel, PowerPoint and OpenDocument files right in K-Note, several people at once too. It needs an office server of your own: Collabora Online or OnlyOffice. Without an address there is only the preview.",
+        "Word-, Excel- und PowerPoint-Dateien direkt in K-Note bearbeiten, auch zu mehreren. Mit einem eigenen Office-Server (Collabora Online oder OnlyOffice) öffnet dieser die Dateien, auch OpenDocument und ältere Formate.",
+        "Edit Word, Excel and PowerPoint files right in K-Note, several people at once too. With an office server of your own (Collabora Online or OnlyOffice) that opens the files, OpenDocument and older formats too.",
       )}
     >
+      <InstanceSwitch
+        field="officeEditors"
+        label={t("K-Notes eigene Editoren (Beta)", "K-Note's own editors (beta)")}
+        description={t("Für .docx, .xlsx und .pptx, wo kein Office-Server eingetragen ist. Ausgeschaltet bleibt es bei der Vorschau.", "For .docx, .xlsx and .pptx where no office server is set. When off, there is only the preview.")}
+      />
       <SettingRow
         wide
         id={id}
@@ -72,21 +80,11 @@ export function OfficeServerSettings() {
           <input id={id} type="url" inputMode="url" maxLength={500} placeholder="https://office.example.org" value={fixed === "" ? "off" : draft} disabled={fixed !== null} onChange={(e) => setDraft(e.target.value)} spellCheck={false} autoComplete="off" />
           <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
             {fixed !== "" && draft.trim() && (
-              <button type="button" className="button" onClick={test} disabled={check?.busy}>
-                {check?.busy ? t("Wird geprüft …", "Testing …") : t("Verbindung testen", "Test connection")}
-              </button>
+              <ConfirmButton key={draft} className="button" onClick={test} disabled={check?.busy} done={t("Verbunden", "Connected")}>
+                {t("Verbindung testen", "Test connection")}
+              </ConfirmButton>
             )}
-            {dirty && fixed === null && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => run(() => save({ officeServerUrl: draft.trim() }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
+            {fixed === null && <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={() => run(() => save({ officeServerUrl: draft.trim() }))} />}
           </span>
           {check?.error && (
             <p className="m-0 text-md text-danger wrap-anywhere" role="alert">
@@ -120,7 +118,7 @@ export function OfficeServerSettings() {
         ]}
       />
       <SettingRow label={t("Office-Server einrichten", "Set up an office server")} description={t("Beispiele für Collabora Online und OnlyOffice mit Docker Compose.", "Examples for Collabora Online and OnlyOffice with Docker Compose.")}>
-        <FixLink href={docs("office-editing")}>{t("Anleitung", "Guide")}</FixLink>
+        <FixLink href={docs("office-server")}>{t("Anleitung", "Guide")}</FixLink>
       </SettingRow>
     </SettingGroup>
   );

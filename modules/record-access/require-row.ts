@@ -15,7 +15,7 @@ export async function requireRow(
   // Records of a database below a journal stay behind its PIN.
   await requireUnlocked(user, page);
   if (write && page.locked)
-    throw new HttpError(409, "Diese Seite ist gesperrt.");
+    throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // Raw: SELECT * read as a Row.
   const row = await one<Row>(
     "SELECT * FROM rows WHERE id=? AND page_id=?",

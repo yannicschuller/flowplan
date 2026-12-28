@@ -8,7 +8,8 @@ import { DatePart } from "@/modules/ui/ui/date-part";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowDown, ArrowUp, Copy, Plus, Rows, Trash, Article } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Plus, Rows, Trash, Article } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT, useLocale } from "@/modules/i18n/ui/i18n";
 import { ConditionEditor, QuestionEditor, scaleReversed, typeInfo, type Texts } from "./survey-question-editor";
 import { SurveyRunner } from "./survey-runner";
@@ -23,7 +24,6 @@ import { SURVEY_ACCENTS } from "./survey-accents";
 import { REQUIRED, TEXT_LABEL } from "./survey-parts";
 import { FormTextInput } from "./form-text-input";
 import { formLink } from "@/modules/forms/form-paths";
-import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import type { FormSettings } from "@/modules/forms/forms";
 import { PublicSharingNote, usePublicSharing } from "@/modules/publishing/ui/public-sharing-note";
 
@@ -154,9 +154,9 @@ export function SurveyBuilder({
   const [selected, setSelected] = useState<string | null>(initial.survey.items[0]?.id ?? null);
   const [tab, setTab] = useState<"questions" | "preview" | "settings" | "share" | "results">("questions");
   const [picker, setPicker] = useState(!initial.survey.items.length);
-  // Saved automatically shortly after the last change; nothing is saved
-  // before the first change (opening the builder alone changes nothing).
-  const [revision, setRevision] = useState(0);
+  // Saved automatically shortly after the last change. Turning a form into a
+  // survey is one (the form's text says so); opening a survey changes nothing.
+  const [revision, setRevision] = useState(editable && !config?.survey?.enabled ? 1 : 0);
   const [savedRevision, setSavedRevision] = useState(0);
   const dirty = revision !== savedRevision;
   const [status, setStatus] = useState<"saved" | "saving" | "failed">("saved");
@@ -165,8 +165,6 @@ export function SurveyBuilder({
   const [knownVersion, setKnownVersion] = useState(version);
   if (version > knownVersion) setKnownVersion(version);
   const markDirty = () => setRevision((current) => current + 1);
-  const [copied, setCopied] = useState(false);
-  const [copyRefused, setCopyRefused] = useState(false);
   // Sharing switches answer at once and fall back when saving fails.
   const [share, setShare] = useState({ enabled: !!form?.enabled, public: form ? form.internal === 0 : false, anonymous: !!form?.anonymous });
   // Who may share publicly (#819): asked while the survey is not public yet.
@@ -626,27 +624,10 @@ export function SurveyBuilder({
           {share.enabled && link ? (
             <div className="copy-field flex gap-fixed-6">
               <input readOnly value={link} aria-label={t("Link zur Umfrage", "Survey link")} onFocus={(e) => e.currentTarget.select()} />
-              <button
-                type="button"
-                className="button compact"
-                onClick={async (e) => {
-                  const field = e.currentTarget.previousElementSibling;
-                  if (await copyToClipboard(link)) {
-                    setCopyRefused(false);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  } else {
-                    if (field instanceof HTMLInputElement) field.focus();
-                    setCopyRefused(true);
-                  }
-                }}
-              >
-                <Copy /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button compact" value={link} />
               <a className="button compact" href={link} target="_blank" rel="noreferrer">
                 {t("Öffnen", "Open")}
               </a>
-              {copyRefused && <small role="status">{copyRefusedText(t)}</small>}
             </div>
           ) : (
             <p className="muted">{t("Öffne die Umfrage, um den Link zu bekommen.", "Open the survey to get the link.")}</p>

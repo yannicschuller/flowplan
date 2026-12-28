@@ -69,7 +69,7 @@ export async function restoreBlock(user: Identity, b: z.output<typeof restoreBlo
   // Behind a journal PIN not entered: refused before the version is read
   // (its answer would tell whether a paragraph was there).
   await requireUnlocked(user, page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (b.rowId) await requireRow(user, page.id, b.rowId, true);
   else if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
   const [snapshot] = b.rowId

@@ -227,7 +227,7 @@ export function PageHeader({
       {page.locked === 1 && (
         <div className="locked-notice gap-fixed-5 items-center text-muted-foreground">
           <Lock size={14} />
-          {t("Diese Seite ist gesperrt.", "This page is locked.")}
+          {t("Diese Seite ist schreibgeschützt.", "This page is read-only.")}
         </div>
       )}
       {/* Hidden for this person or switched off in this workspace (#836). */}
@@ -267,7 +267,7 @@ export function CompactPageTitle({
     kindOff
       ? t("Auf dieser Instanz ausgeschaltet – die Seite bleibt erhalten und lässt sich nur lesen.", "Switched off on this instance – the page is kept and can only be read.")
       : page.locked === 1
-        ? t("Diese Seite ist gesperrt.", "This page is locked.")
+        ? t("Diese Seite ist schreibgeschützt.", "This page is read-only.")
         : "";
   const titleSave = useTitleSave({ pageId: page.id, title: page.title, onTitle, onState: onTitleState });
   const field = useRef<HTMLInputElement>(null);

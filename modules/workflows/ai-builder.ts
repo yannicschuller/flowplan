@@ -33,6 +33,7 @@ import { ERROR_ACTION_KEY, errorActionSchema, isConfigText } from "./node-schema
 import { layoutGraph } from "./templates";
 import { draftOf, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 
 export const AI_BUILDER_LIMITS = { prompt: 1000, nodes: 30, pages: 300, databases: 40 } as const;
 type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi" | "ja";
@@ -225,7 +226,7 @@ async function builderMeta(user: Identity, workspaceId: string): Promise<Builder
   const spaces = await orm.select({ id: spacesTable.id, name: spacesTable.name }).from(spacesTable).where(eq(spacesTable.workspace_id, workspaceId)).orderBy(asc(spacesTable.name));
   const visibleSpaces = spaces.filter((s) => readable.some((p) => p.space_id === s.id));
   return {
-    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await databaseFields(d.page.id)).map((f): Field => ({ id: f.id, name: f.name, type: f.type, ...(!!f.options && { options: f.options }) })) }))),
+    databases: await Promise.all(dbs.map(async (d) => ({ id: d.page.id, title: d.page.title, fields: (await visibleFields(user, d.page, await databaseFields(d.page.id))).map((f): Field => ({ id: f.id, name: f.name, type: f.type, ...(!!f.options && { options: f.options }) })) }))),
     pages: allowed.filter((a) => a.page.kind !== "database").slice(0, AI_BUILDER_LIMITS.pages).map((a) => ({ id: a.page.id, title: a.page.title, kind: a.page.kind })),
     spaces: visibleSpaces,
     chatHooks: (await workflowChatHooks(workspaceId)).map((h) => ({ id: h.id, host: h.host })),
@@ -238,7 +239,7 @@ const fence = (tag: string, text: string) => `<${tag}>\n${text.replaceAll(`</${t
 export async function aiDraftWorkflow(user: Identity, raw: Parameters<typeof aiDraftInput.parse>[0], signal?: AbortSignal) {
   const b = aiDraftInput.parse(raw);
   const page = await requireWorkflow(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireAi(user, "workflows", { workspaceId: page.workspace_id });
   const meta = await builderMeta(user, page.workspace_id);
   const timeZone = (await draftOf(page)).settings.timeZone;

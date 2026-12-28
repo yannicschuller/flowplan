@@ -9,6 +9,8 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDateTime } from "@/modules/shared/display-date";
+import { useWorkspaceChanges } from "@/modules/ui/ui/use-workspace-changes";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { SlaChip } from "@/modules/sla/ui/sla-chip";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
@@ -42,6 +44,7 @@ import type { MappedImport, MatchPreview, RelationPreview } from "@/modules/data
 import { skippedReasons, summaryLine } from "@/modules/databases/ui/import-summary";
 import { parentField, treeOrder } from "@/modules/database-model/subtasks";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { fieldWritable, recordsWritable, recordWritable, scheduleWritable } from "@/modules/database-model/record-rights";
 import { headerSelection, toggleShown } from "@/modules/documents/table-selection";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useClockVersion } from "@/modules/ui/use-clock";
@@ -99,7 +102,7 @@ import {
   type RecordOpenMode,
 } from "@/modules/database-model/record-layout";
 import { sortByColumn } from "@/modules/databases/column-fit";
-import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/modules/databases/view-toolbar";
+import { canHideField, filterChipLabel, groupChipLabel, hasNestedFilterGroups, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/modules/databases/view-toolbar";
 import { recordOpenFor } from "@/modules/database-model/page-open-pref";
 import { usePageOpen } from "@/modules/database-model/page-open-pref-client";
 import { isMacPlatform, shortcutLetter } from "@/modules/ui/keymap";
@@ -148,8 +151,10 @@ import {
   isTimed,
   validDateValue,
 } from "@/modules/shared/date-values";
+import { viewTypePatch } from "@/modules/database-model/view-type";
 import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/modules/database-model/database-gallery";
 import { cardFields, cardRows } from "@/modules/database-model/card-fields";
+import { CardCheck } from "@/modules/ui/ui/card-check";
 import { GalleryCover } from "@/modules/databases/ui/gallery-cover";
 import { fileImageProps, isViewableImage } from "@/modules/databases/ui/file-image-viewer";
 import { FileThumbnails } from "@/modules/files/ui/file-thumbnails";
@@ -1127,6 +1132,8 @@ function DatabaseViewBody({
     carryRenames.current = carry;
     fieldForm.current?.requestSubmit();
   }
+  // The linked database changed while the property dialog is open.
+  const [targetChanges, setTargetChanges] = useState(0);
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
@@ -1324,6 +1331,9 @@ function DatabaseViewBody({
   const [filterRowSeed, setFilterRowSeed] = useState<{ view: string; field: string } | null>(null);
   const [filterRowMount, setFilterRowMount] = useState(0);
   const clearFilterRowSeed = useCallback(() => setFilterRowSeed(null), []);
+  // Where no filter row or sheet takes the condition: the column the full
+  // editor opens with a new condition on (#1793), until it closes.
+  const [filterStart, setFilterStart] = useState<string>();
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -1548,6 +1558,26 @@ function DatabaseViewBody({
     const calculations = { ...view.calculations, ...(picked && { [f.id]: picked }) };
     if (!picked) delete calculations[f.id];
     return updateView({ calculations }).catch(reportError);
+  }
+  // "Filter" in a column header's menu (#1793): the filter row (the sheet on
+  // phones) with a new condition on the column; the full editor for nested
+  // groups and where there is neither row nor sheet.
+  function addFilter(id: string) {
+    if (compact || (phoneLayout && !phoneBar) || hasNestedFilterGroups(effectiveFilterGroup(view))) {
+      setFilterStart(id);
+      return setFilterOpen(true);
+    }
+    if (phoneBar) {
+      setPhoneFilterSeed({ view: view.id, field: id });
+      return setPhoneSheet("filter");
+    }
+    setFilterRowView(view.id);
+    setFilterRowSeed({ view: view.id, field: id });
+    setFilterRowMount((n) => n + 1);
+  }
+  function closeFilters() {
+    setFilterStart(undefined);
+    setFilterOpen(false);
   }
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
@@ -1835,6 +1865,7 @@ function DatabaseViewBody({
     fields,
     members,
     sprints: data.database.settings?.sprints,
+    schemas: data.relatedSchemas,
     related: Object.fromEntries(
       Object.entries(related).map(([pid, rows]) => {
         const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
@@ -1925,8 +1956,8 @@ function DatabaseViewBody({
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
-  const valueText = (row: Row, f: Field) =>
-    cellLabel(f, row.cells[f.id], { fields, members, related, sprints: data.database.settings?.sprints, files: data.files, t });
+  const labelContext = { fields, members, related, schemas: { ...data.relatedSchemas, [page.id]: fields }, sprints: data.database.settings?.sprints, files: data.files, t };
+  const valueText = (row: Row, f: Field) => cellLabel(f, row.cells[f.id], labelContext);
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
   const reportRecordRef = useLiveRef(onRecordView);
@@ -1971,11 +2002,10 @@ function DatabaseViewBody({
   // page", "Switch peek mode" and the arrows to the records before and after
   // it, at the right Share, Copy link, Favourite and "More actions" (reading
   // mode, permissions, layout, export, trash).
+  const recordLink = (row: Row) => `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`;
   const copyRecordLink = async (row: Row) => {
     try {
-      await navigator.clipboard.writeText(
-        `${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id, full: pageRecord })}`,
-      );
+      await navigator.clipboard.writeText(recordLink(row));
       showToast({ text: t("Link kopiert", "Link copied") });
     } catch {
       onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
@@ -2137,15 +2167,13 @@ function DatabaseViewBody({
               {t("Teilen", "Share")}
             </button>
           )}
-          <button
-            type="button"
+          <CopyButton
             className="icon-button"
-            aria-label={t("Link kopieren", "Copy link")}
-            title={t("Link kopieren", "Copy link")}
-            onClick={() => copyRecordLink(row)}
-          >
-            <LinkIcon size={17} />
-          </button>
+            label={t("Link kopieren", "Copy link")}
+            icon={<LinkIcon size={17} />}
+            value={() => recordLink(row)}
+            onRefused={onError}
+          />
           <button
             type="button"
             className={`icon-button record-star${starred ? " active" : ""}`}
@@ -2165,7 +2193,7 @@ function DatabaseViewBody({
               printRoot: () => rowDetailRef.current,
               onError,
               onToPage: changes ? () => setToPage(row.id) : undefined,
-              onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+              onApplyTemplate: changes && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
               onQr: () => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") }),
               onSuggestTitle:
                 changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2173,7 +2201,8 @@ function DatabaseViewBody({
                   : undefined,
             }}
             last={
-              rowEditable(row)
+              // Not while reading (#1837): back to editing first.
+              rowEditable(row) && !rowReading(row)
                 ? [
                     {
                       id: "trash",
@@ -2255,8 +2284,11 @@ function DatabaseViewBody({
     ];
     const look: SheetAction[] = changes
       ? [
-          { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
-          { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
+          // Icon and cover not while reading (#1836).
+          ...(rowReading(row) ? [] : [
+            { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
+            { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
+          ]),
           ...(allowFieldChanges
             ? [
                 { id: "arrange", icon: <ArrowsDownUp size={18} />, label: t("Eigenschaften anordnen", "Arrange properties"), active: phoneArrange, run: () => setPhoneArrange((v) => !v) },
@@ -2309,7 +2341,7 @@ function DatabaseViewBody({
             printRoot: () => rowDetailRef.current,
             onError,
             onToPage: changes ? () => setToPage(row.id) : undefined,
-            onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+            onApplyTemplate: changes && !rowReading(row) && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
             onQr: () => setRecordQr({ id: row.id, title }),
             onSuggestTitle:
               changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
@@ -2317,7 +2349,7 @@ function DatabaseViewBody({
                 : undefined,
           }}
           danger={
-            rowEditable(row)
+            rowEditable(row) && !rowReading(row)
               ? {
                   id: "delete",
                   icon: <Trash size={18} />,
@@ -2427,7 +2459,7 @@ function DatabaseViewBody({
     const color = columnTint(groupField, g.value === null ? null : g.label, (name) => tagByName(tagOptions.tags, name).color);
     return color ? ` column-tinted opt-${color}` : "";
   }
-  const allGroups = databaseGroups(shown, groupField, related, members);
+  const allGroups = databaseGroups(shown, groupField, related, members, undefined, labelContext);
   const groups = configuredGroups(allGroups, view);
   const grouped = !!groupField && ["table", "list", "gallery"].includes(view.type);
   const groupSettings = view.groupSettings || {
@@ -2453,7 +2485,7 @@ function DatabaseViewBody({
       : undefined;
   const lanes =
     view.type === "board" && subField
-      ? databaseGroups(shown, subField, related, members).filter(
+      ? databaseGroups(shown, subField, related, members, undefined, labelContext).filter(
           (lane) => lane.rows.length,
         )
       : null;
@@ -2470,7 +2502,7 @@ function DatabaseViewBody({
     subField
       ? groups.map((g) => [
           g.key,
-          databaseSubgroups(g, subField, related, members),
+          databaseSubgroups(g, subField, related, members, labelContext),
         ])
       : [],
   );
@@ -2502,6 +2534,11 @@ function DatabaseViewBody({
     return !!r;
   };
   const offeredViewTypes = () => Object.keys(viewIcons).filter(isViewType).filter((type) => moduleShownIn(hiddenModules, VIEW_MODULE[type]) && (type !== "checklist" || !!checklistRuleNow) && (type !== "flowlet" || (!!flowletBlocks?.length && data.sourceVersion === undefined)));
+  // The layouts a view can change to, its own among them.
+  const layoutTypes = () => {
+    const types = offeredViewTypes();
+    return types.includes(view.type) ? types : [...types, view.type];
+  };
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
   // The sheet's body spends the seed when it goes (the sheet closed, the
   // phone turned past the breakpoint): no later sheet takes it again.
@@ -2631,6 +2668,9 @@ function DatabaseViewBody({
       related,
       files: data.files,
       sprints: data.database.settings?.sprints,
+      fields,
+      schemas: labelContext.schemas,
+      t,
       yes: t("Ja", "Yes"),
       no: t("Nein", "No"),
       untitled: t("Ohne Titel", "Untitled"),
@@ -2899,10 +2939,14 @@ function DatabaseViewBody({
       })
       .catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
-  const canGroupEdit =
-    editable && !!groupField && !computedTypes.includes(groupField.type);
-  const canSubEdit =
-    canGroupEdit && !!subField && !computedTypes.includes(subField.type);
+  // What this person may change (modules/database-model/record-rights.ts), also of properties
+  // a device calendar keeps.
+  const rights = { editable, readOnlyFields: [...(data.readOnlyFields || []), ...(data.deviceCalendar?.fields || [])] };
+  const canGroupEdit = fieldWritable(rights, groupField);
+  const canSubEdit = canGroupEdit && fieldWritable(rights, subField);
+  // In a view grouped by a property that can be changed, a move sets the
+  // record's group with it: not of a record this person only reads.
+  const canMoveInGroups = (row: Row, groupKey?: string) => groupKey === undefined || !canGroupEdit || recordWritable(rights, row);
   // Row moves address subgroups with a nested key; the server receives both levels.
   function groupChange(from: string, to: string) {
     const a = splitNestedKey(from),
@@ -2964,6 +3008,7 @@ function DatabaseViewBody({
     data.relatedSchemas?.[fieldDraft.relationPage]?.find(
       (f) => f.id === inverseField,
     )?.name;
+  useWorkspaceChanges(() => setTargetChanges((n) => n + 1), [fieldDraft.relationPage], newField && fieldDraft.type === "relation" && !!fieldDraft.relationPage);
   const targetId = newField && fieldDraft.type === "relation" ? fieldDraft.relationPage : undefined;
   const loadTarget = useCallback(async (signal: AbortSignal) => {
     if (!targetId) return;
@@ -2975,7 +3020,9 @@ function DatabaseViewBody({
     }
   }, [targetId]);
   useAbortableTask(loadTarget, {
-    onStart: () => setRelationTarget(targetId ? { id: targetId } : undefined),
+    // Read again after a change elsewhere: what is known stays meanwhile.
+    reload: targetChanges,
+    onStart: () => setRelationTarget((known) => (targetId ? (known?.id === targetId ? known : { id: targetId }) : undefined)),
     onSuccess: (loaded) => {
       if (!loaded || loaded.id !== targetId) return;
       if ("error" in loaded) {
@@ -2991,7 +3038,7 @@ function DatabaseViewBody({
           target.role === "viewer"
             ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
             : target.page.locked
-              ? t("Die verknüpfte Datenbank ist gesperrt.", "The linked database is locked.")
+              ? t("Die verknüpfte Datenbank ist schreibgeschützt.", "The linked database is read-only.")
               : undefined,
       });
     },
@@ -3031,7 +3078,12 @@ function DatabaseViewBody({
     !!relationTarget?.version &&
     !relationTarget?.error;
   // Records can be read-only for this person (record permissions).
-  const rowEditable = (r: Row) => editable && r.role !== "viewer";
+  const rowEditable = (r: Row) => recordWritable(rights, r);
+  // Changes of several records are made of all or none: not with one among
+  // them that this person only reads.
+  const writableIds = (ids: string[]) => recordsWritable(rights, data.rows.filter((r) => ids.includes(r.id)));
+  const selectionWritable = editable && (selection.size === 0 || writableIds([...selection.keys()]));
+  const selectionHint = editable && !selectionWritable ? t("Die Auswahl enthält Einträge, die du nur lesen darfst.", "The selection contains records you may only read.") : undefined;
   // Properties only some people change (field-level permissions).
   const lockedFields = new Set(data.readOnlyFields || []);
   // The time tracking button of a record (#963): only for people who may
@@ -3067,14 +3119,20 @@ function DatabaseViewBody({
   const rowChange = <T,>(b: RowCommand, send: (body: RowCommand) => Promise<T>) => {
     const rowId = isCellText(b.rowId) ? b.rowId : null;
     const shown = () => currentRow(rowId)?.version;
+    const key = idempotencyKeyOf(b);
+    // The page along with it, for a change kept when the window goes.
+    const run = (change: RowCommand) => {
+      const body = { pageId: page.id, ...change };
+      return rowChanges.run(key ? keyed(body, key) : body, shown, send);
+    };
     if (b.action === "row.update" && rowId && b.base === undefined && (z.util.isObject(b.cells) || Array.isArray(b.cells))) {
       const cells = currentRow(rowId)?.cells;
       const base = Array.isArray(b.cells)
         ? Object.fromEntries(Object.keys(b.cells).map((key) => [key, cells?.[key] ?? null]))
         : patchBase(cells, b.cells);
-      return rowChanges.run({ ...b, base }, shown, send);
+      return run({ ...b, base });
     }
-    return rowChanges.run(b, shown, send);
+    return run(b);
   };
   const sendCommand = (sent: RowCommand) => {
     // The action's Idempotency-Key stays with it (modules/platform/idempotency-key.ts).
@@ -3189,6 +3247,15 @@ function DatabaseViewBody({
       source = key && chosen.plugin.dataSources?.[key];
     return newPlacement(chosen, source ? JSON.stringify({ [key]: { database: page.id, view: id, properties: guessProperties(source, fields) } }) : "");
   };
+  // Another layout for the same view (#1818): filters, sorting and grouping stay.
+  function changeLayout(type: View["type"]) {
+    if (type === view.type) return;
+    const block = type === "flowlet" && !view.flowlet ? flowletBlocks?.[0] : undefined;
+    updateView({
+      ...viewTypePatch(view, type, { old: [...viewTypeNames[view.type], t(...viewTypeNames[view.type])], next: t(...viewTypeNames[type]) }),
+      ...(block && { flowlet: viewPlacement(block, view.id) }),
+    }).catch(reportError);
+  }
   async function updateView(patch: Partial<View>) {
     return updateSchema(
       fields,
@@ -3398,7 +3465,7 @@ function DatabaseViewBody({
     groupKey: string | undefined,
     touch: "hold" | "none",
   ) {
-    if (!editable || !viewEditable) return;
+    if (!editable || !viewEditable || !canMoveInGroups(row, groupKey)) return;
     const item = e.currentTarget.closest<HTMLElement>("[data-row-id]");
     if (!item) return;
     let over: string | null = null;
@@ -3583,7 +3650,7 @@ function DatabaseViewBody({
   ) {
     // Reading mode (#1347): the view's order stays as saved, but a card
     // still moves to another column – its record changes, not the view.
-    if (!editable || (!viewEditable && !canGroupEdit) || cardDrag.current) return;
+    if (!editable || (!viewEditable && !canGroupEdit) || !canMoveInGroups(row, groupKey) || cardDrag.current) return;
     const wrap = e.currentTarget.closest<HTMLElement>(".record-card-wrap"),
       board = e.currentTarget.closest<HTMLElement>(".board");
     if (!wrap || !board) return;
@@ -3786,7 +3853,7 @@ function DatabaseViewBody({
     return true;
   }
   function orderHandle(row: Row, groupKey?: string) {
-    if (!viewEditable) return null;
+    if (!viewEditable || !canMoveInGroups(row, groupKey)) return null;
     const siblings =
       groupKey !== undefined
         ? rowsOfGroup(groupKey) || []
@@ -4223,7 +4290,9 @@ function DatabaseViewBody({
         )
       );
     }
-    if (f.type === "rollup") return <RollupValue field={f} value={v} />;
+    if (f.type === "rollup") return <RollupValue field={f} value={v} names={labelContext} />;
+    // A checklist by its ticked items, as calendars say it: "1/3".
+    if (f.type === "checklist") return cellLabel(f, v, labelContext) || <span className="muted">—</span>;
     // Web, mail and phone links open (issue #67).
     // "Als Symbol" (#1079): web addresses of URL properties as an icon.
     if (isLinkField(f.type))
@@ -4413,28 +4482,7 @@ function DatabaseViewBody({
   // checkboxes, stars and checklists stay one-tap controls. Values that may
   // not be changed are only shown – with their links.
   function recordValueText(r: Row, f: Field): string {
-    const v = r.cells[f.id];
-    if (isEmptyValue(v, f.type)) return "";
-    const list = (Array.isArray(v) ? v : [v]).filter((x) => !isEmptyValue(x));
-    let text: string;
-    if (f.type === "person") text = list.map((id) => members.find((m) => m.id === id)?.name || "").filter(Boolean).join(", ");
-    else if (f.type === "relation")
-      text = list
-        .map((id) => {
-          const target = related[f.relationPage || ""]?.find((x) => x.id === id);
-          return target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
-        })
-        .join(", ");
-    else if (f.type === "date") text = isCellText(v) ? formatFieldDate(v, f) : "";
-    else if (f.type === "number") text = isCellNumber(v) ? formatFieldNumber(v, f) : cellText(v);
-    else if (f.type === "formula" && formulaDateText(f, v) !== null) text = formulaDateText(f, v) || "";
-    else if (f.type === "formula" && isCellNumber(v)) text = formulaNumberText(f, v) || "";
-    else if (f.type === "sprint") text = data.database.settings?.sprints?.find((s) => s.id === v)?.name || "";
-    else if (f.type === "files") {
-      const names = new Map((data.files || []).map((x) => [x.url, x.name]));
-      text = fileUrls(v).map((url) => fileLabel(url, names)).join(", ");
-    } else text = list.map((x) => cellText(x)).join(", ");
-    text = text.replace(/\s+/g, " ").trim();
+    const text = valueText(r, f);
     return text.length > 80 ? `${text.slice(0, 79)}…` : text;
   }
   function recordFileLinks(v: CellValue) {
@@ -4722,21 +4770,25 @@ function DatabaseViewBody({
             titleText
           )}
         </strong>
-        {/* Every visible property with a value (#130) – and the view's
-            date, shown even when hidden – in fixed lines (#1014):
-            related records, people, dates, the rest. */}
+        {/* Every visible property with a value (#130) in fixed lines
+            (#1014): related records, people, dates, the rest; a checkbox
+            ticked or not (#1823). A hidden date stays hidden like any
+            other property (#1822). */}
         {(() => {
-          const rows = cardRows([
-            ...(dateField && !isEmptyValue(r.cells[dateField.id], dateField.type) ? [dateField] : []),
-            ...cardFields(visibleFields, r.cells, [fields[0].id, dateField?.id]),
-          ]);
+          const rows = cardRows(cardFields(visibleFields, r.cells, [fields[0].id]));
           return (
             (rows.length > 0 || comments > 0) && (
               <div className="card-properties">
                 {rows.map((row) => (
                   <div key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{display(r, f, "button")}</span>
+                      <span key={f.id}>
+                        {f.type === "checkbox" ? (
+                          <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />
+                        ) : (
+                          display(r, f, "button")
+                        )}
+                      </span>
                     ))}
                   </div>
                 ))}
@@ -5320,7 +5372,7 @@ function DatabaseViewBody({
       const renameGroup = pathCollapseKey(path.map((group) => group.key));
       return virtual ? virtualRows(rows, (r, at) => render(r, key, renameGroup, at), key) : rows.map((r) => render(r, key, renameGroup));
     }
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const keys = [...path.map((p) => p.key), g.key],
@@ -5365,7 +5417,7 @@ function DatabaseViewBody({
       canSubEdit &&
       deeperFields
         .slice(0, level - 2)
-        .every((f) => !computedTypes.includes(f.type));
+        .every((f) => fieldWritable(rights, f));
     return (
       <div
         className={`database-group-header database-subgroup-header database-group-level-${level}`}
@@ -5415,7 +5467,7 @@ function DatabaseViewBody({
       const renameGroup = pathCollapseKey(path.map((group) => group.key));
       return rows.map((r) => card(r, key, renameGroup));
     }
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const keys = [...path.map((p) => p.key), g.key],
@@ -5468,7 +5520,7 @@ function DatabaseViewBody({
         </div>
       );
     }
-    return databaseGroups(rows, field, related, members)
+    return databaseGroups(rows, field, related, members, undefined, labelContext)
       .filter((g) => g.rows.length)
       .map((g) => {
         const below = [...path, g],
@@ -5940,9 +5992,10 @@ function DatabaseViewBody({
             titleText
           )}
         </span>
-        <span>
-          {/* Compact: up to three properties with a value (#130). */}
-          {cardFields(visibleFields, r.cells, [fields[0].id], 3).map((f) => (
+        <span className="record-list-properties">
+          {/* Every visible property with a value: as many as fit into the
+              line (#1825), three on phones (app/globals.css). */}
+          {cardFields(visibleFields, r.cells, [fields[0].id], { unticked: false }).map((f) => (
             <span key={f.id}>{display(r, f, "button")}</span>
           ))}
         </span>
@@ -6064,7 +6117,7 @@ function DatabaseViewBody({
   }
   // The selection's bar: status, person and date, each with its editor.
   const phoneBulkFields: BulkField[] = (() => {
-    if (!phoneCards || !editable || phoneLocked) return [];
+    if (!phoneCards || !selectionWritable || phoneLocked) return [];
     const open = (f: Field | undefined) => !!f && !computedTypes.includes(f.type) && !lockedFields.has(f.id);
     const rule = doneRule(fields, data.database.settings)?.field;
     const status = [rule, ...phoneFields, ...fields].find((f) => f?.type === "select" && open(f));
@@ -6213,8 +6266,8 @@ function DatabaseViewBody({
             busy={bulkBusy}
             tooMany={tooManyRows}
             onApply={phoneBulkUpdate}
-            onMove={editable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
-            onDelete={editable && !phoneLocked ? () => recordsAction([...selection.keys()], "delete").catch(reportError) : undefined}
+            onMove={selectionWritable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
+            onDelete={selectionWritable && !phoneLocked ? () => recordsAction([...selection.keys()], "delete").catch(reportError) : undefined}
             onClear={() => setSelection(new Map())}
           />
         )}
@@ -6522,6 +6575,24 @@ function DatabaseViewBody({
                       if (next && next !== view.name) updateView({ name: next }).catch(reportError);
                     }}
                   />
+                </SettingsRow>
+              )}
+              {!panel && (
+                <SettingsRow label={t("Layout", "Layout")}>
+                  <Select
+                    aria-label={t("Layout", "Layout")}
+                    disabled={!viewEditable}
+                    value={view.type}
+                    onChange={(e) => {
+                      if (isViewType(e.target.value)) changeLayout(e.target.value);
+                    }}
+                  >
+                    {layoutTypes().map((type) => (
+                      <option key={type} value={type}>
+                        {t(...viewTypeNames[type])}
+                      </option>
+                    ))}
+                  </Select>
                 </SettingsRow>
               )}
               {!panel && openAsRows()}
@@ -7176,17 +7247,6 @@ function DatabaseViewBody({
       </>
     );
   }
-  // Another layout for the same view: filters, sorting and grouping stay.
-  function changeLayout(type: View["type"]) {
-    if (type === view.type) return;
-    updateView({
-      type,
-      // What a new view of that type starts with (addView).
-      ...(type === "timeline" && !view.timeline && { timeline: NEW_TIMELINE }),
-      ...(type === "gallery" && !view.gallery && { gallery: newGallery }),
-      ...(type === "flowlet" && !view.flowlet && !!flowletBlocks?.[0] && { flowlet: viewPlacement(flowletBlocks[0], view.id) }),
-    }).catch(reportError);
-  }
   async function copyViewLink() {
     try {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, viewId: view.id })}`);
@@ -7217,8 +7277,7 @@ function DatabaseViewBody({
       date: t("Datum", "Date"),
       more: t("Weitere Einstellungen", "More settings"),
     } satisfies Record<SettingsPage, string>;
-    const types = offeredViewTypes();
-    if (!types.includes(view.type)) types.push(view.type);
+    const types = layoutTypes();
     const body = (() => {
       switch (current) {
         case "layout":
@@ -7767,8 +7826,8 @@ function DatabaseViewBody({
                 type="button"
                 className={`icon-button quiet-tool${personalActive ? " active" : ""}`}
                 aria-expanded={quietPanel === "filter"}
-                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
-                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter")}
+                aria-label={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter||noun")}
+                title={personalActive ? t("Filter · eigene Filter aktiv", "Filter · your own filters active") : t("Filter", "Filter||noun")}
                 onClick={() => setQuietPanel((open) => (open === "filter" ? null : "filter"))}
               >
                 <Funnel size={17} weight={personalActive ? "fill" : "regular"} />
@@ -7913,10 +7972,11 @@ function DatabaseViewBody({
           )}
           <button
             className="button compact"
-            disabled={bulkBusy || tooManyRows}
+            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            title={selectionHint}
             onClick={() => {
               setBulkField(
-                fields.find((f) => !computedTypes.includes(f.type))?.id || "",
+                fields.find((f) => !computedTypes.includes(f.type) && !lockedFields.has(f.id))?.id || "",
               );
               setBulkValue(undefined);
               setBulk("update");
@@ -7951,7 +8011,8 @@ function DatabaseViewBody({
           </button>
           <button
             className="button compact danger"
-            disabled={bulkBusy || tooManyRows}
+            disabled={bulkBusy || tooManyRows || !selectionWritable}
+            title={selectionHint}
             onClick={() => setBulk("delete")}
           >
             {t("Löschen", "Delete")}
@@ -7990,7 +8051,7 @@ function DatabaseViewBody({
           {/* A table says the counts once, in its footer (#1347). */}
           {view.type !== "table" && (
             <span>
-              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
+              {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length === 1 ? t("1 Eintrag", "1 record") : `${shown.length} ${t("Einträge", "records")}`}
             </span>
           )}
           <button
@@ -8115,7 +8176,7 @@ function DatabaseViewBody({
                     // Its menu (#796); a finger held on it lifts the column
                     // instead (beginFieldDrag, the menu when let go there).
                     onContextMenu={(e) => {
-                      if (e.defaultPrevented || (!allowFieldChanges && !viewEditable)) return;
+                      if (e.defaultPrevented || (!optionsEditable && !viewEditable)) return;
                       e.preventDefault();
                       const box = e.currentTarget.getBoundingClientRect();
                       setHeaderMenu(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, id: f.id } : { x: box.left + 12, y: box.bottom, id: f.id });
@@ -8142,6 +8203,7 @@ function DatabaseViewBody({
                       }}
                       onKeyDown={(e) => {
                         if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+                        if (!optionsEditable && !viewEditable) return;
                         e.preventDefault();
                         const box = e.currentTarget.getBoundingClientRect();
                         setHeaderMenu({ x: box.left, y: box.bottom, id: f.id });
@@ -8346,7 +8408,7 @@ function DatabaseViewBody({
                           <span className="record-count [font-size:var(--text-sm)]">
                             {/* Grouped: the groups too – said once, here (#1347). */}
                             {grouped && `${groups.length.toLocaleString(LOCALE_TAG)} ${t("Gruppen ·", "Groups ·")} `}
-                            {shownCount.toLocaleString(LOCALE_TAG)} {t("Einträge", "records")}
+                            {shownCount === 1 ? t("1 Eintrag", "1 record") : `${shownCount.toLocaleString(LOCALE_TAG)} ${t("Einträge", "records")}`}
                           </span>
                         )}
                         <button
@@ -8651,6 +8713,7 @@ function DatabaseViewBody({
           rows={shown}
           members={members}
           editable={editable}
+          readOnlyFields={data.readOnlyFields}
           act={act}
           onOpen={setRowId}
         />
@@ -8732,7 +8795,7 @@ function DatabaseViewBody({
           rowEvents={(r) => ({ className: dropClass(r) })}
           editor={
             editable
-              ? (r) => ({
+              ? (r) => rowEditable(r) ? ({
                   property: (f) =>
                     computedTypes.includes(f.type) || fieldLocked(r, f) ? (
                       <span title={lockedTitle(f, r)}>{display(r, f, "block")}</span>
@@ -8763,16 +8826,16 @@ function DatabaseViewBody({
                       userId={userId}
                       pages={pages}
                       members={members}
-                      editable={editable}
+                      editable
                       fields={fields}
-                      templates={editable ? data.rowTemplates : undefined}
+                      templates={data.rowTemplates}
                       draftOf={templateDraft?.rowId === r.id ? templateDraft.templateId : undefined}
                       inline
                       onError={onError}
                       onChanged={onRefresh}
                     />
                   ),
-                })
+                }) : undefined
               : undefined
           }
           onComment={async (r, body) => {
@@ -8931,6 +8994,8 @@ function DatabaseViewBody({
           rows={shown}
           related={related}
           members={members}
+          schemas={data.relatedSchemas}
+          sprints={data.database.settings?.sprints}
           editable={viewEditable}
           onOpenRow={setRowId}
           onSave={(chart, version) =>
@@ -9087,7 +9152,7 @@ function DatabaseViewBody({
       {filterOpen && (
         <Modal sheet
           open
-          onClose={() => setFilterOpen(false)}
+          onClose={closeFilters}
           title={t("Filter bearbeiten", "Edit filters")}
           wide
         >
@@ -9102,7 +9167,8 @@ function DatabaseViewBody({
             members={members}
             me={userId}
             editable={viewEditable}
-            onClose={() => setFilterOpen(false)}
+            start={filterStart}
+            onClose={closeFilters}
             onSave={(filterGroup, version) =>
               updateSchema(
                 fields,
@@ -10624,7 +10690,7 @@ function DatabaseViewBody({
                     {occurrence.date}{" "}
                     {t("aus einer Serie. Änderungen hier gelten für alle Termine.", "from a series. Changes here apply to all occurrences.")}
                   </span>
-                  {selectedEditable && (
+                  {selectedEditable && scheduleWritable(rights, selected, scheduleFields(fields, view).start ?? fields.find((f) => f.type === "date"), scheduleFields(fields, view).end) && (
                     <span className="occurrence-actions flex flex-wrap gap-fixed-6">
                       {(
                         [
@@ -10667,7 +10733,7 @@ function DatabaseViewBody({
                   const credit = coverCredit(selected.cover, data.images);
                   return credit && <CoverCreditLine credit={credit} t={t} />;
                 })()}
-                {selectedEditable && (
+                {selectedEditable && !readingRecord && (
                   <button
                     className="button compact cover-change"
                     onClick={() => setRowCoverPicker(true)}
@@ -10700,7 +10766,7 @@ function DatabaseViewBody({
                   act={act}
                 />
               )}
-            {selectedEditable && !phoneRecord && (
+            {selectedEditable && !readingRecord && !phoneRecord && (
               <div className="row-title-tools flex gap-fixed-4">
                 <button
                   className={`text-button${selected.icon ? "" : " row-icon-add"}`}
@@ -10734,7 +10800,7 @@ function DatabaseViewBody({
                 <span className="row-title-value">
                   {computedTitleText(selected) || t("Ohne Titel", "Untitled")}
                 </span>
-              ) : selectedEditable && titleMode(fields[0]) === "text" ? (
+              ) : selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "text" ? (
                 <RowTitle
                   key={`${selected.id}-${titleApplied}`}
                   value={cellText(selected.cells[fields[0].id])}
@@ -10780,7 +10846,7 @@ function DatabaseViewBody({
                 </span>
               )}
             </h2>
-            {titleSuggest === selected.id && selectedEditable && titleMode(fields[0]) === "text" && (
+            {titleSuggest === selected.id && selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "text" && (
               <div className="record-title-suggest">
                 <AiTitleSuggest
                   pageId={page.id}
@@ -10987,7 +11053,7 @@ function DatabaseViewBody({
                           row={selected}
                           field={f}
                           estimate={f.estimateField && Number.isFinite(Number(selected.cells[f.estimateField])) && selected.cells[f.estimateField] !== null && selected.cells[f.estimateField] !== "" ? Number(selected.cells[f.estimateField]) : null}
-                          editable={selectedEditable}
+                          editable={timerButtonShown({ editable, locked: !!page.locked, rowRole: selected.role, readOnlyFields: data.readOnlyFields, fieldId: f.id })}
                           title={recordTitle}
                           onChanged={onRefresh}
                           onError={onError}
@@ -11000,7 +11066,8 @@ function DatabaseViewBody({
                         rows={data.rows}
                         database={data.database}
                         parent={subtaskParent}
-                        editable={selectedEditable}
+                        // A new subtask names this record in that relation.
+                        editable={selectedEditable && fieldWritable(rights, subtaskParent)}
                         act={act}
                       />
                     )}
@@ -11209,7 +11276,7 @@ function DatabaseViewBody({
                 x={headerMenu.x}
                 y={headerMenu.y}
                 name={f.name}
-                fieldChanges={allowFieldChanges}
+                fieldChanges={optionsEditable}
                 viewEditable={viewEditable}
                 canHide={canHideField(fields, f.id)}
                 type={f.type}
@@ -11224,16 +11291,7 @@ function DatabaseViewBody({
                 canInsertLeft={f.id !== fields[0]?.id}
                 onEdit={() => openFieldSettings(f)}
                 onChangeType={(type) => changeFieldType(f, type).catch(reportError)}
-                onFilter={() => {
-                  if (phoneLayout) {
-                    setPhoneFilterSeed({ view: view.id, field: f.id });
-                    setPhoneSheet("filter");
-                  } else {
-                    setFilterRowView(view.id);
-                    setFilterRowSeed({ view: view.id, field: f.id });
-                    setFilterRowMount((n) => n + 1);
-                  }
-                }}
+                onFilter={() => addFilter(f.id)}
                 onGroup={() => groupByColumn(f).catch(reportError)}
                 onCalculate={(choice) => calculateColumn(f, choice)}
                 onInsert={(side) => {
@@ -11258,6 +11316,7 @@ function DatabaseViewBody({
           y={recordMenu.y}
           count={recordMenu.rowIds.length}
           editable={editable}
+          changeable={writableIds(recordMenu.rowIds)}
           onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
           onDuplicate={() => recordsAction(recordMenu.rowIds, "duplicate").catch(reportError)}
           onDelete={() => recordsAction(recordMenu.rowIds, "delete").catch(reportError)}
@@ -11398,7 +11457,7 @@ function DatabaseViewBody({
           pageId={page.id}
           rowIds={transfer.rowIds}
           initialMode={transfer.mode}
-          canMove={editable}
+          canMove={writableIds(transfer.rowIds)}
           act={act}
           onClose={() => setTransfer(null)}
           onDone={(message) => {

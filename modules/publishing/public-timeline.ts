@@ -30,7 +30,7 @@ import type { ClockHours } from "@/modules/shared/clock-pref";
 const parentId = z.string();
 
 // `hours`: the reader's clock for dates without their own format (#1276).
-export function publicTimelineData(pageId: string, records: Row[], fields: Field[], view: View, t?: (de: string, en: string) => string, hours?: ClockHours) {
+export function publicTimelineData(pageId: string, records: Row[], fields: Field[], view: View, t?: (de: string, en: string) => string, hours?: ClockHours, tag?: string, sprints?: readonly { id: string; name: string }[]) {
   const config = view.timeline || defaultTimeline;
   const { start, end } = scheduleFields(fields, view);
   const hidden = publicHiddenFieldIds(fields);
@@ -43,7 +43,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
   const milestone = fields.find((f) => f.id === config.milestoneField && f.type === "checkbox" && publicIds.has(f.id));
   const labels = (config.labelFields || []).filter((id) => publicIds.has(id)).map((id) => fields.find((f) => f.id === id)).filter((f): f is Field => !!f);
   const groupField = timelineGroupField(fields, view.groupBy),
-    grouping = groupField && publicIds.has(groupField.id) ? timelineGroups(records, groupField, t) : null;
+    grouping = groupField && publicIds.has(groupField.id) ? timelineGroups(records, groupField, t, { tag }) : null;
   const colorField = timelineColorField(fields, config.colorField),
     color = colorField && publicIds.has(colorField.id) ? colorField : undefined;
   const shown = new Set(records.map((r) => r.id));
@@ -61,7 +61,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
         milestone: !!milestone && row.cells[milestone.id] === true,
         detail: labels
           // Formatted like the published cards (dates, numbers in UTC).
-          .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t, hours }))
+          .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t, hours, tag, sprints }))
           .filter(Boolean)
           .join(" · "),
         ...(!!parent && { parent }),

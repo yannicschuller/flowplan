@@ -15,14 +15,16 @@ import { errorMessage } from "@/modules/platform/error-message";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useNearOnce } from "@/modules/ui/ui/observer-effects";
-import { api, downloadBlob } from "@/modules/ui/ui/ui";
+import { api, ApiError, downloadBlob } from "@/modules/ui/ui/ui";
 import { InkLayer } from "@/modules/notebooks/ui/ink/ink-layer";
 import { InkToolbar } from "@/modules/notebooks/ui/ink/ink-toolbar";
 import { useMenuPlacement } from "@/modules/notebooks/ui/ink/menu-placement";
 import { useInkEditor, type InkEditor } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { convertSelection } from "@/modules/notebooks/ui/ink/convert";
 import { fileSubAddress } from "@/modules/shared/file-address";
-import { useFileContent } from "@/modules/ui/ui/file-content";
+import { fileIdOf } from "@/modules/shared/file-cells";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { fileContentChanged, useFileContent } from "@/modules/ui/ui/file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import type { PageSize } from "@/modules/shared/ink/coords";
@@ -157,10 +159,12 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const inkUrl = fileSubAddress(src, "/ink");
   const { reset } = editor;
   // Another version of the PDF (#1659) is shown once nothing is being written
-  // on this one (a save on the earlier one is refused, modules/pdf/ink-store.ts).
+  // on this one (a save on the earlier one is refused, modules/pdf/ink-store.ts); what
+  // is unsaved stays on the pages it was drawn on until it is given up.
   const latest = useFileContent(src);
   const [content, setContent] = useState(latest);
-  if (!annotating && content !== latest) setContent(latest);
+  const outdated = content !== latest;
+  if (outdated && !annotating && !editor.dirty) setContent(latest);
   // Loaded with the PDF; null until then.
   const [ink, setInk] = useState<{ version: number; canEdit: boolean; fileVersion?: number } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -168,6 +172,13 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const [notice, setNotice] = useState<PdfNoticeText | null>(null);
   const [versions, setVersions] = useState<InkVersion[] | null>(null);
   const inkRef = useRef(ink);
+  // Said as soon as it is known, not only with the next save.
+  const stranded = outdated && editor.dirty;
+  const [told, setTold] = useState(false);
+  if (stranded !== told) {
+    setTold(stranded);
+    if (stranded) setNotice({ text: t("Die Datei hat inzwischen eine neue Version. Deine Anmerkungen gehören zur vorigen – öffne die Datei neu.", "The file has a new version by now. Your annotations belong to the previous one – open the file again."), error: true });
+  }
   const [canRecognize, setCanRecognize] = useState(false);
   const loadInk = useCallback(
     async (signal: AbortSignal) =>
@@ -222,6 +233,9 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   }
   // Saves the ink as a new version; true when saved.
   const busy = useRef(false);
+  // The server will never take them (another version of the file, a page
+  // locked meanwhile): the way out is to give them up.
+  const refused = useRef(false);
   async function save(): Promise<boolean> {
     const current = inkRef.current;
     if (!current || busy.current) return false;
@@ -236,6 +250,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
           // The version of the file it was written on (#1659).
           fileVersion: current.fileVersion,
         });
+        refused.current = false;
         inkRef.current = { ...current, version: result.version };
         setInk((now) => (now ? { ...now, version: result.version } : now));
         editor.markSaved(snapshot);
@@ -254,6 +269,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
         } else setNotice(null);
         return true;
       } catch (e) {
+        refused.current = e instanceof ApiError && e.status === 409;
         setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden. Versuche es noch einmal.", "The annotations could not be saved. Try again."), error: true });
         return false;
       }
@@ -262,6 +278,20 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       busy.current = false;
       setSaving(false);
     });
+  }
+  // Before leaving them: saved, or given up when they cannot be. False: stay.
+  async function saveOrDiscard(): Promise<boolean> {
+    if (!editor.dirty || (await save())) return true;
+    if (!refused.current) return false;
+    const question = t("Deine Anmerkungen verwerfen? Mit „Mit Anmerkungen herunterladen“ kannst du sie vorher sichern.", "Discard your annotations? You can keep them first with “Download with annotations”.");
+    if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return false;
+    refused.current = false;
+    setNotice(null);
+    reset(emptyInk());
+    // The file as it is now, also where nobody told of the new version.
+    const fileId = fileIdOf(src);
+    if (fileId) fileContentChanged(fileId);
+    return true;
   }
   async function convert(size: PageSize) {
     const result = await convertSelection(editor, size);
@@ -287,14 +317,13 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       setNotice({ text: errorMessage(e) ?? "", error: true });
     }
   }
-  // The PDF with the ink drawn into it (vectors, original pages).
-  async function downloadAnnotated() {
+  // The PDF with the ink drawn into it (vectors, original pages): the one
+  // shown, which the address may no longer give.
+  async function downloadAnnotated(shown: PdfDocument) {
     setExporting(true);
     const flow = async () => {
-      const response = await fetch(src, { credentials: "same-origin" });
-      if (!response.ok) throw new Error(String(response.status));
       const { flattenInk } = await loadPdfExport();
-      const bytes = await flattenInk(new Uint8Array(await response.arrayBuffer()), editor.docRef.current);
+      const bytes = await flattenInk(await shown.getData(), editor.docRef.current);
       const base = (title || "document.pdf").replace(/\.pdf$/i, "");
       downloadBlob(`${base} (${t("mit Anmerkungen", "annotated")}).pdf`, new Blob([bytes.slice()], { type: "application/pdf" }));
     };
@@ -335,6 +364,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     showVersions,
     loadVersion,
     save,
+    saveOrDiscard,
     downloadAnnotated,
     annotated: hasInk(editor.doc),
     pageInk,

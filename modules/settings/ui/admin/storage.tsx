@@ -12,14 +12,15 @@ import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, ApiError } from "@/modules/ui/ui/ui";
 import { DangerZone, SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { StorageCounts, StorageUsage, bytes, useStorageOverview } from "@/modules/admin/ui/admin-storage";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { useAdminAction, useAdminSave, AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
+import { useAdminAction, useAdminSaveButton, AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
 import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
@@ -141,7 +142,7 @@ export default function StorageSection() {
 // (with its settings) and a run right now.
 function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaited<ReturnType<typeof useStorageOverview>>; onChange: () => Promise<void> }) {
   const t = useT();
-  const [status, run] = useAdminSave();
+  const [status, run] = useAdminSaveButton();
   const [note, setNote] = useState("");
   const backup = data.backup;
   const s3 = storage.data?.objectStorage;
@@ -152,10 +153,11 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
       title={t("Einstellungen der Sicherung", "Backup settings")}
       description={t("S3-Spiegel, Litestream, Zeitplan und wie viele Sicherungen bleiben.", "S3 mirror, Litestream, schedule and how many backups are kept.")}
       actions={
-        <button
-          type="button"
+        <ConfirmButton
           className="button primary compact"
           disabled={status.state === "saving"}
+          state={confirmOf(status)}
+          done={t("Gesichert", "Backed up")}
           onClick={() =>
             run(async () => {
               setNote("");
@@ -165,13 +167,13 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
             })
           }
         >
-          {status.state === "saving" ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
-        </button>
+          {t("Jetzt sichern", "Back up now")}
+        </ConfirmButton>
       }
     >
-      {(note || status.state !== "idle") && (
+      {(note || status.state === "error") && (
         <p className="setting-row admin-note m-[0] text-secondary-text [font-size:var(--text-md)]" role="status">
-          {note} <SaveState status={status} />
+          {note} <SaveState status={status} errorOnly />
         </p>
       )}
       <SettingRow

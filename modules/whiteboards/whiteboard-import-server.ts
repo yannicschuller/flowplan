@@ -47,7 +47,6 @@ export async function storeBoardImages(
   pageId: string,
   workspaceId: string,
   board: ImportedBoard,
-  added = { bytes: 0 },
 ) {
   const urls = new Map<string, string>();
   if (!board.images.length) return urls;
@@ -57,9 +56,9 @@ export async function storeBoardImages(
   for (const image of board.images) {
     const data = Buffer.from(image.data);
     if (data.length > maxFile || verifiedMime(image.mime, data) !== image.mime) continue;
-    await enforceQuota(workspaceId, added.bytes + data.length);
-    await enforceUserStorage(user, added.bytes + data.length);
-    added.bytes += data.length;
+    // The pictures before it are recorded and counted already.
+    await enforceQuota(workspaceId, data.length);
+    await enforceUserStorage(user, data.length);
     const fid = id();
     writeFileSync(resolve(dir, fid), data);
     onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
@@ -120,7 +119,7 @@ export async function importWhiteboardFile(
   if ("pageId" in where) {
     const page = await requirePage(user, where.pageId, true);
     if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     const board = await readBoard(name, bytes);
     return await transaction(async () => {
       const urls = await storeBoardImages(user, page.id, page.workspace_id, board);

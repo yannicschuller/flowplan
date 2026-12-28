@@ -8,7 +8,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { AllCalendars, FolderTargetDialog, Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
+import { AllCalendars, FolderTargetDialog, Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks, OfficeScreen } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
@@ -73,8 +73,8 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
   const { keyHints, mac } = frames;
   const { deleteCollection, duplicateCollection, go, openPageByClick } = navigation;
   const { openPage } = pageOpening;
-  const { chatPlace, collectionId, libraryPlace, mailPlace, meetingId, setCollectionDraft, setNewSubspace, subspaceId } = places;
-  const { chooseTheme, theme } = prefs;
+  const { chatPlace, collectionId, libraryPlace, mailPlace, meetingId, officeFile, officeTitle, setCollectionDraft, setNewSubspace, subspaceId } = places;
+  const { chooseTheme, dark, theme } = prefs;
   const { describeStep } = shortcutActions;
   // The settings' callbacks, stable: the settings are memoised and render
   // again only when their data changes, not with every render of the app.
@@ -281,6 +281,9 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
       {screen === "meetings" && !meetingsShown && !meetingId && (
         <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
       )}
+      {screen === "office" && officeFile && (
+        <OfficeScreen key={officeFile} fileId={officeFile} me={{ id: boot.user.id, name: boot.user.name }} dark={dark} onTitle={officeTitle} />
+      )}
       {screen === "calendars" &&
         (calendarShown ? (
           <AllCalendars
@@ -293,7 +296,11 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
             }}
           />
         ) : (
-          <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}</div>
+          <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">
+            {boot.workspace.guest
+              ? t("„Alle Kalender“ gibt es nur für Mitglieder. Kalender auf Seiten, die mit dir geteilt sind, öffnest du dort.", "“All calendars” is for members only. Calendars on pages shared with you open there.")
+              : t("Der Kalender ist in diesem Arbeitsbereich ausgeschaltet.", "The calendar is switched off in this workspace.")}
+          </div>
         ))}
       {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
         <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>

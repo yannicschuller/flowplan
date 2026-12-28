@@ -2,6 +2,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useId, useRef, useState } from "react";
 import { parseTitleInput, titleDisplayText, titleEditText, titlePlaceholder } from "@/modules/database-model/title-input";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { tellReplaced } from "@/modules/databases/ui/replaced-draft";
 import type { Field, MemberProfile, Row } from "@/modules/shared/types";
 
 function fitTitle(el: HTMLTextAreaElement) {
@@ -59,6 +60,13 @@ export function RowTitle({
     typed.current = null;
     if (title !== value) onSave(title);
   }
+  // Another title arrived while somebody was typing here: said, with their text.
+  useLayoutSync(() => {
+    const replaced = typed.current;
+    if (!replaced || replaced.value === value) return;
+    typed.current = null;
+    if (replaced.text.trim() !== value) tellReplaced(replaced.text);
+  }, [value]);
   const input = useTitleTextarea(focus, draft.text, save);
   return (
     <textarea

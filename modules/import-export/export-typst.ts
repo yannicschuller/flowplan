@@ -77,12 +77,12 @@ const typstLink = (url: string, body: string) =>
 
 const calloutTitle = (type: string) =>
   ({
-    note: ct("Hinweis", "Note"),
+    note: ct("Hinweis", "Note||callout"),
     tip: ct("Tipp", "Tip"),
     important: ct("Wichtig", "Important"),
     warning: ct("Warnung", "Warning"),
     caution: ct("Achtung", "Caution"),
-  })[type] || ct("Hinweis", "Note");
+  })[type] || ct("Hinweis", "Note||callout");
 // The colours of the callout types, as in the print view (modules/import-export/export-pdf.ts).
 const CALLOUT_LOOK = new Map<string, [string, string]>(Object.entries({
   note: ["1a73e8", "eef3fd"],

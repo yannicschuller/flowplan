@@ -12,6 +12,7 @@ import type { Address } from "@/modules/mail/mail-app/addresses";
 import { contactsFromRecords, matchSnippets, newSnippetId } from "@/modules/mail/mail-app/compose";
 import { recordValues, type PlaceholderContext } from "@/modules/mail/mail-app/placeholders";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { concernsPages } from "@/modules/ui/live-reload";
 import { Select } from "@/modules/ui/ui/select";
 import type { JsonMembers } from "@/modules/shared/json-value";
 import { api } from "@/modules/ui/ui/ui";
@@ -23,7 +24,7 @@ import { mailErrorText, useMail, useMailContext } from "./use-mail";
 // ---- Contacts ----
 
 const CONTACTS_TTL_MS = 5 * 60_000;
-type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string }[] }; rows?: { cells: JsonMembers }[] };
+type ContactsData = { database?: { fields: { id: string; name: string; type: string; noTime?: boolean; decimals?: number; format?: string; unit?: string }[] }; rows?: { cells: JsonMembers }[] };
 const contactsCache = new Map<string, { at: number; data: Promise<ContactsData> }>();
 
 function contactsData(databaseId: string): Promise<ContactsData> {
@@ -34,6 +35,13 @@ function contactsData(databaseId: string): Promise<ContactsData> {
   data.catch(() => contactsCache.delete(databaseId));
   return data;
 }
+
+// Records or properties changed meanwhile: read again at the next use.
+if (typeof window !== "undefined")
+  window.addEventListener("flowplan:workspace-changed", (event) => {
+    const pages = (event as CustomEvent<string[]>).detail;
+    for (const id of contactsCache.keys()) if (concernsPages(pages, [id])) contactsCache.delete(id);
+  });
 
 // The addresses of a database's records, kept five minutes.
 export function loadContacts(databaseId: string): Promise<Address[]> {

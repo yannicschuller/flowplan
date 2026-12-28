@@ -3,8 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { menuLevel, searchPageMenu } from "./page-top-bar";
 
-// Protected pages (#950): a space's protection password, "Seite schützen"
-// in the page menu, the lock in the sidebar, "Jetzt sperren", the lock
+// Protected pages (#950): a space's protection password, "Mit Passwort schützen"
+// in the page menu, the key in the sidebar, "Passwort wieder verlangen", the lock
 // screen with a wrong and the right password.
 async function dismissWelcome(page: Page) {
   const welcome = page.getByRole("dialog", { name: /Willkommen bei K-Note/ });
@@ -37,19 +37,23 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   await dismissWelcome(page);
   const content = page.locator(".split-primary .ProseMirror");
   await expect(content).toContainText("Geheimer Inhalt der Seite", { timeout: 30_000 });
-  // "Seite schützen" in the page menu: the sidebar shows the lock.
+  // "Mit Passwort schützen" in the page menu: the sidebar shows the key.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await searchPageMenu(page, "Seite schützen");
   await menuLevel(page);
-  await page.getByRole("menuitem", { name: "Seite schützen" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: false }).click();
   // (On phones the sidebar is closed.)
   if (info.project.name === "desktop")
     await expect(page.locator(".page-nav-title").filter({ hasText: title }).first().locator(".tree-protected")).toBeVisible({ timeout: 15_000 });
-  // Who set the password has the space open in this session: "Jetzt sperren".
+  // Who set the password has the space open in this session: "Passwort wieder verlangen".
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await searchPageMenu(page, "Jetzt sperren");
   await menuLevel(page);
-  await page.getByRole("menuitem", { name: "Jetzt sperren" }).click();
+  // The entry keeps its name and shows as on (#1833), beside "Schreibgeschützt", which is off.
+  await expect(page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: true })).toBeVisible();
+  const readOnly = page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: false });
+  await expect(readOnly.locator(".menu-switch")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Passwort wieder verlangen" }).click();
   await expect(page.getByRole("heading", { name: "Diese Seite ist geschützt" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".split-primary .ProseMirror")).toHaveCount(0);
   // The server holds the content back while locked.
@@ -71,7 +75,7 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
 
 // An open tab switches to the lock screen without a reload when the space
 // is locked elsewhere – through the API (its live channel is closed) or
-// with "Jetzt sperren" in a second tab (BroadcastChannel) – and what was
+// with "Passwort wieder verlangen" in a second tab (BroadcastChannel) – and what was
 // typed right before is not lost (modules/documents/ui/unlock-watch.ts).
 test("an open tab shows the lock screen when another tab or the API locks", async ({ page, context }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
@@ -121,7 +125,7 @@ test("an open tab shows the lock screen when another tab or the API locks", asyn
     .poll(async () => JSON.stringify(await (await page.request.get(`/api/pages/${id}`)).json()), { timeout: 15_000 })
     .toContain("Kurz vor dem Sperren");
 
-  // "Jetzt sperren" in a second tab: the first one follows.
+  // "Passwort wieder verlangen" in a second tab: the first one follows.
   const second = await context.newPage();
   await second.goto(`/#page=${id}`);
   await dismissWelcome(second);
@@ -129,7 +133,7 @@ test("an open tab shows the lock screen when another tab or the API locks", asyn
   await second.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await searchPageMenu(second, "Jetzt sperren");
   await menuLevel(second);
-  await second.getByRole("menuitem", { name: "Jetzt sperren" }).click();
+  await second.getByRole("menuitem", { name: "Passwort wieder verlangen" }).click();
   await expect(heading(second)).toBeVisible({ timeout: 15_000 });
   await expect(heading(page)).toBeVisible({ timeout: 8_000 });
   await expect(editor(page)).toHaveCount(0);

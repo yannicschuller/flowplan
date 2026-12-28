@@ -147,7 +147,7 @@ export const portLabel = (port: string, t: T, node?: WorkflowNode): string => {
   if (PORT_TEXT[port]) return t(PORT_TEXT[port][0], PORT_TEXT[port][1]);
   if (port.startsWith("case:")) {
     const kase = draftItems(node?.config.cases).find((c) => `case:${c.id}` === port);
-    return kase ? kase.label || kase.value || t("Fall", "Case") : t("Fall", "Case");
+    return kase ? kase.label || kase.value || (Array.isArray(kase.values) ? kase.values.filter(Boolean).join(", ") : "") || t("Fall", "Case") : t("Fall", "Case");
   }
   return port;
 };

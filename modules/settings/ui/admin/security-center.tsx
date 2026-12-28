@@ -983,7 +983,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
         rowKey={(e) => String(e.id)}
         empty={readError || loading ? <p className="muted">{readError || t("Wird geladen …", "Loading …")}</p> : <EmptyState icon={<CheckCircle size={20} />} title={t("Keine Ereignisse.", "No events.")} />}
         columns={[
-          { key: "at", header: t("Zeit", "Time"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
+          { key: "at", header: t("Zeit", "Time||moment"), render: (e) => <span title={new Date(e.at).toISOString()}>{dateTime(e.at)}</span> },
           {
             key: "kind",
             header: t("Ereignis", "Event"),

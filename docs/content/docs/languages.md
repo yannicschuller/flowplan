@@ -22,7 +22,7 @@ Unter **Einstellungen → Darstellung & Sprache → Uhrzeit** legst du fest, wie
 
 Das gilt für Uhrzeiten überall in der Oberfläche, etwa „An diesem Tag erledigt“ im [Journal](/journal), Meine Aufgaben, Chat, Besprechungen, Erinnerungen und Daten im Text. Datumseigenschaften in Datenbanken folgen ihr ebenfalls, außer die Eigenschaft legt selbst 24 oder 12 Stunden fest. {since=0.16.0} Auch E-Mails, Push-Hinweise, Chat-Apps, Einladungen zu Besprechungen und Live Activities zeigen Uhrzeiten in deinem Format. Bei **Automatisch** nehmen sie das Format, das dein Gerät zuletzt gemeldet hat – Flowplan merkt es sich, wenn du die Web-App, die Desktop-App oder die App öffnest; vorher gilt die Sprache. {since=0.16.0}
 
-Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten auf Japanisch bekommen die englischen. {since=0.15.0}
+Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten auf Japanisch bekommen die englischen. Womit neue [Office-Dateien](/office-editing) beginnen können (Brief, Rechnung, Pitch und so weiter), gibt es in allen Sprachen. {since=0.17.0}
 
 ### Englisch: britisch oder amerikanisch {since=0.17.0}
 

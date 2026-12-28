@@ -5,7 +5,7 @@ import type { Screen } from "../screen";
 import type { useWorkspaceLayout } from "../use-workspace-layout";
 import type { useFrameTabs } from "../frame-tabs";
 import { type PageLocation, pageLocationHash } from "@/modules/ui/page-location";
-import { CaretRight, CalendarDot, Lock, LockKey } from "@phosphor-icons/react";
+import { CaretRight, CalendarDot, Key, Lock } from "@phosphor-icons/react";
 import { Collapse } from "@/modules/ui/ui/motion";
 import { runWorkspaceAction } from "../background-tasks";
 import { HeldKeyBadge } from "../held-keys";
@@ -193,11 +193,11 @@ export function FavoritesSection({
               <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
               <span>{p.title}</span>
               {/* Locked and protected as in the page tree (#1007). */}
-              {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+              {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
               {!!p.protected_at && (
-                <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
-                  <LockKey size={12} weight="fill" aria-hidden />
-                  <span className="sr-only">{t("Geschützt", "Protected")}</span>
+                <span className="favorite-mark tree-protected inline-flex" title={t("Mit Passwort geschützt", "Protected with password")}>
+                  <Key size={12} weight="fill" aria-hidden />
+                  <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
                 </span>
               )}
               <HeldKeyBadge chord="favorites" number={favoriteNumber(item.at)} />

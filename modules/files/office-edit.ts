@@ -30,5 +30,23 @@ export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind): Offi
 // What can be made new: only what the office server can also edit.
 export const newOfficeKinds = (offer: OfficeOffer | null | undefined) => (offer ? OFFICE_KINDS.filter((kind) => offer.edit.includes(newOfficeExtension(offer.newFormat, kind))) : []);
 
+// What a new file starts with instead of nothing (modules/office/office-start/), made
+// as Microsoft's formats. The first ones are the most common.
+export const OFFICE_STARTS = { document: ["letter", "minutes", "quote"], sheet: ["budget", "timesheet", "invoice"], slides: ["pitch", "status"] } as const satisfies Record<OfficeKind, readonly string[]>;
+export type OfficeStart = (typeof OFFICE_STARTS)[OfficeKind][number];
+export const OFFICE_START_IDS = Object.values(OFFICE_STARTS).flat();
+export const officeStarts = (kind: OfficeKind): readonly OfficeStart[] => OFFICE_STARTS[kind];
+
+// Flowplan's own editors: Microsoft's formats without macros.
+const OWN = new Map<OfficeExtension, OfficeKind>([["docx", "document"], ["xlsx", "sheet"], ["pptx", "slides"]]);
+export const OWN_OFFICE_OFFER: OfficeOffer = { edit: [...OWN.keys()], view: [], newFormat: "ooxml", own: true };
+export const ownOfficeEdits = (extension: string) => isOfficeExtension(extension) && OWN.has(extension);
+export const officeKindOf = (extension: string): OfficeKind | null => (isOfficeExtension(extension) && OWN.get(extension)) || null;
+// Larger ones are only shown: the browser holds all of it in memory.
+export const OWN_OFFICE_MAX_BYTES = 40 * 1024 * 1024;
+// Where the app shows them (modules/office/ui/office-screen.tsx).
+export const officeHash = (fileId: string) => `#office/${fileId}`;
+export const parseOfficeHash = (hash: string) => /^#?office\/([0-9a-f-]{36})$/i.exec(hash)?.[1].toLowerCase() ?? null;
+
 // The page with the editor (src/routes/office.$id.tsx).
 export const officePageUrl = (fileId: string) => `/office/${fileId}`;

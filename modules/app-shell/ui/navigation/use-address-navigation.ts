@@ -26,6 +26,7 @@ import { parseSubspaceHash } from "@/modules/workspaces/subspace-tree";
 import { loadCatalog } from "@/modules/templates/template-catalog-client";
 import { parseChatHash } from "@/modules/chat/chat-client";
 import { parseMailHash, samePlace } from "@/modules/shared/mail-app-route";
+import { parseOfficeHash } from "@/modules/files/office-edit";
 import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/shared/meeting-rules";
 import { CATALOG_LOCALE } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
@@ -57,7 +58,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
   const { newPageFromTemplate } = newPageFlow;
   const { openPage } = pageOpening;
   const { openSearch } = paletteHandle;
-  const { setChatPlace, setCollectionId, setLibraryPlace, setMailPlace, setMeetingId, setSubspaceId } = places;
+  const { setChatPlace, setCollectionId, setLibraryPlace, setMailPlace, setMeetingId, setOfficeFile, setSubspaceId } = places;
   const { setDark, setTheme } = prefs;
   const { useTemplate } = props;
   const { favoriteOpenersRef, printOpenPageRef, sequenceHint, shortcutRef } = shortcutState;
@@ -223,6 +224,18 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
           transitionView(
             () => {
               setScreen("meetings");
+              if (!keepNav) setMobile(false);
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) setMobile(false);
+      } else if (parseOfficeHash(fragment)) {
+        setOfficeFile(parseOfficeHash(fragment));
+        if (screenRef.current !== "office") {
+          screenRef.current = "office";
+          transitionView(
+            () => {
+              setScreen("office");
               if (!keepNav) setMobile(false);
             },
             { kind: "page" },
@@ -468,7 +481,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setShare, setInboxPanel, setCollectionId, setChatPlace, setMailPlace, shortcutRef, setSubspaceId]);
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setShare, setInboxPanel, setCollectionId, setChatPlace, setMailPlace, setOfficeFile, shortcutRef, setSubspaceId]);
   useLayoutSync(() => {
     if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);

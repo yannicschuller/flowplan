@@ -4,7 +4,7 @@ import type { PageDataState } from "./use-page-data";
 export function useProtectedPages({ core }: { core: PageDataState }) {
   "use no memo";
   const { act, data, dataRef, refresh } = core;
-  // "Jetzt sperren" on an unlocked protected page (#950): the space closes
+  // "Passwort wieder verlangen" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
     const spaceId = dataRef.current?.protection?.spaceId;

@@ -19,6 +19,8 @@
 // --check reports when it is out of date.
 // locales/generated/en-US.json holds the American spelling of the English
 // texts that need one (generated from modules/i18n/american-english.mjs).
+// locales/generated/short-texts.json holds the German texts of the short
+// patterns ("Sum of {0}"), which tell them apart (modules/i18n/i18n-catalogs.ts).
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +33,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const localesDir = join(root, "locales");
 // The texts and where they occur (scripts/i18n-extract.mjs).
 const scan = scanSources(root);
-const { keys, german } = scan;
+const { keys, german, germans } = scan;
 
 const sorted = [...keys.keys()].sort((a, b) => a.localeCompare(b, "en"));
 const args = process.argv.slice(2);
@@ -63,6 +65,19 @@ if (!check) {
   mkdirSync(join(localesDir, "generated"), { recursive: true });
   const american = sorted.map((k) => [k, americanEnglish(k.split("||")[0])]).filter(([k, us]) => us !== k.split("||")[0]);
   write(join(localesDir, "generated", "en-US.json"), Object.fromEntries(american));
+}
+// Patterns with fewer than six letters of fixed text (modules/i18n/i18n-catalogs.ts, `strict`).
+if (!check) {
+  const letters = (key) => (key.replace(/\{\d+\}/g, "").match(/\p{L}/gu) || []).length;
+  const short = sorted.filter((k) => k.includes("{0}") && letters(k) < 6 && germans.has(k));
+  write(join(localesDir, "generated", "short-texts.json"), Object.fromEntries(short.map((k) => [k, [...germans.get(k)].sort()])));
+}
+// Keys whose English stands for several German texts: synonyms, or two meanings
+// that need a context ("View||action"). tests/i18n-synonyms.test.ts asks for a
+// decision on every new one.
+if (!check) {
+  const several = sorted.filter((k) => (germans.get(k)?.size ?? 0) > 1);
+  write(join(localesDir, "generated", "german-texts.json"), Object.fromEntries(several.map((k) => [k, [...germans.get(k)].sort()])));
 }
 if (added && !existsSync(join(localesDir, `${added}.json`))) write(join(localesDir, `${added}.json`), {});
 

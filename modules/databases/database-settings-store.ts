@@ -14,12 +14,13 @@ export async function databaseSettings(pageId: string): Promise<DatabaseSettings
   const raw = await batchFact(`settings:${pageId}`, () => one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId));
   return parseDatabaseSettings(raw?.settings);
 }
+const essence = (x: Automation) => JSON.stringify({ ...x, enabled: undefined, createdBy: undefined, since: undefined });
+export const sameRule = (a: Automation, b: Automation) => essence(a) === essence(b);
 // Who a rule acts for and since when: kept while the rule stays the same
 // (switching it on or off included), otherwise the person saving it takes
 // it over, so nobody can make a rule act with someone else's rights.
 export function stampAutomation(user: Identity, a: Automation, before: Automation | undefined) {
-  const essence = (x: Automation) => JSON.stringify({ ...x, enabled: undefined, createdBy: undefined, since: undefined });
-  if (before?.createdBy && before.since && essence(before) === essence(a)) {
+  if (before?.createdBy && before.since && sameRule(before, a)) {
     a.createdBy = before.createdBy;
     a.since = before.since;
   } else {

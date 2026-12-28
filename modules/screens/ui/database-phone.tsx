@@ -713,7 +713,7 @@ export function PhoneTools({
       </ScrollFade>
       <div className="phone-tool-row items-center gap-(--action-gap) overflow-x-auto scrollbar-none overscroll-x-contain" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
         {!without.includes("search") && tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
-        {tool("filter", <Funnel size={17} />, t("Filter", "Filter"), active.filter)}
+        {tool("filter", <Funnel size={17} />, t("Filter", "Filter||noun"), active.filter)}
         {!without.includes("sort") && tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
         {onConfigure && !without.includes("group") && tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
         <span className="phone-tool-gap" />

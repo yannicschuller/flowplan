@@ -909,7 +909,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                       <span
                         className="relative h-1.5 w-12 overflow-hidden rounded-[0.1875rem] [background:var(--surface)] shadow-inset-border"
                         role="meter"
-                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}`)}
+                        aria-label={t(`Pegel ${trackLabel(track)}`, `Level ${trackLabel(track)}||audio`)}
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={Math.round((levels[track] || 0) * 100)}

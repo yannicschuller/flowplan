@@ -245,7 +245,7 @@ test("#921: rights – viewers, read tokens, locked and encrypted databases; hid
   await refused(cleoWrite, "set_view", { databaseId: db, name: "X" });
   await refused(benRead, "set_view", { databaseId: db, name: "X" }, /only read/);
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
-  await refused(benWrite, "set_view", { databaseId: db, name: "X" }, /locked|gesperrt/);
+  await refused(benWrite, "set_view", { databaseId: db, name: "X" }, /read-only|schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", db);
   assert.equal(JSON.stringify(await views(db)), before);
   const sealed = await createPage(wid, vault, ana.id, "Geheim");
@@ -396,7 +396,7 @@ test("#925: update_record replaces one section of the record's document and refu
   await refused(cleoWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele" });
   await refused(benRead, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele" }, /only read/);
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
-  await refused(benWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele", revision: now.documentRevision }, /locked|gesperrt/);
+  await refused(benWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele", revision: now.documentRevision }, /read-only|schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", db);
   assert.equal(recordAnswer.parse(await ok(benWrite, "get_record", { databaseId: db, recordId: record })).documentRevision, now.documentRevision);
 });

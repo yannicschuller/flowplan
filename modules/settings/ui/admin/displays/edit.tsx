@@ -10,11 +10,12 @@ import type { AdminDisplay, AdminDisplayItem, AdminDisplays } from "@/modules/di
 import type { DisplayWindow } from "@/modules/displays/schedule";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { LANGUAGES, LOCALES } from "@/modules/i18n/i18n";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, SaveState, StatusBadge, useSaveButton, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { ItemForm, type ItemDraft } from "./item-form";
 import { itemName, kindNames, platformNames, roomOpenTo, typeNames } from "./names";
@@ -36,7 +37,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
   const [tab, setTab] = useState<Tab>(display.items.length ? "general" : "content");
   const [general, setGeneral] = useState<General | null>(null);
   const [content, setContent] = useState<Content | null>(null);
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const shownGeneral = general ?? generalOf(display);
   const shownContent = content ?? contentOf(display);
   const dirty = !!general || !!content;
@@ -73,23 +74,31 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
       ]}
       footer={
         dirty || status.state !== "idle" ? (
-          <SettingsFooter text={status.state === "idle" ? t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} />}>
+          <SettingsFooter text={status.state === "idle" ? t("Ungespeicherte Änderungen", "Unsaved changes") : <SaveState status={status} errorOnly />}>
             {dirty && (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    setGeneral(null);
-                    setContent(null);
-                  }}
-                >
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !shownGeneral.name.trim()} onClick={save}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setGeneral(null);
+                  setContent(null);
+                }}
+              >
+                {t("Verwerfen", "Discard")}
+              </button>
+            )}
+            {(dirty || status.state !== "error") && (
+              <ConfirmButton
+                className="button primary"
+                state={confirmOf(status)}
+                done={t("Gespeichert", "Saved")}
+                disabled={status.state === "saving" || !shownGeneral.name.trim()}
+                onClick={() => {
+                  if (dirty) return save();
+                }}
+              >
+                {t("Speichern", "Save")}
+              </ConfirmButton>
             )}
           </SettingsFooter>
         ) : undefined

@@ -10,6 +10,7 @@ import { CalendarCheck } from "@phosphor-icons/react";
 import { providerName, type CalendarInfo, type CalendarSyncStatus, initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping } from "@/modules/calendar/calendar-sync-view";
 import type { Field, View } from "@/modules/shared/types";
 import { MappingStatus, syncedAt } from "./calendar-mapping-status";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -96,9 +97,11 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
   const run = async <Result,>(fn: () => Promise<Result>, done: string) => {
     setActing(true);
     setMessage("");
+    let ok = false;
     try {
       await fn();
       setMessage(done);
+      ok = true;
     } catch (e) {
       setMessage(calendarError(e instanceof Error ? e : undefined));
     }
@@ -106,6 +109,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
     setActing(false);
     setRefreshing(true);
     load();
+    return ok;
   };
   if (!status) return <p className="muted">{message || t("Lädt …", "Loading …")}</p>;
   const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });
@@ -140,7 +144,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       },
       t("Verbunden und synchronisiert.", "Connected and synced."),
     );
-  const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), t("Synchronisiert.", "Synced."));
+  const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), "");
   const stop = (m: CalendarSyncMapping) => run(() => api("/api/command", { action: "calendarSync.unmap", id: m.id }), t("Synchronisierung beendet.", "Sync ended."));
   const quoted = (name: string) => t(`„${name}“`, `“${name}”`);
   // Where a calendar is synced: a view here, a view that is gone, or a view of another database.
@@ -192,9 +196,9 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
               </button>
             )}
             {mappingState(m) !== "paused" && (
-              <button className="button" disabled={busy} onClick={() => syncNow(m)}>
+              <ConfirmButton className="button" disabled={busy} done={t("Synchronisiert", "Synced")} onClick={() => syncNow(m)}>
                 {t("Jetzt synchronisieren", "Sync now")}
-              </button>
+              </ConfirmButton>
             )}
             <button className="button" disabled={busy} onClick={() => stop(m)}>
               {t("Synchronisierung beenden", "Stop syncing")}

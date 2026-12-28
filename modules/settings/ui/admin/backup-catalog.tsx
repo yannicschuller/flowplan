@@ -403,7 +403,7 @@ function JobRow({ job }: { job: BackupJob }) {
   useLayoutSync(() => {
     bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
   }, [share]);
-  const what = job.kind === "restore" ? t("Wiederherstellung", "Restore") : t("Prüfung", "Verification");
+  const what = job.kind === "restore" ? t("Wiederherstellung", "Restore||noun") : t("Prüfung", "Verification");
   const subject = `${job.name} (${name(job.target)})`;
   if (job.phase === "error")
     return (

@@ -150,7 +150,7 @@ export async function createMeetingNote(user: Identity, input: Parameters<typeof
   if (!day.journal_date || !day.parent_id) throw new HttpError(400, "Kein Journaltag.");
   const journal = await requirePage(user, day.parent_id, true);
   await requireUnlocked(user, journal);
-  if (journal.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (journal.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const date = day.journal_date;
   const zone = b.zone && validZone(b.zone) ? b.zone : "UTC";
   let { title, start, end, timed } = b.event;

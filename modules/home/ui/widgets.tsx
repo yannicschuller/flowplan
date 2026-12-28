@@ -70,7 +70,7 @@ import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "@/modules/ui/ui/format";
 import { moveFocus } from "@/modules/shared/date-grid";
 import { dayComplete, monthOfDay, shownDay, stepMonth } from "@/modules/home/home-month";
-import { monthGrid, weekdayOrder } from "@/modules/shared/sidebar-month";
+import { entryTime, monthGrid, weekdayOrder } from "@/modules/shared/sidebar-month";
 import "@/modules/home/ui/home-month-row.css";
 import { z } from "zod";
 
@@ -87,7 +87,7 @@ type WidgetData = {
     calendars: number;
     // The "month" display (modules/home/home-month.ts).
     month?: string; total?: number; counts?: Record<string, number>;
-    items: { type: "event" | "task"; day: string | null; title: string; calendar: string; timed: boolean; start: string | null; url?: string; pageId?: string; rowId?: string | null; color?: string }[];
+    items: { type: "event" | "task"; day: string | null; title: string; calendar: string; timed: boolean; start: string | null; end: string | null; url?: string; pageId?: string; rowId?: string | null; color?: string }[];
   };
   database: WidgetAccess & { view?: string; total?: number; properties?: string[]; items?: { id: string; title: string; values: string[]; url: string }[] };
   pinned: { unconfigured: true } | (WidgetAccess & {
@@ -1092,7 +1092,7 @@ function TaskRows({ items, empty }: { items: Task[]; empty: string }) {
               type="checkbox"
               checked={checked}
               disabled={!task.canEdit || checked}
-              aria-label={t(`${task.text} erledigt`, `${task.text} done`)}
+              aria-label={t(`${task.text} erledigt`, `${task.text} done||task`)}
               onChange={() => check(task).catch(env.notifyError)}
             />
             <button type="button" className="home-task-text" onClick={() => (task.url ? open(task.url) : env.openPage(task.pageId, { pageId: task.pageId, ...(!!task.rowId && { rowId: task.rowId }) }))}>
@@ -1201,10 +1201,16 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
   const t = useT();
   const env = useEnv();
   const open = useOpen();
+  // An entry over midnight shows its end on the day it ends, as in the
+  // sidebar's calendar.
+  const timed = i.timed && i.start;
+  const at = timed ? entryTime({ start: Date.parse(timed), end: Date.parse(i.end || timed) }, String(i.day)) : null;
+  const clock = at && clockTime(new Date(at.ms).toISOString());
+  const time = !timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock;
   return (
     <li>
       <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(!!i.rowId && { rowId: i.rowId }) }))}>
-        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{i.timed && i.start ? clockTime(i.start) : t("Ganztägig", "All day")}</span>}
+        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{time}</span>}
         <span>{i.title}</span>
         {/* A device calendar's own colour (#1737) as a dot by its name. */}
         <small className={i.color ? "home-agenda-calendar" : undefined} style={i.color ? ({ "--swatch": i.color } satisfies CSSProperties & { "--swatch": string }) : undefined}>

@@ -280,7 +280,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const commands = useShellCommands({ addPageFlow, core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, pageView, places, prefs, shortcutState, sidePanels, sidebarTabState, view });
   const { canAsk } = commands;
   const sidebarModel = useSidebarModel({ addPageFlow, addressNav, commands, core, dialogs, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, paletteHandle, prefs, shortcutState, treeDrag, treeFolds, treeUi, view });
-  const shortcutActions = useShortcuts({ core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageDraft, pageView, paletteHandle, prefs, shortcutState, sidePanels, view });
+  const shortcutActions = useShortcuts({ core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageDraft, pageView, paletteHandle, places, prefs, shortcutState, sidePanels, view });
   const { runShortcut, printOpenPageNow, describeTab, describeStep } = shortcutActions;
   // describeStep, stable for the records' "Zurück zu …" (#1200).
   const describeStepRef = useRef(describeStep);

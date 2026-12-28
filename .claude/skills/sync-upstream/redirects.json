@@ -6202,6 +6202,70 @@
       "names": [
         "InstallState"
       ]
+    },
+    {
+      "from": "modules/appointments/ui/labels.ts",
+      "to": "modules/scheduling/ui/place-label.ts",
+      "names": [
+        "placeLabel"
+      ]
+    },
+    {
+      "from": "modules/home/dashboard.ts",
+      "to": "modules/document-model/dashboard-tiles.ts",
+      "names": [
+        "mayKnow",
+        "shownTiles",
+        "linkedPages",
+        "linkList"
+      ]
+    },
+    {
+      "from": "modules/databases/database-operations.ts",
+      "to": "modules/databases/cell-patch.ts",
+      "names": [
+        "assertDates"
+      ]
+    },
+    {
+      "from": "modules/databases/database-settings.ts",
+      "to": "modules/databases/database-settings-store.ts",
+      "names": [
+        "sameRule",
+        "essence"
+      ]
+    },
+    {
+      "from": "modules/database-model/table-database.ts",
+      "to": "modules/shared/read-number.ts",
+      "names": [
+        "parseNumber",
+        "readNumber"
+      ]
+    },
+    {
+      "from": "modules/document-model/vocabulary.ts",
+      "to": "modules/shared/vocabulary-schema.ts",
+      "names": [
+        "vocabularySchema",
+        "VocabularySettings"
+      ]
+    },
+    {
+      "from": "modules/database-model/database-chart.ts",
+      "to": "modules/shared/chart-schema.ts",
+      "names": [
+        "chartMeasuresSchema"
+      ]
+    },
+    {
+      "from": "modules/settings-kit/ui/settings-ui.tsx",
+      "to": "modules/ui/ui/form-primitives.tsx",
+      "names": [
+        "SaveActions",
+        "confirmOf",
+        "useSaveButton"
+      ]
     }
   ],
   "packages": [

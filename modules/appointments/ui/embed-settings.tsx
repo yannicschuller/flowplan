@@ -7,12 +7,11 @@ import { Code } from "@phosphor-icons/react";
 import { EMBED_HEIGHT, embedCode, websiteOrigin, type EmbedLook } from "@/modules/appointments/embed";
 import type { OwnType } from "@/modules/appointments/manage";
 import { APPOINTMENT_LIMITS } from "@/modules/appointments/shared";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { NumberField, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { showToast } from "@/modules/ui/ui/toast";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { FIELD, FIELD_INPUT, FIELD_LABEL, FIELD_LINE, PROBLEM, ROW, ROW_ACTIONS, ROW_BUTTON, ROW_TEXT, ROWS, SETTING_BLOCK } from "./styles";
@@ -136,11 +135,9 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
         <button type="button" className="button" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
-        <button type="button" className="button primary" onClick={async () => {
-            if (await copyToClipboard(code)) showToast({ text: t("Code kopiert.", "Code copied.") });
-          }}>
+        <CopyButton className="button primary" value={code}>
           {t("Code kopieren", "Copy code")}
-        </button>
+        </CopyButton>
       </div>
     </Modal>
   );

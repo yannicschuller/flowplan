@@ -5,11 +5,12 @@
 // and the keys for Pexels and Pixabay. Keys are stored sealed and never
 // come back – only where they come from and their last characters.
 import { useState, type FormEvent } from "react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAdmin, type AdminData, type ImageLibraryKeyView } from "../admin-context";
-import { FixLink, InstanceSelect, InstanceSwitch, useAdminSave, useDocs, useInstanceSettings } from "./parts";
+import { FixLink, InstanceSelect, InstanceSwitch, useAdminSave, useAdminSaveButton, useDocs, useInstanceSettings } from "./parts";
 
 type View = NonNullable<AdminData["imageLibrary"]>;
 type Provider = "pexels" | "pixabay" | "openverse";
@@ -91,16 +92,18 @@ function KeyForm({ provider, view }: { provider: "pexels" | "pixabay"; view: Ima
   const t = useT();
   const { mutate, load } = useAdmin();
   const [key, setKey] = useState("");
-  const [status, run] = useAdminSave(key.trim());
+  const [status, runSave] = useAdminSaveButton(key.trim());
+  const [removing, runRemove] = useAdminSave();
+  const busy = status.state === "saving" || removing.state === "saving";
   const send = (apiKey: string | null) =>
-    run(async () => {
+    (apiKey === null ? runRemove : runSave)(async () => {
       await mutate({ action: "admin.imageLibrary", keyFor: provider, apiKey });
       setKey("");
       await load();
     });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (key.trim() && status.state !== "saving") return send(key.trim());
+    if (key.trim() && !busy) return send(key.trim());
   };
   const label = provider === "pexels" ? t("Pexels-API-Schlüssel", "Pexels API key") : t("Pixabay-API-Schlüssel", "Pixabay API key");
   const fromEnv =
@@ -132,15 +135,16 @@ function KeyForm({ provider, view }: { provider: "pexels" | "pixabay"; view: Ima
       <form method="post" action="/api/auth/no-script" className="messenger-form display-grid gap-fixed-12 p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-22)_theme(--spacing-fixed-18)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)]" onSubmit={submit} aria-label={label}>
         <label>
           {view.source === "stored" ? t("Neuer Schlüssel", "New key") : t("Schlüssel", "Key")}
-          <input type="password" readOnly={status.state === "saving"} autoComplete="off" spellCheck={false} maxLength={200} value={key} onChange={(e) => setKey(e.target.value)} />
+          <input type="password" readOnly={busy} autoComplete="off" spellCheck={false} maxLength={200} value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
         <div className="messenger-actions flex flex-wrap gap-fixed-8">
-          <SaveState status={status} />
-          <button className="button primary" disabled={status.state === "saving" || !key.trim()}>
+          <SaveState status={status} errorOnly />
+          <SaveState status={removing} />
+          <ConfirmButton type="submit" className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} disabled={busy || !key.trim()}>
             {t("Speichern", "Save")}
-          </button>
+          </ConfirmButton>
           {view.source === "stored" && (
-            <button type="button" className="button" disabled={status.state === "saving"} onClick={() => send(null)}>
+            <button type="button" className="button" disabled={busy} onClick={() => send(null)}>
               {t("Schlüssel entfernen", "Remove key")}
             </button>
           )}

@@ -33,11 +33,11 @@ export async function notesToRecords(user: Identity, raw: Partial<z.input<typeof
   const b = toRecordsInput.parse(raw);
   const board = await requirePage(user, b.pageId, true);
   if (board.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-  if (board.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (board.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const db = await requirePage(user, b.databaseId, true);
   if (db.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   if (db.workspace_id !== board.workspace_id) throw new HttpError(404, "Seite nicht gefunden.");
-  if (db.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (db.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, db);
   const fields = (await database(db.id)).fields;
   const title = fields[0];

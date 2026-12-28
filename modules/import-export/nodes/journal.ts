@@ -208,7 +208,7 @@ export const journalAppend: NodeImpl = async (ctx) => {
   if (!role) throw new StepError("Das Journal gibt es nicht (mehr).", "validation");
   if (role !== "editor" && role !== "owner") throw new StepError(`${runner.name || runner.email} darf das Journal „${journal.title || "Ohne Titel"}“ nicht bearbeiten.`, "permission");
   if (await behindJournalPin(journal)) throw new StepError("Dieses Journal ist mit einer PIN gesperrt – Workflows schreiben nicht hinein.", "permission");
-  if (journal.locked) throw new StepError("Diese Seite ist gesperrt.", "validation");
+  if (journal.locked) throw new StepError("Diese Seite ist schreibgeschützt.", "validation");
   if (await isEncryptedPage(journal)) throw new StepError("Das Journal liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.", "validation");
   const { date, today } = targetDate(ctx, c);
   if (date > today) throw new StepError("In einen künftigen Tag lässt sich noch nichts schreiben – der Tag entsteht erst, wenn er beginnt.", "validation");
@@ -234,7 +234,7 @@ export const journalAppend: NodeImpl = async (ctx) => {
     throw new StepError(errorMessage(e) ?? "", "validation");
   }
   const day = (await one<Page>("SELECT * FROM pages WHERE id=?", dayId))!;
-  if (day.locked) throw new StepError("Diese Seite ist gesperrt.", "validation");
+  if (day.locked) throw new StepError("Diese Seite ist schreibgeschützt.", "validation");
   await changeDocument(ctx, day, (doc, schema) => {
     const added = blocks.map((b) => PMNode.fromJSON(schema, b));
     const children: PMNode[] = [];

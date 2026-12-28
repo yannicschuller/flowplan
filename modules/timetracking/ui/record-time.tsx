@@ -2,7 +2,7 @@
 import { errorText } from "@/modules/platform/error-message";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -50,6 +50,9 @@ export function RecordTime({
   const [busy, setBusy] = useState(false);
   // An empty date is today, local, at the time of adding (#720).
   const [manual, setManual] = useState({ minutes: "", date: "", note: "", person: "" });
+  // What is wrong with the duration, told at the field.
+  const [wrong, setWrong] = useState<string | null>(null);
+  const wrongId = useId();
   const [showAll, setShowAll] = useState(false);
   useSubscription(() => {
     const reload = () => {
@@ -129,7 +132,8 @@ export function RecordTime({
           onSubmit={(e) => {
             e.preventDefault();
             const value = parseMinutes(manual.minutes);
-            if (!value || value < 1 || value > 24 * 60) return onError(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
+            if (value && value > 24 * 60) return setWrong(t("Höchstens 24 Stunden je Eintrag. Teile längere Zeiten auf mehrere Tage auf.", "At most 24 hours per entry. Split longer times over several days."));
+            if (!value || value < 1) return setWrong(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
             return send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note, zone: localZone(), ...(!!manual.person && { userId: manual.person }) }).then(() =>
               setManual({ ...manual, minutes: "", note: "" }),
             );
@@ -140,7 +144,12 @@ export function RecordTime({
             placeholder={t("z. B. 45 oder 1:30", "e.g. 45 or 1:30")}
             value={manual.minutes}
             inputMode="numeric"
-            onChange={(e) => setManual({ ...manual, minutes: e.target.value })}
+            aria-invalid={wrong ? true : undefined}
+            aria-describedby={wrong ? wrongId : undefined}
+            onChange={(e) => {
+              setWrong(null);
+              setManual({ ...manual, minutes: e.target.value });
+            }}
           />
           <DatePart type="date" aria-label={t("Datum", "Date")} value={timeEntryDay(manual.date)} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
           {/* Where it is narrow: duration and date, the note, then whose time and the button. */}
@@ -158,6 +167,11 @@ export function RecordTime({
           <button className="button compact" disabled={busy || !manual.minutes}>
             {t("Nachtragen", "Add")}
           </button>
+          {wrong && (
+            <p id={wrongId} className="field-error" role="alert">
+              {wrong}
+            </p>
+          )}
         </form>
       )}
       {data.entries.length > 0 && (

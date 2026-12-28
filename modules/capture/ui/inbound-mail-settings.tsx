@@ -17,6 +17,7 @@ import { ArrowsClockwise, Check, Copy, EnvelopeSimple, PencilSimple, Plus, Trash
 import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { Page } from "@/modules/shared/types";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { api, friendlyError } from "@/modules/ui/ui/ui";
@@ -124,13 +125,6 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
       pending.current = false;
       setBusy(false);
       liveErrorRef.current?.(friendlyError(error));
-    }
-  }
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      liveErrorRef.current?.(friendlyError(null));
     }
   }
   const unexpectedError = () => liveErrorRef.current?.(friendlyError(null));
@@ -337,9 +331,7 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
                   <button type="button" className="icon-button" title={t("Bearbeiten", "Edit")} aria-label={t("E-Mail-Eingang bearbeiten", "Edit inbound address")} disabled={busy} onClick={() => edit(a)}>
                     <PencilSimple size={18} />
                   </button>
-                  <button type="button" className="icon-button" title={t("Adresse kopieren", "Copy address")} aria-label={t("Adresse kopieren", "Copy address")} disabled={busy} onClick={() => copy(address).catch(unexpectedError)}>
-                    <Copy size={18} />
-                  </button>
+                  <CopyButton className="icon-button" label={t("Adresse kopieren", "Copy address")} icon={<Copy size={18} />} disabled={busy} value={address} onRefused={(message) => liveErrorRef.current?.(message)} />
                   <button
                     type="button"
                     className="icon-button"

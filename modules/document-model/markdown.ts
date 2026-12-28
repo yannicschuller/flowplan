@@ -429,7 +429,7 @@ export function htmlToMarkdown(
   function lose(node: Node) {
     if (!source) return;
     if (node.attrs.textAlign && node.attrs.textAlign !== "left") source.lossy.add(tr("Ausrichtung", "Alignment"));
-    if (node.attrs.indent) source.lossy.add(tr("Einzug", "Indent"));
+    if (node.attrs.indent) source.lossy.add(tr("Einzug", "Indent||noun"));
     if (node.attrs.dir) source.lossy.add(tr("Textrichtung", "Text direction"));
     if (node.attrs.reactions) source.lossy.add(tr("Reaktionen", "Reactions"));
     if (node.attrs.journalSince || node.attrs.journalContinued) source.lossy.add(tr("Übertragene Aufgaben", "Carried-over tasks"));

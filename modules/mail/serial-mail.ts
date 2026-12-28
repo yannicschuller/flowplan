@@ -56,7 +56,7 @@ const UNSENT_KEEP_MS = 30 * 24 * 3600_000;
 const READ = new Set(["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "person", "created_by", "updated_by", "created_at", "updated_at", "id"]);
 const EMAIL = /^[^\s@<>()",;:\\]{1,64}@[^\s@<>()",;:\\.]+(\.[^\s@<>()",;:\\.]+)+$/;
 
-export type SerialField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string };
+export type SerialField = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; format?: string; unit?: string };
 export type SerialRecipient = { rowId: string; title: string; address: string; cells: Row["cells"] };
 export type SerialList = {
   fields: SerialField[];
@@ -196,7 +196,7 @@ export async function serialRecipients(user: Identity, input: z.infer<typeof sel
   const guest = !!(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", page.workspace_id, user.id));
   const { members } = people.size ? await workspaceMembers(user, page.workspace_id, guest) : { members: [] };
   return {
-    fields: read.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.noTime && { noTime: true }), ...(isNumber(f.decimals) && { decimals: f.decimals }), ...(!!f.unit && { unit: f.unit }) })),
+    fields: read.map((f) => ({ id: f.id, name: f.name, type: f.type, ...(f.noTime && { noTime: true }), ...(isNumber(f.decimals) && { decimals: f.decimals }), ...(!!f.unit && { unit: f.unit }), ...(f.type === "number" && !!f.format && { format: f.format }) })),
     emailFields: emailFields.map((f) => ({ id: f.id, name: f.name })),
     checkboxFields: checkboxFields.map((f) => ({ id: f.id, name: f.name })),
     emailField: emailField.id,

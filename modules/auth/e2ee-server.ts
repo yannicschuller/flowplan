@@ -354,7 +354,7 @@ async function requireEncryptedDocument(user: Identity, pageId: string, write: b
   const space = await encryptedSpace(page.space_id);
   if (!space) throw new HttpError(400, "Keine verschlüsselte Seite.");
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-  if (write && page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (write && page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   return { page, space };
 }
 const toB64 = (data: Uint8Array) => Buffer.from(data).toString("base64");

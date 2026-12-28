@@ -10,6 +10,7 @@ import { Suspense, useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
@@ -26,9 +27,10 @@ import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "@/modules/settings-kit/ui/settings-dialog";
 import type { MeetingListItem, MeetingView, Response as MeetingResponse } from "@/modules/calls/meetings";
 import { meetingHash } from "@/modules/shared/meeting-rules";
-import { formatDay, formatTime, formatWhen } from "@/modules/ui/ui/meeting-format";
+import { browserZone, formatDay, formatTime, formatWhen } from "@/modules/ui/ui/meeting-format";
 import type { MeetingDialogContext } from "./plan-fields";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
+import { placeLabel } from "./place-label";
 import { cn } from "@/modules/ui/cn";
 import { z } from "zod";
 import type { BookingTeam, CalendarQuestion } from "@/modules/calls/meeting-bookings";
@@ -167,7 +169,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     const live = meetingLive(i, now);
     const meta = [
       i.people === 1 ? t("1 Person", "1 person") : t(`${i.people} Personen`, `${i.people} people`),
-      ...(i.series ? [t("Serie", "Series")] : []),
+      ...(i.series ? [t("Serie", "Series||meeting")] : []),
       ...(i.response === "needs" ? [t("Antwort offen", "Not answered")] : []),
     ];
     return (
@@ -191,7 +193,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="truncate">
-              {live && <span className="mr-1.5 text-xs font-semibold text-ok">{t("Läuft", "Live")}</span>}
+              {live && <span className="mr-1.5 text-xs font-semibold text-ok">{t("Läuft", "Live||meeting")}</span>}
               {i.title}
             </span>
             <small className="text-sm font-normal text-muted-foreground">{i.status === "poll" ? t("Abstimmung läuft", "Poll running") : meta.join(" · ")}</small>
@@ -276,7 +278,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             <nav className={cn("meetings-list flex min-w-0 flex-col gap-5", split && "meetings-narrow:hidden")} aria-label={t("Meetings", "Meetings")}>
               {polls.length > 0 && (
                 <section>
-                  <h2 className={DAY_HEADING}>{t("Terminabstimmungen", "Polls")}</h2>
+                  <h2 className={DAY_HEADING}>{t("Terminabstimmungen", "Polls||times")}</h2>
                   <ul className={DAY_LIST}>{polls.map(item)}</ul>
                 </section>
               )}
@@ -327,7 +329,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
 const FOOTER_BUTTON = cn("button at-sheet:flex-auto at-sheet:justify-center");
 
 function responseLabel(t: ReturnType<typeof useT>, r: MeetingResponse) {
-  return { needs: t("Offen", "Pending"), accepted: t("Zugesagt", "Accepted"), declined: t("Abgesagt", "Declined"), tentative: t("Vielleicht", "Maybe") }[r];
+  return { needs: t("Offen", "Pending||reply"), accepted: t("Zugesagt", "Accepted"), declined: t("Abgesagt", "Declined"), tentative: t("Vielleicht", "Maybe") }[r];
 }
 
 // One meeting (rebuilt with the settings dialogs' groups): the waiting
@@ -424,8 +426,15 @@ function MeetingDetailView({
   // The server checks the switches of the meeting's own workspace (and the
   // instance): the open workspace's switches don't apply to a meeting of
   // another workspace, e.g. one opened from an invitation.
-  const callsShown = m.calls;
-  const guestsShown = m.guestLinks;
+  // A booking in person, by phone or with a link of one's own has no call
+  // here, unless one runs.
+  const place = m.booking && m.booking.place.kind !== "call" ? m.booking.place : null;
+  const callsShown = m.calls && (!place || !!m.callRunning);
+  // Times are read where one is; the meeting's own zone is named when it is
+  // another one.
+  const zone = browserZone();
+  // A guest link belongs to the call.
+  const guestsShown = m.guestLinks && (!place || !!m.callRunning || !!m.guest);
   const series = !!m.rule;
   const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
   const admitAll = async () => {
@@ -440,11 +449,6 @@ function MeetingDetailView({
   const minutes = async () => {
     const pageId = await minutesPage();
     if (pageId) openPage(pageId);
-  };
-  const copy = async () => {
-    if (!m.guest) return;
-    await navigator.clipboard.writeText(m.guest.url);
-    showToast({ text: t("Link kopiert.", "Link copied.") });
   };
   // Its call runs on past the planned end (#1126): still "Läuft gerade".
   const status = m.status === "poll" ? "poll" : m.running || m.callRunning ? "running" : "scheduled";
@@ -462,7 +466,7 @@ function MeetingDetailView({
             data-status={status}
           >
             {status === "poll" ? t("Termin wird abgestimmt", "Time is being voted on") : status === "running" ? t("Läuft gerade", "Running now") : t("Geplant", "Planned")}
-            {series && ` · ${t("Serie", "Series")}`}
+            {series && ` · ${t("Serie", "Series||meeting")}`}
           </span>
           <h1 id="mv-title" className="m-0 text-[1.5rem] leading-[1.25] wrap-anywhere at-sheet:text-[1.3125rem]">
             {m.title}
@@ -470,11 +474,11 @@ function MeetingDetailView({
           {m.status !== "poll" && (
             <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-secondary-text">
               <CalendarBlank size={16} className="flex-none text-muted-foreground" aria-hidden />
-              <span>{formatWhen(when, m.duration, m.timeZone, LOCALE_TAG)}</span>
-              <small className="text-sm text-muted-foreground">{m.timeZone}</small>
+              <span>{formatWhen(when, m.duration, zone, LOCALE_TAG)}</span>
+              <small className="text-sm text-muted-foreground">{zone}</small>
             </p>
           )}
-          {m.room && <RoomState room={m.room} minutes={m.duration} zone={m.timeZone} onChanged={refresh} />}
+          {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={refresh} />}
         </div>
         {((callsShown && m.status === "scheduled") || m.pageId) && (
           <div className="no-select flex flex-wrap gap-2 at-sheet:flex-[1_1_100%]">
@@ -508,7 +512,7 @@ function MeetingDetailView({
         // What the visitor gave on the booking page (#1655): only for the
         // member it was booked with.
         <SettingsGroup title={t("Buchung", "Booking")}>
-          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={m.timeZone} onAnswered={async (cancelled) => {
+          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={zone} onAnswered={async (cancelled) => {
               onChanged();
               if (cancelled) navigate("#meetings");
               else await load();
@@ -518,6 +522,17 @@ function MeetingDetailView({
               {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>
             </span>
           </SettingsRow>
+          {place?.value && (
+            <SettingsRow label={t("Ort", "Place")} hint={placeLabel(place.kind, t)}>
+              {place.kind === "link" ? (
+                <a href={place.value} target="_blank" rel="noreferrer">
+                  {place.value}
+                </a>
+              ) : (
+                <span>{place.value}</span>
+              )}
+            </SettingsRow>
+          )}
           {m.booking.team && (
             <SettingsRow label={m.booking.team.name} hint={m.booking.team.hosts.map((h) => h.name).join(", ")}>
               <HostChange bookingId={m.booking.id} name={m.booking.name} hosts={m.booking.team.hosts} others={m.booking.team.others} me={ctx.me.id} onChanged={async (from) => {
@@ -543,7 +558,7 @@ function MeetingDetailView({
       {m.poll && (
         <SettingsGroup title={t("Terminabstimmung", "Finding a time")}>
           {m.poll.map((s) => (
-            <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, m.timeZone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
+            <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, zone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
               {m.me.attendee && (
                 <VoteSelect value={s.mine} onChange={(vote) => { command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: vote } }).catch(reportError); }} />
               )}
@@ -556,7 +571,7 @@ function MeetingDetailView({
           ))}
         </SettingsGroup>
       )}
-      {m.agenda.trim() && (
+      {m.agenda.trim() && m.agenda !== place?.value && (
         <SettingsGroup title={t("Agenda", "Agenda")}>
           <SettingsBlock>
             <p className="m-0 leading-prose whitespace-pre-wrap">{m.agenda}</p>
@@ -599,11 +614,9 @@ function MeetingDetailView({
                   <input
                     className="input mv-link-field min-w-0 flex-auto truncate [font-family:var(--font-mono)] text-sm text-secondary-text at-sheet:text-[0.875rem]"
                     readOnly value={m.guest.url} aria-label={t("Gastlink", "Guest link")} onFocus={(e) => e.currentTarget.select()} />
-                  <button type="button" className="button compact flex-none" onClick={() => {
-                    copy().catch(() => showToast({ text: t("Kopieren fehlgeschlagen.", "Copying failed."), tone: "error" }));
-                  }}>
-                    <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact flex-none" icon={<Copy size={14} aria-hidden />} value={m.guest.url}>
+                    {t("Kopieren", "Copy")}
+                  </CopyButton>
                   <button
                     type="button"
                     className="icon-button flex-none"
@@ -754,7 +767,7 @@ function MeetingDetailView({
               if (await command({ action: "scheduling.cancel", meetingId: m.id }, t("Meeting abgesagt.", "Meeting cancelled."))) navigate(meetingHash());
             }}
           >
-            {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel")}
+            {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel||meeting")}
           </button>
         </footer>
       )}

@@ -931,7 +931,7 @@ async function trashRecord(user: Identity, args: { databaseId: string; recordId:
   const { page, row } = await requireRow(user, args.databaseId, args.recordId, true);
   await requireUnlocked(user, page);
   await requirePlaintext(page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await registeredCommandRunner()(user, { action: "row.delete", pageId: page.id, rowId: row.id });
   return {
     ok: true,
@@ -1365,7 +1365,7 @@ const tools: Tool[] = [
     write: false,
     thirdParty: true,
     run: async (user: Identity, args: { databaseId: string; recordId: string; before?: string; limit?: number }) =>
-      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50 }),
+      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50, plain: true }),
   },
   {
     name: "my_tasks",

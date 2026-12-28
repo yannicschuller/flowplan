@@ -7,13 +7,12 @@ import { CalendarPlus, Plus } from "@phosphor-icons/react";
 import type { OwnType } from "@/modules/appointments/manage";
 import { APPOINTMENT_LIMITS } from "@/modules/appointments/shared";
 import type { TeamType } from "@/modules/appointments/team";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { errorText } from "@/modules/platform/error-message";
 import { browserZone } from "@/modules/ui/ui/meeting-format";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
 import { durationLabel, placeLabel } from "./labels";
 import { ACTIONS, ROW_NOTE, ROW_TEXT, ROW_WARNING, ROWS, SETTING_BLOCK } from "./styles";
@@ -58,15 +57,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
       )}
       {data.page.enabled && (
         <SettingRow label={t("Adresse", "Address")} description={<a href={url} target="_blank" rel="noreferrer">{url}</a>}>
-          <button
-            type="button"
-            className="button"
-            onClick={async () => {
-              if (await copyToClipboard(url)) showToast({ text: t("Adresse kopiert.", "Address copied.") });
-            }}
-          >
-            {t("Kopieren", "Copy")}
-          </button>
+          <CopyButton className="button" value={url} />
         </SettingRow>
       )}
       <form
@@ -100,16 +91,16 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
 }
 const pick = ({ slug, title, intro }: PageText) => ({ slug, title, intro });
 
-// The types, and a new one: made at once, then opened.
-export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, onError }: { types: (OwnType | TeamType)[]; calls: boolean; workspaceId: string; team?: string; onEdit: (id: string) => void; onChanged: () => Promise<void>; onError: (message: string) => void }) {
+// The types, and a new one: made at once, still off, then opened.
+export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, onError }: { types: (OwnType | TeamType)[]; calls: boolean; workspaceId: string; team?: string; onEdit: (id: string, fresh?: boolean) => void; onChanged: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const add = async () => {
     setBusy(true);
     try {
-      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, teamId: team, name: t("Neuer Termin", "New appointment"), timeZone: browserZone() });
+      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, teamId: team, name: t("Neuer Termin", "New appointment"), enabled: false, timeZone: browserZone() });
       await onChanged();
-      onEdit(type.id);
+      onEdit(type.id, true);
     } catch (e) {
       onError(errorText(e));
     } finally {

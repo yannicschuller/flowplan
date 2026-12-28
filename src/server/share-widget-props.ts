@@ -60,6 +60,8 @@ export const publicProps = {
     })),
   }),
   PageIcon: z.object({ name: text, size: number.optional(), emojiSize: number.optional(), className: text.optional() }),
+  LocalDay: z.object({ at: number, tag: text, long: flag.optional() }),
+  CardCheck: z.object({ name: text, checked: flag, state: text }),
   SharePasswordForm: z.object({ token: text }),
   InlineText: z.object({ value: parsedJson.default(null), links: flag.optional(), oneLine: flag.optional(), spans: flag.optional(), className: text.optional() }),
   PublicationCopy: z.object({ token: text, appHref: text.optional(), autoOpen: flag.optional() }),

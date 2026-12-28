@@ -1242,7 +1242,7 @@ export function mathActions(text: string, locale: Locale): MathAction[] {
     const actions: MathAction[] = [];
     const expanded = polyText(poly, locale);
     if (!sameWriting(expanded, input.expr))
-      actions.push({ kind: "expand", label: say("Ausmultiplizieren", "Expand"), text: `= ${expanded}`, latex: `= ${polyLatex(poly)}` });
+      actions.push({ kind: "expand", label: say("Ausmultiplizieren", "Expand||math"), text: `= ${expanded}`, latex: `= ${polyLatex(poly)}` });
     const factored = factor(poly, locale);
     if (factored && !sameWriting(factored.text, expanded) && !sameWriting(factored.text, input.expr))
       actions.push({ kind: "factor", label: say("Faktorisieren", "Factor"), text: `= ${factored.text}`, latex: `= ${factored.latex}` });

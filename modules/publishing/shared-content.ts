@@ -596,7 +596,7 @@ export async function mutateSharedContent(token: string, input: Parameters<typeo
     const s = await source(token, b.pageId, b.rowId);
     if (s.role === "viewer" || (b.action !== "comment" && s.role !== "editor"))
       throw new HttpError(403, "Dieser Link erlaubt diese Aktion nicht.");
-    if (s.page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (s.page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     if (b.action !== "comment" && s.row?.access === "readonly")
       throw new HttpError(403, "Dieser Eintrag ist schreibgeschützt.");
     if (b.action === "comment" && (await moduleOff("comments"))) throw moduleOffError("comments");

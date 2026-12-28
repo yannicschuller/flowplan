@@ -426,7 +426,7 @@ export async function transferSheets(user: Identity, b: Parameters<CommandRunner
   await requireUnlocked(user, target);
   if (source.kind !== "notebook" || target.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
   if (source.id === target.id) throw new HttpError(400, "Das ist dasselbe Notizbuch.");
-  if ((mode === "move" && source.locked) || target.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if ((mode === "move" && source.locked) || target.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if ((await isEncryptedPage(source)) || (await isEncryptedPage(target)))
     throw new HttpError(409, "In verschlüsselten Bereichen nicht möglich.");
   await createNotebook(target.id);

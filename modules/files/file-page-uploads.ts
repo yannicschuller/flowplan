@@ -12,6 +12,7 @@
 // not shrink: a folder keeps the original); with `version` as the new version
 // of that file (#1659).
 import { z } from "zod";
+import { tr } from "@/modules/i18n/locale-tag";
 import { errorText } from "@/modules/platform/error-message";
 import { isCancelled, sendWithProgress, type Progress } from "@/modules/ui/upload-progress";
 
@@ -121,7 +122,7 @@ export function filePageUploads(options: {
           if (next.place.folder) options.onStored?.(next.place.folder);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
-          else patch(key, { state: "failed", error: errorText(error) });
+          else patch(key, { state: "failed", error: error instanceof TypeError ? tr("Keine Verbindung.", "No connection.") : errorText(error) });
         } finally {
           current = null;
         }

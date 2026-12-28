@@ -23,8 +23,7 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const confirmation = (text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
-  return { boot, command, confirmation, errors };
+  return { boot, command, errors };
 }
 
 test("journal settings confirmations show as a neutral notice in the dialog", async ({ page }, info) => {
@@ -74,7 +73,7 @@ test("journal settings confirmations show as a neutral notice in the dialog", as
 });
 
 test("workspace settings confirmations show as info toasts, not as errors", async ({ page }, info) => {
-  const { boot, confirmation, errors } = await setup(page);
+  const { boot, errors } = await setup(page);
   // A pending invitation (the demo may not invite; the settings give it its link).
   const email = `einladung-${info.project.name}-${Date.now()}@example.com`;
   const d = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -84,13 +83,15 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   );
   d.close();
 
-  // "Link kopieren" of a pending invitation.
+  // "Link kopieren" of a pending invitation: the button confirms it (#1844).
   await page.goto("/#settings/members");
   const invitation = page.locator(".ws-invite", { hasText: email });
   await invitation.getByRole("button", { name: "Link kopieren" }).click();
-  await expect(confirmation("Einladungslink kopiert.")).toBeVisible();
+  await expect(invitation.locator('[data-confirm="done"]')).toHaveText("Kopiert");
   await expect(page.locator(".toast-error")).toHaveCount(0);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`^${origin.replace(/[.]/g, "\\.")}/\\?invite=.+`));
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link.startsWith(`${origin}/?invite=`)).toBe(true);
+  expect(link.length).toBeGreaterThan(`${origin}/?invite=`.length);
 
   // A Trello import (the import assistant): its result, then the new database opens.
   const name = `Trello ${info.project.name} ${Date.now()}`;
@@ -100,7 +101,7 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({ name: "board.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(board)) });
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
-  await expect(wizard.getByText(/1 Einträge und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
+  await expect(wizard.getByText(/1 Eintrag und 0 Kommentare importiert\./)).toBeVisible({ timeout: 30_000 });
   await wizard.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.locator(".toast-error")).toHaveCount(0);
   await expect(page.getByText("Erste Karte").first()).toBeVisible();

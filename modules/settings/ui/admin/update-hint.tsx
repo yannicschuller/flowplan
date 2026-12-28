@@ -11,9 +11,9 @@ import { useState } from "react";
 import { ArrowCircleUp, Copy, ShieldWarning } from "@phosphor-icons/react";
 import type { UpdateHint } from "@/modules/admin/update-check";
 import { updateHowTo } from "@/modules/admin/update-howto";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
-import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { useDocs } from "./parts";
 
 export default function UpdateHintCard({ hint, onLater, installMethod }: { hint: UpdateHint; onLater?: () => void; installMethod?: string | null }) {
@@ -22,8 +22,7 @@ export default function UpdateHintCard({ hint, onLater, installMethod }: { hint:
   // Unknown (an older answer): Docker Compose, the usual way.
   const howTo = updateHowTo(installMethod ?? "docker");
   const command = howTo.command;
-  const [copied, setCopied] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [refused, setRefused] = useState("");
   const security = hint.security.length > 0;
   return (
     <section className={`update-hint${security ? " security" : ""}`} aria-labelledby="update-hint-title" data-version={hint.latest}>
@@ -52,25 +51,9 @@ export default function UpdateHintCard({ hint, onLater, installMethod }: { hint:
           <span>{howTo.kind === "helm" ? t("Mit Helm aktualisieren", "Update with Helm") : t("Mit Docker Compose aktualisieren", "Update with Docker Compose")}</span>
           <span className="copy-field flex gap-fixed-6">
             <input readOnly value={command} onFocus={(e) => e.target.select()} spellCheck={false} />
-            <button
-              type="button"
-              className="button compact"
-              onClick={async (e) => {
-                const field = e.currentTarget.previousElementSibling;
-                if (await copyToClipboard(command)) {
-                  setRefused(false);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                } else {
-                  if (field instanceof HTMLInputElement) field.focus();
-                  setRefused(true);
-                }
-              }}
-            >
-              <Copy size={15} aria-hidden="true" /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-            </button>
+            <CopyButton className="button compact" icon={<Copy size={15} aria-hidden="true" />} value={() => (setRefused(""), command)} onRefused={setRefused} />
           </span>
-          {refused && <small role="status">{copyRefusedText(t)}</small>}
+          {refused && <small role="status">{refused}</small>}
         </label>
       )}
       <div className="update-hint-actions flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-16)]">

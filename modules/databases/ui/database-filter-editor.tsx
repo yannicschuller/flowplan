@@ -46,17 +46,25 @@ import type {
   MemberProfile,
   View,
 } from "@/modules/shared/types";
-// A fresh condition on the first property, with its first operator.
-export function newFilterCondition(fields: Field[]): Filter & { kind: "condition" } {
-  const op = operatorsFor(fields[0])[0],
-    timeZone = conditionTimeZone({ op }, fields[0], browserZone());
+// A fresh condition on the first property (or the one named), with its first
+// operator.
+export function newFilterCondition(fields: Field[], fieldId?: string): Filter & { kind: "condition" } {
+  const field = fields.find((f) => f.id === fieldId) ?? fields[0],
+    op = operatorsFor(field)[0],
+    timeZone = conditionTimeZone({ op }, field, browserZone());
   return {
     kind: "condition",
-    field: fields[0].id,
+    field: field.id,
     op,
     value: "",
     ...(!!timeZone && { timeZone }),
   };
+}
+// "Add filter" in a column header's menu (#1793): the filters open with one
+// more condition, on that column.
+export function withStartCondition(group: FilterGroup, fields: Field[], start?: string): FilterGroup {
+  if (!start || filterNodeCount(group) >= MAX_FILTER_NODES) return group;
+  return { ...group, rules: [...group.rules, newFilterCondition(fields, start)] };
 }
 // Time zones for relative conditions: the browser's and UTC first.
 export function useTimeZones() {
@@ -412,6 +420,7 @@ export default function DatabaseFilterEditor<SaveResult>({
   onSave,
   onClose,
   me,
+  start,
 }: {
   view: View;
   version: number;
@@ -425,9 +434,13 @@ export default function DatabaseFilterEditor<SaveResult>({
   onClose: () => void;
   // The reader: "Ich" in person filters (modules/database-model/me-filter.ts).
   me?: string;
+  // Opens with a new condition on this property (#1793).
+  start?: string;
 }) {
   const t = useT();
-  const [edit, setEdit] = useState<{ draft: FilterGroup; version: number } | null>(null);
+  const [edit, setEdit] = useState<{ draft: FilterGroup; version: number } | null>(() =>
+    start ? { draft: withStartCondition(effectiveFilterGroup(view), fields, start), version } : null,
+  );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const remote = JSON.stringify(effectiveFilterGroup(view));

@@ -316,9 +316,14 @@ function DraftComposer({
       if (!composing.current) field.current?.focus();
     });
   };
+  const tooMany = () =>
+    reportError(new Error(t(`Höchstens ${CHAT_LIMITS.attachments} Dateien je Nachricht. Schick die übrigen in einer weiteren.`, `At most ${CHAT_LIMITS.attachments} files per message. Send the others in another one.`)));
   const fromDevice = async (list: Iterable<File> | null) => {
     if (!list || !upload) return;
-    const picked = [...list].slice(0, CHAT_LIMITS.attachments);
+    const all = [...list];
+    const picked = all.slice(0, Math.max(0, CHAT_LIMITS.attachments - files.length - uploading.length));
+    if (picked.length < all.length) tooMany();
+    if (!picked.length) return;
     setUploading((now) => [...now, ...picked.map((file) => file.name)]);
     let done = 0;
     try {
@@ -610,6 +615,7 @@ function DraftComposer({
           pageId=""
           choose={async (item) => ({ id: item.id, url: `/api/files/${item.id}`, name: item.name, mime: item.mime, size: item.size })}
           onPick={(file) => {
+            if (files.length >= CHAT_LIMITS.attachments && !files.some((x) => x.id === file.id)) tooMany();
             setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, CHAT_LIMITS.attachments));
             setPicking(false);
           }}

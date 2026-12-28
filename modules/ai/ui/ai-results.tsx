@@ -185,7 +185,7 @@ export function AiResultsPanel({
       <div className="ai-results-target display-grid gap-2.5 border-b border-border bg-surface px-3.5 py-2.5 at-sheet:px-3">
         <div className="ai-results-target-row flex flex-wrap items-center gap-x-4 gap-y-2 at-sheet:display-grid at-sheet:gap-x-2">
           <label className="ai-results-target-pick min-w-0">
-            <span>{t("Ziel", "Target")}</span>
+            <span>{t("Ziel", "Target||destination")}</span>
             <Select value={targetValue(target)} onChange={(e) => setTarget(group, e.target.value)} disabled={phase === "running"}>
               <option value="">{t("Bitte wählen", "Please choose")}</option>
               {proposal?.source.summarized && <option value="summary">{t("In der Zusammenfassung lassen", "Keep in the summary")}</option>}

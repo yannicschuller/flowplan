@@ -165,7 +165,7 @@ export function SecretVersionsDialog({ file, folderId, spaceId, canEdit, onUploa
                     <span className="display-grid min-w-0 flex-[1_1_12.5rem] gap-0.5">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <strong className="text-md font-semibold">{label}</strong>
-                        {!version.id && <span className={BADGE}>{t("Aktuell", "Current")}</span>}
+                        {!version.id && <span className={BADGE}>{t("Aktuell", "Current||version")}</span>}
                       </span>
                       <span className="text-md text-muted-foreground wrap-anywhere">{[at(version.createdAt), version.createdBy?.name, readable ? sizeText(version.plainSize!) : t("Nicht lesbar", "Not readable")].filter(Boolean).join(" · ")}</span>
                     </span>

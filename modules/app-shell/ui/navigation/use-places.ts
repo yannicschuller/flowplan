@@ -1,5 +1,5 @@
 import { type PageLocation } from "@/modules/ui/page-location";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { parseLibraryHash } from "@/modules/document-model/library";
 import type { CollectionDraft } from "@/modules/database-model/ui/collection-editor";
 import { type ChatPlace } from "@/modules/chat/chat-client";
@@ -25,8 +25,12 @@ export function usePlaces() {
   // sub-space goes into ("Unterbereich hinzufügen").
   const [subspaceId, setSubspaceId] = useState<string | null>(null);
   const [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
+  // #office/<file>, and what the screen knows about it by now.
+  const [officeFile, setOfficeFile] = useState<string | null>(null);
+  const [officeShown, setOfficeShown] = useState<{ name: string; page: { id: string; title: string } } | null>(null);
+  const officeTitle = useCallback((name: string | null, page: { id: string; title: string } | null) => setOfficeShown(name && page ? { name, page } : null), []);
   // For "Retry" on a page that failed to open.
   const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
-  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, mailPlace, setMailPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace, openPageRef };
+  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, mailPlace, setMailPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace, officeFile, setOfficeFile, officeShown, officeTitle, openPageRef };
 }
 export type Places = ReturnType<typeof usePlaces>;

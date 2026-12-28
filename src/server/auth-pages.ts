@@ -136,9 +136,12 @@ export async function shareTargetData() {
 }
 
 export async function presenterData() {
-  const deck = search()("deck")
+  const get = search()
+  const deck = get("deck")
+  // `slides`: the presenter's window of a pptx (modules/office/ui/slides/presenter-link.ts).
+  const slides = get("slides")
   const deckId = deck && /^[0-9a-f-]{36}$/i.test(deck) ? deck : ""
-  return { title: (await serverT())("Referentenansicht", "Presenter view"), props: { deckId } }
+  return { title: (await serverT())("Referentenansicht", "Presenter view"), slides: slides && /^[0-9a-f-]{8,36}$/i.test(slides) ? slides : "", props: { deckId } }
 }
 
 export async function uiKitData() {

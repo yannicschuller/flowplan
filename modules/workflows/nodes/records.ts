@@ -19,17 +19,18 @@ import { assertRowAccess, visibleRows } from "@/modules/record-access/row-access
 import { assertFieldsWritable, hiddenFieldsFor, stripCells, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { behindJournalPin } from "@/modules/workspaces/lock-ancestors";
-import { computedCells } from "@/modules/database-model/database";
+import { computedCells, sortsEmpty } from "@/modules/database-model/database";
 import { relatedForRows } from "@/modules/database-model/related-data";
 import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
 import { APPLY_MODES } from "@/modules/shared/apply-modes";
-import type { Field, FilterNode, Page, Row } from "@/modules/shared/types";
+import type { Field, Page, Row } from "@/modules/shared/types";
 import { conditionGroupSchema, type WorkflowConditionGroup } from "../catalog";
-import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
+import { conditionCount, conditionFilter } from "../conditions";
+import { hasPlaceholders, isEmpty, renderText, renderValue } from "../placeholders";
 import { replyConfig, replyRecipients, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF, REPLY_UNKNOWN } from "@/modules/databases/requester-records";
-import { coerceToField, compareNumberText } from "../values";
+import { coerceToField } from "../values";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { databaseFields, isNumericCell, isWorkflowText, recordValue, refId } from "./data";
@@ -181,6 +182,10 @@ export const recordUpdate: NodeImpl = async (ctx) => {
       const refused = Object.keys(values).filter((k) => locked.has(k));
       if (refused.length) throw new StepError(`Keine Schreibrechte für „${batch.fields.find((f) => f.id === refused[0])?.name}“.`, "permission");
     }
+    // A database rule leaves alone what its person may not change (any more);
+    // refusing would block the change of whoever triggered it.
+    const own = ctx.legacy?.rights?.locked;
+    if (own?.size) values = Object.fromEntries(Object.entries(values).filter(([k]) => !own.has(k)));
     if (c.onlyEmpty) values = Object.fromEntries(Object.entries(values).filter(([k]) => isEmpty({ ...batch.row.cells, ...batch.patch }[k])));
     // A required property keeps its value (#443), as with row.update.
     const cleared = clearedRequired(batch.fields, values, { ...batch.row.cells, ...batch.patch });
@@ -243,8 +248,10 @@ export const recordTemplate: NodeImpl = async (ctx) => {
   if (isTriggerRecord(ctx, c.record)) {
     const batch = ctx.inline!;
     if (!ctx.legacy && ctx.runner) await requireRecordWrite(ctx, batch.databasePage, batch.rowId, batch.fields, []);
+    const locked = ctx.legacy ? ctx.legacy.rights?.locked : ctx.runner ? await unwritableFieldIds(ctx.runner, batch.databasePage, batch.fields) : undefined;
     const { template, mode } = recordTemplateOptions.parse(c);
     batch.templates.push({
+      locked: locked ?? new Set(),
       key: ctx.legacy ? ctx.legacy.ruleId : `wf:${ctx.run.pageId}:${ctx.node.id}`,
       template,
       mode,
@@ -317,22 +324,13 @@ export const recordFind: NodeImpl = async (ctx) => {
   const visible = await visibleRows(ctx.runner!, page, raws);
   const now = new Date();
   const test = (cells: Cells, g: WorkflowConditionGroup): boolean => {
-    const results = g.rules.map((rule) => {
+    // A group without conditions restricts nothing, as in "If".
+    const results = g.rules.filter((rule) => rule.kind !== "group" || conditionCount(rule)).map((rule) => {
       if (rule.kind === "group") return test(cells, rule);
       const cond = rule;
       const field = fields.find((f) => f.id === cond.left.trim());
       if (!field) return false;
-      const filter: FilterNode = {
-        kind: "condition",
-        field: field.id,
-        op: cond.op,
-        value: compareNumberText(cond.op, renderCompare(cond.value || "", ctx.scope)),
-        ...(!!cond.values && { values: cond.values.map((v) => renderCompare(v, ctx.scope)) }),
-        ...(cond.to !== undefined && { to: compareNumberText(cond.op, renderCompare(cond.to, ctx.scope)) }),
-        ...(!!(cond.timeZone || ["in_relative", "not_in_relative"].includes(cond.op)) && { timeZone: cond.timeZone || ctx.scope.timeZone }),
-        ...(cond.days !== undefined && { days: cond.days }),
-      };
-      return matches(cells, filter, field, now, isFormattedText(field, fields));
+      return matches(cells, conditionFilter(cond, ctx.scope, ctx.scope.timeZone, field), field, now, isFormattedText(field, fields));
     });
     if (!results.length) return true;
     return g.join === "or" ? results.some(Boolean) : results.every(Boolean);
@@ -354,6 +352,8 @@ export const recordFind: NodeImpl = async (ctx) => {
       found = found.sort((a, b) => {
         const x = a.cells[f.id],
           y = b.cells[f.id];
+        // Empty values last in both directions, as in a view.
+        if (sortsEmpty(x) || sortsEmpty(y)) return Number(sortsEmpty(x)) - Number(sortsEmpty(y));
         if (isNumericCell(x) && isNumericCell(y)) return (x - y) * dir;
         return cellText(x).localeCompare(cellText(y)) * dir;
       });

@@ -11,6 +11,7 @@ import { adminRequestError } from "../admin-directory";
 import { useCallback, useRef, useState } from "react";
 import { ArrowClockwise, ArrowsClockwise, PaperPlaneTilt } from "@phosphor-icons/react";
 import type { PushStatus } from "@/modules/notifications/push-status";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { ChoiceCards } from "@/modules/settings-kit/ui/settings-dialog";
@@ -58,21 +59,24 @@ export default function PushSection() {
     setChecking(check);
     return api<PushStatus>("/api/admin/push", check ? { action: "check" } : undefined, {}, request.signal)
       .then((result) => {
-        if (!request.signal.aborted) setStatus(result);
+        if (request.signal.aborted) return false;
+        setStatus(result);
+        return true;
       })
       .catch((error) => {
-        if (request.signal.aborted) return;
+        if (request.signal.aborted) return false;
         const message = adminRequestError(error, t);
         setFailed(message);
         errorRef.current?.(message);
+        return false;
       })
       .finally(() => {
         if (!request.signal.aborted) setChecking(false);
       });
   }, [errorRef, t]);
-  const initialLoad = useCallback((signal: AbortSignal) => {
+  const initialLoad = useCallback(async (signal: AbortSignal) => {
     signal.addEventListener("abort", () => pending.current?.abort(), { once: true });
-    return load();
+    await load();
   }, [load]);
   useAbortableTask(initialLoad, { onError: (error) => setFailed(adminRequestError(error, t)) });
   if (!status) return failed ? (
@@ -108,10 +112,9 @@ export default function PushSection() {
         );
 
   const checkButton = (
-    <button type="button" className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} aria-busy={checking}>
-      <ArrowClockwise size={15} aria-hidden className={checking ? "spin" : undefined} />
-      {checking ? t("Wird geprüft …", "Checking …") : t("Erreichbarkeit prüfen", "Check now")}
-    </button>
+    <ConfirmButton className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked||verified")}>
+      {t("Erreichbarkeit prüfen", "Check now")}
+    </ConfirmButton>
   );
   const pendingKey = r.keys.find((k) => !k.signing && k.activeFrom > status.at);
   const signingKey = r.keys.find((k) => k.signing);

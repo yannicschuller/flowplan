@@ -1853,6 +1853,7 @@ label.hit-check {
   grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
 }
 .toolbar-more .color-swatches .color-swatch {
+  justify-content: center;
   width: auto;
   height: 36px;
   min-height: 36px;

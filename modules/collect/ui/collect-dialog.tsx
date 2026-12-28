@@ -5,13 +5,14 @@
 // or to change one. Opened from the folder's toolbar and its share dialog.
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { ArrowsClockwise, Check, Copy, DotsThree, Pause, PencilSimple, Play, Plus, Trash, TrayArrowDown } from "@phosphor-icons/react";
+import { ArrowsClockwise, DotsThree, Pause, PencilSimple, Play, Plus, Trash, TrayArrowDown } from "@phosphor-icons/react";
 import { ASK, COLLECT_DEFAULT_DAYS, COLLECT_DEFAULTS, COLLECT_EMAIL_DAYS, COLLECT_LIMITS, COLLECT_TYPE_NAMES, type CollectLink, type CollectOptions, type CollectState } from "@/modules/collect/collect-config";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { errorMessage } from "@/modules/platform/error-message";
 import { sizeText } from "@/modules/shared/size-text";
 import { cn } from "@/modules/ui/cn";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
@@ -48,8 +49,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
   const [form, setForm] = useState<CollectLink | "new" | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [message, setMessage] = useState(""),
-    [copied, setCopied] = useState("");
+    [message, setMessage] = useState("");
   const publishing = moduleShownIn(useHiddenModules(), "publishing");
   const sharing = usePublicSharing(true);
   const mayMake = publishing && (!sharing || sharing.allowed);
@@ -69,12 +69,6 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
     } finally {
       setBusy(false);
     }
-  };
-  const copy = async (link: Pick<CollectLink, "id" | "url">) => {
-    if (!(await copyToClipboard(link.url))) return setMessage(t("Bitte den Link im Textfeld kopieren.", "Please copy the link in the text field."));
-    setCopied(link.id);
-    setMessage(t("Link kopiert", "Link copied"));
-    setTimeout(() => setCopied((c) => (c === link.id ? "" : c)), 1800);
   };
   const renew = async (link: CollectLink) => {
     if (!(await confirmDanger(t(`Neue Adresse für „${link.title}“? Die bisherige funktioniert dann nicht mehr.`, `New address for “${link.title}”? The current one stops working.`), t("Neue Adresse", "New address")))) return;
@@ -106,7 +100,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
               if (!saved) return;
               setForm(null);
               setMessage(form === "new" ? t("Link erstellt.", "Link created.") : t("Gespeichert.", "Saved."));
-              if (form === "new" && saved !== true) await copy(saved);
+              if (form === "new" && saved !== true && (await copyToClipboard(saved.url))) setMessage(t("Link erstellt und kopiert.", "Link created and copied."));
             }}
           />
         ) : !links ? (
@@ -162,10 +156,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
                     </div>
                     <div className="sh-url collect-url mt-1 flex items-center gap-1.5">
                       <input readOnly aria-label={t(`Adresse von ${link.title}`, `Address of ${link.title}`)} value={link.url} onFocus={(e) => e.target.select()} />
-                      <button type="button" className="button compact" aria-label={t(`Link ${link.title} kopieren`, `Copy link ${link.title}`)} onClick={() => { copy(link).catch(reportError); }}>
-                        {copied === link.id ? <Check aria-hidden /> : <Copy aria-hidden />}
-                        {t("Kopieren", "Copy")}
-                      </button>
+                      <CopyButton className="button compact" aria-label={t(`Link ${link.title} kopieren`, `Copy link ${link.title}`)} value={link.url} onRefused={setMessage} />
                     </div>
                   </li>
                 ))}

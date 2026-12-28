@@ -19,6 +19,7 @@ import { importLookup } from "./types";
 import { personCell } from "@/modules/database-model/person-values";
 import { compileFormula } from "@/modules/shared/formula";
 import { importDate, inferField } from "../zip-import-fields";
+import { yesNoWord } from "@/modules/shared/checkbox-words";
 import type { RollupAggregate } from "@/modules/database-model/rollups";
 import { attr, byTag, children, find, findOne, hasClass, parseHtml } from "./html";
 import { DomUtils } from "htmlparser2";
@@ -225,7 +226,7 @@ export function notionCsvColumns(
         if (filled.some((raw) => !dateOf(raw))) return as(text("property"));
         return as({ field: { id: fid, name, type: "date" }, value: dateOf });
       case "checkbox":
-        return as({ field: { id: fid, name, type: "checkbox" }, value: (raw) => /^(yes|ja|true|1|✓|checked)$/i.test(raw.trim()) });
+        return as({ field: { id: fid, name, type: "checkbox" }, value: (raw) => yesNoWord(raw) === true || /^(1|✓|checked)$/i.test(raw.trim()) });
       case "url":
         return as({ field: { id: fid, name, type: "url" }, value: (raw) => raw.trim().slice(0, 2000) || null });
       case "email":
@@ -274,7 +275,7 @@ export function notionCsvColumns(
       case "number":
         return { field: inferred, value: (raw) => notionNumber(raw) };
       case "checkbox":
-        return { field: inferred, value: (raw) => /^(yes|ja|true)$/i.test(raw.trim()) };
+        return { field: inferred, value: (raw) => yesNoWord(raw) === true };
       case "date":
         return { field: inferred, value: dateOf };
       case "select":

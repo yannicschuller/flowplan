@@ -1,5 +1,6 @@
 "use client";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { readNumber } from "@/modules/shared/read-number";
 import { LocaleProvider, useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { mountConsentEmbeds } from "@/modules/editor-kit/ui/consent-embed";
 import { useRef } from "react";
@@ -20,6 +21,7 @@ import { finishDocumentHtml, wrapTables } from "@/modules/documents/document-htm
 import { mountPluginBlock } from "@/modules/flowlets/ui/plugin-block";
 import { mountWorkflowButton } from "@/modules/editor-kit/ui/workflow-button";
 import { decorateLinkIcons, setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
+import { markVocabulary } from "@/modules/vocabulary/ui/vocabulary-store";
 import { decorateIssueStates, issueStateLabel } from "@/modules/editor-kit/ui/issue-links-store";
 import { formatDateChips } from "@/modules/document-model/date-chip-show";
 import { decorateExpandImages } from "@/modules/ui/expand-items";
@@ -45,6 +47,8 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
   const undecorate = decorateLinkIcons(root);
   // Issue links (#654): their state once the app knows it (never on share links).
   const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
+  // Vocabulary terms (#1799): in the app only, never on share links.
+  const unmarkVocabulary = shareToken ? () => {} : markVocabulary(root, rowId);
   const diagrams = Array.from(
     root.querySelectorAll<HTMLElement>("[data-mermaid]"),
   ).map((element) => mountDiagram(element, element.dataset.mermaid || ""));
@@ -177,8 +181,8 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
         rows.sort((a, b) => {
           const x = text(a),
             y = text(b);
-          const nx = Number(x.replace(/\./g, "").replace(",", ".")),
-            ny = Number(y.replace(/\./g, "").replace(",", "."));
+          const nx = readNumber(x) ?? NaN,
+            ny = readNumber(y) ?? NaN;
           const order =
             x && y && !isNaN(nx) && !isNaN(ny)
               ? nx - ny
@@ -276,6 +280,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
     undecorateImages();
     unmountConsent();
     unmountNextcloud();
+    unmarkVocabulary();
     undecorateIssues();
     pluginHandles.forEach((handle) => handle.destroy());
     workflowHandles.forEach((handle) => handle.destroy());

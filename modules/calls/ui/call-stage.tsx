@@ -408,8 +408,8 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
       {camera && videoAllowed(view.mode) ? <Video stream={camera} mirrored={own} /> : <Avatar name={person.name} userId={person.id} />}
       <span className={cn("absolute bottom-1.5 left-1.5 flex max-w-[calc(100%-0.75rem)] items-center gap-1 overflow-hidden rounded-control px-1.75 py-0.5 text-xs leading-4.5 whitespace-nowrap [.call-frame.small_&]:text-2xs [&>span[title]]:flex-none", camera ? "bg-call-shade text-white" : "bg-call-name-veil")} title={name}>
         {person.speaker && !mic && (
-          <span className={badge("muted")} title={t("Stummgeschaltet", "Muted")}>
-            <MicrophoneSlash size={12} weight="bold" aria-label={t("Stummgeschaltet", "Muted")} />
+          <span className={badge("muted")} title={t("Stummgeschaltet", "Muted||microphone")}>
+            <MicrophoneSlash size={12} weight="bold" aria-label={t("Stummgeschaltet", "Muted||microphone")} />
           </span>
         )}
         <span className="min-w-0 overflow-hidden text-ellipsis">{name}</span>

@@ -4,12 +4,12 @@
 // webhooks have their own section (modules/notifications/ui/webhook-settings.tsx).
 import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useState } from "react";
-import { Copy, Key, Trash } from "@phosphor-icons/react";
+import { Key, Trash } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -56,12 +56,9 @@ function mcpConfig(client: McpClient, url: string, token: string) {
     2,
   );
 }
-function McpSettings({ origin, token, onError }: { origin: string; token: string; onError: (message: string) => void }) {
+function McpSettings({ origin, token }: { origin: string; token: string }) {
   const t = useT();
   const [client, setClient] = useState<McpClient>("claude-code");
-  const copy = async (text: string) => {
-    if (!(await copyToClipboard(text))) onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
-  };
   const url = `${origin}/api/mcp`;
   const config = mcpConfig(client, url, token || "fp_…");
   const hints = {
@@ -92,9 +89,7 @@ function McpSettings({ origin, token, onError }: { origin: string; token: string
         <code className="api-code p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--hover)] [font-family:var(--font-mono)] [font-size:var(--text-md)] wrap-anywhere" aria-label={t("MCP-Adresse", "MCP address")}>
           {url}
         </code>
-        <button className="button" onClick={() => copy(url)}>
-          <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button" value={url} />
       </SettingRow>
       <div className="setting-row wide">
         <div className="setting-text display-grid min-w-[0]">
@@ -122,9 +117,9 @@ function McpSettings({ origin, token, onError }: { origin: string; token: string
             {config}
           </pre>
           <div className="api-row-actions flex flex-wrap gap-fixed-8">
-            <button className="button" onClick={() => copy(config)}>
-              <Copy size={14} aria-hidden /> {t("Konfiguration kopieren", "Copy configuration")}
-            </button>
+            <CopyButton className="button" value={config}>
+              {t("Konfiguration kopieren", "Copy configuration")}
+            </CopyButton>
           </div>
         </div>
       </div>
@@ -295,7 +290,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
           {t("Beispiel:", "Example:")} <code>curl -H &quot;Authorization: Bearer fp_…&quot; {origin}/api/bootstrap</code>
         </p>
       </SettingGroup>
-      {aiShown && <McpSettings onError={onError} origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />}
+      {aiShown && <McpSettings origin={origin} token={fresh?.value.startsWith("fp_") ? fresh.value : ""} />}
     </>
   );
 }

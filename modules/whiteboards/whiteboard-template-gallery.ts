@@ -459,7 +459,7 @@ export const galleryTemplates: GalleryTemplate[] = [
         h: 240,
         cells: [
           [t("Zeit", "Time"), t("Thema", "Topic"), t("Verantwortlich", "Owner||task")],
-          ["10:00", t("Begrüßung", "Welcome"), ""],
+          ["10:00", t("Begrüßung", "Welcome||agenda"), ""],
           ["10:10", "", ""],
           ["10:30", "", ""],
           ["10:50", t("Nächste Schritte", "Next steps"), ""],

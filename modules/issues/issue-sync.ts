@@ -1,5 +1,5 @@
-// Two-way sync between a database and the issues of a GitHub, GitLab or
-// Forgejo/Gitea repository (git-integration.ts only links commits and pull
+// Two-way sync between a database and the issues of GitHub, GitLab or
+// Forgejo/Gitea repositories (git-integration.ts only links commits and pull
 // requests). The connections and mappings it runs on are issue-connections.ts,
 // the providers' APIs provider-api.ts.
 //
@@ -18,7 +18,7 @@ import { errorMessage } from "@/modules/platform/error-message";
 import { personCell, personIds } from "@/modules/database-model/person-values";
 import { createHash } from "node:crypto";
 import { and, asc, eq, getTableColumns, gte, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
-import { audit, id, one, transaction, nowText } from "@/modules/platform/db";
+import { all, audit, id, one, transaction, nowText, sql as dialect } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { issueConnectionsTable } from "@/modules/platform/db-schema/issue-connections";
@@ -54,19 +54,23 @@ import {
   clientFor,
   connector,
   databaseFields,
+  dropRepository,
+  ensureRepositoryOptions,
   firstConnection,
   hookAad,
+  lockMapping,
   mapConfig,
   mapOf,
   parse,
   saveConnectionState,
+  sqlTime,
   type ConnectionRow,
   type ConnectionState,
   type LinkRow,
   type MapRow,
-  type MapState,
   type People,
 } from "./issue-connections";
+import { optionOf, parseMapState, publicMapState, repoNames, repositoryOption, reposOf, sameRepo, type MapState, type PublicMapState, type RepoState } from "./issue-sync-repos";
 
 const MINUTE = 60_000;
 const POLL_EVERY = 10 * MINUTE;
@@ -91,7 +95,6 @@ const runtime: typeof globalThis & {
 type Cells = Row["cells"];
 type LocalView = { title: string; body?: string | null; status?: string; labels?: string[]; assignee?: string | string[]; due?: string };
 type RowData = { id: string; cells: string; created_at: string | null; updated_at: string | null; access: string; created_by: string | null };
-const sqlTime = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 const fromSql = (text: string | null | undefined) => (text ? Date.parse(text.replace(" ", "T") + (text.endsWith("Z") ? "" : "Z")) || 0 : 0);
 const hash = (value: LocalView | (RemoteView[keyof RemoteView] | undefined)[]) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sorted = (list: string[]) => [...new Set(list)].sort();
@@ -148,7 +151,7 @@ function remoteProjection(config: IssueSyncConfig, view: Partial<RemoteView>) {
 }
 
 // Property values from an issue (only the mapped ones).
-function cellsFromIssue(config: IssueSyncConfig, fields: Field[], users: Map<string, string>, issue: RemoteIssue, current: Cells) {
+function cellsFromIssue(config: IssueSyncConfig, fields: Field[], users: Map<string, string>, issue: RemoteIssue, current: Cells, repo: string) {
   const patch: Cells = {};
   patch[config.title] = issue.title.slice(0, 10000);
   if (config.body && config.body !== "@document") patch[config.body] = issue.body.slice(0, 10000);
@@ -173,13 +176,14 @@ function cellsFromIssue(config: IssueSyncConfig, fields: Field[], users: Map<str
     patch[config.assignee] = field ? personCell(field, uids) : uids[0] || "";
   }
   if (config.milestone) patch[config.milestone] = issue.milestone?.due && validDateValue(issue.milestone.due) ? issue.milestone.due : "";
-  Object.assign(patch, readOnlyCells(config, fields, issue));
+  Object.assign(patch, readOnlyCells(config, fields, issue, repo));
   return patch;
 }
-function readOnlyCells(config: IssueSyncConfig, fields: Field[], issue: Pick<RemoteIssue, "number" | "url">) {
+function readOnlyCells(config: IssueSyncConfig, fields: Field[], issue: Pick<RemoteIssue, "number" | "url">, repo: string) {
   const patch: Cells = {};
   if (config.number) patch[config.number] = fields.find((f) => f.id === config.number)?.type === "number" ? issue.number : `#${issue.number}`;
   if (config.url) patch[config.url] = issue.url;
+  if (config.repository) patch[config.repository] = optionOf(fields.find((f) => f.id === config.repository)?.options, repo) || repositoryOption(repo);
   return patch;
 }
 
@@ -229,7 +233,10 @@ type Context = {
   config: IssueSyncConfig;
   connection: ConnectionRow;
   who: Identity;
+  // One context per repository; `repo` is its state in the map.
   api: IssueApi;
+  repo: RepoState;
+  several: boolean;
   fields: Field[];
   // Flowplan user ID → login, login (lower case) → user ID.
   logins: Map<string, string>;
@@ -254,9 +261,19 @@ async function peopleMaps(connection: ConnectionRow) {
   }
   return { logins, users };
 }
-async function saveMapState(pageId: string, patch: MapState) {
-  const [row] = await orm.select({ state: M.state }).from(M).where(eq(M.page_id, pageId)).limit(1);
-  if (row) await orm.update(M).set({ state: JSON.stringify({ ...parse<MapState>(row.state, {}), ...patch }) }).where(eq(M.page_id, pageId));
+// What a run found out goes into the map as it is now: repositories added
+// or removed while it ran stay added or removed.
+async function saveRun(map: MapRow, patch: MapState, results: RepoState[]) {
+  await lockMapping(map.page_id);
+  const row = await mapOf(map.page_id);
+  if (!row || row.connection_id !== map.connection_id || row.created_at !== map.created_at) return;
+  const repos = reposOf(row).map((r) => {
+    const mine = results.find((x) => sameRepo(x.repo, r.repo) && x.since === r.since);
+    return mine ? { ...mine, repo: r.repo } : r;
+  });
+  for (const r of results) if (!repos.some((x) => sameRepo(x.repo, r.repo))) await dropRepository(map.page_id, r.repo);
+  const { repos: _repos, gone: _gone, ...rest } = patch;
+  await orm.update(M).set({ state: JSON.stringify({ ...parseMapState(row.state), ...rest, cursor: repos[0].cursor, repos }) }).where(eq(M.page_id, map.page_id));
 }
 const rowOf = async (ctx: Context, rowId: string): Promise<RowData | undefined> =>
   (
@@ -272,7 +289,7 @@ const localUpdated = async (rowId: string, row: RowData) =>
     fromSql((await orm.select({ updated_at: rowDocumentsTable.updated_at }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, rowId)).limit(1))[0]?.updated_at),
   );
 const linkOfIssue = async (ctx: Context, issueId: string) =>
-  await firstLink(and(eq(L.provider, ctx.connection.provider), eq(L.repo, ctx.map.repo), eq(L.issue_id, issueId)));
+  await firstLink(and(eq(L.provider, ctx.connection.provider), eq(L.repo, ctx.repo.repo), eq(L.issue_id, issueId)));
 const currentHash = async (ctx: Context, rowId: string) => {
   const row = await rowOf(ctx, rowId);
   return row ? hash(await localView(ctx.config, ctx.logins, rowId, parse<Cells>(row.cells, {}))) : "";
@@ -288,7 +305,7 @@ async function applyIssue(ctx: Context, issue: RemoteIssue, link: LinkRow | unde
         if (rowId && !(await rowOf(ctx, rowId))) return false; // in the trash
         if (!rowId) {
           rowId = id();
-          const cells = cellsFromIssue(ctx.config, ctx.fields, ctx.users, issue, {});
+          const cells = cellsFromIssue(ctx.config, ctx.fields, ctx.users, issue, {}, ctx.repo.repo);
           await orm
             .insert(rowsTable)
             .values({ id: rowId, page_id: ctx.page.id, cells: JSON.stringify(cells), position: Date.now(), created_by: ctx.who.id, updated_by: ctx.who.id });
@@ -297,7 +314,7 @@ async function applyIssue(ctx: Context, issue: RemoteIssue, link: LinkRow | unde
         } else {
           const row = (await rowOf(ctx, rowId))!;
           const before = parse<Cells>(row.cells, {});
-          const after = { ...before, ...cellsFromIssue(ctx.config, ctx.fields, ctx.users, issue, before) };
+          const after = { ...before, ...cellsFromIssue(ctx.config, ctx.fields, ctx.users, issue, before, ctx.repo.repo) };
           if (JSON.stringify(after) !== JSON.stringify(before)) {
             await orm
               .update(rowsTable)
@@ -315,7 +332,7 @@ async function applyIssue(ctx: Context, issue: RemoteIssue, link: LinkRow | unde
       }),
     );
   } catch (error) {
-    ctx.state.error = errorMessage(error) || "Unknown error";
+    ctx.repo.error = errorMessage(error) || "Unknown error";
     return false;
   }
 }
@@ -327,7 +344,7 @@ async function storeLink(ctx: Context, rowId: string, issue: RemoteIssue, localH
       page_id: ctx.page.id,
       row_id: rowId,
       provider: ctx.connection.provider,
-      repo: ctx.map.repo,
+      repo: ctx.repo.repo,
       issue_id: issue.id,
       number: issue.number,
       url: issue.url.slice(0, 1000),
@@ -353,7 +370,7 @@ async function storeLink(ctx: Context, rowId: string, issue: RemoteIssue, localH
 async function conflict(ctx: Context, rowId: string, issue: RemoteIssue, remoteWins: boolean) {
   ctx.state.conflicts = (ctx.state.conflicts || 0) + 1;
   await transaction(async () =>
-    await audit(ctx.who.id, "issueSync.conflict", rowId, `${providerName[ctx.connection.provider]} #${issue.number}: ${remoteWins ? "remote" : "local"}`),
+    await audit(ctx.who.id, "issueSync.conflict", rowId, `${providerName[ctx.connection.provider]} ${ctx.several ? ctx.repo.repo : ""}#${issue.number}: ${remoteWins ? "remote" : "local"}`),
   );
 }
 
@@ -367,14 +384,14 @@ async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
     const [known] = await orm
       .select({ one: sql`1` })
       .from(CL)
-      .where(and(eq(CL.provider, ctx.connection.provider), eq(CL.repo, ctx.map.repo), eq(CL.remote_id, c.id)))
+      .where(and(eq(CL.provider, ctx.connection.provider), eq(CL.repo, ctx.repo.repo), eq(CL.remote_id, c.id)))
       .limit(1);
     if (known) continue;
     const text = `${c.body.trim()}\n\n— ${c.author || "?"} (${providerName[ctx.connection.provider]})${c.url ? ` ${c.url}` : issue.url ? ` ${issue.url}` : ""}`;
     await transaction(async () => {
       const cid = id();
       await orm.insert(commentsTable).values({ id: cid, page_id: ctx.page.id, row_id: rowId, author_id: ctx.who.id, body: text.slice(0, 5000) });
-      await orm.insert(CL).values({ comment_id: cid, page_id: ctx.page.id, provider: ctx.connection.provider, repo: ctx.map.repo, remote_id: c.id });
+      await orm.insert(CL).values({ comment_id: cid, page_id: ctx.page.id, provider: ctx.connection.provider, repo: ctx.repo.repo, remote_id: c.id });
     });
     added++;
   }
@@ -406,14 +423,14 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
     await transaction(async () =>
       await orm
         .insert(CL)
-        .values({ comment_id: c.id, page_id: ctx.page.id, provider: ctx.connection.provider, repo: ctx.map.repo, remote_id: posted.id })
+        .values({ comment_id: c.id, page_id: ctx.page.id, provider: ctx.connection.provider, repo: ctx.repo.repo, remote_id: posted.id })
         .onConflictDoNothing(),
     );
   }
 }
 
 async function pull(ctx: Context) {
-  let cursor = ctx.state.cursor ?? (ctx.config.importExisting ? null : ctx.map.created_at);
+  let cursor = ctx.repo.cursor ?? (ctx.config.importExisting ? null : ctx.repo.since);
   let pulled = 0;
   for await (const issues of ctx.api.changed(cursor ?? null)) {
     for (const issue of issues) {
@@ -448,112 +465,198 @@ async function pull(ctx: Context) {
       cursor = Math.max(cursor || 0, issue.updatedAt);
     }
   }
-  ctx.state.cursor = cursor ?? undefined;
-  ctx.state.lastPull = Date.now();
-  ctx.state.pulled = pulled;
+  ctx.repo.cursor = cursor ?? undefined;
+  ctx.repo.lastPull = Date.now();
+  return pulled;
+}
+
+// The "Repository" property follows the link: filled for records linked
+// before it was mapped, and put back when it was changed (an issue stays
+// in its repository). A copy like number and address: nothing is pushed.
+async function restoreRepositories(ctx: Context, repos: RepoState[]) {
+  const key = ctx.config.repository;
+  if (!key) return;
+  const options = ctx.fields.find((f) => f.id === key)?.options;
+  for (const { repo } of repos) {
+    const option = optionOf(options, repo) || repositoryOption(repo);
+    // Raw: the property's value, with the dialect's JSON path (jsonKey).
+    const rows = await all<{ id: string }>(
+      `SELECT r.id FROM issue_links l JOIN rows r ON r.id=l.row_id AND r.page_id=l.page_id WHERE l.page_id=? AND l.repo=? AND COALESCE(${dialect.jsonKey("r.cells")},'')<>?`,
+      ctx.page.id,
+      repo,
+      key,
+      option,
+    );
+    for (let i = 0; i < rows.length; i += 200)
+      await transaction(async () => {
+        for (const { id: rowId } of rows.slice(i, i + 200)) {
+          const row = ctx.hidden.has(rowId) ? undefined : await rowOf(ctx, rowId);
+          if (row)
+            await orm
+              .update(rowsTable)
+              .set({ cells: JSON.stringify({ ...parse<Cells>(row.cells, {}), [key]: option }), version: sql`${rowsTable.version} + 1` })
+              .where(eq(rowsTable.id, rowId));
+        }
+      });
+  }
 }
 
 // Records to push: queued ones and, on the poll, those changed since the
 // last scan (also documents, whose edits do not pass the record hooks).
+// `repo`: of the issue already linked.
+type Candidate = { id: string; repo: string | null; scanned?: true };
 async function pushCandidates(ctx: Context, scan: boolean) {
-  const ids = new Set(
-    (await orm.select({ row_id: Q.row_id }).from(Q).where(eq(Q.page_id, ctx.page.id)).orderBy(asc(Q.at)).limit(MAX_PUSH)).map((r) => r.row_id),
-  );
+  const list: Candidate[] = await orm
+    .select({ id: Q.row_id, repo: L.repo })
+    .from(Q)
+    .leftJoin(L, eq(L.row_id, Q.row_id))
+    .where(eq(Q.page_id, ctx.page.id))
+    .orderBy(asc(Q.at));
   if (scan) {
+    const queued = new Set(list.map((c) => c.id));
     const since = sqlTime(ctx.state.scanAt ?? ctx.map.created_at);
-    for (const r of await orm
-      .select({ id: rowsTable.id })
+    for (const c of await orm
+      .select({ id: rowsTable.id, repo: L.repo })
       .from(rowsTable)
       .leftJoin(rowDocumentsTable, eq(rowDocumentsTable.row_id, rowsTable.id))
+      .leftJoin(L, eq(L.row_id, rowsTable.id))
       .where(and(eq(rowsTable.page_id, ctx.page.id), or(gte(rowsTable.updated_at, since), gte(rowDocumentsTable.updated_at, since))))
       .orderBy(asc(rowsTable.updated_at))
       .limit(MAX_PUSH * 4))
-      if (ids.size < MAX_PUSH) ids.add(r.id);
+      if (!queued.has(c.id)) list.push({ ...c, scanned: true });
     ctx.state.scanAt = Date.now() - 1000;
   }
-  return [...ids];
+  return list;
 }
 
-async function push(ctx: Context, scan: boolean) {
-  let pushed = 0;
-  for (const rowId of await pushCandidates(ctx, scan)) {
-    const row = await rowOf(ctx, rowId);
-    const done = async () => await transaction(async () => await orm.delete(Q).where(eq(Q.row_id, rowId)));
-    if (!row || ctx.hidden.has(rowId)) {
-      if (row) ctx.state.skipped = (ctx.state.skipped || 0) + 1;
+// The repository a record without an issue becomes one in; null for none.
+function repositoryFor(contexts: Context[], row: RowData, cells: Cells) {
+  const { map, config, state, several } = contexts[0];
+  // Only records created after the mapping become new issues (with some
+  // leeway: a record's time is in whole seconds), and none from before a
+  // repository was removed: it may stand for an issue there.
+  const created = fromSql(row.created_at);
+  if (created < map.created_at - 1000) return null;
+  const chosen = config.repository ? cellText(cells[config.repository]).trim() : "";
+  const named = chosen ? contexts.find((c) => sameRepo(repositoryOption(c.repo.repo), chosen)) : undefined;
+  if (named) return named.repo.from === undefined || created > named.repo.from ? named : null;
+  // Several repositories: only once one of them is chosen. A single one
+  // takes every new record, except those of a repository removed since.
+  if (several) return null;
+  const gone = Object.entries(state.gone || {});
+  if (chosen && gone.some(([repo]) => sameRepo(repositoryOption(repo), chosen))) return null;
+  return gone.every(([, at]) => created > at) ? contexts[0] : null;
+}
+
+// Pushes the candidates, each to its repository. A repository that fails
+// (`attempt` answers false) is left alone for the rest of the run: its
+// records stay queued and do not use up the others' share.
+async function push(contexts: Context[], scan: boolean, failed: Set<Context>, attempt: (ctx: Context, fn: () => Promise<void>) => Promise<boolean>) {
+  const { state, hidden, page } = contexts[0];
+  let handled = 0,
+    pushed = 0;
+  for (const { id: rowId, repo, scanned } of await pushCandidates(contexts[0], scan)) {
+    const later = async () => {
+      if (scanned) await transaction(async () => await orm.insert(Q).values({ row_id: rowId, page_id: page.id, at: Date.now() }).onConflictDoNothing());
+    };
+    let ctx = repo ? contexts.find((c) => sameRepo(c.repo.repo, repo)) : undefined;
+    if (ctx && failed.has(ctx)) {
+      await later();
+      continue;
+    }
+    if (handled >= MAX_PUSH) continue;
+    const row = await rowOf(contexts[0], rowId);
+    const done = async () => {
+      await transaction(async () => await orm.delete(Q).where(eq(Q.row_id, rowId)));
+    };
+    if (row && !hidden.has(rowId)) ctx ??= repositoryFor(contexts, row, parse<Cells>(row.cells, {})) || undefined;
+    if (ctx && failed.has(ctx)) {
+      await later();
+      continue;
+    }
+    handled++;
+    if (!row || hidden.has(rowId) || !ctx) {
+      if (row && hidden.has(rowId)) state.skipped = (state.skipped || 0) + 1;
       await done();
       continue;
     }
-    let link = await firstLink(eq(L.row_id, rowId));
-    // Only records created after the mapping become new issues.
-    if (!link && fromSql(row.created_at) < ctx.map.created_at - 1000) {
-      await done();
-      continue;
-    }
-    const cells = parse<Cells>(row.cells, {});
-    const view = await localView(ctx.config, ctx.logins, rowId, cells);
-    if (view.body === null) {
-      ctx.state.skipped = (ctx.state.skipped || 0) + 1;
-      await done();
-      continue;
-    }
-    const localHash = hash(view);
-    if (link && localHash === link.local_hash) {
-      await pushComments(ctx, rowId, link.number);
-      await done();
-      continue;
-    }
-    if (!view.title) {
-      await done();
-      continue;
-    }
-    let previous = link ? parse<RemoteView | null>(link.remote, null) : null;
-    if (link && ctx.config.direction === "both") {
-      // Changed on both sides since the last sync? The later change wins.
-      const remote = await ctx.api.get(link.number);
-      if (remoteProjection(ctx.config, remoteView(remote)) !== remoteProjection(ctx.config, previous || {})) {
-        const remoteWins = remote.updatedAt > (await localUpdated(rowId, row));
-        await conflict(ctx, rowId, remote, remoteWins);
-        if (remoteWins) {
-          await applyIssue(ctx, remote, link);
-          await done();
-          continue;
-        }
-      }
-      previous = remoteView(remote);
-    }
-    if (ctx.config.milestone && !ctx.milestones) ctx.milestones = await ctx.api.milestones();
-    const change = issueFromView(ctx.config, ctx.fields, view, previous, ctx.milestones);
-    const issue = link ? await ctx.api.update(link.number, change) : await ctx.api.create(change);
-    await transaction(async () =>
-      await quietly(async () => {
-        // Number and address are read-only copies of the issue.
-        const fresh = await rowOf(ctx, rowId);
-        if (fresh) {
-          const before = parse<Cells>(fresh.cells, {});
-          const after = { ...before, ...readOnlyCells(ctx.config, ctx.fields, issue) };
-          if (JSON.stringify(after) !== JSON.stringify(before))
-            await orm
-              .update(rowsTable)
-              .set({ cells: JSON.stringify(after), version: sql`${rowsTable.version} + 1` })
-              .where(eq(rowsTable.id, rowId));
-        }
-        await storeLink(ctx, rowId, issue, await currentHash(ctx, rowId), link);
-        await orm.delete(Q).where(eq(Q.row_id, rowId));
-      }),
-    );
-    link = await firstLink(eq(L.row_id, rowId));
-    if (link) await pushComments(ctx, rowId, link.number);
-    pushed++;
+    const target = ctx;
+    const reached = await attempt(target, async () => {
+      if (await pushRecord(target, rowId, row, done)) pushed++;
+    });
+    if (!reached) await later();
   }
-  ctx.state.lastPush = Date.now();
-  ctx.state.pushed = pushed;
+  state.lastPush = Date.now();
+  state.pushed = pushed;
+}
+
+// One record to its issue (or a new one); false when there was nothing to do.
+async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () => Promise<void>) {
+  let link = await firstLink(eq(L.row_id, rowId));
+  const cells = parse<Cells>(row.cells, {});
+  const view = await localView(ctx.config, ctx.logins, rowId, cells);
+  if (view.body === null) {
+    ctx.state.skipped = (ctx.state.skipped || 0) + 1;
+    await done();
+    return false;
+  }
+  const localHash = hash(view);
+  if (link && localHash === link.local_hash) {
+    await pushComments(ctx, rowId, link.number);
+    await done();
+    return false;
+  }
+  if (!view.title) {
+    await done();
+    return false;
+  }
+  let previous = link ? parse<RemoteView | null>(link.remote, null) : null;
+  if (link && ctx.config.direction === "both") {
+    // Changed on both sides since the last sync? The later change wins.
+    const remote = await ctx.api.get(link.number);
+    if (remoteProjection(ctx.config, remoteView(remote)) !== remoteProjection(ctx.config, previous || {})) {
+      const remoteWins = remote.updatedAt > (await localUpdated(rowId, row));
+      await conflict(ctx, rowId, remote, remoteWins);
+      if (remoteWins) {
+        await applyIssue(ctx, remote, link);
+        await done();
+        return false;
+      }
+    }
+    previous = remoteView(remote);
+  }
+  if (ctx.config.milestone && !ctx.milestones) ctx.milestones = await ctx.api.milestones();
+  const change = issueFromView(ctx.config, ctx.fields, view, previous, ctx.milestones);
+  const issue = link ? await ctx.api.update(link.number, change) : await ctx.api.create(change);
+  await transaction(async () =>
+    await quietly(async () => {
+      // Number and address are read-only copies of the issue.
+      const fresh = await rowOf(ctx, rowId);
+      if (fresh) {
+        const before = parse<Cells>(fresh.cells, {});
+        const after = { ...before, ...readOnlyCells(ctx.config, ctx.fields, issue, ctx.repo.repo) };
+        if (JSON.stringify(after) !== JSON.stringify(before))
+          await orm
+            .update(rowsTable)
+            .set({ cells: JSON.stringify(after), version: sql`${rowsTable.version} + 1` })
+            .where(eq(rowsTable.id, rowId));
+      }
+      await storeLink(ctx, rowId, issue, await currentHash(ctx, rowId), link);
+      await orm.delete(Q).where(eq(Q.row_id, rowId));
+    }),
+  );
+  link = await firstLink(eq(L.row_id, rowId));
+  if (link) await pushComments(ctx, rowId, link.number);
+  return true;
 }
 
 // One run for a database: pull, then push (so a remote change that won is
 // not overwritten). `scan` (the poll) also looks for changed records.
-type IssueSyncResult = MapState & { ok: boolean; running?: boolean; backoffUntil?: number };
-export async function syncIssues(pageId: string, options: { scan?: boolean; pushOnly?: boolean } = {}): Promise<IssueSyncResult> {
+// `repos` (lower case): pull only these, for a webhook. A repository that
+// fails keeps its error and does not stop the others; a rate limit counts
+// for the connection and ends the run.
+type IssueSyncResult = Partial<PublicMapState> & { ok: boolean; running?: boolean; backoffUntil?: number };
+export async function syncIssues(pageId: string, options: { scan?: boolean; pushOnly?: boolean; repos?: string[] } = {}): Promise<IssueSyncResult> {
   const running = (runtime.flowplanIssueRunning ??= new Set());
   if (running.has(pageId)) return { ok: false, running: true };
   running.add(pageId);
@@ -566,10 +669,11 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
     if (!page) return { ok: false };
     const cstate = parse<ConnectionState>(connection.state, {});
     if (cstate.backoffUntil && cstate.backoffUntil > Date.now()) return { ok: false, backoffUntil: cstate.backoffUntil };
-    const state: MapState = { ...parse<MapState>(map.state, {}), error: null, conflicts: 0, skipped: 0 };
+    const state: MapState = { ...parseMapState(map.state), error: null, conflicts: 0, skipped: 0 };
+    const stored = reposOf(map);
     const who = await connector(connection);
     const fail = async (message: string) => {
-      await transaction(async () => await saveMapState(pageId, { error: message }));
+      await transaction(async () => await saveRun(map, { error: message }, stored.map((r) => ({ ...r, error: null }))));
       return { ok: false, error: message };
     };
     if (!who) return await fail("Die Person, die die Verbindung eingerichtet hat, ist nicht mehr Eigentümer des Arbeitsbereichs – bitte neu verbinden.");
@@ -578,40 +682,61 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
     // Below a journal behind a PIN nothing goes out to the repository.
     if (await journalLocked(who, page)) return await fail("Dieses Journal ist gesperrt.");
     const config = mapConfig(map);
-    const fields = await databaseFields(pageId);
+    let fields = await databaseFields(pageId);
     try {
-      checkConfig(fields, config);
+      checkConfig(fields, config, stored.length);
     } catch (error) {
       return await fail(errorMessage(error) || "Unknown error");
     }
+    // An option removed or renamed by hand comes back.
+    if (await transaction(async () => await ensureRepositoryOptions(pageId, config, stored.map((r) => r.repo)))) fields = await databaseFields(pageId);
     let client: Client;
     try {
       client = clientFor(connection, map.repo);
     } catch (error) {
       return await fail(errorMessage(error) || "Unknown error");
     }
-    const ctx: Context = {
-      page,
-      map,
-      config,
-      connection,
-      who,
-      api: issueApi(client),
-      fields,
-      ...(await peopleMaps(connection)),
-      hidden: await hiddenRowIds(who, page),
-      state,
-      milestones: null,
+    const shared = { page, map, config, connection, who, fields, ...(await peopleMaps(connection)), hidden: await hiddenRowIds(who, page), state, several: stored.length > 1 };
+    const contexts = stored.map((r): Context => ({ ...shared, repo: { ...r, error: null }, api: issueApi({ ...client, repo: r.repo }), milestones: null }));
+    const failed = new Set<Context>();
+    // Repositories this run reached; the others keep the error they had.
+    const reached = new Set<Context>(contexts.length === 1 ? contexts : []);
+    const attempt = async (ctx: Context, fn: () => Promise<void>) => {
+      try {
+        await fn();
+        reached.add(ctx);
+        return true;
+      } catch (error) {
+        if (error instanceof IssueRateLimit) throw error;
+        ctx.repo.error = errorMessage(error) || "Unknown error";
+        reached.add(ctx);
+        failed.add(ctx);
+        return false;
+      }
     };
     try {
-      if (config.direction !== "push" && !options.pushOnly) await pull(ctx);
-      if (config.direction !== "pull") await push(ctx, !!options.scan);
+      await restoreRepositories(contexts[0], stored);
+      if (config.direction !== "push" && !options.pushOnly) {
+        let pulled: number | undefined;
+        for (const ctx of contexts)
+          if (!options.repos || options.repos.includes(ctx.repo.repo.toLowerCase()))
+            await attempt(ctx, async () => {
+              pulled = (pulled || 0) + (await pull(ctx));
+              state.lastPull = Date.now();
+            });
+        if (pulled !== undefined) state.pulled = pulled;
+      }
+      if (config.direction !== "pull" && failed.size < contexts.length) await push(contexts, !!options.scan, failed, attempt);
+      if (options.scan) for (const ctx of contexts) reached.add(ctx);
     } catch (error) {
       if (error instanceof IssueRateLimit) await transaction(async () => await saveConnectionState(connection.id, { backoffUntil: error.until }));
-      ctx.state.error = errorMessage(error) || "Unknown error";
+      state.error = errorMessage(error) || "Unknown error";
     }
-    await transaction(async () => await saveMapState(pageId, ctx.state));
-    return { ok: !ctx.state.error, ...ctx.state };
+    const results = contexts.map((ctx, i) => (reached.has(ctx) ? ctx.repo : { ...ctx.repo, error: stored[i].error }));
+    const ok = !state.error && !contexts.some((ctx) => ctx.repo.error);
+    state.error ||= results.find((r) => r.error)?.error || null;
+    await transaction(async () => await saveRun(map, state, results));
+    return { ok, ...publicMapState({ repo: map.repo, state: JSON.stringify({ ...state, cursor: results[0].cursor, repos: results }) }) };
   } finally {
     running.delete(pageId);
   }
@@ -627,8 +752,9 @@ export async function runIssueSync(user: Identity, pageId: string) {
 
 /* ---------- Webhooks ---------- */
 
-// Checks a webhook (webhookEvent) and names the databases to pull.
-export async function receiveIssueWebhook(token: string, headers: Headers, body: string): Promise<{ ok: boolean; pages: string[] }> {
+// Checks a webhook (webhookEvent) and names the databases to pull, and the
+// repository.
+export async function receiveIssueWebhook(token: string, headers: Headers, body: string): Promise<{ ok: boolean; pages: string[]; repos: string[] }> {
   requireHookToken(token);
   const connection = await firstConnection(eq(C.hook_token, token));
   if (!connection) throw new HttpError(404, "Nicht gefunden.");
@@ -641,23 +767,23 @@ export async function receiveIssueWebhook(token: string, headers: Headers, body:
   }
   const event = webhookEvent(connection.provider, headers, body, secret);
   if (!event) throw new HttpError(401, "Signatur ungültig.");
-  if (event === "ping") return { ok: true, pages: [] };
+  if (event === "ping") return { ok: true, pages: [], repos: [] };
   // Forgejo/Gitea name label, assignee and milestone changes "issues" (their
   // X-Gitea-Event-Type is finer); the finer names are taken as well.
   if (
     !["issues", "issue_comment", "issue_label", "issue_assign", "issue_milestone", "Issue Hook", "Note Hook", "Confidential Issue Hook", "Confidential Note Hook"].includes(event)
   )
-    return { ok: true, pages: [] };
+    return { ok: true, pages: [], repos: [] };
   const payload = hookJson<{ repository?: { full_name?: string }; project?: { path_with_namespace?: string; id?: number } }>(body);
   const repos = new Set(
     [payload.repository?.full_name, payload.project?.path_with_namespace, payload.project?.id !== undefined ? String(payload.project.id) : undefined]
       .filter((v): v is string => !!v)
       .map((v) => v.toLowerCase()),
   );
-  const pages = (await orm.select({ page_id: M.page_id, repo: M.repo }).from(M).where(eq(M.connection_id, connection.id)))
-    .filter((m) => repos.has(m.repo.toLowerCase()))
+  const pages = (await orm.select({ page_id: M.page_id, repo: M.repo, state: M.state }).from(M).where(eq(M.connection_id, connection.id)))
+    .filter((m) => repoNames(m).some((name) => repos.has(name.toLowerCase())))
     .map((m) => m.page_id);
-  return { ok: true, pages };
+  return { ok: true, pages, repos: [...repos] };
 }
 
 /* ---------- Worker ---------- */

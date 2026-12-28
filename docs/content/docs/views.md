@@ -14,7 +14,7 @@ Eine Datenbank hat beliebig viele Ansichten mit eigener Darstellung, Filtern, So
 
 Mit **+** neben den Reitern eine Ansicht anlegen, optional benennen und das Layout wählen. {since=0.15.1} **Ansichtseinstellungen** öffnet rechts **Layout**, **Sichtbarkeit der Eigenschaften**, **Filter**, **Sortieren** und **Gruppieren**. **Esc** führt zurück. Mobil erscheint **Ansicht und Eigenschaften**. **+ Filter** ergänzt eine Bedingung unter den Reitern. **…** bietet Import und Export, der Pfeil neben **Neu** Vorlagen.
 
-Klick auf den aktiven Reiter, Rechtsklick oder langes Drücken öffnet das Menü für Einstellungen, Links, Seitenleistenverknüpfungen, Duplizieren und Löschen. Ziehen sortiert um, Doppelklick benennt um. Beim Löschen bleiben die Einträge erhalten. Die letzte Ansicht lässt sich nicht löschen.
+Klick auf den aktiven Reiter, Rechtsklick oder langes Drücken öffnet das Menü für Einstellungen, Links, Seitenleistenverknüpfungen, Duplizieren und Löschen. Ziehen sortiert um, Doppelklick benennt um. **Ansichtseinstellungen → Layout** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Beim Löschen bleiben die Einträge erhalten. Die letzte Ansicht lässt sich nicht löschen.
 
 Die **Standardansicht** mit Stern öffnet sich zuerst, sonst der erste Reiter.
 
@@ -50,7 +50,7 @@ Die Kanban-Ansicht gruppiert Karten in Spalten, etwa nach Status, Auswahl, Perso
 - **Spalten und Swimlanes:** **Ansichtseinstellungen → Gruppieren** öffnet **Gruppieren nach**: **Automatisch** – die Voreinstellung – nimmt die erste Auswahl-Eigenschaft, oder du wählst eine beliebige Eigenschaft. Ist eine Eigenschaft gewählt, teilt **Swimlanes nach** das Board nach einer zweiten in Zeilen (**Keine Swimlanes** entfernt sie); darunter folgen **Leere Gruppen ausblenden**, **Gruppen sortieren** und **Spalten einfärben**. {since=0.15.1}
 - **Gruppen** darunter: ▲▼ sortiert um, das Auge blendet eine Spalte aus (die Einträge bleiben), **Alle ausblenden** alle, **Neue Gruppe** (auch nach der letzten Spalte) legt eine neue Option und Spalte an. {since=0.15.1}
 - Ohne Auswahl-Eigenschaft bietet das Board **Gruppe hinzufügen**: Es legt eine Eigenschaft „Status“ mit deiner Gruppe als erster Option an und gruppiert das Board danach; die Einträge bleiben in „Ohne Gruppe“. {since=0.13.3}
-- {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest, danach die Zahl der Kommentare. **Spalten einfärben** (voreingestellt an) tönt jede Spalte und ihre Karten in der Farbe ihrer Option.
+- {since=0.14.1} Karten zeigen jede angehakte Eigenschaft mit Wert, auf festen Zeilen: Titel, Relationen (grau mit Symbol oder Punkt), Personen, Datum, Rest, danach die Zahl der Kommentare. {since=0.17.0} Kästchen auch leer. **Spalten einfärben** (voreingestellt an) tönt jede Spalte und ihre Karten in der Farbe ihrer Option.
 - Bei Mehrfachauswahl und Relationen steht eine Karte in mehreren Spalten; Verschieben ersetzt nur diese Zuordnung.
 - Mit der Maus erscheinen auf einer Karte beim Darüberfahren oder Fokus ein Stift (an Ort und Stelle umbenennen) und **…** (das Menü des Eintrags), unten rechts der Griff. Auf Touchgeräten bleibt er stehen: Karten am Griff ziehen (Wischen scrollt), Spalten am Griff ⋮⋮ ihrer Überschrift. <kbd>Esc</kbd> bricht ab. {since=0.15.1}
 
@@ -141,9 +141,9 @@ Karten mit Vorschaubild und allen angehakten, ausgefüllten Eigenschaften (wie i
 
 ## Liste
 
-Kompakte Zeilen mit Titel und bis zu drei ausgefüllten Eigenschaften, gut für lange Sammlungen. Der Stift beim Darüberfahren benennt um. {since=0.15.1}
+Kompakte Zeilen mit Titel und so vielen ausgefüllten Eigenschaften, wie hineinpassen (Handy: drei). {since=0.17.0} Der Stift beim Darüberfahren benennt um. {since=0.15.1}
 
-Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter statt am rechten Rand. Die Breite gilt für die Ansicht; ein Doppelklick auf den Rand stellt wieder automatisch ein. Auf dem Handy bleiben Titel und Eigenschaften untereinander. {since=0.13.3}
+Ziehe den rechten Rand der Titel, um ihre Breite festzulegen: Die Eigenschaften folgen dann direkt dahinter; ein Doppelklick stellt wieder automatisch ein. {since=0.13.3}
 
 ## Feed
 
@@ -161,10 +161,12 @@ Aufgaben groß abhaken, gruppiert: [Checkliste](/databases-on-phones#checkliste)
 
 **Diagramm konfigurieren** (nur mit Bearbeitungsrechten) wählt Säulen, Balken, Linie oder Donut, die Gruppierung und die Berechnung – Anzahl, Summe, Mittelwert, Minimum, Maximum. Datumswerte lassen sich nach Tag, Woche, Monat oder Jahr zusammenfassen. Ein Klick auf einen Datenpunkt zeigt die zugehörigen Einträge; **Auswertung als CSV** exportiert alle Werte – auch für Leser, mit den Einträgen, die sie lesen dürfen.
 
+Diagramme passen in die Breite; Datum und Zahlen folgen dem Format ihrer Eigenschaft. {since=0.17.0}
+
 - **Datenreihen** teilen jede Gruppe nach einer weiteren Eigenschaft auf, nebeneinander oder gestapelt.
 - **Weitere Werte** stellen bis zu vier zusätzliche Berechnungen neben den Hauptwert. Jeder Wert wird eine eigene Reihe mit Legende; beides zusammen – Datenreihen und weitere Werte – geht nicht.
 
-**Sankey-Diagramm (Flüsse)** ist eine weitere Diagrammart: Jeder Eintrag fließt vom Wert seiner **Quelle** zum Wert seines **Ziels** – zwei Eigenschaften, etwa *Von* und *Nach* – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss; ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV.
+**Sankey-Diagramm (Flüsse)** lässt jeden Eintrag vom Wert seiner **Quelle** zum Wert seines **Ziels** fließen – etwa *Von* und *Nach* – mit einem Eintrag je Fluss (Anzahl) oder der Summe einer Zahl-Eigenschaft als Betrag; optional mit **Einheit** wie `€`. Gleiche Werte in Quelle und Ziel sind ein Knoten, so lassen sich Flüsse über mehrere Stufen verketten. Die Wertetabelle listet jeden Fluss; ein Klick zeigt seine Einträge. Flüsse, die einen Kreis schließen, oder negative Beträge fehlen im Bild (ein Hinweis sagt, wie viele), stehen aber in Tabelle und CSV.
 
 ## Formular
 

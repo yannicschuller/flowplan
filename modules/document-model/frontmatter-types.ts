@@ -5,6 +5,7 @@
 // first, else what the values of all notes have in common. Pure, so the
 // tests call it without a database.
 import { z } from "zod";
+import { readNumber } from "@/modules/shared/read-number";
 import { validDateValue } from "@/modules/shared/date-values";
 import type { FrontmatterValue } from "@/modules/shared/frontmatter";
 import { cleanName, MAX_OPTION_LENGTH, MAX_OPTIONS, type PageMeta, type PagePropertyType } from "@/modules/document-model/page-properties";
@@ -125,7 +126,7 @@ function fits(type: PagePropertyType, values: FrontmatterValue[]) {
       return values.every((v) => {
         if (isPropertyNumber(v)) return true;
         const text = propertyText.safeParse(v).data;
-        return text !== undefined && text.trim() !== "" && Number.isFinite(Number(text.replace(",", ".")));
+        return text !== undefined && readNumber(text) !== null;
       });
     case "checkbox":
       return values.every((v) => v === true || v === false || /^(true|false)$/i.test(propertyText.safeParse(v).data?.trim() ?? ""));

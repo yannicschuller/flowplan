@@ -120,8 +120,22 @@ export const state = (hub.flowplanWorkspaceLive ??= {
   bus: false,
 });
 
+// What else on this server follows the changes: open streams of documents and
+// office files, which ask at once whether the person may still read them.
+// `trees` has "*" when permissions, memberships or accounts changed.
+type Watcher = (changes: { trees: ReadonlySet<string>; pages: ReadonlySet<string> }) => void;
+const watcherHub: typeof globalThis & { flowplanChangeWatchers?: Set<Watcher> } = globalThis;
+const watchers = (watcherHub.flowplanChangeWatchers ??= new Set());
+export function watchChanges(watcher: Watcher) {
+  watchers.add(watcher);
+  ensureTimer();
+  return () => {
+    watchers.delete(watcher);
+  };
+}
+
 // Something to look at: listeners here, or other instances to tell.
-const needed = () => state.listeners.size > 0 || hasPeers();
+const needed = () => state.listeners.size > 0 || watchers.size > 0 || hasPeers();
 export function ensureTimer() {
   if (!state.bus) {
     state.bus = true;
@@ -370,6 +384,13 @@ async function round() {
 }
 
 async function deliver(changes: Changes) {
+  if (changes.trees.size || changes.pages.size)
+    for (const watcher of watchers)
+      try {
+        watcher(changes);
+      } catch (error) {
+        console.error("Workspace live signal failed", error);
+      }
   if (!state.listeners.size) return;
   // The changed pages with their workspace (gone ones: the tree signal
   // covers them).

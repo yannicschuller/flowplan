@@ -9,12 +9,13 @@ import { isCellText } from "@/modules/database-model/empty-value";
 import { personCell } from "@/modules/database-model/person-values";
 import Papa from "papaparse";
 import { CSV_FORMULA, cellText, csvImportText, csvListSplitter } from "@/modules/shared/cell-text";
+import { rollupNames } from "@/modules/database-model/cell-label";
 import { validDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
 import { isTimestampType, stripUnit } from "@/modules/database-model/field-format";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
 import { escapeInline, isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { foldName } from "@/modules/shared/fold-name";
-import { parseCheckbox, parseDate, parseNumber } from "@/modules/database-model/table-database";
+import { parseCheckbox, parseDate, readNumber } from "@/modules/database-model/table-database";
 import type { Field, Row, View } from "@/modules/shared/types";
 
 export type CsvContext = {
@@ -22,7 +23,7 @@ export type CsvContext = {
   // Records of linked databases by database id (relations), and their
   // properties (the first one is the title).
   related?: Record<string, readonly Pick<Row, "id" | "cells">[]>;
-  relatedSchemas?: Record<string, readonly Pick<Field, "id">[]>;
+  relatedSchemas?: Record<string, readonly (Pick<Field, "id"> & Partial<Field>)[]>;
   files?: readonly { url: string; name: string }[];
   sprints?: readonly { id: string; name: string }[];
   untitled: string;
@@ -118,6 +119,7 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
         return [f.id, labels(records, (ctx.related?.[target] || []).map((r) => [r.id, [recordTitle(ctx, target, r)]]), ctx.untitled)];
       }),
   );
+  const schemas = Object.fromEntries(Object.entries(ctx.relatedSchemas || {}).map(([database, list]) => [database, list.filter((f): f is Field => !!f.type)]));
   const ids = (value: Row["cells"][string], names: ReadonlyMap<string, string> | undefined) =>
     list(value)
       .map((id) => names?.get(String(id)) || ctx.unavailable)
@@ -139,6 +141,9 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
           .join(", ");
       case "sprint":
         return ids(value, sprintLabels);
+      // People, records and files a rollup lists by name, not by id.
+      case "rollup":
+        return rollupNames(field, value, { fields: allFields, members: ctx.members, related: ctx.related, schemas, files: ctx.files }) ?? cellText(value);
     }
     // Created and edited time as ISO 8601 instants, like dates with time.
     if (isTimestampType(field.type)) return cellText(sqlTimestampToIso(value));
@@ -176,10 +181,7 @@ export function parseCsvFile(text: string) {
 }
 const numberValue = (raw: string, field?: Field): number | string | null => {
   if (!raw.trim()) return null;
-  const text = stripUnit(raw, field);
-  // Also as JavaScript writes very small and large numbers ("1e-7").
-  const n = parseNumber(text) ?? (/^[+-]?(?:\d+\.?\d*|\.\d+)e[+-]?\d+$/i.test(text.trim()) ? Number(text.trim()) : null);
-  return n !== null && Number.isFinite(n) ? n : raw;
+  return readNumber(stripUnit(raw, field)) ?? raw;
 };
 
 // The CSV import: a function from one CSV row (parsed with csvImportText) to

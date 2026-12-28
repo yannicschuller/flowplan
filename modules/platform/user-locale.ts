@@ -6,9 +6,11 @@ import { one, run } from "@/modules/platform/db";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 
-export async function userLocale(userId: string): Promise<Locale> {
+export const userLocale = (userId: string) => knownLocale(userId, DEFAULT_LOCALE);
+// … or `otherwise` for somebody without a visit yet.
+export async function knownLocale(userId: string, otherwise: Locale): Promise<Locale> {
   const value = (await one<{ locale: string | null }>("SELECT locale FROM users WHERE id=?", userId))?.locale;
-  const locale = isLocale(value) ? value : DEFAULT_LOCALE;
+  const locale = isLocale(value) ? value : otherwise;
   await ensureCatalog(locale);
   return locale;
 }

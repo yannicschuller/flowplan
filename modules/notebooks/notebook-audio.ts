@@ -92,7 +92,7 @@ async function notebookPage(user: Identity, pageId: string, write: boolean): Pro
   await requireUnlocked(user, page);
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
   if (write) {
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+    if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   }
   return page;

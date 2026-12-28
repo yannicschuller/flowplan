@@ -91,7 +91,7 @@ export function NodePanel({
       <div className="flex flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-5">
         {spec && <p className="muted small">{t(spec.description[0], spec.description[1])}</p>}
         {own.length > 0 && (
-          <ul className={ISSUES} aria-label={t("Prüfung", "Check")}>
+          <ul className={ISSUES} aria-label={t("Prüfung", "Check||noun")}>
             {own.map((i, n) => (
               <li key={n} className={cn(ISSUE, i.level === "error" && ISSUE_ERROR)}>
                 {i.level === "error" ? <WarningCircle weight="fill" aria-hidden /> : <Warning aria-hidden />}
@@ -153,7 +153,7 @@ export function NodePanel({
               </div>
               <div className={FIELD}>
                 <label className={FIELD_LABEL} htmlFor={thenId}>
-                  {t("Danach", "Then")}
+                  {t("Danach", "Then||next")}
                 </label>
                 <Select
                   id={thenId}

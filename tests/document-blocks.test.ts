@@ -349,6 +349,10 @@ test("the heading of a block menu (#253) names the kind of block, a list item by
   const bullets = list("One");
   assert.match(blockTypeName(bullets.firstChild!, bullets), /^(Aufzählung|Bulleted list)$/);
   assert.match(blockTypeName(p("x")), /^(Absatz|Paragraph)$/);
+  // Headings and toggle headings with their level (#1835).
+  assert.match(blockTypeName(schema.nodes.heading.create({ level: 1 }, schema.text("x"))), /^(Überschrift|Heading) 1$/);
+  assert.match(blockTypeName(schema.nodes.toggle.create({ title: "x", heading: 2 }, p("y"))), /^(Aufklappbare Überschrift|Toggle heading) 2$/);
+  assert.match(blockTypeName(schema.nodes.toggle.create({ title: "x" }, p("y"))), /^Toggle$/);
 });
 
 test("drops into a list (#254): no empty items, the level of the drop line, other blocks as children of the item before", () => {

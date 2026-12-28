@@ -55,10 +55,11 @@ async function spaceOf(user: Identity, spaceId: string, write: boolean) {
 }
 
 // The top-level pages of the space, in the sidebar's order: the choices
-// for the start page (the first is the default).
+// for the start page (the first is the default). A template's open edits
+// are not among them (modules/templates/template-drafts.ts).
 async function topPages(spaceId: string) {
   return await all<{ id: string; title: string; icon: string | null; kind: string }>(
-    "SELECT id,title,icon,kind FROM pages WHERE space_id=? AND parent_id IS NULL AND deleted_at IS NULL AND kind<>'workflow' ORDER BY position",
+    "SELECT id,title,icon,kind FROM pages WHERE space_id=? AND parent_id IS NULL AND deleted_at IS NULL AND template_draft IS NULL AND kind<>'workflow' ORDER BY position",
     spaceId,
   );
 }

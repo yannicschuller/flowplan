@@ -229,7 +229,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
     setBusy(true);
     setError("");
     try {
-      const cells: JsonMembers = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event"));
+      const cells: JsonMembers = inviteCells(invite, { title: database.fields[0].id, start, end: end ?? null }, zone(), t("Termin", "Event||calendar"));
       const link = contactLink.current;
       const linked = link && database.fields.some((f) => f.id === link.fieldId) ? link : null;
       if (linked) cells[linked.fieldId] = linked.ids;

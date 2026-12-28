@@ -10,7 +10,7 @@ import { useHydrated } from "@tanstack/react-router";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { ArrowLeft, Lock, LockKey, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowLeft, Key, Lock, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, SIDEBAR_EMOJI } from "@/modules/ui/ui/ui";
 import { relativeTime } from "@/modules/ui/ui/format";
@@ -264,11 +264,11 @@ export function DocumentList({
                 {prefs.deep && entry.path.length > 0 && <span className="doclist-path">{entry.path.join(" / ")}</span>}
                 <span className="doclist-title-row flex items-baseline gap-fixed-5 min-w-[0]">
                   <span className="doclist-title flex-1 min-w-[0] overflow-hidden whitespace-nowrap text-ellipsis [font-weight:550] [font-size:var(--text-sm)]">{p.title || t("Ohne Titel", "Untitled")}</span>
-                  {p.locked === 1 && <Lock size={12} className="doclist-mark" role="img" aria-label={t("Gesperrt", "Locked")} />}
+                  {p.locked === 1 && <Lock size={12} className="doclist-mark" role="img" aria-label={t("Schreibgeschützt", "Read-only")} />}
                   {!!p.protected_at && (
-                    <span className="doclist-mark" title={t("Geschützt", "Protected")}>
-                      <LockKey size={12} weight="fill" aria-hidden />
-                      <span className="sr-only">{t("Geschützt", "Protected")}</span>
+                    <span className="doclist-mark" title={t("Mit Passwort geschützt", "Protected with password")}>
+                      <Key size={12} weight="fill" aria-hidden />
+                      <span className="sr-only">{t("Mit Passwort geschützt", "Protected with password")}</span>
                     </span>
                   )}
                   {p.updated_at && <time className="doclist-date shrink-0 [font-size:var(--text-2xs)] [font-variant-numeric:tabular-nums]" dateTime={p.updated_at}>{relativeTime(p.updated_at, clock, locale)}</time>}

@@ -17,6 +17,7 @@ import { pageRole } from "@/modules/workspaces/permissions";
 import { visibleFields } from "@/modules/database-model/visible-fields";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { relatedData } from "@/modules/database-model/related-data";
+import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { computeMetric } from "@/modules/databases/dashboard-metric";
 import { defaultChart, type ChartConfig } from "@/modules/database-model/database-chart";
 import { journalDayDetails } from "@/modules/journal/journal-extras";
@@ -26,21 +27,50 @@ import { ct } from "@/modules/platform/content-locale";
 import { markdownToHtml } from "@/modules/import-export/markdown-import";
 import { escaped } from "@/modules/document-model/document-server";
 import { flowletPatchSchema, keepStored } from "@/modules/shared/flowlet-surfaces";
-import { tilesSchema, type Tile } from "@/modules/shared/dashboard-schema";
+import { tilesSchema, type Tile, type TileLink } from "@/modules/shared/dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "@/modules/shared/types";
-import { filterAsync, flatMapAsync } from "@/modules/shared/each-async";
-import { dashboardTiles, readableSource } from "@/modules/document-model/dashboard-tiles";
+import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
+import { dashboardTiles, linkedPages, mayKnow, readableSource, shownTiles } from "@/modules/document-model/dashboard-tiles";
 
-// Runs inside the command transaction; the caller checked editor rights and locks.
-export async function saveDashboard(page: Page, input: Parameters<typeof tilesSchema.parse>[0]) {
+type LinksOf = Extract<Tile, { type: "links" }>;
+// The links a person saved with those they cannot see put back, each behind
+// the link it stood behind (or the nearest one before that is still there).
+// Links to pages deleted for good go.
+async function withHiddenLinks(user: Identity, next: LinksOf, stored: LinksOf): Promise<LinksOf> {
+  const known = await mapAsync(stored.links, async (l) => await mayKnow(user, l.page));
+  if (known.every(Boolean)) return next;
+  const secret = new Set(stored.links.filter((_, i) => !known[i]).map((l) => l.page));
+  const links = next.links.filter((l) => !secret.has(l.page));
+  let previous: TileLink | null = null;
+  for (const [i, link] of stored.links.entries()) {
+    if (known[i]) {
+      previous = links.find((l) => l.page === link.page) ?? previous;
+      continue;
+    }
+    if (!(await orm.select({ id: pagesTable.id }).from(pagesTable).where(eq(pagesTable.id, link.page)).limit(1)).length) continue;
+    links.splice(previous ? links.indexOf(previous) + 1 : 0, 0, link);
+    previous = link;
+  }
+  return { ...next, links };
+}
+
+// Runs inside the command transaction; the caller checked editor rights and
+// locks. `user`: whoever saves, to keep what they were not shown.
+export async function saveDashboard(user: Identity | null, page: Page, input: Parameters<typeof tilesSchema.parse>[0]) {
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
   // A Flowlet's state and bindings are changed by saveFlowletTile() only: a
   // tile that is there already keeps them, whatever copy of it was sent.
   const stored = new Map((await dashboardTiles(page.id)).map((t) => [t.id, t]));
-  const tiles = tilesSchema.parse(input).map((t) => {
+  const tiles = tilesSchema.parse(await mapAsync(tilesSchema.parse(input), async (t) => {
     const before = stored.get(t.id);
-    return t.type === "flowlet" ? keepStored(t, before?.type === "flowlet" ? before : undefined) : t;
-  });
+    if (t.type === "flowlet") return keepStored(t, before?.type === "flowlet" ? before : undefined);
+    if (!user || !before) return t;
+    if (t.type === "links" && before.type === "links") return await withHiddenLinks(user, t, before);
+    // The settings of a tile over a page they may not read stay as they are.
+    if ("source" in t && "source" in before && t.type === before.type && t.source === before.source && !(await mayKnow(user, t.source)))
+      return { ...before, size: t.size, title: t.title };
+    return t;
+  }));
   await orm
     .insert(dashboardsTable)
     .values({ page_id: page.id, tiles: JSON.stringify(tiles), updated_at: nowText() })
@@ -55,7 +85,7 @@ export async function saveDashboard(page: Page, input: Parameters<typeof tilesSc
     .values({ page_id: page.id, html })
     .onConflictDoUpdate({ target: documentsTable.page_id, set: { html: sql`excluded.html`, updated_at: nowText() } });
   await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, page.id));
-  return { tiles };
+  return { tiles: user ? (await shownTiles(user, tiles)).tiles : tiles };
 }
 
 // dashboard.flowlet {pageId, tileId, data?, bindings?}: the state of one
@@ -97,7 +127,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
     case "number": {
       const page = await readableSource(user, dashboard, tile.source, "database");
       if (!page) return unavailable;
-      const metric = await computeMetric(user, { source: page.id, view: tile.view, aggregate: tile.aggregate, field: tile.field });
+      const metric = await computeMetric(user, { source: page.id, view: tile.view, aggregate: tile.aggregate, field: tile.field }, tile.target);
       const progress =
         tile.target && metric.value !== null ? Math.max(0, Math.min(1, metric.value / tile.target)) : null;
       return { available: true, ...metric, target: tile.target, progress };
@@ -115,13 +145,19 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       const fields = await visibleFields(user, page, db.fields);
       const readable = (id?: string) => (id && fields.some((f) => f.id === id) ? id : undefined);
       const base = defaultChart(fields);
+      const xField = readable(tile.xField) || base.xField;
+      // Further values or series over hidden properties are left out.
+      const measures = tile.kind === "donut" ? [] : (tile.measures ?? []).filter((m) => readable(m.field));
+      const seriesField = tile.kind === "donut" || measures.length || tile.seriesField === xField ? undefined : readable(tile.seriesField);
       const chart: ChartConfig = {
         ...base,
         kind: tile.kind,
-        xField: readable(tile.xField) || base.xField,
+        xField,
         aggregate: tile.aggregate,
         ...(tile.aggregate !== "count" && !!readable(tile.yField) && { yField: tile.yField }),
-        showLegend: tile.kind === "donut",
+        ...(measures.length > 0 && { measures }),
+        ...(!!seriesField && { seriesField, seriesMode: tile.seriesMode }),
+        showLegend: tile.kind === "donut" || measures.length > 0 || !!seriesField,
       };
       // The chart view draws these rows as they are; the database's own
       // records are in `rows`, related ones (relations, rollups) in `related`.
@@ -131,7 +167,12 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         fields,
         rows: shown,
         related: { ...related, [page.id]: shown },
-        view: { ...source, id: tile.id, name: tile.title || source.name, type: "chart", chart } satisfies View,
+        // What the names in groups come from: a rollup's listed values, sprints.
+        ...(fields.some((f) => f.type === "rollup") && { schemas: relatedSchemas }),
+        ...(fields.some((f) => f.type === "sprint") && { sprints: (await databaseSettings(page.id)).sprints ?? [] }),
+        // The filters did their work above: they may name values of
+        // properties this person cannot see.
+        view: { id: tile.id, name: tile.title || source.name, type: "chart", filters: [], sorts: [], chart } satisfies View,
       };
     }
     case "journal": {
@@ -165,7 +206,7 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
       });
       const tasks = [
         ...lists.tasks.filter((t) => t.due && !t.checked),
-        ...records.map((r) => ({ pageId: r.pageId, rowId: r.rowId, index: 0, text: r.title || ct("Ohne Titel", "Untitled"), due: r.due, title: r.database, icon: r.icon })),
+        ...records.map((r) => ({ pageId: r.pageId, rowId: r.rowId, index: 0, text: r.title || ct("Ohne Titel", "Untitled"), due: r.due, dueAt: r.dueAt, title: r.database, icon: r.icon })),
       ].sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
       return { available: true, tasks: tasks.slice(0, 100) };
     }
@@ -185,6 +226,9 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
         .where(and(eq(n.user_id, user.id), isNull(n.read_at), isNull(n.push_only)));
       return { available: true, pages, unread };
     }
+    // Only pages the person may read; the others are not even counted.
+    case "links":
+      return { available: true, pages: await linkedPages(user, dashboard, tile) };
     case "text":
       return { available: true, html: markdownToHtml(tile.text) };
     // Its frame asks for itself (modules/flowlets/ui/flowlet-host.tsx), with the
@@ -225,9 +269,10 @@ export async function dashboardSources(user: Identity, dashboard: Page): Promise
 
 // Tiles with their data for this person; editors also get the sources.
 export async function dashboardData(user: Identity, page: Page, role: Role | null) {
-  const tiles = await dashboardTiles(page.id);
+  const { tiles, hidden } = await shownTiles(user, await dashboardTiles(page.id));
+  const edits = !!role && role !== "viewer";
   const cache = {};
-  const data: Record<string, Awaited<ReturnType<typeof tileData>>> = {};
+  const data: Record<string, Awaited<ReturnType<typeof tileData>> & { hidden?: number }> = {};
   for (const tile of tiles) {
     try {
       data[tile.id] = await tileData(user, page, tile, cache);
@@ -235,10 +280,12 @@ export async function dashboardData(user: Identity, page: Page, role: Role | nul
       // A failing source never takes the dashboard down nor tells why.
       data[tile.id] = unavailable;
     }
+    // Who edits learns that something is there, not what.
+    if (edits && hidden[tile.id]) data[tile.id] = { ...data[tile.id], hidden: hidden[tile.id] };
   }
   return {
     tiles,
     data,
-    ...(!!role && role !== "viewer" && { sources: await dashboardSources(user, page) }),
+    ...(edits && { sources: await dashboardSources(user, page) }),
   };
 }

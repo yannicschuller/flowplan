@@ -74,7 +74,7 @@ export const securityKinds = {
   // Protected pages (#950, modules/page-locks/protected-pages.ts): a workspace owner removed
   // a space's protection password nobody knew.
   "protection.reset": { severity: "warn", de: "Schutzpasswort zurückgesetzt", en: "Protection password reset" },
-  "data.export": { severity: "info", de: "Export", en: "Export" },
+  "data.export": { severity: "info", de: "Export", en: "Export||section" },
   "request.origin": { severity: "warn", de: "Anfrage von fremder Herkunft", en: "Request from a foreign origin" },
   "request.probing": { severity: "warn", de: "Viele abgewiesene Anfragen", en: "Many refused requests" },
   "blocked.ssrf": { severity: "warn", de: "Interne Adresse abgewiesen (SSRF)", en: "Internal address refused (SSRF)" },

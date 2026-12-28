@@ -202,11 +202,11 @@ const CHART_KINDS = new Map<string, "bar" | "horizontal" | "line" | "donut">([
   ["pie", "donut"],
   ["doughnut", "donut"],
 ]);
-// Flowlets are placed by hand only.
-const tileTypeSchema = z.enum(tileTypes).exclude(["flowlet"]);
+// Flowlets and page links are placed by hand only.
+const tileTypeSchema = z.enum(tileTypes).exclude(["flowlet", "links"]);
 const tileSizeSchema = z.enum(tileSizes);
 const TYPE_ALIAS = new Map<string, TileType>([["metric", "number"], ["kpi", "number"], ["counter", "number"], ["table", "view"], ["list", "view"], ["note", "text"], ["markdown", "text"]]);
-const DEFAULT_SIZE = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full", flowlet: "medium" } as const satisfies Record<TileType, TileSize>;
+const DEFAULT_SIZE = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full", links: "medium", flowlet: "medium" } as const satisfies Record<TileType, TileSize>;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const newTileId = () => `ai${randomBytes(5).toString("hex")}`;
 
@@ -224,6 +224,10 @@ export function sanitizeDashboardProposal(
   const known = new Set([...current.tiles, ...current.locked].map((t) => t.id));
   const locked = new Map(current.locked.map((t) => [t.id, t]));
   const used = new Set<string>();
+  // A metric keeps the look the person gave it (#1809): the AI does not set it.
+  const looks = new Map(current.tiles.flatMap((t) => (t.type === "number" && t.look ? [[t.id, t.look] as const] : [])));
+  // So does a chart its further values and series (#1812), over the same database.
+  const charts = new Map(current.tiles.flatMap((t) => (t.type === "chart" ? [[t.id, t] as const] : [])));
   const tiles: Tile[] = [];
   for (const raw of answer.tiles) {
     const rawId = raw.id ?? "";
@@ -275,7 +279,7 @@ export function sanitizeDashboardProposal(
           fix("field");
           aggregate = "count";
         }
-        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(raw.target) ? raw.target : null };
+        tile = { ...base, type, source: db.id, view: view?.id || "", aggregate, field: field?.id || "", target: Number.isFinite(raw.target) ? raw.target : null, ...(looks.has(id) && { look: looks.get(id) }) };
       } else {
         const kindName = fold(raw.kind);
         const kind = CHART_KINDS.get(kindName) || "bar";
@@ -288,7 +292,13 @@ export function sanitizeDashboardProposal(
           fix("yField");
           aggregate = "count";
         }
-        tile = { ...base, type, source: db.id, view: view?.id || "", kind, xField: x?.id || "", aggregate, yField: y?.id || "" };
+        const before = charts.get(id);
+        const kept = before?.source === db.id && kind !== "donut" ? before : undefined;
+        tile = {
+          ...base, type, source: db.id, view: view?.id || "", kind, xField: x?.id || "", aggregate, yField: y?.id || "",
+          ...(kept?.measures && { measures: kept.measures }),
+          ...(kept?.seriesField && { seriesField: kept.seriesField, ...(kept.seriesMode && { seriesMode: kept.seriesMode }) }),
+        };
       }
     } else if (type === "journal") {
       const journal = pick(meta.journals, raw.source ?? raw.journal, (j) => j.title);
@@ -302,8 +312,8 @@ export function sanitizeDashboardProposal(
     else if (type === "recent") {
       const limit = Math.round(raw.limit);
       tile = { ...base, type, limit: Number.isFinite(limit) ? Math.max(1, Math.min(20, limit)) : 6 };
-    } else if (type === "flowlet") {
-      // Flowlets are placed by hand only.
+    } else if (type === "flowlet" || type === "links") {
+      // Flowlets and page links are placed by hand only.
       dropped.push({ title, type, reason: "type" });
       used.delete(id);
       continue;
@@ -410,7 +420,7 @@ export async function proposeDashboard(user: Identity, raw: Parameters<typeof da
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
   await requireUnlocked(user, page);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // The dashboard's own tiles (titles, texts) may go into the prompt.
   await requireAi(user, "dashboards", { workspaceId: page.workspace_id, pageId: page.id });
   const meta = await dashboardMeta(user, page);
@@ -426,7 +436,7 @@ export async function proposeDashboard(user: Identity, raw: Parameters<typeof da
   });
   // A Flowlet's tile stays as it is too: its state and data sources are
   // nothing for the model.
-  const locked = current.filter((t) => t.type === "flowlet" || ("source" in t && !sources.has(t.source)));
+  const locked = current.filter((t) => t.type === "flowlet" || t.type === "links" || ("source" in t && !sources.has(t.source)));
   const answer = await aiJson(
     user,
     "dashboards",

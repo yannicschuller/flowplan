@@ -6,6 +6,8 @@
 import type { Field, Row } from "@/modules/shared/types";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { browserZone } from "@/modules/shared/date-values";
+import { z } from "zod";
+import { IDEMPOTENCY_CODES, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 
 // `key`: the Idempotency-Key the change is sent with, also on every later
 // attempt (modules/platform/idempotency-key.ts) – the one of the online attempt that
@@ -127,7 +129,10 @@ export function recreatedCells(
   const kept = new Set(
     fields.filter((f) => !FILLED_IN.has(f.type) && !locked.has(f.id) && (!plain || PLAIN.has(f.type))).map((f) => f.id),
   );
-  return Object.fromEntries(Object.entries(all).filter(([key]) => kept.has(key)));
+  // Text in a date property, from before one was refused there.
+  const undated = new Set(plain ? fields.filter((f) => f.type === "date").map((f) => f.id) : []);
+  const fits = (key: string, value: Row["cells"][string]) => !undated.has(key) || !value || /^\d{4}-\d{2}-\d{2}/.test(String(value));
+  return Object.fromEntries(Object.entries(all).filter(([key, value]) => kept.has(key) && fits(key, value)));
 }
 export const queueableActions = new Set([
   "row.update",
@@ -222,16 +227,82 @@ export function mergeChange(
 // final answer (modules/auth/auth.ts checkOrigin).
 const RETRY_STATUSES = new Set([408, 429, 502, 503, 504]);
 export const retryLater = (status: number) => RETRY_STATUSES.has(status);
+// "wait": no answer yet (also while the server still works on the first
+// request with this key, which it says with a 409 – no conflict).
+type AnswerBody = { code?: unknown };
+export function answerKind(status: number, body: AnswerBody | null): "ok" | "wait" | "applied" | "refused" {
+  const ok = status >= 200 && status < 300;
+  // No JSON: a proxy answered while the server restarts (#284) – even its
+  // "404 page not found" says nothing about the change, which stays queued.
+  if (body === null && !ok) return "wait";
+  if (body?.code === IDEMPOTENCY_CODES.processing || retryLater(status)) return "wait";
+  return ok ? "ok" : alreadyApplied(body?.code) ? "applied" : "refused";
+}
+// The server knows the key already: an earlier attempt, whose answer never
+// came, was applied – as another request than the one from the queue (it
+// carries other details), so there is no answer to repeat.
+export const alreadyApplied = (code: AnswerBody["code"]) => code === IDEMPOTENCY_CODES.mismatch || code === IDEMPOTENCY_CODES.applied;
 // The conflicts once one is resolved, from the list as it is now: a flush
 // may have added others while resolving waited for the server.
 export const withoutConflict = (list: Conflict[], resolved: Conflict) =>
   list.filter((c) => c.change.id !== resolved.change.id);
-function queueKey(userId: string) {
+const recordId = z.string();
+const sentValues = z.custom<Row["cells"]>((value) => z.util.isObject(value));
+export type QueueCommand = {
+  action?: unknown;
+  pageId?: unknown;
+  rowId?: unknown;
+  version?: unknown;
+  cells?: unknown;
+  base?: unknown;
+  title?: unknown;
+  text?: unknown;
+};
+// A command of queueableActions as it waits on the device.
+export function queuedChange(b: QueueCommand, rows: Row[], at: number, key: string): Exclude<QueuedChange, { kind: "page" | "upload" }> {
+  const pageId = String(b.pageId),
+    // One of the browser's ids, or a new one.
+    rowId = recordId.safeParse(b.rowId).data ?? newIdempotencyKey(),
+    cells = sentValues.safeParse(b.cells).data ?? {},
+    // One change, one id: kept by a closing window and queued by its request
+    // that failed, it is still the same entry.
+    shared = { id: key, pageId, rowId, at, key };
+  if (b.action === "row.create") return { ...shared, kind: "create", cells };
+  if (b.action === "capture.record") return { ...shared, kind: "capture", title: String(b.title || ""), text: String(b.text || "") };
+  if (b.action === "row.delete") return { ...shared, kind: "delete" };
+  const row = rows.find((r) => r.id === b.rowId);
+  // The values the person saw (modules/databases/row-patch.ts). Those shown now may hold
+  // somebody else's newer change, which would be overwritten unasked.
+  const seen = sentValues.safeParse(b.base).data ?? row?.cells;
+  return {
+    ...shared,
+    kind: "update",
+    version: Number(b.version),
+    cells,
+    base: Object.fromEntries(Object.keys(cells).map((f) => [f, seen?.[f] ?? null])),
+    // The whole record, to bring it back if it is deleted elsewhere (#1412).
+    ...(!!row && { snapshot: { ...row.cells } }),
+  };
+}
+// Changes still on their way when a window went (modules/databases/row-queue.ts unsent):
+// an entry per window, taken over by the next one that opens.
+export const sendingKey = (userId: string, windowId = "") => `${queueKey(userId)}:sending:${windowId}`;
+export function takeOver(queue: QueuedChange[], left: QueuedChange[]) {
+  const known = new Set(queue.map((c) => c.key || c.id));
+  const next = [...queue];
+  for (const c of left.filter((c) => !known.has(c.key || c.id)).sort((a, b) => a.at - b.at)) {
+    // Before what was made after it: that may build on it.
+    const later = next.findIndex((other) => other.at > c.at);
+    next.splice(later < 0 ? next.length : later, 0, c);
+  }
+  return next;
+}
+export function queueKey(userId: string) {
   return `flowplan-offline-queue:${userId}`;
 }
-// Where the person's waiting changes, the refused ones and the conflicts
-// lie on the device (localStorage): the queue (modules/offline/ui/offline-queue.tsx)
-// writes them, the copy's cleanup (modules/offline/ui/offline.ts) keeps what they name.
+// Where versions before 0.17.1 kept the whole list of the person's waiting
+// changes, the refused ones and the conflicts; now every entry has a name of
+// its own (modules/offline/offline-lists.ts), which still reads these.
 export function queueKeys(userId: string) {
   const queue = queueKey(userId);
   return { queue, failed: `${queue}:failed`, conflicts: `${queue}:conflicts` };

@@ -217,6 +217,9 @@ test("SCIM, LDAP and SSO groups are refused: they are managed elsewhere", async 
     for (const action of ["group.rename", "group.delete", "group.usage"])
       await assert.rejects(act(olga, { action, groupId, name: "X" }), (e: Error & { status?: number }) => e.status === 409 && /wird von SCIM verwaltet/.test(e.message));
   await assert.rejects(act(olga, { action: "group.delete", groupId: "dir:ldap-team" }), /Verzeichnis/);
+  // Who owns no workspace hears nothing of them.
+  for (const groupId of [scimId, "dir:Flowplan Pro", "dir:ldap-team"])
+    assert.equal(await status(() => act(ed, { action: "group.usage", groupId })), 404);
   assert.ok(await one("SELECT 1 FROM scim_groups WHERE id=?", scimId));
 });
 

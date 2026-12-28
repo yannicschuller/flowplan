@@ -3,11 +3,10 @@
 // code, quotes and links – rendered as React elements, never as HTML from
 // the answer. Plain text goes through `renderText`, which turns citations
 // like [1] into buttons (modules/ai/ui/ai-ask.tsx).
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
-import { useSubscription } from "@/modules/ui/ui/effects";
-import { Fragment, useState, type ReactNode } from "react";
-import { Check, Copy } from "@phosphor-icons/react";
+import { Fragment, type ReactNode } from "react";
+import { Copy } from "@phosphor-icons/react";
 import { Marked, type Token, type MarkedToken } from "marked";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 const marked = new Marked({ gfm: true, breaks: true });
@@ -142,26 +141,12 @@ function blocks(tokens: Token[], renderText: TextRenderer, prefix: string): Reac
 // to take along – an issue, a command, a snippet – inside a code block.
 function CodeBlock({ text }: { text: string }) {
   const t = useT();
-  const [copied, setCopied] = useState<boolean | null>(null);
-  useSubscription(() => {
-    const timer = copied === null ? undefined : window.setTimeout(() => setCopied(null), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
   return (
     <div className="ai-md-code relative">
       <pre>
         <code>{text}</code>
       </pre>
-      <button
-        type="button"
-        className="icon-button ai-md-code-copy"
-        aria-label={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
-        title={copied ? t("Kopiert", "Copied") : t("Code kopieren", "Copy code")}
-        onClick={async () => setCopied(await copyToClipboard(text))}
-      >
-        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-      </button>
-      {copied === false && <span role="alert">{t("Kopieren nicht möglich.", "Copying failed.")}</span>}
+      <CopyButton className="icon-button ai-md-code-copy" label={t("Code kopieren", "Copy code")} icon={<Copy size={14} aria-hidden="true" />} value={text} />
     </div>
   );
 }

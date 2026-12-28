@@ -23,7 +23,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { addDays, endOfWeek, moveFocus, startOfWeek } from "@/modules/shared/date-grid";
-import { agendaDays, dayOf, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/modules/shared/sidebar-month";
+import { agendaDays, dayOf, entryTime, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/modules/shared/sidebar-month";
 import { localDay, localZone } from "@/modules/ui/ui/format";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import type { MeetingListItem } from "@/modules/calls/meetings";
@@ -354,7 +354,9 @@ export default function SidebarCalendar({
     </button>
   );
 
-  const entryRow = (e: AgendaEntry) => {
+  const entryRow = (e: AgendaEntry, day: string) => {
+    const at = e.timed ? entryTime(e, day) : null;
+    const clock = at && time(at.ms);
     const m = e.meeting;
     const live = m ? meetingLive(m, now) : false;
     const running = !m && e.start !== null && e.end !== null && e.start <= now && now < e.end;
@@ -362,13 +364,13 @@ export default function SidebarCalendar({
       <>
         <span className={`sidebar-agenda-bar size-2 flex-none rounded-full ${e.color ? OWN_COLOR : TONE[e.tone]}`} style={e.color ? swatchStyle(e.color) : undefined} aria-hidden />
         <span className={`${EVENT_TIME} ${live || running ? "font-semibold text-ok" : "text-muted-foreground"}`}>
-          {e.timed && e.start !== null ? time(e.start) : t("Ganztägig", "All day")}
+          {!e.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock}
         </span>
         <span className={EVENT_TITLE}>
           <span>{e.title}</span>
           {(e.source || m) && <small>{m ? t("Meeting", "Meeting") : e.source}</small>}
         </span>
-        {(live || running) && <span className={EVENT_NOW}>{live ? t("Läuft", "Live") : t("Jetzt", "Now")}</span>}
+        {(live || running) && <span className={EVENT_NOW}>{live ? t("Läuft", "Live||meeting") : t("Jetzt", "Now")}</span>}
       </>
     );
     return (
@@ -504,10 +506,10 @@ export default function SidebarCalendar({
           </h3>
           {!ownEntries && !failed && <ListSkeleton rows={2} />}
           {ownEntries && !ownEntries.length && <p className={EMPTY}>{t("An diesem Tag keine Termine.", "No events on this day.")}</p>}
-          {ownEntries && !!ownEntries.length && <ul className={AGENDA_LIST}>{ownEntries.map(entryRow)}</ul>}
+          {ownEntries && !!ownEntries.length && <ul className={AGENDA_LIST}>{ownEntries.map((e) => entryRow(e, ownDay))}</ul>}
         </section>
       ) : (
-        <section className={AGENDA} aria-label={t("Agenda", "Agenda")}>
+        <section className={AGENDA} aria-label={t("Agenda", "Agenda||calendar")}>
           {!loadedAll && !failed && <ListSkeleton rows={2} />}
           {nothing && noCalendar && !meetings && (
             <p className={EMPTY}>
@@ -529,7 +531,7 @@ export default function SidebarCalendar({
                   </h3>
                   {d.entries.length ? (
                     <ul className={AGENDA_LIST} aria-labelledby={headingId(d.day)}>
-                      {d.entries.map(entryRow)}
+                      {d.entries.map((e) => entryRow(e, d.day))}
                     </ul>
                   ) : (
                     <p className={EMPTY}>{t("Heute keine Termine mehr.", "Nothing more today.")}</p>

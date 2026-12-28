@@ -49,6 +49,7 @@ import { runningTimeEntries } from "./mobile-indexes";
 import { adminGroup, refuseReadToken } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { cellText } from "@/modules/shared/cell-text";
+import { parseZone } from "@/modules/shared/person-day";
 import { openTasksEverywhere } from "@/modules/tasks/doc-tasks";
 import { sortTasks } from "@/modules/database-model/task-order";
 import { pageLocationHash } from "@/modules/ui/page-location";
@@ -525,7 +526,7 @@ export async function mobileSummary(user: Identity, todayInput?: Parameters<type
           title: t.title,
           url: `/${pageLocationHash({ pageId: t.pageId, ...(!!t.rowId && { rowId: t.rowId }) })}`,
         })),
-      ...(await myRecordTasks(user, () => true)).map((t) => ({ ...t.order, text: t.text, title: t.page, url: t.url })),
+      ...(await myRecordTasks(user, () => true, { zone: parseZone(zone) ?? undefined })).map((t) => ({ ...t.order, text: t.text, title: t.page, url: t.url })),
     ],
     today,
   );

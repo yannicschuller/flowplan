@@ -5,6 +5,7 @@
 // stays out of the shared bundle. Each entry shows only when the person may
 // do it; the workspace passes what applies and does the work.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { MenuSwitch } from "@/modules/ui/ui/menu-switch";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   ArrowDown,
@@ -135,7 +136,8 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
             ) : (
               <Dropdown.CheckboxItem className="dropdown-item" checked={offline.kept} onSelect={() => props.onOffline?.(!offline.kept)}>
                 <CloudCheck />
-                {t("Offline behalten", "Keep offline")} {offline.kept ? "✓" : ""}
+                {t("Offline behalten", "Keep offline")}
+                <MenuSwitch on={offline.kept} />
               </Dropdown.CheckboxItem>
             ))}
           {props.onExport && (

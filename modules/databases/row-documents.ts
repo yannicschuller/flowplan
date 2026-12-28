@@ -118,7 +118,7 @@ export async function manageRowTemplate(
   enabled = false,
 ) {
   const p = await requirePage(user, pageId, true);
-  if (p.locked) throw new HttpError(409, "Seite ist gesperrt.");
+  if (p.locked) throw new HttpError(409, "Seite ist schreibgeschützt.");
   const t = await selectedRowTemplate(pageId, templateId);
   if (!t) throw new HttpError(404, "Vorlage fehlt.");
   if (operation === "delete") await run("DELETE FROM row_templates WHERE id=?", t.id);

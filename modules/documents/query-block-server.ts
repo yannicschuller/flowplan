@@ -141,7 +141,7 @@ export async function runQueryBlock(user: Identity, hostPageId: string, rawConfi
   const key = `${user.id}\u0000${host.id}\u0000${JSON.stringify(config)}\u0000${limit}\u0000${today}\u0000${options.timeZone ?? ""}`;
   const cached = options.memo?.get(key);
   if (cached) return await cached;
-  const running = config.mode === "tasks" ? runTasks(user, host, config, limit, today) : runItems(user, host, config, limit, options.timeZone);
+  const running = config.mode === "tasks" ? runTasks(user, host, config, limit, today, options.timeZone) : runItems(user, host, config, limit, options.timeZone);
   options.memo?.set(key, running);
   return await running;
 }
@@ -182,6 +182,9 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
     if (isPropKey(config.group)) return item.values[propName(config.group)] ?? "";
     return "";
   };
+  // A property's group is named as its cells are.
+  const groupNames = new Map<string, string>();
+  const shownOf = new Map<string, Record<string, string>>();
   const items: QueryItem[] = result.items.map((i) => {
     const item = {
       key: i.rowId ? `${i.pageId}:${i.rowId}` : i.pageId,
@@ -198,7 +201,10 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
       creatorName: i.creatorName,
       values: i.values ?? {},
     };
-    return { ...item, group: groupOf(item) };
+    const group = groupOf(item);
+    if (isPropKey(config.group) && group && !groupNames.has(group)) groupNames.set(group, i.shown?.[propName(config.group)] || group);
+    shownOf.set(item.key, i.shown ?? item.values);
+    return { ...item, group };
   });
   // The order within (and of) the groups.
   const text = (item: QueryItem) =>
@@ -215,7 +221,7 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
   const { entries, groups } = grouped(
     items,
     dated ? (a, b) => (!a ? 1 : !b ? -1 : b.localeCompare(a)) : config.group === "none" ? () => 0 : byName,
-    (key) => key,
+    (key) => groupNames.get(key) ?? key,
     limit,
   );
   return {
@@ -223,7 +229,8 @@ async function runItems(user: Identity, host: Page, config: QueryBlockConfig, li
     configured: true,
     missing: false,
     collection,
-    items: entries,
+    // Sorted and grouped by the values as stored, sent as people read them.
+    items: entries.map((item) => ({ ...item, values: shownOf.get(item.key)! })),
     groups: config.group === "none" ? [] : groups,
     total: result.total,
     more: items.length > entries.length || result.total > items.length,
@@ -246,7 +253,7 @@ async function subtree(pageId: string) {
   );
 }
 
-async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, limit: number, today: string): Promise<QueryBlockResult> {
+async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, limit: number, today: string, zone?: string): Promise<QueryBlockResult> {
   const f = config.tasks;
   const wid = host.workspace_id;
   // Where: the whole workspace, this page, a space or a page (with sub-pages).
@@ -359,7 +366,7 @@ async function runTasks(user: Identity, host: Page, config: QueryBlockConfig, li
   // Records of task databases.
   if (f.sources !== "documents") {
     const archived = await archivedPageIds(wid);
-    const records = await crossRecords(user, wid, { mine: false, open: f.status === "open", due: "any", tasks: true, today }, 1000);
+    const records = await crossRecords(user, wid, { mine: false, open: f.status === "open", due: "any", tasks: true, today, zone }, 1000);
     if (records.limited) capped = true;
     const databases = new Map<string, Page>();
     for (const part of chunks([...new Set(records.records.map((r) => r.pageId))]))

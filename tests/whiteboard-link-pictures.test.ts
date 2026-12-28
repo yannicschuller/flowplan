@@ -179,7 +179,7 @@ test("the preview's pictures become files of the board, for those who may edit i
   const doc = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Text" });
   await refused(owner, doc, "Not a whiteboard");
   await run("UPDATE pages SET locked=1 WHERE id=?", board);
-  await refused(owner, board, "locked");
+  await refused(owner, board, "read-only");
   await run("UPDATE pages SET locked=0 WHERE id=?", board);
   // Nothing of the board's pictures came from anywhere else than the site.
   assert.ok(requests.includes("/cover.jpg") && requests.includes("/favicon.ico"));

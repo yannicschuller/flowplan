@@ -169,7 +169,7 @@ async function board(user: Identity, pageId: string, write: boolean) {
   return page;
 }
 const unlocked = (page: Page) => {
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
 };
 const announce = (pageId: string) => signalBoard(pageId, { type: "facilitation" });
 

@@ -104,8 +104,8 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                     <Ear size={14} aria-label={t("Hört zu", "Listening")} />
                   </span>
                 ) : !mic ? (
-                  <span className={badge("muted")} title={t("Stummgeschaltet", "Muted")}>
-                    <MicrophoneSlash size={14} aria-label={t("Stummgeschaltet", "Muted")} />
+                  <span className={badge("muted")} title={t("Stummgeschaltet", "Muted||microphone")}>
+                    <MicrophoneSlash size={14} aria-label={t("Stummgeschaltet", "Muted||microphone")} />
                   </span>
                 ) : (
                   <span className={badge("subtle")} title={t("Mikrofon ist an", "Microphone is on")}>

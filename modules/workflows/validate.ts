@@ -17,6 +17,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { workflowCredentialsTable } from "./db-schema/workflow-credentials";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
+import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { nodeSpec, RECORD_TRIGGERS, AI_TYPES, fixedHost } from "./catalog";
 import { triggerProblem } from "./booking-triggers";
@@ -135,7 +136,11 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
       if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
       for (const f of configList(c.fields)) await checkField(n.id, target, f);
       if (target && UUID.test(target) && isConfigText(c.pattern)) {
-        const names = (await fields(target)).map((f) => f.name);
+        // Without the properties the runner does not read: not there for them.
+        // raw: the whole page row goes to hiddenFieldsFor.
+        const page = await one<Page>("SELECT * FROM pages WHERE id=?", target);
+        const hidden = ctx.runner && page ? await hiddenFieldsFor(ctx.runner, page, await fields(target)) : new Set<string>();
+        const names = (await fields(target)).filter((f) => !hidden.has(f.id)).map((f) => f.name);
         for (const p of titlePatternProblems(c.pattern, "record", names)) if (p.code === "title_pattern_field") issues.push({ level: "error", code: p.code, nodeId: n.id, params: p.params });
       }
     }

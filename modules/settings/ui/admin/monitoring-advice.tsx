@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ArrowSquareOut, Lightbulb } from "@phosphor-icons/react";
 import type { Recommendations } from "@/modules/admin-console/recommendations-data";
 import { DEFAULT_THRESHOLDS, RECOMMENDATION_IDS, THRESHOLD_LIMITS, type RecommendationId, type Thresholds } from "@/modules/admin/recommendations";
+import { ConfirmButton, CopyButton, useConfirm } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { EmptyState, StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
@@ -73,7 +74,6 @@ function isThreshold(key: string): key is keyof Thresholds {
 export function Recommendations({ data, onChange }: { data: Recommendations; onChange: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
   const send = async (body: RecommendationAction) => {
     setBusy(true);
     try {
@@ -119,18 +119,9 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                     {t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}
                   </button>
                   {r.debug && (
-                    <button
-                      type="button"
-                      className="button compact"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2));
-                          setCopied(r.id);
-                        } catch {}
-                      }}
-                    >
-                      {copied === r.id ? t("Kopiert", "Copied") : t("Debug-Daten kopieren", "Copy debug data")}
-                    </button>
+                    <CopyButton className="button compact" value={() => JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2)}>
+                      {t("Debug-Daten kopieren", "Copy debug data")}
+                    </CopyButton>
                   )}
                 </div>
               </li>
@@ -162,6 +153,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
 }
 
 function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: boolean; send: (body: RecommendationAction) => Promise<void>; t: T }) {
+  const saving = useConfirm();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [off, setOff] = useState<RecommendationId[]>(data.off);
   const [previous, setPrevious] = useState(data.off);
@@ -182,8 +174,11 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
               .map(([k, v]) => [k, Number(v.replace(",", ".")) / (isThreshold(k) && SHARES.has(k) ? 100 : 1)] as const)
               .filter(([, v]) => Number.isFinite(v)),
           );
-          await send({ action: "recommendations.settings", thresholds, off });
-          setDraft({});
+          await saving.run(async () => {
+            await send({ action: "recommendations.settings", thresholds, off });
+            setDraft({});
+            return true;
+          });
         }}
       >
         <fieldset className="m-0 mt-2.5 min-w-0 border-0 p-0">
@@ -222,9 +217,9 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
           </div>
         </fieldset>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <button type="submit" className="button primary compact" disabled={!dirty || busy}>
+          <ConfirmButton type="submit" className="button primary compact" state={saving.state} done={t("Gespeichert", "Saved")} disabled={!dirty || busy}>
             {t("Speichern", "Save")}
-          </button>
+          </ConfirmButton>
           <button
             type="button"
             className="button compact"

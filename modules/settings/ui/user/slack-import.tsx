@@ -14,6 +14,8 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { SlackImportSummary, SlackPreview } from "@/modules/chat/chat-slack-import";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { importClientFailure, importMessage } from "@/modules/import-export/ui/action-error";
+import { waitForJob } from "@/modules/files/ui/import-client";
 import { api, ApiError, needsConnection } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -36,6 +38,11 @@ const uploadPreview = z.object({
     id: z.string(), name: z.string(), kind: z.enum(["public", "private", "dm", "mpim"]),
     members: z.array(z.string()), days: z.number(), archived: z.boolean(),
   })),
+});
+const importSummary = z.object({
+  conversations: z.object({ created: z.number(), existing: z.number(), skipped: z.number() }),
+  messages: z.number(), replies: z.number(), reactions: z.number(), files: z.number(), again: z.number(),
+  skipped: z.object({ messages: z.number(), reactions: z.number(), retention: z.number() }),
 });
 const uploadFailure = z.object({ error: z.string() });
 
@@ -76,7 +83,7 @@ export function SlackImportRow() {
   const busy = step.kind === "upload" || step.kind === "running";
 
   const fail = (cause: unknown) => {
-    if (aliveRef.current) setStep({ kind: "error", text: cause instanceof ApiError && cause.status === 0 ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : settingsError(cause) });
+    if (aliveRef.current) setStep({ kind: "error", text: cause instanceof ApiError ? (cause.status === 0 ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : settingsError(cause)) : importMessage(cause, null) });
   };
   const choose = async (file: File) => {
     if (needsConnection()) return;
@@ -104,17 +111,11 @@ export function SlackImportRow() {
       users,
       conversations: preview.conversations.filter((c) => chosen.has(c.id)).map((c) => c.id),
     });
-    for (;;) {
-      await new Promise((done) => setTimeout(done, 1000));
-      if (!aliveRef.current) return;
-      const state = await api<{ status: string; progress?: number | null; result?: SlackImportSummary; code?: number; error?: string }>(`/api/import/source/job?id=${job}`);
-      if (state.status === "running") setStep({ kind: "running", share: state.progress ?? null });
-      else if (state.status === "done" && state.result) {
-        setStep({ kind: "done", summary: state.result });
-        await onRefresh().catch((cause) => onError(settingsError(cause)));
-        return;
-      } else throw new ApiError(serverMessage(state.error) || t("Import fehlgeschlagen.", "Import failed."), state.code ?? 500);
-    }
+    // Asks on when an answer does not come (#1819), like the other imports.
+    const result = await waitForJob(job, (share) => aliveRef.current && setStep({ kind: "running", share }), () => !aliveRef.current).catch(importClientFailure);
+    if (!aliveRef.current || !result) return;
+    setStep({ kind: "done", summary: importSummary.parse(result) });
+    await onRefresh().catch((cause) => onError(settingsError(cause)));
   };
 
   const kindLabel = (kind: SlackPreview["conversations"][number]["kind"]) =>

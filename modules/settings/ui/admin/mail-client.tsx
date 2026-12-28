@@ -9,8 +9,8 @@ import { useId } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState } from "@/modules/ui/ui/form-primitives";
-import { FixLink, InstanceNumber, InstanceSwitch, InstanceText, useAdminSave, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
+import { SaveActions } from "@/modules/ui/ui/form-primitives";
+import { FixLink, InstanceNumber, InstanceSwitch, InstanceText, useAdminSaveButton, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
 
 const listOf = (text: string) =>
   text
@@ -137,10 +137,9 @@ export function MailClientSettings() {
 }
 
 function HostList({ field, label, description, placeholder }: { field: "mailRelayAllowHosts" | "mailRelayDenyHosts"; label: string; description: string; placeholder: string }) {
-  const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useAdminSave();
+  const [status, run] = useAdminSaveButton();
   const stored = (settings?.[field] ?? []).join("\n");
   const [draft, setDraft] = useSettingDraft(stored);
   const dirty = listOf(draft).join("\n") !== stored;
@@ -148,21 +147,7 @@ function HostList({ field, label, description, placeholder }: { field: "mailRela
     <SettingRow wide id={id} label={label} description={description}>
       <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
         <textarea id={id} rows={3} maxLength={20_000} placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => run(() => save({ [field]: listOf(draft) }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={() => run(() => save({ [field]: listOf(draft) }))} />
       </div>
     </SettingRow>
   );

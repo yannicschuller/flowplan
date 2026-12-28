@@ -18,7 +18,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     const result = await receiveIssueWebhook(token, req.headers, body);
     if (result.pages.length)
       after(async () => {
-        for (const page of result.pages) await syncIssues(page).catch((error) => console.error("Issue sync failed", error));
+        for (const page of result.pages)
+          try {
+            // A run for another repository of the same database may be on: wait for it.
+            for (let tries = 0; tries < 10 && (await syncIssues(page, { repos: result.repos })).running; tries++) await new Promise((done) => setTimeout(done, 3000));
+          } catch (error) {
+            console.error("Issue sync failed", error);
+          }
       });
     return Response.json({ ok: true, databases: result.pages.length }, { status: 202 });
   } catch (e) {

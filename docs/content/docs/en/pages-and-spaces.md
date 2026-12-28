@@ -1,5 +1,5 @@
 ---
-keywords: page tree, sidebar, space, structure, lock page, trash, favorites, move, library, book, chapter
+keywords: page tree, sidebar, space, structure, lock page, read-only, trash, favorites, move, library, book, chapter
 ---
 
 # Pages and spaces
@@ -41,7 +41,7 @@ The `…` menu at the top right of every page starts like the page tree's own me
 | Change icon, change cover | **Emoji**, **Icons** (in ten colours), **Image** or **Remove icon** {since=0.12.4}; upload, choose or **Draw** a cover (**Edit drawing** reopens it {since=0.11.3}), position, [crop or rotate it](/media-and-files#images-files-and-embeds) {since=0.13.0}. |
 | Full width | The content uses the whole window width – for everyone. With [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor** you see every page this way; it then says "Your setting". {since=0.9.6} |
 | Change font | Default, serif or mono for this page. |
-| Lock page | No accidental changes until someone unlocks it ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
+| Read-only | No accidental changes until someone switches it off ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
 | Duplicate | A copy with sub-pages, databases and files; internal links point to the copies. |
 | Move | Below another page, into another space or workspace. |
 | Save as template | See [Templates](/templates). |
@@ -63,7 +63,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly, grouped: **Add to favourites**; **Copy link**, **Duplicate**, **Add sub-page**, **Move**, **Move to trash**; **Open in new tab**, **Open in split view**, **More** (**Share**, **Change icon**, **Export**, **Lock page**, **Archive**) and when it was edited. The **+** on a page or space makes an untitled page; <kbd>Alt</kbd>-click asks for the kind first. If the page is part of a selection, the actions apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly, grouped: **Add to favourites**; **Copy link**, **Duplicate**, **Add sub-page**, **Move**, **Move to trash**; **Open in new tab**, **Open in split view**, **More** (**Share**, **Change icon**, **Export**, **Read-only**, **Archive**) and when it was edited. The **+** on a page or space makes an untitled page; <kbd>Alt</kbd>-click asks for the kind first. If the page is part of a selection, the actions apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
@@ -73,7 +73,7 @@ Right-clicking a page in the page tree or under favourites – a long press on a
 
 - Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto an open record's sub-pages, the page becomes its [sub-page](/databases#sub-pages-of-a-record). On touch screens a handle picks something up after a short hold (about 0.3 seconds, with a vibration). On a phone pages move by the handle ⠿; <kbd>Esc</kbd> cancels. {since=0.12.1} On phones and tablets the handle and the **+** appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop. {since=0.12.4}
 - Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}
-- **Select pages** (in the space's **…** menu) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move**, **Duplicate** and **Trash**; under `⋯` – or by right-clicking (long-pressing) a selected page – you also find **Lock pages** and **Unlock pages**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only part is locked or starred, both actions show with their count. Pages you may not edit are skipped when locking; sub-pages stay unlocked. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
+- **Select pages** (in the space's **…** menu) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move**, **Duplicate** and **Trash**; under `⋯` – or by right-clicking (long-pressing) a selected page – you also find **Make read-only** and **Allow editing**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only part is read-only or starred, both actions show with their count. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
 - Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as [records](/databases#move-a-page-into-a-database), after a summary. Into a database, **Move** asks: **As records** (the default) or **As sub-pages**. {since=0.13.3}
 - Actions on a selection take up to **1000 pages at a time**, all or nothing; above that they are disabled. **Copy links** works for any number. {since=0.12.3}
 - **Move** searches destinations and shows the five used last ([keys](/keyboard-shortcuts#move-page)). {since=0.13.3}
@@ -153,7 +153,7 @@ With many nested pages the tree gets long. Right-click a page with sub-pages (a 
 - **Restore** brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.
 - **Delete permanently** deletes a page together with its sub-pages in the trash; the dialog says how many go with it. You need the right to edit the page. Sub-pages you may not edit stay in the trash on their own.
 - **Empty trash** (full page) deletes everything you may delete: pages and records you may edit, spaces you manage. The dialog shows the counts first. Other people's private pages and pages you can only read stay.
-- Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links from other pages then point to a deleted page. Only a [backup](/storage-and-backups) brings it back.
+- Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links from other pages then point to a deleted page. Only a [backup](/storage-and-backups) brings it back. File names stay in the [activity log](/administration#activity-log).
 - After **30 days** in the trash everything is deleted permanently by itself – pages, spaces, records, files and [templates](/templates#your-own-templates). The trash names the period; the full page shows the days left per item. Admins change the period under [Limits & retention](/administration#limits-retention) (0 = never automatically).
 
 Right after deleting, a notice such as “‘Notes’ moved to the trash” with **Undo** shows for about six seconds, longer while the pointer or focus rests on it. **Undo** or ++⌘ Z++ (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once.

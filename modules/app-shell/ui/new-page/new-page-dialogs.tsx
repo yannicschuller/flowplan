@@ -8,6 +8,9 @@ import { deviceOffline, offlineNotice as offlineNoteText, showNotice } from "@/m
 import { QuickCapture } from "@/modules/capture/ui/quick-capture";
 import type { PagesMoved } from "@/modules/databases/ui/page-to-record";
 import { databaseChoicePayload, rememberDatabaseKind } from "@/modules/databases/ui/database-kind-picker";
+import { newOfficeKinds, officeHash } from "@/modules/files/office-edit";
+import { newOfficeFile } from "@/modules/files/office-client";
+import { useOfficeStarts } from "@/modules/office/ui/starts";
 import { NewPageDialog } from "@/modules/documents/ui/new-page-dialog";
 import { loadCatalog } from "@/modules/templates/template-catalog-client";
 import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
@@ -24,23 +27,46 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
   const { act, boot, mutate, notify, notifyError, offlineQueue, online, pageId, refreshInBackground } = core;
   const { capture, setCapture, setE2eeDialog, setTasksToDatabase, setToRecord, setToRecords, tasksToDatabase, toRecord, toRecords } = dialogs;
   const { t } = env;
-  const { aiCreate, aiProposal, create, databaseChoice, newKind, newTitle, notebookPdf, parent, parentRow, setAiCreate, setAiProposal, setCreate, setDatabaseChoice, setNewKind, setNewTitle, setNotebookPdf, setParent, setParentRow, setSpaceId, setTemplates, setTemplatesFor, spaceId } = newPageDraft;
+  const { aiCreate, aiProposal, create, databaseChoice, newKind, newOffice, newOfficeStart, newTitle, notebookPdf, parent, parentRow, setAiCreate, setAiProposal, setCreate, setDatabaseChoice, setNewKind, setNewOffice, setNewOfficeStart, setNewTitle, setNotebookPdf, setParent, setParentRow, setSpaceId, setTemplates, setTemplatesFor, spaceId } = newPageDraft;
   const { createScope, savedTemplate, setSavedTemplate, setStarterTemplate, setSuggestedTitle, setTemplateValues, starterTemplate, suggestedTitle, templateFields, templateRequest, templateValues } = newPageFlow;
   const { openPage } = pageOpening;
   const { clearSelection, pagesLabel } = pageSelection;
-  const { uiAi } = prefs;
+  const { featureShown, uiAi } = prefs;
   const { newPageShown } = titleFocus;
   const { activePages, canCreate, e2eeState } = view;
+  // What a new office file can start with (modules/office/ui/starts.ts).
+  const officeStartsOf = useOfficeStarts(boot.instance?.office);
+  const leaveOffice = () => {
+    setNewOffice(null);
+    setNewOfficeStart(null);
+  };
   return (
     <>
       <NewPageDialog
         open={create}
-        onClose={() => setCreate(false)}
+        onClose={() => {
+          setCreate(false);
+          leaveOffice();
+        }}
         boot={{ workspace: boot.workspace, spaces: boot.spaces, ai: uiAi }}
         title={newTitle}
         onTitle={setNewTitle}
+        officeKinds={canCreate && !parentRow && featureShown("folders") && !boot.spaces.find((s) => s.id === spaceId)?.encrypted ? newOfficeKinds(boot.instance?.office) : []}
+        office={newOffice}
+        officeStarts={newOffice ? officeStartsOf(newOffice) : []}
+        officeStart={newOfficeStart}
+        onOfficeStart={setNewOfficeStart}
+        onOffice={(kind) => {
+          setNewOffice(kind);
+          setNewOfficeStart(null);
+          setStarterTemplate(null);
+          setSavedTemplate(null);
+          if (suggestedTitle !== null && newTitle === suggestedTitle) setNewTitle("");
+          setSuggestedTitle(null);
+        }}
         kind={newKind}
         onKind={(kind) => {
+          leaveOffice();
           setNewKind(kind);
           setStarterTemplate(null);
           setSavedTemplate(null);
@@ -78,6 +104,7 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
             if (request.signal.aborted) return;
             setTemplatesFor({ spaceId: createScope.spaceId, parent: createScope.parent });
             setCreate(false);
+            leaveOffice();
             setTemplates(true);
           }).catch(notifyError);
         }}
@@ -109,6 +136,25 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
         onError={notifyError}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (newOffice) {
+            if (deviceOffline()) return showNotice(offlineNoteText());
+            const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[newOffice];
+            try {
+              // Into the folder the dialog was opened for, else the space's "Office".
+              const under = parent ? boot.pages.find((p) => p.id === parent && p.kind === "folder") : undefined;
+              const start = newOfficeStart && officeStartsOf(newOffice).find((s) => s.id === newOfficeStart)?.name;
+              const made = await newOfficeFile(under ? { pageId: under.id } : { spaceId }, newOffice, newTitle.trim() || start || first, newOfficeStart);
+              setCreate(false);
+              setNewTitle("");
+              leaveOffice();
+              refreshInBackground();
+              if (boot.instance?.office?.own) location.hash = officeHash(made.id);
+              else location.hash = pageLocationHash({ pageId: made.pageId });
+            } catch (error) {
+              notifyError(error);
+            }
+            return;
+          }
           // Where the caret goes once the page is open: with a name into the
           // first line of the text – of a page without one (a database, a
           // whiteboard …) to the end of the title – without a name into the

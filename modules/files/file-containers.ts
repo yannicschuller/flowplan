@@ -65,6 +65,9 @@ export type FileContainers = {
   fileCipher(user: Identity, page: Pick<Page, "space_id">, value: Parameters<CommandRunner>[1][string]): Promise<string>;
   // Whether the office server edits the file for this person or only shows it (#1664).
   officeModeOf(user: Identity, fileId: string, name: string): Promise<OfficeMode | null>;
+  // Another content took the file's place: whoever has it open in the app's
+  // own office editor hears of it.
+  officeFileReplaced(fileId: string): Promise<void>;
 };
 
 const holder: typeof globalThis & { flowplanFileContainers?: { containers: FileContainers } } = globalThis;

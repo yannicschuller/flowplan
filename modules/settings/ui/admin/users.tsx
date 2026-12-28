@@ -10,6 +10,7 @@ import { formatDateTime } from "@/modules/ui/clock";
 import { z } from "zod";
 import { useRef, useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { ConfirmButton, CopyButton } from "@/modules/ui/ui/confirm-button";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import {
   ArrowCounterClockwise,
@@ -17,7 +18,6 @@ import {
   ArrowsLeftRight,
   ArrowsMerge,
   ArrowUp,
-  Copy,
   CaretDown,
   CaretRight,
   CaretUp,
@@ -49,7 +49,7 @@ import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { ApiError, Avatar, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import { EmptyState, NumberField, SaveState, StatusBadge, useSaveState, type Tone } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, EmptyState, NumberField, SaveState, StatusBadge, useSaveButton, type Tone } from "@/modules/ui/ui/form-primitives";
 import { AiUserSwitch } from "@/modules/ai/ui/ai-settings";
 import { AiRulePanel } from "./ai-rule";
 import { PersonDirectoryGroups } from "./directory-groups";
@@ -602,19 +602,8 @@ function workspaceNameFor(name: string, t: (de: string, en: string) => string) {
   return t(`${genitive} Arbeitsbereich`, `${first}'s workspace`);
 }
 
-// Copies a link; where the clipboard is refused, the field stays to copy by hand.
-async function copyLink(url: string, t: (de: string, en: string) => string) {
-  try {
-    await navigator.clipboard.writeText(url);
-    showNotice(t("Link kopiert.", "Link copied."));
-  } catch {
-    showNotice(t("Kopieren ging nicht – markiere den Link und kopiere ihn selbst.", "Copying did not work – select the link and copy it yourself."));
-  }
-}
-
 const accountCreated = z.object({ email: z.string(), mailed: z.boolean(), url: z.string().optional() });
 const accountLinkResponse = z.object({ mailed: z.boolean().optional(), url: z.string().optional() });
-
 // "Konto erstellen" (#433, modules/admin/account-create.ts): name, address, role and
 // optionally a workspace; afterwards what happens next – the e-mail that
 // went out, or the link to hand over.
@@ -667,9 +656,9 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               {t("Fertig", "Done")}
             </button>
             {created.url && (
-              <button type="button" className="button primary" onClick={() => copyLink(created.url!, t)}>
-                <Copy size={16} aria-hidden /> {t("Link kopieren", "Copy link")}
-              </button>
+              <CopyButton className="button primary" value={created.url}>
+                {t("Link kopieren", "Copy link")}
+              </CopyButton>
             )}
           </div>
         </div>
@@ -1309,7 +1298,7 @@ function UserDrawer({
   const [plan, setPlan] = useState<z.infer<typeof deletionPlan> | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [limits, setLimits] = useState(usage?.limits || {});
-  const [saveStatus, save] = useSaveState();
+  const [saveStatus, save] = useSaveButton();
   const clean = (l: Usage["limits"]) =>
     JSON.stringify(
       Object.entries(l)
@@ -1609,22 +1598,22 @@ function UserDrawer({
             {accountLink ? (
               <span className="ux-email-change flex gap-fixed-6 items-center">
                 <input className="ux-reset-link flex-[1_1_100%] w-full [font-family:var(--font-mono)]" readOnly aria-label={t(`Link zum Festlegen des Passworts für ${u.name}`, `Link to set the password for ${u.name}`)} value={accountLink} onFocus={(e) => e.currentTarget.select()} />
-                <button type="button" className="button compact" onClick={() => copyLink(accountLink, t)}>
-                  <Copy size={15} aria-hidden /> {t("Kopieren", "Copy")}
-                </button>
+                <CopyButton className="button compact" value={accountLink} />
               </span>
             ) : (
-              <button
-                type="button"
+              <ConfirmButton
                 className="button compact"
+                icon={<EnvelopeSimple size={15} aria-hidden />}
+                done={t("Unterwegs", "On its way")}
                 onClick={async () => {
                   const result = accountLinkResponse.safeParse(await run({ action: "admin.accountLink", userId: u.id })).data;
                   if (result?.url) setAccountLink(result.url);
                   else if (result?.mailed) setNote(t(`Neuer Link an ${u.email} verschickt.`, `New link sent to ${u.email}.`));
+                  return !!result?.mailed;
                 }}
               >
-                <EnvelopeSimple size={15} aria-hidden /> {t("Link erneut senden", "Resend link")}
-              </button>
+                {t("Link erneut senden", "Resend link")}
+              </ConfirmButton>
             )}
           </div>
         )}
@@ -1987,10 +1976,10 @@ function UserDrawer({
         </details>
         {(limitsChanged || saveStatus.state !== "idle") && (
           <div className="ux-save position-sticky bottom-[0] z-2 flex items-center justify-end gap-fixed-10 m-[theme(--spacing-fixed-6)_calc(-1*theme(--spacing-fixed-20))_calc(-1*theme(--spacing-fixed-6))] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-20)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]">
-            <SaveState status={saveStatus} />
-            <button className="button primary compact" disabled={!limitsChanged || saveStatus.state === "saving"}>
+            <SaveState status={saveStatus} errorOnly />
+            <ConfirmButton type="submit" className="button primary compact" state={confirmOf(saveStatus)} done={t("Gespeichert", "Saved")} disabled={!limitsChanged || saveStatus.state === "saving"}>
               {t("Grenzen speichern", "Save limits")}
-            </button>
+            </ConfirmButton>
           </div>
         )}
       </form>

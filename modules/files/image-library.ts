@@ -173,7 +173,7 @@ async function requireEditor(user: Identity, pageId: string, rowId?: string | nu
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   const id = z.uuid().parse(pageId);
   const page = rowId ? (await requireRow(user, id, z.uuid().parse(rowId), true)).page : await requirePage(user, id, true);
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   await requirePlaintext(page);
   return page;
 }

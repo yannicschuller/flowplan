@@ -71,7 +71,7 @@ export async function notebookForWriting(user: Identity, pageId: Parameters<type
   const page = await requirePage(user, uuid.parse(pageId), true);
   await requireUnlocked(user, page);
   if (page.kind !== "notebook") throw new HttpError(400, "Kein Notizbuch.");
-  if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   return page;
 }

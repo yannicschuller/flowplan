@@ -191,10 +191,10 @@ test("rights: readers and share links get the current content only, never the li
   assert.equal((await fileNameState(editor, file.id)).canVersion, true);
   // Locked: the list stays for those who could edit, changes wait.
   await run("UPDATE pages SET locked=1 WHERE id=?", folder);
-  await assert.rejects(replace(owner, file.id, "Plan.txt", "x"), refused(409, /gesperrt/));
-  await assert.rejects(versions.restoreFileVersion(owner, file.id, old), refused(409, /gesperrt/));
+  await assert.rejects(replace(owner, file.id, "Plan.txt", "x"), refused(409, /schreibgeschützt/));
+  await assert.rejects(versions.restoreFileVersion(owner, file.id, old), refused(409, /schreibgeschützt/));
   assert.equal((await list(editor, file.id)).length, 2);
-  await assert.rejects(versions.listFileVersions(viewer, file.id), refused(409, /gesperrt/));
+  await assert.rejects(versions.listFileVersions(viewer, file.id), refused(409, /schreibgeschützt/));
 });
 
 test("the kind stays: a PDF for a PDF, any picture for a picture, never something else", async () => {

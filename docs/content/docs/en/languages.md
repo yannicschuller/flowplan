@@ -22,7 +22,7 @@ Under **Settings → Appearance & language → Time format** you choose how Flow
 
 This applies to times all over the interface, such as “Completed this day” in the [journal](/journal), My tasks, chat, meetings, reminders and dates in the text. Date properties in databases follow it too, unless the property sets 24 or 12 hours itself. {since=0.16.0} E-mails, push notifications, chat apps, meeting invitations and Live Activities show times in your format as well. On **Automatic** they use the format your device reported last – Flowplan remembers it when you open the web app, the desktop app or the app; until then the language applies. {since=0.16.0}
 
-What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; Japanese accounts get the English ones. {since=0.15.0}
+What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; Japanese accounts get the English ones. What new [office files](/office-editing) can start with (a letter, an invoice, a pitch and so on) comes in every language. {since=0.17.0} {since=0.15.0}
 
 ### English: British or American {since=0.17.0}
 

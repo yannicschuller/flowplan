@@ -1003,7 +1003,7 @@ test("saving a mapping again keeps its state, start and links; another repositor
 
   await act({ action: "issueSync.map", pageId: dbId, connectionId, repo: "acme/remap", config: config({ direction: "pull" }) });
   const kept = await map();
-  assert.equal(kept.state, '{"cursor":5}');
+  assert.deepEqual(JSON.parse(kept.state), { cursor: 5, repos: [{ repo: "acme/remap", since: 123, cursor: 5 }], gone: {} });
   assert.equal(Number(kept.created_at), 123);
   assert.equal(JSON.parse(kept.config).direction, "pull");
   assert.deepEqual([await count("issue_links"), await count("issue_comment_links"), await count("issue_sync_queue")], [1, 1, 1]);
@@ -1012,7 +1012,7 @@ test("saving a mapping again keeps its state, start and links; another repositor
   await act({ action: "issueSync.map", pageId: dbId, connectionId, repo: "acme/other", config: config() });
   const fresh = await map();
   assert.equal(fresh.repo, "acme/other");
-  assert.equal(fresh.state, "{}");
+  assert.deepEqual(JSON.parse(fresh.state).repos.map((r: { repo: string }) => r.repo), ["acme/other"]);
   assert.ok(Number(fresh.created_at) > 123);
   assert.deepEqual([await count("issue_links"), await count("issue_comment_links"), await count("issue_sync_queue")], [0, 0, 0]);
   await act({ action: "issueSync.unmap", pageId: dbId });

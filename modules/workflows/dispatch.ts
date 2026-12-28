@@ -103,8 +103,9 @@ async function dispatchOne(event: WorkflowEvent) {
         const mentionRunner = node.type === "trigger.mention" && node.config.who === "me";
         if (mentionRunner && payload.userId !== (workflow.runner_id || undefined)) return;
         const config = mentionRunner ? { ...node.config, who: "any" } : node.config;
-        // Whose bookings a trigger hears depends on the person it runs as.
-        const runner = node.type.startsWith("trigger.booking.") ? await runnerIdentity(workflow.runner_id) : null;
+        // Whose bookings a trigger hears and which properties it watches
+        // depend on the person it runs as.
+        const runner = await runnerIdentity(workflow.runner_id);
         if (!(await triggerMatches(node.type, config, event, payload, runner))) return;
         await startLiveRun({ workflow, page, graph, node, event, payload });
       });
@@ -157,7 +158,7 @@ export async function runInlineWorkflows(input: { page: Page; rowId: string; act
       depth: origin ? origin.depth + 1 : 0,
     };
     const payload = { before: input.before || {}, after: input.after || {}, changed: Object.keys({ ...input.before, ...input.after }), via: input.event === "form" ? "form" : "app" };
-    if (!(await triggerMatches(node.type, node.config, event, payload, null))) continue;
+    if (!(await triggerMatches(node.type, node.config, event, payload, await runnerIdentity(t.runner_id)))) continue;
     if (await startInlineRun({ trigger: t, graph, node, event, payload, actor: input.actor, record: input })) started++;
   }
   return started;

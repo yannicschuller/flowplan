@@ -217,7 +217,7 @@ export async function fetchNetbox(raw: z.input<typeof netboxInput>, fetcher: Net
 export async function netboxImport(user: Identity, pageId: string, raw: z.input<typeof netboxInput>, fetcher?: NetboxFetch) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   const page = await boardPage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const data = await fetchNetbox(raw, fetcher);
   const result = netboxToRacks(data);
   await audit(user.id, "whiteboard.netbox", page.id, `racks:${result.racks.length} devices:${result.devices.length} cables:${result.cables.length}`);

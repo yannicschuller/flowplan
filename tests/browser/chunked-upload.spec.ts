@@ -161,3 +161,24 @@ test("a Markdown ZIP above the threshold is imported after going up in parts", a
   for (const p of pages) await page.request.post("/api/command", { headers: { origin }, data: { action: "page.delete", pageId: p.id } });
   expect(errors).toEqual([]);
 });
+
+test("an upload whose last answer is lost still arrives, once", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await smallParts(page);
+  let lost = 0;
+  // The server takes the file, its answer never comes back.
+  await page.route(/\/api\/uploads\/[^/]+\/complete$/, async (route) => {
+    if (lost++) return await route.continue();
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  const { text } = await openDocument(page, `Abschluss ${info.project.name} ${Date.now()}`);
+  await text.click();
+  const data = randomBytes(2 * MB + 7);
+  await drop(page, { name: "abschluss.bin", type: "application/octet-stream", data });
+  const link = text.getByRole("link", { name: "abschluss.bin" });
+  await expect(link).toHaveCount(1, { timeout: 30_000 });
+  expect(lost).toBe(2);
+  const stored = await page.request.get((await link.getAttribute("href"))!);
+  expect(sha(await stored.body())).toBe(sha(data));
+});

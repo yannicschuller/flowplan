@@ -23,7 +23,8 @@ export const savedDatabaseTemplateSchema = z.object({
     // Of the database settings only the card mapping of a flashcard deck
     // travels (docs/specs/flashcards.md §8.4) – checked against the
     // properties when applied; learning states never do.
-    settings: z.object({ study: z.unknown().optional() }).optional(),
+    // A vocabulary (#1799, modules/document-model/vocabulary.ts) stays one, too.
+    settings: z.object({ study: z.unknown().optional(), vocabulary: z.unknown().optional() }).optional(),
     // The record layout (how records open, properties, sub-pages #449):
     // read leniently when applied (modules/database-model/record-layout.ts), so an older or
     // newer template never fails over it.

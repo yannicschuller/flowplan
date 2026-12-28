@@ -206,6 +206,7 @@ import { assignEditable, menuSections, recordStatusChoices, titleEditable } from
 import { foldGroup, useFoldedGroups } from "@/modules/tasks/my-tasks-folded-client";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop } from "@/modules/tasks/board-due";
 import { compareTimes, dueMinutes } from "@/modules/database-model/task-order";
+import { valueOnDay } from "@/modules/shared/postpone-options";
 import type { TaskPropertyField } from "@/modules/tasks/my-task-properties";
 import { dueGroupName, groupByDue } from "@/modules/tasks/due-groups";
 import { otherWidgetFilters } from "@/modules/tasks/home-task-filters";
@@ -225,7 +226,7 @@ import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
 import { MyTaskAssignDialog, type AssignItem } from "./my-task-assign-dialog";
 import { MyReminders, usePageReminders } from "./my-reminders";
 import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
-import { personalPageName, recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
+import { deviceZone, personalPageName, recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
 import { useDeviceChoices, type Scope } from "./my-tasks-prefs";
 import { useTaskActions } from "./my-tasks-actions";
 import { MyTasksAdd, intoTarget, targetLinkName, targetName, type AddResult } from "./my-tasks-add";
@@ -426,7 +427,8 @@ export function MyTasks({
     rowId: record.rowId,
     note: record.title,
     title: record.title || t("Ohne Titel", "Untitled"),
-    due: record.due,
+    // With its time of day: the choices count from it.
+    due: record.dueAt ?? record.due,
     reminder: recordReminder(reminders, record),
     done: !!record.done,
   });
@@ -728,7 +730,7 @@ export function MyTasks({
         const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
           action: "tasks.batch",
           items: items.map((x) => batchItem(x.entry, x.due)),
-          op: op.kind === "done" ? { kind: "done", today: today() } : op,
+          op: op.kind === "done" ? { kind: "done", today: today() } : op.kind === "due" ? { ...op, zone: deviceZone() } : op,
         });
         clearSelection();
         setBatchMove(false);
@@ -846,6 +848,12 @@ export function MyTasks({
     }
     setAssigning({ key: null, title: t(`${targets.length} Aufgaben`, `${targets.length} tasks`), targets });
   };
+  // The same day for all of them, each with its own time of day.
+  const onDay = (entry: Entry, date: string) => {
+    const m = mover(entry);
+    return valueOnDay(date, { due: m.due, dueAt: m.dueAt ?? null, canTime: !!m.canTime }, deviceZone());
+  };
+  const batchDay = (date: string) => runBatch({ kind: "due" }, picked().map((entry) => ({ entry, due: onDay(entry, date) }))).catch(reportError);
   const batchAll = (op: BatchOp, targetTitle = "") => runBatch(op, picked().map((entry) => ({ entry })), targetTitle).catch(reportError);
   const filtered = source !== MY_TASKS_DEFAULTS.source || person !== MY_TASKS_DEFAULTS.person || range !== MY_TASKS_DEFAULTS.range || !!database || !!query;
 
@@ -1161,13 +1169,14 @@ export function MyTasks({
       const items = picked()
         .filter((e) => !e.checked)
         .map((e) => ({ entry: e, due: dropDue(name, e.due, day) }))
-        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined);
+        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined)
+        .map((x) => ({ entry: x.entry, due: x.due && onDay(x.entry, x.due) }));
       runBatch({ kind: "due" }, items).catch(reportError);
       return;
     }
     const m = mover(entry);
     const due = canDrag({ ...m, busy: false }) ? dropDue(name, m.due, day) : undefined;
-    if (due !== undefined) m.onMove(due);
+    if (due !== undefined) m.onMove(due && onDay(entry, due));
   };
   // The due groups of the list; while a row is dragged, the empty ones it
   // can go to as well, as places to drop it.
@@ -1579,7 +1588,7 @@ export function MyTasks({
         </section>
       )}
       {/* Last, so that it stays at the bottom edge while the list scrolls (#1772). */}
-      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onAssign={assignPicked} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
+      {selected.size > 0 && <MyTasksBulk count={selected.size} busy={batchBusy} day={day} onBatch={(op) => batchAll(op)} onDay={batchDay} onAssign={assignPicked} onMove={() => setBatchMove(true)} onClear={clearSelection} />}
     </div>
   );
 }

@@ -336,7 +336,7 @@ export async function updateProperty(user: Identity, page: Page, key: string, ch
   if (change.name !== undefined) field.name = change.name;
   if (type !== old.type) {
     // Another type as in the dialog: no AI or parent relation any more,
-    // no default; a ticket number gets a prefix. The values stay stored.
+    // no default; a ticket number gets a prefix. Values the new type can hold are converted (modules/databases/type-conversion.ts).
     const { ai: _ai, parent: _parent, defaultValue: _default, ...rest } = field;
     field = { ...rest, type };
     // "Link" is a format of formulas only (#1047).

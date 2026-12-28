@@ -202,7 +202,7 @@ export async function previewForBoard(user: Identity, pageId: string, raw: strin
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   const page = await requirePage(user, pageId, true);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   await requirePlaintext(page);
   return await boardLinkPreview(user, page, raw, deps);

@@ -39,7 +39,7 @@ const BODY =
 const LIST = "@min-[62.5rem]/main:col-start-2 @min-[62.5rem]/main:row-start-1";
 const LIST_ITEMS = "m-0 flex list-none flex-wrap gap-x-4 p-0 @min-[62.5rem]/main:display-grid";
 const LIST_LABEL = "m-0 flex min-h-(--control-md) cursor-pointer flex-row items-center gap-2 text-md font-normal max-phone:min-h-11";
-const DOT = "size-2.5 flex-none rounded-full [background:color-mix(in_srgb,var(--swatch)_80%,var(--text))]";
+const DOT = "size-2.5 flex-none rounded-full [background:var(--swatch)] supports-[color:color-mix(in_srgb,red,blue)]:[background:color-mix(in_srgb,var(--swatch)_80%,var(--text))]";
 const NOTE = "mt-0 mb-3 text-md text-secondary-text";
 const swatchStyle = (color: string): CSSProperties & { "--swatch": string } => ({ "--swatch": color });
 

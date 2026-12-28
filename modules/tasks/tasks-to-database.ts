@@ -332,13 +332,13 @@ async function targets(user: Identity, pageId: string, databaseId: string) {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (await isEncryptedPage(page))
     throw new HttpError(409, "Aufgaben aus verschlüsselten Bereichen lassen sich nicht in eine Datenbank verschieben – der Server kann ihren Inhalt nicht lesen.");
   const db = await requirePage(user, databaseId, true);
   if (db.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   if (db.workspace_id !== page.workspace_id) throw new HttpError(404, "Seite nicht gefunden.");
-  if (db.locked) throw new HttpError(409, "Datenbank ist gesperrt.");
+  if (db.locked) throw new HttpError(409, "Datenbank ist schreibgeschützt.");
   await requireUnlocked(user, db);
   if (await isEncryptedPage(db))
     throw new HttpError(409, "Die Datenbank liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.");

@@ -39,7 +39,7 @@ export function Traffic({ d, onPick }: { d: MonitoringUsageTab; onPick: (at: num
           />
           <ChartTable
             caption={t("Anfragen und Fehler", "Requests and errors")}
-            head={[t("Zeit", "Time"), t("Anfragen", "Requests"), t("Fehler (5xx)", "Errors (5xx)"), "p95"]}
+            head={[t("Zeit", "Time||moment"), t("Anfragen", "Requests"), t("Fehler (5xx)", "Errors (5xx)"), "p95"]}
             rows={pts.filter((p) => p.requests !== null).slice(-60).reverse().map((p) => [dateTime(p.at), num(p.requests || 0), num(p.errors || 0), ms(p.p95)])}
           />
         </>

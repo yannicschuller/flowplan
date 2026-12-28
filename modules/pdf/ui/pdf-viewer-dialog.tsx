@@ -72,15 +72,15 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   // for who may edit the page the file belongs to.
   const [annotating, setAnnotating] = useState(false);
   const ann = usePdfAnnotations(src, title, annotating);
-  const { editor, ink, save, notice, setNotice } = ann;
+  const { editor, ink, save, saveOrDiscard, notice, setNotice } = ann;
   const [cards, setCards] = useState(false);
   useInkShortcuts(editor, annotating);
   async function finish() {
-    if (editor.dirty && !(await save())) return;
+    if (!(await saveOrDiscard())) return;
     editor.setSelection(null);
     setAnnotating(false);
   }
-  const inkSaved = async () => !annotating || !editor.dirty || (await save());
+  const inkSaved = async () => !annotating || (await saveOrDiscard());
   // Back closes as the button does (#1639): with the ink saved.
   useImperativeHandle(beforeBack, () => inkSaved);
   async function close() {
@@ -246,14 +246,14 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               <ClockCounterClockwise size={18} />
             </button>
           )}
-          {annotated && (
+          {annotated && doc && (
             <button
               type="button"
               className={BAR_ICON}
               aria-label={t("Mit Anmerkungen herunterladen", "Download with annotations")}
               title={t("Mit Anmerkungen herunterladen", "Download with annotations")}
               disabled={exporting}
-              onClick={() => { ann.downloadAnnotated().catch(() => console.warn("PDF viewer action failed")); }}
+              onClick={() => { ann.downloadAnnotated(doc).catch(() => console.warn("PDF viewer action failed")); }}
             >
               <FileArrowDown size={18} />
             </button>

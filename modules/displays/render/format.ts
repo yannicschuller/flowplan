@@ -8,7 +8,7 @@ import { isOneOf } from "@/modules/shared/is-one-of";
 import { clockText } from "@/modules/ui/clock-date";
 import { BLOCK_COLOR_NAMES } from "@/modules/document-model/block-colors";
 import { highlightColorList, textColorList } from "@/modules/shared/text-colors";
-import { formatFieldNumber, formulaNumberFormat, isFormulaDate } from "@/modules/database-model/field-format";
+import { calculatedNumberText, isFormulaDate } from "@/modules/database-model/field-format";
 import { isTimestampType } from "@/modules/database-model/date-field-types";
 import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { isTimed, localValue, sqlTimestampToIso, validDateValue } from "@/modules/shared/date-values";
@@ -94,13 +94,7 @@ export function dateText(value: CellValue, field: Pick<Field, "format" | "timeFo
   return `${date}, ${clockText(Number(local.slice(11, 13)), local.slice(14, 16), clock)}`;
 }
 export function numberText(value: number, field: Field | undefined, f: Format, digits = 2): string {
-  const tag = localeTag(f.lang);
-  if (field && (field.type === "number" || (field.type === "formula" && formulaNumberFormat(field)))) {
-    // An average of whole numbers keeps two decimals, not ten.
-    const rounded = field.decimals === undefined && !Number.isInteger(value) ? Number(value.toFixed(field.format === "percent" ? digits + 2 : digits)) : value;
-    return formatFieldNumber(rounded, field, field.decimals, tag);
-  }
-  return new Intl.NumberFormat(tag, { maximumFractionDigits: digits }).format(value);
+  return calculatedNumberText(value, field, localeTag(f.lang), digits);
 }
 
 // ---- Cells ----
@@ -111,6 +105,8 @@ export type CellContext = Format & {
   // Records of related databases the display may name (records.ts).
   related: Record<string, Row[]>;
   sprints: { id: string; name: string }[];
+  // Properties of the related databases (what a rollup lists).
+  schemas?: Record<string, Field[]>;
 };
 // A property's value as a display shows it; null when there is nothing.
 export function cell(field: Field, value: CellValue, c: CellContext, max = 200): TableCell | null {
@@ -120,8 +116,9 @@ export function cell(field: Field, value: CellValue, c: CellContext, max = 200):
   if (value === "#ACCESS") return { text: t("Nicht verfügbar", "Not available") };
   let text: string;
   let color: PaletteColor | undefined;
-  if (field.type === "date" || isTimestampType(field.type)) text = dateText(isTimestampType(field.type) ? sqlTimestampToIso(value) : value, field, c);
+  if (["date", "last_contact", "next_step"].includes(field.type) || isTimestampType(field.type)) text = dateText(isTimestampType(field.type) ? sqlTimestampToIso(value) : value, field, c);
   else if (isFormulaDate(field) && validDateValue(value)) text = dateText(value, undefined, c);
+  else if (field.type === "rollup" && validDateValue(value)) text = dateText(value, undefined, c);
   else if (["number", "formula", "rollup"].includes(field.type) && isCellNumber(value)) text = numberText(value, field, c);
   else if (field.type === "progress" && isCellNumber(value)) text = new Intl.NumberFormat(localeTag(c.lang), { style: "percent", maximumFractionDigits: 0 }).format(value);
   else if (["person", "created_by", "updated_by"].includes(field.type)) text = people(value, c.members).join(", ");
@@ -130,7 +127,7 @@ export function cell(field: Field, value: CellValue, c: CellContext, max = 200):
     text = `${items.filter((item) => item?.done).length}/${items.length}`;
   } else if (field.type === "files") text = String(Array.isArray(value) ? value.length : 1);
   else if (value === true || value === false) text = value ? t("Ja", "Yes") : t("Nein", "No");
-  else text = cellLabel(field, value, { fields: c.fields, related: c.related, sprints: c.sprints, t });
+  else text = cellLabel(field, value, { fields: c.fields, related: c.related, schemas: c.schemas, sprints: c.sprints, members: [...c.members].map(([id, name]) => ({ id, name })), zone: c.zone, hours: c.hour12 ? 12 : 24, tag: localeTag(c.lang), t });
   if (field.type === "select") color = paletteColor(optionColor(field, String(value)));
   else if (field.type === "multiselect" && Array.isArray(value) && value.length === 1) color = paletteColor(optionColor(field, String(value[0])));
   text = line(text, max);

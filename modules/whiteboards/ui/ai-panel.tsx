@@ -755,7 +755,7 @@ function RecordsForm({
         {tooMany && ` ${t(`Höchstens ${WB_AI_LIMITS.records} auf einmal – die übrigen bleiben Zettel.`, `At most ${WB_AI_LIMITS.records} at once – the others stay notes.`)}`}
       </p>
       {targets && targets.length > 6 && (
-        <input type="search" aria-label={t("Datenbank suchen", "Search database")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" aria-label={t("Datenbank suchen", "Search database||find")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
       )}
       <div className="transfer-targets wb-ai-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
         {!targets ? (

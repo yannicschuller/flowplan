@@ -22,14 +22,14 @@ import { userClockHours } from "@/modules/notifications/user-clock";
 import { userLocale } from "@/modules/platform/user-locale";
 import { PHONE_QUESTION } from "./config";
 import { textParts, type TextPart } from "./links";
-import { TYPE_BY_LINK, answersOf, bookingPageUrl, hostsOf, identityOf, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
+import { TYPE_BY_LINK, TYPE_LISTED, answersOf, bookingPageUrl, hostsOf, identityOf, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
 
 type Tr = (de: string, en: string) => string;
 const minutesOf = (b: Pick<Booking, "starts_at" | "ends_at">) => Math.round((b.ends_at - b.starts_at) / 60_000);
 
 // The page and type it was booked on, while they are there.
 async function pageOf(b: Booking) {
-  return await one<{ title: string; page: string; type: string; enabled: number }>("SELECT p.title,p.slug page,t.slug type,t.enabled FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
+  return await one<{ title: string }>("SELECT p.title FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
 }
 // Whom it is with: the name the page goes by – its member's own, unless
 // they chose another. A team (#1656) names nobody before the appointment is
@@ -128,7 +128,6 @@ export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, 
   const tr = translate(locale);
   const host = await hostName(b);
   const place = await placeText(b, m, tr);
-  const page = await pageOf(b);
   const url = manageUrl(b);
   const subject = {
     confirmed: tr(`Gebucht: ${b.type_name}`, `Booked: ${b.type_name}`),
@@ -143,13 +142,17 @@ export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, 
     handed: tr(`Dein Termin „${b.type_name}“ ist jetzt mit ${host}. Zeit und Ort bleiben gleich.`, `Your appointment “${b.type_name}” is now with ${host}. Time and place stay the same.`),
   }[news];
   const off = news === "cancelled";
+  // Where to book again, while that page is there (a team without anybody
+  // has none) – as on the booking's own page (publicBooking in ./book.ts).
+  const offer = off ? await offerOfType(b.type_id) : null;
+  const again = offer?.type.enabled === TYPE_LISTED ? offer : null;
   const ics = await icsOf(b, m, { name: b.visitor.name, email: b.visitor.email }, { title: `${b.type_name} (${host})`, cancel: off, url, place: place.url ?? place.text, host });
   return await toVisitor(
     b,
     locale,
     subject,
     [lead, visitorWhen(b, locale), off ? "" : place.url ? { text: place.text, url: place.url } : place.text],
-    off ? (page && page.enabled !== TYPE_BY_LINK ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(page.page, page.type) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
+    off ? (again ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(again.page.slug, again.type.slug) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
     ics,
   );
 }

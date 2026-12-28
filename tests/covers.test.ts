@@ -128,7 +128,7 @@ test("cover schemas reject arbitrary URLs and invalid positions; writes require 
   );
   assert.equal(await count(), 1);
   await act({ action: "page.update", pageId: p, patch: { locked: true } });
-  await assert.rejects(async () => await set(p, ""), /gesperrt/);
+  await assert.rejects(async () => await set(p, ""), /schreibgeschützt/);
   assert.equal((await data(p)).page.cover, url);
 });
 test("only the active cover is public; replacement, removal and link revocation remove access immediately", async () => {

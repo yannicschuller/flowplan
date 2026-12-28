@@ -230,10 +230,11 @@ export default function DatabaseFeed<CommentResult>({
   folds?: FeedViewFolds;
   // Comments hidden (#794): no count and no comment field.
   commentsShown?: boolean;
+  // None for a record this person only reads.
   editor?: (row: Row) => {
     property: (field: Field) => ReactNode;
     document: ReactNode;
-  };
+  } | undefined;
   onComment?: (row: Row, body: string) => Promise<CommentResult>;
   rows: Row[];
   fields: Field[];
@@ -300,7 +301,7 @@ export default function DatabaseFeed<CommentResult>({
           orderHandle={orderHandle(row)}
           editing={editingRow === row.id}
           onEdit={
-            editor ? (on) => setEditingRow(on ? row.id : null) : undefined
+            editor?.(row) ? (on) => setEditingRow(on ? row.id : null) : undefined
           }
           editor={editingRow === row.id ? editor?.(row) : undefined}
           onComment={onComment ? (body) => onComment(row, body) : undefined}
@@ -313,7 +314,7 @@ export default function DatabaseFeed<CommentResult>({
           className="button feed-more"
           onClick={() => setPage((p) => ({ ...p, limit: p.limit + 20 }))}
         >
-          {t("Weitere", "More")}{" "}{Math.min(20, rows.length - limit)} {t("Einträge anzeigen", "Show records")}
+          {rows.length - limit === 1 ? t("1 weiteren Eintrag anzeigen", "Show 1 more record") : t(`Weitere ${Math.min(20, rows.length - limit)} Einträge anzeigen`, `Show ${Math.min(20, rows.length - limit)} more records`)}
         </button>
       )}
     </section>

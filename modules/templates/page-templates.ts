@@ -72,6 +72,7 @@ import { personCell, personIds } from "@/modules/database-model/person-values";
 import { claimTicketPrefix } from "@/modules/database-model/ticket-refs";
 import { databaseSettings, storeSettings } from "@/modules/databases/database-settings-store";
 import { fittingStudySettings } from "@/modules/shared/study-schema";
+import { fittingVocabulary } from "@/modules/document-model/vocabulary";
 import { cleanRecordLayout, parseRecordLayout } from "@/modules/database-model/record-layout";
 import { withOptionColors } from "@/modules/database-model/option-colors";
 
@@ -377,7 +378,8 @@ export async function applyPageTemplate(
     // The card mapping of a flashcard deck, before the records (their
     // cards are indexed with it).
     const study = fittingStudySettings(source.database.settings?.study, nextFields);
-    if (study) await storeSettings(page.id, { ...(await databaseSettings(page.id)), study });
+    const vocabulary = fittingVocabulary(source.database.settings?.vocabulary, nextFields);
+    if (study || vocabulary) await storeSettings(page.id, { ...(await databaseSettings(page.id)), ...(study && { study }), ...(vocabulary && { vocabulary }) });
     // A prefix another database already uses: a free one (WEB2).
     await claimTicketPrefix(page.id);
     for (const row of rows) {
@@ -592,6 +594,9 @@ export async function copyPageTemplate(user: Identity, input: TemplateCommand) {
   const visibility = input.private ? "private" : "workspace";
   await requireTemplateScope(user, workspaceId, spaceId, visibility);
   const payload = await rescopedPayload(user, { ...template, space_id: template.workspace_id === workspaceId ? (template.space_id ?? null) : null }, workspaceId, spaceId, input);
+  // The files kept with it count again (the person's storage: with the
+  // command, modules/api/api.ts).
+  const quota = await quotaCheckpoint(workspaceId);
   const copyId = id();
   await orm.insert(templatesTable).values({
     id: copyId,
@@ -611,6 +616,7 @@ export async function copyPageTemplate(user: Identity, input: TemplateCommand) {
     await orm
       .insert(templateFilesTable)
       .values({ id: id(), template_id: copyId, original_id: file.original_id, name: file.name, mime: file.mime, data: file.data });
+  await quota();
   return { ok: true, id: copyId };
 }
 

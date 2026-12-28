@@ -5,8 +5,9 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { useWorkspaceChanges } from "@/modules/ui/ui/use-workspace-changes";
 import { formatDateTime } from "@/modules/ui/clock";
-import { useId, useReducer, useRef, useState, type ReactNode, useMemo } from "react";
+import { useId, useRef, useState, type ReactNode, useMemo } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePanelKey, usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
@@ -17,7 +18,10 @@ import { errorText } from "@/modules/platform/error-message";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { isConfigText } from "@/modules/workflows/node-schema";
 import { nodeSpec } from "@/modules/workflows/catalog";
-import { operatorNames, operatorsFor, valuelessOperators } from "@/modules/database-model/database-filters";
+import { multiValueOperators, operatorNames, operatorsFor, valuelessOperators } from "@/modules/database-model/database-filters";
+import { isRelativeOperator, relativeDateNames } from "@/modules/database-model/relative-dates";
+import { SLA_STATES, SLA_STATE_TEXT } from "@/modules/shared/sla-schema";
+import { comparedValues, withOperator, type Comparison } from "@/modules/workflows/conditions";
 import type { WorkflowNode } from "@/modules/workflows/graph";
 import type { Field } from "@/modules/shared/types";
 import { NotifyMessageInput } from "./notify-message-input";
@@ -116,7 +120,7 @@ const KEY_TEXT: WorkflowLabels = {
   record: ["Eintrag (leer: der auslösende)", "Record (empty: the triggering one)"],
   onlyEmpty: ["Nur leere Eigenschaften füllen", "Fill empty properties only"],
   filter: ["Bedingungen", "Conditions"],
-  sort: ["Sortierung", "Sort"],
+  sort: ["Sortierung", "Sort||noun"],
   direction: ["Richtung", "Direction"],
   limit: ["Höchstens", "At most"],
   parent: ["Elternseite", "Parent page"],
@@ -124,7 +128,7 @@ const KEY_TEXT: WorkflowLabels = {
   blocks: ["Inhalt", "Content"],
   page: ["Seite", "Page"],
   where: ["Position", "Position"],
-  kind: ["Stelle", "Place"],
+  kind: ["Stelle", "Place||position"],
   heading: ["Überschrift", "Heading"],
   noDuplicate: ["Nicht doppelt (Link schon da: nichts anhängen)", "Not twice (link already there: append nothing)"],
   op: ["Aktion", "Action"],
@@ -172,7 +176,7 @@ const KEY_TEXT: WorkflowLabels = {
   address: ["E-Mail-Adresse", "E-mail address"],
   senders: ["Absender", "Senders"],
   journal: ["Journal", "Journal"],
-  target: ["Wohin", "Where"],
+  target: ["Wohin", "Where||target"],
   assignee: ["Person", "Person"],
   due: ["Fällig am (Datum oder Platzhalter)", "Due on (date or placeholder)"],
   maxLength: ["Höchstens Zeichen", "At most characters"],
@@ -187,7 +191,7 @@ const TYPE_KEY_TEXT: WorkflowLabels = {
   "trigger.webhook:fields": ["Erwartete Felder (für die Platzhalter)", "Expected fields (for placeholders)"],
   "trigger.webhook:mode": ["Absicherung", "Protection"],
   "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
-  "trigger.record.sla:target": ["Frist", "Target"],
+  "trigger.record.sla:target": ["Frist", "Target||time"],
   "trigger.flowlet.event:event": ["Ereignis", "Event"],
   "action.flowlet.run:action": ["Aktion", "Action"],
   "action.flowlet.run:properties": ["Eigenschaften, die sie schreibt", "Properties it writes"],
@@ -206,7 +210,7 @@ const TYPE_KEY_TEXT: WorkflowLabels = {
   "action.journal.append:day": ["Tag", "Day"],
   "action.journal.append:date": ["Datum (Datum oder Platzhalter)", "Date (a date or placeholder)"],
   "action.journal.append:content": ["Inhalt (Markdown, mit Platzhaltern)", "Content (Markdown, with placeholders)"],
-  "action.journal.append:place": ["Stelle", "Place"],
+  "action.journal.append:place": ["Stelle", "Place||position"],
   "action.journal.append:heading": ["Überschrift im Tag", "Heading in the day"],
   "action.journal.read:day": ["Tag", "Day"],
   "action.journal.read:date": ["Datum (Datum oder Platzhalter)", "Date (a date or placeholder)"],
@@ -270,8 +274,8 @@ const ENUM_TEXT: WorkflowLabels = {
   "kind.heading": ["Unter einer Überschrift", "Below a heading"],
   "op.add": ["Hinzufügen", "Add"],
   "op.remove": ["Entfernen", "Remove"],
-  "position.start": ["Als erste", "First"],
-  "position.end": ["Als letzte", "Last"],
+  "position.start": ["Als erste", "First||position"],
+  "position.end": ["Als letzte", "Last||position"],
   "mode.empty": ["Nur leere Teile füllen", "Fill empty parts only"],
   "mode.append": ["Anhängen", "Append"],
   "channels.inbox": ["Posteingang", "Inbox"],
@@ -862,6 +866,96 @@ function PageRef({ label, value, ctx, onChange, t }: { label: string; value: str
   );
 }
 
+const comparison = (c: NodeConfig): NodeConfig & Comparison => ({
+  ...c,
+  op: text(c.op),
+  value: text(c.value),
+  values: Array.isArray(c.values) ? c.values.filter(isConfigText) : undefined,
+  to: isConfigText(c.to) ? c.to : undefined,
+  days: z.number().optional().catch(undefined).parse(c.days),
+});
+// What an operator compares with: one value, several ("is any of"), a
+// second one ("is between") or a period with its days, as in the filter
+// editor (modules/databases/ui/database-filter-editor.tsx), all with placeholders.
+function ComparedWith({ label, value, field, ctx, onChange, t }: { label: string; value: NodeConfig; field?: Field; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
+  const input = { picker: ctx.picker, disabled: ctx.disabled };
+  const c = comparison(value);
+  if (valuelessOperators.has(c.op)) return null;
+  if (multiValueOperators.has(c.op)) return <ComparedValues label={label} value={comparedValues(c)} field={field} ctx={ctx} onChange={(values) => onChange({ ...value, value: "", values })} t={t} />;
+  if (isRelativeOperator(c.op)) {
+    const counted = c.value === "past_days" || c.value === "next_days";
+    return (
+      <>
+        <Select
+          aria-label={`${label} – ${t("Relativer Zeitraum", "Relative period")}`}
+          value={c.value || ""}
+          disabled={ctx.disabled}
+          onChange={(e) => onChange({ ...value, value: e.target.value, days: ["past_days", "next_days"].includes(e.target.value) ? c.days || 30 : undefined })}
+        >
+          {!Object.hasOwn(relativeDateNames, c.value || "") && <option value={c.value || ""}>{c.value || t("Auswählen …", "Select …")}</option>}
+          {Object.entries(relativeDateNames).map(([key, name]) => (
+            <option key={key} value={key}>
+              {t(name)}
+            </option>
+          ))}
+        </Select>
+        {counted && (
+          <input
+            type="number"
+            className="max-w-30"
+            aria-label={`${label} – ${t("Anzahl Tage", "Number of days")}`}
+            min={1}
+            max={36600}
+            step={1}
+            value={c.days ?? ""}
+            disabled={ctx.disabled}
+            onChange={(e) => onChange({ ...value, days: e.target.value ? Math.min(36600, Math.max(1, Math.round(Number(e.target.value)))) : undefined })}
+          />
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <TemplateInput label={label} value={c.value || ""} {...input} onChange={(v) => onChange({ ...value, value: v })} />
+      {c.op === "between" && <TemplateInput label={t("Bis", "To||range")} value={c.to || ""} {...input} onChange={(to) => onChange({ ...value, to })} />}
+    </>
+  );
+}
+// Several values: the property's choices to tick, any others as texts.
+function ComparedValues({ label, value, field, ctx, onChange, t }: { label: string; value: string[]; field?: Field; ctx: FormContext; onChange: (v: NodeConfig[string][]) => void; t: T }) {
+  const choices: [string, string][] =
+    field?.type === "select" || field?.type === "multiselect"
+      ? (field.options || []).map((o) => [o, o])
+      : field && ["person", "created_by", "updated_by"].includes(field.type)
+        ? ctx.ws.members.map((m) => [m.id, m.name])
+        : field?.type === "sla"
+          ? SLA_STATES.map((state) => [state, t(...SLA_STATE_TEXT[state])])
+          : [];
+  const shown = value.length || choices.length ? value : [""];
+  const texts = shown.map((text, index) => ({ text, index })).filter(({ text }) => !choices.some(([v]) => v === text));
+  return (
+    <div className="flex min-w-0 flex-[1_1_100%] flex-col items-start gap-1.5">
+      <CheckList label={label} options={choices} value={value} disabled={ctx.disabled} onChange={onChange} />
+      {texts.map(({ text, index }, i) => (
+        <div key={index} className={cn(LIST_ITEM, "items-end self-stretch")}>
+          <TemplateInput label={t(`Wert ${i + 1}`, `Value ${i + 1}`)} value={text} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => onChange(shown.map((x, j) => (j === index ? v : x)))} />
+          {!ctx.disabled && value.length > 0 && (
+            <button type="button" className="icon-button" aria-label={t(`Wert ${i + 1} entfernen`, `Remove value ${i + 1}`)} onClick={() => onChange(value.filter((_, j) => j !== index))}>
+              <Trash />
+            </button>
+          )}
+        </div>
+      ))}
+      {!ctx.disabled && value.length < 100 && (
+        <button type="button" className="button compact" onClick={() => onChange([...shown, ""])}>
+          <Plus /> {t("Wert", "Value")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Conditions with groups inside (and/or, two levels below the top, as the
 // schema allows): each group has its own combination.
 function ConditionEditor({ label, value, fields, ctx, onChange, t }: { label: string; value: NodeConfig["condition"]; fields: Field[] | null; ctx: FormContext; onChange: (v: NodeConfig) => void; t: T }) {
@@ -903,16 +997,14 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
             ) : (
               <TemplateInput label={t(`Bedingung ${name(i)}: Wert`, `Condition ${name(i)}: value`)} value={text(r.left)} picker={ctx.picker} disabled={ctx.disabled} onChange={(left) => set(i, { ...r, left })} />
             )}
-            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={text(r.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...r, op: e.target.value })}>
+            <Select aria-label={t(`Bedingung ${name(i)}: Vergleich`, `Condition ${name(i)}: comparison`)} value={text(r.op)} disabled={ctx.disabled} onChange={(e) => set(i, withOperator(comparison(r), e.target.value))}>
               {(fields ? operatorsFor(fields.find((f) => f.id === r.left)).map((op) => [op, operatorNames[op]]) : Object.entries(operatorNames)).map(([op, label]) => (
                 <option key={op} value={op}>
                   {t(label)}
                 </option>
               ))}
             </Select>
-            {!valuelessOperators.has(text(r.op)) && (
-              <TemplateInput label={t(`Bedingung ${name(i)}: Vergleichswert`, `Condition ${name(i)}: compared with`)} value={text(r.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...r, value: v })} />
-            )}
+            <ComparedWith label={t(`Bedingung ${name(i)}: Vergleichswert`, `Condition ${name(i)}: compared with`)} value={r} field={fields?.find((f) => f.id === r.left)} ctx={ctx} onChange={(v) => set(i, v)} t={t} />
             {!ctx.disabled && (
               <button type="button" className="icon-button" aria-label={t(`Bedingung ${name(i)} entfernen`, `Remove condition ${name(i)}`)} onClick={() => onChange({ ...g, rules: rules.filter((_, j) => j !== i) })}>
                 <Trash />
@@ -1073,7 +1165,7 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
         <div key={text(c.id) || i} className={cn(BOX, "flex-col")}>
           <div className={INLINE}>
             <input className="flex-[1_1_6.25rem]" aria-label={t(`Fall ${i + 1}: Bezeichnung`, `Case ${i + 1}: label`)} placeholder={t(`Fall ${i + 1}`, `Case ${i + 1}`)} value={text(c.label)} maxLength={60} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, label: e.target.value })} />
-            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={text(c.op)} disabled={ctx.disabled} onChange={(e) => set(i, { ...c, op: e.target.value })}>
+            <Select aria-label={t(`Fall ${i + 1}: Vergleich`, `Case ${i + 1}: comparison`)} value={text(c.op)} disabled={ctx.disabled} onChange={(e) => set(i, withOperator(comparison(c), e.target.value))}>
               {Object.entries(operatorNames).map(([op, label]) => (
                 <option key={op} value={op}>
                   {t(label)}
@@ -1086,7 +1178,7 @@ function CasesEditor({ label, value, ctx, onChange, t }: { label: string; value:
               </button>
             )}
           </div>
-          {!valuelessOperators.has(text(c.op)) && <TemplateInput label={t(`Fall ${i + 1}: Vergleichswert`, `Case ${i + 1}: compared with`)} value={text(c.value)} picker={ctx.picker} disabled={ctx.disabled} onChange={(v) => set(i, { ...c, value: v })} />}
+          <ComparedWith label={t(`Fall ${i + 1}: Vergleichswert`, `Case ${i + 1}: compared with`)} value={c} ctx={ctx} onChange={(v) => set(i, v)} t={t} />
         </div>
       ))}
       {!ctx.disabled && value.length < 20 && (
@@ -1124,11 +1216,24 @@ function DeadlineEditor({ label, value: deadline, disabled, onChange, t }: { lab
   );
 }
 
+// Lists the workflow editor offers (webhooks, templates, tags): read when a
+// field with them opens, and again when something changes in the workspace
+// (#1827). Without an answer what is known stays.
+function useOffered<T>(key: readonly unknown[], read: (signal: AbortSignal) => Promise<T>, enabled: boolean) {
+  const queryClient = useQueryClient();
+  const queryKey = usePanelKey(key);
+  const { data, refetch } = usePanelQuery(key, read, enabled);
+  // An answer under way may be older than the change.
+  const reload = () => { queryClient.cancelQueries({ queryKey, exact: true }).then(() => refetch()).catch(console.error); };
+  useWorkspaceChanges(reload, undefined, enabled);
+  return { data, reload };
+}
+
+// What the editor may pick, per workflow page.
 export function useResources(pageId: string | undefined) {
-  const [revision, reload] = useReducer((current: number) => current + 1, 0);
-  const resources = usePanelQuery(["workflow.resources", pageId, revision], (signal) =>
+  const { data, reload } = useOffered(["workflow.resources", pageId], (signal) =>
     api<Resources>(`/api/workflows/${pageId}/resources`, undefined, {}, signal), !!pageId);
-  return { res: resources.data ?? null, reload };
+  return { res: data ?? null, reload };
 }
 function ResourceSelect({ id, label, kind, value, ctx, onChange, t, empty: emptyText }: { id: string; label: string; kind: keyof Resources; value: string; ctx: FormContext; onChange: (v: string) => void; t: T; empty?: string }) {
   const { res } = useResources(ctx.pageId);
@@ -1434,7 +1539,7 @@ function HookBox({ pageId, nodeId, t, mode }: { pageId: string; nodeId: string; 
 // configured title wins over the template's name (#213).
 function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string; label: string; value: string; ctx: FormContext; onChange: (v: string) => void; t: T }) {
   const workspaceId = ctx.ws.workspaceId;
-  const { data: templates } = usePanelQuery(["workflow.templates", workspaceId], async (signal) => {
+  const { data: templates } = useOffered(["workflow.templates", workspaceId], async (signal) => {
     const list = await api<{ id: string; name: string; kind: string }[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal);
     return list.filter((item) => item.kind === "document");
   }, !!workspaceId);
@@ -1458,7 +1563,7 @@ function PageTemplateSelect({ id, label, value, ctx, onChange, t }: { id: string
 // Tags by name (stored by id).
 function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: NodeConfig[string][]; ctx: FormContext; onChange: (v: NodeConfig[string][]) => void; t: T }) {
   const workspaceId = ctx.ws.workspaceId;
-  const { data: tags = [] } = usePanelQuery(["workflow.tags", workspaceId], async (signal) => {
+  const { data: tags = [] } = useOffered(["workflow.tags", workspaceId], async (signal) => {
     const result = await api<{ tags: { id: string; name: string }[] }>(`/api/tags?workspaceId=${workspaceId}`, undefined, {}, signal);
     return result.tags || [];
   }, !!workspaceId);

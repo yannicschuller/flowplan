@@ -74,7 +74,7 @@ export async function fileChange(user: Identity, fileId: string) {
 const REFUSALS = {
   chat: [409, RENAME_CHAT],
   encrypted: [409, RENAME_ENCRYPTED],
-  locked: [409, "Diese Seite ist gesperrt."],
+  locked: [409, "Diese Seite ist schreibgeschützt."],
   "read-only": [403, "Keine Berechtigung für diese Seite."],
 } as const;
 

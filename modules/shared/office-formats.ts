@@ -24,6 +24,7 @@ export const isOfficeExtension = (value: string): value is OfficeExtension => Ob
 
 // What people see of the office server: the extensions it edits and those it
 // only shows, and what a new file is made as. Never its address.
-export type OfficeOffer = { edit: OfficeExtension[]; view: OfficeExtension[]; newFormat: OfficeFormat };
+// `own`: no office server, K-Note's own editors open them (modules/office/ui/).
+export type OfficeOffer = { edit: OfficeExtension[]; view: OfficeExtension[]; newFormat: OfficeFormat; own?: true };
 export const OFFICE_FORMATS = ["ooxml", "odf"] as const;
 export type OfficeFormat = (typeof OFFICE_FORMATS)[number];

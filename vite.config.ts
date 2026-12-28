@@ -100,7 +100,11 @@ function workspaceChunks() {
 
 export default defineConfig({
   plugins: [clientTransforms(), tanstackStart({ router: { routeTreeFileHeader: ["// @ts-nocheck", "// noinspection JSUnusedGlobalSymbols"] } }), react({ compiler: true })],
-  resolve: { alias: { "@": root.slice(0, -1) }, dedupe: ["react", "react-dom", "yjs"] },
+  resolve: {
+    // Live editing of text documents goes over K-Note's own channel.
+    alias: { "@": root.slice(0, -1), "@hocuspocus/provider": root + "modules/office/no-hocuspocus.ts" },
+    dedupe: ["react", "react-dom", "yjs"],
+  },
   define: Object.fromEntries(Object.entries(env).map(([key, value]) => ["process.env." + key, JSON.stringify(value)])),
   optimizeDeps: { exclude: ["ssh2", "cpu-features", "sharp", "pg", "tesseract.js"] },
   environments: {

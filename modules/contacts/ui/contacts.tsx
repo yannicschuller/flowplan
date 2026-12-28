@@ -6,6 +6,7 @@
 import { displayDate } from "@/modules/shared/display-date";
 import { formatDateTime } from "@/modules/ui/clock";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import {
@@ -15,7 +16,6 @@ import {
   Cake,
   CaretDown,
   CaretRight,
-  Copy,
   DeviceMobile,
   DownloadSimple,
   Envelope,
@@ -771,20 +771,20 @@ function CardDavDialog({
       return null;
     }
   })();
-  const copy = async (value: string) => {
-    setError("");
-    await navigator.clipboard.writeText(value);
-  };
+
   const field = (label: string, value: string) => (
     <label className="display-grid gap-1 text-[0.8125rem]">
       {label}
       <span className="copy-field flex gap-fixed-6">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="button compact" onClick={() => {
-          copy(value).catch(() => setError(t("Kopieren nicht möglich.", "Copying is not possible.")));
-        }}>
-          <Copy size={14} /> {t("Kopieren", "Copy")}
-        </button>
+        <CopyButton
+          className="button compact"
+          value={() => {
+            setError("");
+            return value;
+          }}
+          onRefused={setError}
+        />
       </span>
     </label>
   );

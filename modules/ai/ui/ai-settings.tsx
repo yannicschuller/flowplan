@@ -12,11 +12,12 @@ import { Sparkle } from "@phosphor-icons/react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveBar, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveActions, SaveBar, SaveState, Switch, useSaveButton, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { AdminStatus, FixLink, type StatusItem } from "@/modules/settings-kit/ui/admin-status";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -452,24 +453,28 @@ function TestButton({ url, disabled, onError }: { url: string; disabled: boolean
     [result, setResult] = useState<TestResult | null>(null);
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <button
-        type="button"
+      <ConfirmButton
         className="button compact"
         disabled={disabled || busy}
+        done={t("Verbunden", "Connected")}
         title={disabled ? t("Zuerst speichern.", "Save first.") : undefined}
         onClick={async () => {
           setBusy(true);
           setResult(null);
           try {
             setResult(await api<TestResult>(url, {}));
+            return true;
           } catch (e) {
             onError(aiError(e));
+            return false;
+          } finally {
+            setBusy(false);
           }
           setBusy(false);
         }}
       >
-        {busy ? t("Wird getestet …", "Testing …") : t("Verbindung testen", "Test connection")}
-      </button>
+        {t("Verbindung testen", "Test connection")}
+      </ConfirmButton>
       {result && (
         <span role="status" className={TEST_RESULT}>
           {t("Verbindung steht", "Connected")} · {result.ms} ms
@@ -1271,16 +1276,18 @@ function MyInstructions({ view, command, saving }: { view: UserView; command: (b
   const stored = view.settings.instructions || "";
   const [edits, setEdits] = useState<string | null>(null);
   const draft = edits ?? stored;
-  const busy = saving.state === "saving";
-  const save = async () => {
-    if (await command({ action: "ai.settings", instructions: draft.trim() })) setEdits((current) => (current === edits ? null : current));
-  };
+  const [status, run] = useSaveButton();
+  const save = () =>
+    run(async () => {
+      if (!(await command({ action: "ai.settings", instructions: draft.trim() }))) throw new Error(t("Nicht gespeichert", "Not saved"));
+      setEdits((current) => (current === edits ? null : current));
+    });
   const dirty = draft.trim() !== stored;
   return (
     <SettingGroup
       id="ai-my-instructions"
       title={t("Meine Anweisungen", "My instructions")}
-      actions={<SaveState status={saving} />}
+      actions={<SaveState status={saving} errorOnly />}
       description={
         view.instance.instructions
           ? t(
@@ -1308,16 +1315,7 @@ function MyInstructions({ view, command, saving }: { view: UserView; command: (b
             placeholder={t("z. B. Duze mich und schreibe kurze Sätze.", "e.g. Use British spelling and keep sentences short.")}
             onChange={(e) => setEdits(e.target.value)}
           />
-          {dirty && (
-            <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
-              <button type="button" className="button" onClick={() => setEdits(null)} disabled={busy}>
-                {t("Verwerfen", "Discard")}
-              </button>
-              <button type="button" className="button primary" onClick={save} disabled={busy}>
-                {t("Speichern", "Save")}
-              </button>
-            </span>
-          )}
+          <SaveActions dirty={dirty} status={status} onDiscard={() => setEdits(null)} onSave={save} />
         </div>
       </SettingRow>
     </SettingGroup>

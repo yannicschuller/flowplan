@@ -19,6 +19,7 @@ import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { cellText } from "@/modules/shared/cell-text";
 import { computedCells } from "@/modules/database-model/database";
 import { relatedForRows } from "@/modules/database-model/related-data";
+import { standingRights, stripCells } from "@/modules/record-access/field-access";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, type Automation } from "@/modules/database-model/database-settings-schema";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
@@ -120,7 +121,7 @@ async function batchFor(page: Page, rowId: string, reader: Identity | null = nul
   const fields: Field[] = JSON.parse(db!.fields);
   // Rollups with the linked records the reader may read (#1726).
   const linked = reader ? await relatedForRows(reader, page, fields, [row]) : null;
-  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields, linked?.related, linked?.relatedSchemas), patch: {}, setBy: {}, templates: [] };
+  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, stored: row, cells: computedCells(row, fields, linked?.related, linked?.relatedSchemas), patch: {}, setBy: {}, templates: [] };
 }
 // The collected writes: one update, the status history, then the templates
 // (they see the values just set).
@@ -140,7 +141,7 @@ async function flush(batch: InlineBatch, actor: Identity | null) {
     const by = status && status in batch.setBy ? batch.setBy[status] : null;
     await recordStatusChange(batch.databasePage.id, batch.rowId, batch.fields, settings, batch.row.cells, { ...batch.row.cells, ...batch.patch }, by);
   }
-  for (const t of batch.templates) await applyTemplateOnce(batch.databasePage, batch.rowId, t.key, t.label, t.template, t.mode, actor, batch.fields, t.by);
+  for (const t of batch.templates) await applyTemplateOnce(batch.databasePage, batch.rowId, t.key, t.label, t.template, t.mode, actor, batch.fields, t.by, t.locked);
 }
 
 const scopeOf = (values: RenderScope["values"], timeZone: string, locale: RenderScope["locale"]): RenderScope => ({
@@ -159,6 +160,30 @@ const zonedToday = (timeZone: string, at: number) => {
 // time zone; $now is always the current moment.
 export const builtins = (timeZone: string, at = Date.now()) => ({ $today: zonedToday(timeZone, at), $now: new Date().toISOString() });
 
+// The record as each rule's person may read it, and what they may not
+// change, by person: a rule never shows or changes more than whoever set it
+// up could themselves, whoever triggers it.
+function ruleRights(batch: InlineBatch, actor: Identity | null) {
+  const known = new Map<string, NonNullable<NonNullable<NodeRun["legacy"]>["rights"]>>();
+  return async (userId: string | null) => {
+    let rights = known.get(userId || "");
+    if (!rights) {
+      const { person, hidden, locked } = await standingRights(userId, batch.databasePage, batch.fields);
+      // Values worked out from linked records: from those this person reads.
+      let cells = batch.cells;
+      if (person && person.id !== actor?.id) {
+        const linked = await relatedForRows(person, batch.databasePage, batch.fields, [batch.stored]);
+        cells = computedCells(batch.stored, batch.fields, linked.related, linked.relatedSchemas);
+      }
+      rights = { cells: stripCells(cells, hidden, batch.fields), hidden, locked };
+      known.set(userId || "", rights);
+    }
+    return rights;
+  };
+}
+// Whether a rule asks about a property its person may not read.
+const asksHidden = (a: Automation, hidden: Set<string>) => ("field" in a.trigger && hidden.has(a.trigger.field)) || a.conditions.some((c) => hidden.has(c.field));
+
 // Each matching database rule runs as a graph. Their writes share one batch.
 export async function runRuleAutomations(input: { page: Page; rowId: string; actor: Identity | null; event: RecordEventKind; before?: Cells | null; only?: string }) {
   const settings = await databaseSettings(input.page.id);
@@ -171,16 +196,19 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
   const batch = await batchFor(input.page, input.rowId, input.actor);
   if (!batch) return { fired: 0, tasks };
   let fired = 0;
-  const record = { id: batch.rowId, database: { id: input.page.id }, fields: batch.cells };
+  const rightsOf = ruleRights(batch, input.actor);
   for (const a of automations) {
     if (!ruleTriggered(a, input.event, input.before ?? null, batch.row.cells, batch.fields)) continue;
+    const rights = await rightsOf(a.createdBy || null);
+    if (asksHidden(a, rights.hidden)) continue;
+    const record = { id: batch.rowId, database: { id: input.page.id }, fields: rights.cells };
     const graph = automationToGraph(a, input.page.id, batch.fields);
     const trigger = graph.nodes[0];
     // A change: what the record had before, so that "notify the people of
     // the property" reaches only those it added (#535, ./nodes/notify.ts).
     const change =
       input.event === "updated" && input.before
-        ? { before: input.before, changed: batch.fields.map((f) => f.id).filter((k) => text(input.before![k]) !== text(batch.row.cells[k])) }
+        ? { before: stripCells(input.before, rights.hidden, batch.fields), changed: batch.fields.map((f) => f.id).filter((k) => !rights.hidden.has(k) && text(input.before![k]) !== text(batch.row.cells[k])) }
         : {};
     const values = { [trigger.id]: { record, ...change }, $trigger: { record }, ...builtins("UTC") };
     // A rule that does not get past its conditions did not fire.
@@ -197,7 +225,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
         workflowPage: null,
         trigger: { pageId: input.page.id, rowId: input.rowId },
         inline: batch,
-        legacy: { ruleId: a.id, ruleName: a.name, createdBy: a.createdBy || null, created: { n: 0, ids: [] } },
+        legacy: { ruleId: a.id, ruleName: a.name, createdBy: a.createdBy || null, created: { n: 0, ids: [] }, rights },
         warn: () => {},
       },
       record: (node, port) => {

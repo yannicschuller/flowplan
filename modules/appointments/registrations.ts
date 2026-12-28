@@ -12,7 +12,7 @@ import { bookingCancelled, bookingLeft, bookingMoved } from "./events";
 import { bookingOutput, followablePages, triggerFits } from "./follow";
 import { teamOf } from "./hosts";
 import { mailVisitor, tellHost } from "./mails";
-import { answersOf, bookingOfMeeting, hostsOf } from "./store";
+import { answersOf, bookingOfMeeting, hostsOf, placeOf } from "./store";
 
 registerMeetingBookings({
   of: async (meetingId) => {
@@ -37,7 +37,7 @@ registerMeetingBookings({
     // Its event in the member's calendar was deleted or moved there (#1666).
     const question = await questionOf(b.id, user.id);
     const team = await teamOf(b);
-    return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question, ...(team && { team }) };
+    return { type: b.type_name, place: placeOf(b), name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question, ...(team && { team }) };
   },
   moved: bookingMoved,
   left: bookingLeft,

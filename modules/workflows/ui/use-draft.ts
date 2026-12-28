@@ -47,7 +47,22 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   const [history, setHistory] = useState({ undo: false, redo: false });
   const dirty = useRef(false),
     inflight = useRef(false),
+    // Own changes are on their way: not on the server yet, no longer dirty.
+    travelling = useRef(false),
+    keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     lastVector = useRef<Uint8Array>(Y.encodeStateVector(doc));
+  // Changes the server does not have yet are kept on this device and sent
+  // in the background once the page is closed (#1561), as for a whiteboard.
+  const part = useRef<PartWriter<BoardPart> | null>(null);
+  const kept = useRef<Y.Snapshot | null>(null);
+  const keep = useCallback(() => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = undefined;
+    const now = Y.snapshot(doc);
+    if (kept.current && Y.equalSnapshots(kept.current, now)) return;
+    kept.current = now;
+    part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) }).catch(console.error);
+  }, [doc]);
   // Made in an effect (not during render): React may run effects twice and
   // a destroyed manager would track nothing.
   const undoRef = useRef<Y.UndoManager | null>(null);
@@ -62,6 +77,8 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       if (origin !== "remote") {
         dirty.current = true;
         setSave("pending");
+        // The browser may be ended before the next save.
+        keepTimer.current ??= setTimeout(keep, 200);
       }
     };
     const undo = new Y.UndoManager([doc.getMap("nodes"), doc.getMap("edges"), doc.getMap("settings")], { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 });
@@ -76,23 +93,13 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       undo.destroy();
       if (undoRef.current === undo) undoRef.current = null;
     };
-  }, [doc]);
+  }, [doc, keep]);
 
   const active = useCallback(() => {
     const latest = currentRef.current;
     if (latest?.pageId !== pageId || latest.generation !== generation || session?.signal.aborted || sessionEnded()) return false;
     return !editable || (latest.editable && canSave?.() !== false);
   }, [currentRef, pageId, generation, session, editable, canSave]);
-  // Changes the server does not have yet are kept on this device and sent
-  // in the background once the page is closed (#1561), as for a whiteboard.
-  const part = useRef<PartWriter<BoardPart> | null>(null);
-  const kept = useRef<Y.Snapshot | null>(null);
-  const keep = useCallback(() => {
-    const now = Y.snapshot(doc);
-    if (kept.current && Y.equalSnapshots(kept.current, now)) return;
-    kept.current = now;
-    part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) }).catch(console.error);
-  }, [doc]);
   // Kept by an earlier window and not sent yet: shown here, sent by the sender.
   const showKept = useEffectEvent((draft: Y.Doc, name: string, writer: PartWriter<BoardPart> | null) => {
     waitingParts<BoardPart>(name, writer?.key)
@@ -121,6 +128,7 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     const update = send ? Y.encodeStateAsUpdate(doc, lastVector.current) : null;
     if (send) {
       dirty.current = false;
+      travelling.current = true;
       setSave("saving");
     }
     const work = async () => {
@@ -141,7 +149,12 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
         // The server has them, also when the page was left meanwhile.
         if (send) {
           lastVector.current = vector;
-          if (!dirty.current) {
+          // Everything is on the server – or changed while it was sent: kept anew.
+          if (dirty.current) {
+            if (keepTimer.current) keep();
+          } else {
+            clearTimeout(keepTimer.current);
+            keepTimer.current = undefined;
             kept.current = null;
             part.current?.drop().catch(console.error);
           }
@@ -166,28 +179,50 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     };
     await work().finally(() => {
       inflight.current = false;
+      if (send) travelling.current = false;
     });
   }, [active, currentRef, doc, editable, generation, keep, pageId]);
+  // As for a whiteboard: also what a save still carries (the browser drops
+  // that request with the page), asked while the page still runs, and kept
+  // on this device before a phone ends the app in the background.
+  const unsent = useCallback(() => editable && (dirty.current || travelling.current), [editable]);
+  const left = useRef<Y.Snapshot | null>(null);
   const leave = useCallback(() => {
-    if (!editable || !dirty.current) return;
+    if (!unsent() || (left.current && Y.equalSnapshots(left.current, Y.snapshot(doc)))) return;
     const writer = part.current;
     const sent = Y.snapshot(doc);
     keep();
     if (session?.signal.aborted || sessionEnded() || canSave?.() === false) return;
+    left.current = sent;
     const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
     fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json", ...accountHeaders() }, body, keepalive: body.length < 60000 })
       .then((r) => (r.ok && Y.equalSnapshots(Y.snapshot(doc), sent) ? writer?.drop() : undefined))
       .catch(console.error);
-  }, [canSave, doc, editable, generation, keep, pageId, session]);
+  }, [canSave, doc, generation, keep, pageId, session, unsent]);
+  const hide = useEffectEvent(() => {
+    if (document.visibilityState !== "hidden" || !unsent()) return;
+    keep();
+    sync().catch(console.error);
+  });
   useAbortableTask(sync, { onError: console.error });
   useInterval(() => { sync().catch(console.error); }, 1000);
   useSubscription(() => {
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!unsent()) return;
+      leave();
+      event.preventDefault();
+    };
+    const hidden = () => hide();
+    window.addEventListener("beforeunload", leaving);
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
+      window.removeEventListener("beforeunload", leaving);
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", hidden);
       leave();
     };
-  }, [leave]);
+  }, [leave, unsent]);
 
   // An edit: the next graph from the current one, written as changes.
   const change = useCallback((fn: (graph: WorkflowGraph) => WorkflowGraph) => {

@@ -2490,7 +2490,7 @@
       "rules": {
         "shadcn/no-unknown-classes": ["error", { "allow": ["all-calendars", "utility-content", "utility-title", "text-button", "icon-button", "calendar-list", "calendar-list-row", "calendar-list-color"] }],
         "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
-        "shadcn/no-arbitrary-values": ["error", { "allow": ["max-w-[90rem]", "text-[1.75rem]", "leading-[1.2]", "phone-sheet:text-[1.5rem]", "@min-[62.5rem]/main:grid-cols-[*", "[&_.calendar-hours-scroll.week_.calendar-hours]:*", "[background:color-mix(*"] }],
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["max-w-[90rem]", "text-[1.75rem]", "leading-[1.2]", "phone-sheet:text-[1.5rem]", "@min-[62.5rem]/main:grid-cols-[*", "[&_.calendar-hours-scroll.week_.calendar-hours]:*", "[background:color-mix(*", "[background:var(--swatch)]", "supports-[color:color-mix(*"] }],
         "shadcn/require-static-classes": "error",
         "shadcn/no-restyle": "error"
       }

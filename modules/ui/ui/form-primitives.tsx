@@ -9,6 +9,8 @@ import type { ReactNode } from "react";
 import { useCallback, useId, useState } from "react";
 import { useSubscription } from "./effects";
 import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { DONE_MS, type ConfirmState } from "@/modules/ui/confirmation";
+import { ConfirmButton } from "./confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 // The three widths a control in a row may have; on phones every control
@@ -93,17 +95,67 @@ export function UsageMeter({ used, limit, label, format }: { used: number; limit
 
 // "Unsaved changes" with save and discard, shown only when something changed.
 export function SaveBar({ dirty, busy, onDiscard, saveLabel, discardLabel, message }: { dirty: boolean; busy?: boolean; onDiscard: () => void; saveLabel: string; discardLabel: string; message: string }) {
-  if (!dirty) return null;
+  const t = useT();
+  // Saved: the bar stays for the moment its button confirms it (#1844).
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  if (busy && dirty && !saving) setSaving(true);
+  if (!busy && saving) {
+    setSaving(false);
+    if (!dirty) setSaved(true);
+  }
+  useSubscription(() => {
+    if (!saved) return () => {};
+    const timer = setTimeout(() => setSaved(false), DONE_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
+  if (!dirty && !saved && !(busy && saving)) return null;
   return (
-    <div className="save-bar position-sticky z-20 bottom-fixed-16 flex items-center gap-fixed-10 mt-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-18)] [background:var(--bg)] shadow-raised" role="region" aria-label={message}>
-      <span>{message}</span>
-      <button type="button" className="button" onClick={onDiscard} disabled={busy}>
-        {discardLabel}
-      </button>
-      <button type="submit" className="button primary" disabled={busy}>
+    <div className="save-bar position-sticky z-20 bottom-fixed-16 flex items-center gap-fixed-10 mt-fixed-8 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-18)] [background:var(--bg)] shadow-raised" role="region" aria-label={dirty ? message : t("Gespeichert", "Saved")}>
+      <span>{dirty && message}</span>
+      {dirty && (
+        <button type="button" className="button" onClick={onDiscard} disabled={busy}>
+          {discardLabel}
+        </button>
+      )}
+      <ConfirmButton type={dirty ? "submit" : "button"} className="button primary" disabled={busy} state={busy ? "busy" : saved ? "done" : "idle"} done={t("Gespeichert", "Saved")}>
         {saveLabel}
-      </button>
+      </ConfirmButton>
     </div>
+  );
+}
+
+// "Verwerfen" and "Speichern" under one field, once it changed; the save
+// button stays for the moment it confirms. `status` from useSaveButton().
+export function SaveActions({
+  dirty,
+  status,
+  onDiscard,
+  onSave,
+  className = "admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8",
+}: {
+  dirty: boolean;
+  status: SaveStatus;
+  onDiscard: () => void;
+  onSave: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  if (!dirty && status.state === "idle") return null;
+  return (
+    <span className={className}>
+      <SaveState status={status} errorOnly />
+      {dirty && (
+        <button type="button" className="button" onClick={onDiscard} disabled={status.state === "saving"}>
+          {t("Verwerfen", "Discard")}
+        </button>
+      )}
+      {(dirty || status.state !== "error") && (
+        <ConfirmButton className="button primary" state={confirmOf(status)} done={t("Gespeichert", "Saved")} onClick={() => dirty && onSave()} disabled={status.state === "saving"}>
+          {t("Speichern", "Save")}
+        </ConfirmButton>
+      )}
+    </span>
   );
 }
 
@@ -120,15 +172,19 @@ export function StatusBadge({ tone, children, title }: { tone: Tone; children: R
 
 // The saving state of a setting that saves on change, shown next to it:
 // "Speichert …", "Gespeichert", or the error. `useSaveState().run(fn)`
-// wraps the request; the "saved" note fades after a few seconds.
+// wraps the request; the "saved" note fades after a few seconds. Where a
+// save button triggers it, the button confirms by itself (#1844): with
+// `useSaveButton()`, ConfirmButton's `state={confirmOf(status)}` and
+// `<SaveState status={status} errorOnly />` for what failed.
 export type SaveStatus = { state: "idle" | "saving" | "saved" | "error"; error?: string };
-export function useSaveState(): [SaveStatus, <T>(fn: () => Promise<T>) => Promise<T | undefined>] {
+export const confirmOf = (status: SaveStatus): ConfirmState => (status.state === "saving" ? "busy" : status.state === "saved" ? "done" : "idle");
+export function useSaveState(shown = 3000): [SaveStatus, <T>(fn: () => Promise<T>) => Promise<T | undefined>] {
   const [status, setStatus] = useState<SaveStatus>({ state: "idle" });
   useSubscription(() => {
     if (status.state !== "saved") return () => {};
-    const timer = setTimeout(() => setStatus({ state: "idle" }), 3000);
+    const timer = setTimeout(() => setStatus({ state: "idle" }), shown);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, shown]);
   const run = useCallback(async <T,>(fn: () => Promise<T>) => {
     setStatus({ state: "saving" });
     try {
@@ -142,8 +198,10 @@ export function useSaveState(): [SaveStatus, <T>(fn: () => Promise<T>) => Promis
   }, []);
   return [status, run];
 }
-export function SaveState({ status }: { status: SaveStatus }) {
+export const useSaveButton = () => useSaveState(DONE_MS);
+export function SaveState({ status, errorOnly }: { status: SaveStatus; errorOnly?: boolean }) {
   const t = useT();
+  if (errorOnly && status.state !== "error") return null;
   return (
     <span className={`save-state gap-fixed-6 min-h-fixed-20 ${status.state}`} role="status" aria-live="polite">
       {status.state === "saving" && (

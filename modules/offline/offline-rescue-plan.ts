@@ -104,7 +104,7 @@ export type RescueInput = {
   cachedFiles: ReadonlySet<string>;
   // A flashcard deck is cached (not exported, said so).
   study: boolean;
-  // The person's waiting work on this device (modules/offline/offline-queue.ts queueKeys).
+  // The person's waiting work on this device (modules/offline/offline-lists.ts).
   queue: z.JSONType;
   failed: z.JSONType;
   conflicts: z.JSONType;

@@ -19,7 +19,7 @@ import { nativeApp, nativeSaveFile } from "@/modules/ui/native-app";
 import { offlineMarker, offlineSupported, store } from "@/modules/ui/offline-marker";
 import { DATA_CACHE, type OfflineCache } from "@/modules/ui/offline-store";
 import { downloadBlob } from "@/modules/ui/ui/ui";
-import { queueKeys } from "../offline-queue";
+import { listOnDevice } from "../offline-lists";
 import { fileUrl, isFileKey, isStudyKey, pageUrl, rowUrl } from "../offline-plan";
 import {
   listOf,
@@ -116,11 +116,11 @@ async function json(data: OfflineCache, key: string): Promise<z.JSONType | undef
     return undefined;
   }
 }
-const stored = <T extends z.JSONType>(key: string, fallback: T): z.JSONType => {
+const waiting = (userId: string, name: "queue" | "failed" | "conflicts"): z.JSONType => {
   try {
-    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+    return JSON.parse(JSON.stringify(listOnDevice(localStorage, userId, name)));
   } catch {
-    return fallback;
+    return [];
   }
 };
 
@@ -244,11 +244,10 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
   const cachedFiles = new Set(keys.filter(isFileKey).map((k) => fileOfKey(k) ?? "").filter(Boolean));
 
   // This person's waiting work on this device.
-  const lists = queueKeys(userId);
-  const queue = stored(lists.queue, []);
+  const queue = waiting(userId, "queue");
   const uploads = (await keptUploads(userId)).map((u) => ({ fileId: u.fileId, name: u.name, size: u.blob.size }));
   const { stores, unreadable: unreadableStores, unknown } = await keptStores(userId);
-  const failed = stored(lists.failed, []);
+  const failed = waiting(userId, "failed");
   const ink = new Map<string, string>();
   for (const item of [...listOf(queue), ...listOf(failed)]) {
     const notebook = offlineNotebook(item);
@@ -267,7 +266,7 @@ export async function exportOfflineCopy(job: RescueJob): Promise<RescueOutcome> 
     study: keys.some(isStudyKey),
     queue,
     failed,
-    conflicts: stored(lists.conflicts, []),
+    conflicts: waiting(userId, "conflicts"),
     uploads,
     stores,
     ink,

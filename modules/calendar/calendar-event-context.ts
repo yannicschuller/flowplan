@@ -62,6 +62,7 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
     schemas: Record<string, Field[]> = {};
   if (used.some((f) => f.type === "relation" || f.type === "rollup" || f.type === "formula")) {
     ({ related, relatedSchemas: schemas } = await relatedData(user, page));
+    ctx.schemas = schemas;
     ctx.related = Object.fromEntries(
       Object.entries(related).map(([pid, rows]) => {
         const key = schemas[pid]?.[0]?.id || "title";

@@ -242,7 +242,7 @@ export async function queueAiCells(user: Identity, raw: Parameters<typeof queueI
   const b = queueInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (await isGuest(user, page.workspace_id)) throw new HttpError(403, "Gäste können keine KI-Werte schreiben.");
   const resolved = await resolveAi(user, "database", { workspaceId: page.workspace_id });
   if (!resolved.ok) throw new HttpError(resolved.reason === "no-provider" || resolved.reason === "key-unreadable" ? 409 : 403, AI_REASON_TEXT[resolved.reason][0]);

@@ -5,6 +5,7 @@ import { informative } from "@/modules/shared/error-kinds";
 import { ApiError, OfflineNotice, reportError } from "@/modules/ui/ui/ui";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { ImportRefused, importErrorText, type ImportLimit } from "@/modules/files/import-limit";
+import { ImportBusy, ImportCancelled, refusal } from "@/modules/files/ui/import-client";
 
 export function actionMessage(cause: unknown, fallback = tr("Das hat nicht geklappt.", "That did not work."), ...secrets: string[]) {
   if (cause instanceof OfflineNotice || cause instanceof UnreadableFile) return cause.message;
@@ -46,6 +47,19 @@ export async function importResponse(response: Response) {
   return result;
 }
 
+// Refused because another import still runs (#1819): that one is the error.
+export async function throwIfBusy(response: Response) {
+  if (response.status !== 409) return;
+  let body;
+  try {
+    body = await response.clone().json();
+  } catch {
+    return;
+  }
+  const refused = refusal(409, body);
+  if (refused instanceof ImportBusy) throw refused;
+}
+
 class ClientRefusal extends Error {}
 
 export function importClientFailure(cause: unknown): never {
@@ -56,6 +70,6 @@ export function importClientFailure(cause: unknown): never {
 export function importMessage(cause: unknown, limit: ImportLimit | null, ...secrets: string[]) {
   if (cause instanceof ImportRefused || (cause instanceof Error && cause.message === "network")) return importErrorText(tr, cause, limit);
   const fallback = tr("Import fehlgeschlagen.", "Import failed.");
-  if (cause instanceof ClientRefusal) return refusalMessage(cause.message, fallback, ...secrets);
+  if (cause instanceof ClientRefusal || cause instanceof ImportBusy || cause instanceof ImportCancelled) return refusalMessage(cause.message, fallback, ...secrets);
   return actionMessage(cause, fallback, ...secrets);
 }

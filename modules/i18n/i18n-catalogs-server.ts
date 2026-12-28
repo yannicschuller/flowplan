@@ -15,7 +15,7 @@
 // the catalogue for the next one.
 import { createHash } from "node:crypto";
 import { textLanguage } from "./i18n";
-import { registerCatalog, registeredCatalog, setCatalogMissingHandler, type Catalog } from "./i18n-catalogs";
+import { registerCatalog, registeredCatalog, registerShortTexts, setCatalogMissingHandler, type Catalog, type ShortTexts } from "./i18n-catalogs";
 
 const loaders = {
   es: () => import("@/locales/es.json", { with: { type: "json" } }),
@@ -34,6 +34,20 @@ const loaders = {
 const hasLoader = (lang: string): lang is keyof typeof loaders => Object.hasOwn(loaders, lang);
 export const SERVER_CATALOGS: readonly string[] = Object.keys(loaders);
 
+// The German of the short patterns, with the first catalogue.
+let shortTexts: Promise<ShortTexts> | undefined;
+export const loadShortTexts = () =>
+  (shortTexts ??= import("@/locales/generated/short-texts.json", { with: { type: "json" } }).then(
+    ({ default: texts }) => {
+      registerShortTexts(texts);
+      return texts;
+    },
+    (error: unknown) => {
+      shortTexts = undefined;
+      throw error;
+    },
+  ));
+
 // One state per process, whichever bundle imports this module.
 const holder: typeof globalThis & { flowplanCatalogLoads?: { loading: Map<string, Promise<Catalog | null>>; warned: Set<string> } } = globalThis;
 const state = (holder.flowplanCatalogLoads ??= { loading: new Map(), warned: new Set() });
@@ -50,8 +64,8 @@ export function ensureCatalog(locale: string): Promise<Catalog | null> {
     const known = registeredCatalog(lang);
     pending = known
       ? Promise.resolve(known)
-      : loader().then(
-          ({ default: catalog }) => {
+      : Promise.all([loader(), loadShortTexts()]).then(
+          ([{ default: catalog }]) => {
             registerCatalog(lang, catalog);
             return catalog;
           },
@@ -94,7 +108,7 @@ export async function catalogScript(locale: string) {
   if (!catalog) return null;
   let entry = scripts.get(locale);
   if (!entry) {
-    const body = `(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}))[${JSON.stringify(locale)}]=${JSON.stringify(catalog)};\n`;
+    const body = `globalThis.flowplanShortTexts=${JSON.stringify(await loadShortTexts())};\n(globalThis.flowplanCatalogs||(globalThis.flowplanCatalogs={}))[${JSON.stringify(locale)}]=${JSON.stringify(catalog)};\n`;
     entry = { body, version: createHash("sha256").update(body).digest("hex").slice(0, 12) };
     scripts.set(locale, entry);
   }

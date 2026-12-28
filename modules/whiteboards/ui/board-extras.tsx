@@ -25,7 +25,6 @@ import {
   PuzzlePiece,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { showToast } from "@/modules/ui/ui/toast";
 import { openPdf, primePdf } from "@/modules/ui/ui/pdf-loader";
 import { PdfPagesDialog, type PdfPagesChoice } from "./pdf-pages-dialog";
 import { currentPage, steppedPage, storedPages } from "@/modules/whiteboards/whiteboard-pdf-pages";
@@ -188,14 +187,7 @@ export function useBoardExtras(api: BoardApi) {
     const timer = flashed ? setTimeout(() => setFlashed(null), 2400) : undefined;
     return () => clearTimeout(timer);
   }, [flashed]);
-  const copyLink = (itemId: string) => {
-    if (!liveRef.current) return;
-    const link = elementLink(location.origin, liveRef.current.pageId, itemId);
-    navigator.clipboard
-      ?.writeText(link)
-      .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
-      .catch(() => showToast({ text: link }));
-  };
+  const linkTo = (itemId: string) => elementLink(location.origin, api.pageId, itemId);
 
   // ---- pointer on links and buttons inside elements ----
   function onPointerDownCapture(e: React.PointerEvent): boolean {
@@ -749,7 +741,7 @@ export function useBoardExtras(api: BoardApi) {
             api.change(() => places.forEach((slide, frame) => api.setProps(frame, { slide })));
           }}
           onNotes={(id, notes) => api.change(() => api.setProps(id, { notes: notes.slice(0, 20000) || undefined }))}
-          onCopyLink={copyLink}
+          linkTo={linkTo}
           onExport={(id) => setExportScope({ kind: "frame", id })}
           onPresent={present}
           onClose={() => setFramesOpen(false)}
@@ -849,7 +841,7 @@ export function useBoardExtras(api: BoardApi) {
       textStyle={textStyle}
       onTextLink={onTextLink}
       onTags={(id, list) => api.change(() => api.setProps(id, { tags: list.length ? list : undefined }))}
-      onCopyLink={copyLink}
+      linkTo={linkTo}
       onCrop={setCropId}
       onExport={() => setExportScope({ kind: "selection" })}
       onSaveTemplate={() => {

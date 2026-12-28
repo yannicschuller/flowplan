@@ -9,6 +9,7 @@ import {
 import { freshLinkedIds } from "./linked-paste";
 import { withoutBlockIds } from "./block-ids";
 import { BLOCK_MOVE_META, type BlockMove } from "@/modules/document-model/comment-positions";
+import { toggleHeading } from "./document-schema";
 import { NESTED_COLUMNS, hasNestedColumns, setColumnWidths } from "./columns-block";
 export type DocumentBlock = {
   pos: number;
@@ -60,6 +61,10 @@ const WITHOUT_HANDLE = ["column", "tab", "meetingSummary", "meetingAgenda", "mee
 // The kind of a block in words ("Aufgabenliste"), for the heading of its
 // menu (#253): a list item by its list, as the list is what one turns into.
 export function blockTypeName(node: Node, parent?: Node | null) {
+  // A heading, and a toggle heading, with its level (#1835).
+  if (node.type.name === "heading") return tr(`Überschrift ${node.attrs.level}`, `Heading ${node.attrs.level}`);
+  const level = node.type.name === "toggle" ? toggleHeading(node.attrs.heading) : null;
+  if (level) return tr(`Aufklappbare Überschrift ${level}`, `Toggle heading ${level}`);
   const name = ["listItem", "taskItem"].includes(node.type.name) && parent ? parent.type.name : node.type.name;
   return blockName(names, name) || blockName(names, node.type.name) || name;
 }

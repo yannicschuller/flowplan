@@ -348,6 +348,8 @@ import { blockForInsert, blockRange, emptyBlockNear } from "@/modules/document-m
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/modules/document-model/list-tidy";
 import { PageLinkIcons } from "@/modules/editor-kit/ui/page-link-icons";
+import { VocabularyMarks } from "@/modules/vocabulary/ui/vocabulary-plugin";
+import { withoutVocabularyMarks } from "@/modules/shared/vocabulary-mark";
 import { ImeGuards } from "@/modules/document-model/ime-guard";
 import { MarkShortcuts } from "@/modules/document-model/mark-shortcuts";
 import { IssueLinkStates } from "@/modules/editor-kit/ui/issue-links";
@@ -1181,6 +1183,9 @@ function TiptapSession({
         DateChip.configure({ onOpen: bindings.openDateChip }),
         // The linked page's or record's own icon in front of the link (#96).
         PageLinkIcons,
+        // Vocabulary terms (#1799): marked as shown, never in the document;
+        // a term's own record does not mark itself.
+        VocabularyMarks.configure({ skip: rowId || undefined }),
         // Android keyboards next to mentions and badges (#916).
         ImeGuards,
         // Markdown shortcuts with Android keyboards, menu formatting without
@@ -1243,7 +1248,7 @@ function TiptapSession({
           return view.dragging?.move ? fresh : withoutTakenBlockIds(fresh, view.state.doc);
         },
         // Formulas rendered with KaTeX on copied pages come back as LaTeX.
-        transformPastedHTML: mathFromPastedHtml,
+        transformPastedHTML: (html) => mathFromPastedHtml(withoutVocabularyMarks(html)),
         attributes: {
           class: "document-editor",
           "aria-label": t("Dokumentinhalt", "Document content"),

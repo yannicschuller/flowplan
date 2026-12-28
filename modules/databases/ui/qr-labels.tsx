@@ -241,7 +241,7 @@ export default function QrLabelsDialog({
       </p>
       <div className="qr-labels-layout display-grid gap-fixed-18 items-start mt-fixed-12">
         <div className="qr-labels-form display-grid gap-fixed-16 min-w-0">
-          <SettingsGroup title={t("Bogen", "Sheet")}>
+          <SettingsGroup title={t("Bogen", "Sheet||labels")}>
             <SettingsRow label={t("Etikettenbogen", "Label sheet")} htmlFor={`${ids}-preset`}>
               <Select id={`${ids}-preset`} value={settings.preset} onChange={(e) => set("preset", e.target.value)}>
                 {LABEL_PRESETS.map((p) => (

@@ -7,13 +7,14 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { errorMessage } from "@/modules/platform/error-message";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { ArrowsClockwise, GithubLogo, Plus } from "@phosphor-icons/react";
+import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo } from "./issue-provider";
 import type { IssueProvider as Provider } from "@/modules/shared/issue-types";
 import type { IssueSyncConfig as Config } from "@/modules/database-model/issue-sync-config";
-import type { MapState } from "../issue-connections";
+import type { PublicMapState } from "../issue-sync-repos";
 import { Select } from "@/modules/ui/ui/select";
 import { ApiError, api, Modal } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -31,10 +32,13 @@ import { recordPart } from "@/modules/databases/record-context-client";
 type Status = {
   manage: boolean;
   connections: { id: string; provider: Provider; baseUrl: string; repo: string }[];
-  map: { connectionId: string; provider: Provider; repo: string; config: Config; state: MapState; links: number } | null;
+  map: { connectionId: string; provider: Provider; repo: string; repos: string[]; config: Config; state: PublicMapState; links: number } | null;
 };
 // The database a repository is already synced with (409), when the person may open it.
-type Taken = { id: string; title: string } | null;
+// `repo`: which one, when several were entered.
+type Taken = { id: string; title: string; repo?: string } | null;
+// As many as the server takes (modules/issues/issue-sync-repos.ts).
+const MAX_REPOS = 20;
 const OPEN_EVENT = "flowplan:issue-sync";
 
 // The dialog's cards as in the settings (#1184).
@@ -77,6 +81,7 @@ function defaults(fields: Field[]): Config {
     milestone: "",
     number: "",
     url: "",
+    repository: "",
     comments: { pull: true, push: false },
     importExisting: false,
   };
@@ -90,6 +95,8 @@ const mapped = (config: Config, key: IssueField) => (key === "status" ? config.s
 type DialogProps = { page: Page; database: Database; editable: boolean };
 // The database already synced with the repository (409), as the server names it.
 const takenDatabase = z.object({ id: z.string().min(1), title: z.string() });
+// Which of several repositories it was.
+const takenRepo = z.string().min(1);
 
 export function IssueSyncDialog(props: DialogProps) {
   const [open, setOpen] = useState(false);
@@ -117,9 +124,12 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [connectionId, setConnectionId] = useState("");
-  const [repo, setRepo] = useState("");
-  // The repository whose labels are loaded (the field's value once left).
-  const [labelRepo, setLabelRepo] = useState("");
+  // One line per repository, at least one.
+  const [repos, setRepos] = useState<string[]>([""]);
+  // The repositories whose labels are loaded (the lines once left).
+  const [labelRepos, setLabelRepos] = useState("");
+  // An added line takes the focus.
+  const [focusNew, setFocusNew] = useState(false);
   const [labels, setLabels] = useState<string[]>([]);
   const [config, setConfig] = useState<Config>(() => defaults(database.fields));
   // Properties created here, until the database shows them.
@@ -128,6 +138,11 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
   const [message, setMessage] = useState("");
   const [taken, setTaken] = useState<Taken>(null);
   const fields = useMemo(() => [...database.fields, ...added.filter((a) => !database.fields.some((f) => f.id === a.id))], [database.fields, added]);
+  const entered = repos.map((r) => r.trim()).filter(Boolean);
+  const fillRepos = (list: string[]) => {
+    setRepos(list.length ? list : [""]);
+    setLabelRepos(list.join("\n"));
+  };
   const request = useCallback(
     (signal?: AbortSignal) => api<Status>(`/api/issue-sync?page=${page.id}`, undefined, {}, signal),
     [page.id],
@@ -136,17 +151,17 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
     (signal: AbortSignal): Promise<Status | undefined> => (open ? request(signal) : Promise.resolve(undefined)),
     [open, request],
   );
-  const applyStatus = (next: Status) => {
+  // `keep`: only the status – what is entered and not saved yet stays.
+  const applyStatus = (next: Status, keep = false) => {
     setStatus(next);
+    if (keep) return;
     if (next.map) {
       setConnectionId(next.map.connectionId);
-      setRepo(next.map.repo);
-      setLabelRepo(next.map.repo);
+      fillRepos(next.map.repos);
       setConfig({ ...defaults(fields), ...next.map.config });
     } else if (next.connections[0] && !connectionId) {
       setConnectionId(next.connections[0].id);
-      setRepo(next.connections[0].repo);
-      setLabelRepo(next.connections[0].repo);
+      fillRepos([next.connections[0].repo].filter(Boolean));
     }
   };
   useAbortableTask(loadWhenOpen, {
@@ -159,31 +174,36 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
     },
     onError: (error) => setMessage(error.message),
   });
-  // The repository's labels: the suggested labels of the statuses in between.
+  // The repositories' labels: the suggested labels of the statuses in between.
   const manage = !!status?.manage;
   const loadLabels = useCallback(
     (signal: AbortSignal): Promise<string[]> =>
       open && manage && connectionId
-        ? api<{ labels: string[] }>("/api/issue-sync", { op: "labels", pageId: page.id, connectionId, repo: labelRepo.trim() || undefined }, {}, signal).then((answer) => answer.labels)
+        ? api<{ labels: string[] }>("/api/issue-sync", { op: "labels", pageId: page.id, connectionId, repos: labelRepos.split("\n").filter(Boolean) }, {}, signal).then((answer) => answer.labels)
         : Promise.resolve([]),
-    [open, manage, connectionId, labelRepo, page.id],
+    [open, manage, connectionId, labelRepos, page.id],
   );
   useAbortableTask(loadLabels, { onSuccess: setLabels, onError: () => setLabels([]) });
-  const work = async <Result,>(fn: () => Promise<Result>) => {
+  const work = async <Result,>(fn: () => Promise<Result>, keep = false): Promise<Result | undefined> => {
+    let result: Result | undefined;
     setBusy(true);
     setMessage("");
     setTaken(null);
     try {
-      await fn();
-      applyStatus(await request());
+      const answer = await fn();
+      applyStatus(await request(), keep);
+      result = answer;
     } catch (error) {
       // Already synced with another database: named and linked when the person may open it.
       // Anyone else gets the neutral message alone.
-      const other = error instanceof ApiError && error.status === 409 ? takenDatabase.safeParse(error.data?.database).data : undefined;
-      if (other) setTaken(other);
-      else setMessage(errorMessage(error) ?? "");
+      const conflict = error instanceof ApiError && error.status === 409 ? error.data : undefined;
+      const other = takenDatabase.safeParse(conflict?.database).data;
+      const which = takenRepo.safeParse(conflict?.repo).data;
+      if (other) setTaken({ ...other, repo: which });
+      else setMessage(which ? `${which}: ${errorMessage(error) ?? ""}` : (errorMessage(error) ?? ""));
     }
     setBusy(false);
+    return result;
   };
   const done = database.settings?.done || null;
   const statusField = fields.find((f) => f.id === config.status?.field);
@@ -200,6 +220,10 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
   const disabled = busy || !manage;
   const when = (at?: number) => (at ? formatDateTime(new Date(at), LOCALE_TAG) : t("noch nie", "never"));
   const state = status?.map?.state;
+  const synced = status?.map?.repos || [];
+  const several = synced.length > 1;
+  // Of the run as a whole (a rate limit, missing rights), not of one repository.
+  const runError = state?.error && !(several && state.repos?.some((r) => r.error === state.error)) ? state.error : "";
   const connection = status?.connections.find((c) => c.id === connectionId);
   const canCreate = manage && editable && !!status?.connections.length;
   const missing = ISSUE_FIELDS.filter((key) => !mapped(config, key));
@@ -213,6 +237,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
     { key: "milestone", label: t("Fälligkeit des Meilensteins", "Milestone due date"), hint: t("Datum", "Date"), create: t("Meilenstein fällig", "Milestone due") },
     { key: "number", label: t("Issue-Nummer", "Issue number"), hint: t("Zahl, nur lesen", "Number, read-only"), create: t("Issue-Nummer", "Issue number") },
     { key: "url", label: t("Issue-Adresse", "Issue address"), hint: t("URL, nur lesen", "URL, read-only"), create: t("Issue-Adresse", "Issue address") },
+    { key: "repository", label: t("Repository", "Repository"), hint: t("Auswahl, nötig ab zwei Repositorys", "Select, needed from two repositories"), create: t("Repository", "Repository") },
   ];
   // "Eigenschaft erstellen" / "Alle fehlenden erstellen": created on the
   // server with the property dialog's checks, then mapped here.
@@ -222,7 +247,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
         op: "createFields",
         pageId: page.id,
         connectionId: connectionId || undefined,
-        repo: repo.trim() || undefined,
+        repos: entered,
         fields: keys,
         names: Object.fromEntries(rows.filter((r) => keys.includes(r.key)).map((r) => [r.key, r.create])),
         states: { open: t("Offen", "Open||status"), closed: t("Geschlossen", "Closed") },
@@ -238,7 +263,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
         }
         return next;
       });
-    });
+    }, true);
   const choose = (key: IssueField) => {
     const types: readonly FieldType[] = ISSUE_FIELD_TYPES[key];
     const value = mapped(config, key);
@@ -329,7 +354,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
         action: "issueSync.map",
         pageId: page.id,
         connectionId,
-        repo: repo.trim(),
+        repos: entered,
         config: { ...config, status: config.status && statusField ? { field: config.status.field, map: statusMap } : null },
       });
     });
@@ -343,7 +368,11 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
   );
   const takenNote = taken ? (
     <div className="callout-inline display-grid gap-1 [&_p]:m-0" role="alert">
-      <p>{t(`Dieses Repository ist schon mit „${taken.title}“ verbunden.`, `This repository is already synced with “${taken.title}”.`)}</p>
+      <p>
+        {taken.repo
+          ? t(`„${taken.repo}“ ist schon mit „${taken.title}“ verbunden.`, `“${taken.repo}” is already synced with “${taken.title}”.`)
+          : t(`Dieses Repository ist schon mit „${taken.title}“ verbunden.`, `This repository is already synced with “${taken.title}”.`)}
+      </p>
       <p>
         <a className="text-primary font-medium" href={`/${pageLocationHash({ pageId: taken.id, issueSync: true })}`} onClick={onClose}>
           {t(`„${taken.title}“ und seine Synchronisierung öffnen`, `Open “${taken.title}” and its sync`)}
@@ -361,8 +390,8 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
         <div className={DIALOG}>
           <p className="muted">
             {t(
-              "Einträge dieser Datenbank und die Issues eines Repositorys auf GitHub, GitLab oder Forgejo/Gitea halten sich gegenseitig aktuell. Ändern sich beide Seiten, gewinnt die spätere Änderung (im Prüfprotokoll vermerkt). Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist.",
-              "Records of this database and the issues of a repository on GitHub, GitLab or Forgejo/Gitea keep each other up to date. When both sides change, the later change wins (noted in the audit log). New records become issues once the mapping is saved.",
+              "Einträge dieser Datenbank und die Issues deiner Repositorys auf GitHub, GitLab oder Forgejo/Gitea halten sich gegenseitig aktuell. Ändern sich beide Seiten, gewinnt die spätere Änderung (im Prüfprotokoll vermerkt). Neue Einträge werden zu Issues, sobald die Zuordnung gespeichert ist.",
+              "Records of this database and the issues of your repositories on GitHub, GitLab or Forgejo/Gitea keep each other up to date. When both sides change, the later change wins (noted in the audit log). New records become issues once the mapping is saved.",
             )}
           </p>
           {!status.map && !manage ? (
@@ -377,7 +406,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
             <>
               <SettingGroup title={t("Verbindung", "Connection")}>
                 <SettingRow
-                  label={status.map ? `${ISSUE_PROVIDER_NAMES[status.map.provider]} · ${status.map.repo}` : t("Noch nicht synchronisiert", "Not synced yet")}
+                  label={status.map ? `${ISSUE_PROVIDER_NAMES[status.map.provider]} · ${several ? t(`${synced.length} Repositorys`, `${synced.length} repositories`) : status.map.repo}` : t("Noch nicht synchronisiert", "Not synced yet")}
                   description={
                     status.map
                       ? t(`${status.map.links} verknüpfte Einträge`, `${status.map.links} linked records`)
@@ -397,8 +426,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                         onChange={(e) => {
                           const next = status.connections.find((c) => c.id === e.target.value);
                           setConnectionId(e.target.value);
-                          setRepo(next?.repo || "");
-                          setLabelRepo(next?.repo || "");
+                          fillRepos(next?.repo ? [next.repo] : []);
                           setTaken(null);
                         }}
                         disabled={busy}
@@ -413,24 +441,77 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                       </Select>
                     </SettingRow>
                     <SettingRow
-                      id={`issue-repo-${page.id}`}
-                      label={connection?.provider === "gitlab" ? t("Projekt", "Project") : t("Repository", "Repository")}
-                      description={connection?.provider === "gitlab" ? t("gruppe/projekt", "group/project") : t("besitzer/name", "owner/name")}
+                      id={`issue-repo-${page.id}-0`}
+                      label={
+                        connection?.provider === "gitlab"
+                          ? repos.length > 1 ? t("Projekte", "Projects") : t("Projekt", "Project")
+                          : repos.length > 1 ? t("Repositorys", "Repositories") : t("Repository", "Repository")
+                      }
+                      description={
+                        <>
+                          {connection?.provider === "gitlab" ? t("gruppe/projekt", "group/project") : t("besitzer/name", "owner/name")}
+                          {repos.length > 1 && (
+                            <span className="block">
+                              {t(
+                                "Alle über diese Verbindung, mit derselben Zuordnung. Die Eigenschaft „Repository“ sagt, wohin ein Eintrag gehört.",
+                                "All through this connection, with the same mapping. The “Repository” property says where a record belongs.",
+                              )}
+                            </span>
+                          )}
+                        </>
+                      }
                     >
-                      <input
-                        id={`issue-repo-${page.id}`}
-                        className={CONTROL.lg}
-                        value={repo}
-                        onChange={(e) => {
-                          setRepo(e.target.value);
-                          setTaken(null);
-                        }}
-                        onBlur={() => setLabelRepo(repo)}
-                        maxLength={300}
-                        disabled={busy}
-                        placeholder="owner/name"
-                        autoComplete="off"
-                      />
+                      <div className="display-grid w-[min(20rem,100%)] justify-items-start gap-2">
+                        {repos.map((value, index) => (
+                          <div key={index} className="flex w-full items-center gap-1 [&>input]:w-auto [&>input]:min-w-0 [&>input]:flex-1">
+                            <input
+                              id={`issue-repo-${page.id}-${index}`}
+                              className={CONTROL.lg}
+                              value={value}
+                              onChange={(e) => {
+                                setRepos(repos.map((r, i) => (i === index ? e.target.value : r)));
+                                setTaken(null);
+                              }}
+                              onBlur={() => setLabelRepos(entered.join("\n"))}
+                              maxLength={300}
+                              disabled={busy}
+                              placeholder="owner/name"
+                              autoComplete="off"
+                              autoFocus={focusNew && index === repos.length - 1}
+                              aria-label={index ? t(`Repository ${index + 1}`, `Repository ${index + 1}`) : undefined}
+                            />
+                            {repos.length > 1 && (
+                              <button
+                                type="button"
+                                className="icon-button"
+                                disabled={busy}
+                                aria-label={value.trim() ? t(`„${value.trim()}“ entfernen`, `Remove “${value.trim()}”`) : t("Entfernen", "Remove")}
+                                title={t("Entfernen", "Remove")}
+                                onClick={() => {
+                                  setFocusNew(false);
+                                  fillRepos(repos.filter((_, i) => i !== index));
+                                  setTaken(null);
+                                }}
+                              >
+                                <X aria-hidden />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {repos.length < MAX_REPOS && (
+                          <button
+                            type="button"
+                            className="button compact"
+                            disabled={busy || !repos[repos.length - 1].trim()}
+                            onClick={() => {
+                              setFocusNew(true);
+                              setRepos([...repos, ""]);
+                            }}
+                          >
+                            <Plus aria-hidden /> {connection?.provider === "gitlab" ? t("Projekt hinzufügen", "Add project") : t("Repository hinzufügen", "Add repository")}
+                          </button>
+                        )}
+                      </div>
                     </SettingRow>
                   </>
                 )}
@@ -522,9 +603,15 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                   title={t("Status", "Status")}
                   actions={
                     editable ? (
-                      <button type="button" className="button" disabled={busy} onClick={() => work(() => api("/api/issue-sync", { op: "run", pageId: page.id }))}>
-                        <ArrowsClockwise aria-hidden /> {t("Jetzt synchronisieren", "Sync now")}
-                      </button>
+                      <ConfirmButton
+                        className="button"
+                        disabled={busy}
+                        icon={<ArrowsClockwise aria-hidden />}
+                        done={t("Synchronisiert", "Synced")}
+                        onClick={async () => !!(await work(() => api<{ ok?: boolean }>("/api/issue-sync", { op: "run", pageId: page.id }), true))?.ok}
+                      >
+                        {t("Jetzt synchronisieren", "Sync now")}
+                      </ConfirmButton>
                     ) : undefined
                   }
                 >
@@ -536,7 +623,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                   </SettingRow>
                   {(!!state?.conflicts || !!state?.skipped) && (
                     <SettingRow
-                      label={t("Hinweise", "Notes")}
+                      label={t("Hinweise", "Notes||hints")}
                       description={[
                         state?.conflicts ? t(`${state.conflicts} Konflikte (die spätere Änderung gewann)`, `${state.conflicts} conflicts (the later change won)`) : "",
                         state?.skipped ? t(`${state.skipped} übersprungen (keine Leserechte)`, `${state.skipped} skipped (no read access)`) : "",
@@ -547,8 +634,14 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
                       <StatusBadge tone="warn">{t("Hinweis", "Notice")}</StatusBadge>
                     </SettingRow>
                   )}
-                  {state?.error && (
-                    <SettingRow label={t("Letzter Fehler", "Last error")} description={<span className="error">{serverMessage(state.error)}</span>}>
+                  {several &&
+                    state?.repos?.map((r) => (
+                      <SettingRow key={r.repo} label={r.repo} description={r.error ? <span className="error">{serverMessage(r.error)}</span> : undefined}>
+                        {r.error ? <StatusBadge tone="error">{t("Fehler", "Error")}</StatusBadge> : <span className="muted">{when(r.lastPull)}</span>}
+                      </SettingRow>
+                    ))}
+                  {runError && (
+                    <SettingRow label={t("Letzter Fehler", "Last error")} description={<span className="error">{serverMessage(runError)}</span>}>
                       <StatusBadge tone="error">{t("Fehler", "Error")}</StatusBadge>
                     </SettingRow>
                   )}

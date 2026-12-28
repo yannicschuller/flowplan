@@ -95,54 +95,16 @@ function mergeLists(root: Element) {
   }
 }
 
-// A toggle heading's level (1–3): an <h1>–<h3> in its summary, or a summary
+// A toggle heading's level (1–4): an <h1>–<h4> in its summary, or a summary
 // styled as one (font-size 1.875em, 1.5em, 1.25em).
 export function summaryHeading(summary: Element | undefined) {
   if (!summary) return null;
   const heading = children(summary).find((c) => /^h[1-6]$/.test(c.name));
-  if (heading) return Math.min(3, Number(heading.name[1]));
+  if (heading) return Math.min(4, Number(heading.name[1]));
   const size = /font-size:\s*([\d.]+)em/.exec(attr(summary, "style"))?.[1];
   return size === "1.875" ? 1 : size === "1.5" ? 2 : size === "1.25" ? 3 : null;
 }
 const summaryOf = (details: Element) => children(details).find((c) => c.name === "summary");
-// The <details> of a toggle block: itself, or inside <ul class="toggle"><li>.
-function toggleDetails(el: Element): Element | null {
-  if (el.name === "details") return el;
-  if (el.name === "ul" && hasClass(el, "toggle")) {
-    const items = children(el).filter((c) => c.name === "li");
-    const details = items.length === 1 ? children(items[0]).find((c) => c.name === "details") : undefined;
-    return details || null;
-  }
-  return null;
-}
-const headingLevel = (el: Element) => {
-  if (/^h[1-6]$/.test(el.name)) return Number(el.name[1]);
-  const details = toggleDetails(el);
-  return details ? summaryHeading(summaryOf(details)) : null;
-};
-
-// Toggle headings at the top of the page become headings – which fold in
-// Flowplan (#71) – when the heading's section is exactly the toggle's
-// content: the next block is a heading of the same or a higher level (or
-// there is none) and the content has no such heading itself. Any other
-// toggle heading becomes a toggle with the heading's text as its title.
-function headingToggles(body: Element) {
-  const result = new Set<Element>();
-  for (const block of children(body)) {
-    const details = toggleDetails(block);
-    const level = details && summaryHeading(summaryOf(details));
-    if (!details || !level) continue;
-    const next = nextElement(block);
-    const nextLevel = next ? headingLevel(next) : 0;
-    if (next && !(nextLevel && nextLevel <= level)) continue;
-    const content = children(details).filter((c) => c.name !== "summary");
-    const inner = content.flatMap((c) => (c.name === "div" && hasClass(c, "indented") ? children(c) : [c]));
-    if (inner.some((c) => (headingLevel(c) ?? 9) <= level)) continue;
-    result.add(details);
-  }
-  return result;
-}
-
 // The TeX of a KaTeX formula as Notion exports it.
 const tex = (el: Element) => {
   const annotation = findOne(el, (c) => c.name === "annotation" && attr(c, "encoding") === "application/x-tex");
@@ -169,7 +131,6 @@ export function notionHtmlPage(source: string): NotionPage {
   // Scripts and styles never count (KaTeX brings a <style> per formula).
   for (const el of find(body, (e) => ["script", "style", "noscript", "template"].includes(e.name))) DomUtils.removeElement(el);
   mergeLists(body);
-  const asHeading = headingToggles(body);
   const options: RenderOptions = {
     // Notion underlines with a border.
     marks: (el: Element) => ({ underline: /border-bottom:\s*0\.05em solid/.test(attr(el, "style")) }),
@@ -180,8 +141,8 @@ export function notionHtmlPage(source: string): NotionPage {
     const rest = details.children.filter((c) => c !== summary);
     const level = summaryHeading(summary);
     const titleText = summary ? DomUtils.textContent(summary).replace(/\s+/g, " ").trim() : "";
-    if (level && asHeading.has(details)) return `<h${level}>${esc(titleText)}</h${level}>${blocks(rest)}`;
-    return `<details><summary>${esc(titleText)}</summary><div>${blocks(rest) || "<p></p>"}</div></details>`;
+    // A toggle heading keeps its level and its content inside (#1834).
+    return `<details${level ? ` data-heading="${level}"` : ""}><summary>${esc(titleText)}</summary><div>${blocks(rest) || "<p></p>"}</div></details>`;
   };
   const rule: Rule = (el, inner, render) => {
     const tag = el.name;

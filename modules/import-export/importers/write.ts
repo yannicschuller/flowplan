@@ -53,7 +53,7 @@ import { filterAsync, forEachLimited } from "@/modules/shared/each-async";
 import { sourceName, writeImportReport, type ReportSummary } from "./report";
 import { propertyColumns } from "./property-columns";
 import { publishUpload } from "@/modules/platform/storage";
-import { jobProgress } from "@/modules/platform/background-jobs";
+import { jobProgress, jobWrites } from "@/modules/platform/background-jobs";
 
 export type ImportMode = "pages" | "database";
 export type ImportPreview = {
@@ -351,6 +351,8 @@ export async function writeImport(
   await enforceQuota(workspaceId, preview.bytes);
   await enforceUserStorage(user, preview.bytes);
   assertDocumentsFit(tree);
+  // From here on the import changes the space: no cancelling any more.
+  await jobWrites();
   const used = referencedFiles(tree, mode);
   const pagesOf = pagesFor(tree, mode);
   const byKey = new Map(pagesOf.map((p) => [p.key, p]));
@@ -753,7 +755,6 @@ export async function writeImport(
     } else {
       const placeholders = new Map([...pageIds].map(([key, pid]) => [pageRef(key), pid]));
       const dayBodies = new Map<string, { title: string; body: string }[]>();
-      const boardBytes = { bytes: preview.bytes };
       const meta: MetaContext = { spaces, manage: new Map(), hints: tree.propertyTypes };
       // Records of the imported databases, written after the pages in
       // batches of their own (a database may have thousands).
@@ -761,7 +762,7 @@ export async function writeImport(
       await batches.each(ordered, async ({ page }) => {
         const pid = pageIds.get(page.key)!;
         if (page.kind === "whiteboard" && page.board) {
-          const urls = await storeBoardImages(user, pid, workspaceId, page.board, boardBytes);
+          const urls = await storeBoardImages(user, pid, workspaceId, page.board);
           // Cards of documents that are records' content show the record.
           const recordOf = new Map([...records].map(([key, record]) => [pageRef(key), record]));
           const board = recordOf.size

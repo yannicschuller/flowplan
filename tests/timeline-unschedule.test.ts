@@ -102,7 +102,7 @@ test("row.schedule clear empties start and end in timelines and calendars, with 
   assert.deepEqual([(await f.current(c)).cells.start, (await f.current(c)).cells.end], ["", "2026-04-07"]);
   // A locked page refuses it.
   await run("UPDATE pages SET locked=1 WHERE id=?", f.pid);
-  await assert.rejects(async () => await f.clear(c, "t"), /gesperrt/);
+  await assert.rejects(async () => await f.clear(c, "t"), /schreibgeschützt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", f.pid);
 });
 

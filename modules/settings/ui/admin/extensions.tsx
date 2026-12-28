@@ -181,7 +181,7 @@ export default function ExtensionsSection() {
           label={t("Ordner als Netzlaufwerk erlauben", "Allow folders as a network drive")}
           description={t("Ausgeschaltet antwortet die Adresse nicht. App-Passwörter bleiben erhalten und gelten nach dem Einschalten wieder.", "When off, the address does not answer. App passwords are kept and work again once it is on.")}
         />
-        <SettingRow label={t("Einrichten", "Set up")} description={t("Der Reverse Proxy muss die WebDAV-Methoden durchlassen; Windows braucht HTTPS.", "The reverse proxy has to let the WebDAV methods through; Windows needs HTTPS.")}>
+        <SettingRow label={t("Einrichten", "Set up||action")} description={t("Der Reverse Proxy muss die WebDAV-Methoden durchlassen; Windows braucht HTTPS.", "The reverse proxy has to let the WebDAV methods through; Windows needs HTTPS.")}>
           <FixLink href={docs("network-drive")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>

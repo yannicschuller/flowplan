@@ -9,6 +9,7 @@
 // counts as a stale copy of the app, modules/platform/stale-copy.ts) and once per tab
 // and workspace; what failed is tried again the next time.
 import { localToday } from "@/modules/document-model/task-due";
+import { deviceZone } from "@/modules/shared/person-day";
 import { myRecordsUrl, myTasksUrl, SIDEBAR_TASK_FILTERS, wantsRecords } from "@/modules/tasks/my-tasks-filter";
 import { tabPrefetch } from "@/modules/ui/tab-prefetch";
 import type { SidebarTab } from "@/modules/chat/sidebar-tabs";
@@ -43,7 +44,7 @@ function prefetchData(tab: SidebarTab, workspaceId: string, meetings: boolean) {
     const tasks = myTasksUrl(workspaceId, SIDEBAR_TASK_FILTERS.done);
     tabPrefetch.prefetch(tasks, () => api(tasks)).catch(prefetchFailed);
     if (wantsRecords(SIDEBAR_TASK_FILTERS)) {
-      const records = myRecordsUrl(workspaceId, SIDEBAR_TASK_FILTERS, localToday());
+      const records = myRecordsUrl(workspaceId, SIDEBAR_TASK_FILTERS, localToday(), { zone: deviceZone() });
       tabPrefetch.prefetch(records, () => api(records)).catch(prefetchFailed);
     }
   } else if (tab === "calendar") prefetchSidebarCalendar(workspaceId, meetings);

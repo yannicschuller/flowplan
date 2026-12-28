@@ -13,6 +13,8 @@ import { FeedCompact } from "@/modules/databases/ui/feed-compact"
 import { WhiteboardStatic } from "@/modules/whiteboards/ui/render"
 import { PublicNotebook } from "@/modules/notebooks/ui/public-notebook"
 import { PageIcon } from "@/modules/ui/ui/ui"
+import { LocalDay } from "@/modules/ui/ui/local-day"
+import { CardCheck } from "@/modules/ui/ui/card-check"
 import { SharePasswordForm } from "@/modules/publishing/ui/share-password-form"
 import { InlineText } from "@/modules/ui/ui/inline-text"
 import { PublicationCopy } from "@/modules/publishing/ui/publication-copy"
@@ -52,6 +54,8 @@ export const shareWidgets = {
   WhiteboardStatic: widget(publicProps.WhiteboardStatic, WhiteboardStatic),
   PublicNotebook: widget(publicProps.PublicNotebook, PublicNotebook),
   PageIcon: widget(publicProps.PageIcon, PageIcon),
+  LocalDay: widget(publicProps.LocalDay, LocalDay),
+  CardCheck: widget(publicProps.CardCheck, CardCheck),
   SharePasswordForm: widget(publicProps.SharePasswordForm, SharePasswordForm),
   InlineText: widget(publicProps.InlineText, InlineText),
   PublicationCopy: widget(publicProps.PublicationCopy, PublicationCopy),

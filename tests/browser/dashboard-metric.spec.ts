@@ -46,3 +46,46 @@ test("insert a metric from a database into a document", async ({ page }) => {
     .toContain("data-metric");
   expect(errors).toEqual([]);
 });
+
+// #1826: the number on a dashboard opens the view whose records it counts,
+// not the database's first one.
+test("a metric tile opens the view it counts, with its filters", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
+  await command({ action: "profile.onboarded" });
+  const source = (await command({ action: "page.create", ...where, title: `Rechnungen ${Date.now()}`, kind: "database" })).id;
+  await command({
+    action: "database.update",
+    pageId: source,
+    version: (await (await page.request.get(`/api/pages/${source}`)).json()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "state", name: "Stand", type: "select", options: ["Offen", "Bezahlt"] },
+    ],
+    views: [
+      { id: "all", name: "Alles", type: "gallery", filters: [], sorts: [] },
+      { id: "open", name: "Offene", type: "gallery", filters: [{ field: "state", op: "eq", value: "Offen" }], sorts: [] },
+    ],
+  });
+  for (const [title, state] of [["Alpha", "Offen"], ["Beta", "Bezahlt"], ["Gamma", "Bezahlt"]]) await command({ action: "row.create", pageId: source, cells: { title, state } });
+  const dashboard = (await command({ action: "page.create", ...where, title: `Zahlen ${Date.now()}`, kind: "dashboard" })).id;
+  await command({ action: "dashboard.save", pageId: dashboard, tiles: [{ id: "t1", type: "number", size: "small", title: "Offen", source, view: "open", aggregate: "count" }] });
+
+  await page.goto(`/#page=${dashboard}`);
+  const value = page.locator("a.dashboard-value");
+  await expect(value).toHaveText("1", { timeout: 30_000 });
+  await value.click();
+  await expect(page.locator(".record-card", { hasText: "Alpha" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".record-card")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

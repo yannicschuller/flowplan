@@ -26,7 +26,7 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 
 **Download folder as ZIP** packs a folder with its subfolders, **Download as ZIP** the files you ticked. The same entry is in the page's **⋯** menu.
 
-- The ZIP holds only what you may read, in the current version. Locked subfolders are missing.
+- The ZIP holds only what you may read, in the current version. Subfolders that are [protected](/encrypted-spaces#protected-pages) or below a journal with a PIN are missing as long as you have not opened them. Read-only ones are included.
 - Other pages below the folder, such as documents, aren't in it. The [export](/export) is there for them.
 - At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.
 - If a file is deleted during the download, `Missing files.txt` in the ZIP names it.
@@ -36,7 +36,7 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 - **List or tiles**: the switch at the top right changes the layout. Your device remembers it, as well as the order by name, date, size, kind or person.
 - **Filter**: by part of the name, by kind and – if several people uploaded files – by person.
 - **Open**: a click shows images, PDFs, spreadsheets, Office files and 3D models in the usual [preview](/file-previews).
-- **Edit**: with an office server you can [edit office files right here](/office-editing) and create new ones.
+- **Edit**: you edit [office files](/office-editing) right here and create new ones.
 
 [Search](/search-and-notifications) finds the files by name, and [Media](/media-library) names the folder of each file.
 

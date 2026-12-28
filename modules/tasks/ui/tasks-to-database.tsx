@@ -78,7 +78,7 @@ export default function TasksToDatabase<Result>({
     const r = await api<{ database: Database; page: Page; role: string }>(`/api/pages/${target}`, undefined, {}, signal);
     const fields = r.database?.fields || [];
     const found = taskFields(fields, r.database?.settings, target);
-    const problem = r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist gesperrt.", "This database is locked.") : undefined;
+    const problem = r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist schreibgeschützt.", "This database is read-only.") : undefined;
     return { id: target, fields, found, problem };
   }, [t, target]);
   useAbortableTask(loadFields, {
@@ -150,7 +150,7 @@ export default function TasksToDatabase<Result>({
           }}
         >
           {plan.databases.length > 6 && (
-            <input type="search" aria-label={t("Datenbank suchen", "Search database")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" aria-label={t("Datenbank suchen", "Search database||find")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
           )}
           <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
             {shown.map((d) => (

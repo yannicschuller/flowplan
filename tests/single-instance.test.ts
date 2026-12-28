@@ -28,6 +28,19 @@ test("SQLite, or cluster mode: no lock, no warning", { skip: onPostgres && "Post
   assert.equal(guard.singleInstanceHeld(), false);
 });
 
+test("PostgreSQL, the first start on an empty database: the lock without an error", { skip: !onPostgres && "needs PostgreSQL" }, async () => {
+  // Before the opening steps made flowplan_meta.
+  const { sessionQuery } = await import("../modules/platform/cluster/pg-session");
+  await sessionQuery("ALTER TABLE IF EXISTS flowplan_meta RENAME TO flowplan_meta_away");
+  try {
+    assert.equal(await guard.checkSingleInstance(), true);
+    assert.equal(guard.singleInstanceHeld(), true);
+  } finally {
+    await sessionQuery("ALTER TABLE IF EXISTS flowplan_meta_away RENAME TO flowplan_meta");
+    await guard.releaseSingleInstance();
+  }
+});
+
 test("PostgreSQL without cluster mode: the second instance warns until the first one stops", { skip: !onPostgres && "needs PostgreSQL" }, async (t) => {
   assert.equal(guard.singleInstanceGuarded(), true);
   process.env.FLOWPLAN_CLUSTER = "1";

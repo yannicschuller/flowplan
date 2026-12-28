@@ -11,7 +11,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-api-
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createPage, createWorkspace } = await import("../modules/workspaces/seed");
 const { bootstrap, rows } = await import("../modules/api/api");
-const { launchJob, jobOutcome } = await import("../modules/platform/background-jobs");
+const { launchJob, jobOutcome, cancelJob, blockingJob } = await import("../modules/platform/background-jobs");
 const { listNotionRoots, parseNotionApi, notionClient, checkNotionToken } = await import("../modules/import-export/importers/notion-api");
 const { importNotion, listNotion } = await import("../modules/import-export/importers/notion-import");
 const { writeImport } = await import("../modules/import-export/importers/write");
@@ -80,6 +80,9 @@ const children = {
     block(DB_PEOPLE, "child_database", { title: "Personen" }),
     block(18, "synced_block", { synced_from: { type: "block_id", block_id: uuid(SYNC_ORIGINAL) } }, true),
     block(19, "column_list", {}, true),
+    block(24, "column_list", {}, true),
+    block(25, "heading_4", { rich_text: [rt("Kleine Überschrift")], is_toggleable: false, color: "default" }),
+    block(26, "future_block", { rich_text: [rt("Text einer neuen Art")] }),
     block(20, "link_to_page", { type: "database_id", database_id: uuid(DB_TASKS) }),
     block(21, "ai_block", {}),
     block(22, "pdf", { type: "external", external: { url: "https://example.com/doc.pdf" }, caption: [] }),
@@ -98,6 +101,14 @@ const children = {
   [bare(19)]: [block(1901, "column", {}, true), block(1902, "column", {}, true)],
   [bare(1901)]: [block(19011, "paragraph", { rich_text: [rt("Spalte links")] })],
   [bare(1902)]: [block(19021, "paragraph", { rich_text: [rt("Spalte rechts")] })],
+  // Four columns, the first with columns of its own.
+  [bare(24)]: [block(2401, "column", { width_ratio: 0.6 }, true), block(2402, "column", { width_ratio: 0.1 }, true), block(2403, "column", {}, true), block(2404, "column", {}, false)],
+  [bare(2401)]: [block(24011, "column_list", {}, true)],
+  [bare(24011)]: [block(24012, "column", {}, true), block(24013, "column", {}, true)],
+  [bare(24012)]: [block(24014, "paragraph", { rich_text: [rt("Innen eins")] })],
+  [bare(24013)]: [block(24015, "paragraph", { rich_text: [rt("Innen zwei")] })],
+  [bare(2402)]: [block(24021, "paragraph", { rich_text: [rt("Schmal")] })],
+  [bare(2403)]: [block(24031, "paragraph", { rich_text: [rt("Dritte")] })],
   [bare(PAGE_B)]: [block(3001, "paragraph", { rich_text: [rt("Inhalt B")] })],
   [bare(ROW_1)]: [block(4001, "paragraph", { rich_text: [rt("Text des Eintrags")] })],
   [bare(ROW_2)]: [],
@@ -357,10 +368,9 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, new RegExp(`<a [^>]*href="/#page=${b.id}"[^>]*>Seite B</a>`));
   assert.match(html, /href="https:\/\/example\.org\/x"/);
   assert.match(html, new RegExp(`href="https://www\\.notion\\.so/${bare(PAGE_OUT)}"`));
-  // A toggle heading followed by other blocks stays a toggle; one whose
-  // section is its content becomes a heading (which folds).
-  assert.match(html, /<details[^>]*><summary>Abschnitt<\/summary><div><p[^>]*>Im Abschnitt<\/p><\/div><\/details>/);
-  assert.match(html, /<h1[^>]*>Schluss<\/h1><p[^>]*>Letzte Worte<\/p>$/);
+  // Toggle headings keep their level and their content inside (#1834).
+  assert.match(html, /<details[^>]*data-heading="2"[^>]*><summary>Abschnitt<\/summary><div><p[^>]*>Im Abschnitt<\/p><\/div><\/details>/);
+  assert.match(html, /<details[^>]*data-heading="1"[^>]*><summary>Schluss<\/summary><div><p[^>]*>Letzte Worte<\/p><\/div><\/details>/);
   assert.match(html, /<ul><li[^>]*><p[^>]*>Eins<\/p><\/li><li[^>]*><p[^>]*>Zwei<\/p><ul><li[^>]*><p[^>]*>Zwei a<\/p><\/li><\/ul><\/li><\/ul>/);
   assert.match(html, /data-checked="true" data-type="taskItem"/);
   assert.match(html, /<details[^>]*><summary>Mehr<\/summary>/);
@@ -373,7 +383,13 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, /<figcaption>Ein Bild<\/figcaption>/);
   assert.match(html, /href="https:\/\/example\.com\/artikel"/);
   assert.match(html, /Synchron/);
-  assert.match(html, /Spalte links<\/p><p[^>]*>Spalte rechts/);
+  // Columns stay side by side (#1831): equal ones without a width, more
+  // than three in rows, columns inside a column one after the other.
+  assert.match(html, /<div data-columns="true"[^>]*><div data-column="true"(?![^>]*data-width)[^>]*><p[^>]*>Spalte links<\/p><\/div><div data-column="true"[^>]*><p[^>]*>Spalte rechts<\/p><\/div><\/div>/);
+  assert.match(html, /<div data-width="80"[^>]*><p[^>]*>Innen eins<\/p><p[^>]*>Innen zwei<\/p><\/div><div data-width="20"[^>]*><p[^>]*>Schmal<\/p><\/div><\/div><div data-columns="true"[^>]*><div data-column="true"[^>]*><p[^>]*>Dritte<\/p>/);
+  // Heading 4 and the text of kinds Flowplan does not know stay (#1832).
+  assert.match(html, /<h4[^>]*>Kleine Überschrift<\/h4>/);
+  assert.match(html, /<p[^>]*>Text einer neuen Art<\/p>/);
   assert.match(html, new RegExp(`<a [^>]*href="/#page=${tasks.id}"[^>]*>Aufgaben</a>`));
   // The inline database is shown where it was.
   assert.match(html, new RegExp(`data-linked-source="${people.id}"`));
@@ -431,7 +447,7 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(report.title, /^Importbericht: Notion/);
   const reportHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", report.id))!.html;
   for (const expected of [
-    /Nicht übernommene Blöcke \(1\)/,
+    /Nicht übernommene Blöcke \(2\)/,
     new RegExp(`<a [^>]*href="/#page=${a.id}"[^>]*>Seite A</a>: ai_block`),
     /Synchronisierte Blöcke \(Inhalt kopiert\) \(1\)/,
     /bookmark: https:\/\/example\.com\/artikel/,
@@ -679,4 +695,47 @@ test("more said to come with an empty cursor: also skipped and reported", async 
   assert.ok(!tree.pages.some((p) => p.title === "Seite B"));
   assert.ok(tree.report!.entries.some((e) => e.detail.endsWith("cursor_loop")));
   tree.close?.();
+});
+
+test("a running Notion import can be cancelled while it reads: nothing is created, the next one can start (#1819)", async () => {
+  faults.clear();
+  const before = await all("SELECT id FROM pages");
+  // Notion answers slowly: the import waits before its first request until
+  // the cancel came in.
+  let release = () => {};
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  const start = (cancellable: boolean) =>
+    launchJob(
+      owner,
+      "import",
+      "Notion",
+      async () => {
+        await waiting;
+        return importNotion(owner, wid, space, TOKEN, [{ id: bare(PAGE_B), kind: "page" }], testOptions);
+      },
+      undefined,
+      { cancellable },
+    );
+  const job = await start(true);
+  assert.deepEqual(await blockingJob(owner, "import"), { job, label: "Notion" });
+  const running = async () => {
+    const now = await jobOutcome(owner, job);
+    assert.ok(now?.status === "running");
+    return now;
+  };
+  assert.equal((await running()).cancellable, true);
+  assert.equal(await cancelJob({ id: "someone-else" }, job), false);
+  assert.equal(await cancelJob(owner, job), true);
+  assert.equal((await running()).cancelling, true);
+  release();
+  let outcome = await jobOutcome(owner, job);
+  for (let i = 0; i < 200 && outcome?.status === "running"; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    outcome = await jobOutcome(owner, job);
+  }
+  assert.ok(outcome?.status === "failed");
+  assert.equal(z.object({ status: z.number() }).parse(outcome.error).status, 499);
+  assert.deepEqual(await all("SELECT id FROM pages"), before);
+  assert.equal(await blockingJob(owner, "import"), null);
+  assert.equal(await cancelJob(owner, job), false, "ended");
 });

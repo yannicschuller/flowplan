@@ -129,6 +129,9 @@ export const instanceSettingsSchema = z.object({
   // office files are only shown. OFFICE_SERVER_URL in the environment wins.
   // Saved strictly (checkedOfficeServer, below).
   officeServerUrl: z.string().max(500).default(""),
+  // Flowplan's own editors for docx, xlsx and pptx (modules/office/office-live.ts) where
+  // there is no office server.
+  officeEditors: z.boolean().default(true),
   // What a new text document, spreadsheet or presentation is made as.
   officeNewFormat: z.enum(OFFICE_FORMATS).default("ooxml"),
   // "Ordner über WebDAV" (#1663, modules/webdav/webdav.ts): folders as a network drive
@@ -296,6 +299,7 @@ const defaults = instanceSettingsSchema.parse({
   modulesOff: [],
   nextcloudServers: [],
   officeServerUrl: "",
+  officeEditors: true,
   officeNewFormat: "ooxml",
   webdav: false,
 } satisfies z.input<typeof instanceSettingsSchema>);

@@ -9,7 +9,7 @@ import { PuzzlePiece } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState, SaveActions, StatusBadge, useSaveButton } from "@/modules/ui/ui/form-primitives";
 import { InstanceSwitch, useInstanceSettings } from "./parts";
 
 type Row = { id: string; name: string; version: string; workspace: string; enabled: boolean; blocked: boolean; publisher: string | null };
@@ -18,7 +18,7 @@ export function FlowletAdminSettings() {
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const stored = (settings?.flowletNetworkOrigins ?? []).join("\n");
   const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
   if (edit && edit.base !== stored) setEdit(null);
@@ -65,26 +65,7 @@ export function FlowletAdminSettings() {
       >
         <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
           <textarea id={id} rows={3} value={draft} readOnly={status.state === "saving"} placeholder="https://api.example.org" onChange={(e) => setEdit({ base: stored, text: e.target.value })} />
-          {(draft !== stored || status.state !== "idle") && (
-            <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
-              {draft !== stored && (
-                <>
-                  <button type="button" className="button" onClick={() => setEdit(null)} disabled={status.state === "saving"}>
-                    {t("Verwerfen", "Discard")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button primary"
-                    disabled={status.state === "saving"}
-                    onClick={() => run(() => save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }))}
-                  >
-                    {t("Speichern", "Save")}
-                  </button>
-                </>
-              )}
-              <SaveState status={status} />
-            </span>
-          )}
+          <SaveActions dirty={draft !== stored} status={status} onDiscard={() => setEdit(null)} onSave={() => run(() => save({ flowletNetworkOrigins: draft.split(/[\s,]+/).filter(Boolean) }))} />
           {error && (
             <p role="alert" className="error">
               {error}

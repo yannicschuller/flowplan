@@ -52,7 +52,7 @@ test("the test notification shows a result per device", async ({ page }, info) =
   const button = page.getByRole("button", { name: "Testbenachrichtigung senden" });
   await expect(button).toBeVisible();
   await button.click();
-  await expect(page.getByRole("button", { name: "Wird gesendet …" })).toHaveAttribute("aria-busy", "true");
+  await expect(button).toHaveAttribute("aria-busy", "true");
   sending.release();
   const results = page.locator(".push-test-results > li");
   await expect(results).toHaveCount(5);

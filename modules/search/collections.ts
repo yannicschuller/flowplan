@@ -46,6 +46,13 @@ import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { isGuest, memberRole, pageRole, requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
+import { cellLabel, listsNames, type CellLabelContext } from "@/modules/database-model/cell-label";
+import { contentLocale, ct } from "@/modules/platform/content-locale";
+import { computedCells } from "@/modules/database-model/database";
+import { databaseSettings } from "@/modules/databases/database-settings-store";
+import { localeTag } from "@/modules/i18n/i18n";
+import { relatedData } from "@/modules/database-model/related-data";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import {
   conditions,
   dateRange,
@@ -64,7 +71,7 @@ import { PAGE_PROPERTY_TYPES, isComputedProperty, matchesPropertyFilter, propert
 import { isTagField } from "@/modules/shared/tag-field";
 import { foldName } from "@/modules/shared/fold-name";
 import { workspaceProperties, workspaceTags } from "@/modules/documents/page-properties-server";
-import type { Field, Identity, Page, Space } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row as RecordRow, Space } from "@/modules/shared/types";
 import { everyAsync, filterAsync, forEachAsync, mapAsync, someAsync } from "@/modules/shared/each-async";
 
 export const MAX_COLLECTIONS = 100,
@@ -95,6 +102,9 @@ export type CollectionItem = {
   journalDate?: string;
   // The property values asked for (EvalOptions.values), as text.
   values?: Record<string, string>;
+  // The same as people read them: dates and numbers in their language,
+  // names instead of ids.
+  shown?: Record<string, string>;
 };
 export type CollectionResults = {
   items: CollectionItem[];
@@ -327,16 +337,31 @@ function recordProperty(item: Item, foldedName: string) {
   const { type } = field;
   switch (type) {
     case "created_at":
-      return { type, value: item.createdAt };
+      return { field, type, value: item.createdAt };
     case "updated_at":
-      return { type, value: item.updatedAt };
+      return { field, type, value: item.updatedAt };
     case "created_by":
-      return { type, value: item.createdBy };
+      return { field, type, value: item.createdBy };
     case "updated_by":
-      return { type, value: item.updatedBy };
+      return { field, type, value: item.updatedBy };
     default:
-      return { type, value: item.cells[field.id] };
+      return { field, type, value: item.cells[field.id] };
   }
+}
+// What a rollup, a formula or the progress of sub-items comes to on a record,
+// from the properties and related records its reader sees.
+function workedOut(item: Item, field: Field, source: Awaited<ReturnType<typeof relatedData>>) {
+  const fields = item.fields ?? [];
+  const row: Parameters<typeof computedCells>[0] = {
+    id: item.rowId,
+    page_id: item.pageId,
+    cells: Object.fromEntries(fields.map((f) => [f.id, item.cells?.[f.id]])),
+    created_at: item.createdAt ?? undefined,
+    updated_at: item.updatedAt ?? undefined,
+    created_by: item.createdBy ?? undefined,
+    updated_by: item.updatedBy ?? undefined,
+  };
+  return computedCells(row, fields, source.related, source.relatedSchemas, undefined, new Set([field.id]))[field.id];
 }
 
 export type EvalOptions = {
@@ -688,8 +713,36 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   // Property values as text, by the name asked for: a record's own
   // property of that name first, else the page property (as filtering).
   const valueTexts = new Map<string, Record<string, string>>();
+  // The same values as people read them (modules/database-model/cell-label.ts); the plain ones
+  // are what a block sorts and groups by.
+  const shownTexts = new Map<string, Record<string, string>>();
   if (options.values?.length) {
-    const text = (type: string, value: z.JSONType | undefined): string => {
+    // What a database's properties need to be worked out and named: read once,
+    // and other databases only for a relation, rollup, formula or progress.
+    const wantedNames = new Set(options.values.slice(0, 20).map(foldName));
+    const sources = new Map<string, ReturnType<typeof readSource>>();
+    const readSource = async (item: Item) => {
+      const wanted = (item.fields ?? []).filter((f) => wantedNames.has(foldName(f.name)));
+      const none: Awaited<ReturnType<typeof relatedData>> = { related: {}, relatedSchemas: {} };
+      const { related, relatedSchemas } = wanted.some((f) => ["relation", "rollup", "formula", "progress"].includes(f.type)) ? await relatedData(user, item.page) : none;
+      return {
+        related,
+        relatedSchemas,
+        names: Object.fromEntries(Object.entries(related).map(([pid, list]) => [pid, list.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[relatedSchemas[pid]?.[0]?.id || "title"]) } }))])),
+        sprints: wanted.some((f) => f.type === "sprint") ? ((await databaseSettings(item.pageId)).sprints ?? []) : [],
+      };
+    };
+    const sourceOf = (item: Item) => {
+      const known = sources.get(item.pageId) ?? readSource(item);
+      sources.set(item.pageId, known);
+      return known;
+    };
+    const readers = [...members].map(([id, name]) => ({ id, name }));
+    const tag = localeTag(contentLocale());
+    const hours = await userClockHours(user.id, contentLocale());
+    const shownText = (field: Field, value: RecordRow["cells"][string], extra: CellLabelContext = {}) =>
+      field.type === "checkbox" ? (value === true || value === "true" ? "✓" : "") : cellLabel(field, value, { members: readers, zone: timeZone, tag, hours, t: ct, ...extra });
+    const text = (type: string, value: RecordRow["cells"][string]): string => {
       if (value === null || value === undefined || value === "") return "";
       if (type === "person" || type === "created_by" || type === "updated_by")
         return (Array.isArray(value) ? value : [value]).map((v) => (isText(v) ? (people(v) ?? "") : "")).filter(Boolean).join(", ");
@@ -697,12 +750,18 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       return cellText(value);
     };
     for (const item of shown) {
-      const out: Record<string, string> = {};
+      const out: Record<string, string> = {},
+        read: Record<string, string> = {};
       for (const wanted of options.values.slice(0, 20)) {
         const name = foldName(wanted);
         const record = recordProperty(item, name);
         if (record) {
-          out[wanted] = text(record.type, record.value);
+          const { field } = record;
+          const source = await sourceOf(item);
+          const worked = ["rollup", "formula", "progress"].includes(field.type) ? workedOut(item, field, source) : record.value;
+          read[wanted] = shownText(field, worked, { fields: item.fields, related: source.names, schemas: source.relatedSchemas, sprints: source.sprints });
+          // Ids sort by the names they stand for.
+          out[wanted] = listsNames(field) || field.type === "checklist" ? read[wanted] : text(field.type, worked);
           continue;
         }
         const def = defIn(item.spaceId, name);
@@ -710,9 +769,15 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
         if (isComputed(def.type)) {
           const of = { created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy };
           out[wanted] = text(def.type, of[def.type]);
-        } else if (!item.rowId) out[wanted] = text(def.type, (await valuesOf(def)).get(item.pageId));
+          read[wanted] = shownText(def, of[def.type]);
+        } else if (!item.rowId) {
+          const value = (await valuesOf(def)).get(item.pageId);
+          out[wanted] = text(def.type, value);
+          read[wanted] = def.type === "text" ? out[wanted] : shownText(def, value);
+        }
       }
       valueTexts.set(item.key, out);
+      shownTexts.set(item.key, read);
     }
   }
   return {
@@ -731,7 +796,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
         createdBy: i.createdBy,
         creatorName: i.creatorName,
         ...(!!i.journalDate && { journalDate: i.journalDate }),
-        ...(valueTexts.has(i.key) && { values: valueTexts.get(i.key) }),
+        ...(valueTexts.has(i.key) && { values: valueTexts.get(i.key), shown: shownTexts.get(i.key) }),
       }),
     ),
     total: matched.length,

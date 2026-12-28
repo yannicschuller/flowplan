@@ -52,7 +52,7 @@ test("sprint planning from the backlog to completion", async ({ page }, info) =>
   await expect(sprint.getByRole("img", { name: /Burndown/ })).toBeVisible();
   await sprint.getByRole("button", { name: "Abschließen" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText(/1 Einträge in „Sprint 1“ sind noch nicht erledigt/)).toBeVisible();
+  await expect(dialog.getByText(/1 Eintrag in „Sprint 1“ ist noch nicht erledigt/)).toBeVisible();
   await dialog.getByRole("button", { name: "Sprint abschließen" }).click();
   await expect(backlog.locator("li", { hasText: "Login bauen" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Velocity" })).toBeVisible();

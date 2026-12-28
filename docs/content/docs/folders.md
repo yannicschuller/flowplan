@@ -26,7 +26,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 
 **Ordner als ZIP herunterladen** packt einen Ordner mit seinen Unterordnern ein, **Als ZIP herunterladen** die angehakten Dateien. Denselben Eintrag gibt es im Menü **⋯** der Seite.
 
-- Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Gesperrte Unterordner fehlen.
+- Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Unterordner, die [geschützt](/encrypted-spaces#geschuetzte-seiten) sind oder unter einem Journal mit PIN liegen, fehlen, solange du sie nicht geöffnet hast. Schreibgeschützte sind dabei.
 - Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den [Export](/export).
 - In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.
 - Wird eine Datei während des Downloads gelöscht, nennt sie `Fehlende Dateien.txt` im ZIP.
@@ -36,7 +36,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 - **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.
 - **Filtern**: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.
 - **Öffnen**: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten [Vorschau](/file-previews).
-- **Bearbeiten**: Mit einem Office-Server lassen sich [Office-Dateien direkt hier bearbeiten](/office-editing) und neue anlegen.
+- **Bearbeiten**: [Office-Dateien](/office-editing) bearbeitest du direkt hier und legst neue an.
 
 Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medien](/media-library) nennt zu jeder Datei ihren Ordner.
 

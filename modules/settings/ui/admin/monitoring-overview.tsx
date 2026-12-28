@@ -30,9 +30,10 @@ import {
 import type { MonitoringOverviewTab } from "@/modules/admin-console/admin-monitoring";
 import type { SystemOverview } from "@/modules/admin/cluster/system";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
-import { EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { EmptyState } from "@/modules/ui/ui/form-primitives";
 import { useAdmin } from "../admin-context";
 import { HealthTiles, type HealthTile } from "./monitoring-health";
 import { useLive } from "./use-live";
@@ -222,44 +223,39 @@ function Health({ d }: { d: MonitoringOverviewTab }) {
 function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reload: () => void }) {
   const t = useT();
   const { onError } = useAdmin();
-  const [status, run] = useSaveState();
   const [busy, setBusy] = useState("");
   const act = async <Result,>(key: string, fn: () => Promise<Result>) => {
     setBusy(key);
-    await run(async () => {
-      try {
-        await fn();
-      } catch (e) {
-        onError(errorMessage(e) ?? "");
-        throw e;
-      }
-    });
-    setBusy("");
-    reload();
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      onError(errorMessage(e) ?? "");
+      return false;
+    } finally {
+      setBusy("");
+      reload();
+    }
   };
   return (
     <Card id="actions" wide title={t("Schnellzugriff", "Quick actions")} description={t("Häufige Handgriffe bei einer Störung.", "Common steps when something is wrong.")}>
       <div className="mon-actions display-grid grid-cols-2 gap-2 mb-1.5 health-compact:grid-cols-1">
-        <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => act("backup", () => api("/api/admin/backup-run", {}))}>
-          <ArrowClockwise size={16} aria-hidden />
+        <ConfirmButton className="button justify-start text-foreground" disabled={!!busy} icon={<ArrowClockwise size={16} aria-hidden />} done={t("Gesichert", "Backed up")} onClick={() => act("backup", () => api("/api/admin/backup-run", {}))}>
           {t("Jetzt sichern", "Back up now")}
-        </button>
+        </ConfirmButton>
         {d.health.ai.configured && (
-          <button type="button" className="button justify-start text-foreground" disabled={!!busy} onClick={() => act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
-            <Sparkle size={16} aria-hidden />
+          <ConfirmButton className="button justify-start text-foreground" disabled={!!busy} icon={<Sparkle size={16} aria-hidden />} done={t("Geprüft", "Checked||verified")} onClick={() => act("ai", () => api("/api/admin/monitoring", { action: "ai.ping" }))}>
             {t("KI-Anbieter prüfen", "Check AI provider")}
-          </button>
+          </ConfirmButton>
         )}
         {(ops.data ? !!ops.data.alerts.url : d.alertsConfigured) && (
           <>
-            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => ops.send({ action: "alerts.check" })}>
-              <WarningCircle size={16} aria-hidden />
+            <ConfirmButton className="button justify-start text-foreground" disabled={!!busy || ops.busy} icon={<WarningCircle size={16} aria-hidden />} done={t("Geprüft", "Checked||verified")} onClick={() => ops.send({ action: "alerts.check" })}>
               {t("Warnungen prüfen", "Check alerts")}
-            </button>
-            <button type="button" className="button justify-start text-foreground" disabled={!!busy || ops.busy} onClick={() => ops.send({ action: "alerts.test" })}>
-              <PaperPlaneTilt size={16} aria-hidden />
+            </ConfirmButton>
+            <ConfirmButton className="button justify-start text-foreground" disabled={!!busy || ops.busy} icon={<PaperPlaneTilt size={16} aria-hidden />} done={t("Gesendet", "Sent")} onClick={() => ops.send({ action: "alerts.test" })}>
               {t("Testwarnung senden", "Send test alert")}
-            </button>
+            </ConfirmButton>
           </>
         )}
         <a className="button justify-start text-foreground" href={settingsHash({ area: "admin", section: "maintenance" })}>
@@ -271,7 +267,6 @@ function Actions({ d, ops, reload }: { d: MonitoringOverviewTab; ops: Ops; reloa
           {t("Protokoll (CSV)", "Log (CSV)")}
         </a>
       </div>
-      <SaveState status={status} />
       {ops.note && (
         <p className="muted" role="status">
           {ops.note}

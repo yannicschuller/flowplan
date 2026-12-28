@@ -133,7 +133,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
     }
   }
   const points: ChartPoint[] = (report?.groups || []).map((g) => ({ key: g.key, label: groupLabel(g.key, g.label), value: hours(g.seconds), rows: [], numericCount: 1 }));
-  const chartConfig = { ...defaultChart([]), kind: points.length > 8 && report?.group !== "day" && report?.group !== "week" ? ("horizontal" as const) : ("bar" as const), valueAxisLabel: t("Stunden", "Hours") };
+  const byDate = report?.group === "day" || report?.group === "week";
+  const chartConfig = { ...defaultChart([]), dateBucket: "day" as const, kind: points.length > 8 && !byDate ? ("horizontal" as const) : ("bar" as const), valueAxisLabel: t("Stunden", "Hours") };
   const selectGroup = (key: string) => {
     if (!report) return;
     if (report.group === "person") set({ person: key, group: "record" });
@@ -336,6 +337,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 <ChartGraphic
                   points={points}
                   config={chartConfig}
+                  timeline={byDate}
                   onSelect={selectGroup}
                   describe={(p) => t(`${p.label}: ${(p.value ?? 0).toLocaleString(LOCALE_TAG)} Std.`, `${p.label}: ${(p.value ?? 0).toLocaleString(LOCALE_TAG)} h`)}
                 />

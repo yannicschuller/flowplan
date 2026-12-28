@@ -7,7 +7,7 @@ import { personIds } from "@/modules/database-model/person-values";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { z } from "zod";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";
-import { fieldWriteMessage, publicWritable } from "@/modules/record-access/field-access";
+import { HIDDEN_FIELD_MESSAGE, fieldWriteMessage, publicWritable } from "@/modules/record-access/field-access";
 import { and, asc, eq, getTableColumns, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { one, id, nowText } from "@/modules/platform/db";
@@ -187,7 +187,7 @@ export async function saveFormSubmission(
   for (const key of Object.keys(values)) {
     const f = fields.find((f) => f.id === key);
     if (f && !publicWritable(f, fields))
-      throw new HttpError(403, fieldWriteMessage(f));
+      throw new HttpError(403, f.access?.read && f.access.read !== "all" ? HIDDEN_FIELD_MESSAGE : fieldWriteMessage(f));
   }
   // A property that got a read or write rule is no longer asked, so it is
   // no longer required either.

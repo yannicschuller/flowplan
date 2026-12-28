@@ -38,7 +38,7 @@ const groupLabel = (config: QueryBlockConfig, group: QueryGroup) => {
         ["none", ct("Ohne Datum", "No date")],
       ]).get(group.key) ?? group.key
     );
-  return group.key;
+  return isPropKey(config.group) ? group.label : group.key;
 };
 
 // The results as HTML: a heading line, then per group a list or table.

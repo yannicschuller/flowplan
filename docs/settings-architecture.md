@@ -317,7 +317,9 @@ own headings, forms and CSS. Migrate it onto `modules/settings-kit/ui/settings-u
   label (the row label) – never a placeholder as the only label.
 - **Saving** – settings that save on change: `const [status, run] =
   useSaveState()` and `<SaveState status={status} />` next to the control
-  ("Speichert …" / "Gespeichert" / the error). Forms with several fields keep
+  ("Speichert …" / "Gespeichert" / the error). With a save button: `useSaveButton()`
+  and `<ConfirmButton state={confirmOf(status)}>`, or `<SaveActions>` under one
+  field – the button confirms, the note only says errors (#1844). Forms with several fields keep
   `<SaveBar>`. No toasts for "saved".
 - **Status** – `<StatusBadge tone="ok|warn|error|off|info">Text</StatusBadge>`:
   dot and word, never colour alone.

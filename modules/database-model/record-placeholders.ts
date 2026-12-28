@@ -17,7 +17,9 @@ import { APPLY_MODES } from "@/modules/shared/apply-modes";
 export { APPLY_MODES } from "@/modules/shared/apply-modes";
 import { cellText } from "@/modules/shared/cell-text";
 import { isTimed, localValue, validDateValue, Temporal } from "@/modules/shared/date-values";
-import { formatFieldNumber, formatNumber } from "./field-format";
+import { formatFieldNumber, isFormulaDate, rollupValueText } from "./field-format";
+import { pickLocale, translate } from "@/modules/i18n/i18n";
+import { SLA_STATE_TEXT, slaStateOf } from "@/modules/shared/sla-schema";
 import type { Field, Row } from "@/modules/shared/types";
 
 // "{{ Name }}": up to 120 characters, no braces, angle brackets or breaks.
@@ -173,6 +175,7 @@ export type PlaceholderFormat = {
   // Titles of related records (those the person may see).
   relation?: (field: Field, ids: string[]) => string[] | null;
   file?: (url: string) => string | null;
+  sprint?: (id: string) => string | null;
 };
 
 // A date (or date and time) in the reader's language and the property's
@@ -204,6 +207,14 @@ export function placeholderDate(value: Row["cells"][string], fmt: PlaceholderFor
 const isCellObject = (value: Row["cells"][string]): value is { text?: unknown } => z.util.isObject(value) || Array.isArray(value);
 const list = (value: Row["cells"][string]) => (Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [value]);
 
+// One value of a list (a multi-select's options, what a rollup lists). Listed
+// ids of people or records say nothing.
+function listedText(value: Row["cells"][string], fmt: PlaceholderFormat): string {
+  if (value === null || isCellObject(value) || /[0-9a-f]{8}-[0-9a-f]{4}-/.test(String(value))) return "";
+  if (validDateValue(value)) return placeholderDate(value, fmt);
+  return isCellNumber(value) ? formatFieldNumber(value, {}, undefined, fmt.tag) : String(value);
+}
+
 // A property value as the text a placeholder becomes; empty stays empty.
 export function placeholderValue(field: Field, value: Row["cells"][string], fmt: PlaceholderFormat): string {
   if (field.type === "checkbox") return value === true || value === "true" ? "✓" : "✗";
@@ -234,6 +245,25 @@ export function placeholderValue(field: Field, value: Row["cells"][string], fmt:
         .join(", ");
     case "time":
       return isCellNumber(value) ? `${Math.round((value / 3600) * 10) / 10} h` : "";
+    case "last_contact":
+    case "next_step":
+      return placeholderDate(value, fmt, field.format || "");
+    case "sprint":
+      return fmt.sprint?.(String(value)) ?? "";
+    case "progress":
+      return isCellNumber(value) ? `${Math.round(value * 100)} %` : "";
+    // SLA tracking (#1264): the state's name.
+    case "sla": {
+      const state = slaStateOf(value);
+      return state ? translate(pickLocale(null, fmt.tag))(...SLA_STATE_TEXT[state]) : "";
+    }
+    case "rollup":
+      // No result ("#ACCESS" …) stays empty: the text is there to stay.
+      if (isCellText(value)) return /^#[A-Z]+$/.test(value) ? "" : placeholderDate(value, fmt);
+      break;
+    case "formula":
+      if (isFormulaDate(field)) return placeholderDate(value, fmt);
+      break;
     default:
       break;
   }
@@ -241,10 +271,10 @@ export function placeholderValue(field: Field, value: Row["cells"][string], fmt:
     return field.type === "number" || field.type === "formula"
       ? formatFieldNumber(value, field, field.decimals, fmt.tag)
       : field.type === "rollup"
-      ? formatNumber(value, field.format, field.decimals, fmt.tag)
+      ? (rollupValueText(field, value, fmt.zone, undefined, fmt.tag) ?? "")
       : String(value);
   if (value === true || value === false) return value ? "✓" : "✗";
-  if (Array.isArray(value)) return value.map((v) => (v === null || isCellObject(v) ? "" : String(v))).filter(Boolean).join(", ");
+  if (Array.isArray(value)) return value.map((v) => listedText(v, fmt)).filter(Boolean).join(", ");
   if (isCellObject(value)) return "";
   return String(value);
 }

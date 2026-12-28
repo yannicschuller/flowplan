@@ -10,8 +10,8 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 
 const HintBody = dynamic(() => import("./hidden-feature-hint-body"), { ssr: false });
 
-export function HiddenFeatureHint({ module, className }: { module: FeatureModule | undefined; className?: string }) {
+export function HiddenFeatureHint({ module, className, owner }: { module: FeatureModule | undefined; className?: string; owner?: boolean }) {
   const hidden = useHiddenModules();
   if (!module || !hidden.includes(module)) return null;
-  return <HintBody module={module} className={className} />;
+  return <HintBody module={module} className={className} owner={owner} />;
 }

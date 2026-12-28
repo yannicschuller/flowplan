@@ -11,6 +11,7 @@ import { libraryHash } from "@/modules/document-model/library";
 import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FolderSimplePlus, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal, Globe, ListDashes } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
+import { MenuSwitch } from "@/modules/ui/ui/menu-switch";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { childSpaces, rootSpaces } from "@/modules/workspaces/subspace-tree";
@@ -380,7 +381,8 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                             onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "space", id: space.id }, !offlineKeep.kept({ kind: "space", id: space.id })))}
                           >
                             <CloudCheck />
-                            {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "space", id: space.id }) ? "✓" : ""}
+                            {t("Offline behalten", "Keep offline")}
+                            <MenuSwitch on={offlineKeep.kept({ kind: "space", id: space.id })} />
                           </Dropdown.CheckboxItem>
                         )}
                       </>

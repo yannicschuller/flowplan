@@ -5,6 +5,7 @@
 // type does without). No account, no cookie.
 import { useCallback, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { CalendarCheck, CaretLeft, EnvelopeSimple } from "@phosphor-icons/react";
+import { z } from "zod";
 import type { PublicOffer } from "@/modules/appointments/book";
 import type { EmbedView } from "@/modules/appointments/embed";
 import type { Question } from "@/modules/appointments/config";
@@ -14,9 +15,11 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { FormHoneypot, useFormProof } from "@/modules/forms/ui/form-proof";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { errorText } from "@/modules/platform/error-message";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { Select } from "@/modules/ui/ui/select";
 import { browserZone, formatWhen } from "@/modules/ui/ui/meeting-format";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
 import { BookingHead } from "./booking-head";
@@ -27,6 +30,8 @@ import { BOOKING_COLUMNS, BOOKING_FORM, BOOKING_HEADING, BOOKING_INPUT, BOOKING_
 // The browser's zone, known once the page runs there.
 const never = () => () => {};
 const unknownZone = () => null;
+// The history entry of the form (toForm).
+const formEntry = z.object({ bookingForm: z.literal(true) });
 
 // `link`: the token of a one-time link (#1667) the visitor came with.
 // `embed`: shown on another website (#1657), maybe this type alone.
@@ -39,6 +44,8 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
   const [chosenZone, setZone] = useState<string | null>(null);
   const zone = chosenZone ?? ownZone;
   const [start, setStart] = useState<number | null>(null);
+  // The time as the history's listener sees it.
+  const picked = useLiveRef(start);
   const [step, setStep] = useState<"time" | "details" | "held" | "confirmed">("time");
   const [round, setRound] = useState(0);
   const [name, setName] = useState(""),
@@ -62,6 +69,24 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     },
     onError: console.error,
   });
+  // The form is a step of its own in the browser's history: "Back" returns
+  // to the times instead of leaving the page. The router's own state of the
+  // entry is kept.
+  const inForm = useRef(false);
+  useSubscription(() => {
+    const moved = (e: PopStateEvent) => {
+      inForm.current = formEntry.safeParse(e.state).success;
+      setStep((now) => (now === "held" || now === "confirmed" ? now : inForm.current && picked.current !== null ? "details" : "time"));
+    };
+    window.addEventListener("popstate", moved);
+    return () => window.removeEventListener("popstate", moved);
+  }, [picked]);
+  const toForm = () => {
+    if (!inForm.current) window.history.pushState({ ...window.history.state, bookingForm: true }, "");
+    inForm.current = true;
+    setStep("details");
+  };
+  const toTimes = () => (inForm.current ? window.history.back() : setStep("time"));
   // A new step is read out from its heading.
   useLayoutSync(() => {
     if (step !== "time") heading.current?.focus();
@@ -85,7 +110,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
       // Taken meanwhile: the times again, what was typed stays.
       if (x instanceof AskError && x.status === 409) {
         setStart(null);
-        setStep("time");
+        toTimes();
         setRound((n) => n + 1);
       }
     } finally {
@@ -154,7 +179,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onPick={(ms) => {
               setStart(ms);
               setError(null);
-              setStep("details");
+              toForm();
             }}
           />
         )}
@@ -164,7 +189,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
               <h2 ref={heading} tabIndex={-1} className={BOOKING_HEADING}>
                 {when}
               </h2>
-              <button type="button" className="text-button hover-none:min-h-11" onClick={() => setStep("time")}>
+              <button type="button" className="text-button hover-none:min-h-11" onClick={toTimes}>
                 {t("Andere Zeit wählen", "Choose another time")}
               </button>
             </div>
@@ -217,14 +242,14 @@ function QuestionField({ id, question: q, value, onChange }: { id: string; quest
       {q.kind === "long" ? (
         <textarea {...common} rows={4} maxLength={2000} onChange={(e) => onChange(e.target.value)} />
       ) : q.kind === "choice" ? (
-        <select {...common} onChange={(e) => onChange(e.target.value)}>
+        <Select {...common} onChange={(e) => onChange(e.target.value)}>
           <option value="">{t("Bitte wählen", "Please choose")}</option>
           {q.options.map((o) => (
             <option key={o} value={o}>
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <input {...common} type={q.kind === "phone" ? "tel" : "text"} autoComplete={q.kind === "phone" ? "tel" : undefined} maxLength={q.kind === "phone" ? 40 : 300} onChange={(e) => onChange(e.target.value)} />
       )}

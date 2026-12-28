@@ -2,8 +2,9 @@
 // working); everything tied to the old workspace is checked or cleaned up.
 // Runs inside the command transaction.
 import { storedFieldsSchema } from "@/modules/shared/stored-fields";
-import { and, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
-import { audit } from "@/modules/platform/db";
+import { z } from "zod";
+import { and, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { audit, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { aiAccessRulesTable } from "@/modules/platform/db-schema/ai-access-rules";
 import { aiBlocksTable } from "@/modules/platform/db-schema/ai-blocks";
@@ -21,10 +22,58 @@ import { rowFavoritesTable } from "@/modules/platform/db-schema/row-favorites";
 import { rowGrantsTable } from "@/modules/platform/db-schema/row-grants";
 import { rowTrashTable } from "@/modules/platform/db-schema/row-trash";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
+import { snapshotsTable } from "@/modules/platform/db-schema/snapshots";
 import { todayFavoritesTable } from "@/modules/platform/db-schema/today-favorites";
 import { HttpError } from "@/modules/platform/http-error";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
-import type { Identity } from "@/modules/shared/types";
+import { hasFieldAccess } from "@/modules/record-access/field-access";
+import { pageRole } from "@/modules/workspaces/permissions";
+import { versionHtml } from "@/modules/document-model/version-payload";
+import type { Field, Identity, Page } from "@/modules/shared/types";
+
+// In the other workspace the rights of whoever moves the pages may be
+// higher than here, and groups and people of this one no longer count. So a
+// database with properties or records only some people may read or change
+// leaves its workspace only with an owner – as for restoring a version
+// (modules/api/api.ts snapshot.restore). Records in the trash and saved versions
+// come along and count too; so do pages of the subtree in the trash.
+async function assertMayCarry(user: Identity, ids: string[]) {
+  for (const pageId of ids) {
+    // Raw: the whole page goes to pageRole.
+    const page = await one<Page>("SELECT * FROM pages WHERE id=? AND kind='database'", pageId);
+    if (!page || (await pageRole(user, page)) === "owner") continue;
+    if (await hasOwnRights(pageId))
+      throw new HttpError(403, `„${page.title || "Datenbank"}“ enthält Eigenschaften oder Einträge mit eigenen Rechten. Nur Besitzer verschieben sie in einen anderen Arbeitsbereich.`);
+  }
+}
+// Only what names access is read; anything else of a stored state may be old or incomplete.
+const fieldList = z.custom<Pick<Field, "access">[]>((value) => Array.isArray(value)).catch([]);
+const storedRow = z.looseObject({ access: z.string().optional().catch(undefined) });
+const trashedRecord = z.looseObject({ row: storedRow.optional().catch(undefined) });
+const storedDatabase = z.looseObject({
+  database: z.looseObject({ fields: fieldList }).optional().catch(undefined),
+  rows: z.array(storedRow.catch({})).catch([]),
+});
+const ownAccess = (access: string | undefined) => !!access && access !== "inherit";
+async function hasOwnRights(pageId: string) {
+  const [stored] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, pageId)).limit(1);
+  if (hasFieldAccess(fieldList.parse(JSON.parse(stored?.fields || "[]")))) return true;
+  if ((await orm.select({ id: rowsTable.id }).from(rowsTable).where(and(eq(rowsTable.page_id, pageId), ne(rowsTable.access, "inherit"))).limit(1)).length) return true;
+  for (const { id } of await orm.select({ id: rowTrashTable.id }).from(rowTrashTable).where(eq(rowTrashTable.page_id, pageId))) {
+    const [trashed] = await orm.select({ payload: rowTrashTable.payload }).from(rowTrashTable).where(eq(rowTrashTable.id, id)).limit(1);
+    if (trashed && ownAccess(trashedRecord.parse(JSON.parse(trashed.payload)).row?.access)) return true;
+  }
+  // One version at a time (each may hold many records), and parsed only
+  // when it names any access at all.
+  for (const { id } of await orm.select({ id: snapshotsTable.id }).from(snapshotsTable).where(eq(snapshotsTable.page_id, pageId)).orderBy(desc(snapshotsTable.created_at))) {
+    const [version] = await orm.select({ html: snapshotsTable.html, html_gzip: snapshotsTable.html_gzip }).from(snapshotsTable).where(eq(snapshotsTable.id, id)).limit(1);
+    const json = version ? versionHtml(version) : "";
+    if (!/"access"\s*:\s*(?:\{|"(?!inherit"|"))/.test(json)) continue;
+    const data = storedDatabase.parse(JSON.parse(json));
+    if (hasFieldAccess(data.database?.fields ?? []) || data.rows.some((row) => ownAccess(row.access))) return true;
+  }
+  return false;
+}
 
 export async function transferPages(
   user: Identity,
@@ -32,6 +81,7 @@ export async function transferPages(
   fromWorkspace: string,
   toWorkspace: string,
 ) {
+  await assertMayCarry(user, ids);
   const moving = new Set(ids);
   // Relations would point across workspaces: refuse instead of losing them.
   for (const db of await orm

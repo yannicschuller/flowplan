@@ -10,7 +10,7 @@ import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, FileZip, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey, PencilSimpleLine } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, FileZip, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, Key, LockKey, PencilSimpleLine } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
@@ -19,6 +19,7 @@ import { useCallback } from "react";
 import { useLeaving } from "@/modules/ui/ui/motion";
 import { ARRANGE_BLOCKS_EVENT } from "@/modules/documents/block-arrange";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
+import { MenuSwitch } from "@/modules/ui/ui/menu-switch";
 import { guardChromeTouches } from "../mobile-tab-bar";
 import { Avatar, api } from "@/modules/ui/ui/ui";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
@@ -109,7 +110,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { offlineKeep } = offlineSetup;
   const { openPage } = pageOpening;
   const { canRead, mayEdit, openComments, openSplitSearch, presentDisplays, reading, splitShown, startPresentation, toggleReading } = pageView;
-  const { collectionId, libraryPlace, subspaceId } = places;
+  const { collectionId, libraryPlace, officeShown, subspaceId } = places;
   const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute, resultsRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
   const { describeStep } = shortcutActions;
@@ -209,6 +210,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
           librarySpace={librarySpace}
           libraryPlace={libraryPlace}
           collectionId={collectionId}
+          officeShown={officeShown}
           missingPage={missingPage}
           pageId={pageId}
           busy={busy}
@@ -564,21 +566,24 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
               <PageMenu.First>
               <PageMenu.SwitchItem checked={!!data.page.locked} onChange={(locked) => act({ action: "page.update", pageId, patch: { locked } })}>
                 <Lock />
-                {t("Seite sperren", "Lock page")}
+                {t("Schreibgeschützt", "Read-only")}
               </PageMenu.SwitchItem>
-              <PageMenu.Item
-                className="dropdown-item danger"
-                onSelect={async () => {
-                  // Gone at once; a refusal opens the page again.
-                  const deleted = pageId;
-                  const pending = act({ action: "page.delete", pageId: deleted });
-                  leaveDeleted(deleted);
-                  if (!(await pending) && deleted) runWorkspaceAction(openPage(deleted));
-                }}
-              >
-                <Trash />
-                {t("In den Papierkorb", "Move to trash")}
-              </PageMenu.Item>
+              {/* Not while reading (#1837): back to editing first. */}
+              {!reading && (
+                <PageMenu.Item
+                  className="dropdown-item danger"
+                  onSelect={async () => {
+                    // Gone at once; a refusal opens the page again.
+                    const deleted = pageId;
+                    const pending = act({ action: "page.delete", pageId: deleted });
+                    leaveDeleted(deleted);
+                    if (!(await pending) && deleted) runWorkspaceAction(openPage(deleted));
+                  }}
+                >
+                  <Trash />
+                  {t("In den Papierkorb", "Move to trash")}
+                </PageMenu.Item>
+              )}
               <PageMenu.Separator className="dropdown-separator" />
               </PageMenu.First>
               <PageMenu.Sub label={t("Mehr", "More")} icon={<DotsThreeCircle />}>
@@ -688,25 +693,30 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 {/* Protected pages (#950): marked by who may edit;
                     unmarking needs the space unlocked. */}
                 {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
-                  <PageMenu.Item
+                  <PageMenu.CheckboxItem
                     className="dropdown-item"
+                    checked={!!data.page.protected_at}
                     onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at }))}
                   >
-                    <LockKey />
-                    {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                  </PageMenu.Item>
+                    <Key />
+                    {t("Mit Passwort schützen", "Protect with password")}
+                    <MenuSwitch on={!!data.page.protected_at} />
+                  </PageMenu.CheckboxItem>
                 )}
                 {data.protection && (
                   <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(lockProtectedNow())}>
-                    <LockKey />
-                    {t("Jetzt sperren", "Lock now")}
+                    <Key />
+                    {t("Passwort wieder verlangen", "Ask for the password again")}
                   </PageMenu.Item>
                 )}
-                <PageMenu.Item className="dropdown-item" onSelect={() => setIconPicker(true)}>
-                  <Flag />
-                  {t("Icon ändern", "Change icon")}
-                </PageMenu.Item>
-                {!data.encrypted && (
+                {/* Icon and cover not while reading (#1836). */}
+                {!reading && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => setIconPicker(true)}>
+                    <Flag />
+                    {t("Icon ändern", "Change icon")}
+                  </PageMenu.Item>
+                )}
+                {!data.encrypted && !reading && (
                   <PageMenu.Item className="dropdown-item" onSelect={() => setCoverPicker(true)}>
                     <ImageIcon />
                     {t("Cover ändern", "Change cover")}
@@ -828,8 +838,9 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                   ) : offlineKeep.kept({ kind: "space", id: data.page.space_id }) ? (
                     <PageMenu.CheckboxItem className="dropdown-item" checked disabled>
                       <CloudCheck />
-                      {t("Offline behalten", "Keep offline")} ✓
+                      {t("Offline behalten", "Keep offline")}
                       <small className="dropdown-hint">{t("Der ganze Bereich wird offline behalten.", "The whole space is kept offline.")}</small>
+                      <MenuSwitch on />
                     </PageMenu.CheckboxItem>
                   ) : (
                     <PageMenu.CheckboxItem
@@ -838,7 +849,8 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                       onSelect={() => runWorkspaceAction(offlineKeep.toggle({ kind: "page", id: data.page.id }, !offlineKeep.kept({ kind: "page", id: data.page.id })))}
                     >
                       <CloudCheck />
-                      {t("Offline behalten", "Keep offline")}{" "}{offlineKeep.kept({ kind: "page", id: data.page.id }) ? "✓" : ""}
+                      {t("Offline behalten", "Keep offline")}
+                      <MenuSwitch on={offlineKeep.kept({ kind: "page", id: data.page.id })} />
                     </PageMenu.CheckboxItem>
                   ))}
                 {/* Archive (#806): out of the tree and the search, the

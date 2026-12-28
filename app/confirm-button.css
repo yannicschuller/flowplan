@@ -1,0 +1,153 @@
+/* ===== Buttons that confirm their click (#1844,
+   modules/ui/ui/confirm-button.tsx): after work that succeeded a green area
+   runs through the button from the left, its border turns green, a check
+   mark is drawn and the label changes – for two seconds, at the same width.
+   The states are set on top of whatever button it is (.button, primary,
+   compact, .icon-button, a dialog's own), so the few declarations a hover
+   or a disabled state must not take back are !important. The area is a
+   background image, not a pseudo-element: many buttons use theirs for a
+   larger touch target. The green is the lively one of the block colours:
+   --ok is so muted that the area looked grey. ===== */
+@property --confirm-fill {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+.confirm-button {
+  background-image: linear-gradient(var(--confirm-fill), var(--confirm-fill)) !important;
+  background-repeat: no-repeat !important;
+  background-origin: border-box !important;
+  /* On the way back the area fades. */
+  transition:
+    background-color var(--motion-base) var(--ease-out),
+    color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out),
+    --confirm-fill var(--motion-slow) var(--ease-out);
+}
+.confirm-button[aria-busy="true"] {
+  cursor: progress;
+}
+.confirm-button[data-confirm="done"] {
+  --confirm-fill: color-mix(in srgb, var(--block-green) 26%, var(--bg));
+  border-color: var(--block-green) !important;
+  color: var(--text) !important;
+  opacity: 1 !important;
+  animation: confirm-fill 320ms var(--ease-out) both;
+  transition:
+    color var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-out);
+}
+/* An icon button has no border of its own. */
+.confirm-icon-only[data-confirm="done"]:not(.button) {
+  box-shadow: inset 0 0 0 1px var(--block-green);
+}
+@keyframes confirm-fill {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* ---------- The label holds the place of both texts ----------
+   No min-width: 0 here: a narrow row would press the button smaller than
+   its finished label. */
+.confirm-label {
+  position: relative;
+  display: inline-grid;
+  justify-items: center;
+}
+.confirm-label::after {
+  content: attr(data-other);
+  content: attr(data-other) / "";
+  height: 0;
+  visibility: hidden;
+}
+.confirm-text,
+.confirm-label::after {
+  grid-area: 1 / 1;
+}
+.confirm-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* Without an icon the check mark stands in the label, which leaves room for
+   it from the start; the spinner covers the text. */
+.confirm-plain .confirm-label::after {
+  padding-inline-start: 22px;
+}
+.confirm-plain[data-confirm="done"] .confirm-label::after {
+  padding-inline-start: 0;
+}
+.confirm-plain .confirm-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.confirm-plain[data-confirm="busy"] .confirm-text {
+  opacity: 0;
+}
+.confirm-plain .confirm-label > svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+/* ---------- Drawn check mark, changing label ---------- */
+.confirm-check {
+  flex: none;
+  fill: none;
+  stroke: var(--block-green);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.confirm-check path {
+  stroke-dasharray: 1;
+}
+[data-confirm="done"] .confirm-check path {
+  animation: confirm-draw 240ms var(--ease-out) 60ms both;
+}
+[data-confirm="done"] .confirm-text {
+  animation: confirm-label-in var(--motion-slow) var(--ease-out);
+}
+[data-confirm="done"] .confirm-label::after {
+  animation: confirm-label-out var(--motion-base) var(--ease-out);
+}
+@keyframes confirm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes confirm-label-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes confirm-label-out {
+  from {
+    visibility: visible;
+    opacity: 1;
+  }
+  to {
+    visibility: visible;
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+/* "Animationen: Reduziert" (Settings → Appearance): the same states without
+   movement. "Aus" and the system's "reduce motion" end every animation at
+   once (app/globals.css). */
+[data-motion="reduced"] .confirm-button,
+[data-motion="reduced"] .confirm-button :is(.confirm-text, path),
+[data-motion="reduced"] .confirm-button .confirm-label::after {
+  animation: none;
+}

@@ -6,7 +6,7 @@
 // before "Übernehmen"; afterwards every tile is edited as usual.
 import { errorText } from "@/modules/platform/error-message";
 import { useId, useState } from "react";
-import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, PuzzlePiece, Sparkle, Table, TextAa } from "@phosphor-icons/react";
+import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, LinkSimple, PuzzlePiece, Sparkle, Table, TextAa } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
@@ -24,7 +24,7 @@ export type DashboardProposal = {
   kept: number;
 };
 
-const ICONS = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa, flowlet: PuzzlePiece } as const satisfies Record<TileType, typeof Hash>;
+const ICONS = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa, links: LinkSimple, flowlet: PuzzlePiece } as const satisfies Record<TileType, typeof Hash>;
 
 export function DashboardAiDialog({
   pageId,
@@ -74,13 +74,14 @@ export function DashboardAiDialog({
     min: t("Minimum", "Minimum"),
     max: t("Maximum", "Maximum"),
   } as const;
-  const chartNames = { bar: t("Säulen", "Columns"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") } as const;
+  const chartNames = { bar: t("Säulen", "Columns||chart"), horizontal: t("Balken", "Bars"), line: t("Linie", "Line"), donut: t("Donut", "Donut") } as const;
   // What a tile shows, in words: source, view and values.
   function describe(tile: Tile) {
     if (tile.type === "journal") return { source: sources.journals.find((j) => j.id === tile.source)?.title || "", detail: "" };
     if (tile.type === "tasks" || tile.type === "text") return { source: "", detail: tile.type === "text" ? tile.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 80) : "" };
     if (tile.type === "recent") return { source: "", detail: t(`${tile.limit} Seiten`, `${tile.limit} pages`) };
     if (tile.type === "flowlet") return { source: "", detail: tile.label };
+    if (tile.type === "links") return { source: "", detail: "" };
     const db = sources.databases.find((d) => d.id === tile.source);
     const field = (fid: string) => db?.fields.find((f) => f.id === fid)?.name || "";
     const view = db?.views.find((v) => v.id === tile.view)?.name;
@@ -88,7 +89,7 @@ export function DashboardAiDialog({
     if (tile.type === "view") return { source, detail: "" };
     const value = tile.aggregate === "count" ? aggregateNames.count : `${aggregateNames[tile.aggregate]}: ${field(tile.type === "chart" ? tile.yField : tile.field)}`;
     if (tile.type === "number") return { source, detail: tile.target !== null ? `${value} · ${t("Ziel", "Target")} ${tile.target}` : value };
-    const group = tile.xField ? t(`nach ${field(tile.xField)}`, `by ${field(tile.xField)}`) : t("automatisch gruppiert", "grouped automatically");
+    const group = tile.xField ? t(`nach ${field(tile.xField)}`, `by ${field(tile.xField)}||group`) : t("automatisch gruppiert", "grouped automatically");
     return { source, detail: `${chartNames[tile.kind]} · ${group} · ${value}` };
   }
   const reasons = {

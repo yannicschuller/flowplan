@@ -643,7 +643,10 @@ async function storePhoto(page: { id: string; workspace_id: string }, rowId: str
     if (previous && previousHash) await orm.update(rowsTable).set({ icon: "" }).where(eq(rowsTable.id, rowId));
     return "";
   }
-  return (await storeContactPhoto(page, rowId, photo, author)) ? hash : "";
+  if (await storeContactPhoto(page, rowId, photo, author)) return hash;
+  // No room for the new one: the previous is gone, its address too.
+  if (previous && previousHash) await orm.update(rowsTable).set({ icon: "" }).where(eq(rowsTable.id, rowId));
+  return "";
 }
 /* ---------- Worker ---------- */
 

@@ -8,8 +8,9 @@ import { z } from "zod";
 import { publishingError, usePublishingAction } from "./publishing-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowSquareOut, CaretRight, Check, Copy, Globe, Link as LinkIcon, ListChecks } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, Globe, Link as LinkIcon, ListChecks } from "@phosphor-icons/react";
 import type { RecordShares } from "@/modules/publishing/record-share";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch } from "./link-protection";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
@@ -63,8 +64,6 @@ function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onEr
   const id = useId();
   const [tab, setTab] = useState<Tab>("links"),
     [changed, setShares] = useState<RecordShares | null>(null),
-    [copied, setCopied] = useState(false),
-    [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   // Who may share publicly (#819): asked once per opening.
@@ -113,16 +112,6 @@ function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onEr
     e.preventDefault();
     setTab(list[next].key);
     tabs.current?.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
-  };
-  const copy = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setStatus(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
   };
   const [now] = useState(() => Date.now());
   const expiresAt = publication?.expiresAt ?? null;
@@ -250,10 +239,7 @@ function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onEr
             <>
               <div className="sh-url flex gap-fixed-6 items-center">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={publicUrl} onFocus={(e) => e.target.select()} />
-                <button type="button" className="button compact" onClick={() => copy(publicUrl)}>
-                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                  {t("Kopieren", "Copy")}
-                </button>
+                <CopyButton className="button compact" value={publicUrl} onRefused={onError} />
                 <a className="icon-button" href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichten Eintrag öffnen", "Open the published record")}>
                   <ArrowSquareOut aria-hidden />
                 </a>
@@ -361,9 +347,6 @@ function RecordPanel<Result>({ open, onClose, pageId, rowId, title, mutate, onEr
             {t("Fertig", "Done")}
           </button>
         </div>
-        <p role="status" className="sr-only">
-          {status}
-        </p>
       </div>
     </Modal>
   );

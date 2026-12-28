@@ -1,6 +1,8 @@
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { guestTagOptions } from "@/modules/record-access/guest-tags";
+import { withoutHiddenPoints } from "./database-settings-schema";
 import { readablePickerFilters } from "./relation-default-filter-server";
+import type { DatabaseSettings } from "@/modules/shared/database-settings-schema";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 // The properties a person sees, in order.
@@ -14,6 +16,7 @@ export async function visibleFields(user: Identity, page: Page, fields: Field[])
   // the linked database that this person does not see.
   return await readablePickerFilters(user, await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields));
 }
-export async function readableDatabase<D extends { fields: Field[] }>(user: Identity, page: Page, d: D): Promise<D> {
-  return { ...d, fields: await visibleFields(user, page, d.fields) };
+export async function readableDatabase<D extends { fields: Field[]; settings?: DatabaseSettings }>(user: Identity, page: Page, d: D): Promise<D> {
+  const settings = d.settings && withoutHiddenPoints(d.settings, await hiddenFieldsFor(user, page, d.fields));
+  return { ...d, ...(settings && { settings }), fields: await visibleFields(user, page, d.fields) };
 }

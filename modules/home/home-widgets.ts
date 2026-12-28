@@ -97,7 +97,7 @@ type Scope = {
   // My tasks' lists, read once per request for the same range and filters
   // (two task widgets, a task widget and the week's numbers …). Different
   // ranges stay separate reads: each list is cut at 500 records.
-  taskLists: (range: Parameters<typeof myTaskLists>[2], today: string) => ReturnType<typeof myTaskLists>;
+  taskLists: (range: Parameters<typeof myTaskLists>[2], today: string, zone: string) => ReturnType<typeof myTaskLists>;
 };
 function scopeOf(user: Identity, workspaceId: string): Scope {
   const cache = new Map<string, string | null>();
@@ -118,10 +118,10 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
     return pageId!;
   };
   const lists = new Map<string, ReturnType<typeof myTaskLists>>();
-  const taskLists = (range: Parameters<typeof myTaskLists>[2], today: string) => {
-    const key = JSON.stringify([range, today]);
+  const taskLists = (range: Parameters<typeof myTaskLists>[2], today: string, zone: string) => {
+    const key = JSON.stringify([range, today, zone]);
     let found = lists.get(key);
-    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today)));
+    if (!found) lists.set(key, (found = myTaskLists(user, workspaceId, range, today, zone)));
     return found;
   };
   return { user, workspaceId, inside, need, taskLists };
@@ -167,7 +167,7 @@ const tasks = async (ctx: Context, scope: Scope, config: WidgetConfig<"tasks">) 
   // with the widget's own filters of My tasks (#1029). The browser shows
   // this until the widget's list (modules/tasks/ui/my-tasks.tsx) has loaded.
   const canEdit = editableIn(ctx.user);
-  const lists = await scope.taskLists(widgetTaskFilters(config), today);
+  const lists = await scope.taskLists(widgetTaskFilters(config), today, ctx.zone);
   const readable = await shownRecords(lists.records);
   type Entry = OrderedTask & ({ doc: (typeof lists.tasks)[number] } | { record: (typeof lists.records)[number] });
   const entries: Entry[] = [
@@ -231,7 +231,7 @@ const calendar = async (context: Context, scope: Scope, config: WidgetConfig<"ca
   // My tasks of these days, as My tasks lists them (#1019): the tasks from
   // documents and the records of task databases given to the person.
   if (config.tasks) {
-    const lists = await scope.taskLists("dated", ctx.today);
+    const lists = await scope.taskLists("dated", ctx.today, ctx.zone);
     const inside = (due: string | null): due is string => !!due && due >= ctx.today && due <= last;
     for (const t of lists.tasks)
       if (inside(t.due))
@@ -271,7 +271,7 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
     })
     .map((e) => ({ type: "event" as const, title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
   if (config.tasks) {
-    const lists = await scope.taskLists("dated", ctx.today);
+    const lists = await scope.taskLists("dated", ctx.today, ctx.zone);
     const inside = (due: string | null): due is string => !!due && due >= first && due <= last;
     for (const t of lists.tasks)
       if (inside(t.due))
@@ -485,7 +485,7 @@ const stats = async (ctx: Context, scope: Scope) => {
     .limit(5000), async (row) => await countable(row.page_id, row.row_id));
   // Open and overdue as My tasks counts them (#1019): tasks from documents
   // and the records of task databases given to the person.
-  const lists = await scope.taskLists("any", ctx.today);
+  const lists = await scope.taskLists("any", ctx.today, ctx.zone);
   const open = [...lists.tasks, ...lists.records];
   // The same sum as the focus widget and the mobile widget (#1044).
   const time = await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES);
@@ -583,7 +583,7 @@ async function writeJournal(user: Identity, input: z.infer<typeof journalNote>) 
   const { dayId } = z.object({ dayId: z.string() }).parse(rolled);
   const dayPage = await requirePage(writer, dayId, true);
   await requireUnlocked(writer, dayPage);
-  if (dayPage.locked) throw new HttpError(409, ct("Diese Seite ist gesperrt.", "This page is locked."));
+  if (dayPage.locked) throw new HttpError(409, ct("Diese Seite ist schreibgeschützt.", "This page is read-only."));
   const schema = rewriteSchema();
   const paragraphs = input.text
     .split(/\n{2,}/)

@@ -263,7 +263,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
             : data.commentsOff
               ? t("Mit diesem Link kannst du die Seite lesen und bearbeiten.", "With this link you can read and edit this page.")
               : t("Mit diesem Link kannst du die Seite lesen, kommentieren und bearbeiten.", "With this link you can read, comment on and edit this page.")}
-        {data.locked && t(" Die Seite ist gesperrt.", " The page is locked.")}
+        {data.locked && t(" Die Seite ist schreibgeschützt.", " The page is read-only.")}
       </p>
       {data.role === "editor" && !data.locked && !editing && (
         <button className="button" disabled={!hydrated || busy} onClick={startEdit}>

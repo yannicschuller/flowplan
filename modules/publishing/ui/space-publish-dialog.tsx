@@ -5,7 +5,8 @@
 // page's publication (side bar, copying, arrow after links, look, password,
 // end date, custom domain). Loaded on demand (modules/app-shell/ui/workspace-app.tsx).
 import { useCallback, useId, useState } from "react";
-import { ArrowSquareOut, Check, Copy, Globe } from "@phosphor-icons/react";
+import { ArrowSquareOut, Globe } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -56,7 +57,6 @@ export default function SpacePublishDialog({
   const id = useId();
   const [state, setState] = useState<SpacePublicationState | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const [start, setStart] = useState(initial?.startPageId || initial?.pages[0]?.id || "");
   const sharing = usePublicSharing(true);
@@ -107,15 +107,6 @@ export default function SpacePublishDialog({
   const [now] = useState(() => Date.now());
   const expiresAt = settings?.expiresAt ?? null;
   const expiry = expiresAt ? (expiresAt <= now ? t("abgelaufen", "expired") : formatExpiry(expiresAt)) : t("Nie", "Never");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      onError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-    }
-  };
   const switchRow = (key: string, label: string, checked: boolean, onClick: () => void, hint?: string) => (
     <div className="sh-opt relative flex items-center justify-between min-h-fixed-42 p-[theme(--spacing-fixed-4)_0]">
       <span className="sh-opt-label min-w-[0]">
@@ -216,10 +207,7 @@ export default function SpacePublishDialog({
             <>
               <div className="sh-url flex gap-fixed-6 items-center">
                 <input readOnly aria-label={t("Öffentlicher Link", "Public link")} value={url} onFocus={(e) => e.target.select()} />
-                <button type="button" className="button compact" onClick={copy}>
-                  {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                  {t("Kopieren", "Copy")}
-                </button>
+                <CopyButton className="button compact" value={url} onRefused={onError} />
                 <a className="icon-button" href={url} target="_blank" rel="noopener noreferrer" aria-label={t("Veröffentlichte Seite öffnen", "Open the published page")}>
                   <ArrowSquareOut aria-hidden />
                 </a>

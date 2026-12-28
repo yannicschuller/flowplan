@@ -7,17 +7,8 @@
 // No inline styles (strict CSP): app/setup-wizards.css.
 import { useId, type ReactNode } from "react";
 import { CheckCircle, Circle, Copy, Info, Warning, XCircle, type Icon } from "@phosphor-icons/react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { showToast } from "@/modules/ui/ui/toast";
-
-async function copyText(text: string, done: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast({ text: done });
-  } catch {
-    /* the value stays selectable */
-  }
-}
 
 export type Tile<V extends string> = { value: V; label: string; description?: string; icon: Icon };
 // Radio tiles (the feature assistant's look, app/feature-assistant.css).
@@ -56,9 +47,7 @@ export function CopyValue({ label, value, copyLabel }: { label: string; value: s
     <div className="setup-copy display-grid items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
       <span className="setup-copy-label text-secondary-text [font-size:var(--text-sm-plus)]">{label}</span>
       <code className="setup-copy-value min-w-[0] wrap-anywhere [font-family:var(--font-mono)] [font-size:var(--text-sm)] [background:none] text-foreground">{value}</code>
-      <button type="button" className="icon-button" aria-label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} title={t("Kopieren", "Copy")} onClick={async () => { await copyText(value, t("Kopiert.", "Copied.")); }}>
-        <Copy size={16} />
-      </button>
+      <CopyButton className="icon-button" label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} icon={<Copy size={16} />} value={value} />
     </div>
   );
 }
@@ -66,14 +55,13 @@ export function CopyValue({ label, value, copyLabel }: { label: string; value: s
 // Lines to copy (commands, environment variables): `shown` is what the page
 // shows, `copied` what the button copies (with the secrets).
 export function CopyBlock({ label, shown, copied, copyLabel }: { label: string; shown: string; copied?: string; copyLabel: string }) {
-  const t = useT();
   return (
     <div className="setup-block display-grid gap-fixed-6 min-w-[0]">
       <div className="setup-block-head flex items-center justify-between gap-fixed-10 [font-weight:550] [font-size:var(--text-md)]">
         <span>{label}</span>
-        <button type="button" className="button compact" onClick={async () => { await copyText(copied ?? shown, t("Kopiert.", "Copied.")); }}>
-          <Copy size={14} aria-hidden /> {copyLabel}
-        </button>
+        <CopyButton className="button compact" icon={<Copy size={14} aria-hidden />} value={copied ?? shown}>
+          {copyLabel}
+        </CopyButton>
       </div>
       <pre className="setup-block-text m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--code-inline-bg)] text-(--code-inline-fg) [font-family:var(--font-mono)] [font-size:var(--text-sm)] [line-height:1.55] whitespace-pre-wrap wrap-anywhere" tabIndex={0} role="region" aria-label={label}>
         {shown}

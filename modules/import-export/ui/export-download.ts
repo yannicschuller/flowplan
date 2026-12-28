@@ -8,7 +8,7 @@ import { downloadBlob } from "@/modules/ui/ui/ui";
 import { printDocument } from "@/modules/ui/ui/print-page";
 import { printOptionsQuery, type PrintOptions } from "@/modules/shared/print-options";
 
-async function fetchExport(url: string, init: RequestInit = {}) {
+export async function fetchExport(url: string, init: RequestInit = {}) {
   await flushOpenDocuments();
   const response = await fetch(url, { credentials: "same-origin", ...init });
   await checkResponse(response, tr("Export fehlgeschlagen.", "Export failed."));

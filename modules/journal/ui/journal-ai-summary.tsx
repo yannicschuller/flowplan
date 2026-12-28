@@ -16,6 +16,7 @@ import { aiMarkdownToHtml } from "@/modules/ai/insert";
 import { cleanAnswer } from "@/modules/ai/prompts";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { AiProviderFooter } from "@/modules/ui/ui/ai-context";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { api } from "@/modules/ui/ui/ui";
 
 type Phase = "ask" | "running" | "done" | "error" | "exists";
@@ -214,20 +215,7 @@ export function JournalAiSummary({
                   </button>
                 )}
                 {answer.trim() && (
-                  <button
-                    type="button"
-                    className="button compact"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(cleanAnswer(answer));
-                        setStatus(t("Kopiert.", "Copied."));
-                      } catch {
-                        setStatus(t("Kopieren nicht möglich.", "Copying failed."));
-                      }
-                    }}
-                  >
-                    <Copy size={14} /> {t("Kopieren", "Copy")}
-                  </button>
+                  <CopyButton className="button compact" icon={<Copy size={14} />} value={() => cleanAnswer(answer)} onRefused={setStatus} />
                 )}
                 <button type="button" className="button compact" onClick={retry}>
                   <ArrowsClockwise size={14} /> {t("Erneut", "Retry")}

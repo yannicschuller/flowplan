@@ -5,6 +5,7 @@ import { filterSchema } from "@/modules/shared/filter-schema";
 import { z } from "zod";
 import { APPLY_MODES } from "./apply-modes";
 import { slaSchema } from "./sla-schema";
+import { vocabularySchema } from "./vocabulary-schema";
 
 const fid = z.string().min(1).max(500);
 
@@ -139,6 +140,9 @@ export const settingsSchema = z.object({
   // "Erwähnungen färben nach …" (#1066, modules/document-model/mention-colors.ts): a select
   // property whose option colour every mention of a record shows.
   mentionColor: fid.optional(),
+  // The database is a vocabulary (#1799, modules/document-model/vocabulary.ts): its records are
+  // terms, marked wherever they stand in the workspace. Off: absent.
+  vocabulary: vocabularySchema.optional(),
   // Flashcards (docs/specs/flashcards.md §3.1): how records become cards.
   // Changed through study.settings only (it checks the properties).
   study: studySettingsSchema.optional(),

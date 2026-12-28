@@ -6,7 +6,7 @@
 // depend on the reloaded page having arrived and been rendered yet: a quick
 // second edit (the title, then the status) used to carry the version from
 // before the first save and was refused as a conflict.
-
+import { idempotencyKeyOf, keyed } from "@/modules/platform/idempotency-key";
 import { z } from "zod";
 import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import type { CommandRunner } from "@/modules/platform/command-runner";
@@ -60,6 +60,8 @@ export function answeredVersion(result: Awaited<ReturnType<CommandRunner>>): num
   return isCellNumber(v) && Number.isInteger(v) ? v : undefined;
 }
 
+const KEPT = new Set(["row.update", "row.create", "row.delete"]);
+export type Unsent = { body: RowCommand; done: Promise<void> };
 export function createRowChanges() {
   const queue = createRowQueue();
   // Per record: the version the server answered last.
@@ -71,7 +73,23 @@ export function createRowChanges() {
   // are not sent (null), the record is gone.
   const creating = new Set<string>();
   const refused = new Set<string>();
-  return {
+  // Changes without an answer yet: those on their way and those waiting
+  // behind them. When the window goes they are kept on the device
+  // (modules/offline/ui/offline-queue.tsx) and sent again with the same key.
+  const open = new Set<Unsent>();
+  const track = <T>(body: RowCommand, go: () => Promise<T>): Promise<T> => {
+    if (!KEPT.has(String(body.action))) return go();
+    idempotencyKeyOf(body, true);
+    const entry: Unsent = { body, done: Promise.resolve() };
+    open.add(entry);
+    const result = go();
+    const over = () => {
+      open.delete(entry);
+    };
+    entry.done = result.then(over, over);
+    return result;
+  };
+  const changes = {
     // Sends `body` once the record's earlier changes are done, with the
     // newest version known by then. `shown` reads the version of the data
     // shown right now.
@@ -108,11 +126,14 @@ export function createRowChanges() {
         }
         const original = body[key];
         const version = isCellNumber(original) ? currentVersion(original, seen, known) : original;
-        const sent = version === body[key] ? body : { ...body, [key]: version };
+        // Still the same change: its key stays (modules/platform/idempotency-key.ts).
+        const same = idempotencyKeyOf(body);
+        const next = { ...body, [key]: version };
+        const sent = version === body[key] ? body : same ? keyed(next, same) : next;
         try {
           const result = await send(sent);
-          const next = answeredVersion(result);
-          if (next !== undefined) answered.set(rowId, next);
+          const now = answeredVersion(result);
+          if (now !== undefined) answered.set(rowId, now);
           return result;
         } catch (e) {
           // A refusal: the next change starts from the shown data again.
@@ -125,7 +146,9 @@ export function createRowChanges() {
     known: (rowId: string) => answered.get(rowId),
     // The record's creation (#608) has not been answered yet.
     creating: (rowId: string) => creating.has(rowId),
+    unsent: (): Unsent[] => [...open],
   };
+  return { ...changes, run: <T>(...[body, shown, send]: Parameters<typeof changes.run<T>>) => track(body, () => changes.run(body, shown, send)) };
 }
 
 // One path for the whole tab: a record open in two views (the page and a

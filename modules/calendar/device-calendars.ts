@@ -195,7 +195,7 @@ type Event = z.infer<typeof eventSchema>;
 export function eventCells(event: Event, times: Times) {
   const F = DEVICE_FIELDS;
   return {
-    [F.title]: event.title.trim() || ct("Termin", "Event"),
+    [F.title]: event.title.trim() || ct("Termin", "Event||calendar"),
     [F.start]: times.start,
     [F.end]: times.end === times.start && event.allDay ? "" : times.end,
     [F.location]: (event.location || "").trim(),
@@ -255,7 +255,7 @@ async function linkedDatabase(link: LinkRow): Promise<Page | null> {
 async function requireWritable(user: Identity, page: Page) {
   const role = await pageRole(user, page);
   if (role !== "owner" && role !== "editor") throw new HttpError(403, "Keine Berechtigung für diese Datenbank.");
-  if (page.locked) throw new HttpError(423, "Diese Datenbank ist gesperrt.");
+  if (page.locked) throw new HttpError(423, "Diese Datenbank ist schreibgeschützt.");
   if (await isEncryptedPage(page)) throw new HttpError(409, "Die Datenbank liegt in einem verschlüsselten Bereich.");
 }
 // Disconnected: the records become normal ones, the link stays as a mark

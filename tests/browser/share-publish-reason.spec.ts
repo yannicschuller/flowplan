@@ -32,5 +32,5 @@ test("publish switch: usable in reading mode, a reason when the page is locked",
   await page.getByRole("button", { name: "Teilen" }).first().click();
   await dialog.getByRole("tab", { name: /Veröffentlichen/ }).click();
   await expect(toggle).toBeDisabled();
-  await expect(dialog.locator(".sh-publish-reason")).toContainText("Die Seite ist gesperrt");
+  await expect(dialog.locator(".sh-publish-reason")).toContainText("Die Seite ist schreibgeschützt");
 });

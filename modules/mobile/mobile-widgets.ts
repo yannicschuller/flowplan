@@ -43,12 +43,15 @@ import { cellText } from "@/modules/shared/cell-text";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { doneRule, doneSchema, isDone } from "@/modules/database-model/database-settings-schema";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
-import { validZone } from "@/modules/shared/date-values";
+import { sqlTimestampToIso, validZone } from "@/modules/shared/date-values";
 import { openTasksEverywhere, taskKey } from "@/modules/tasks/doc-tasks";
-import { priorityField, priorityRank, sortTasks, type OrderedTask } from "@/modules/database-model/task-order";
+import { dueDay, priorityField, priorityRank, sortTasks, type OrderedTask } from "@/modules/database-model/task-order";
 import { rewriteStoredDocument } from "@/modules/document-model/document-rewrite";
 import { visibleFields } from "@/modules/database-model/visible-fields";
-import { formatFieldNumber } from "@/modules/database-model/field-format";
+import { calculatedNumberText, formatFieldNumber, formulaNumberText, isFormulaDate } from "@/modules/database-model/field-format";
+import { cellLabel } from "@/modules/database-model/cell-label";
+import { dateText } from "@/modules/displays/render/format";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { isLocale, localeTag, pickLocale, type Locale } from "@/modules/i18n/i18n";
 import { hasOwnEntry, hasEntryData, journalSettings, dayEntry } from "@/modules/journal/journal-extras";
@@ -142,8 +145,11 @@ async function personName(id: string) {
   return names.get(id) || "";
 }
 const widgetText = z.string();
-export async function valueText(field: Field, value: Row["cells"][string]): Promise<string> {
+// `where`: the person's zone and clock, the database's sprints.
+export async function valueText(field: Field, value: Row["cells"][string], where: { zone?: string; hour12?: boolean; sprints?: { id: string; name: string }[] } = {}): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
+  const tag = localeTag(contentLocale());
+  const format = { lang: contentLocale(), zone: where.zone || "UTC", hour12: !!where.hour12 };
   switch (field.type) {
     case "person":
     case "created_by":
@@ -152,15 +158,31 @@ export async function valueText(field: Field, value: Row["cells"][string]): Prom
     case "checkbox":
       return value === true ? "✓" : "";
     case "number":
-      return isWidgetNumber(value) ? formatFieldNumber(value, field) : cellText(value);
+      return isWidgetNumber(value) ? formatFieldNumber(value, field, field.decimals, tag) : cellText(value);
+    case "formula":
+      if (isFormulaDate(field) && dateText(value, undefined, format)) return dateText(value, undefined, format);
+      return formulaNumberText(field, value, tag) ?? (z.util.isObject(value) ? "" : cellText(value));
     case "time":
       return isWidgetNumber(value) ? `${Math.round((value / 3600) * 10) / 10} h` : "";
     case "relation":
     case "files":
     case "checklist":
       return Array.isArray(value) && value.length ? String(value.length) : "";
+    // In the property's format and the person's language, as in the app.
     case "date":
-      return widgetText.safeParse(value).data?.slice(0, 16).replace("T", " ") ?? "";
+    case "last_contact":
+    case "next_step":
+      return dateText(value, field, format);
+    case "created_at":
+    case "updated_at":
+      return dateText(sqlTimestampToIso(value), field, format);
+    case "rollup":
+      return dateText(value, undefined, format) || cellLabel(field, value, { tag, t: ct });
+    case "progress":
+    case "sla":
+      return cellLabel(field, value, { tag, t: ct });
+    case "sprint":
+      return where.sprints?.find((s) => s.id === value)?.name ?? "";
     // Formatted text (#126; the title never comes here): plain, one line.
     case "text":
       return toPlain(cellText(value)).replace(/\s*\n\s*/g, " ");
@@ -236,6 +258,7 @@ export const dueFilter = (filter: "today" | "overdue" | "open", today: string) =
   filter === "open" ? true : filter === "today" ? !!due && due <= today : !!due && due < today;
 
 const taskSettings = z.object({ done: doneSchema.optional() });
+const sprintSettings = z.object({ sprints: z.array(z.object({ id: z.string(), name: z.string() })).optional() });
 
 export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
   const { user, today } = ctx;
@@ -269,7 +292,7 @@ export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
         canEdit: await canEdit(t.pageId),
         order: { due: t.due, page: t.title, pageId: t.pageId, rowId: t.rowId, index: t.index },
       }));
-    items.push(...(await myRecordTasks(user, keep)));
+    items.push(...(await myRecordTasks(user, keep, { zone: ctx.zone })));
   } else if (config.source === "page") {
     const access = await requireAccess(user, config.pageId);
     heading = headingOf(access);
@@ -323,7 +346,8 @@ export async function tasksData(ctx: Context, config: WidgetConfig<"tasks">) {
       // A range of the view is due at its end (#1295), a one-day item on its start.
       const endRaw = end ? row.cells[end.id] : null;
       const raw = z.string().min(1).safeParse(endRaw).success ? endRaw : start ? row.cells[start.id] : null;
-      const due = taskDate.safeParse(raw).data?.slice(0, 10) ?? null;
+      const day = taskDate.safeParse(raw).data;
+      const due = day === undefined ? null : dueDay(day, ctx.zone);
       if (!keep(due)) continue;
       items.push({
         source: "row",
@@ -411,7 +435,7 @@ async function calendarData(ctx: Context, config: WidgetConfig<"calendar">) {
     // Records assigned to the person, due in the range, as in the Tasks
     // widget; one a chosen calendar already shows on that day stays an event.
     const shown = new Set(events.map((e) => `${e.rowId}:${e.day}`));
-    for (const t of await myRecordTasks(ctx.user, (due) => !!due && due >= ctx.today && due <= last))
+    for (const t of await myRecordTasks(ctx.user, (due) => !!due && due >= ctx.today && due <= last, { zone: ctx.zone }))
       if (!shown.has(`${t.rowId}:${t.due}`))
         items.push({ type: "task", title: clip(t.text), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.page, 40), url: t.url });
     items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event"));
@@ -539,6 +563,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   if (access.page.kind === "database") {
     const loaded = await loadView(user, access.page, config.viewId, undefined, undefined, config.max);
     const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f !== loaded.fields[0]);
+    const where = { zone: ctx.zone, hour12: (await userClockHours(user.id, contentLocale())) === 12, sprints: sprintSettings.safeParse(loaded.settings).data?.sprints };
     return {
       title: heading,
       view: loaded.view.name,
@@ -548,7 +573,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       items: await mapAsync(loaded.rows, async (row) => ({
         id: row.id,
         title: rowTitle(loaded, row),
-        values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id]), 40)),
+        values: await mapAsync(props, async (f) => clip(await valueText(f, row.cells[f.id], where), 40)),
         url: url(access.page.id, row.id),
       })),
     };
@@ -608,9 +633,7 @@ async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
   const format = (v: number | null) =>
     v === null
       ? "–"
-      : field?.type === "number" && config.aggregate !== "count"
-        ? formatFieldNumber(v, field)
-        : v.toLocaleString(localeTag(contentLocale()), { maximumFractionDigits: 2 });
+      : calculatedNumberText(v, config.aggregate === "count" ? undefined : field, localeTag(contentLocale()));
   let history: { day: string; value: number | null; estimated?: true }[] | undefined;
   if (config.history) {
     const key = createHash("sha256")

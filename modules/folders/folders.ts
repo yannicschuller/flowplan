@@ -286,7 +286,7 @@ async function movable(user: Identity, ids: string[], target: Page): Promise<Mov
       if (!owner || owner.deleted_at || !(await pageRole(user, owner)) || (await journalLocked(user, owner))) throw new HttpError(404, "Datei fehlt.");
       if (owner.kind === "folder") {
         page = await requirePage(user, owner.id, true);
-        if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         // Taking files away for good is not for a right that ends with a call.
         await assertSharingRight(user, page);
       } else page = owner;

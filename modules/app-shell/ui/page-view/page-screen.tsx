@@ -561,7 +561,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                   source={sourceOpen}
                   sourceNotice={
                     data.page.locked
-                      ? t("Die Seite ist gesperrt. Zum Bearbeiten zuerst entsperren.", "The page is locked. Unlock it first to edit.")
+                      ? t("Die Seite ist schreibgeschützt. Zum Bearbeiten den Schreibschutz im Seitenmenü aufheben.", "The page is read-only. Switch that off in the page menu to edit.")
                       : reading
                         ? t("Im Lesemodus lässt sich der Text nur ansehen.", "In reading mode the text can only be viewed.")
                         : undefined
@@ -572,7 +572,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                     reading
                       ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")
                       : data.page.locked
-                        ? t("Die Seite ist gesperrt – nicht änderbar", "The page is locked – cannot be changed")
+                        ? t("Die Seite ist schreibgeschützt", "The page is read-only")
                         : undefined
                   }
                 />

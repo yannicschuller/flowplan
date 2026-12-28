@@ -194,7 +194,7 @@ test("API previews prefer canonical documents, respect page permissions and neve
   await assert.rejects(async () => await act(update, viewer), /Berechtigung/);
   await assert.rejects(async () => await act({ ...update, version: 0 }), /zwischenzeitlich/);
   await act({ action: "page.update", pageId: page, patch: { locked: true } });
-  await assert.rejects(async () => await act(update), /gesperrt/);
+  await assert.rejects(async () => await act(update), /schreibgeschützt/);
   await act({ action: "page.delete", pageId: page });
   await assert.rejects(async () => await pageData(owner, page), /nicht gefunden/);
 });

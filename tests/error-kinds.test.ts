@@ -18,7 +18,7 @@ test("HTTP statuses map to error kinds", () => {
   assert.equal(kindForStatus(401), "unauthorized");
   assert.equal(kindForStatus(403), "forbidden");
   assert.equal(kindForStatus(409, "Version conflict."), "conflict");
-  assert.equal(kindForStatus(409, "Diese Seite ist gesperrt."), "locked");
+  assert.equal(kindForStatus(409, "Diese Seite ist schreibgeschützt."), "locked");
   assert.equal(kindForStatus(423), "locked");
   assert.equal(kindForStatus(413), "too-large");
   assert.equal(kindForStatus(429), "rate-limited");
@@ -54,7 +54,7 @@ test("the server's own 4xx text stays as the detail line", () => {
   assert.deepEqual(describeError(classifyError(apiError("The expiry date must be in the future.", 400)), en), {
     title: "The expiry date must be in the future.",
   });
-  assert.equal(describeError({ kind: "locked" }, de).title, "Diese Seite ist gesperrt und kann gerade nicht bearbeitet werden.");
+  assert.equal(describeError({ kind: "locked" }, de).title, "Diese Seite ist schreibgeschützt und kann gerade nicht bearbeitet werden.");
 });
 
 test("a message handed on alone keeps the kind of its request", () => {

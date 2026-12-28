@@ -25,6 +25,7 @@ export const loadNotebookView = () => import("@/modules/notebooks/ui/notebook-vi
 // list) in a chunk of its own: loaded only when a theme other than K-Note's
 // is active.
 export const UiThemeStyle = dynamic(() => import("@/modules/appearance/ui/ui-theme-style").then((m) => m.UiThemeStyle));
+export const VocabularyHost = dynamic(() => import("@/modules/vocabulary/ui/vocabulary-host").then((m) => m.VocabularyHost), { ssr: false });
 // The template catalog loads on demand (modules/templates/template-catalog-client.ts):
 // the gallery and the template flows await it; code that runs after a
 // template was chosen reads it with catalogNow().
@@ -194,6 +195,8 @@ export const MeetingScreen = dynamic(() => loadView(() => import("@/modules/sche
 // "Alle Kalender" (#1738, modules/screens/ui/all-calendars.tsx): #calendars, from
 // the sidebar's Calendar tab.
 export const AllCalendars = dynamic(() => loadView(() => import("@/modules/screens/ui/all-calendars")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+// Office files in K-Note's own editors: #office/<file>.
+export const OfficeScreen = dynamic(() => loadView(() => import("@/modules/office/ui/office-screen")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 export const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx): settings, the
 // database's calendar sync, the command palette.

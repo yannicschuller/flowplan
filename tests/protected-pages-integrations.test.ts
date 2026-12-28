@@ -95,7 +95,7 @@ test("a locked protected database: Git settings and issue sync need the unlock",
   const overview = await issueSyncOverview(olga, wid);
   assert.ok(overview.available);
   const listed = overview.connections[0].databases.find((d) => d.pageId === tickets)!;
-  assert.deepEqual(listed, { pageId: tickets, title: "Tickets", repo: "", state: {}, locked: true });
+  assert.deepEqual(listed, { pageId: tickets, title: "Tickets", repo: "", repos: [], state: {}, locked: true });
   assert.ok(!JSON.stringify(overview).includes("acme/secret-repo"));
 
   // Unlocked in this session: as before.

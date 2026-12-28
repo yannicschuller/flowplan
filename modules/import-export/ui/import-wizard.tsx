@@ -60,7 +60,7 @@ import {
 import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { BookStackAction, BookStackCounts } from "./import-bookstack";
-import { actionMessage, importClientFailure, importMessage, importResponse, reportActionError } from "./action-error";
+import { actionMessage, importClientFailure, importMessage, importResponse, reportActionError, throwIfBusy } from "./action-error";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { storedZip } from "@/modules/shared/stored-zip";
 import { parseCsvFile } from "@/modules/databases/database-csv";
@@ -89,7 +89,8 @@ import {
 } from "@/modules/import-export/import-wizard";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { importLimitLine, importTooLargeText, importZipFile, sendImport, waitForJob, warningText, type ImportLimit, type JobStep } from "./import-client";
+import { ImportBusy, ImportCancelled, importLimitLine, importTooLargeText, importZipFile, sendImport, waitForJob, warningText, type ImportLimit, type JobStep, type RunningJob } from "./import-client";
+import { ImportRunning, ProgressLine, type Progress } from "./import-running";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { Select } from "@/modules/ui/ui/select";
 import { Switch } from "@/modules/ui/ui/form-primitives";
@@ -141,7 +142,6 @@ type Listing = { shelves: { id: number; name: string; books: { id: number; name:
 type BookStackPreview = BookStackCounts;
 type CsvLook = { columns: string[]; rows: number; sample: Record<string, string>[]; unreadable: boolean };
 type KeptUpload = { id?: string };
-type Progress = { phase: "upload" | "work"; share: number | null; step?: JobStep; done?: number; total?: number };
 // The result page: what came in, what to look at.
 type Outcome = { lines: string[]; warnings: string[]; open?: string; report?: Report; partial?: string };
 
@@ -256,6 +256,8 @@ export function ImportWizard<Result, Refresh>({
   const [bsPreview, setBsPreview] = useState<BookStackPreview | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [problem, setProblem] = useState("");
+  // Another import of the person that still runs (#1819), and whether it ended.
+  const [busy, setBusy] = useState<(RunningJob & { ended?: boolean }) | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   // A workbook with several sheets: which one (the import asked).
   const [sheets, setSheets] = useState<string[] | null>(null);
@@ -302,6 +304,7 @@ export function ImportWizard<Result, Refresh>({
     setTracker(null);
     setProblem("");
     setFailure(null);
+    setBusy(null);
     setSheets(null);
     setSheet(0);
     setOptions(defaultImportOptions());
@@ -334,10 +337,12 @@ export function ImportWizard<Result, Refresh>({
     const mine = ++generation.current;
     setPreview(null);
     setProblem("");
+    setBusy(null);
     const failed = (cause: unknown) => {
       if (mine !== generation.current) return;
       // A failed preview drops the kept upload on the server.
       upload.current.id = undefined;
+      if (cause instanceof ImportBusy) return setBusy(cause.running);
       setProblem(importMessage(cause, importLimit));
     };
     const work = async () => {
@@ -450,6 +455,7 @@ export function ImportWizard<Result, Refresh>({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ workspaceId: workspace.id, spaceId: space, ...payload, ...body }),
     });
+    await throwIfBusy(response);
     const data: { job?: string; items?: NotionItem[] } & Partial<Listing> = await importResponse(response);
     if (body.action !== "list") return jobReply.parse(data);
     if (path === "notion" ? !Array.isArray(data.items) : !Array.isArray(data.shelves) || !Array.isArray(data.books)) throw new Error();
@@ -492,6 +498,7 @@ export function ImportWizard<Result, Refresh>({
   const checkBookStack = async () => {
     const mine = ++generation.current;
     setProblem("");
+    setBusy(null);
     setChecking({ phase: "work", share: null });
     const work = async () => {
       try {
@@ -504,7 +511,9 @@ export function ImportWizard<Result, Refresh>({
         }
         if (mine === generation.current) setBsPreview({ ...result, warnings: result.warnings });
       } catch (error) {
-        if (mine === generation.current) setProblem(failureText(error));
+        if (mine !== generation.current) return;
+        if (error instanceof ImportBusy) return setBusy(error.running);
+        setProblem(failureText(error));
       }
     };
     await work().finally(() => {
@@ -516,7 +525,7 @@ export function ImportWizard<Result, Refresh>({
 
   const previewPages = (p: Preview) => p.pages || p.folders || p.templates || p.notebooks;
   const ready = (() => {
-    if (!canWrite || !source || !space || progress || reading || checking || connecting || outcome) return false;
+    if (!canWrite || !source || !space || progress || reading || checking || connecting || outcome || (busy && !busy.ended)) return false;
     switch (route) {
       case "source":
         return !!preview && !preview.tooMany && !!previewPages(preview) && !checking;
@@ -664,7 +673,7 @@ export function ImportWizard<Result, Refresh>({
         body.set("file", files[0]);
         const response = await fetch("/api/import/tracker", { method: "POST", body });
         const result = z.object({ rows: z.number(), comments: z.number(), pageId: z.string().min(1) }).parse(await importResponse(response));
-        return { lines: [t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
+        return { lines: [result.rows === 1 ? t(`1 Eintrag und ${result.comments} Kommentare importiert.`, `1 record and ${result.comments} comments imported.`) : t(`${result.rows} Einträge und ${result.comments} Kommentare importiert.`, `${result.rows} records and ${result.comments} comments imported.`)], warnings: [], open: result.pageId };
       }
       case "notion": {
         setProgress({ phase: "work", share: null });
@@ -688,6 +697,7 @@ export function ImportWizard<Result, Refresh>({
     running.current = true;
     setProgress({ phase: "work", share: null });
     setFailure(null);
+    setBusy(null);
     setStep(4);
     try {
       const done = await run();
@@ -696,10 +706,17 @@ export function ImportWizard<Result, Refresh>({
         await refresh();
       }
     } catch (error) {
+      if (error instanceof ImportBusy) {
+        // Nothing was started: the one that runs, instead of an error.
+        setBusy(error.running);
+        running.current = false;
+        setProgress(null);
+        return;
+      }
       setFailure({
         text: failureText(error),
         partial:
-          route === "source" || route === "zip" || route === "notion" || route === "bookstack" || route === "sheet"
+          !(error instanceof ImportCancelled) && (route === "source" || route === "zip" || route === "notion" || route === "bookstack" || route === "sheet")
             ? t(
                 `Was bis zum Fehler erstellt wurde, bleibt im Bereich „${spaceName}“; der Rest wurde nicht importiert. Schau dort nach, bevor du es noch einmal versuchst.`,
                 `What was created before the error stays in the space “${spaceName}”; the rest was not imported. Have a look there before you try again.`,
@@ -802,7 +819,8 @@ export function ImportWizard<Result, Refresh>({
                 {problem}
               </p>
             )}
-            {route === "source" && !preview && !checking && files.length > 0 && (
+            {busy && step === 2 && <ImportRunning key={busy.job} running={busy} onEnded={() => setBusy((b) => b && { ...b, ended: true })} />}
+            {route === "source" && !preview && !checking && !(busy && !busy.ended) && files.length > 0 && (
               <button type="button" className="button compact" onClick={() => check(files, source, options)}>
                 {t("Noch einmal prüfen", "Check again")}
               </button>
@@ -881,6 +899,7 @@ export function ImportWizard<Result, Refresh>({
           onSheet={setSheet}
           canCancel={route === "files" && !!progress}
           onCancel={() => (stop.current = true)}
+          busy={busy && step === 4 ? <ImportRunning key={busy.job} running={busy} onEnded={() => setBusy((b) => b && { ...b, ended: true })} /> : null}
         />
       ) : null,
     },
@@ -1311,7 +1330,7 @@ function SourcePreview({ preview, mode, options, name }: { preview: Preview; mod
       </strong>
       <ul className="import-wizard-counts">
         {mode === "pages" && preview.wrapper && <li>{t(`Alles unter einer Seite „${preview.wrapper}“`, `Everything below a page “${preview.wrapper}”`)}</li>}
-        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
+        {!(preview.notebooks && !preview.pages) && <li>{mode === "database" ? shownPages === 1 ? t("1 Eintrag", "1 record") : t(`${shownPages} Einträge`, `${shownPages} records`) : t(`${shownPages} Seiten`, `${shownPages} pages`)}</li>}
         {(preview.folders ?? 0) > 0 && mode === "pages" && <li>{t(`${preview.folders} Ordner als Seiten`, `${preview.folders} folders as pages`)}</li>}
         <li>{t(`${preview.files} Dateien (${mb(Number(preview.bytes))} MB)`, `${preview.files} files (${mb(Number(preview.bytes))} MB)`)}</li>
         {(preview.tags ?? 0) > 0 && <li>{t(`${preview.tags} Tags`, `${preview.tags} tags`)}</li>}
@@ -1339,7 +1358,7 @@ function Warnings({ list }: { list: string[] }) {
   return (
     <div className="import-wizard-warnings display-grid gap-fixed-4 p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:color-mix(in_srgb,_var(--warn)_10%,_var(--bg))] [font-size:var(--text-sm)]">
       <strong>
-        <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes`)}
+        <WarningCircle size={15} aria-hidden /> {t(`${list.length} Hinweise`, `${list.length} notes||hints`)}
       </strong>
       <ul>
         {list.map((w) => (
@@ -1359,7 +1378,7 @@ function ZipPreview({ summary, files }: { summary: ZipSummary; files: File[] }) 
         {summary.pages > 0 && <li>{t(`${summary.pages} Seiten`, `${summary.pages} pages`)}</li>}
         {summary.folders > 0 && <li>{t(`${summary.folders} Ordner als Seiten`, `${summary.folders} folders as pages`)}</li>}
         {summary.databases > 0 && <li>{t(`${summary.databases} Datenbanken`, `${summary.databases} databases`)}</li>}
-        {!!summary.records && <li>{t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
+        {!!summary.records && <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
         {summary.whiteboards > 0 && <li>{t(`${summary.whiteboards} Whiteboards`, `${summary.whiteboards} whiteboards`)}</li>}
         <li>{t(`${summary.files} Dateien (${mb(summary.bytes)} MB)`, `${summary.files} files (${mb(summary.bytes)} MB)`)}</li>
       </ul>
@@ -1446,7 +1465,7 @@ function TrackerPreview({ summary }: { summary: TrackerSummary }) {
         {summary.kind === "trello" ? "Trello" : "Jira"}: {summary.name}
       </strong>
       <ul className="import-wizard-counts">
-        <li>{t(`${count(summary.records)} Einträge`, `${count(summary.records)} records`)}</li>
+        <li>{summary.records === 1 ? t("1 Eintrag", "1 record") : t(`${count(summary.records)} Einträge`, `${count(summary.records)} records`)}</li>
         {summary.lists !== undefined && <li>{t(`${summary.lists} Listen als Status`, `${summary.lists} lists as status`)}</li>}
         <li>{t(`${count(summary.comments)} Kommentare`, `${count(summary.comments)} comments`)}</li>
       </ul>
@@ -1622,7 +1641,7 @@ function Target({
   const t = useT();
   return (
     <fieldset className="import-wizard-target display-grid gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-14)] m-[0] p-[0] [border:0] min-w-[0]">
-      <legend>{t("Wohin", "Where")}</legend>
+      <legend>{t("Wohin", "Where||target")}</legend>
       <p className="import-wizard-workspace col-span-full m-[0] text-secondary-text [font-size:var(--text-sm-plus)]">
         {t("Arbeitsbereich", "Workspace")}: <strong className="ws-break wrap-anywhere">{workspace}</strong>
       </p>
@@ -1815,36 +1834,6 @@ function summaryLines(
   return lines;
 }
 
-function ProgressLine({ progress }: { progress: Progress }) {
-  const t = useT();
-  const percent = Math.round((progress.share || 0) * 100);
-  const step = progress.step;
-  const text =
-    progress.total !== undefined
-      ? t(`Datei ${(progress.done || 0) + 1} von ${progress.total} …`, `File ${(progress.done || 0) + 1} of ${progress.total} …`)
-      : progress.phase === "upload"
-        ? progress.share === null
-          ? t("Wird hochgeladen …", "Uploading …")
-          : t(`Hochladen … ${percent} %`, `Uploading … ${percent} %`)
-        : progress.share && step
-          ? !step.done
-            ? t(`Wird gespeichert … ${percent} %`, `Saving … ${percent} %`)
-            : step.phase === "prepare"
-              ? t(`Seite ${step.done} von ${step.total} wird vorbereitet … ${percent} %`, `Preparing page ${step.done} of ${step.total} … ${percent} %`)
-              : step.phase === "create"
-                ? t(`Seite ${step.done} von ${step.total} wird erstellt … ${percent} %`, `Creating page ${step.done} of ${step.total} … ${percent} %`)
-                : t(`Seite ${step.done} von ${step.total} wird gespeichert … ${percent} %`, `Saving page ${step.done} of ${step.total} … ${percent} %`)
-          : progress.share
-            ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
-            : t("Wird verarbeitet …", "Processing …");
-  return (
-    <div className="import-wizard-progress flex-[1_1_auto] display-grid gap-fixed-6 [font-size:var(--text-sm-plus)] text-secondary-text" role="status">
-      <progress max={1} value={progress.share ?? undefined} />
-      <span>{text}</span>
-    </div>
-  );
-}
-
 function ImportStep({
   summary,
   progress,
@@ -1854,6 +1843,7 @@ function ImportStep({
   onSheet,
   canCancel,
   onCancel,
+  busy,
 }: {
   summary: [string, string][];
   progress: Progress | null;
@@ -1863,6 +1853,7 @@ function ImportStep({
   onSheet: (i: number) => void;
   canCancel: boolean;
   onCancel: () => void;
+  busy: ReactNode;
 }) {
   const t = useT();
   return (
@@ -1896,13 +1887,14 @@ function ImportStep({
           )}
         </div>
       )}
+      {busy}
       {failure && (
         <div className="step-dialog-failed m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--danger-soft)] text-danger [font-size:var(--text-sm-plus)]" role="alert">
           <p>{failure.text}</p>
           {failure.partial && <p>{failure.partial}</p>}
         </div>
       )}
-      {!progress && !failure && !sheets && <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("„Importieren“ startet den Import. Große Exporte brauchen eine Weile – du kannst das Fenster offen lassen.", "“Import” starts the import. Large exports take a while – you can leave the window open.")}</p>}
+      {!progress && !failure && !sheets && !busy && <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("„Importieren“ startet den Import. Große Exporte brauchen eine Weile – du kannst das Fenster offen lassen.", "“Import” starts the import. Large exports take a while – you can leave the window open.")}</p>}
     </div>
   );
 }

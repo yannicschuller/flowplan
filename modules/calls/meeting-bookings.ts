@@ -12,8 +12,9 @@ import type { MeetingRow } from "./meeting-read";
 export type CalendarQuestion = { found: "deleted" | "moved" | "day"; start: number; end: number; canMove: boolean };
 // A team's booking (#1656): who has it, and whom it could be handed to.
 export type BookingTeam = { name: string; hosts: { id: string; name: string }[]; others: { id: string; name: string }[] };
-// What the visitor told, for a member it is with.
-export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
+// What the visitor told, for a member it is with. `place`: where it takes
+// place (as modules/appointments/config.ts has it).
+export type BookingInfo = { type: string; place: { kind: "call" | "link" | "phone" | "address"; value: string }; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
 
 export type MeetingBooking = {
   id: string;

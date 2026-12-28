@@ -14,7 +14,8 @@ import { PAGE_SIZES, pageList } from "@/modules/admin/admin-pager";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveActions, SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { DONE_MS } from "@/modules/ui/confirmation";
 import { useAdmin } from "../admin-context";
 
 export { AdminStatus, FixLink, type StatusItem } from "@/modules/settings-kit/ui/admin-status";
@@ -31,12 +32,12 @@ export function useAdminAction(onError: (message: string) => void) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const run = async (action: () => Promise<void>) => {
+  const run = async <T,>(action: () => Promise<T>) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     try {
-      await action();
+      return await action();
     } catch (error) {
       onError(adminRequestError(error, t));
     } finally {
@@ -47,9 +48,9 @@ export function useAdminAction(onError: (message: string) => void) {
   return [busy, run] as const;
 }
 
-export function useAdminSave(secret?: string) {
+export function useAdminSave(secret?: string, shown?: number) {
   const t = useT();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveState(shown);
   const pending = useRef(false);
   const save = async <T,>(write: () => Promise<T>) => {
     if (pending.current) return;
@@ -68,6 +69,8 @@ export function useAdminSave(secret?: string) {
   };
   return [status, save] as const;
 }
+// … where a save button confirms it (#1844, useSaveButton of the form primitives).
+export const useAdminSaveButton = (secret?: string) => useAdminSave(secret, DONE_MS);
 
 // Saves a part of the instance settings, then reloads /api/admin.
 export function useInstanceSettings() {
@@ -289,10 +292,9 @@ export function InstanceText({
   maxLength: number;
   multiline?: boolean;
 }) {
-  const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useAdminSave();
+  const [status, run] = useAdminSaveButton();
   const stored = settings?.[field] ?? "";
   const [draft, setDraft] = useSettingDraft(stored);
   const dirty = draft !== stored;
@@ -322,21 +324,7 @@ export function InstanceText({
             }}
           />
         )}
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={submit} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setDraft(stored)} onSave={submit} />
       </div>
     </SettingRow>
   );
@@ -373,7 +361,7 @@ export function Pager({
   return (
     <footer className="ux-pager flex flex-wrap items-center gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] [border-top:theme(--spacing-fixed-1)_solid_var(--border)] [font-size:var(--text-md)] [font-variant-numeric:tabular-nums]">
       <span className="ux-pager-count muted" aria-live="polite">
-        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}`)}
+        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}||range`)}
       </span>
       {pages > 1 && (
         <nav className="ux-pages flex items-center gap-fixed-2" aria-label={label || t("Seiten", "Pages")}>

@@ -60,6 +60,7 @@ import {
 } from "@/modules/calendar/calendar-connect";
 import type { Field, View } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -368,8 +369,13 @@ export function CalendarWizard({
           connectCaldav().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
         }} missing={missing} />
       ) : (
-        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={() => {
-          testIcs().catch((e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)));
+        <IcsStep draft={draft} change={change} busy={busy} tested={tested} onTest={async () => {
+          try {
+            return !!(await testIcs());
+          } catch (e) {
+            setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined));
+            return false;
+          }
         }} missing={missing} />
       ),
     signin: <SignInStep kind={draft.kind} />,
@@ -526,7 +532,7 @@ function KindStep({
   );
 }
 
-function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & { busy: boolean; tested: { url: string; events: number } | null; onTest: () => void; missing: CalendarProblem[] }) {
+function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & { busy: boolean; tested: { url: string; events: number } | null; onTest: () => Promise<boolean>; missing: CalendarProblem[] }) {
   const t = useT();
   const current = tested && tested.url === icsAddress(draft.icsUrl).url;
   return (
@@ -552,9 +558,9 @@ function IcsStep({ draft, change, busy, tested, onTest, missing }: StepProps & {
         )}
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button type="button" className="button" disabled={busy || !!icsAddress(draft.icsUrl).problem} onClick={onTest}>
-          <CloudArrowDown size={15} aria-hidden /> {t("Verbindung testen", "Test the connection")}
-        </button>
+        <ConfirmButton className="button" disabled={busy || !!icsAddress(draft.icsUrl).problem} icon={<CloudArrowDown size={15} aria-hidden />} done={t("Verbunden", "Connected")} onClick={onTest}>
+          {t("Verbindung testen", "Test the connection")}
+        </ConfirmButton>
         {current && (
           <p className="m-0 inline-flex items-center gap-1.5 text-sm-plus text-ok" role="status">
             <CheckCircle size={16} weight="fill" aria-hidden /> {t(`Erreichbar – ${tested!.events} Termine gefunden.`, `Reachable – ${tested!.events} events found.`)}

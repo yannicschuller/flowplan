@@ -286,7 +286,7 @@ export async function mergeContacts(user: Identity, pageId: string, input: Merge
   if (!others.length) throw new HttpError(400, "Wähle mindestens zwei Kontakte zum Zusammenführen.");
   if (others.length >= MERGE_MAX) throw new HttpError(400, "Höchstens 20 Kontakte auf einmal zusammenführen.");
   const page = await requirePage(user, pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   await requireContactsDatabase(page.id);
   return await transaction(async () => {

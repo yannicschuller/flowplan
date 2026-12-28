@@ -3,12 +3,14 @@ import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
 import { one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
-import { settingsSchema, type TaskAction } from "@/modules/database-model/database-settings-schema";
+import { settingsSchema, type Automation, type DatabaseSettings, type TaskAction } from "@/modules/database-model/database-settings-schema";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { validZone } from "@/modules/shared/date-values";
+import { assertFieldsWritable, hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { validateCellPatch } from "./cell-patch";
-import { databaseSettings, stampAutomation, storeSettings } from "./database-settings-store";
+import { databaseSettings, sameRule, stampAutomation, storeSettings } from "./database-settings-store";
 import { mentionColorField } from "@/modules/document-model/mention-colors";
+import { vocabularyColorField } from "@/modules/document-model/vocabulary";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 // Reading, writing and stamping the stored settings lives in
@@ -25,7 +27,8 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   const pageId = page.id;
   const patch = settingsPatch.parse(input);
   const current: z.output<typeof settingsPatch> = await databaseSettings(pageId);
-  const previous = new Map(((await databaseSettings(pageId)).automations || []).map((a) => [a.id, a]));
+  const stored = await databaseSettings(pageId);
+  const previous = new Map((stored.automations || []).map((a) => [a.id, a]));
   for (const [key, value] of Object.entries(patch)) {
     // The card mapping has its own action (study.settings, modules/study/study.ts).
     if (!(key in settingKeys) || key === "git" || key === "study") throw new HttpError(400, "Unbekannte Einstellung.");
@@ -37,6 +40,15 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   const check = (id: string | undefined) => {
     if (id && !known.has(id)) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
   };
+  // What this person sets anew names no property hidden from them (it is
+  // unknown to them); what others set stays as it is.
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  const readable = (id: string | undefined) => {
+    if (id && hidden.has(id)) throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
+  };
+  if (hidden.size)
+    for (const key of settingsSchema.keyof().options)
+      if (key in patch && key !== "automations" && JSON.stringify(next[key]) !== JSON.stringify(stored[key])) settingFields(key, next).forEach(readable);
   check(next.done?.field);
   // The due date (#248): a date property of this database.
   const dueId = next.due && "field" in next.due ? next.due.field : undefined;
@@ -50,6 +62,11 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   if (next.mentionColor && !mentionColorField(fields, next)) {
     if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.mentionColor;
+  }
+  // A vocabulary's terms coloured by (#1799): the same rule.
+  if (next.vocabulary?.colorField && !vocabularyColorField(fields, next.vocabulary)) {
+    if ("vocabulary" in patch) throw new HttpError(400, "Begriffe lassen sich nur nach einer Auswahl-Eigenschaft färben.");
+    delete next.vocabulary.colorField;
   }
   // SLA tracking (#1264, modules/sla/sla.ts): the properties it names are selects
   // of this database, the time zone is known; `since` is the server's – the
@@ -76,7 +93,18 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
   });
   for (const a of next.automations || []) {
     if (a.workflow) continue;
-    stampAutomation(user, a, previous.get(a.id));
+    const before = previous.get(a.id);
+    stampAutomation(user, a, before);
+    // A new or changed rule is this person's from now on: it reads and
+    // changes only what they may (again checked when it runs,
+    // modules/workflows/inline.ts).
+    const changed = !before || !sameRule(a, before);
+    if (changed) {
+      ruleReads(a).forEach(readable);
+      const targets = ruleTargets(a);
+      targets.forEach(readable);
+      await assertFieldsWritable(user, page, fields, targets);
+    }
     if (a.trigger.type === "changed" || a.trigger.type === "overdue") check(a.trigger.field);
     for (const c of a.conditions) check(c.field);
     const scheduled = a.trigger.type === "schedule";
@@ -98,15 +126,17 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
           if (fields.find((f) => f.id === fieldId)?.type !== "date")
             throw new HttpError(400, "Einstellung verweist auf eine unbekannte Eigenschaft.");
         Object.keys(action.cells).forEach(check);
-        try {
-          await validateCellPatch(user, page, fields, action.cells);
-        } catch {
-          throw new HttpError(400, "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.");
-        }
+        // Someone else's rule, unchanged, was checked with their rights.
+        if (changed && Object.keys(action.cells).length)
+          try {
+            await validateCellPatch(user, page, fields, action.cells);
+          } catch {
+            throw new HttpError(400, "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.");
+          }
       } else if (action.type === "set") {
         check(action.field);
         // A fixed value must be one the property accepts.
-        if (!(isCellText(action.value) && TOKENS.has(action.value)) && action.value !== "" && action.value !== null)
+        if (changed && !(isCellText(action.value) && TOKENS.has(action.value)) && action.value !== "" && action.value !== null)
           try {
             await validateCellPatch(user, page, fields, { [action.field]: action.value });
           } catch {
@@ -152,3 +182,21 @@ async function checkTaskAction(user: Identity, page: Page, fields: Field[], acti
     if (value && !(field.options || []).includes(value)) throw new HttpError(400, "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.");
   }
 }
+// The properties a setting names, those a rule asks about, and those it changes.
+function settingFields(key: keyof DatabaseSettings, s: DatabaseSettings): (string | undefined)[] {
+  if (key === "done") return [s.done?.field];
+  if (key === "due") return [s.due && "field" in s.due ? s.due.field : undefined];
+  if (key === "workflow") return [s.workflow?.field, ...Object.values(s.workflow?.required || {}).flat()];
+  if (key === "pointsField") return [s.pointsField];
+  if (key === "mentionColor") return [s.mentionColor];
+  if (key === "vocabulary") return [s.vocabulary?.colorField];
+  if (key === "sla") return [s.sla?.status, s.sla?.field];
+  return [];
+}
+const personField = (to: string) => (to.startsWith("field:") ? to.slice(6) : undefined);
+const ruleReads = (a: Automation) => [
+  "field" in a.trigger ? a.trigger.field : undefined,
+  ...a.conditions.map((c) => c.field),
+  ...a.actions.map((x) => (x.type === "notify" ? personField(x.to) : x.type === "task" ? personField(x.assignee) : undefined)),
+];
+const ruleTargets = (a: Automation) => a.actions.flatMap((x) => (x.type === "set" ? [x.field] : x.type === "create" ? [...Object.keys(x.cells), ...Object.keys(x.dates)] : []));

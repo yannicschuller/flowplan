@@ -24,7 +24,7 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
   const { sourcePage } = dialogs;
   const { t } = env;
   const { mayEdit, reading } = pageView;
-  const { collectionId, libraryPlace, subspaceId } = places;
+  const { collectionId, libraryPlace, officeShown, subspaceId } = places;
   // Encrypted titles are decrypted here, in the browser, once unlocked.
   const titledPages = useDecryptedTitles(boot.pages, boot.spaces);
   // The record open in the database page (modules/screens/ui/database-view.tsx,
@@ -83,6 +83,8 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
         return view(t("Mail", "Mail"));
       case "meetings":
         return view(t("Meetings", "Meetings"));
+      case "office":
+        return view(officeShown?.name || t("Office-Datei", "Office file"));
       case "calendars":
         return view(t("Alle Kalender", "All calendars"));
       case "home":

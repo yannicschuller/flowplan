@@ -7,12 +7,13 @@ import { adminRequestError } from "../admin-directory";
 import { useSettingsResource } from "../panel-resource";
 import { useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/modules/notifications/messenger-services";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, SaveState, StatusBadge, Switch } from "@/modules/ui/ui/form-primitives";
 import { AdminLoading } from "../shell";
-import { useAdminSave, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
+import { useAdminSave, useAdminSaveButton, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 type MessengerAction =
   | { action: "bot"; token?: string; apiUrl: string }
@@ -28,13 +29,14 @@ export default function MessengersSection() {
   const [saveState, run] = useAdminSave();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
-  const [botState, runBot] = useAdminSave(token.trim());
+  const [botState, runBot] = useAdminSaveButton(token.trim());
+  const [removal, runRemoval] = useAdminSave();
   const [hosts, setHosts] = useState<string | null>(null);
-  const [hostState, runHosts] = useAdminSave();
+  const [hostState, runHosts] = useAdminSaveButton();
   if (query.isError) return <p role="alert">{adminRequestError(query.error, t)}</p>;
   if (!status) return <AdminLoading />;
 
-  const busy = [botState, saveState, hostState].some((state) => state.state === "saving");
+  const busy = [botState, removal, saveState, hostState].some((state) => state.state === "saving");
   const post = async (body: MessengerAction) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
   const allowed = messengerServices.filter((s) => status.services[s]);
   const active = messengerServices.reduce((n, s) => n + status.targets[s].active, 0);
@@ -119,7 +121,7 @@ export default function MessengersSection() {
           "Mit einem Bot der Instanz verbinden Personen Telegram mit einem Link und einem Einmal-Code – ohne eigenen Bot. K-Note fragt die Nachrichten des Bots nur ab, während ein Code wartet (getUpdates); eine öffentliche Adresse ist nicht nötig. Erstelle den Bot bei @BotFather.",
           "With a bot of the instance people connect Telegram with a link and a one-time code – without an own bot. K-Note only asks for the bot's messages while a code waits (getUpdates); no public address is needed. Create the bot with @BotFather.",
         )}
-        actions={<SaveState status={botState} />}
+        actions={<SaveState status={removal} />}
       >
         {bot.configured && (
           <SettingRow
@@ -158,14 +160,15 @@ export default function MessengersSection() {
             <small>{t("Leer: api.telegram.org. Sonst ein eigener Bot-API-Server oder ein Relay/Proxy (auch im eigenen Netz).", "Empty: api.telegram.org. Otherwise an own Bot API server or a relay/proxy (also in the own network).")}</small>
           </label>
           <div className="messenger-actions flex flex-wrap gap-fixed-8">
-            <button className="button primary" disabled={busy || (!token.trim() && bot.source !== "stored")}>
+            <ConfirmButton type="submit" className="button primary" state={confirmOf(botState)} done={t("Gespeichert", "Saved")} disabled={busy || (!token.trim() && bot.source !== "stored")}>
               {t("Prüfen und speichern", "Check and save")}
-            </button>
+            </ConfirmButton>
             {bot.source === "stored" && (
-              <button type="button" className="button" disabled={busy} onClick={() => runBot(() => post({ action: "bot.remove" }))}>
+              <button type="button" className="button" disabled={busy} onClick={() => runRemoval(() => post({ action: "bot.remove" }))}>
                 {t("Bot entfernen", "Remove bot")}
               </button>
             )}
+            <SaveState status={botState} errorOnly />
           </div>
         </form>
       </SettingGroup>
@@ -177,7 +180,6 @@ export default function MessengersSection() {
           "Leer: Personen dürfen jeden öffentlichen Server für Gotify, ntfy, Matrix und eigene Telegram-Bots angeben. Sonst nur diese Hosts, einer pro Zeile (*.example.org für Subdomains); api.telegram.org und ntfy.sh gehen immer.",
           "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.",
         )}
-        actions={<SaveState status={hostState} />}
       >
         <SettingRow
           label={t("Interne Adressen", "Internal addresses")}
@@ -204,9 +206,10 @@ export default function MessengersSection() {
             <textarea className="messenger-hosts w-full min-h-fixed-90 [font-family:var(--font-mono)]" placeholder={"ntfy.example.org\n*.example.org"} readOnly={busy} value={hostText} onChange={(e) => setHosts(e.target.value)} />
           </label>
           <div className="messenger-actions flex flex-wrap gap-fixed-8">
-            <button className="button" disabled={busy || hosts === null}>
+            <ConfirmButton type="submit" className="button" state={confirmOf(hostState)} done={t("Gespeichert", "Saved")} disabled={busy || hosts === null}>
               {t("Speichern", "Save")}
-            </button>
+            </ConfirmButton>
+            <SaveState status={hostState} errorOnly />
           </div>
         </form>
       </SettingGroup>

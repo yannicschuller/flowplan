@@ -69,7 +69,7 @@ rclone knows no modification times for Flowplan, so it compares only the size. I
 - **Versions**: overwriting a file makes a new [version](/media-library#versions-of-a-file). This also holds for programs that first write a temporary file and then rename it.
 - **Deleting**: files and folders go to the [trash](/pages-and-spaces#trash).
 - **Limits**: the largest file, the storage and the checks of files are the same as when uploading. Photos lose the place they were taken.
-- **Locks**: when a program opens a file for editing, nobody else can change it over the network drive or in the [office editor](/office-editing). The other way round, a file is locked while somebody edits it in the office editor. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most.
+- **Locks**: when a program opens a file for editing, nobody else can change it over the network drive or in the [office editor](/office-editing). The other way round, a file is locked while somebody edits it in the office editor; in Flowplan's own editors from the first change until it is closed. The web app itself doesn't follow these locks. A forgotten lock ends after an hour at most.
 
 ## What doesn't work {since=0.17.0}
 

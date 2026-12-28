@@ -223,7 +223,7 @@ test("the commands: reading for readers, applying for editors, a version first, 
   assert.equal((twice.html.match(/data-synced-block/g) || []).length, 1);
   // Locked pages refuse.
   await command(owner, { action: "page.update", pageId, patch: { locked: true } });
-  await assert.rejects(async () => await command(owner, { action: "document.markdown.apply", pageId, markdown: "x", blocks: [] }), /gesperrt/);
+  await assert.rejects(async () => await command(owner, { action: "document.markdown.apply", pageId, markdown: "x", blocks: [] }), /schreibgeschützt/);
   await command(owner, { action: "page.update", pageId, patch: { locked: false } });
 });
 

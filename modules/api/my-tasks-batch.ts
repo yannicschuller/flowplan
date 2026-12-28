@@ -24,10 +24,11 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { requireRow } from "@/modules/record-access/require-row";
-import { doneRule, dueDates, recordDueField, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
+import { doneRule, dueDates, isDone, recordDueField, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { isClosedStatus, TASK_STATUSES } from "@/modules/document-model/task-status";
 import { dueCells, rangeOther } from "@/modules/tasks/due-move";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
+import { parseZone } from "@/modules/shared/person-day";
 import { TASK_TEXT_MAX } from "@/modules/tasks/task-text-max";
 import { ISO_DAY } from "@/modules/shared/due-range";
 import type { CommandRunner } from "@/modules/platform/command-runner";
@@ -35,7 +36,9 @@ import type { Field, Identity, Row, View } from "@/modules/shared/types";
 import { mayHear } from "@/modules/document-model/comment-recipients";
 import { ASSIGN_MAX, recordAssignment } from "@/modules/tasks/my-task-assign";
 import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
-import { NOT_READABLE_MESSAGE } from "@/modules/tasks/doc-tasks";
+import { NOT_READABLE_MESSAGE, undoDocTaskCompletion } from "@/modules/tasks/doc-tasks";
+import { CompletionKept, undoRecordCompletion } from "@/modules/database-model/completion-undo";
+import { recordPageEdit } from "@/modules/document-model/page-activity";
 import { isMultiPerson, ONE_PERSON_MESSAGE, personCell, personIds } from "@/modules/database-model/person-values";
 
 const uuid = z.uuid();
@@ -61,7 +64,8 @@ export const tasksBatchInput = z.object({
   items: z.array(item).min(1).max(BATCH_MAX),
   op: z.discriminatedUnion("kind", [
     // The new due date (null: none); an item's own `due` wins.
-    z.object({ kind: z.literal("due"), due: day.nullable().optional() }),
+    // `zone`: the person's, so that a range keeps its times of day.
+    z.object({ kind: z.literal("due"), due: day.nullable().optional(), zone: z.string().max(100).optional() }),
     z.object({ kind: z.literal("done"), today: day.optional() }),
     z.object({ kind: z.literal("delete") }),
     // A journal as `targetId`: its today's day (#1037) – `today`/`zone` say which.
@@ -242,7 +246,7 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
     // The range's other end comes along (#1776), if the person may write it.
     const range = rangeOther(views, field, fields, dates?.start);
     const other = range && !(await unwritableFieldIds(user, page, fields)).has(range.id) ? { field: range.id, value: cells[range.id] } : null;
-    const next = dueCells(field.id, cells[field.id], due, other);
+    const next = dueCells(field.id, cells[field.id], due, other, parseZone(op.zone) ?? undefined);
     await command(user, { action: "row.update", pageId: page.id, rowId: row.id, version, cells: next }, true);
     return [{ kind: "row.cells", pageId: page.id, rowId: row.id, cells: Object.fromEntries(Object.keys(next).map((id) => [id, cells[id] ?? ""])) }];
   }
@@ -265,14 +269,53 @@ async function recordStep(user: Identity, record: Extract<Item, { kind: "record"
   return [{ kind: "task.move.undo", ...moved.undo }];
 }
 
-// "Rückgängig" for a whole batch: every step, in order.
-export async function undoTasksBatch(user: Identity, raw: Parameters<CommandRunner>[1], command: CommandRunner) {
+// "Rückgängig" for a whole batch: every step, in order. A step that opens a
+// task or record again takes back everything its completion did, as the
+// server noted it (modules/database-model/completion-undo.ts) – the step only says which one.
+// One whose next occurrence was worked on meanwhile stays completed; the
+// others are still undone, and `reason` says why.
+type ReopenStep = Extract<BatchUndoStep, { kind: "task.update" }>;
+const opens = (step?: BatchUndoStep): step is ReopenStep => step?.kind === "task.update" && !!step.status && !isClosedStatus(step.status);
+export async function undoTasksBatch(user: Identity, raw: Parameters<CommandRunner>[1], command: CommandRunner, afterCommit: (() => void)[]) {
   const { undo } = tasksBatchUndoInput.parse(raw);
-  for (const step of undo) {
+  const run = (body: Parameters<CommandRunner>[1]) => command(user, body, true);
+  let undone = 0;
+  // The completions that stay, with why.
+  const kept: CompletionKept[] = [];
+  // Whether the completion's note put the task or record back (or refused).
+  const reopened = async (takeBack: () => Promise<boolean>) => {
+    try {
+      return await takeBack();
+    } catch (e) {
+      if (!(e instanceof CompletionKept)) throw e;
+      kept.push(e);
+      undone--;
+      return true;
+    }
+  };
+  const reopenTask = (step: ReopenStep) =>
+    reopened(async () => {
+      const publish = await undoDocTaskCompletion(user, step);
+      if (!publish) return false;
+      afterCommit.push(publish);
+      await recordPageEdit(user, step.pageId);
+      return true;
+    });
+  for (let i = 0; i < undo.length; i++) {
+    const step = undo[i];
+    const next = undo.at(i + 1);
+    undone++;
     if (step.kind === "task.update") {
+      if (opens(step) && (await reopenTask(step))) continue;
       const { kind: _kind, ...rest } = step;
       await command(user, { action: "task.update", ...rest }, true);
     } else if (step.kind === "task.delete") {
+      // The next occurrence of the recurring task the following step opens again.
+      if (opens(next) && next.pageId === step.pageId && (next.rowId || null) === (step.rowId || null) && next.index === step.index - 1 && (await reopenTask(next))) {
+        i++;
+        continue;
+      }
+      undone--;
       const { kind: _kind, ...rest } = step;
       try {
         await command(user, { action: "task.delete", ...rest }, true);
@@ -283,9 +326,21 @@ export async function undoTasksBatch(user: Identity, raw: Parameters<CommandRunn
     } else if (step.kind === "task.restore") await command(user, { action: "task.restore", pageId: step.pageId, rowId: step.rowId, removed: step.removed }, true);
     else if (step.kind === "task.move.undo") await command(user, { action: "task.move.undo", from: step.from, to: step.to }, true);
     else if (step.kind === "row.cells") {
-      const { row } = await requireRow(user, step.pageId, step.rowId, true);
-      await command(user, { action: "row.update", pageId: step.pageId, rowId: step.rowId, version: Number(row.version), cells: step.cells }, true);
+      const { page } = await requireRow(user, step.pageId, step.rowId, true);
+      const { fields, settings } = await recordFields(page.id);
+      const rule = doneRule(fields, settings);
+      if (rule && rule.field.id in step.cells && !isDone(rule, step.cells)) {
+        const { [rule.field.id]: _state, ...others } = step.cells;
+        if (await reopened(() => undoRecordCompletion(user, { pageId: page.id, rowId: step.rowId, field: rule.field.id }, run))) {
+          if (!Object.keys(others).length) continue;
+          step.cells = others;
+        }
+      }
+      const { row } = await requireRow(user, page.id, step.rowId, true);
+      await command(user, { action: "row.update", pageId: page.id, rowId: step.rowId, version: Number(row.version), cells: step.cells }, true);
     } else await command(user, { action: "row.trash.restore", trashId: step.rowId }, true);
   }
-  return { ok: true };
+  const [first] = kept;
+  if (first && undone <= 0) throw first;
+  return { ok: true, ...(!!first && { skipped: kept.length, reason: first.message }) };
 }

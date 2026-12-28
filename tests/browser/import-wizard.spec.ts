@@ -187,3 +187,33 @@ test("the quick search offers the import", async ({ page }, info) => {
   await input.press("Enter");
   await expect(page.getByRole("dialog", { name: "Importieren" })).toBeVisible();
 });
+
+test("a second import shows the one that runs, and can cancel it (#1819)", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signIn(page);
+  const job = "0b8f2f0e-6a55-4d3c-9d0a-3f2f5a3f1f00";
+  let cancelled = false,
+    asked = 0;
+  await page.route("**/api/import/source?*", (route) => route.fulfill({ status: 409, json: { error: "Es läuft schon ein Import. Bitte warte, bis er fertig ist.", running: { job, label: "Notion" } } }));
+  // The first answer fails as behind an overloaded server: it asks again.
+  await page.route("**/api/import/source/job?*", (route) =>
+    asked++ === 0
+      ? route.fulfill({ status: 500, json: { error: "Interner Fehler" } })
+      : route.fulfill({ json: cancelled ? { status: "failed", code: 499, error: "Der Import wurde abgebrochen." } : { status: "running", progress: 0.42, cancellable: true } }),
+  );
+  await page.route("**/api/import/source/job", (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: job, action: "cancel" });
+    cancelled = true;
+    return route.fulfill({ json: { cancelled: true } });
+  });
+  const dialog = await openWizard(page);
+  await dialog.getByLabel("Datei für den Import").setInputFiles({ name: "Notizen.enex", mimeType: "application/xml", buffer: Buffer.from("<en-export></en-export>") });
+  await expect(dialog.getByText("Es läuft noch ein Import: „Notion“.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Wird verarbeitet … 42 %")).toBeVisible({ timeout: 15_000 });
+  await noSidewaysScroll(page);
+  await dialog.getByRole("button", { name: "Import abbrechen", exact: true }).click();
+  await expect(dialog.getByText("wurde abgebrochen, es wurde nichts angelegt", { exact: false })).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: "Noch einmal prüfen", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

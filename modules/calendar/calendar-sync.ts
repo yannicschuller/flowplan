@@ -1596,7 +1596,7 @@ function withOwn(remote: Attendee[], own: Iterable<Attendee | string>): Attendee
 const titleOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title);
 function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
-  const patch = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
+  const patch = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event||calendar") };
   // A record of which only start or end has a time went out all-day (#965):
   // moved in the calendar, that one keeps its time of day on the new date.
   const mixed = !!(row && end && event.allDay && row.cells[start!.id] && row.cells[end.id] && isTimed(row.cells[start!.id]) !== isTimed(row.cells[end.id]));

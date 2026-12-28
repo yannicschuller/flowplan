@@ -40,7 +40,7 @@ async function hostDocument(
   if (host.kind !== "document")
     throw new HttpError(400, "Einbettung benötigt ein Dokument.");
   if (write && host.locked)
-    throw new HttpError(409, "Das Dokument ist gesperrt.");
+    throw new HttpError(409, "Das Dokument ist schreibgeschützt.");
   const stored = await one<{
     state: Uint8Array | null;
     html: string;
@@ -301,6 +301,14 @@ export async function mutateLinkedDatabase(
         "row.create",
         "row.update",
         "row.delete",
+        // What a record's own dialog offers (#1838): icon and cover,
+        // repeating, reminders and the star.
+        "row.appearance",
+        "row.recurrence",
+        "row.repeat",
+        "row.detachOccurrence",
+        "reminder.set",
+        "favorite.row",
         "rows.import",
         "rows.import.match",
         "rows.import.relations",

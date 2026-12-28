@@ -231,7 +231,7 @@ test("configuration and updates enforce both page permissions, target schema ver
   );
   assert.deepEqual(await database(d), beforeSchema);
   await action({ action: "page.update", pageId: target, patch: { locked: true } });
-  await assert.rejects(async () => await update(source, c, { links: [b] }), /gesperrt/);
+  await assert.rejects(async () => await update(source, c, { links: [b] }), /schreibgeschützt/);
   assert.deepEqual(await record(source, c), before);
   // Deleting a row cleans its references even if the counterpart is locked/read-only.
   await action({ action: "row.delete", pageId: source, rowId: a }, editor);

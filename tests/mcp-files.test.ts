@@ -261,7 +261,7 @@ test("rights: edit rights on the page, write tokens only, not locked, not encryp
   await run("UPDATE pages SET locked=1 WHERE id=?", locked);
   const refused = await call(benWrite, "upload_file", { pageId: locked, content, name: "x.png" });
   assert.equal(refused.error, true);
-  assert.match(refused.text, /gesperrt|locked/i);
+  assert.match(refused.text, /schreibgeschützt|read-only/i);
   const vault = String(createdResult(await command(ana, { action: "space.create", workspaceId: wid, name: "Vault" })).id);
   const secret = await createPage(wid, vault, ana.id, "Secret");
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);

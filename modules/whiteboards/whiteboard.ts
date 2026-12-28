@@ -220,7 +220,7 @@ export async function syncWhiteboard(user: Identity, raw: Partial<z.input<typeof
   try {
     Y.applyUpdate(doc, s.state);
     if (b.update) {
-      if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+      if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       const update = await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64"));
       // Yjs reports an update only when something in it is new.
       let changed = false;

@@ -2,7 +2,7 @@ import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { columnCalculations, type ColumnCalculation, type CalculationChoice } from "@/modules/shared/column-calculations";
 export { columnCalculations, type ColumnCalculation, type CalculationChoice } from "@/modules/shared/column-calculations";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { UNIT_SPACE, fieldUnit, formatFieldDate, formatFieldNumber } from "@/modules/database-model/field-format";
+import { UNIT_SPACE, fieldUnit, calculatedNumberText, formatFieldDate, formatFieldNumber, formulaNumberFormat } from "@/modules/database-model/field-format";
 import type { Field, Row } from "@/modules/shared/types";
 import { isFormulaError } from "@/modules/shared/formula";
 import { z } from "zod";
@@ -142,18 +142,6 @@ export function columnSummary(
       }
       value = numeric;
     }
-    // Unchecked boxes count as empty, like in filters.
-    if (
-      field.type === "checkbox" &&
-      [
-        "count_empty",
-        "count_not_empty",
-        "percent_empty",
-        "percent_not_empty",
-      ].includes(choice) &&
-      value !== true
-    )
-      value = null;
     if (checkboxAggregates.has(choice)) {
       if (emptyRollupValue(value)) value = false;
       else if (value !== true && value !== false) {
@@ -175,7 +163,7 @@ export function columnSummary(
     }
     values.push(value);
   }
-  let value = aggregateRollup(values, choice);
+  let value = aggregateRollup(values, choice, field.type);
   if (
     (choice === "average" || choice === "median") &&
     isCellNumber(value) &&
@@ -203,7 +191,7 @@ export function columnSummary(
 }
 export function summaryText(
   result: ColumnSummary,
-  field?: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
+  field?: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit" | "aggregate">,
   // Translates the German labels (useT() of the client).
   tr: (text: string) => string = (text) => text,
 ) {
@@ -226,7 +214,9 @@ export function summaryText(
           (field.format || field.decimals !== undefined) &&
           valued
         ? formatFieldNumber(result.value, field)
-        : isCellNumber(result.value)
+        : isCellNumber(result.value) && valued && ((field?.type === "formula" && formulaNumberFormat(field)) || (field?.type === "rollup" && percentAggregate(field.aggregate)))
+          ? calculatedNumberText(result.value, field, LOCALE_TAG, field?.type === "rollup" ? 2 : 4)
+          : isCellNumber(result.value)
           ? new Intl.NumberFormat(LOCALE_TAG, {
               maximumFractionDigits: 4,
               ...(percentAggregate(result.calculation) &&

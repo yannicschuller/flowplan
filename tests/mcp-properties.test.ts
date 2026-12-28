@@ -237,11 +237,11 @@ test("update_property renames, moves, changes the type and the options", async (
   // The title property can be renamed.
   await ok(benWrite, "update_property", { databaseId: db, property: "Aufgabe", name: "Artikel" });
   assert.equal((await fields(db))[0].name, "Artikel");
-  // text → number: the stored value stays, as in the dialog.
+  // text → number: a value that is one becomes the number, as in the dialog.
   const number = await ok(benWrite, "update_property", { databaseId: db, property: menge.id, type: "number", decimals: 0 });
   assert.equal(number.property.type, "number");
   assert.equal(number.property.decimals, 0);
-  assert.equal((await cellsOf(rowId))[menge.id], "42");
+  assert.equal((await cellsOf(rowId))[menge.id], 42);
   // New numbers go in as numbers.
   mcpJson(await call(benWrite, "update_record", { databaseId: db, recordId: rowId, properties: { Anzahl: "7" } }), creation.extend({ ok: z.literal(true) }));
   assert.equal((await cellsOf(rowId))[menge.id], 7);
@@ -332,7 +332,7 @@ test("rights: viewers, read tokens, locked and encrypted databases are refused",
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
   const locked = await call(benWrite, "add_property", { databaseId: db, name: "X", type: "text" });
   assert.equal(locked.error, true);
-  assert.match(locked.text, /locked|gesperrt/);
+  assert.match(locked.text, /read-only|schreibgeschützt/);
   assert.equal((await call(benWrite, "update_property", { databaseId: db, property: "Status", name: "Y" })).error, true);
   assert.equal((await call(anaWrite, "delete_property", { databaseId: db, property: "Status" })).error, true);
   await run("UPDATE pages SET locked=0 WHERE id=?", db);

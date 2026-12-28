@@ -208,7 +208,7 @@ test("the AI reads in rounds, read content is data, and the plan is a checked pr
   assert.deepEqual(byTool("set_relation").view.cells, [{ name: "Kunde", value: "+ ACME" }]);
   // Impossible: a locked page, a move into its own subtree (after the move
   // planned before it), a tool that does not exist, a handle never shown.
-  assert.match(byTool("append_text", 0).problem!, /gesperrt/);
+  assert.match(byTool("append_text", 0).problem!, /schreibgeschützt/);
   assert.match(byTool("move_page", 1).problem!, /unter sich selbst/);
   assert.equal(byTool("delete_page").ok, false);
   assert.equal(byTool("insert_link", 1).ok, false);

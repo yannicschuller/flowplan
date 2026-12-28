@@ -31,6 +31,7 @@ import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { automationRunsTable } from "./db-schema/automation-runs";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
+import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { Temporal } from "@/modules/shared/date-values";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
@@ -109,7 +110,7 @@ export async function runTaskActions(input: TaskRun): Promise<number> {
       if (!fresh) continue;
     }
     const text = (await taskText(input, owner, action, record)) || ruleName(rule);
-    const assignee = await assigneeOf(input, action, record);
+    const assignee = await assigneeOf(input, owner, action, record);
     const due = action.due === null ? null : Temporal.PlainDate.from(input.day || new Date().toISOString().slice(0, 10)).add({ days: action.due }).toString();
     if (action.target === "document") await intoDocument(input, owner, record!, text, assignee, due, await taskHeading(input, owner, action, record));
     else await intoDatabase(input, owner, action, text, assignee, due);
@@ -138,12 +139,14 @@ async function filled(input: TaskRun, owner: Identity, template: string, record:
 }
 
 // The task's person: a member of the workspace, or nobody.
-async function assigneeOf(input: TaskRun, action: TaskAction, record: Pick<Row, "created_by" | "cells"> | null): Promise<Identity | null> {
+async function assigneeOf(input: TaskRun, owner: Identity, action: TaskAction, record: Pick<Row, "created_by" | "cells"> | null): Promise<Identity | null> {
   const to = action.assignee;
   let uid: string | null = null;
   if (to === "@actor") uid = input.actor?.id ?? null;
   else if (to === "@creator") uid = record?.created_by || null;
   else if (to.startsWith("field:")) {
+    // Not from a property the rule's creator may not read.
+    if ((await hiddenFieldsFor(owner, input.page, input.fields)).has(to.slice(6))) return null;
     const value = record?.cells[to.slice(6)];
     uid = (Array.isArray(value) ? value : [value]).find((v): v is string => isWorkflowText(v) && !!v) ?? null;
   } else uid = to || null;

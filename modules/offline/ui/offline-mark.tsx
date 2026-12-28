@@ -4,7 +4,7 @@
 // for the connection, or refused by the server with the reason and what
 // the person can do (try again, copy the text, save a file, discard).
 import { CloudArrowUp, WarningCircle } from "@phosphor-icons/react";
-import { useState } from "react";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { downloadBlob } from "@/modules/ui/ui/ui";
 import { keptUpload } from "./offline-uploads";
@@ -76,7 +76,6 @@ export function OfflinePageNotice({
   onDiscard: () => void;
 }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   if (state === "pending")
     return (
       <p className={PENDING_NOTE} role="status">
@@ -91,14 +90,6 @@ export function OfflinePageNotice({
         </span>
       </p>
     );
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(plainText(html()));
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
   return (
     <div className={REFUSED_NOTE} role="alert">
       <WarningCircle size={16} weight="fill" aria-hidden="true" className={REFUSED_ICON} />
@@ -113,9 +104,9 @@ export function OfflinePageNotice({
             {t("Erneut versuchen", "Try again")}
           </button>
           {kind === "document" && (
-            <button type="button" className="button compact" onClick={copy}>
-              {copied ? t("Kopiert", "Copied") : t("Text kopieren", "Copy text")}
-            </button>
+            <CopyButton className="button compact" value={() => plainText(html())}>
+              {t("Text kopieren", "Copy text")}
+            </CopyButton>
           )}
           <button type="button" className="button compact danger" onClick={onDiscard}>
             {t("Verwerfen", "Discard")}

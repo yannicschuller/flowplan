@@ -9,6 +9,9 @@
 import { validPhone, type Question } from "./config";
 import { APPOINTMENT_LIMITS, PHONE_QUESTION } from "./shared";
 
+// What the form would take: a wrong address stays out like a wrong number.
+const emailOf = (value: string) => (/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(value) ? value : "");
+
 export type Prefill = { name: string; email: string; answers: Record<string, string> };
 // One line, without control characters.
 const line = (value: string | null, max: number) =>
@@ -27,5 +30,5 @@ export function prefillOf(hash: string, offer: { questions: Question[]; asksPhon
     const value = q.kind === "long" ? raw.replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n]/gu, "").trim().slice(0, APPOINTMENT_LIMITS.answer) : line(raw, q.kind === "phone" ? 40 : 300);
     if (value && (q.kind !== "choice" || q.options.includes(value)) && (q.kind !== "phone" || validPhone(value))) answers[q.id] = value;
   });
-  return { name: line(given.get("name"), 120), email: line(given.get("email"), 254), answers };
+  return { name: line(given.get("name"), 120), email: emailOf(line(given.get("email"), 254)), answers };
 }

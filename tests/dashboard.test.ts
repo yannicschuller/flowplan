@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, Page, View } from "../modules/shared/types";
+import type { TileLook } from "../modules/document-model/tile-look";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-dashboard-"));
@@ -14,8 +15,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { htmlState } = await import("../modules/document-model/document-server");
 const { rollJournal } = await import("../modules/journal/journal");
 const { tilesSchema, parseTiles, MAX_TILES } = await import("../modules/shared/dashboard-schema");
+const { compactLook, tileColor } = await import("../modules/document-model/tile-look");
 const { dashboardData } = await import("../modules/home/dashboard");
-const { dashboardSummary } = await import("../modules/document-model/dashboard-tiles");
+const { withContentLocale } = await import("../modules/platform/content-locale");
+const { copyDashboard, dashboardSummary, dashboardTiles } = await import("../modules/document-model/dashboard-tiles");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { currentStreak } = await import("../modules/journal/ui/journal-view");
 
@@ -78,6 +81,108 @@ test("tiles are validated: known types, defaults, unique ids, a maximum", () => 
     ["y"],
   );
   assert.deepEqual(parseTiles("{broken"), []);
+});
+
+test("a metric's look (#1809): checked, optional, the first rule that applies sets the colour", () => {
+  const tile = { id: "a", type: "number", source: tickets };
+  const look = { icon: "icon:Star", color: "green", hideSource: true, rules: [{ op: "below", value: 0, color: "red" }, { op: "from", value: 100, color: "teal" }] };
+  assert.deepEqual((tilesSchema.parse([{ ...tile, look }])[0] as { look?: unknown }).look, look);
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { color: "#ff0000" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { icon: "<b>" } }]));
+  assert.throws(() => tilesSchema.parse([{ ...tile, look: { rules: Array(4).fill(look.rules[0]) } }]));
+  const color = (value: number | null) => tileColor(look as TileLook, value);
+  assert.deepEqual([-0.01, 0, 99.9, 100, null].map(color), ["red", "green", "green", "teal", "green"]);
+  assert.equal(tileColor(undefined, 5), undefined);
+  // Nothing chosen: the tile is stored without a look.
+  assert.equal(compactLook({ icon: "", hideSource: false, rules: [] }), undefined);
+  assert.deepEqual(compactLook({ icon: "🎯", hideSource: false }), { icon: "🎯" });
+});
+
+test("a chart tile with several series (#1812): further values or a property, hidden and donut ones left out", async () => {
+  const base = { type: "chart", source: tickets, xField: "status", aggregate: "count" };
+  const measures = [{ field: "hours", aggregate: "sum" }, { field: "gone", aggregate: "max" }];
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [
+    { ...base, id: "m", kind: "line", measures },
+    { ...base, id: "s", kind: "bar", xField: "title", seriesField: "status", seriesMode: "stacked" },
+    { ...base, id: "same", kind: "bar", seriesField: "status" },
+    { ...base, id: "d", kind: "donut", measures },
+  ] });
+  const { data } = await dashboardData(viewer, await page(dashboard), "viewer");
+  const chart = (tile: string) => (data[tile] as { view: View }).view.chart!;
+  assert.deepEqual([chart("m").measures, chart("m").showLegend], [[measures[0]], true]);
+  assert.deepEqual([chart("s").seriesField, chart("s").seriesMode, chart("s").showLegend], ["status", "stacked", true]);
+  assert.deepEqual([chart("same").seriesField, chart("same").showLegend], [undefined, false]);
+  assert.equal(chart("d").measures, undefined);
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
+});
+
+test("page links (#1810): titles of readable pages only, renamed pages stay linked, copies point to copies", async () => {
+  const hub = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Start" })).id;
+  const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "document", title: "Handbuch" })).id;
+  await act({ action: "dashboard.save", pageId: hub, tiles: [{ id: "l", type: "links", title: "Los", links: [{ page: doc }, { page: tickets, label: "Support" }, { page: secret }] }] });
+  await act({ action: "page.update", pageId: doc, patch: { title: "Handbuch 2" } });
+  const seen = async (who: Identity) => ((await dashboardData(who, await page(hub), "viewer")).data.l as { pages: { id: string; title: string }[] }).pages.map((p) => p.title);
+  assert.deepEqual(await seen(owner), ["Handbuch 2", "Tickets", "Geheime Gehälter"]);
+  assert.deepEqual(await seen(viewer), ["Handbuch 2", "Tickets"]);
+  assert.equal((await dashboardSummary(viewer, await page(hub)))[0].text, "- Handbuch 2\n- Support");
+  await copyDashboard(await dashboardTiles(hub), dashboard, new Map([[doc, tickets]]));
+  assert.equal((await dashboardTiles(dashboard) as { links?: { page: string }[] }[])[0].links![0].page, tickets);
+  await copyDashboard([], dashboard, new Map());
+  assert.throws(() => tilesSchema.parse([{ id: "l", type: "links", links: Array(13).fill({ page: doc }) }]));
+});
+
+test("page links (#1810): names and ids of unreadable pages never leave the server, saving keeps them in place", async () => {
+  const hub = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "dashboard", title: "Links" })).id;
+  const make = async (title: string, where = space) => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: where, kind: "document", title })).id;
+  const [a, b, c] = [await make("A"), await make("B"), await make("C")], hidden = await make("Kündigungen", privateSpace);
+  const secretLink = { page: hidden, label: "Streng geheim" }, link = (page: string) => ({ page, label: "" });
+  const number = { id: "n", type: "number", size: "small", title: "Ziel", source: secret, view: "", aggregate: "sum", field: "gehalt", target: 98765, look: { rules: [{ op: "below", value: 43210, color: "red" }] } };
+  const save = async (links: unknown[], who: Identity, rest: unknown[] = []) => await act({ action: "dashboard.save", pageId: hub, tiles: [{ id: "l", type: "links", links }, ...rest] }, who);
+  await save([link(a), secretLink, link(b), link(c)], owner, [number]);
+  const leaks = (value: unknown) => [hidden, "Streng geheim", "Kündigungen", "98765", "43210", "gehalt"].filter((x) => JSON.stringify(value).includes(x));
+  type Links = { tiles: { links: { page: string }[] }[]; data: Record<string, { hidden?: number }> };
+  for (const who of [viewer, editor]) {
+    const sent = (await pageData(who, hub)) as unknown as { dashboard: Links };
+    assert.deepEqual(leaks(sent), []);
+    assert.deepEqual(sent.dashboard.tiles[0].links.map((l) => l.page), [a, b, c]);
+    // Editors learn that one is there, readers nothing.
+    assert.equal(sent.dashboard.data.l.hidden, who === editor ? 1 : undefined);
+  }
+  assert.deepEqual(leaks((await pageData(owner, hub) as any).dashboard), [hidden, "Streng geheim", "Kündigungen", "98765", "43210", "gehalt"]);
+  const stored = async () => ((await dashboardTiles(hub))[0] as unknown as { links: { page: string }[] }).links.map((l) => l.page);
+  // An editor turns the order round and adds nothing: behind A, where it was.
+  const tiles = ((await pageData(editor, hub)) as any).dashboard.tiles;
+  const answer = await save([link(c), link(b), link(a)], editor, [{ ...tiles[1], title: "Neu" }]);
+  assert.deepEqual(leaks(answer), []);
+  assert.deepEqual(await stored(), [c, b, a, hidden]);
+  assert.deepEqual((await dashboardTiles(hub))[1], { ...number, title: "Neu" });
+  // Its neighbour removed: behind the one before. Named by an older copy: not twice.
+  await save([link(b), { page: hidden, label: "x" }], editor);
+  assert.deepEqual((await dashboardTiles(hub) as any)[0].links, [link(b), secretLink]);
+  await save([], editor);
+  assert.deepEqual(await stored(), [hidden]);
+  // With the hidden one no more than twelve.
+  await assert.rejects(save(Array(12).fill(link(a)), editor));
+  // Who may read it removes it; one of a page that is gone goes by itself.
+  await save([link(a)], owner);
+  assert.deepEqual(await stored(), [a]);
+  await save([link(a), secretLink], owner);
+  await run("DELETE FROM pages WHERE id=?", hidden);
+  await save([link(a)], editor);
+  assert.deepEqual(await stored(), [a]);
+});
+
+test("a metric's target is written as its value is", async () => {
+  const money = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Geld" })).id;
+  await act({ action: "database.update", pageId: money, version: (await database(money)).version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "sum", name: "Summe", type: "number", format: "eur" }], views });
+  await act({ action: "row.create", pageId: money, cells: { title: "A", sum: 1000 } });
+  const tile = { type: "number", source: money, target: 4000 };
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [{ ...tile, id: "s", aggregate: "sum", field: "sum" }, { ...tile, id: "c" }] });
+  // The fork's default language is Japanese; the reader here is German.
+  const { data } = await withContentLocale("de", async () => dashboardData(viewer, await page(dashboard), "viewer")) as { data: Record<string, { targetText: string }> };
+  assert.match(data.s.targetText, /^4\.000,00\s€$/);
+  assert.equal(data.c.targetText, "4.000");
+  await act({ action: "dashboard.save", pageId: dashboard, tiles: [] });
 });
 
 test("a new dashboard page starts empty with the gauge icon", async () => {

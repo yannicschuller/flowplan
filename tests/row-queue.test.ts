@@ -4,6 +4,7 @@ import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRowChanges, createRowQueue, currentVersion, rowVersionKey } from "../modules/databases/row-queue";
+import { idempotencyKeyOf } from "../modules/platform/idempotency-key";
 
 type QueueBody = Parameters<typeof rowVersionKey>[0];
 
@@ -188,4 +189,32 @@ test("a refused creation takes the changes made meanwhile along", async () => {
   assert.equal(await title, null);
   assert.equal(await removed, null);
   assert.deepEqual(log, ["row.create"]);
+});
+
+test("changes without an answer are known, also those waiting behind another, each with the key it is sent with", async () => {
+  const changes = createRowChanges();
+  const keys: (string | undefined)[] = [];
+  let finish: (value: unknown) => void = () => {};
+  const send = (body: Record<string, unknown>) => {
+    keys.push(idempotencyKeyOf(body));
+    return new Promise<unknown>((done) => (finish = done));
+  };
+  const first = changes.run({ action: "row.update", pageId: "p", rowId: "r", version: 1, cells: { a: "1" } }, () => 1, send);
+  const second = changes.run({ action: "row.update", pageId: "p", rowId: "r", version: 1, cells: { b: "2" } }, () => 1, send);
+  // A move is no typed text: not kept.
+  void changes.run({ action: "row.move", rowId: "other", rowVersion: 1 }, () => 1, async () => null);
+  const open = changes.unsent();
+  assert.deepEqual(open.map((u) => u.body.cells), [{ a: "1" }, { b: "2" }]);
+  finish({ rowVersion: 2 });
+  await first;
+  await open[0].done;
+  assert.deepEqual(changes.unsent().map((u) => u.body.cells), [{ b: "2" }]);
+  // Sent with the newer version, and still as the same change.
+  assert.equal(keys.length, 2);
+  assert.ok(keys[0] && keys[1] && keys[0] !== keys[1]);
+  assert.deepEqual(open.map((u) => idempotencyKeyOf(u.body)), keys);
+  finish(null);
+  await second;
+  await open[1].done;
+  assert.deepEqual(changes.unsent(), []);
 });

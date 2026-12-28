@@ -8,34 +8,21 @@
 // (and the issue's address, if pasted) for the weekly digest.
 import { useAdminAction } from "./parts";
 import { detailSubhead } from "./monitoring-subhead";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowSquareOut, Copy } from "@phosphor-icons/react";
 import { githubIssue, publicReportText, type PublicErrorReport } from "@/modules/platform/error-report";
 import { issuePreviewStack } from "./monitoring-disclosure";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 
 export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorReport; onClose: () => void }) {
   const t = useT();
   const issue = githubIssue(report);
-  const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const [copying, setCopying] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const copyButton = () => () => clearTimeout(timer.current);
-  const copy = async () => {
-    clearTimeout(timer.current);
-    setCopied(false);
+  const text = () => {
     setCopyFailed(false);
-    setCopying(true);
-    try {
-      await navigator.clipboard.writeText(publicReportText(report));
-      setCopied(true);
-      timer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopyFailed(true);
-    }
-    setCopying(false);
+    return publicReportText(report);
   };
   const fields: [string, string][] = [
     [t("Was ist passiert?", "What happened?"), issue.fields.what],
@@ -67,9 +54,9 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
         ))}
         {copyFailed && <p role="alert">{t("Kopieren fehlgeschlagen.", "Copying failed.")}</p>}
         <div className="modal-actions">
-          <button type="button" className="button" ref={copyButton} disabled={copying} onClick={copy}>
-            <Copy size={15} aria-hidden /> {copied ? t("Kopiert", "Copied") : t("Bericht kopieren", "Copy report")}
-          </button>
+          <CopyButton className="button" icon={<Copy size={15} aria-hidden />} value={text} onRefused={() => setCopyFailed(true)}>
+            {t("Bericht kopieren", "Copy report")}
+          </CopyButton>
           <a className="button primary" href={issue.url} target="_blank" rel="noopener noreferrer">
             <ArrowSquareOut size={15} aria-hidden /> {t("Auf GitHub öffnen", "Open on GitHub")}
           </a>

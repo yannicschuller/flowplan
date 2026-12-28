@@ -326,7 +326,7 @@ test("trash pauses, restore stays paused; locked pages keep the draft", async ()
   await act({ action: "page.restore", pageId });
   assert.equal((await one<{ status: string }>("SELECT status FROM workflows WHERE page_id=?", pageId))!.status, "paused");
   await act({ action: "page.update", pageId, patch: { locked: true } });
-  await assert.rejects(act({ action: "workflow.draft", pageId, graph: chain(trigger) }), /gesperrt/);
+  await assert.rejects(act({ action: "workflow.draft", pageId, graph: chain(trigger) }), /schreibgeschützt/);
   // Activating and pausing stay possible on a locked page.
   assert.equal((await act({ action: "workflow.activate", pageId })).ok, true);
   await act({ action: "workflow.pause", pageId });

@@ -5,7 +5,7 @@
 import { isDoneWord, plainName } from "@/modules/shared/done-rule";
 import type { Field, FieldType } from "@/modules/shared/types";
 
-export const ISSUE_FIELDS = ["title", "body", "status", "labels", "assignee", "milestone", "number", "url"] as const;
+export const ISSUE_FIELDS = ["title", "body", "status", "labels", "assignee", "milestone", "number", "url", "repository"] as const;
 export type IssueField = (typeof ISSUE_FIELDS)[number];
 
 // The property types the sync reads and writes per issue field.
@@ -18,6 +18,7 @@ export const ISSUE_FIELD_TYPES = {
   milestone: ["date"],
   number: ["number", "text"],
   url: ["url", "text"],
+  repository: ["select"],
 } satisfies Record<IssueField, readonly FieldType[]>;
 // The type of a property created for a field without one.
 export const CREATE_TYPE = {
@@ -29,6 +30,7 @@ export const CREATE_TYPE = {
   milestone: "date",
   number: "number",
   url: "url",
+  repository: "select",
 } satisfies Record<IssueField, FieldType>;
 
 export type StatusEntry = { value: string; state: "open" | "closed"; label: string };

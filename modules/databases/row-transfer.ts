@@ -27,10 +27,12 @@ import { maintainRowOrders } from "./row-order-server";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { rowCreated } from "./record-hooks";
 import { cellText } from "@/modules/shared/cell-text";
+import { readNumber } from "@/modules/database-model/table-database";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { colorOptions, hasOwnOptions, optionColor } from "@/modules/database-model/option-colors";
 import { localUpload, publishUpload } from "@/modules/platform/storage";
+import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 
 const input = z.object({
   rowIds: z.array(z.uuid()).min(1).max(ROWS_BULK_MAX),
@@ -91,8 +93,8 @@ function convert(value: Row["cells"][string], from: Field, to: Field, addOption:
     case "text":
       return from.type === "checkbox" ? (value ? "✓" : "") : cellText(value);
     case "number": {
-      const n = isCellNumber(value) ? value : Number(String(value).replace(",", "."));
-      return Number.isFinite(n) ? n : undefined;
+      const n = isCellNumber(value) ? value : readNumber(String(value));
+      return n !== null && Number.isFinite(n) ? n : undefined;
     }
     case "relation":
       // Same target database only; parents of subtasks do not carry over.
@@ -149,7 +151,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: Pa
   // Neither side may be behind a journal PIN the person has not entered.
   await requireUnlocked(user, source);
   await requireUnlocked(user, target);
-  if (target.locked || (b.mode === "move" && source.locked)) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (target.locked || (b.mode === "move" && source.locked)) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const sourceFields = await fieldsOf(source.id);
   const targetFields = await fieldsOf(target.id);
   const targetBefore = structuredClone(targetFields);
@@ -194,6 +196,9 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: Pa
     await assertRowAccess(user, source, row, b.mode === "move");
     return row;
   });
+  // Copied files count against the workspace's quota, like a page copy's (the
+  // person's storage: with the command, modules/api/api.ts).
+  const quota = b.mode === "copy" ? await quotaCheckpoint(target.workspace_id) : null;
   const results: string[] = [];
   await lockFor(`row-positions:${target.id}`);
   let position = ((await one<{ p: number }>("SELECT COALESCE(MAX(position),0) p FROM rows WHERE page_id=?", target.id))?.p || 0) + 1;
@@ -216,7 +221,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: Pa
       const rewrite = (text: string) => text.replace(FILE_URL, (all, f: string) => `/api/files/${swap.get(f.toLowerCase()) || f}`);
       const rid = id();
       await run(
-        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,icon,cover,recurrence,access) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         rid,
         target.id,
         rewrite(JSON.stringify(cells)),
@@ -227,6 +232,13 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: Pa
         row.icon || "",
         row.cover || "",
         row.recurrence || "",
+        // A private record stays one, for the same people – as in every other copy.
+        row.access || "inherit",
+      );
+      await run(
+        "INSERT INTO row_grants(row_id,user_id,group_id,role) SELECT ?,user_id,group_id,role FROM row_grants WHERE row_id=?",
+        rid,
+        row.id,
       );
       if (html) await replaceRowDocument(rid, rewrite(html), user.id);
       results.push(rid);
@@ -258,6 +270,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: Pa
       results.push(row.id);
     }
   }
+  await quota?.();
   if (created.length || optionsAdded) colorOptions(targetFields, targetBefore);
   if (created.length || optionsAdded)
     await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(targetFields), target.id);

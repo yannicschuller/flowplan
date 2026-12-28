@@ -314,7 +314,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
       </ViewerStage>
       {/* Sheet tabs below, as in a spreadsheet. */}
       {sheets.length > 1 && (
-        <div className="flex shrink-0 gap-0.5 py-0 px-2 border-t border-t-border bg-surface overflow-x-auto" role="tablist" aria-label={t("Tabellenblätter", "Sheets")}>
+        <div className="flex shrink-0 gap-0.5 py-0 px-2 border-t border-t-border bg-surface overflow-x-auto" role="tablist" aria-label={t("Tabellenblätter", "Sheets||table")}>
           {sheets.map((label, i) => (
             <button
               key={i}

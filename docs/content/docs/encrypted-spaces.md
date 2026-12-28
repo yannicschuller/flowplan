@@ -1,5 +1,5 @@
 ---
-keywords: Ende-zu-Ende, E2E, Verschlüsselung, Passwort, privat, geschützte Seite, Schutzpasswort, Seite sperren
+keywords: Ende-zu-Ende, E2E, Verschlüsselung, Passwort, privat, geschützte Seite, Schutzpasswort, Seite sperren, Seite schützen, mit Passwort schützen
 ---
 
 # Verschlüsselte Bereiche
@@ -64,7 +64,7 @@ Ein [Ordner](/folders) im verschlüsselten Bereich sieht aus wie jeder andere. D
 - **Was geht:** Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, [Versionen](/folders), Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.
 - **Grenzen:** 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.
 - **In einen normalen Bereich** verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.
-- **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben.
+- **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) der Instanz.
 - Zwischen Bereichen kommt nur die aktuelle Version mit.
 
 Wie viele Dateien es sind, ihre ungefähre Größe, wer sie wann hochgeladen hat und die Namen der Ordner (ohne **Titel verschlüsseln**) sieht der Server.
@@ -105,13 +105,13 @@ Unter **Bereich verwalten → Schutzpasswort** legt fest, wer den Bereich verwal
 
 ### Seite schützen
 
-Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste **Seite schützen**. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite ein Schloss, ihr Titel bleibt sichtbar. **Schutz aufheben** geht nur, solange der Bereich entsperrt ist.
+Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste **Mit Passwort schützen**. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite einen Schlüssel, ihr Titel bleibt sichtbar. Ausschalten lässt sich der Schutz an derselben Stelle (bis 0.17.0 **Passwortschutz aufheben**), aber nur, solange der Bereich entsperrt ist.
 
 Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist.
 
 ### Entsperren
 
-Eine geschützte Seite zeigt zuerst **Diese Seite ist geschützt**. Mit dem Schutzpasswort oder **Mit Passkey entsperren** öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü **Jetzt sperren** wählst.
+Eine geschützte Seite zeigt zuerst **Diese Seite ist geschützt**. Mit dem Schutzpasswort oder **Mit Passkey entsperren** öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü **Passwort wieder verlangen** wählst.
 
 Der Passkey muss dich erkennen: Face ID, Touch ID, Windows Hello, Fingerabdruck oder die PIN des Geräts. Ein Sicherheitsschlüssel, der nur die Berührung prüft, genügt nicht. Einen Passkey legst du unter **Einstellungen → Konto & Sicherheit → Passkeys** an. In der App für iPhone, iPad und Android, deren Fenster keine Passkeys anbietet, entsperrst du stattdessen mit Face ID, Touch ID oder dem Fingerabdruck (siehe unten); in der Desktop-App gibt es den Passkey dort, wo ihr Fenster Passkeys kann (Windows Hello, Touch ID in neueren Versionen für den Mac), sonst ebenfalls nur das Passwort.
 

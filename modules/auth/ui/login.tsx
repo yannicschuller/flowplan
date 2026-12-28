@@ -39,6 +39,8 @@ import { isAccountTabKey } from "@/modules/shared/tab-storage";
 const PlainHttpNote = lazy(() => import("./plain-http-note").then((m) => ({ default: m.PlainHttpNote })));
 const SetupTokenNote = lazy(() => import("./plain-http-note").then((m) => ({ default: m.SetupTokenNote })));
 
+// Only for "Link erneut senden": it is not part of the first load of the sign-in page.
+const ConfirmButton = lazy(() => import("@/modules/ui/ui/confirm-button").then((m) => ({ default: m.ConfirmButton })));
 // Restoring a backup at setup is rare: its code (and the table of server
 // messages it uses) loads only when chosen.
 const SetupRestore = lazy(() => import("@/modules/auth/ui/setup-restore").then((m) => ({ default: m.SetupRestore })));
@@ -284,20 +286,24 @@ export default function Login({
     markSignedIn();
     location.reload();
   };
-  const run = (key: string, action: () => Promise<void>) => {
+  const begin = (key: string) => {
     setBusy(key);
     setMessage("");
     // The link in the error goes with the error; the line under the buttons stays.
     setPasskeyFallback((was) => (was === "unknown" ? "failed" : was));
-    action().catch((e) => {
-      const message = authMessage(e);
-      if (e instanceof LoginRefusal && e.dormant) {
-        setMode("signin");
-        setNotice(message);
-        setRequest(e.request || "");
-      } else setMessage(message);
-      setBusy("");
-    });
+  };
+  const refused = (e: Parameters<typeof authMessage>[0]) => {
+    const message = authMessage(e);
+    if (e instanceof LoginRefusal && e.dormant) {
+      setMode("signin");
+      setNotice(message);
+      setRequest(e.request || "");
+    } else setMessage(message);
+    setBusy("");
+  };
+  const run = (key: string, action: () => Promise<void>) => {
+    begin(key);
+    action().catch(refused);
   };
   const field = (form: FormData, name: string) => String(form.get(name) || "");
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -727,21 +733,27 @@ export default function Login({
                 )}
               </p>
               <small className="muted">{t("Nichts angekommen? Schau auch im Spam-Ordner nach.", "Nothing arrived? Also check the spam folder.")}</small>
-              <button
-                type="button"
-                className="button wide"
-                disabled={!hydrated || !!busy}
-                onClick={() =>
-                  run("resend", async () => {
-                    await post("verify-resend", { email: pendingEmail });
-                    setBusy("");
-                    setNotice(t("Der Link ist erneut unterwegs.", "The link is on its way again."));
-                  })
-                }
-              >
-                {busy === "resend" ? <SpinnerGap className="spin" /> : <EnvelopeSimple size={18} />}
-                {t("Link erneut senden", "Send the link again")}
-              </button>
+              <Suspense fallback={<div className="button wide" aria-hidden="true" style={{ visibility: "hidden" }} />}>
+                <ConfirmButton
+                  className="button wide"
+                  disabled={!hydrated || !!busy}
+                  icon={<EnvelopeSimple size={18} />}
+                  done={t("Unterwegs", "On its way")}
+                  onClick={async () => {
+                    begin("resend");
+                    try {
+                      await post("verify-resend", { email: pendingEmail });
+                      setBusy("");
+                      return true;
+                    } catch (e) {
+                      refused(e);
+                      return false;
+                    }
+                  }}
+                >
+                  {t("Link erneut senden", "Send the link again")}
+                </ConfirmButton>
+              </Suspense>
             </div>
           )}
           {passwordForm && mode === "totp" && (

@@ -281,7 +281,7 @@ function describe(rule: Automation, fields: Field[], members: Pick<User, "id" | 
             ? slaTriggerLabel(tr, t)
           : tr.to
             ? `${name(tr.field)} → ${tr.to}`
-            : t(`${name(tr.field)} ändert sich`, `${name(tr.field)} changes`);
+            : t(`${name(tr.field)} ändert sich`, `${name(tr.field)} changes||trigger`);
   const then = rule.actions
     .map((a) =>
       a.type === "task"
@@ -409,7 +409,7 @@ function AutomationEditor({
         <input value={r.name} maxLength={120} placeholder={t("z. B. Abschlussdatum setzen", "e.g. Set completion date")} onChange={(e) => setR({ ...r, name: e.target.value })} />
       </label>
       <fieldset>
-        <legend>{t("Wenn", "When")}</legend>
+        <legend>{t("Wenn", "When||condition")}</legend>
         <Select
           aria-label={t("Auslöser", "Trigger")}
           value={trigger.type}

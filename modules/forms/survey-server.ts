@@ -37,7 +37,8 @@ const inputSchema = z.object({
     .default({}),
 });
 
-export async function saveSurvey(page: Pick<Page, "id">, raw: Parameters<typeof inputSchema.parse>[0]) {
+// `hidden`: the properties the person does not read; they stay as they are.
+export async function saveSurvey(page: Pick<Page, "id">, raw: Parameters<typeof inputSchema.parse>[0], hidden = new Set<string>()) {
   const b = inputSchema.parse(raw);
   const sentForm = z.util.isObject(raw) && z.util.isObject(raw.form) ? raw.form : {};
   const [db] = await orm
@@ -52,6 +53,10 @@ export async function saveSurvey(page: Pick<Page, "id">, raw: Parameters<typeof 
   const refs = new Map<string, string>();
   const want = (ref: string, name: string, type: Field["type"], options?: string[]) => {
     const existing = ref.startsWith("new:") ? undefined : fields.find((f) => f.id === ref);
+    if (existing && hidden.has(existing.id)) {
+      refs.set(ref, existing.id);
+      return;
+    }
     if (existing && existing.type === type) {
       existing.name = name;
       if (options) existing.options = [...new Set(options)];

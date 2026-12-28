@@ -29,7 +29,7 @@ import { mailErrorText } from "./use-mail";
 import "@/modules/mail/ui/serial-mail.css";
 
 type T = (de: string, en: string) => string;
-type Field = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; unit?: string };
+type Field = { id: string; name: string; type: string; noTime?: boolean; decimals?: number; format?: string; unit?: string };
 type List = {
   fields: Field[];
   emailFields: { id: string; name: string }[];

@@ -57,8 +57,18 @@ export function assertEditableTitle(next: Field[], before: Field[]) {
 // already has a time may keep it).
 export function assertNoNewTimes(fields: Field[], cells: Row["cells"], before: Row["cells"] = {}) {
   for (const f of fields)
+    // An object such as { start, end } is no date: it was kept as it came
+    // and shown as "[object Object]".
+    if (f.type === "date" && (z.util.isObject(cells[f.id]) || Array.isArray(cells[f.id]))) throw new HttpError(400, `${f.name}: Ungültiges Datum.`);
+  for (const f of fields)
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
       throw new HttpError(400, `${f.name}: ${NO_TIME_MESSAGE}`);
+}
+// The dates of a new record: a text such as "2026-12-27", empty or none.
+export function assertDates(fields: Field[], cells: Row["cells"]) {
+  for (const f of fields)
+    if (f.type === "date" && cells[f.id] !== undefined && cells[f.id] !== null && cells[f.id] !== "" && !validDateValue(cells[f.id]))
+      throw new HttpError(400, `${f.name}: Ungültiges Datum.`);
 }
 const cellPatch = z.record(z.string(), z.unknown());
 // `before`: the record's cells as stored, when it exists – links to

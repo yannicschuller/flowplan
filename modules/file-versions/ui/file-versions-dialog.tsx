@@ -148,7 +148,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
         {!data && !error && <ListSkeleton rows={3} />}
         {data && (
           <>
-            {!data.canChange && <p className={QUIET}>{t("Die Seite ist gesperrt. Ansehen und herunterladen geht, ändern nicht.", "The page is locked. You can view and download, but not change anything.")}</p>}
+            {!data.canChange && <p className={QUIET}>{t("Die Seite ist schreibgeschützt. Ansehen und herunterladen geht, ändern nicht.", "The page is read-only. You can view and download, but not change anything.")}</p>}
             <ol className="m-0 p-0 list-none" aria-label={t("Versionen, neueste zuerst", "Versions, newest first")}>
               {data.versions.map((version) => {
                 const label = t(`Version ${version.version}`, `Version ${version.version}`);
@@ -158,7 +158,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                     <span className="display-grid min-w-0 flex-[1_1_12.5rem] gap-0.5">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <strong className="text-md font-semibold">{label}</strong>
-                        {!version.id && <span className={BADGE}>{t("Aktuell", "Current")}</span>}
+                        {!version.id && <span className={BADGE}>{t("Aktuell", "Current||version")}</span>}
                         {version.annotated && <span className={BADGE}>{t("Mit Anmerkungen", "Annotated")}</span>}
                       </span>
                       <span className="text-md text-muted-foreground wrap-anywhere">{[at(version.createdAt), version.sentBy !== undefined ? (version.sentBy ? t(`geschickt von ${version.sentBy}`, `sent by ${version.sentBy}`) : t("über einen Link geschickt", "sent through a link")) : version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
@@ -170,7 +170,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                           href={version.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={t("Ansehen", "View")}
+                          title={t("Ansehen", "View||action")}
                           aria-label={t(`${label} ansehen`, `View ${label}`)}
                           {...preview}
                           onClick={(e) => {

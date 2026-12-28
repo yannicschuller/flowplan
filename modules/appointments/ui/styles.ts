@@ -31,7 +31,8 @@ export const BOOKING_QUIET = cn("m-0 text-md text-muted-foreground");
 // Somebody's own words: their line breaks stay.
 export const BOOKING_TEXT = cn("m-0 text-md leading-normal whitespace-pre-wrap wrap-anywhere");
 export const BOOKING_FORM = cn("display-grid max-w-120 grid-cols-[minmax(0,1fr)] gap-4");
-export const BOOKING_INPUT = cn("min-h-11 w-full");
+// iPhone and iPad zoom into a field with smaller text.
+export const BOOKING_INPUT = cn("min-h-11 w-full pointer-coarse:text-lg");
 
 // ---- Fields, buttons and problems
 export const FIELD = cn("display-grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2");

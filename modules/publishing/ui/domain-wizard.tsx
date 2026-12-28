@@ -28,6 +28,7 @@
 import { useRef, useState, type RefObject } from "react";
 import { ArrowSquareOut, Globe, LockSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { REGISTRARS, dnsRecords, domainInput, domainProblem, domainStage, zoneOf, type DnsRecord, type Registrar } from "@/modules/publishing/domain-setup";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { publishingError, usePublishingAction } from "./publishing-action";
 import { api } from "@/modules/ui/ui/ui";
@@ -146,7 +147,7 @@ export function DomainWizard({
       id: "check",
       label: t("Prüfen", "Check"),
       skippable: true,
-      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={verify} />,
+      content: <CheckStep domain={domain} busy={busy} error={error} onVerify={async () => !!(await verify())?.domain?.verified} />,
     },
     { id: "https", label: "HTTPS", skippable: true, content: <HttpsStep domain={domain} /> },
     { id: "page", label: t("Seite", "Page"), content: <PageStep domain={domain} title={title} pages={pages} /> },
@@ -291,7 +292,7 @@ function DnsStep({ domain, appHost }: { domain: DomainState["domain"]; appHost: 
   );
 }
 
-function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["domain"]; busy: string; error: string; onVerify: () => void }) {
+function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["domain"]; busy: string; error: string; onVerify: () => Promise<boolean> }) {
   const t = useT();
   if (!domain) return <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("Trag zuerst die Domain ein.", "Add the domain first.")}</p>;
   const stage = domainStage(domain);
@@ -300,9 +301,9 @@ function CheckStep({ domain, busy, error, onVerify }: { domain: DomainState["dom
     <div className="setup-step display-grid gap-fixed-14 min-w-[0]">
       <p className="wizard-hint text-secondary-text [font-size:var(--text-sm-plus)] [line-height:1.45]">{t("K-Note sucht den TXT-Eintrag. Erst wenn er gefunden ist, zeigt die Domain die Veröffentlichung.", "K-Note looks for the TXT record. Only once it is found does the domain show the publication.")}</p>
       <div className="setup-inline flex flex-wrap items-center gap-fixed-8">
-        <button type="button" className="button primary" disabled={!!busy || stage === "verified"} onClick={onVerify}>
-          <MagnifyingGlass size={16} aria-hidden /> {busy === "verify" ? t("Wird geprüft …", "Checking …") : stage === "failed" ? t("Erneut prüfen", "Check again") : t("Jetzt prüfen", "Check now")}
-        </button>
+        <ConfirmButton className="button primary" disabled={!!busy || stage === "verified"} icon={<MagnifyingGlass size={16} aria-hidden />} done={t("Bestätigt", "Verified")} onClick={onVerify}>
+          {stage === "failed" ? t("Erneut prüfen", "Check again") : t("Jetzt prüfen", "Check now")}
+        </ConfirmButton>
       </div>
       {error && <SetupNote tone="error" title={error} />}
       {stage === "verified" ? (

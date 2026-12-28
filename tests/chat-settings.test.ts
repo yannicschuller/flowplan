@@ -365,3 +365,13 @@ test("every new message has its English", () => {
     assert.notEqual(localizedMessage(text, "en"), text, text);
   }
 });
+
+test("taken out of a private channel, an admin of it is none when they come back", async () => {
+  const channel = createdResult(await act(olga, { action: "chat.channel.create", spaceId: team, name: "leitung-klein", private: true, members: [ed.id] })).id;
+  const admins = async () => (await all<{ user_id: string }>("SELECT user_id FROM chat_admins WHERE channel_id=?", channel)).map((r) => r.user_id);
+  await act(olga, { action: "chat.channel.admins", channelId: channel, add: [ed.id] });
+  assert.ok((await admins()).includes(ed.id));
+  await act(olga, { action: "chat.channel.members", channelId: channel, remove: [ed.id] });
+  await act(olga, { action: "chat.channel.members", channelId: channel, add: [ed.id] });
+  assert.ok(!(await admins()).includes(ed.id));
+});

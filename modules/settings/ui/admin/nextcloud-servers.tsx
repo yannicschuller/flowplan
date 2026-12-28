@@ -7,7 +7,7 @@
 import { useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { SaveActions, useSaveButton } from "@/modules/ui/ui/form-primitives";
 import { useInstanceSettings } from "./parts";
 
 const listOf = (text: string) =>
@@ -20,7 +20,7 @@ export function NextcloudServers() {
   const t = useT();
   const id = useId();
   const { settings, save } = useInstanceSettings();
-  const [status, run] = useSaveState();
+  const [status, run] = useSaveButton();
   const stored = (settings?.nextcloudServers ?? []).join("\n");
   const [edit, setEdit] = useState<{ base: string; text: string } | null>(null);
   if (edit && edit.base !== stored) setEdit(null);
@@ -43,21 +43,7 @@ export function NextcloudServers() {
     >
       <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
         <textarea id={id} readOnly={status.state === "saving"} rows={3} maxLength={6000} placeholder="https://cloud.example.org" value={draft} onChange={(e) => setEdit({ base: stored, text: e.target.value })} spellCheck={false} />
-        {(dirty || status.state !== "idle") && (
-          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
-            {dirty && (
-              <>
-                <button type="button" className="button" onClick={() => setEdit(null)} disabled={status.state === "saving"}>
-                  {t("Verwerfen", "Discard")}
-                </button>
-                <button type="button" className="button primary" onClick={() => run(() => save({ nextcloudServers: listOf(draft) }))} disabled={status.state === "saving"}>
-                  {t("Speichern", "Save")}
-                </button>
-              </>
-            )}
-            <SaveState status={status} />
-          </span>
-        )}
+        <SaveActions dirty={dirty} status={status} onDiscard={() => setEdit(null)} onSave={() => run(() => save({ nextcloudServers: listOf(draft) }))} />
       </div>
     </SettingRow>
   );

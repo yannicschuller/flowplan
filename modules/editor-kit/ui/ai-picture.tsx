@@ -15,6 +15,7 @@ import { errorMessage, errorText } from "@/modules/platform/error-message";
 import { PICTURE_LIMITS, type PictureAnswer, type PictureMode, type PicturePlace } from "@/modules/shared/picture-shared";
 import { renderDiagram } from "@/modules/editor-kit/mermaid-render";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { AiProviderFooter } from "@/modules/ui/ui/ai-context";
 import { blobBase64 } from "@/modules/ui/picture-data";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -71,7 +72,6 @@ export function AiPictureDialog({
   const [step, setStep] = useState<Step>("ready");
   const [answer, setAnswer] = useState<PictureAnswer | null>(null);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [placing, setPlacing] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
@@ -122,7 +122,6 @@ export function AiPictureDialog({
         setStep("ready");
         return;
       }
-      setCopied(false);
       setAnswer(result);
       setStep("done");
     } catch (cause) {
@@ -158,15 +157,6 @@ export function AiPictureDialog({
   const checked = source === null || diagram?.source === source;
   const problem = source !== null && diagram?.source === source ? diagram.problem : "";
 
-  const copy = async () => {
-    if (!answer) return;
-    try {
-      await navigator.clipboard.writeText(contentOf(answer));
-      setCopied(true);
-    } catch {
-      // No clipboard access here: the text stays in the field to copy by hand.
-    }
-  };
   const run = async (action: PictureAction) => {
     if (placing) return;
     setPlacing(true);
@@ -219,7 +209,6 @@ export function AiPictureDialog({
               spellCheck={answer.kind === "text"}
               rows={Math.min(12, Math.max(4, contentOf(answer).split("\n").length + 1))}
               onChange={(e) => {
-                setCopied(false);
                 setAnswer(withContent(answer, e.target.value));
               }}
             />
@@ -230,9 +219,7 @@ export function AiPictureDialog({
               <button type="button" className="button" disabled={placing} onClick={() => setStep("ready")}>
                 <ArrowLeft size={16} /> {t("Zurück", "Back")}
               </button>
-              <button type="button" className="button" onClick={copy}>
-                <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button" icon={<ClipboardText size={16} />} value={contentOf(answer)} />
             </span>
             <span className="ai-picture-inserts">
               {actions(answer, mode).map((action) => (

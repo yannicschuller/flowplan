@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { displayDate } from "@/modules/shared/display-date";
 import { PublicOutline } from "@/modules/documents/ui/document-outline";
 import { moduleOff, pageModule } from "@/modules/feature-modules/instance-modules";
 import { instanceSettings } from "@/modules/instance/instance-settings";
@@ -9,6 +8,7 @@ import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
 import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links";
 import { choiceChipClass, columnTint } from "@/modules/database-model/option-colors";
 import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server";
+import { localeTag } from "@/modules/i18n/i18n";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import { isPlainView, splitViewSource } from "@/modules/shared/image-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
@@ -45,8 +45,7 @@ import {
   databaseGroups,
   groupingField,
 } from "@/modules/database-model/database-groups";
-import { displayText } from "@/modules/database-model/field-format";
-import type { ClockHours } from "@/modules/shared/clock-pref";
+import { publicText, type PublicReader } from "@/modules/publishing/public-value";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { PublicationCopy } from "./publication-copy";
@@ -59,6 +58,7 @@ import { defaultColumnWidth } from "@/modules/databases/column-widths";
 import { isViewableImage } from "@/modules/files/file-image-group";
 import { FileThumbnails } from "@/modules/files/ui/file-thumbnails";
 import { cardFields, cardRows } from "@/modules/database-model/card-fields";
+import { CardCheck } from "@/modules/ui/ui/card-check";
 import { SharedInteractions } from "./shared-interactions";
 import { SharedCanvas } from "./shared-canvas";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
@@ -77,6 +77,8 @@ import { PublicFolder } from "@/modules/folders/ui/public-folder";
 import { publicFolder, publicFolderState } from "@/modules/folders/folder-share";
 import { publicPageClass } from "@/modules/publishing/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/modules/publishing/public-nav";
+import { LocalDay } from "@/modules/ui/ui/local-day";
+import { around, DAY } from "@/modules/publishing/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { PublicSiteNav } from "./public-site-nav";
 import { showsSidebar, siteAncestors, siteNodes } from "@/modules/publishing/public-site";
@@ -99,8 +101,8 @@ const textCell = z.string();
 function isTextCell(value: Row["cells"][string]): value is string {
   return textCell.safeParse(value).success;
 }
-// `hours`: the reader's clock (#1276) for dates without their own format.
-function publicValue(f: Field, value: Row["cells"][string], fields: Field[], options: { links: boolean; block?: boolean; hours?: ClockHours }) {
+// `reader`: the visitor's language and clock (#1276), the database's sprints.
+function publicValue(f: Field, value: Row["cells"][string], fields: Field[], options: { links: boolean; block?: boolean; reader: PublicReader }) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -110,7 +112,7 @@ function publicValue(f: Field, value: Row["cells"][string], fields: Field[], opt
     if (href) return <LinkFileIcon href={href} text={isTextCell(value) ? value : href} link={options.links} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", options.hours);
+  if (!isFormattedText(f, fields)) return publicText(f, value, { ...options.reader, fields });
   if (!isTextCell(value) || !value.trim()) return "";
   return <InlineText value={value} links={options.links} oneLine={!options.block} />;
 }
@@ -340,10 +342,9 @@ async function renderPublishedPage({
   // Times of date properties without their own format (#1276).
   const readerLocale = await requestLocale();
   const hours = await requestClockHours(readerLocale);
-  const date = (value: string | null | undefined) =>
-    value
-      ? displayDate(new Date(value.replace(" ", "T") + "Z"), "UTC")
-      : "";
+  const tag = localeTag(readerLocale);
+  const reader: PublicReader = { t, tag, hours, sprints: d?.settings?.sprints };
+  const date = (value: string | null | undefined) => value && <LocalDay at={Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
   const rowHref = (rowId: string) => recordHref(href(page.id), rowId, viewState);
@@ -438,8 +439,7 @@ async function renderPublishedPage({
       {publication && (
         <div className="publication-meta">
           <span className="muted">
-            {publication.published_at &&
-              t(`Veröffentlicht am ${date(publication.published_at)} · `, `Published on ${date(publication.published_at)} · `)}
+            {publication.published_at && around(t(`Veröffentlicht am ${DAY} · `, `Published on ${DAY} · `), date(publication.published_at))}
             {t("Zuletzt geändert am", "Last changed on")}{" "}{date(page.updated_at)}
           </span>
           {/* On the address for public pages (#819) there is no session: the
@@ -592,7 +592,7 @@ async function renderPublishedPage({
           recordLink: (r) => rowHref(r.id),
           editable: context.role === "editor" && !page.locked, token, pageId: page.id })
       ) : d && !record && activeView?.type === "timeline" ? (
-        await PublicTimeline({ pageId: page.id, records, fields: d.fields, view: activeView, recordLink: (r) => rowHref(r.id) })
+        await PublicTimeline({ pageId: page.id, records, fields: d.fields, view: activeView, recordLink: (r) => rowHref(r.id), sprints: reader.sprints })
       ) : d && !record && activeView?.type === "feed" ? (
         <div className="public-feed display-grid gap-fixed-28">
           {await mapAsync(records.slice(0, 50), async (r) => {
@@ -612,7 +612,7 @@ async function renderPublishedPage({
                     .slice(0, 4)
                     .map((f) => (
                       <span key={f.id}>
-                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true, hours })}
+                        {f.name}: {publicValue(f, r.cells[f.id], d.fields, { links: true, reader })}
                       </span>
                     ))}
                 </p>
@@ -634,12 +634,12 @@ async function renderPublishedPage({
         </div>
       ) : d && !record && activeView?.type === "checklist" ? (
         await PublicChecklist({ records, fields: d.fields, view: activeView, settings: d.settings,
-          value: (f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false, hours }),
+          value: (f, r) => publicValue(f, r.cells[f.id], d.fields, { links: false, reader }),
           recordLink: (r) => rowHref(r.id) })
       ) : d && !record && activeView?.type === "chart" ? (
-        await PublicChart({ records, fields: d.fields, view: activeView })
+        await PublicChart({ records, fields: d.fields, view: activeView, sprints: reader.sprints })
       ) : d && !record && activeView?.type === "board" ? (
-        await PublicBoard({ records, fields: d.fields, view: activeView, visible: visible || [], link: (r) => rowHref(r.id) })
+        await PublicBoard({ records, fields: d.fields, view: activeView, visible: visible || [], link: (r) => rowHref(r.id), reader })
       ) : d && !record && activeView?.type === "gallery" ? (
         <div className="gallery gallery-size-medium public-gallery">
           {await mapAsync(records, async (r) => {
@@ -664,7 +664,7 @@ async function renderPublishedPage({
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
                     <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
-                        <span key={f.id}>{publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}</span>
+                        <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], d.fields, { links: false, reader })}</span>
                       ))}
                     </span>
                   ))}
@@ -682,13 +682,11 @@ async function renderPublishedPage({
               href={rowHref(r.id)}
             >
               <span>{cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}</span>
-              <span>
-                {(visible || [])
-                  .filter((f) => f.id !== d.fields[0]?.id)
-                  .slice(0, 3)
+              <span className="record-list-properties">
+                {cardFields(visible || [], r.cells, [d.fields[0]?.id], { unticked: false })
                   .map((f) => (
                     <span key={f.id}>
-                      {publicValue(f, r.cells[f.id], d.fields, { links: false, hours })}
+                      {publicValue(f, r.cells[f.id], d.fields, { links: false, reader })}
                     </span>
                   ))}
               </span>
@@ -718,7 +716,7 @@ async function renderPublishedPage({
                       ) : filesFields.includes(f) ? (
                         publicFileCell(f, r.cells[f.id])
                       ) : (
-                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, hours })
+                        publicValue(f, r.cells[f.id], d.fields, { links: true, block: !!activeView?.wrapCells, reader })
                       );
                     return (
                       <td key={f.id}>
@@ -744,7 +742,7 @@ async function renderPublishedPage({
                       ) : f.type === "files" ? (
                         await PublicFiles({ value: record.cells[f.id], token, pageId: page.id })
                       ) : (
-                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true, hours }) || "—"
+                        publicValue(f, record.cells[f.id], d.fields, { links: true, block: true, reader }) || "—"
                       )}
                     </dd>
                   </div>
@@ -799,20 +797,21 @@ async function PublicBoard({
   view,
   visible,
   link,
+  reader,
 }: {
   records: Row[];
   fields: Field[];
   view: View;
   visible: Field[];
   link: (row: Row) => string;
+  reader: PublicReader;
 }) {
   const t = await serverT();
-  const hours = await requestClockHours(await requestLocale());
   const field = groupingField(fields, view);
   // Groups by people or relations would reveal hidden data.
   const groups =
     field && visible.some((f) => f.id === field.id)
-      ? configuredGroups(databaseGroups(records, field, {}), view)
+      ? configuredGroups(databaseGroups(records, field, {}, [], t, { fields, zone: "UTC", hours: reader.hours, tag: reader.tag }), view)
       : [{ key: "all", label: t("Alle Einträge", "All records"), value: null, rows: records }];
   const tint = (g: { value: unknown; label: string }) => {
     const color = view.tintColumns !== false && field?.optionColors ? columnTint(field, g.value === null ? null : g.label) : undefined;
@@ -841,7 +840,7 @@ async function PublicBoard({
                 {cardRows(cardFields(visible, r.cells, [fields[0]?.id, field?.id])).map((row) => (
                   <span key={row.kind} className={`card-row card-row-${row.kind}`}>
                     {row.fields.map((f) => (
-                      <span key={f.id}>{publicValue(f, r.cells[f.id], fields, { links: false, hours })}</span>
+                      <span key={f.id}>{f.type === "checkbox" ? <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} /> : publicValue(f, r.cells[f.id], fields, { links: false, reader })}</span>
                     ))}
                   </span>
                 ))}

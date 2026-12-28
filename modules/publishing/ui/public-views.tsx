@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PublicReader } from "@/modules/publishing/public-value";
 import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server";
 import { localeTag } from "@/modules/i18n/i18n";
 import { Temporal } from "@/modules/shared/date-values";
@@ -6,12 +7,16 @@ import { calendarWeekStart, weekdayLabels } from "@/modules/database-model/datab
 import { PublicCalendarGrid } from "./public-calendar-grid";
 import { cellText } from "@/modules/database-model/database";
 import {
-  chartAggregates,
+  measureLabel,
   chartConfigError,
   chartFlowUnit,
   chartFlows,
   chartPalettes,
   chartPoints,
+  chartDateField,
+  chartDateLabel,
+  chartNumberText,
+  drawnPoints,
   chartSeries,
   defaultChart,
 } from "@/modules/database-model/database-chart";
@@ -310,17 +315,19 @@ export async function PublicTimeline({
   fields,
   view,
   recordLink,
+  sprints,
 }: {
   pageId: string;
   records: Row[];
   fields: Field[];
   view: View;
+  sprints?: PublicReader["sprints"];
   recordLink: (row: Row) => string;
 }) {
   const t = await serverT();
   const locale = await requestLocale();
   const tag = localeTag(locale);
-  const { rows, ...data } = publicTimelineData(pageId, records, fields, view, t, await requestClockHours(locale));
+  const { rows, ...data } = publicTimelineData(pageId, records, fields, view, t, await requestClockHours(locale), tag, sprints);
   return (
     <section className="public-timeline timeline-view" aria-label={t("Timeline", "Timeline")}>
       <PublicTimelineGrid
@@ -343,34 +350,38 @@ export async function PublicChart({
   records,
   fields,
   view,
+  sprints,
 }: {
   records: Row[];
   fields: Field[];
   view: View;
+  sprints?: PublicReader["sprints"];
 }) {
   const t = await serverT();
+  const tag = localeTag(await requestLocale());
   const config = view.chart || defaultChart(fields);
-  const points = chartPoints(records, fields, config).slice(0, 100);
+  // Groups, series and values written as the app's chart writes them, in the
+  // visitor's language (modules/database-model/database-chart.ts).
+  const group = fields.find((f) => f.id === config.xField),
+    seriesField = fields.find((f) => f.id === config.seriesField);
+  const points = drawnPoints(chartPoints(records, fields, config, {}, [], t, { sprints }), config, chartDateField(group)).map((p) => ({ ...p, label: chartDateLabel(p.key, p.label, group, config.dateBucket, t, tag) }));
   // Series (by a property or further values): one bar per series and group.
-  const { series, values } = config.kind === "donut" ? { series: [], values: new Map() } : chartSeries(points, fields, config);
+  const { series: named, values } = config.kind === "donut" ? { series: [], values: new Map() } : chartSeries(points, fields, config, {}, [], t, { sprints });
+  const series = config.measures?.length ? named : named.map((x) => ({ ...x, label: chartDateLabel(x.key, x.label, seriesField, config.dateBucket, t, tag) }));
   const seriesMax = Math.max(
     0,
     ...[...values.values()].flatMap((row) => [...row.values()].map((v) => Math.abs(v.value || 0))),
   );
-  const tag = localeTag(await requestLocale());
   const max = Math.max(0, ...points.map((p) => Math.abs(p.value || 0)));
   const colors = chartPalettes[config.palette || "default"];
-  const format = (value: number | null) =>
-    value === null
-      ? "—"
-      : value.toLocaleString(tag, { maximumFractionDigits: 2 });
-  const measure =
-    config.aggregate === "count"
-      ? t(chartAggregates.count)
-      : t(`${chartAggregates[config.aggregate]} von ${fields.find((f) => f.id === config.yField)?.name || ""}`, `${t(chartAggregates[config.aggregate])} of ${fields.find((f) => f.id === config.yField)?.name || ""}`);
+  const format = (value: number | null, key = "m0") => {
+    const measure = config.measures?.[Number(key.slice(1)) - 1];
+    return chartNumberText(value, measure ? measure.aggregate : config.aggregate, measure ? measure.field : config.yField, fields, false, tag);
+  };
+  const measure = measureLabel(config.aggregate, config.yField, fields, t);
   // Flow diagrams (#427): the SVG (escaped text) and a table of the flows.
   if (config.kind === "flow") {
-    const { flows, graph } = chartFlows(records, fields, config);
+    const { flows, graph } = chartFlows(records, fields, config, {}, [], t, { sprints }, tag);
     return (
       <section className="public-chart" aria-label={t(`Sankey-Diagramm: ${measure}`, `Sankey diagram: ${measure}`)}>
         {/* At least 520 px wide: it scrolls sideways in its own box, not the page (#685). */}
@@ -385,7 +396,7 @@ export async function PublicChart({
           <thead>
             <tr>
               <th>{t("Quelle", "Source")}</th>
-              <th>{t("Ziel", "Target")}</th>
+              <th>{t("Ziel", "Target||destination")}</th>
               <th>{t("Wert", "Value")}</th>
             </tr>
           </thead>
@@ -442,7 +453,7 @@ export async function PublicChart({
                 {series.map((sr: { key: string; label: string }, i: number) => {
                   const v = values.get(p.key)?.get(sr.key)?.value ?? null;
                   return (
-                    <span key={sr.key} className="public-bar-track h-fixed-16 [background:var(--surface)] rounded-[theme(--spacing-fixed-4)] overflow-hidden" title={`${sr.label}: ${format(v)}`}>
+                    <span key={sr.key} className="public-bar-track h-fixed-16 [background:var(--surface)] rounded-[theme(--spacing-fixed-4)] overflow-hidden" title={`${sr.label}: ${format(v, sr.key)}`}>
                       <span
                         className="public-bar block h-full"
                         style={{
@@ -502,7 +513,7 @@ export async function PublicChart({
               </td>
               {series.length ? (
                 series.map((sr: { key: string; label: string }) => (
-                  <td key={sr.key}>{format(values.get(p.key)?.get(sr.key)?.value ?? null)}</td>
+                  <td key={sr.key}>{format(values.get(p.key)?.get(sr.key)?.value ?? null, sr.key)}</td>
                 ))
               ) : (
                 <td>{format(p.value)}</td>

@@ -7,6 +7,7 @@ import { accountMessage } from "./account-message";
 import { displayDate } from "@/modules/shared/display-date";
 import { useState, useSyncExternalStore } from "react";
 import { Warning } from "@phosphor-icons/react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { api } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -38,22 +39,24 @@ export function UnconfirmedDeletionNotice({ due }: { due: number }) {
           </small>
         )}
       </span>
-      <button
-        type="button"
+      <ConfirmButton
         className="button primary"
         disabled={!hydrated || state.busy}
+        done={t("Unterwegs", "On its way")}
         onClick={async () => {
           setState({ busy: true, note: "", error: false });
           try {
             const result = await api<{ email: string }>("/api/command", { action: "account.keepLink" });
             setState({ busy: false, note: t(`Ein neuer Link ist an ${result.email} unterwegs.`, `A new link is on its way to ${result.email}.`), error: false });
+            return true;
           } catch (e) {
             setState({ busy: false, note: accountMessage(e), error: true });
+            return false;
           }
         }}
       >
         {t("Bestätigungslink erneut senden", "Resend confirmation link")}
-      </button>
+      </ConfirmButton>
     </div>
   );
 }

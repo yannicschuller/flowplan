@@ -299,7 +299,7 @@ export const taskCreate: NodeImpl = async (ctx) => {
   } else page = await targetPage(ctx, c.page, true);
   if (page) {
     if (page.kind !== "document") throw new StepError("Kein Dokument.", "validation");
-    if (page.locked) throw new StepError("Diese Seite ist gesperrt.", "validation");
+    if (page.locked) throw new StepError("Diese Seite ist schreibgeschützt.", "validation");
     if (await isEncryptedPage(page)) throw new StepError("Die Seite liegt in einem verschlüsselten Bereich, dort kann der Server nichts schreiben.", "validation");
     if (await behindJournalPin(page)) throw new StepError("Dieses Journal ist gesperrt.", "permission");
     if (assignee && assignee.id !== runner.id && !(await pageRole(assignee, page)))

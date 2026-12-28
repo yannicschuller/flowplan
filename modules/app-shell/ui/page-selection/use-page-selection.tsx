@@ -103,7 +103,7 @@ export function usePageSelection({ screen, pageId, treeRoot, treeIndex, setSelec
   const bulkIntoDatabase = bulkTarget.startsWith("page:") ? activePages.find((p) => p.id === bulkTarget.slice(5) && p.kind === "database") : undefined;
   // More actions for the selected pages (#275): in the selection bar's
   // "…" menu and in the context menu of a selected page. Locking is offered
-  // like the single "Seite sperren" (members who may create pages); the
+  // like the single "Schreibgeschützt" (members who may create pages); the
   // server skips the pages the person may not change.
   function selectionMenuItems() {
     const chosen = selectedPages
@@ -118,13 +118,13 @@ export function usePageSelection({ screen, pageId, treeRoot, treeIndex, setSelec
         {canCreate && toLock > 0 && (
           <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("lock"))}>
             <Lock />
-            {count(toLock, t("Seiten sperren", "Lock pages"), t(`${pagesLabel(toLock)} sperren`, `Lock ${pagesLabel(toLock)}`))}
+            {count(toLock, t("Schreibschützen", "Make read-only"), t(`${pagesLabel(toLock)} schreibschützen`, `Make ${pagesLabel(toLock)} read-only`))}
           </Dropdown.Item>
         )}
         {canCreate && toLock < n && (
           <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("unlock"))}>
             <LockOpen />
-            {count(n - toLock, t("Seiten entsperren", "Unlock pages"), t(`${pagesLabel(n - toLock)} entsperren`, `Unlock ${pagesLabel(n - toLock)}`))}
+            {count(n - toLock, t("Schreibschutz aufheben", "Allow editing"), t(`Schreibschutz aufheben (${pagesLabel(n - toLock)})`, `Allow editing (${pagesLabel(n - toLock)})`))}
           </Dropdown.Item>
         )}
         {toStar > 0 && (
@@ -279,9 +279,9 @@ export function usePageSelection({ screen, pageId, treeRoot, treeIndex, setSelec
         const { count = 0, skipped = 0 } = (z.object({ count: z.number().optional(), skipped: z.number().optional() }).safeParse(result).data ?? {});
         const done =
           operation === "lock"
-            ? t(`${pagesLabel(count)} gesperrt.`, `${pagesLabel(count)} locked.`)
+            ? t(`${pagesLabel(count)} schreibgeschützt.`, `${pagesLabel(count)} now read-only.`)
             : operation === "unlock"
-              ? t(`${pagesLabel(count)} entsperrt.`, `${pagesLabel(count)} unlocked.`)
+              ? t(`Schreibschutz aufgehoben: ${pagesLabel(count)}.`, `Editing allowed again: ${pagesLabel(count)}.`)
               : operation === "favorite"
                 ? t(`${pagesLabel(count)} zu den Favoriten hinzugefügt.`, `${pagesLabel(count)} added to favourites.`)
                 : t(`${pagesLabel(count)} aus den Favoriten entfernt.`, `${pagesLabel(count)} removed from favourites.`);

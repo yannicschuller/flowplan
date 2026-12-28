@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 import { foldName } from "@/modules/shared/fold-name";
+import { readNumber } from "@/modules/shared/read-number";
 import { tagIdsWithinName } from "./tag-paths";
 
 export const PAGE_TAG_COLORS = ["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"] as const;
@@ -275,10 +276,10 @@ export function matchesPropertyFilter(
       return !!value === (filter.value === "true");
     case "number": {
       const n = Number(value),
-        a = Number(filter.value.replace(",", "."));
+        a = readNumber(filter.value) ?? Number.NaN;
       if (!Number.isFinite(n) || !Number.isFinite(a)) return false;
       if (filter.op === "between") {
-        const b = Number(String(filter.to).replace(",", "."));
+        const b = readNumber(String(filter.to)) ?? Number.NaN;
         return Number.isFinite(b) && n >= Math.min(a, b) && n <= Math.max(a, b);
       }
       return compare(n - a, filter.op);

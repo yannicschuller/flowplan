@@ -1,0 +1,8 @@
+{
+  "section": "security",
+  "de": "Rechte: Jede Aktion von Flowplan wird jetzt automatisch mit allen Rollen geprüft. Einige dabei gefundene Lücken sind geschlossen, ein Update ist empfohlen.",
+  "en": "Permissions: every action in Flowplan is now checked automatically with all roles. Some gaps found this way are closed; updating is recommended.",
+  "fr": "Droits : chaque action de Flowplan est désormais vérifiée automatiquement avec tous les rôles. Quelques failles trouvées ainsi sont corrigées ; la mise à jour est recommandée.",
+  "zh": "权限：现在会自动以所有角色检查 Flowplan 的每个操作。由此发现的一些漏洞已修复，建议更新。",
+  "issues": []
+}

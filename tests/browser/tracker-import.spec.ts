@@ -19,7 +19,7 @@ test("import a Trello board with the import assistant", async ({ page }) => {
   // Recognised as Trello: its cards counted before the import.
   await expect(wizard.getByRole("region", { name: "Vorschau des Imports" })).toContainText(`Trello: ${name}`);
   await wizard.getByRole("button", { name: "Jetzt importieren" }).click();
-  await expect(wizard).toContainText("1 Einträge und 0 Kommentare importiert.", { timeout: 30_000 });
+  await expect(wizard).toContainText("1 Eintrag und 0 Kommentare importiert.", { timeout: 30_000 });
   await wizard.getByRole("button", { name: "Öffnen" }).click();
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Erste Karte").first()).toBeVisible();

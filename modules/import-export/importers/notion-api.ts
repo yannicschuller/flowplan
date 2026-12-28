@@ -28,10 +28,11 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { HttpError } from "@/modules/platform/http-error";
 import { safeFetch } from "@/modules/platform/safe-fetch";
-import { jobProgress } from "@/modules/platform/background-jobs";
+import { jobProgress, jobStopPoint } from "@/modules/platform/background-jobs";
 import { ct } from "@/modules/platform/content-locale";
 import { escapeInline } from "@/modules/shared/inline-markdown";
 import { calloutIcon, CALLOUT_COLORS } from "@/modules/document-model/callout-types";
+import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "@/modules/document-model/column-widths";
 import { codeBlockHtml, esc, fileRef, pageRef } from "./html";
 import { colored, notionColorName, notionOptionColor } from "./notion-html";
 import { notionFormula, ROLLUP_FUNCTIONS } from "./notion-props";
@@ -140,6 +141,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
     let body: Body | Smaller | undefined = initial;
     let waited = 0;
     for (let attempt = 0; ; attempt++) {
+      await jobStopPoint();
       const wait = last + interval - Date.now();
       if (wait > 0) await sleep(wait);
       last = Date.now();
@@ -239,6 +241,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
       return { error: "invalid" as const };
     }
     const own = testing && parsed.origin === new URL(base).origin;
+    await jobStopPoint();
     if (!own && (parsed.protocol !== "https:" || !NOTION_FILE_HOSTS.test(parsed.hostname))) return { error: "host" as const };
     // Two more attempts on 5xx, timeouts and network errors.
     for (let attempt = 0; ; attempt++) {
@@ -321,10 +324,13 @@ type Context = {
   warnings: Set<string>;
   limit: number;
   pages: ImportPage[];
+  // Inside a column: Flowplan's columns do not nest.
+  inColumns?: boolean;
   // Items skipped because a request still failed (#563), the last failure.
   failures: number;
   lastFailure?: NotionRequestFailed;
 };
+const HEADING = /^heading_([1-4])$/;
 const TITLE_MARK = (id: string) => `\u0001${id}\u0001`;
 const titlePattern = new RegExp(TITLE_MARK("([0-9a-f]{32})"), "g");
 
@@ -458,7 +464,7 @@ async function blockChildren(ctx: Context, id: Value, page?: string) {
 
 // A page's (or record's) blocks as editor HTML. `page` is the key the
 // report names.
-async function renderBlocks(ctx: Context, blocks: z.JSONType[], page: string, depth = 0, top = false): Promise<string> {
+async function renderBlocks(ctx: Context, blocks: z.JSONType[], page: string, depth = 0): Promise<string> {
   const out: string[] = [];
   for (let i = 0; i < blocks.length; i++) {
     const block = entry(blocks[i]);
@@ -478,24 +484,67 @@ async function renderBlocks(ctx: Context, blocks: z.JSONType[], page: string, de
       i = j - 1;
       continue;
     }
-    // Toggle headings at the top of the page become headings (which fold in
-    // Flowplan) when their content is exactly the heading's section – as
-    // with the export (modules/import-export/importers/notion-html.ts) –, else toggles.
-    const heading = /^heading_([123])$/.exec(String(type));
+    // Toggle headings stay toggle headings of their level (#1834), with
+    // their content inside – as with the export (notion-html.ts).
+    const heading = HEADING.exec(String(type));
     const headingData = heading ? fields(block[String(type)]) : {};
     if (heading && headingData.is_toggleable) {
       const level = Number(heading[1]);
       const inner = block.has_children && depth < MAX_DEPTH ? await blockChildren(ctx, block.id, page) : [];
-      const next = blocks[i + 1];
-      const nextLevel = next && /^heading_([123])$/.exec(String(entry(next).type))?.[1];
-      const fits = top && (!next || (nextLevel && Number(nextLevel) <= level)) && !inner.some((b) => Number(/^heading_([123])$/.exec(String(entry(b).type))?.[1] || 9) <= level);
       const content = await renderBlocks(ctx, inner, page, depth + 1);
-      out.push(fits ? `<h${level}>${richText(ctx, headingData.rich_text)}</h${level}>${content}` : `<details><summary>${esc(plain(headingData.rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
+      out.push(`<details data-heading="${level}"><summary>${esc(plain(headingData.rich_text))}</summary><div>${content || "<p></p>"}</div></details>`);
       continue;
     }
     out.push(await renderBlock(ctx, block, page, depth));
   }
   return out.join("");
+}
+// Notion's columns side by side (#1831). Flowplan has two or three in a row:
+// more go into several rows, in their order (four: two and two).
+function columnRows<T>(columns: T[]): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < columns.length; ) {
+    const left = columns.length - i;
+    const size = left === 4 || left === 2 ? 2 : Math.min(3, left);
+    rows.push(columns.slice(i, i + size));
+    i += size;
+  }
+  return rows;
+}
+/** A row's widths in whole percent within Flowplan's limits; null: equal. */
+export function columnWidths(ratios: Value[]): number[] | null {
+  const given = ratios.filter(isNumber).filter((r) => Number.isFinite(r) && r > 0);
+  if (given.length < 2 || given.length < ratios.length) return null;
+  const sum = given.reduce((a, b) => a + b, 0);
+  const widths = given.map((r) => Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.round((r * 100) / sum))));
+  if (Math.max(...widths) - Math.min(...widths) <= 1) return null;
+  // Rounded or raised to the minimum: the widest (or narrowest) gives.
+  for (let rest = 100 - widths.reduce((a, b) => a + b, 0); rest !== 0; rest -= Math.sign(rest)) {
+    const at = widths.indexOf(rest < 0 ? Math.max(...widths) : Math.min(...widths));
+    widths[at] += Math.sign(rest);
+  }
+  return widths;
+}
+async function columnList(ctx: Context, block: Fields, page: string, depth: number) {
+  const columns = (await blockChildren(ctx, block.id, page)).map(entry).filter((c) => c.type === "column");
+  const parts: { html: string; ratio: Value }[] = [];
+  ctx.inColumns = true;
+  try {
+    for (const column of columns)
+      parts.push({
+        html: column.has_children && depth + 1 < MAX_DEPTH ? await renderBlocks(ctx, await blockChildren(ctx, column.id, page), page, depth + 2) : "",
+        ratio: fields(column.column).width_ratio,
+      });
+  } finally {
+    ctx.inColumns = false;
+  }
+  return columnRows(parts)
+    .map((row) => {
+      if (row.length < 2) return row[0].html;
+      const widths = columnWidths(row.map((c) => c.ratio));
+      return `<div data-columns="true">${row.map((c, i) => `<div data-column="true"${widths ? ` data-width="${widths[i]}"` : ""}>${c.html || "<p></p>"}</div>`).join("")}</div>`;
+    })
+    .join("");
 }
 const colorBlock = (html: string, color: Value) => colored(html, notionColorName(isText(color) ? color : null));
 
@@ -512,7 +561,8 @@ async function renderBlock(ctx: Context, block: Fields, page: string, depth: num
     }
     case "heading_1":
     case "heading_2":
-    case "heading_3": {
+    case "heading_3":
+    case "heading_4": {
       const level = type.slice(-1);
       return `<h${level}>${colorBlock(richText(ctx, data.rich_text), data.color)}</h${level}>${await kids()}`;
     }
@@ -615,18 +665,22 @@ async function renderBlock(ctx: Context, block: Fields, page: string, depth: num
       return await renderBlocks(ctx, blocks, page, depth + 1);
     }
     case "column_list":
+      // Flowplan has no columns inside columns: those one after the other.
+      return ctx.inColumns || !block.has_children || depth >= MAX_DEPTH ? await kids() : await columnList(ctx, block, page, depth);
     case "column":
-      // Columns one after the other.
       return await kids();
     case "table_of_contents":
     case "breadcrumb":
       note("block", type === "breadcrumb" ? ct("Brotkrumen-Navigation", "Breadcrumb") : ct("Inhaltsverzeichnis", "Table of contents"));
       return "";
-    default:
+    default: {
+      // A kind Flowplan does not know: its text stays as a paragraph (#1832).
       if (!type) note("block", "unsupported");
       else if (isText(type)) note("block", type);
       else throw new TypeError("Invalid Notion block type");
-      return await kids();
+      const text = Array.isArray(data.rich_text) ? richText(ctx, data.rich_text) : "";
+      return `${text ? `<p>${text}</p>` : ""}${await kids()}`;
+    }
   }
 }
 
@@ -974,7 +1028,7 @@ async function readPage(ctx: Context, id: string, parent: string | null) {
     const cover = await fileFor(ctx, key, page.cover, ct("Titelbild", "Cover"));
     if (cover && !("external" in cover)) entry.cover = cover.key;
   }
-  entry.html = await renderBlocks(ctx, blocks, key, 0, true);
+  entry.html = await renderBlocks(ctx, blocks, key);
 }
 
 // A database with its records; when Notion does not deliver its schema or
@@ -1034,7 +1088,7 @@ async function readRecords(ctx: Context, id: string, key: string, raw: NotionRow
       if (value.type === "relation" && value.has_more) properties[name] = await propertyItems(ctx, row.id, value, String(value.id));
     }
     // The record's text; sub-pages of a record go below the database.
-    const html = await renderBlocks(ctx, await blockChildren(ctx, row.id, rowKey), rowKey, 0, true);
+    const html = await renderBlocks(ctx, await blockChildren(ctx, row.id, rowKey), rowKey);
     raw.push({ ...row, properties, __html: html });
     for (const p of ctx.pages) if (p.parent === rowKey) p.parent = key;
     for (const q of ctx.queue) if (q.parent === rowKey) q.parent = key;

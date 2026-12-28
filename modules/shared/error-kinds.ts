@@ -33,7 +33,7 @@ export const NETWORK_ERRORS =
 // Placeholders some endpoints and proxies send that tell the reader nothing.
 const EMPTY_WORDS =
   /^(internal( server error)?|error|unknown error|bad request|forbidden|unauthori[sz]ed|not found|conflict|locked|too many requests|payload too large|request entity too large|service unavailable|bad gateway|gateway time-?out|anfrage fehlgeschlagen|request failed|fehler|undefined|null|\[object object\])\.?$/i;
-const LOCKED_WORDS = /gesperrt|locked/i;
+const LOCKED_WORDS = /gesperrt|schreibgeschützt|locked|read-only/i;
 
 export function kindForStatus(status: number, message = ""): ErrorKind {
   if (status === 0) return "offline";
@@ -121,13 +121,13 @@ export function describeError({ kind, detail, requestId }: ClassifiedError, t: T
     unauthorized: t("Du wurdest abgemeldet – melde dich erneut an, um deine Änderungen zu behalten.", "You were signed out – sign in again to keep your changes."),
     forbidden: t("Dafür fehlt dir die Berechtigung.", "You don't have permission to do that."),
     conflict: t("Das wurde gerade an anderer Stelle geändert. Lade neu und versuche es noch einmal.", "This was just changed elsewhere. Reload and try again."),
-    locked: t("Diese Seite ist gesperrt und kann gerade nicht bearbeitet werden.", "This page is locked and cannot be edited right now."),
+    locked: t("Diese Seite ist schreibgeschützt und kann gerade nicht bearbeitet werden.", "This page is read-only and cannot be edited right now."),
     "too-large": t("Das ist zu groß zum Speichern.", "This is too large to save."),
     "rate-limited": t("Zu viele Anfragen – bitte warte einen Moment und versuche es dann erneut.", "Too many requests – wait a moment, then try again."),
     server: t("Auf dem Server ist etwas schiefgelaufen. Bitte erneut versuchen.", "Something went wrong on the server. Try again."),
     unknown: t("Das hat nicht geklappt. Bitte erneut versuchen.", "That did not work. Try again."),
   }[kind];
-  // Nothing new in it ("This page is locked." under the locked copy).
+  // Nothing new in it ("This page is read-only." under the locked copy).
   // A server error with its request id: the id is the second line.
   if (kind === "server" && requestId) return { title, detail: t(`Fehler-ID: ${requestId}`, `Error ID: ${requestId}`) };
   const said = (s: string) => s.toLowerCase().replace(/[.!]+$/, "").trim();

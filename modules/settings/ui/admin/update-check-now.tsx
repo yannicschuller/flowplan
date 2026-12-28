@@ -7,7 +7,8 @@
 import { z } from "zod";
 import { useAdminAction } from "./parts";
 import { useState } from "react";
-import { ArrowsClockwise, SpinnerGap } from "@phosphor-icons/react";
+import { ArrowsClockwise } from "@phosphor-icons/react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useAdmin } from "../admin-context";
 import { ago } from "./monitoring-format";
@@ -17,8 +18,8 @@ export default function UpdateCheckNow({ checkedAt }: { checkedAt: number | null
   const { mutate, load } = useAdmin();
   const [note, setNote] = useState("");
   const [busy, run] = useAdminAction(setNote);
-  const check = () =>
-    run(async () => {
+  const check = async () =>
+    (await run(async () => {
       setNote("");
       const answer = await mutate({ action: "admin.updateCheck" });
       await load();
@@ -33,14 +34,14 @@ export default function UpdateCheckNow({ checkedAt }: { checkedAt: number | null
             ? t(`K-Note ${latest} ist verfügbar.`, `K-Note ${latest} is available.`)
             : t("Du hast die neueste Version.", "You have the latest version."),
       );
-    });
+      return !!result?.reached;
+    })) === true;
   return (
     <span className="update-check-now">
       <small>{checkedAt ? t(`Zuletzt geprüft: ${ago(checkedAt, t)}`, `Last checked: ${ago(checkedAt, t)}`) : t("Noch nicht geprüft", "Not checked yet")}</small>
-      <button type="button" className="button compact" onClick={check} disabled={busy} aria-busy={busy}>
-        {busy ? <SpinnerGap size={15} className="spin" aria-hidden="true" /> : <ArrowsClockwise size={15} aria-hidden="true" />}
-        {busy ? t("Prüfe …", "Checking …") : t("Jetzt prüfen", "Check now")}
-      </button>
+      <ConfirmButton className="button compact" onClick={check} disabled={busy} icon={<ArrowsClockwise size={15} aria-hidden="true" />} done={t("Geprüft", "Checked||verified")}>
+        {t("Jetzt prüfen", "Check now")}
+      </ConfirmButton>
       <small role="status">{note}</small>
     </span>
   );

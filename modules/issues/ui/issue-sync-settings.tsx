@@ -3,10 +3,10 @@ import { formatDateTime } from "@/modules/ui/clock";
 import { useCallback, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { errorMessage } from "@/modules/platform/error-message";
-import { Copy, GithubLogo, Plus, Trash } from "@phosphor-icons/react";
+import { GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { copyRefusedText, copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { ConfirmButton, CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, ProviderServerFields } from "./issue-provider";
@@ -32,7 +32,7 @@ type Connection = {
   backoffUntil: number | null;
   // `locked`: behind a protection or a journal PIN this session has not
   // unlocked – the server leaves out repository and sync state.
-  databases: { pageId: string; title: string; repo: string; state: MapState; locked?: boolean }[];
+  databases: { pageId: string; title: string; repo: string; repos: string[]; state: MapState; locked?: boolean }[];
 };
 type Overview = { available: false } | { available: true; allowedHosts: string[]; connections: Connection[] };
 type Draft = { id?: string; provider: Provider; baseUrl: string; repo: string; token: string; people: string };
@@ -61,7 +61,6 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState("");
-  const [copied, setCopied] = useState("");
   const request = useCallback(
     (signal?: AbortSignal) => api<Overview>(`/api/issue-sync?workspace=${workspaceId}`, undefined, {}, signal),
     [workspaceId],
@@ -112,16 +111,7 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
       await load();
     });
   };
-  // A refused clipboard (#747): the field gets the focus, which selects it.
-  const copy = async (field: Element | null, text: string, what: string) => {
-    if (await copyToClipboard(text)) {
-      setCopied(what);
-      setTimeout(() => setCopied(""), 1500);
-    } else {
-      if (field instanceof HTMLInputElement) field.focus();
-      onError(copyRefusedText(t));
-    }
-  };
+  // Forgejo/Gitea has no public server: its address is needed.
   const forgejo = draft?.provider === "forgejo";
   // Where the webhook is set up, per provider.
   const hookHint = (provider: Provider) =>
@@ -148,13 +138,11 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
       <Plus aria-hidden /> {t("GitHub, GitLab oder Forgejo verbinden", "Connect GitHub, GitLab or Forgejo")}
     </button>
   );
-  const copyField = (id: string, label: string, value: string, what: string) => (
+  const copyField = (id: string, label: string, value: string) => (
     <SettingRow wide id={id} label={label}>
       <div className="copy-field flex gap-fixed-6">
         <input id={id} readOnly value={value} onFocus={(e) => e.target.select()} />
-        <button type="button" className="button" onClick={(e) => copy(e.currentTarget.previousElementSibling, value, what)}>
-          <Copy aria-hidden /> {copied === what ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-        </button>
+        <CopyButton className="button" value={value} onRefused={onError} />
       </div>
     </SettingRow>
   );
@@ -206,8 +194,8 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
                 <Trash aria-hidden /> {t("Entfernen", "Remove")}
               </button>
             </SettingRow>
-            {copyField(`hook-url-${c.id}`, t("Webhook-Adresse (Ereignisse: Issues, Kommentare)", "Webhook address (events: issues, comments)"), c.hookUrl, `url-${c.id}`)}
-            {c.hookSecret && copyField(`hook-secret-${c.id}`, c.provider === "gitlab" ? t("Secret token", "Secret token") : t("Secret", "Secret"), c.hookSecret, `secret-${c.id}`)}
+            {copyField(`hook-url-${c.id}`, t("Webhook-Adresse (Ereignisse: Issues, Kommentare)", "Webhook address (events: issues, comments)"), c.hookUrl)}
+            {c.hookSecret && copyField(`hook-secret-${c.id}`, c.provider === "gitlab" ? t("Secret token", "Secret token") : t("Secret", "Secret"), c.hookSecret)}
             <div className="setting-row wide">
               <small className="muted">{hookHint(c.provider)}</small>
             </div>
@@ -216,7 +204,7 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
                 <ul className="m-0 display-grid gap-1 pl-4.5 text-md">
                   {c.databases.map((d) => (
                     <li key={d.pageId}>
-                      <IssueProviderLogo provider={c.provider} /> <strong>{d.title}</strong> {d.locked ? <span className="muted">· {t("gesperrt", "locked")}</span> : `↔ ${d.repo}`}
+                      <IssueProviderLogo provider={c.provider} /> <strong>{d.title}</strong> {d.locked ? <span className="muted">· {t("gesperrt", "locked")}</span> : `↔ ${d.repos.join(", ")}`}
                       <span className={d.state.error ? "error" : "muted"}>
                         {d.state.lastPull ? ` · ${t("Abgerufen", "Pulled")} ${when(d.state.lastPull)}` : ""}
                         {d.state.lastPush ? ` · ${t("Übertragen", "Pushed")} ${when(d.state.lastPush)}` : ""}
@@ -262,9 +250,9 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
             </p>
           )}
           <div className="account-form-actions flex flex-wrap gap-fixed-8">
-            <button type="button" className="button" disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => test(draft)}>
+            <ConfirmButton className="button" done={t("Verbunden", "Connected")} disabled={busy || !draft.repo.trim() || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => test(draft)}>
               {t("Verbindung testen", "Test connection")}
-            </button>
+            </ConfirmButton>
             <button type="button" className="button primary" disabled={busy || (!draft.token.trim() && !draft.id) || (forgejo && !draft.baseUrl.trim())} onClick={() => save(draft)}>
               {t("Speichern", "Save")}
             </button>

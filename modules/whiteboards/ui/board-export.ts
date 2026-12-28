@@ -69,6 +69,8 @@ export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { i
   const clone = (options.copy ?? ((copy) => copy()))(() => {
     const copy = node.cloneNode(true);
     if (!(copy instanceof (node.ownerDocument.defaultView?.Element ?? Element))) throw new Error("render");
+    // Vocabulary marks (#1799) are for the screen: the text without them.
+    for (const mark of copy.querySelectorAll("[data-vocabulary]")) mark.replaceWith(...mark.childNodes);
     // PDF pages are canvases: their pixels do not travel with a copy.
     const sources = [...node.querySelectorAll("canvas")];
     [...copy.querySelectorAll("canvas")].forEach((canvas, i) => {

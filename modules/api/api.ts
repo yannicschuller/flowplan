@@ -18,6 +18,8 @@ import { shiftArea } from "@/modules/platform/server-metrics";
 import { setUserTextMenu, userTextMenu } from "@/modules/documents/user-text-menu";
 import { setUserPageIcon, userPageIcon } from "@/modules/documents/user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "@/modules/document-model/user-external-link-icon";
+import { setUserVocabularyMarks, userVocabularyMarks } from "@/modules/vocabulary/user-vocabulary-marks";
+import { hasVocabulary } from "@/modules/vocabulary/vocabulary-server";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "@/modules/document-model/discovery-panels-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "@/modules/document-model/discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "@/modules/documents/user-quote-shortcut";
@@ -176,7 +178,7 @@ import { setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedC
 import { saveSidebarState, sidebarState, sidebarStateInput } from "@/modules/app-shell/sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "@/modules/tasks/doc-tasks";
 import { taskBadges } from "@/modules/tasks/task-badges";
-import { dayIn } from "@/modules/shared/person-day";
+import { dayIn, parseZone } from "@/modules/shared/person-day";
 import { addPersonalTask } from "@/modules/tasks/personal-tasks";
 import { setMyTaskTarget } from "@/modules/tasks/my-task-target";
 import { setUserUnassignedTasks } from "@/modules/tasks/unassigned-tasks-pref";
@@ -317,6 +319,7 @@ import {
   validateImportedCells,
   addImportedOptions,
   importNewFields,
+  assertDates,
   assertNoNewTimes,
   assertEditableTitle,
 } from "@/modules/databases/database-operations";
@@ -401,6 +404,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 // ---- end Drizzle ----
 import { convertFormattedValues } from "@/modules/platform/formatted-text";
+import { convertTypes } from "@/modules/databases/type-conversion-server";
 import { applyOptionConversions, prepareOptionConversions } from "@/modules/database-model/select-conversion-server";
 import { applyOptionRenames } from "@/modules/databases/option-renames-server";
 import { optionRenamesSchema } from "@/modules/databases/option-renames";
@@ -426,7 +430,7 @@ import {
   workspaceRoles,
   canJoinGroup,
   writableSpaceIds,
-  callShareOnly,
+  requireCommentRight,
   withSteadyRights,
   assertSharingRight,
 } from "@/modules/workspaces/permissions";
@@ -600,6 +604,10 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     pageIcon: await userPageIcon(user.id),
     // "Symbol bei externen Links" (#217, modules/document-model/external-link-icon-pref.ts).
     externalLinkIcon: await userExternalLinkIcon(user.id),
+    // Vocabularies (#1799, modules/document-model/vocabulary.ts): whether there is one this
+    // person may read (else the app loads nothing), and their switch.
+    vocabulary: await hasVocabulary(user, workspace.id),
+    vocabularyMarks: await userVocabularyMarks(user.id),
     // The panels below pages and records (#1015, modules/shared/discovery-panels.ts):
     // what applies, the person's own choice and the workspace's default.
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
@@ -718,7 +726,7 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     // of them overdue (`overdueTasks`), counted on `taskDay` – the person's
     // day (#1112, modules/shared/person-day.ts) – and new (#208).
     taskDay: personDay,
-    ...(await taskBadges(user, workspace.id, personDay).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
+    ...(await taskBadges(user, workspace.id, personDay, parseZone(zone)).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
     ...(user.isAdmin && { incidentThreshold: await incidentThreshold(user.id) }),
     weeklyDigest: await weeklyDigestPrefs(user),
@@ -828,9 +836,11 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
       ? JSON.stringify({
           appearance: pageAppearance(p),
           database: await (async () => {
-            // Of the settings only the card mapping (flashcards §8.4).
+            // Of the settings only the card mapping (flashcards §8.4) and that
+            // it is a vocabulary (#1799).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(!!settings?.study && { settings: { study: settings.study } }) };
+            const kept = { ...(!!settings?.study && { study: settings.study }), ...(!!settings?.vocabulary && { vocabulary: settings.vocabulary }) };
+            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(Object.keys(kept).length > 0 && { settings: kept }) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -1061,7 +1071,7 @@ async function runCommand(
       p.locked &&
       !["page.update", "page.delete", "page.snapshot"].includes(action)
     )
-      throw new HttpError(409, "Diese Seite ist gesperrt.");
+      throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     // A page whose kind is switched off for the instance (#386) is kept
     // read-only: renaming, moving, deleting and versions stay.
     if (!["page.update", "page.move", "page.delete", "page.snapshot"].includes(action)) await requireModule(pageModule(p));
@@ -1304,6 +1314,10 @@ async function runCommand(
       // The arrow after links to the web (#217, modules/document-model/external-link-icon-pref.ts).
       case "profile.externalLinkIcon":
         result = await setUserExternalLinkIcon(user, b.externalLinkIcon);
+        break;
+      // The marks of vocabulary terms (#1799, modules/document-model/vocabulary.ts).
+      case "profile.vocabularyMarks":
+        result = await setUserVocabularyMarks(user, b.vocabularyMarks);
         break;
       // The panels below pages and records, null for the workspace's
       // default (#1015, modules/shared/discovery-panels.ts).
@@ -2180,7 +2194,7 @@ async function runCommand(
           .parse(b.patch);
         if (data.cover !== undefined || data.cover_position !== undefined) {
           if (p.locked && data.locked !== false)
-            throw new HttpError(409, "Diese Seite ist gesperrt.");
+            throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
           if (
             b.coverBase &&
             JSON.stringify(appearanceSchema.parse(b.coverBase)) !==
@@ -2404,7 +2418,7 @@ async function runCommand(
         )
           throw new HttpError(400, "Ungültiges Verschieben.");
         if (destinationParent?.locked)
-          throw new HttpError(409, "Zielseite ist gesperrt.");
+          throw new HttpError(409, "Zielseite ist schreibgeschützt.");
         if (
           !destinationParent &&
           !["editor", "owner"].includes(await spaceRole(user, destination) || "")
@@ -2495,7 +2509,7 @@ async function runCommand(
         result = await runTasksBatch(user, b, command);
         break;
       case "tasks.batch.undo":
-        result = await undoTasksBatch(user, b, command);
+        result = await undoTasksBatch(user, b, command, afterCommit);
         break;
       // "Zuweisen …" in My tasks (#1089, modules/tasks/my-task-assign.ts): whom to offer.
       case "tasks.assignable":
@@ -2687,7 +2701,7 @@ async function runCommand(
         // Not write(): its own PIN is checked by setJournalLock (the
         // current one, or a reset by a workspace owner).
         const journal = await requirePage(user, pid(), true);
-        if (journal.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (journal.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         if (journal.kind !== "journal")
           throw new HttpError(400, "Diese Seite ist kein Journal.");
         // Setting a PIN revokes the journal's links and publications; the
@@ -3517,6 +3531,8 @@ async function runCommand(
             pid(),
           );
         }
+        // Another type: values the new one can hold are written its way.
+        await convertTypes(user.id, pid(), d.fields, fields, async () => versionKept || databaseSnapshot(user, await write()));
         // Formatted text (#126): a property that becomes or stops being
         // formatted text keeps its values' text.
         await convertFormattedValues(pid(), d.fields, fields);
@@ -3628,6 +3644,10 @@ async function runCommand(
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
+        // Anything else that is no date is refused as in row.update – not in
+        // a record made offline (its `createdAt` is a number), which would
+        // hold up the device's queue, and not from the server's own steps.
+        if (!withinTransaction && !z.number().safeParse(b.createdAt).success) assertDates((await database(pid())).fields, given);
         // Tag-backed properties: tag names, new ones only where allowed (#79).
         Object.assign(given, await tagCells(user, await write(), (await database(pid())).fields, given, true));
         // The record's notes (#1285, modules/databases/record-import.ts): its comment
@@ -4210,7 +4230,7 @@ async function runCommand(
         result = await notesToRecords(user, b);
         break;
       case "dashboard.save":
-        result = await saveDashboard(await write(), b.tiles);
+        result = await saveDashboard(user, await write(), b.tiles);
         break;
       // The state or the data sources of a Flowlet's tile and of a database
       // view "Flowlet" (#1318, modules/shared/flowlet-surfaces.ts).
@@ -4332,6 +4352,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         // Comments behind a journal PIN not entered stay as they are.
         await requireUnlocked(user, p);
+        await requireCommentRight(user, p);
         const commentId = uuid.parse(b.commentId);
         const [comment] = await orm.select({ row_id: commentsTable.row_id, removed_at: commentsTable.removed_at }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id))).limit(1);
         if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
@@ -4357,7 +4378,7 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         // Shared in a call with "Lesen" only (modules/calls/page-share.ts): no comments.
-        if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
+        await requireCommentRight(user, p);
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
         // "Intern" (the default) or "Antwort an Anfragende" (#1093,
         // modules/capture/requester-mail.ts): a reply goes out by e-mail to the
@@ -4505,6 +4526,7 @@ async function runCommand(
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
         if (b.action === "comment.edit") {
+          await requireCommentRight(user, p);
           const formatted = b.content == null ? null : await messageInput(b, p, user, stored);
           const body = formatted ? formatted.body : z.string().trim().min(1).max(MAX_COMMENT_TEXT).parse(b.body);
           await orm
@@ -4813,7 +4835,7 @@ async function runCommand(
       case "study.settings": {
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-        result = await saveStudySettings(p, b);
+        result = await saveStudySettings(user, p, b);
         break;
       }
       // Image occlusion cards from a notebook's tape (#814): a record in
@@ -4844,7 +4866,7 @@ async function runCommand(
         const p = await write();
         if (p.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
         await autoDatabaseSnapshot(user, p);
-        result = await saveSurvey(p, b);
+        result = await saveSurvey(p, b, await hiddenFieldsFor(user, p));
         break;
       }
       case "recordView.save":
@@ -5406,7 +5428,7 @@ async function runCommand(
           // be locked (as for every other write, see write() above).
           const dbPage = await requirePage(user, db, true);
           await requireUnlocked(user, dbPage);
-          if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+          if (dbPage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
           const saved = await addBookmarks(
             db,
             user.id,
@@ -5484,7 +5506,7 @@ async function runCommand(
         const db = await bookmarksDatabase(wid(), sid, user.id);
         const dbPage = await requirePage(user, db, true);
         await requireUnlocked(user, dbPage);
-        if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+        if (dbPage.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         const saved = await addBookmarks(db, user.id, items, await hiddenRowIds(user, dbPage));
         result = { id: db, added: saved.added, skipped: saved.skipped };
         break;

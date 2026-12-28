@@ -234,7 +234,7 @@ test("reordering rejects stale schemas, stale rows, foreign anchors, invalid ord
     ),
   );
   await act({ action: "page.update", pageId: page, patch: { locked: true } });
-  await assert.rejects(async () => await move(page, a, b), /gesperrt/);
+  await assert.rejects(async () => await move(page, a, b), /schreibgeschützt/);
   await act({ action: "page.update", pageId: page, patch: { locked: false } });
   const privateSpace = (await act({
     action: "space.create",
@@ -298,7 +298,7 @@ test("board drops save group and order together and roll back when a paired rela
         viewId: "board",
         group: { from: JSON.stringify(p), to: JSON.stringify(q) },
       }),
-    /gesperrt/,
+    /schreibgeschützt/,
   );
   assert.deepEqual(await rows(page), before);
   assert.deepEqual(await database(page), db);

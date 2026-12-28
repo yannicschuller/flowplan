@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { errorMessage } from "@/modules/platform/error-message";
 import { readFileSync } from "node:fs";
 import { rootCertificates } from "node:tls";
@@ -97,6 +98,9 @@ const runtime: typeof globalThis & {
   flowplanMailTransport?: Transporter;
   flowplanMailRun?: Promise<void>;
   flowplanMailTimer?: ReturnType<typeof setInterval>;
+  // Runs something outside the request (and transaction) it is asked in.
+  flowplanMailOutside?: ReturnType<typeof AsyncLocalStorage.snapshot>;
+  flowplanMailSoon?: ReturnType<typeof setTimeout>;
   flowplanMailSender?: Sender;
 } = globalThis;
 
@@ -212,7 +216,23 @@ export async function queueMail(to: string, subject: string, text: string, html:
     queued_at: Date.now(),
     attachments: options.attachments?.length ? JSON.stringify(options.attachments) : null,
   });
+  sendSoon();
   return true;
+}
+// A queued message goes out in a moment (once its request is stored), not
+// only with the worker's next round a minute later; the worker stays for
+// what that misses, and for retries.
+const SOON_MS = 1000;
+function sendSoon() {
+  if (!runtime.flowplanMailOutside || runtime.flowplanMailSoon) return;
+  runtime.flowplanMailOutside(() => {
+    runtime.flowplanMailSoon = setTimeout(() => {
+      runtime.flowplanMailSoon = undefined;
+      // One under way may have read the queue before this message.
+      Promise.resolve(runtime.flowplanMailRun).then(() => dispatchMail()).catch(console.error);
+    }, SOON_MS);
+    runtime.flowplanMailSoon.unref?.();
+  });
 }
 // A new Message-ID in the domain of the instance's sender address.
 export function newMessageId(config = mailConfig()) {
@@ -578,6 +598,7 @@ export function dispatchMail() {
 
 export function startMailWorker(queueWeeklyDigests: () => Promise<number>) {
   if (runtime.flowplanMailTimer || !mailConfig()) return;
+  runtime.flowplanMailOutside = AsyncLocalStorage.snapshot();
   runtime.flowplanMailTimer = setInterval(async () => {
     if (await workersPaused()) return;
     // Digests are put together by the leader (cluster mode); every instance

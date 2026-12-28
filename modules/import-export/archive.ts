@@ -9,7 +9,7 @@ import { registeredChatArchive } from "./archive-chat";
 import { importPrintPresets, workspacePrintPresets } from "./print-settings";
 import { importWorkflow, workflowArchive, workflowArchiveSchema } from "@/modules/workflows/archive";
 import { reconcileTagFields } from "@/modules/databases/tag-fields";
-import { copyDashboard, dashboardTiles } from "@/modules/document-model/dashboard-tiles";
+import { copyDashboard, dashboardTiles, shownTiles } from "@/modules/document-model/dashboard-tiles";
 import { importNotebook, notebookArchive, notebookArchiveSchema } from "@/modules/notebooks/notebook";
 import { restoreRecordings } from "@/modules/notebooks/notebook-audio";
 import { pageInkDocs, writeSurface, inkBlockIds } from "@/modules/notebooks/page-ink-store";
@@ -848,7 +848,7 @@ async function snapshotFor(user: Identity, wid: string) {
                 (await documentHtml(p.id))?.html ||
                 "",
               ...(p.kind === "whiteboard" && { whiteboard: (await whiteboardData(p)).state }),
-              ...(p.kind === "dashboard" && { dashboard: await dashboardTiles(p.id) }),
+              ...(p.kind === "dashboard" && { dashboard: (await shownTiles(user, await dashboardTiles(p.id))).tiles }),
               ...(p.kind === "notebook" && { notebook: await notebookArchive(p.id) }),
               ...(p.kind === "workflow" && { workflow: await workflowArchive(p.id) }),
               ...(await (async () => {
@@ -1335,14 +1335,14 @@ async function importEntries(
     written: string[] = [];
   // The importer's limits, as for an upload (modules/databases/upload-request.ts): no
   // file larger than they may upload (administrators restore backups
-  // under the instance's own limits), and the files and faces count
-  // against their storage.
+  // under the instance's own limits), and the files – those kept with
+  // templates too – and faces count against their storage.
   if (!user.isAdmin) {
     const maxMb = await maxUploadMbFor(user);
     if (data.files.some((f) => f.size > maxMb * 1024 * 1024)) throw (await import("@/modules/databases/upload-request")).uploadTooLarge(maxMb, user);
   }
   const importedBytes =
-    data.files.reduce((sum, f) => sum + f.size, 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
+    data.files.reduce((sum, f) => sum + f.size, 0) + data.templates.reduce((sum, t) => sum + t.files.reduce((n, f) => n + f.size, 0), 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");

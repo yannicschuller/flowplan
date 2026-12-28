@@ -5,10 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Row } from "../modules/shared/types";
 import {
+  alreadyApplied,
+  answerKind,
   applyQueue,
   mergeChange,
+  queuedChange,
   recreatedCells,
   retryLater,
+  takeOver,
   withoutConflict,
   type Conflict,
   type QueuedChange,
@@ -202,4 +206,33 @@ test("a record deleted elsewhere comes back whole (#1412)", () => {
   const old = update({ status: "Done" }, { status: "Open" });
   assert.deepEqual(recreatedCells(old, { title: "Order 7", status: "Open" }, [...fields]), { title: "Order 7", status: "Done" });
   assert.deepEqual(recreatedCells(old, null, [...fields]), { status: "Done" });
+});
+
+test("a waiting change is made on the values the person saw, not on those shown when the sending failed", () => {
+  const b = { action: "row.update", pageId: "p", rowId: "r", version: 3, base: { note: "Alt" }, cells: { note: "Meins" } };
+  // A colleague's value arrived while the request was on its way.
+  const change = queuedChange(b, [row("r", { note: "Fremd", other: 1 }, 4)], 5, "key-12345678") as Extract<QueuedChange, { kind: "update" }>;
+  assert.deepEqual(change.base, { note: "Alt" });
+  assert.deepEqual(change.snapshot, { note: "Fremd", other: 1 });
+  assert.ok("conflict" in mergeChange(change, row("r", { note: "Fremd" }, 4)), "a conflict to decide, not overwritten");
+  // Without them (an older caller): the shown ones.
+  const { base: _, ...plain } = b;
+  assert.deepEqual((queuedChange(plain, [row("r", { note: "Fremd" })], 5, "key-12345678") as typeof change).base, { note: "Fremd" });
+});
+
+test("what a closed window left on its way is taken over once, in order", () => {
+  const change = (rowId: string, at: number, key: string) => queuedChange({ action: "row.delete", pageId: "p", rowId }, [], at, key);
+  const queue = takeOver([change("a", 5, "key-a")], [change("c", 9, "key-c"), change("a", 6, "key-a"), change("b", 7, "key-b")]);
+  assert.deepEqual(queue.map((c) => c.key), ["key-a", "key-b", "key-c"]);
+});
+
+test("a change the server is still working on waits; it is neither a conflict nor refused", () => {
+  assert.equal(answerKind(409, { code: "idempotency_in_progress" }), "wait");
+  assert.equal(answerKind(409, { code: undefined }), "refused", "a real conflict");
+  assert.deepEqual([answerKind(404, null), answerKind(502, null), answerKind(503, {}), answerKind(429, {})], ["wait", "wait", "wait", "wait"]);
+  assert.deepEqual([answerKind(200, {}), answerKind(200, null), answerKind(400, {}), answerKind(422, { code: "idempotency_key_reused" })], ["ok", "ok", "refused", "applied"]);
+});
+
+test("a key the server knows means the change was applied", () => {
+  assert.deepEqual(["idempotency_key_reused", "idempotency_already_applied", "idempotency_in_progress", undefined].map(alreadyApplied), [true, true, false, false]);
 });

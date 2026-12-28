@@ -79,7 +79,7 @@ export function ReportForm({ target, url, error: initialError = "" }: { target: 
       </label>
       <div className="report-person display-grid gap-[0_theme(--spacing-fixed-16)]">
         <label>
-          {optional ? t("Name (freiwillig)", "Name (optional)") : t("Name", "Name")}
+          {optional ? t("Name (freiwillig)", "Name (optional)||person") : t("Name", "Name")}
           <input name="name" autoComplete="name" maxLength={REPORT_LIMITS.name} required={!!reason && !optional} />
         </label>
         <label>

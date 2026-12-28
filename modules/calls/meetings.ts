@@ -581,7 +581,8 @@ export async function takeActionItems(user: Identity, input: Parameters<typeof a
     !!(await orm.select({ x: sql`1` }).from(schedOccurrencesTable).where(and(eq(schedOccurrencesTable.meeting_id, m.id), eq(schedOccurrencesTable.page_id, b.pageId))).limit(1))[0];
   if (!own) fail(404, "Seite nicht gefunden.");
   const { requirePage } = await import("@/modules/workspaces/permissions");
-  await requirePage(user, b.pageId);
+  const { requireUnlocked } = await import("@/modules/workspaces/page-lock-check");
+  await requireUnlocked(user, await requirePage(user, b.pageId));
   const { indexPageTasks, taskKey } = await import("@/modules/tasks/doc-tasks");
   await indexPageTasks(b.pageId, false);
   const tasks = await orm

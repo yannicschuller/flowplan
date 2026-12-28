@@ -373,3 +373,42 @@ test("screenshots: iPad and desktop", async ({ page }, info) => {
     await expect(page.getByRole("dialog", { name: "Vertrag.pdf" })).toHaveCount(0);
   }
 });
+
+test("a new version while someone writes: the stroke stays on the pages it was drawn on", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "One run is enough.");
+  const { id, url } = await pdfPage(page, `Neue Fassung ${Date.now()}`);
+  const viewer = await openViewer(page, id);
+  await viewer.getByRole("button", { name: "Anmerken" }).click();
+  const tools = page.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
+  await expect(tools).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  const first = (await page.locator('.pdf-page-wrap[data-page="1"]').boundingBox())!;
+  await pen(cdp, path({ x: first.x + 80, y: first.y + 120 }, { x: first.x + 360, y: first.y + 170 }));
+  await expect(strokes(page, 1)).toHaveCount(1);
+  // Meanwhile, elsewhere: another content with one page.
+  const replaced = await page.request.post("/api/upload", {
+    headers: { origin },
+    multipart: { purpose: "version", fileId: url.split("/").pop()!, file: { name: "Vertrag.pdf", mimeType: "application/pdf", buffer: samplePdf(["Neue Fassung"]) } },
+  });
+  expect(replaced.ok()).toBe(true);
+  // Saving is refused and says why; the stroke stays, and so does the page.
+  await tools.getByRole("button", { name: "Fertig" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Deine Anmerkungen verwerfen?");
+  await question.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(viewer.locator(".pdf-viewer-notice")).toContainText("Deine Anmerkungen gehören zur vorigen");
+  await expect(strokes(page, 1)).toHaveCount(1);
+  expect((await (await page.request.get(`${url}/ink`)).json()).version).toBe(0);
+  // Kept as a download: on the two pages of the version it was drawn on.
+  const download = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Mit Anmerkungen herunterladen" }).click();
+  const kept = await PDFDocument.load(readFileSync(await (await download).path()));
+  expect(kept.getPageCount()).toBe(2);
+  // Given up: the new version, without annotations.
+  await tools.getByRole("button", { name: "Fertig" }).click();
+  await question.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(tools).toHaveCount(0);
+  await expect(viewer.locator(".pdf-page-wrap")).toHaveCount(1, { timeout: 15_000 });
+  await expect(strokes(page, 1)).toHaveCount(0);
+  expect((await (await page.request.get(`${url}/ink`)).json()).version).toBe(0);
+});

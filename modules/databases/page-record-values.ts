@@ -23,6 +23,7 @@ import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown"
 import { validDateValue } from "@/modules/shared/date-values";
 import { csvListValues } from "@/modules/shared/cell-text";
 import { fileIdOf } from "@/modules/shared/file-cells";
+import { yesNoWord } from "@/modules/shared/checkbox-words";
 import { z } from "zod";
 
 // One value a page brings.
@@ -65,8 +66,8 @@ export type Converted = { value: unknown; options?: string[] };
 const SKIP = new Set<string>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sprint", "sla", "last_contact", "next_step"]);
 export const takesPageValue = (field: Field, fields: Field[]) => field.id !== fields[0]?.id && !SKIP.has(field.type);
 
-const YES = new Set(["ja", "yes", "oui", "tak", "sim", "да", "是", "true", "wahr", "x", "✓", "✔", "1", "on"]);
-const NO = new Set(["nein", "no", "non", "nie", "não", "nao", "нет", "否", "false", "falsch", "0", "off"]);
+const YES = new Set(["x", "✓", "✔", "1", "on"]);
+const NO = new Set(["0", "off"]);
 const RECORD_LINK = /#page=([0-9a-f-]{36})&row=([0-9a-f-]{36})/i;
 const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
 const URL_TEXT = /^(?:https?:\/\/|mailto:)\S+$|^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/iu;
@@ -79,7 +80,7 @@ const typed = (source: PageValue, ...types: string[]) => source.value !== undefi
 
 // "1.234,5", "1,234.5", "12,5", "-3" → a number.
 export function numberFrom(text: string): number | null {
-  let t = text.trim().replace(/[\s ']/g, "");
+  let t = text.trim().replace(/^−/, "-").replace(/[\s ']/g, "");
   if (!/^[-+]?[\d.,]+$/.test(t) || !/\d/.test(t)) return null;
   const dot = t.lastIndexOf("."),
     comma = t.lastIndexOf(",");
@@ -103,7 +104,7 @@ export function dateFrom(text: string): string | null {
 }
 export function booleanFrom(text: string): boolean | null {
   const t = text.trim().toLocaleLowerCase();
-  return YES.has(t) ? true : NO.has(t) ? false : null;
+  return YES.has(t) ? true : NO.has(t) ? false : yesNoWord(t);
 }
 
 // Option names for `wanted`: the existing spelling, or new ones where the

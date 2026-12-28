@@ -3,11 +3,11 @@
 // panel of the introduction's step and the one-time card on other devices.
 // "Offline nutzen" does what Settings → Offline & devices does
 // (modules/offline/ui/offline-settings.tsx, enableOffline), with its progress.
-import { useTimeout } from "@/modules/ui/ui/browser-effects";
+import { useTimeout, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { errorMessage } from "@/modules/platform/error-message";
 import { observeOfflineRead } from "./offline-read";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CloudArrowDown, X } from "@phosphor-icons/react";
 import { nativeApp } from "@/modules/ui/native-app";
 import { offlineOfferPossible, readOfferAnswer, saveOfferAnswer, shouldOfferOffline } from "@/modules/offline/offline-offer";
@@ -15,7 +15,7 @@ import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { enableOffline } from "./offline";
 import { refreshProblem, storageText } from "./offline-messages";
 import { offlineMarker, offlineSupported } from "@/modules/ui/offline-marker";
-import { isStorageRefusal } from "@/modules/ui/offline-store";
+import { OFFLINE_CHANGED, isStorageRefusal } from "@/modules/ui/offline-store";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 function readEnabled(userId: string) {
@@ -42,11 +42,14 @@ export function useOfflineOffer(userId: string, guest: boolean, demo: boolean, r
 export function OfflineOfferPanel({
   userId,
   workspaceId,
+  onStart,
   onAnswered,
   headingId,
 }: {
   userId: string;
   workspaceId: string;
+  // "Offline nutzen" was pressed here.
+  onStart?: () => void;
   onAnswered?: (answer: "enabled" | "later" | "never") => void;
   headingId?: string;
 }) {
@@ -60,6 +63,7 @@ export function OfflineOfferPanel({
     onAnswered?.(value);
   };
   const enable = async () => {
+    onStart?.();
     setBusy(true);
     setMessage("");
     try {
@@ -79,8 +83,8 @@ export function OfflineOfferPanel({
     <div>
       <p className="leading-prose" id={headingId ? `${headingId}-text` : undefined}>
         {t(
-          "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert K-Note die App (einmal je Version, etwa 15–20 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange K-Note geöffnet ist, bleibt die Kopie aktuell.",
-          "Offline use starts switched off on every device. Switched on, K-Note stores the app (once per version, about 15–20 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While K-Note is open, the copy stays current.",
+          "Offline-Nutzung ist auf jedem Gerät zuerst aus. Eingeschaltet speichert K-Note die App (einmal je Version, etwa 60 MB) und die Seiten dieses Arbeitsbereichs auf diesem Gerät, damit du sie ohne Verbindung öffnen kannst; Einträge in Datenbanken lassen sich auch offline ändern und werden nachgereicht, sobald du wieder online bist. Solange K-Note geöffnet ist, bleibt die Kopie aktuell.",
+          "Offline use starts switched off on every device. Switched on, K-Note stores the app (once per version, about 60 MB) and this workspace's pages on this device, so you can open them without a connection; database records can be changed offline too and are sent once you are back online. While K-Note is open, the copy stays current.",
         )}
       </p>
       <p className="muted small leading-prose">
@@ -150,6 +154,13 @@ export default function OfflineOfferPrompt({
     setClosed(true);
     onClosed?.();
   };
+  // Switched on elsewhere meanwhile (Settings → Offline & devices): nothing
+  // left to ask. Switched on here, the card shows its progress and outcome.
+  const own = useRef(false);
+  useWindowListener(OFFLINE_CHANGED, async () => {
+    if (request || own.current) return;
+    if ((await readEnabled(userId)) && !own.current) setClosed(true);
+  });
   // Asked for where it cannot be (a guest, the demo, no offline support).
   // The parent's state changes after this render, not during it.
   useTimeout(() => onClosed?.(), request && show === false ? 0 : null);
@@ -186,6 +197,7 @@ export default function OfflineOfferPrompt({
       <OfflineOfferPanel
         userId={userId}
         workspaceId={workspaceId}
+        onStart={() => { own.current = true; }}
         onAnswered={(answer) => {
           // After switching on the outcome stays a moment.
           if (answer === "enabled") {

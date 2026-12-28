@@ -67,7 +67,7 @@ export async function canvasAccess(token: string, pageId: string, kind: Kind, wr
   // Switched off for the instance (#386): no live editing through links.
   await requireModule(kindModule(kind));
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
-  if (write && page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (write && page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   // The pages of the link (for a shared record its included sub-pages).
   return { page, shared: new Set(context.pages.map((p) => p.id)) };
 }

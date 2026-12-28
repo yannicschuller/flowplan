@@ -4,12 +4,12 @@
 // record itself; links inside its document to other pages and records are
 // removed (publishedHtml with the share's pages, none yet).
 import { z } from "zod";
-import { displayDate } from "@/modules/shared/display-date";
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
 import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links";
+import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { requestClockHours, requestLocale, serverT } from "@/modules/auth/i18n-server";
-import type { ClockHours } from "@/modules/shared/clock-pref";
+import { localeTag } from "@/modules/i18n/i18n";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import { isPlainView, splitViewSource } from "@/modules/shared/image-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
@@ -24,7 +24,7 @@ import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style";
 import { recordHtml, recordPropertiesPlace, recordReferenceNames, recordSharePages, recordSubPagesPlace, recordTitle, type RecordScope } from "@/modules/publishing/record-share";
 import { publicHiddenFieldIds, stripCells } from "@/modules/record-access/field-access";
 import { computedCells } from "@/modules/database-model/database";
-import { displayText } from "@/modules/database-model/field-format";
+import { publicText, type PublicReader } from "@/modules/publishing/public-value";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
 import { publicPluginIds } from "@/modules/document-model/public-plugins";
@@ -39,6 +39,8 @@ import { withInkPictures } from "@/modules/notebooks/ink-export";
 import { InlineText } from "@/modules/ui/ui/inline-text";
 import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-style";
 import { SharedInteractions } from "./shared-interactions";
+import { LocalDay } from "@/modules/ui/ui/local-day";
+import { around, DAY } from "@/modules/publishing/text-around";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/modules/publishing/public-nav";
 import { publicBranding } from "@/modules/publishing/publication-meta";
@@ -55,7 +57,8 @@ const empty = (value: Row["cells"][string]) =>
 export async function renderPublicRecord(scope: RecordScope) {
   const t = await serverT();
   // Times of date properties without their own format (#1276).
-  const hours = await requestClockHours(await requestLocale());
+  const locale = await requestLocale();
+  const reader: PublicReader = { t, tag: localeTag(locale), hours: await requestClockHours(locale), sprints: (await databaseSettings(scope.page.id)).sprints };
   const { token, page, row } = scope;
   // Images only through this share, and only the record's own.
   const shareImage = async (value: string | undefined) => {
@@ -137,7 +140,7 @@ export async function renderPublicRecord(scope: RecordScope) {
             ) : f.type === "checkbox" ? (
               t("Ja", "Yes")
             ) : (
-              propertyValue(f, values[f.id], scope.fields, hours)
+              propertyValue(f, values[f.id], scope.fields, reader)
             )}
           </dd>
         </div>
@@ -158,13 +161,14 @@ export async function renderPublicRecord(scope: RecordScope) {
       {subPagesPlace === "bottom" && subPages}
     </>
   );
+  const tag = localeTag(locale);
   const look = await shareAppearance(token);
   // The workspace's own logo, else the host's or the instance's (#1127).
   const branding = await publicBranding(page.workspace_id);
   const date = (value: number | string | null | undefined) => {
     if (!value) return "";
-    const timestamp = textCell.safeParse(value);
-    return displayDate(new Date(timestamp.success ? timestamp.data.replace(" ", "T") + "Z" : value), "UTC");
+    const stored = textCell.safeParse(value).data;
+    return <LocalDay at={stored === undefined ? Number(value) : Date.parse(stored.replace(" ", "T") + "Z")} tag={tag} />;
   };
   return (
     <main className={["public-page", "public-record", page.full_width && "public-wide", ...publicAppearanceClasses(look)].filter(Boolean).join(" ")}>
@@ -183,7 +187,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       {scope.publication && (
         <div className="publication-meta">
           <span className="muted">
-            {t(`Veröffentlicht am ${date(scope.share.created_at)} · `, `Published on ${date(scope.share.created_at)} · `)}
+            {around(t(`Veröffentlicht am ${DAY} · `, `Published on ${DAY} · `), date(scope.share.created_at))}
             {t("Zuletzt geändert am", "Last changed on")} {date(row.updated_at)}
           </span>
         </div>
@@ -239,7 +243,7 @@ export async function renderPublicRecord(scope: RecordScope) {
   );
 }
 const textCell = z.string();
-function propertyValue(f: Field, value: Row["cells"][string], fields: Field[], hours?: ClockHours) {
+function propertyValue(f: Field, value: Row["cells"][string], fields: Field[], reader: PublicReader) {
   const chips = coloredChoices(f, value);
   if (chips) return chips;
   // "Als Symbol" (#1079): a web address as an icon (a formula's other
@@ -249,7 +253,7 @@ function propertyValue(f: Field, value: Row["cells"][string], fields: Field[], h
     if (href) return <LinkFileIcon href={href} text={textCell.safeParse(value).data ?? href} />;
     if (f.type === "formula") return "";
   }
-  if (!isFormattedText(f, fields)) return displayText(f, value, "UTC", hours);
+  if (!isFormattedText(f, fields)) return publicText(f, value, { ...reader, fields });
   const text = textCell.safeParse(value).data;
   if (!text?.trim()) return "";
   return <InlineText value={text} links oneLine={false} />;

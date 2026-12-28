@@ -2339,7 +2339,7 @@ export function plotFunction(expr: string, locale: Locale) {
             title:
               p.kind === "zero"
                 ? say(`Nullstelle ${def.variable} = ${valText(p.x, locale)}`, `Zero ${def.variable} = ${valText(p.x, locale)}`).replace("= ≈", "≈")
-                : `${{ max: say("Hochpunkt", "Maximum"), min: say("Tiefpunkt", "Minimum"), inflection: say("Wendepunkt", "Inflection point"), saddle: say("Sattelpunkt", "Saddle point") }[p.kind]} ${pointText(p, locale)}`,
+                : `${{ max: say("Hochpunkt", "Maximum||maths"), min: say("Tiefpunkt", "Minimum||maths"), inflection: say("Wendepunkt", "Inflection point"), saddle: say("Sattelpunkt", "Saddle point") }[p.kind]} ${pointText(p, locale)}`,
           }));
       } catch {
         return [];

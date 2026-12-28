@@ -15,6 +15,7 @@ import { journalLocked } from "@/modules/page-locks/page-locks";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { visibleFields } from "@/modules/database-model/visible-fields";
 import { cellText } from "@/modules/shared/cell-text";
+import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { mentionColorField, mentionColorOf } from "@/modules/document-model/mention-colors";
 import { hasOwnIcon } from "@/modules/document-model/page-link-icons";
@@ -81,7 +82,9 @@ export async function whiteboardRowCards(user: Identity, refs: { pageId: string;
             : ""
           : field.type === "person"
             ? (Array.isArray(value) ? value : [value]).map((id) => names.get(String(id)) || "").filter(Boolean).join(", ")
-            : cellText(value);
+            : isFormattedText(field, db.fields)
+              ? toPlain(cellText(value))
+              : cellText(value);
       if (text) props.push({ name: field.name, value: text.slice(0, 60) });
     }
     const color = db.colorField ? mentionColorOf(db.colorField, cells[db.colorField.id]) : undefined;

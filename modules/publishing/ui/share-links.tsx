@@ -4,12 +4,13 @@
 // "Neuer Link" unfolding a compact form.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { publishingError, usePublishingAction } from "./publishing-action";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { useId, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
-import { Check, Copy, DotsThree, Link as LinkIcon, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
+import { DotsThree, Link as LinkIcon, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import type { ShareLink } from "@/modules/publishing/share-links";
 import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput, type ProtectionPatch, type ShareResult } from "./link-protection";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -64,7 +65,6 @@ export function ShareLinks({
     [expiry, setExpiry] = useState(""),
     [adding, setAdding] = useState(false),
     [editing, setEditing] = useState<string | null>(null),
-    [copied, setCopied] = useState<string | null>(null),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   // Comments hidden (#794): no new "Lesen und kommentieren"; switched off
@@ -113,17 +113,10 @@ export function ShareLinks({
       finish(signal);
     }
   }
-  async function copy(link: LinkItem) {
-    try {
-      await navigator.clipboard.writeText(linkUrl(link.token));
-      setCopied(link.token);
-      setMessage(t("Link kopiert", "Link copied"));
-      setTimeout(() => setCopied((c) => (c === link.token ? null : c)), 1800);
-    } catch {
-      // The address to copy by hand is in the unfolded row.
-      setEditing(link.token);
-      setMessage(t("Bitte den Link im Textfeld kopieren.", "Please copy the link in the text field."));
-    }
+  // Refused: the address to copy by hand is in the unfolded row.
+  function copyRefused(link: LinkItem) {
+    setEditing(link.token);
+    setMessage(t("Bitte den Link im Textfeld kopieren.", "Please copy the link in the text field."));
   }
   async function revoke(link: LinkItem) {
     if (busy) return;
@@ -186,15 +179,13 @@ export function ShareLinks({
                       <ProtectionChips password={link.password} expiresAt={link.expires_at} />
                     </span>
                   </span>
-                  <button
-                    type="button"
+                  <CopyButton
                     className="icon-button"
-                    aria-label={t(`Link ${link.name} kopieren`, `Copy link ${link.name}`)}
+                    label={t(`Link ${link.name} kopieren`, `Copy link ${link.name}`)}
                     title={t("Link kopieren", "Copy link")}
-                    onClick={() => copy(link)}
-                  >
-                    {copied === link.token ? <Check /> : <Copy />}
-                  </button>
+                    value={() => linkUrl(link.token)}
+                    onRefused={() => copyRefused(link)}
+                  />
                   <Dropdown.Root>
                     <Dropdown.Trigger className="icon-button" aria-label={t(`Mehr zu ${link.name}`, `More for ${link.name}`)} disabled={busy}>
                       <DotsThree weight="bold" />

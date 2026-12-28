@@ -81,3 +81,13 @@ test("move: the record keeps its id, comments and files, and gets a new number",
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", fileId))!.page_id, project);
   await assert.rejects(async () => await act({ action: "rows.transfer", pageId: project, rowIds: [a], targetPageId: project, mode: "move" }), /andere Datenbank/);
 });
+
+test("copy: a private record stays private, for the same people", async () => {
+  const [reads, other] = [await user("reads"), await user("other")];
+  for (const u of [reads, other]) await run("INSERT INTO members VALUES(?,?,?)", wid, u.id, "editor");
+  const row = (await act({ action: "row.create", pageId: inbox, cells: { title: "Private" } })).id;
+  await act({ action: "row.access", pageId: inbox, rowId: row, access: "private", grants: [{ userId: reads.id, role: "viewer" }] });
+  const copy = (await act({ action: "rows.transfer", pageId: inbox, rowIds: [row], targetPageId: project, mode: "copy" })).ids[0];
+  assert.equal((await one<{ access: string }>("SELECT access FROM rows WHERE id=?", copy))!.access, "private");
+  assert.deepEqual((await all<{ user_id: string; role: string }>("SELECT user_id,role FROM row_grants WHERE row_id=?", copy)).map((g) => [g.user_id, g.role]), [[reads.id, "viewer"]]);
+});

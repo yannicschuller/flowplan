@@ -18,10 +18,11 @@ import { CONTROL } from "@/modules/ui/ui/form-primitives";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
+import { ThemeSwatch, useThemeName } from "@/modules/appearance/ui/theme-swatch";
 import { PublishButton } from "@/modules/editor-kit/ui/marketplace";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { settingsError, useUserSettings } from "../user-context";
-import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, portableTheme, readThemeFile, serializeTheme, themeFileName, themeName, type ThemeEntry, type ThemeFile } from "@/modules/appearance/ui-theme";
+import { DEFAULT_THEME_ID, FLOWPLAN_THEME, ThemeError, editableCopy, portableTheme, readThemeFile, serializeTheme, themeFileName, type ThemeEntry, type ThemeFile } from "@/modules/appearance/ui-theme";
 import type { ThemeFont } from "@/modules/appearance/workspace-theme";
 import type { EditorScope } from "./theme-editor";
 
@@ -34,26 +35,6 @@ type Editing = { theme: ThemeFile; id?: string; scopes: EditorScope[] | null; sc
 
 // Where an entry is saved; a built-in one is not (it cannot be edited).
 const savedScope = (scope: ThemeEntry["scope"]): EditorScope | undefined => (scope === "builtin" ? undefined : scope);
-
-function Swatch({ theme }: { theme: ThemeFile }) {
-  return (
-    <span className="theme-swatch" aria-hidden>
-      {(["light", "dark"] as const).map((mode) => {
-        const c = theme.tokens.colors[mode];
-        return (
-          <svg key={mode} viewBox="0 0 48 32" width="48" height="32" className="theme-swatch-mode">
-            <rect width="48" height="32" fill={c.bg} />
-            <rect width="14" height="32" fill={c.sidebar} />
-            <rect x="19" y="7" width="22" height="3" rx="1.5" fill={c.text} />
-            <rect x="19" y="14" width="16" height="2" rx="1" fill={c.muted} />
-            <rect x="19" y="21" width="12" height="5" rx="2" fill={c.accent} />
-          </svg>
-        );
-      })}
-    </span>
-  );
-}
-
 function download(name: string, text: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
@@ -78,13 +59,7 @@ export default function ThemesSection() {
 
   const scopeLabel = (scope: ThemeEntry["scope"]) =>
     scope === "builtin" ? t("Eingebaut", "Built in") : scope === "instance" ? t("Instanz", "Instance") : scope === "workspace" ? t("Arbeitsbereich", "Workspace") : t("Eigenes", "Own");
-  // Built-in names and descriptions are in the catalogues (modules/appearance/ui-theme.ts); the others as written.
-  const nameOf = (e: ThemeEntry) => {
-    const theme = e.theme ?? FLOWPLAN_THEME;
-    // "Clear" is also a button ("Leeren"); a theme file's name carries no context.
-    if (e.scope === "builtin" && e.id === "clear") return t("Klar", "Clear||theme");
-    return e.scope === "builtin" ? t(theme.name.de || theme.name.en || "", theme.name.en || "") : themeName(theme, locale);
-  };
+  const nameOf = useThemeName();
   const newScopes = (v: View): EditorScope[] => ["user", ...(v.canSetDefault ? (["workspace"] as const) : []), ...(v.canInstall ? (["instance"] as const) : [])];
 
   async function choose(themeId: string | null) {
@@ -208,7 +183,7 @@ export default function ThemesSection() {
                     : theme.description?.en || theme.description?.de;
               return (
                 <li key={entry.id} className={`theme-card${active ? " active" : ""}`} data-theme-id={entry.id}>
-                  <Swatch theme={theme} />
+                  <ThemeSwatch theme={theme} />
                   <span className="theme-card-text">
                     <strong>{nameOf(entry)}</strong>
                     <small className="muted">

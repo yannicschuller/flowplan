@@ -6,6 +6,7 @@ import * as calls from "@/app/calls-media/[file]/route"
 import * as drawio from "@/app/drawio/[...path]/route"
 import * as flowlets from "@/app/ext/[...path]/route"
 import * as dwg from "@/app/libredwg/[...path]/route"
+import * as ironcalc from "@/app/ironcalc/[...path]/route"
 import * as pdf from "@/app/pdfjs/[...path]/route"
 import * as typst from "@/app/typst/[file]/route"
 import * as occt from "@/app/occt/[file]/route"
@@ -38,6 +39,7 @@ const resources = apiRoutes([
   ["drawio/[...path]", drawio],
   ["ext/[...path]", flowlets],
   ["libredwg/[...path]", dwg],
+  ["ironcalc/[...path]", ironcalc],
   ["pdfjs/[...path]", pdf],
   ["typst/[file]", typst],
   ["occt/[file]", occt],

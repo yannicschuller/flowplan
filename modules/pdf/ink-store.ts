@@ -78,7 +78,7 @@ async function writableFile(user: Identity, fileId: string) {
   const found = await readableFile(user, fileId);
   if (await isEncryptedPage(found.page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   await requirePage(user, found.page.id, true);
-  if (found.page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  if (found.page.locked) throw new HttpError(409, "Seite ist schreibgeschützt");
   return found;
 }
 // Read access is checked already and the page is not encrypted

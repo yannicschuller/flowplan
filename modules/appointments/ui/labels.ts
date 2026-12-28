@@ -1,6 +1,5 @@
 // Words of the booking pages and their settings (#1655). Client-safe.
 import type { HolidayKey } from "@/modules/appointments/holidays";
-import type { PlaceKind } from "@/modules/appointments/shared";
 
 type T = (de: string, en: string) => string;
 export function durationLabel(minutes: number, t: T) {
@@ -11,8 +10,8 @@ export function durationLabel(minutes: number, t: T) {
   const hours = t(`${h} Std.`, `${h} h`);
   return m ? `${hours} ${min}` : hours;
 }
-// What visitors read: which kind of place, not where.
-export const placeLabel = (kind: PlaceKind, t: T) => ({ call: t("Videoanruf", "Video call"), link: t("Videoanruf", "Video call"), phone: t("Telefon", "Phone"), address: t("Vor Ort", "In person") })[kind];
+// What visitors read: which kind of place, not where. A booked meeting shows it too.
+export { placeLabel } from "@/modules/scheduling/ui/place-label";
 // A public holiday's name (modules/appointments/holidays.ts): those every country
 // shares are translated, the others keep the name they have at home.
 export function holidayName(name: string, t: T): string {

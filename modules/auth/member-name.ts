@@ -49,7 +49,7 @@ export const NAME_CHANGED_LINK = "#settings/account/profile";
 export function parseDisplayName(input: Parameters<typeof nameInput.safeParse>[0], locale: Locale): string {
   const t = translate(locale);
   const value = nameInput.safeParse(input).data?.trim() ?? "";
-  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name."));
+  if (!value) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name.||person"));
   if (value.length > NAME_MAX) throw new HttpError(400, t(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, `The name may be at most ${NAME_MAX} characters long.`));
   if (CONTROL.test(value)) throw new HttpError(400, t("Der Name darf keine Steuerzeichen oder Zeilenumbrüche enthalten.", "The name must not contain control characters or line breaks."));
   return value;
@@ -147,8 +147,6 @@ export async function renameMember(actor: Actor, userId: string, input: Paramete
       .limit(1);
     if (!target) throw new HttpError(404, t("Konto nicht gefunden.", "Account not found."));
     if (userId === actor.id) throw new HttpError(400, t("Deinen eigenen Namen änderst du in deinen Einstellungen unter Konto & Sicherheit.", "You change your own name in your settings under Account & security."));
-    const source = await nameManagedBy(userId);
-    if (source) throw new HttpError(409, managedReason(source, locale));
     if ("workspaceId" in via) {
       const mb = membersTable;
       if (!(await orm.select({ one: sql`1` }).from(mb).where(and(eq(mb.workspace_id, via.workspaceId), eq(mb.user_id, userId))).limit(1)).length)
@@ -169,6 +167,8 @@ export async function renameMember(actor: Actor, userId: string, input: Paramete
           ),
         );
     }
+    const source = await nameManagedBy(userId);
+    if (source) throw new HttpError(409, managedReason(source, locale));
     if (target.name === name) throw new HttpError(400, t("Das ist schon der Name dieser Person.", "That already is this person's name."));
     await orm.update(u).set({ name }).where(eq(u.id, userId));
     await auditAsync(actor.id, "admin" in via ? "admin.changeName" : "member.changeName", userId, `${target.name} → ${name}`.slice(0, 500));

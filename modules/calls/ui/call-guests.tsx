@@ -11,6 +11,7 @@ import { Copy, ShareNetwork, UserCirclePlus } from "@phosphor-icons/react";
 import type { CallGuestLinkView } from "@/modules/calls/call-guest-link";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { classifyError } from "@/modules/shared/error-kinds";
 import { api, errorView, showError } from "@/modules/ui/ui/ui";
@@ -121,12 +122,6 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
   // Guests let in or in the call: a moderator sends them out here (who
   // waits shows in the banner at the top of the call).
   const inCall = link.guests.filter((g) => g.state === "incall" || g.state === "admitted");
-  const copy = () => {
-    if (!url || !navigator.clipboard) return showError("unknown");
-    navigator.clipboard.writeText(url)
-      .then(() => showToast({ text: t("Link kopiert.", "Link copied.") }))
-      .catch(() => showError("unknown"));
-  };
   return (
     <fieldset className={TOOL}>
       <legend>
@@ -143,9 +138,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
         <>
           <p className="m-0 rounded-md bg-hover px-2 py-1.5 font-code text-xs wrap-anywhere select-all">{url}</p>
           <div className={ROW}>
-            <button type="button" className="button compact" onClick={copy}>
-              <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
-            </button>
+            <CopyButton className="button compact" icon={<Copy size={14} aria-hidden />} value={url} />
             {!!globalThis.navigator?.share && (
               <button type="button" className="button compact" onClick={() => navigator.share({ url }).catch((error) => {
                 if (error?.name !== "AbortError") showError("unknown");

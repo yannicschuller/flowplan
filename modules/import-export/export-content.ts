@@ -28,6 +28,7 @@ import { orderRecordFields } from "@/modules/database-model/record-layout";
 import { relatedData } from "@/modules/database-model/related-data";
 import { computedCells } from "@/modules/database-model/database";
 import { cellText } from "@/modules/shared/cell-text";
+import { rollupNames } from "@/modules/database-model/cell-label";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { sqlTimestampToIso } from "@/modules/shared/date-values";
 import { visibleRows } from "@/modules/record-access/row-access";
@@ -525,7 +526,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     const records = await mapAsync(visibleRecords, async (row) => {
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
       const title = cellText(computed[fields[0].id]) || recordWord();
-      const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members));
+      const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members, fields));
       const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content =
         (await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, row.id)).limit(1))[0]?.html ?? row.content ?? "";
@@ -646,7 +647,10 @@ async function propertyText(
   field: Field,
   data: { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> },
   members: Map<string, string>,
+  fields: Field[] = [],
 ) {
+  const names = rollupNames(field, value, { fields, related: data.related, schemas: data.relatedSchemas, members: [...members].map(([id, name]) => ({ id, name })), t: ct });
+  if (names !== null) return names;
   const values = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
   if (field.type === "relation") {
     const target = field.relationPage || "",

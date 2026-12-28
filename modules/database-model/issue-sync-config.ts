@@ -24,6 +24,9 @@ export const issueSyncConfigSchema = z.object({
   milestone: fieldId.default(""),
   number: fieldId.default(""),
   url: fieldId.default(""),
+  // A select with the repositories (#1839): where a record belongs. Needed
+  // once there is more than one.
+  repository: fieldId.default(""),
   comments: z.object({ pull: z.boolean().default(false), push: z.boolean().default(false) }).default({ pull: false, push: false }),
   // Also take over issues that existed before the mapping was saved.
   importExisting: z.boolean().default(false),

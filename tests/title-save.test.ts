@@ -32,7 +32,7 @@ mock.method(globalThis, "fetch", (url: string, init: RequestInit) => {
 });
 
 type Hook = ReturnType<typeof useTitleSave>;
-async function mount(title = "Alt") {
+async function mount(title = "Alt", answered: () => CommandAnswer | Promise<CommandAnswer> = () => ({ ok: true })) {
   const saved: string[] = [];
   const states: string[] = [];
   let hook: Hook | null = null;
@@ -42,7 +42,7 @@ async function mount(title = "Alt") {
       title,
       onTitle: async (value) => {
         saved.push(value);
-        return { ok: true };
+        return answered();
       },
       onState: (state) => states.push(state),
     });
@@ -159,4 +159,23 @@ test("the page leaves while an older title travels: only the newest title's answ
     assert.equal(states.at(-1), newest ? "saved" : "failed");
   }
   answer = () => Promise.resolve(new Response("{}", { status: 200 }));
+});
+
+test("a title on its way when the page goes is sent again: the browser drops that request with the page", async () => {
+  sent.length = 0;
+  let answered = () => {};
+  const view = await mount("Alt", () => new Promise<CommandAnswer>((done) => (answered = () => done({ ok: true }))));
+  await act(async () => view.hook().change("Unterwegs"));
+  await act(async () => view.hook().flush());
+  assert.equal(sent.length, 0, "the page's own save has it");
+  leave("beforeunload");
+  leave("pagehide");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].init.keepalive, true);
+  assert.deepEqual(bodyOf(sent[0]).patch, { title: "Unterwegs" });
+  await act(async () => answered());
+  // Answered: nothing is on its way any more.
+  leave("beforeunload");
+  assert.equal(sent.length, 1);
+  await view.unmount();
 });

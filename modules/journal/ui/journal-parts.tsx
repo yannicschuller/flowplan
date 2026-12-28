@@ -24,6 +24,7 @@ import {
   Sparkle,
   Trash,
 } from "@phosphor-icons/react";
+import { ConfirmButton, CopyButton, useConfirm } from "@/modules/ui/ui/confirm-button";
 import { api, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, shiftDate as shiftDay, type SidebarMode } from "@/modules/shared/journal-nav";
@@ -353,8 +354,9 @@ export function JournalSettingsDialog({
   const dayTitleCustom = options.dayTitleCustom || "";
   const dayPatternValid = validDayTitlePattern(dayPattern);
   const dayPatternPreview = dayTitle(todayIso(), PAGE_LOCALE, "custom", dayPattern);
+  const patternSaved = useConfirm();
   const saveDayPattern = () => {
-    save({ options: { dayTitleCustom: dayPattern.trim() } }, t("Muster gespeichert.", "Pattern saved."))
+    patternSaved.run(() => save({ options: { dayTitleCustom: dayPattern.trim() } }))
       .catch((cause) => onError(journalError(cause)));
   };
   const lock = async (next: string | null) => {
@@ -684,7 +686,7 @@ export function JournalSettingsDialog({
               onChange={(on) => setOption("place", on)}
             />
             <JournalSwitch
-              label={t("Termine", "Events")}
+              label={t("Termine", "Events||calendar")}
               hint={t("Einträge aus Datenbanken mit Datum und aus einem Kalender", "Records from databases with a date and from a calendar")}
               checked={options.events}
               disabled={busy}
@@ -710,14 +712,14 @@ export function JournalSettingsDialog({
               >
                 <div className="journal-inline-form flex flex-wrap gap-fixed-6">
                   <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label="iCal-Adresse" />
-                  <button
-                    type="button"
+                  <ConfirmButton
                     className="button"
                     disabled={busy || ics === (current.icsUrl || "")}
-                    onClick={() => save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
+                    done={t("Gespeichert", "Saved")}
+                    onClick={() => save({ icsUrl: ics.trim() })}
                   >
                     {t("Speichern", "Save")}
-                  </button>
+                  </ConfirmButton>
                 </div>
               </SettingsRow>
               <SettingsBlock>
@@ -852,9 +854,9 @@ export function JournalSettingsDialog({
                         if (e.key === "Enter" && !busy && dayPattern.trim() !== dayTitleCustom) saveDayPattern();
                       }}
                     />
-                    <button type="button" className="button" disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
+                    <ConfirmButton className="button" state={patternSaved.state} done={t("Gespeichert", "Saved")} disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
                       {t("Speichern", "Save")}
-                    </button>
+                    </ConfirmButton>
                   </div>
                   <small className="muted" aria-live="polite">
                     {dayPatternValid
@@ -1259,20 +1261,9 @@ export function JournalReview({
                   </button>
                 )
               ))}
-            <button
-              type="button"
-              className="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(reviewText(review, label));
-                  showNotice(t("Rückblick als Markdown kopiert.", "Review copied as Markdown."));
-                } catch {
-                  onError(t("Kopieren nicht möglich.", "Copying is not possible."));
-                }
-              }}
-            >
-              <Copy size={16} /> {t("Als Markdown kopieren", "Copy as Markdown")}
-            </button>
+            <CopyButton className="button" icon={<Copy size={16} />} value={() => reviewText(review, label)} onRefused={onError}>
+              {t("Als Markdown kopieren", "Copy as Markdown")}
+            </CopyButton>
           </div>
         </div>
       )}

@@ -82,5 +82,9 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await expect(builder.locator(".survey-outline")).toContainText("Wie gefällt dir das Design?");
   await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
   await expect(builder.getByLabel(/^(Begrüßungsseite zeigen|Show a welcome page)$/)).toBeChecked();
+  // It is a survey right away, without any further change.
+  await expect(builder.getByRole("button", { name: /^(Wieder als Formular|Turn back into a form)$/ })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Umfrage bearbeiten|Edit survey/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

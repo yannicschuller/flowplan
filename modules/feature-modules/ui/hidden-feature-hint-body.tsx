@@ -8,6 +8,7 @@
 // show their own read-only notice, so nothing here. Loaded only when the
 // block is off for this person (modules/feature-modules/ui/hidden-feature-hint.tsx).
 import { Eye, Lock } from "@phosphor-icons/react";
+import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { blockLabel } from "@/modules/feature-modules/feature-block-texts";
 import { switchBlock } from "@/modules/feature-modules/feature-block-graph";
 import { resolveLevels } from "@/modules/feature-modules/feature-levels";
@@ -16,7 +17,7 @@ import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
 
-export default function HiddenFeatureHintBody({ module, className = "" }: { module: FeatureModule | undefined; className?: string }) {
+export default function HiddenFeatureHintBody({ module, className = "", owner = false }: { module: FeatureModule | undefined; className?: string; owner?: boolean }) {
   const t = useT();
   const state = useFeatureModules();
   if (!module) return null;
@@ -28,6 +29,11 @@ export default function HiddenFeatureHintBody({ module, className = "" }: { modu
       <div className={`hidden-feature-hint ${className}`.trim()} role="note" data-block={module}>
         <Lock size={14} aria-hidden />
         <span>{t(`„${label}“ ist in diesem Arbeitsbereich ausgeschaltet.`, `“${label}” is switched off in this workspace.`)}</span>
+        {owner && (
+          <a className="text-button" href={settingsHash({ area: "settings", section: "workspacefeatures" })}>
+            {t("Funktionen öffnen", "Open features")}
+          </a>
+        )}
       </div>
     );
   if (!levels.person.includes(module)) return null;

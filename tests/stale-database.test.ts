@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { concernsPages } from "../modules/ui/live-reload";
+
+// A component that loads a database (or a list of what the workspace has)
+// itself does not get the page's refresh: it must read again when something
+// changes elsewhere (#1827, #1826, #1571).
+test("a signal concerns the pages it names, or all without names", () => {
+  assert.equal(concernsPages(["a"], ["a", "b"]), true);
+  assert.equal(concernsPages(["c"], ["a", undefined]), false);
+  assert.equal(concernsPages([], ["a"]), true, "after a lost connection");
+  assert.equal(concernsPages(null, ["a"]), true);
+  assert.equal(concernsPages(["c"], undefined), true);
+});
+
+const sources = readdirSync("modules", { recursive: true, encoding: "utf8" })
+  .filter((f) => /(^|\/)ui\/.*\.tsx?$/.test(f))
+  .map((f) => ({ file: f, text: readFileSync(`modules/${f}`, "utf8") }));
+const FOLLOWS = /useWorkspaceChanges\(|workspace-changed|setInterval\(/;
+
+test("whoever loads a database follows its changes", () => {
+  // One step of a dialog that reads right before it is used: closed and
+  // opened again it reads anew.
+  const once = new Set(["calendar/ui/calendar-wizard.tsx", "mail/ui/invite-contacts.tsx", "mail/ui/mail-extras.tsx", "documents/ui/move-page-dialog.tsx", "databases/ui/new-database-block.tsx", "office/ui/sheet/database-panel.tsx", "tasks/ui/tasks-to-database.tsx", "whiteboards/ui/ai-panel.tsx", "whiteboards/ui/relation-graph.tsx", "app-shell/ui/new-page/use-add-page.ts"]);
+  const loads = sources.filter((s) => /api(<[^`]{0,300}>)?\(\s*`\/api\/pages\/\$\{[^}]*(\([^)]*\))?\}(\?rows=window)?`/.test(s.text));
+  assert.ok(loads.some((s) => s.file.endsWith("/dashboard-view.tsx")) && loads.length > 10, "the loaders are found");
+  assert.deepEqual(loads.map((s) => s.file).filter((f) => !once.has(f) && !FOLLOWS.test(sources.find((s) => s.file === f)!.text)), []);
+});
+
+test("a list kept for the whole session is not kept for good", () => {
+  // Module-level caches of what the server answered, by name: contents that
+  // never change under their key, or that are dropped elsewhere. A cache with
+  // a time (`{ at, … }`) runs out by itself.
+  const fixed = new Set(["whiteboards/ui/pdf-board-page.tsx", "ui/picture-data.ts", "app-shell/ui/prefetch.ts", "ui/ui/pdf-loader.tsx"]);
+  const caches = sources.filter((s) => /^(?:export )?const \w+ = new Map<string, Promise</m.test(s.text) && /\bapi[<(]|\bfetch\(/.test(s.text));
+  assert.ok(caches.some((s) => s.file === "workflows/ui/use-databases.ts"));
+  assert.deepEqual(caches.map((s) => s.file).filter((f) => !fixed.has(f) && !FOLLOWS.test(sources.find((s) => s.file === f)!.text)), []);
+});

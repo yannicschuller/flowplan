@@ -1318,6 +1318,11 @@ function migrate(d: DatabaseSync) {
   // the schema number stays.
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("external_link_icon"))
     d.exec("ALTER TABLE users ADD COLUMN external_link_icon INTEGER");
+  // "Vokabular markieren" per person (#1799, modules/document-model/vocabulary.ts):
+  // users.vocabulary_marks, NULL = the default (on), 0 = off, 1 = on. An
+  // older version ignores the column, so the schema number stays.
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("vocabulary_marks"))
+    d.exec("ALTER TABLE users ADD COLUMN vocabulary_marks INTEGER");
   // "`>` erzeugt" per person (#230, modules/shared/quote-shortcut-pref.ts):
   // users.quote_shortcut, NULL = the default ('toggle'), or 'quote'. An
   // older version ignores the column, so the schema number stays.
@@ -2244,6 +2249,10 @@ function migrate(d: DatabaseSync) {
   // modules/mcp/mcp-upload-links.ts): they live ten minutes and go with the API token
   // that made them. An older version ignores the table, so no new number.
   migrateMcpUploadLinks(d);
+  // Flowplan's own office editors (modules/office/office-live.ts): office_rooms and
+  // office_updates, there only while somebody edits a file. An older version
+  // ignores them, so no new number.
+  migrateOfficeLive(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4566,6 +4575,20 @@ export function migrateCollectLinks(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
     CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
+}
+// Flowplan's own office editors (modules/office/office-live.ts).
+// office_rooms: one editing session of a file. last_seq, saved_seq, state_seq:
+//   the last update, and up to which one the file and the state hold them.
+//   session: the saves become one version (files.version_session).
+// office_updates: what the editors sent, in order. data NULL: part of the
+//   state by now. user_id: whose storage it counts for.
+export function migrateOfficeLive(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS office_rooms(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,generation TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,last_seq INTEGER NOT NULL DEFAULT 0,saved_seq INTEGER NOT NULL DEFAULT 0,state_seq INTEGER,state BLOB,state_size INTEGER NOT NULL DEFAULT 0,state_by TEXT,active_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS office_rooms_active ON office_rooms(active_at);
+    CREATE INDEX IF NOT EXISTS office_rooms_state_by ON office_rooms(state_by);
+    CREATE TABLE IF NOT EXISTS office_updates(file_id TEXT NOT NULL REFERENCES office_rooms(file_id) ON DELETE CASCADE,generation TEXT NOT NULL,seq INTEGER NOT NULL,op TEXT NOT NULL,client TEXT NOT NULL,user_id TEXT,size INTEGER NOT NULL DEFAULT 0,data BLOB,at INTEGER NOT NULL,PRIMARY KEY(file_id,seq));
+    CREATE UNIQUE INDEX IF NOT EXISTS office_updates_op ON office_updates(file_id,op);
+    CREATE INDEX IF NOT EXISTS office_updates_user ON office_updates(user_id);`);
 }
 // Schema 222 – editing office files over WOPI (#1664).
 // office_tokens: what an office server shows with every request

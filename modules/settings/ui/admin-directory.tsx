@@ -7,6 +7,7 @@ import { useSettingsResource } from "./panel-resource";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
+import { ConfirmButton, CopyButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { redactSecrets } from "@/modules/platform/redact";
@@ -78,13 +79,6 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
   const [name, setName] = useState("");
   if (!data) return directory.error ? <p role="alert">{directory.error}</p> : null;
   const { scim, ldap } = data;
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      onError(t("Kopieren fehlgeschlagen.", "Copying failed."));
-    }
-  };
   const ldapTone = !ldap.configured ? "off" : ldap.lastSync && !ldap.lastSync.ok ? "error" : ldap.lastTest && !ldap.lastTest.ok ? "error" : "ok";
   return (
     <>
@@ -103,9 +97,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
         >
           <span className="admin-copy flex items-center gap-fixed-6 min-w-[0]">
             <code>{scim.baseUrl}</code>
-            <button type="button" className="icon-button" title={t("Kopieren", "Copy")} aria-label={t("SCIM-Basis-URL kopieren", "Copy SCIM base URL")} onClick={() => copy(scim.baseUrl)}>
-              <Copy size={16} />
-            </button>
+            <CopyButton className="icon-button" label={t("SCIM-Basis-URL kopieren", "Copy SCIM base URL")} icon={<Copy size={16} />} value={scim.baseUrl} onRefused={onError} />
           </span>
         </SettingRow>
         <form
@@ -141,9 +133,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
               <span>
                 {t("Neuer Token – jetzt kopieren, er wird nicht noch einmal angezeigt:", "New token – copy it now, it is not shown again:")} <code className="admin-break wrap-anywhere [word-break:break-word]">{created}</code>
               </span>
-              <button type="button" className="button compact" onClick={() => copy(created)}>
-                <Copy size={16} /> {t("Kopieren", "Copy")}
-              </button>
+              <CopyButton className="button compact" icon={<Copy size={16} />} value={created} onRefused={onError} />
             </div>
           </div>
         )}
@@ -217,7 +207,7 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
               columns={[
                 {
                   key: "at",
-                  header: t("Zeitpunkt", "Time"),
+                  header: t("Zeitpunkt", "Time||moment"),
                   primary: true,
                   render: (r) => when(r.at),
                 },
@@ -295,9 +285,9 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                   : t("Noch nicht getestet.", "Not tested yet.")
               }
             >
-              <button type="button" className="button" disabled={!!busy} onClick={() => act("ldap.test")}>
-                <Plugs size={16} /> {t("Verbindung testen", "Test connection")}
-              </button>
+              <ConfirmButton className="button" disabled={!!busy} icon={<Plugs size={16} />} done={t("Verbunden", "Connected")} onClick={async () => !!(await act("ldap.test"))?.ldap.lastTest?.ok}>
+                {t("Verbindung testen", "Test connection")}
+              </ConfirmButton>
             </SettingRow>
             <SettingRow
               label={t("Letzter Abgleich", "Last sync")}
@@ -312,9 +302,9 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                   : t(`Noch kein Abgleich · ${ldap.accounts} LDAP-Konten`, `No sync yet · ${ldap.accounts} LDAP accounts`)
               }
             >
-              <button type="button" className="button" disabled={!!busy} onClick={() => act("ldap.sync")}>
-                <ArrowsClockwise size={16} /> {t("Jetzt abgleichen", "Sync now")}
-              </button>
+              <ConfirmButton className="button" disabled={!!busy} icon={<ArrowsClockwise size={16} />} done={t("Abgeglichen", "Synced")} onClick={async () => !!(await act("ldap.sync"))?.ldap.lastSync?.ok}>
+                {t("Jetzt abgleichen", "Sync now")}
+              </ConfirmButton>
             </SettingRow>
           </>
         )}

@@ -14,6 +14,7 @@ import { doneRule, isDone, type Sprint } from "@/modules/database-model/database
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { usePointerDrag, type DragPoint } from "@/modules/ui/ui/pointer-drag";
 import { keyboardStep } from "@/modules/ui/pointer-drag";
+import { fieldWritable, recordWritable } from "@/modules/database-model/record-rights";
 import type { Database, Row, User } from "@/modules/shared/types";
 
 type SprintCommand =
@@ -44,6 +45,7 @@ export function DatabaseSprints<Result>({
   rows,
   members,
   editable,
+  readOnlyFields,
   act,
   onOpen,
 }: {
@@ -52,6 +54,7 @@ export function DatabaseSprints<Result>({
   rows: Row[];
   members: Pick<User, "id" | "name">[];
   editable: boolean;
+  readOnlyFields?: string[];
   act: (b: SprintCommand) => Promise<Result>;
   onOpen: (rowId: string) => void;
 }) {
@@ -92,6 +95,7 @@ export function DatabaseSprints<Result>({
       </div>
     );
   const sprintOf = (r: Row) => String(r.cells[field.id] || "");
+  const movable = (r: Row) => recordWritable({ editable }, r) && fieldWritable({ editable, readOnlyFields }, field);
   const pts = (r: Row) => {
     if (!pointsField) return 1;
     const v = Number(r.cells[pointsField.id]);
@@ -101,7 +105,7 @@ export function DatabaseSprints<Result>({
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
   const backlog = rows.filter((r) => !sprintOf(r) || (closedIds.has(sprintOf(r)) && !isDone(rule, r.cells)));
   const move = async (row: Row, target: string) => {
-    if (!editable || row.role === "viewer" || target === sprintOf(row)) return;
+    if (!movable(row) || target === sprintOf(row)) return;
     return await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
   };
   // The sections in order: the open sprints, then the backlog.
@@ -111,7 +115,7 @@ export function DatabaseSprints<Result>({
     point.target?.closest<HTMLElement>("[data-sprint-zone]")?.dataset.sprintZone ?? null;
   const dropZone = (key: string) => ({ "data-sprint-zone": key });
   function beginDrag(e: React.PointerEvent<HTMLElement>, row: Row, touch: "hold" | "none") {
-    if (!editable || row.role === "viewer" || busy) return;
+    if (!movable(row) || busy) return;
     if (e.target instanceof Element && e.target.closest("select")) return;
     const item = e.currentTarget.closest("li");
     startDrag(e, {
@@ -131,7 +135,7 @@ export function DatabaseSprints<Result>({
   function liftKey(e: React.KeyboardEvent<HTMLElement>, row: Row) {
     const name = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
     if (lifted?.id !== row.id) {
-      if (e.key !== " " || !editable || busy) return;
+      if (e.key !== " " || !movable(row) || busy) return;
       e.preventDefault();
       const at = Math.max(0, zones.findIndex((z) => z.key === zoneOf(row)));
       setLifted({ id: row.id, at });
@@ -172,7 +176,7 @@ export function DatabaseSprints<Result>({
               if (e.pointerType !== "touch") beginDrag(e, r, "none");
             }}
           >
-            {editable && r.role !== "viewer" && (
+            {movable(r) && (
               <button
                 type="button"
                 className="sprint-row-handle"
@@ -207,7 +211,7 @@ export function DatabaseSprints<Result>({
             {rule && <span className="sprint-row-status">{cellText(r.cells[rule.field.id])}</span>}
             {person && <span className="muted sprint-row-person">{personIds(r.cells[person.id]).map((id) => members.find((m) => m.id === id)?.name).filter(Boolean).join(", ")}</span>}
             {pointsField && <span className="sprint-row-points">{pts(r) || "–"}</span>}
-            {editable && r.role !== "viewer" && (
+            {movable(r) && (
               <Select disabled={busy} aria-label={t("Verschieben nach", "Move to")} className="sprint-row-move" value={closedIds.has(sprintOf(r)) ? "" : sprintOf(r)} onChange={(e) => move(r, e.target.value)}>
                 <option value="">{t("Backlog", "Backlog")}</option>
                 {open.map((s) => (
@@ -258,7 +262,7 @@ export function DatabaseSprints<Result>({
               <div>
                 <h3>
                   {s.name}
-                  {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active")}</span>}
+                  {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active||sprint")}</span>}
                 </h3>
                 <p className="muted">
                   {s.start} – {s.end} · {sum(finished)}/{sum(items)} {unit} {t("erledigt", "done")}
@@ -298,7 +302,7 @@ export function DatabaseSprints<Result>({
           <div>
             <h3>{t("Backlog", "Backlog")}</h3>
             <p className="muted">
-              {backlog.length} {t("Einträge", "records")}
+              {backlog.length === 1 ? t("1 Eintrag", "1 record") : `${backlog.length} ${t("Einträge", "records")}`}
               {pointsField ? ` · ${sum(backlog)} ${pointsField.name}` : ""}
             </p>
           </div>
@@ -378,7 +382,9 @@ function CompleteSprint({ sprint, open, targets, busy, onComplete }: { sprint: S
   return (
     <div className="complete-sprint display-grid gap-fixed-12">
       <p>
-        {open
+        {open === 1
+          ? t(`1 Eintrag in „${sprint.name}“ ist noch nicht erledigt. Wohin damit?`, `1 record in “${sprint.name}” is not done yet. Where should it go?`)
+          : open
           ? t(`${open} Einträge in „${sprint.name}“ sind noch nicht erledigt. Wohin damit?`, `${open} records in “${sprint.name}” are not done yet. Where should they go?`)
           : t(`Alles in „${sprint.name}“ ist erledigt.`, `Everything in “${sprint.name}” is done.`)}
       </p>

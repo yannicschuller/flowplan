@@ -131,7 +131,7 @@ export async function askPicture(user: Identity, raw: Parameters<typeof input.pa
   const b = input.parse(raw);
   if (b.mode === "prompt" && !b.prompt) throw new HttpError(400, ct("Beschreibe kurz, was die KI mit dem Bild tun soll.", "Describe briefly what the AI should do with the picture."));
   const page = b.rowId ? (await requireRow(user, b.pageId, b.rowId, true)).page : await requirePage(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   await requireUnlocked(user, page);
   const options = { workspaceId: page.workspace_id, pageId: page.id, rowId: b.rowId, signal };
   // The feature and the AI's rules for this page before the picture is even read.

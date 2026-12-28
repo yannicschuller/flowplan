@@ -15,6 +15,9 @@ import {
 } from "@/modules/document-model/code-block-options";
 import { lineNumbersByDefault } from "@/modules/documents/code-block-prefs";
 import { mountCodePreview } from "@/modules/documents/code-preview";
+import { createConfirmation } from "@/modules/ui/confirmation";
+import { announce } from "@/modules/ui/announce";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 
 // Highlighted HTML (modules/document-model/code-highlight.ts renderCode, whose spans never
 // cross a line) with line numbers and highlighted lines (#93): each line
@@ -82,16 +85,8 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
   toolbar.className = "code-block-toolbar";
   label.textContent = languageLabel(language);
   actions.className = "code-block-actions";
-  copy.textContent = tr("Kopieren", "Copy");
   copy.type = "button";
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      copy.textContent = tr("Code kopiert", "Code copied");
-    } catch {
-      copy.textContent = tr("Kopieren fehlgeschlagen", "Copying failed");
-    }
-  };
+  confirmingCopy(copy, text);
   body.className = "code-block-body";
   codeBox.className = "code-block-code";
   fade.className = "code-block-fade";
@@ -181,4 +176,40 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
   };
   started.set(pre, start);
   return start();
+}
+
+// The copy button of a static block: the same confirmation as
+// modules/ui/ui/confirm-button.tsx (app/confirm-button.css), without React.
+function confirmingCopy(button: HTMLButtonElement, text: string) {
+  const label = document.createElement("span"),
+    shown = document.createElement("span");
+  const idle = tr("Kopieren", "Copy"),
+    done = tr("Kopiert", "Copied");
+  button.className = "confirm-button confirm-plain";
+  label.className = "confirm-label";
+  shown.className = "confirm-text";
+  label.append(shown);
+  button.append(label);
+  const show = (state: "idle" | "busy" | "done") => {
+    button.dataset.confirm = state;
+    label.dataset.other = state === "done" ? idle : done;
+    shown.textContent = state === "done" ? done : idle;
+    if (state !== "done") return;
+    const check = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
+      path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    check.setAttribute("class", "confirm-check");
+    check.setAttribute("viewBox", "0 0 17 17");
+    check.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", "M3 9l4 4 7.5-8");
+    path.setAttribute("pathLength", "1");
+    check.append(path);
+    shown.prepend(check);
+    announce(done, button);
+  };
+  show("idle");
+  const confirmation = createConfirmation(show);
+  button.onclick = async () => {
+    const copied = await confirmation.run(() => copyToClipboard(text));
+    if (!copied) shown.textContent = tr("Kopieren fehlgeschlagen", "Copying failed");
+  };
 }

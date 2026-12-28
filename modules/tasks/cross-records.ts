@@ -21,7 +21,7 @@ import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { rangeOther } from "./due-move";
 import { doneRule, dueDates, isDone, recordDueField, shownDue } from "@/modules/database-model/database-settings-schema";
 import { ticketId } from "@/modules/database-model/ticket-ids";
-import { priorityField, priorityRank } from "@/modules/database-model/task-order";
+import { dueDay, priorityField, priorityRank } from "@/modules/database-model/task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "@/modules/shared/due-range";
 import { chosenProperties, rawValues, resolveValues, shownProperties, tagColors, type RawValues, type TaskPropertiesOfDatabase, type TaskPropertyValue } from "./my-task-properties";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
@@ -54,6 +54,9 @@ export const crossFilterSchema = z.object({
   // The reader's day for the date ranges; the server's (UTC) without it,
   // which is a different day for the hours around midnight elsewhere.
   today: z.string().regex(ISO_DAY).optional(),
+  // The reader's time zone: the day a date with a time falls on (UTC
+  // without it).
+  zone: z.string().max(100).optional(),
 });
 export type CrossFilter = z.infer<typeof crossFilterSchema>;
 
@@ -268,14 +271,14 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
       const otherValue = other && shown(other) && !unwritable.has(other.id) ? r.cells[other.id] : null;
       const dueCell = dueOf && r.cells[dueOf.id];
       const dueValue = isText(dueCell) && dueCell ? dueCell : null;
-      const date = dueValue ? dueValue.slice(0, 10) : null;
+      const date = dueValue ? dueDay(dueValue, filter.zone ?? "UTC") : null;
       if (!inDueRange(date, done, filter.due, today)) continue;
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
       const doneCell = rule && r.cells[rule.field.id];
       const status = rule && rule.field.type === "select" ? cellText(doneCell) : "";
-      if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null));
+      if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null, fields));
       listed = true;
       out.push({
         pageId: page.id,
@@ -380,7 +383,7 @@ export async function saveRecordView(user: Identity, input: Parameters<CommandRu
   await requireMember(user, b.workspaceId);
   // A view keeps what the person chose; the day it was saved on and the
   // "tasks only" of My tasks are the caller's, each time it is shown.
-  const { today: _today, tasks: _tasks, ...filter } = b.filter;
+  const { today: _today, zone: _zone, tasks: _tasks, ...filter } = b.filter;
   const v = recordViewsTable;
   const [saved] = await orm.select({ n: count() }).from(v).where(and(eq(v.user_id, user.id), eq(v.workspace_id, b.workspaceId)));
   if ((saved?.n || 0) >= 30)

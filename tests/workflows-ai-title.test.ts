@@ -218,7 +218,7 @@ test("refused before anything reaches the model: a page closed to the AI, an enc
   await drainWorkflows();
   r = await lastRun(pageId);
   assert.equal(r.status, "failed");
-  assert.match(r.error || "", /gesperrt/);
+  assert.match(r.error || "", /schreibgeschützt/);
   assert.equal(await pageTitle(locked), "Gesperrt");
   // The person it runs as may only read the page.
   await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, editor.id);

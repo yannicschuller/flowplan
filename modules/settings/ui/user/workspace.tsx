@@ -4,13 +4,14 @@
 // (#1015), the content upkeep (#806, owners), inbound e-mail
 // (owners), and – in the danger zone at the end – leaving and deleting.
 import { useState } from "react";
+import { ConfirmButton } from "@/modules/ui/ui/confirm-button";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { CONTROL, SaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
+import { confirmOf, CONTROL, SaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
 import { WorkspaceIconPicker } from "@/modules/workspaces/ui/workspace-icon";
 import { InboundMailSettings } from "@/modules/capture/ui/inbound-mail-settings";
 import { WorkspaceLifecycle } from "@/modules/workspaces/ui/workspace-lifecycle";
-import { settingsError, useSettingsSave, useUserSettings } from "../user-context";
+import { settingsError, useSettingsSaveButton, useUserSettings } from "../user-context";
 import { WorkspaceLibrarySettings } from "./workspace-library";
 import { WorkspaceDiscoverySettings } from "./workspace-discovery";
 
@@ -18,7 +19,7 @@ export default function WorkspaceSection() {
   const t = useT();
   const { boot, owner, mutate, reload, onError, onWorkspaceExit } = useUserSettings();
   const [name, setName] = useState(boot.workspace.name);
-  const [nameStatus, saveName] = useSettingsSave();
+  const [nameStatus, saveName] = useSettingsSaveButton();
   const [iconSaved, setIconSaved] = useState<SaveStatus>({ state: "idle" });
   const update = (body: { name: string } | { icon: string }) => async () => {
     await mutate({ action: "workspace.update", workspaceId: boot.workspace.id, ...body });
@@ -60,11 +61,11 @@ export default function WorkspaceSection() {
           <SettingRow label={t("Name", "Name")} id="workspace-name">
             <input id="workspace-name" className={CONTROL.lg} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} disabled={!owner} />
             {owner && (
-              <button className="button primary" disabled={nameStatus.state === "saving" || name.trim() === boot.workspace.name || !name.trim()}>
+              <ConfirmButton type="submit" className="button primary" state={confirmOf(nameStatus)} done={t("Gespeichert", "Saved")} disabled={nameStatus.state === "saving" || name.trim() === boot.workspace.name || !name.trim()}>
                 {t("Speichern", "Save")}
-              </button>
+              </ConfirmButton>
             )}
-            <SaveState status={nameStatus} />
+            <SaveState status={nameStatus} errorOnly />
           </SettingRow>
         </form>
       </SettingGroup>

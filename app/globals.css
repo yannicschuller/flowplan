@@ -499,6 +499,11 @@ kbd,
   font-family: inherit;
   white-space: nowrap;
 }
+/* The server cannot know whether it is a Mac: until the script does, the
+   keys keep their room but are not shown ("Ctrl + N" became "⌘ N"). */
+:root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+  visibility: hidden;
+}
 /* Shortcut hints only where a keyboard is (modules/ui/keyboard-hints.ts sets
    data-keyboard-hints; before that, touch-only screens hide them). The
    shortcut overview itself always lists the keys. */
@@ -6493,6 +6498,13 @@ kbd.shortcut-badge {
 .calendar-tinted {
   background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
 }
+/* Android WebView before 111 has no color-mix(): an outline alone. */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .calendar-tinted {
+    outline: 1px solid var(--swatch);
+    outline-offset: -1px;
+  }
+}
 .calendar-tinted .calendar-event {
   background: none;
   color: var(--text);
@@ -10697,6 +10709,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+/* Stays above the header row while the table scrolls (#1829), below the
+   bars that stick there already (--bulk-top, modules/databases/ui/
+   sticky-table-head.ts). On a phone its buttons take several lines: there
+   it scrolls away. */
+@container main (min-width: 601px) {
+  .bulk-toolbar {
+    position: sticky;
+    top: var(--bulk-top, 0px);
+    z-index: 5;
+  }
+}
 .bulk-toolbar strong {
   margin-right: auto;
   font-size: var(--text-md);
@@ -11108,16 +11131,51 @@ tr.order-drop-after > td {
 .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   flex: 1;
   min-width: 0;
-  display: flex;
-  justify-content: space-between;
   text-align: left;
   padding: 12px;
   gap: 12px;
 }
-.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-  display: flex;
+/* As many properties as fit into the line (#1825): what does not fit wraps
+   to lines below, which are cut off, so none shows half. The title keeps
+   what it needs up to 60 %. */
+.record-list-item > button:not(.row-order-handle):not(.row-timer),
+.record-list-item > .record-list-body,
+.public-list .record-list-item {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: center;
+}
+.record-list-item > button:has(> .record-list-properties:empty),
+.record-list-item > .record-list-body:has(> .record-list-properties:empty),
+.public-list .record-list-item:has(> .record-list-properties:empty) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.public-list .record-list-item {
   gap: 12px;
+  padding: 12px;
+}
+.record-list-item .record-list-properties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 40px 12px;
+  min-width: 0;
+  max-height: 28px;
+  margin-block: -3px;
+  overflow: clip;
   color: var(--secondary);
+}
+.record-list-item .record-list-properties:empty {
+  display: none;
+}
+.record-list-properties > span {
+  max-width: 100%;
+  line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* A list's title width (#932, modules/databases/ui/list-title-width.tsx): the titles
    take --list-title-width (less where the row is narrower) and the
@@ -11125,20 +11183,17 @@ tr.order-drop-after > td {
    (--list-title-edge) over the whole list. */
 .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer),
 .record-list-sized .record-list-item > .record-list-body {
+  grid-template-columns: minmax(0, var(--list-title-width)) minmax(0, 1fr);
+}
+.record-list-sized .record-list-item .record-list-properties {
   justify-content: flex-start;
+  justify-self: start;
 }
 .record-list-sized .record-list-title {
-  flex: 0 1 var(--list-title-width);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child,
-.record-list-sized .record-list-item > .record-list-body > span:last-child {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
 }
 .list-title-resizer {
   width: 12px;
@@ -11166,14 +11221,24 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
-    flex-direction: column;
-    align-items: flex-start;
+  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-body,
+  .public-list .record-list-item {
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* Phones keep the stacked rows: no title width there. */
-  .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-    flex: none;
+  /* Phones keep the stacked rows: no title width there, three properties. */
+  .record-list .record-list-item .record-list-properties {
+    justify-content: flex-start;
+    justify-self: start;
+    gap: 4px 12px;
+    max-height: none;
+    margin-block: 0;
+  }
+  .record-list-properties > span {
+    line-height: inherit;
+  }
+  .record-list-properties > span:nth-child(n + 4) {
+    display: none;
   }
   .list-title-resizer {
     display: none;
@@ -11183,13 +11248,23 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
-    flex-direction: column;
-    align-items: flex-start;
+  .record-list .record-list-item > button:not(.row-order-handle):not(.row-timer),
+  .record-list .record-list-item > .record-list-body,
+  .public-list .record-list-item {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
-    flex: none;
+  .record-list .record-list-item .record-list-properties {
+    justify-content: flex-start;
+    justify-self: start;
+    gap: 4px 12px;
+    max-height: none;
+    margin-block: 0;
+  }
+  .record-list-properties > span {
+    line-height: inherit;
+  }
+  .record-list-properties > span:nth-child(n + 4) {
+    display: none;
   }
   .list-title-resizer {
     display: none;
@@ -11377,6 +11452,34 @@ tr.order-drop-after > td {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+/* A dashboard's tile has its own title and frame: the chart gets the room. */
+.database-chart.in-tile {
+  padding: 0;
+}
+.database-chart.in-tile .chart-heading {
+  flex-wrap: nowrap;
+  align-items: center;
+  margin-bottom: 0;
+}
+.database-chart.in-tile .chart-heading h3 {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.database-chart.in-tile .chart-heading p {
+  display: none;
+}
+.database-chart.in-tile .chart-actions {
+  width: auto;
+}
+.chart-values > summary {
+  width: fit-content;
+  margin-top: var(--space-3);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
 .chart-note {
   font-size: var(--text-sm);
   line-height: 1.6;
@@ -11410,6 +11513,10 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
   color: var(--text);
   padding: 4px 0;
+}
+.chart-data td:not(:first-child) button {
+  justify-content: flex-end;
+  text-align: right;
 }
 .chart-data button:hover {
   color: var(--blue);
@@ -18126,6 +18233,15 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 .card-row-date .date-cell {
   color: var(--muted);
 }
+.card-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.card-check .check-display {
+  flex: none;
+}
 /* Related records: grey text with the record's icon or a small dot, not
    accent links; still links (focusable, Ctrl/⌘-click). */
 .record-card .relation-links a {
@@ -21022,7 +21138,7 @@ h3 .block-reactions {
 .toolbar-menu-text {
   min-width: 22px;
 }
-.toolbar-format-item > span:not(.toolbar-format-check) {
+.toolbar-format-item > span:not(.toolbar-format-check, [aria-hidden]) {
   flex: 1;
 }
 .toolbar-format-item[data-state="checked"] {
@@ -37603,10 +37719,8 @@ td > span > .required-missing:only-child {
   }
 }
 .record-list-item > .record-list-body {
-  display: flex;
   flex: 1;
   min-width: 0;
-  justify-content: space-between;
   gap: 12px;
 }
 .record-list-title {

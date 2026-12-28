@@ -178,7 +178,7 @@ test("refused: a person who cannot open the page, locked pages, journals behind 
   await run("UPDATE pages SET locked=1 WHERE id=?", locked);
   await act({ action: "workflow.run", pageId: b.pageId });
   await drainWorkflows();
-  assert.match((await lastRun(b.pageId)).error || "", /gesperrt/);
+  assert.match((await lastRun(b.pageId)).error || "", /schreibgeschützt/);
   // Behind a journal PIN (a day page of a journal with a PIN).
   const journal = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Tagebuch", kind: "journal" })).id;
   const day = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notizen", kind: "document", parentId: journal })).id;

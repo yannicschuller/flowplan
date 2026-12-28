@@ -7,13 +7,12 @@ import { Copy, LinkSimple } from "@phosphor-icons/react";
 import type { OwnAppointments } from "@/modules/appointments/manage";
 import { APPOINTMENT_LIMITS, type OneTimeLink } from "@/modules/appointments/shared";
 import { displayDate } from "@/modules/shared/display-date";
-import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
+import { CopyButton } from "@/modules/ui/ui/confirm-button";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { NumberField, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
-import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { FIELD, FIELD_INPUT, FIELD_LABEL, FIELD_LINE, ROW, ROW_ACTIONS, ROW_BUTTON, ROW_NOTE, ROW_TEXT, ROWS, SETTING_BLOCK } from "./styles";
@@ -42,9 +41,6 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
       if (made?.id === link.id) setMade(null);
       await onChanged();
     });
-  };
-  const copy = async (url: string) => {
-    if (await copyToClipboard(url)) showToast({ text: t("Adresse kopiert.", "Address copied.") });
   };
   return (
     <SettingGroup
@@ -87,9 +83,9 @@ export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<Own
         <div className="booking-link-made mx-5.5 my-3 flex min-w-0 flex-col items-start gap-3 rounded-md bg-surface p-4 text-md [.settings-dialog-body_&]:mx-0" role="status">
           <p className="m-0">{t("Kopiere den Link jetzt, später zeigt K-Note ihn nicht mehr an.", "Copy the link now, K-Note won't show it again.")}</p>
           <p className="booking-url m-0 max-w-full wrap-anywhere">{made.url}</p>
-          <button type="button" className="button primary" onClick={() => copy(made.url)}>
-            <Copy size={16} aria-hidden /> {t("Link kopieren", "Copy link")}
-          </button>
+          <CopyButton key={made.url} className="button primary" icon={<Copy size={16} aria-hidden />} value={made.url}>
+            {t("Link kopieren", "Copy link")}
+          </CopyButton>
         </div>
       )}
       {data.links.length > 0 && (

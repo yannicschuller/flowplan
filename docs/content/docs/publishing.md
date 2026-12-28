@@ -45,7 +45,7 @@ Veröffentlichen braucht Bearbeitungsrechte auf der Seite, wie das Erstellen von
 
 Ist der Schalter **Im Web veröffentlichen** ausgegraut, steht darunter der Grund:
 
-- **Die Seite ist gesperrt:** Entsperre sie im Seitenmenü ([Seitenaktionen](/pages-and-spaces#seitenaktionen)). Eine gesperrte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.
+- **Die Seite ist schreibgeschützt:** Schalte **Schreibgeschützt** im Seitenmenü aus ([Seitenaktionen](/pages-and-spaces#seitenaktionen)). Eine schreibgeschützte Seite lässt sich gar nicht ändern – auch nicht, wer sie sehen darf.
 - **Die Funktion ist für die Instanz ausgeschaltet** (**Einstellungen → Instanz → Name & Version → Funktionen → [Funktionen dieser Instanz](/instance-features)** {since=0.14.1}): Seiten einer abgeschalteten Funktion öffnen nur zum Lesen und lassen sich nicht veröffentlichen.
 - **Dir fehlen Bearbeitungsrechte** auf der Seite.
 

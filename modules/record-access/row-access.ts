@@ -111,7 +111,7 @@ const accessInput = z.object({
 export async function setRowAccess(user: Identity, raw: Parameters<typeof accessInput.parse>[0]) {
   const b = accessInput.parse(raw);
   const page = await requirePage(user, b.pageId, true);
-  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   const row = await rowIn(b.rowId, page.id);
   if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
   if (!(await canManageRow(user, page, row)))

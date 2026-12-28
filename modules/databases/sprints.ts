@@ -7,10 +7,11 @@ import { all, id, one, run, nowText } from "@/modules/platform/db";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
+import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { databaseSettings, storeSettings } from "./database-settings-store";
-import { doneRule, isDone, type Sprint } from "@/modules/database-model/database-settings-schema";
+import { doneRule, isDone, withoutHiddenPoints, type Sprint } from "@/modules/database-model/database-settings-schema";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
 
 const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +37,9 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
   const settings = await databaseSettings(page.id);
   const sprints = [...(settings.sprints || [])];
   let fields = await fieldsOf(page.id);
+  // The sums of a property the person does not read are left out of the answer.
+  const hidden = await hiddenFieldsFor(user, page, fields);
+  const shown = (s: Sprint) => withoutHiddenPoints({ sprints: [s], pointsField: settings.pointsField }, hidden).sprints![0];
   const save = async () => await storeSettings(page.id, { ...settings, sprints });
   const find = (key: "sprintId" | "moveTo" = "sprintId") => {
     const sprintId = b[key];
@@ -84,14 +88,14 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
     if (input.end < input.start) throw new HttpError(400, "Das Ende liegt vor dem Start.");
     Object.assign(s, input);
     await save();
-    return s;
+    return shown(s);
   }
   if (action === "sprint.start") {
     const s = find();
     if (sprints.some((x) => x.state === "active" && x.id !== s.id)) throw new HttpError(409, "Es läuft schon ein Sprint. Schließe ihn zuerst ab.");
     s.state = "active";
     await save();
-    return s;
+    return shown(s);
   }
   if (action === "sprint.complete") {
     const s = find();
@@ -117,7 +121,7 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
       }
     Object.assign(s, { state: "closed", completed, committed, closedAt: new Date().toISOString() });
     await save();
-    return { sprint: s, moved, movedTo: target?.name ?? null };
+    return { sprint: shown(s), moved, movedTo: target?.name ?? null };
   }
   if (action === "sprint.delete") {
     const s = find();
@@ -134,7 +138,7 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
   }
   if (action === "sprint.points") {
     const pointsField = z.string().max(500).nullable().parse(b.pointsField ?? null);
-    if (pointsField && !fields.some((f) => f.id === pointsField && f.type === "number")) throw new HttpError(400, "Story Points brauchen eine Zahl-Eigenschaft.");
+    if (pointsField && !fields.some((f) => f.id === pointsField && f.type === "number" && !hidden.has(f.id))) throw new HttpError(400, "Story Points brauchen eine Zahl-Eigenschaft.");
     await storeSettings(page.id, { ...settings, sprints, pointsField: pointsField || undefined });
     return { ok: true };
   }
@@ -145,10 +149,11 @@ export async function sprintCommand(user: Identity, page: Page, action: string, 
 export async function sprintCharts(user: Identity, pageId: string, sprintId: string) {
   const page = await requirePage(user, pageId);
   await requireUnlocked(user, page);
-  const settings = await databaseSettings(pageId);
+  const fields = await fieldsOf(pageId);
+  // Story points the person does not read: the chart counts records.
+  const settings = withoutHiddenPoints(await databaseSettings(pageId), await hiddenFieldsFor(user, page, fields));
   const sprint = settings.sprints?.find((s) => s.id === sprintId);
   if (!sprint) throw new HttpError(404, "Sprint nicht gefunden.");
-  const fields = await fieldsOf(pageId);
   const field = sprintField(fields);
   const rule = doneRule(fields, settings);
   const hidden = await hiddenRowIds(user, page);
@@ -178,7 +183,7 @@ export async function sprintCharts(user: Identity, pageId: string, sprintId: str
     total,
     // Velocity: what the last closed sprints finished.
     velocity: (settings.sprints || [])
-      .filter((s) => s.state === "closed")
+      .filter((s) => s.state === "closed" && s.committed !== undefined)
       .slice(-8)
       .map((s) => ({ name: s.name, completed: s.completed ?? 0, committed: s.committed ?? 0 })),
   };

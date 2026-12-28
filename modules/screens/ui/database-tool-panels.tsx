@@ -11,6 +11,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { DatabaseAutomations } from "@/modules/workflows/ui/database-automations";
 import { DatabaseWorkflow } from "@/modules/databases/ui/database-workflow";
 import { DatabaseSla } from "@/modules/sla/ui/database-sla";
+import { DatabaseVocabulary } from "@/modules/vocabulary/ui/database-vocabulary";
 import type { Database, Page, User } from "@/modules/shared/types";
 import type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 
@@ -81,6 +82,9 @@ export default function DatabaseToolPanels<Result>({
             }}
           />
         )}
+      </Modal>
+      <Modal open={panel === "vocabulary"} onClose={() => setPanel(null)} title={t(`Vokabular · ${page.title}`, `Vocabulary · ${page.title}`)} sheet>
+        {panel === "vocabulary" && <DatabaseVocabulary fields={database.fields} vocabulary={settings.vocabulary} editable={editable} save={save} />}
       </Modal>
     </>
   );

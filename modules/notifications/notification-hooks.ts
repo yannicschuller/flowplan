@@ -8,6 +8,7 @@
 // and taken with notificationHooks(). Nothing registered: the call throws
 // NotificationHooksNotRegisteredError, it never skips a check or a delivery.
 // On globalThis because bundles may hold this module more than once.
+import type { DatabaseSettings } from "@/modules/shared/database-settings-schema";
 import type { DoneDueSettings } from "@/modules/shared/done-rule";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import type { RelaySender } from "./push-relay";
@@ -75,8 +76,8 @@ export type NotificationHooks = {
     weeklyDigestSummary(user: Identity, digest: WeeklyDigest, locale: Locale): Promise<string | null>;
   };
   databases: {
-    // The stored settings of a database (done and due rules), {} when unreadable.
-    settings(pageId: string): Promise<DoneDueSettings>;
+    // The stored settings of a database (done and due rules, sprints), {} when unreadable.
+    settings(pageId: string): Promise<DoneDueSettings & Pick<DatabaseSettings, "sprints">>;
   };
   recordAccess: {
     visibleRows<T extends AccessRow>(user: Identity, page: Page, rows: T[]): Promise<T[]>;
