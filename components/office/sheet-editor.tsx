@@ -207,13 +207,13 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
 
   useEffect(() => (host && !readOnly ? catchTyping(host) : undefined), [host, readOnly]);
 
-  // The library's own field has no name, and comes anew with the sheet.
+  // The library's own fields (in the cell and in the bar above the grid) have
+  // no name, and come anew with the sheet.
   useEffect(() => {
     if (!host) return;
     const name = t("Inhalt der Zelle", "Cell content");
     const label = () => {
-      const field = host.querySelector(".ic-worksheet-editor-wrapper textarea");
-      if (field && field.getAttribute("aria-label") !== name) field.setAttribute("aria-label", name);
+      for (const field of host.querySelectorAll(".ic-editor-container textarea")) if (field.getAttribute("aria-label") !== name) field.setAttribute("aria-label", name);
     };
     const watch = new MutationObserver(label);
     watch.observe(host, { childList: true, subtree: true });

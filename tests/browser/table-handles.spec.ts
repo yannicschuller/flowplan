@@ -69,7 +69,7 @@ test("table rows and columns: handles, menus, colours, dragging, + bars", async 
   await expect(page.locator(".table-selection-outline")).toBeVisible();
   for (const name of ["Farbe", "Zeile darüber einfügen", "Zeile darunter einfügen", "Duplizieren", "Inhalt löschen", "Zeile löschen", "Kopfzeile", "Beschriftung", "In Datenbank umwandeln"])
     await expect(menu.getByRole("menuitem", { name }).or(menu.getByRole("menuitemcheckbox", { name })), name).toHaveCount(1);
-  await expect(menu.getByRole("searchbox")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("searchbox")).toBeVisible();
   await page.screenshot({ path: `test-results/table-handles-menu-${info.project.name}.png` });
 
   // Colour: the row's cells get the name, not a value.

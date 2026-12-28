@@ -76,6 +76,11 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   const current = page.locator(".present-remote-current");
   await expect(current.getByText("Where we stand")).toBeVisible();
   await expect(page.locator(".present-remote-notes")).toContainText("Only for me");
+  // The app under the remote takes no focus: Tab stays in the remote.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".app-shell"))).toBe(false);
+  }
   const shown = (await display.get("state")).present;
   expect(shown).toMatchObject({ kind: "slides", title: "Review", by: "Dana Presents", count: 3, index: 0 });
   expect(JSON.stringify(await display.get(`present/${shown.id}/slides/0`))).not.toContain("Only for me");

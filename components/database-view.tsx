@@ -1,7 +1,7 @@
 "use client";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 import { CopyButton } from "./confirm-button";
-import { SlaChip } from "./sla-chip";
+import { isSlaState, SlaChip, slaWords } from "./sla-chip";
 import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
 import { takeDropped, type Dropped } from "@/lib/dropped-files";
@@ -4027,6 +4027,9 @@ function DatabaseViewBody({
   // checkboxes, stars and checklists stay one-tap controls. Values that may
   // not be changed are only shown – with their links.
   function recordValueText(r: Row, f: Field): string {
+    // The time left as the chip shows it, not only the state.
+    const sla = r.cells[f.id];
+    if (f.type === "sla" && isSlaState(sla)) return slaWords(sla, r.sla, data.database.settings?.sla, Date.now(), t).title;
     const text = valueText(r, f);
     return text.length > 80 ? `${text.slice(0, 79)}…` : text;
   }

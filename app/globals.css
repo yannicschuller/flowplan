@@ -24082,7 +24082,7 @@ button.task-assignee {
     z-index: 1;
     width: 24px;
     height: 24px;
-    margin: -1px 3px -4px -4px;
+    margin: -1px 3px -4px 0;
   }
   .my-tasks-group li:not(.my-record) > .my-task-text {
     grid-row: 1;
