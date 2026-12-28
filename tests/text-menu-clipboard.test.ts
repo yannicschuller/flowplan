@@ -97,6 +97,10 @@ test("pasting: a paste event with the content, as from the keys", () => {
       this.clipboardData = init.clipboardData ?? null;
     }
   }
+  // Firefox: an empty one of its own.
+  class EmptiedClipboardEvent extends FakeClipboardEvent {
+    clipboardData = new FakeTransfer();
+  }
   const g = globalThis as Record<string, unknown>;
   const before = { DataTransfer: g.DataTransfer, ClipboardEvent: g.ClipboardEvent };
   g.DataTransfer = FakeTransfer;
@@ -114,6 +118,9 @@ test("pasting: a paste event with the content, as from the keys", () => {
     assert.equal(event.clipboardData?.data.get("text/plain"), "fett");
     assert.deepEqual(event.clipboardData?.files, [image]);
     assert.deepEqual(seen.html, [], "not pasted twice");
+    g.ClipboardEvent = EmptiedClipboardEvent;
+    assert.equal(pasteContent(v, { html: "", text: "", files: [image] }), true);
+    assert.deepEqual((seen.events.pop() as FakeClipboardEvent).clipboardData?.files, [image]);
     // Nothing on the clipboard: nothing happens.
     assert.equal(pasteContent(v, { html: "", text: "", files: [] }), false);
     assert.equal(seen.events.length, 1);

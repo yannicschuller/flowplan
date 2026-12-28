@@ -10,6 +10,7 @@ title-save.spec.ts
 document-blocks.spec.ts
 block-handles.spec.ts
 code-blocks.spec.ts
+paste-picture.spec.ts
 inline-comments.spec.ts
 live-editing.spec.ts
 split-selection.spec.ts
@@ -24,6 +25,8 @@ whiteboard.spec.ts
 office-document.spec.ts
 office-sheet.spec.ts
 office-slides.spec.ts
+present-display.spec.ts
+notebook.spec.ts
 # Journal, tasks, chat, capture
 journal.spec.ts
 my-tasks.spec.ts
@@ -39,3 +42,4 @@ text-menu-mobile.spec.ts
 # What visitors see
 public-site.spec.ts
 form-question-types.spec.ts
+form-rich-text.spec.ts
