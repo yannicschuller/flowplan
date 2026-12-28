@@ -17,7 +17,7 @@ const { id, one, all, run } = await import("../lib/db");
 const { command, database, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { registerMobileDevice } = await import("../lib/mobile-devices");
-const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, mergeDeviceCalendars, setDeviceCalendarColor, eventTimes, safeUrl } = await import("../lib/device-calendars");
+const { syncDeviceCalendar, deviceCalendarLinks, deviceCalendarSpaces, unlinkDeviceCalendar, mergeDeviceCalendars, setDeviceCalendarColor, eventTimes, safeUrl } = await import("../lib/device-calendars");
 const { withContentLocale } = await import("../lib/content-locale");
 const route = await import("../app/api/device-calendars/[[...path]]/handler");
 
@@ -232,6 +232,41 @@ test("only members who may write, only into their own link's database", async ()
   await assert.rejects(async () => await sync(anna.user, many));
 });
 
+test("the space of a new database: the one chosen, only where the person may write (#1887)", async () => {
+  const acc = await account("Dora");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, acc.user.id, "editor");
+  const make = async (user: Identity, name: string, extra: Record<string, unknown> = {}) => ((await command(user, { action: "space.create", workspaceId: wid, name, ...extra })) as { id: string }).id;
+  const shared = await make(anna.user, "Termine"),
+    hidden = await make(anna.user, "Annas Bereich", { private: true }),
+    secret = await make(acc.user, "Tresor", { private: true });
+  await run("UPDATE spaces SET encrypted=1 WHERE id=?", secret);
+  const elsewhere = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=? LIMIT 1", other))!.id;
+  const names = (await deviceCalendarSpaces(acc.user, wid)).map((s) => s.name);
+  assert.ok(names.includes("Termine"));
+  assert.ok(!names.includes("Annas Bereich") && !names.includes("Tresor"));
+  await assert.rejects(async () => await deviceCalendarSpaces(gast.user, wid), (e: { status?: number }) => e.status === 403);
+  await assert.rejects(async () => await deviceCalendarSpaces(stranger.user, wid));
+  const into = (spaceId: string, calendar = "cal-dora", extra: Record<string, unknown> = {}) => sync(acc.user, [holiday], { source: source(calendar, "device-dora-phone"), spaceId, ...extra });
+  // Refused without leaving a link or a database behind.
+  for (const bad of [hidden, elsewhere, id()]) await assert.rejects(async () => await into(bad), (e: { status?: number; message?: string }) => e.status === 409 && /Bereich nicht gefunden/.test(e.message ?? ""));
+  await assert.rejects(async () => await into(secret), (e: { status?: number }) => e.status === 409);
+  assert.equal((await deviceCalendarLinks(acc.user)).length, 0);
+  const spaceOf = async (pageId: string) => (await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", pageId))!.space_id;
+  const first = await into(shared);
+  assert.equal(await spaceOf(first.databaseId), shared);
+  // Later syncs leave the database where it is, whatever they name.
+  const again = await into(hidden);
+  assert.equal(again.databaseId, first.databaseId);
+  assert.equal(await spaceOf(first.databaseId), shared);
+  // Without a space: the person's own private one, as before.
+  const own = await sync(acc.user, [holiday], { source: source("cal-dora-2", "device-dora-phone") });
+  assert.equal((await one<{ owner_id: string }>("SELECT owner_id FROM spaces WHERE id=?", await spaceOf(own.databaseId)))!.owner_id, acc.user.id);
+  // Connected again: the space chosen then.
+  await unlinkDeviceCalendar(acc.user, { deviceId: "device-dora-phone", calendarId: "cal-dora-2" });
+  const restarted = await into(shared, "cal-dora-2", { restart: true });
+  assert.equal(await spaceOf(restarted.databaseId), shared);
+});
+
 test("the route: device token, input and limits", async () => {
   const acc = await account("Carla");
   await run("INSERT INTO members VALUES(?,?,?)", wid, acc.user.id, "editor");
@@ -246,6 +281,10 @@ test("the route: device token, input and limits", async () => {
   const answer = (await ok.json()) as { databaseId: string; created: number; updated: number; removed: number };
   assert.equal(answer.created, 1);
   assert.equal(typeof answer.databaseId, "string");
+  // The spaces to choose from.
+  const spaces = async (query: string) => await route.GET(new Request(`http://localhost/api/device-calendars/spaces${query}`, { headers: { authorization: `Bearer ${deviceToken}` } }), ctx(["spaces"]));
+  assert.ok(Array.isArray(((await (await spaces(`?workspaceId=${wid}`)).json()) as { spaces: unknown[] }).spaces));
+  assert.equal((await spaces("")).status, 400);
   // Unknown paths, bad input.
   assert.equal((await post(`Bearer ${deviceToken}`, body(), ["nope"])).status, 404);
   assert.equal((await post(`Bearer ${deviceToken}`, "{not json")).status, 400);

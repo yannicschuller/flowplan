@@ -77,6 +77,7 @@ export const appRoutes: Routes = {
 
   "GET calendar-sync/status": mine(),
   "GET device-calendars": mine(),
+  "GET device-calendars/spaces": { list: EDITORS, query: "workspaceId=[workspace]" },
   "GET image-library/status": mine({ ownerSeesNothingPrivate: "whether the instance has one" }),
   "GET me/clock": mine(),
   "GET messengers": mine(),
