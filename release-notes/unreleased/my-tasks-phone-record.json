@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Handy: In „Meine Aufgaben“ verdeckt der Status eines Eintrags nicht mehr den Namen seiner Datenbank.",
-  "en": "Phone: in “My tasks”, a record’s status no longer covers the name of its database.",
-  "fr": "Téléphone : dans « Mes tâches », le statut d’une entrée ne masque plus le nom de sa base de données.",
-  "zh": "手机：在“我的任务”中，记录的状态不再遮挡其数据库名称。"
-}

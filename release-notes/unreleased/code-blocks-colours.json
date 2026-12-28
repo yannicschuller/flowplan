@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Code-Blöcke: Eine sehr lange Zeile friert die Seite nicht mehr ein; Zeilen mit mehr als 3.000 Zeichen erscheinen ohne Farben, der Text bleibt vollständig. Die erste Zeile ist auch in Safari und auf langsamen Geräten von Anfang an richtig eingefärbt.",
+  "en": "Code blocks: A very long line no longer freezes the page; lines of more than 3,000 characters appear without colours, with all of their text. The first line is coloured correctly from the start, also in Safari and on slow devices.",
+  "fr": "Blocs de code : une ligne très longue ne fige plus la page ; les lignes de plus de 3 000 caractères s’affichent sans couleurs, avec tout leur texte. La première ligne est bien colorée dès le début, aussi dans Safari et sur les appareils lents.",
+  "zh": "代码块：过长的一行不再导致页面卡死；超过 3,000 个字符的行不着色，但文字完整显示。第一行在 Safari 和较慢的设备上也会从一开始就正确着色。"
+}

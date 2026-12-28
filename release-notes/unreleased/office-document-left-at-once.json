@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Word-Dateien: Beginnen zwei Personen im selben Moment zu schreiben und eine verlässt den Editor sofort wieder, bleibt ihr Text jetzt erhalten.",
-  "en": "Word files: when two people start writing at the same moment and one of them leaves the editor right away, their text is now kept.",
-  "issues": []
-}

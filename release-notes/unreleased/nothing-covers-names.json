@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Die Vorschau der Seite, auf der du gerade bist, legt sich nicht mehr über ihren Titel. Handy: In „Meine Aufgaben“ verdeckt der Status eines Eintrags nicht mehr den Namen seiner Datenbank.",
+  "en": "The preview of the page you are on no longer covers its title. Phone: in “My tasks”, a record’s status no longer covers the name of its database.",
+  "fr": "L’aperçu de la page où vous êtes ne recouvre plus son titre. Téléphone : dans « Mes tâches », le statut d’une entrée ne masque plus le nom de sa base de données.",
+  "zh": "当前所在页面的预览不再遮住它的标题。手机：在“我的任务”中，记录的状态不再遮挡其数据库名称。"
+}

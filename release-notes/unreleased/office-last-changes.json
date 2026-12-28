@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Office-Dateien: Startet der Server neu, während ein Editor geschlossen wird, kommen die letzten Änderungen danach trotzdem an. Word-Dateien: Beginnen zwei Personen im selben Moment zu schreiben und eine verlässt den Editor sofort wieder, bleibt ihr Text jetzt erhalten.",
+  "en": "Office files: when the server restarts while an editor is being closed, the last changes still arrive afterwards. Word files: when two people start writing at the same moment and one of them leaves the editor right away, their text is now kept.",
+  "fr": "Fichiers Office : si le serveur redémarre pendant la fermeture d’un éditeur, les dernières modifications arrivent quand même. Si deux personnes commencent à écrire au même moment et que l’une quitte aussitôt un fichier Word, leur texte est conservé.",
+  "zh": "Office 文件：如果服务器在关闭编辑器时重启，最后的更改之后仍会到达。两人同时开始在 Word 文件中书写而其中一人立即离开时，文字也会保留。"
+}

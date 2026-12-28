@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Mit S3-Speicher und SQLite scheitern Hochladen und Importieren nicht mehr, wenn die Datenbank beim Start kurz gesperrt war. War die SQLite-Datenbank beim Start länger gesperrt, holt Flowplan die Einrichtung nach, statt bis zum nächsten Neustart halb gestartet zu bleiben.",
+  "en": "With S3 storage and SQLite, uploads and imports no longer fail when the database was briefly locked at the start. When the SQLite database was locked for longer at the start, Flowplan makes up for the setup instead of staying half started until the next restart.",
+  "fr": "Base SQLite verrouillée au démarrage : avec le stockage S3, les envois et les imports n’échouent plus ensuite, et Flowplan rattrape la configuration au lieu de rester à moitié démarré jusqu’au redémarrage suivant.",
+  "zh": "使用 S3 存储和 SQLite 时，如果数据库在启动时被短暂锁定，上传和导入不再失败。如果 SQLite 数据库在启动时被锁定较长时间，Flowplan 会在之后补做初始化，而不会一直处于半启动状态直到下次重启。"
+}

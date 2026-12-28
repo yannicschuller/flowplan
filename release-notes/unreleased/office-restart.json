@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Office-Dateien: Startet der Server neu, während ein Editor geschlossen wird, kommen die letzten Änderungen danach trotzdem an.",
-  "en": "Office files: when the server restarts while an editor is being closed, the last changes still arrive afterwards.",
-  "issues": []
-}

@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Mit S3-Speicher und SQLite scheitern Hochladen und Importieren nicht mehr, wenn die Datenbank beim Start kurz gesperrt war.",
-  "en": "With S3 storage and SQLite, uploads and imports no longer fail when the database was briefly locked at the start.",
-  "fr": "Avec le stockage S3 et SQLite, les envois et les imports n’échouent plus lorsque la base de données était brièvement verrouillée au démarrage.",
-  "zh": "使用 S3 存储和 SQLite 时，如果数据库在启动时被短暂锁定，上传和导入不再失败。"
-}

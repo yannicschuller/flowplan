@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Offline in Firefox: Die Offline-Kopie startet sofort nach dem Einschalten, statt auf die Antwort zum dauerhaften Speicher zu warten. Einfügen aus dem Rechtsklick-Menü in Firefox: Kopierte Bilder und Texte kommen jetzt auch im Dokument an, nicht nur mit der Tastenkombination.",
+  "en": "Offline in Firefox: The offline copy starts as soon as it is switched on, instead of waiting for the answer about persistent storage. Paste from the right-click menu in Firefox: Copied pictures and text now arrive in the document too, not only with the keyboard shortcut.",
+  "fr": "Firefox : la copie hors ligne démarre dès son activation, sans attendre la réponse sur le stockage persistant. Les images et textes collés depuis le menu du clic droit arrivent désormais aussi dans le document.",
+  "zh": "Firefox 离线使用： 开启后离线副本会立即开始创建。此前它会一直等到您回答 Firefox 关于持久存储的询问。在 Firefox 中通过右键菜单粘贴：复制的图片和文字现在也能进入文档，而不再只能使用键盘快捷键。"
+}

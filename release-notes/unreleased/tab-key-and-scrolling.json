@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Tastatur: Die Tabulatortaste springt nicht mehr durch die geschlossene Navigation und bleibt in der Fernbedienung einer Präsentation. Vorschauen mit eigenem Bildlauf, etwa bei PDF-Vorlagen und Webhooks, lassen sich mit der Tastatur scrollen.",
+  "en": "Keyboard: The Tab key no longer goes through the closed navigation and stays in the remote of a presentation. Previews that scroll on their own, such as PDF templates and webhooks, can be scrolled with the keyboard.",
+  "fr": "Clavier : la touche Tab ne parcourt plus la navigation fermée et reste dans la télécommande d’une présentation. Les aperçus à défilement propre, comme les modèles PDF et les webhooks, défilent aussi au clavier.",
+  "zh": "键盘：Tab 键不再在已关闭的导航中移动，并会停留在演示文稿遥控器内。带有独立滚动区域的预览（例如 PDF 模板和 Webhook）可以用键盘滚动。"
+}

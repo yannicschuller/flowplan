@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Knöpfe wie „Webhook erstellen“ in den Einstellungen und Tags in der hellen Vorschau bei dunkler Oberfläche waren kaum lesbar.",
-  "en": "Buttons such as “Create webhook” in the settings, and tags in the light preview while the interface is dark, were barely readable.",
-  "fr": "Des boutons comme « Créer un webhook » dans les paramètres et les étiquettes de l’aperçu clair en mode sombre étaient à peine lisibles.",
-  "zh": "设置中的“创建Webhook”等按钮，以及深色界面下浅色预览中的标签，此前几乎无法看清。"
-}

@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Code-Blöcke: Eine sehr lange Zeile konnte die Seite einfrieren. Zeilen mit mehr als 3.000 Zeichen erscheinen jetzt ohne Farben, der Text bleibt vollständig; JSON behält seine Farben.",
-  "en": "Code blocks: A very long line could freeze the page. Lines of more than 3,000 characters now appear without colours, with all of their text; JSON keeps its colours.",
-  "fr": "Blocs de code : une ligne très longue pouvait figer la page. Les lignes de plus de 3 000 caractères s’affichent désormais sans couleurs, avec tout leur texte ; le JSON garde ses couleurs.",
-  "zh": "代码块：过长的一行可能导致页面卡死。超过 3,000 个字符的行现在不再着色，文字仍完整显示；JSON 保留着色。",
-  "issues": []
-}

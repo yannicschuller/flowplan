@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "In Workflows lassen sich wieder Tags wählen, der Rollup-Dialog zeigt neue Eigenschaften sofort, und verweigert der Browser den Export in die Zwischenablage, steht der Text zum Kopieren da. Im Whiteboard schließt „Zurück“ am Handy zuerst das offene Werkzeug.",
+  "en": "Tags can be chosen in workflows again, the rollup dialog shows new properties at once, and when the browser refuses an export to the clipboard, the text to copy is shown. On a whiteboard, going back on the phone closes the open tool first.",
+  "fr": "Les étiquettes peuvent de nouveau être choisies dans les workflows, la fenêtre des agrégations affiche aussitôt les nouvelles propriétés et, si le navigateur refuse l’export vers le presse-papiers, le texte à copier s’affiche. Au téléphone, « Retour » ferme d’abord l’outil ouvert du tableau blanc.",
+  "zh": "工作流中又可以选择标签；汇总对话框会立即显示新属性；浏览器拒绝导出到剪贴板时，会显示可供复制的文本。在手机白板上，“返回”会先关闭打开的工具。"
+}
