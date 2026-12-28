@@ -352,7 +352,7 @@ import { mailAvailable } from "@/lib/mail-known";
 import { RecordCommentBox } from "./record-comment-box";
 import { usePageCommentsPlace } from "@/lib/page-layout-prefs-client";
 import { PageComment } from "./page-comment";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { mailClient } from "@/lib/mail-known";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";

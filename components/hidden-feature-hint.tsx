@@ -5,7 +5,7 @@
 // every page, so only this check is in the shell; the hint itself loads
 // when a block is actually off.
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import type { FeatureModule } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 

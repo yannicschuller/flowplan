@@ -27,7 +27,7 @@ import { CommentBody } from "./comment-body";
 import { Reactions } from "./reactions";
 import { useT } from "./i18n";
 import { Avatar, Modal } from "./ui";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 
 const PageCommentEdit = dynamic(() => loadView(() => import("./page-comment-edit")), { ssr: false });
 

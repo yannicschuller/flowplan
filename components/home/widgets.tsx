@@ -6,7 +6,7 @@
 // components/home/home-editor.tsx and load only when needed.
 import { oneDayPerJournal } from "@/lib/journal-nav";
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { widgetTaskFilters } from "@/lib/home-task-filters";
 import {
   ArrowUpRight,

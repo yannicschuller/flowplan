@@ -22,7 +22,7 @@
 // its own (#settings/overview).
 import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowsClockwise,

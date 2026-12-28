@@ -6,7 +6,7 @@
 // cancel button, and once its page exists a button that opens it. A
 // refused file keeps its line with the reason until the panel is closed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { ArrowSquareOut, UploadSimple, X } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";

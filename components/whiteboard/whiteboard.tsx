@@ -19,7 +19,7 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { createPortal, flushSync } from "react-dom";
 import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { requestOpen } from "@/lib/open-place";
 import { subPageCreator } from "../sub-page-create";
 import { newPageCard, wheelScrollsCard, type CardView } from "@/lib/whiteboard-page-cards";

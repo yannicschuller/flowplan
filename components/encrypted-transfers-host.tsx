@@ -3,7 +3,7 @@
 // code, and the encryption's, load with the first transfer (#1662), not with
 // every page.
 import { useEffect, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { SECRET_TRANSFER_EVENT } from "@/lib/folder-client";
 

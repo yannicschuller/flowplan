@@ -3,7 +3,7 @@ import { postUpload } from "@/lib/upload-progress";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useEffect, useId, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CoverView } from "./cover-frame";

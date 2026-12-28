@@ -5,7 +5,7 @@
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/app/office-sheet.css";

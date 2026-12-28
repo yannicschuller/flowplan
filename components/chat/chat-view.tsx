@@ -6,7 +6,7 @@
 // only when the chat opens: the document page's code stays as it was.
 import "@/app/chat.css";
 import { useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { At, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";

@@ -9,7 +9,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText } from "@/lib/page-blocks-node";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useEditorEditable } from "./editor-editable";
 import type { Editor } from "@tiptap/core";
 

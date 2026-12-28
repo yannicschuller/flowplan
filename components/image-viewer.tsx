@@ -4,7 +4,7 @@
 // attachments (#450), images of a Files property (#928) and a document's
 // images and Mermaid diagrams (components/expand-host.tsx) open this one.
 import { lazy, Suspense } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { imageItem, type ExpandItem } from "@/lib/expand-viewer";
 
 const Viewer = lazy(() => loadView(() => import("./expand-viewer"), { viewer: true }));

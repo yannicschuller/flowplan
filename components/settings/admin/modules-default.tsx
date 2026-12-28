@@ -10,7 +10,7 @@
 // "Assistent öffnen" asks the feature assistant's questions for the
 // instance (#838, components/feature-assistant.tsx).
 import dynamic from "next/dynamic";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";

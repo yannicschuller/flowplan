@@ -5,7 +5,7 @@
 // sign-on, the SSO groups mapped centrally, and the directories (SCIM,
 // LDAP) – each as a card with its state.
 import { useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { MagicWand } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { SsoMappings } from "../../sso-mappings";

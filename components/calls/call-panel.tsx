@@ -9,7 +9,7 @@
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (app/calls.css).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import {
   Aperture,
   CaretUp,

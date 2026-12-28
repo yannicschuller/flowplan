@@ -23,7 +23,7 @@ import { useTitleSave, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
 import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";

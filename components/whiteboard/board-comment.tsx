@@ -14,7 +14,7 @@
 // share one identity per link, so they edit and delete nothing.
 import { clockOptions } from "@/lib/clock";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, Modal } from "../ui";

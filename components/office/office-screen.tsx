@@ -8,7 +8,7 @@
 // that asks. The editors are parts of their own
 // (components/office/types.ts), loaded when a file of their kind opens.
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, downloadBlob } from "../ui";

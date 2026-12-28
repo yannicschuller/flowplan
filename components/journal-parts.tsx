@@ -13,7 +13,7 @@ import { Select } from "./select";
 import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import {
   CalendarBlank,
   CaretLeft,

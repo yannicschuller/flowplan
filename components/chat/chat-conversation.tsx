@@ -8,7 +8,7 @@
 // messages are encrypted and decrypted here with the space key.
 import { clockOptions } from "@/lib/clock";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { copyOrShow } from "../copy-refused";
 import { MenuContent } from "../menu-sheet";

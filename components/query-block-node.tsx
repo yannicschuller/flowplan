@@ -7,7 +7,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { QueryBlock } from "@/lib/query-block-node";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useEditorEditable } from "./editor-editable";
 
 const QueryBlockView = dynamic(() => loadView(() => import("./query-block-view")), { ssr: false, loading: () => <div className="query-block-loading" aria-busy="true" /> });

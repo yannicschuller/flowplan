@@ -12,7 +12,7 @@
 // tab and scroll to the card (monitoring-tabs.ts). The maintenance notice
 // has its own section (#settings/instance/maintenance).
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import { parseSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";

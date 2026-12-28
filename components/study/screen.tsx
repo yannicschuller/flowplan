@@ -8,7 +8,7 @@
 // Also the daily study reminder ("Lernerinnerung", lib/study-reminders.ts):
 // on or off and its time, saved with study.reminder for all workspaces.
 import { useCallback, useEffect, useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { BellRinging, Cards, ChartBar, DownloadSimple, Fire, Play } from "@phosphor-icons/react";
 import { useT } from "../i18n";

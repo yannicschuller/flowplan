@@ -8,7 +8,7 @@
 // the workspace as always. Saving offline waits in the offline queue
 // (components/offline-queue.tsx), which the workspace sends later.
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Check } from "@phosphor-icons/react";
 import { startDecision } from "@/lib/start-screen";

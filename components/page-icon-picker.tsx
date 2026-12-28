@@ -12,7 +12,7 @@ import type { PageImage } from "@/lib/page-appearance";
 import { hasOwnIcon } from "@/lib/page-link-icons";
 import type { Page } from "@/lib/types";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });

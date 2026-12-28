@@ -43,7 +43,7 @@ test("a part that failed offline comes once the connection is back, also when th
   Object.assign(globalThis, { window: win, document: win.document, location: win.location, localStorage: win.localStorage, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node, Event: win.Event, IS_REACT_ACT_ENVIRONMENT: true });
   const { act, createElement, lazy, Suspense } = await import("react");
   const { createRoot } = await import("react-dom/client");
-  const { loadView } = await import("../components/view-fallback");
+  const { loadView } = await import("../components/load-view");
   const wait = (ms = 20) => act(async () => void (await new Promise((done) => setTimeout(done, ms))));
   const failing = () => {
     const Part = () => createElement("p", null, "Da");

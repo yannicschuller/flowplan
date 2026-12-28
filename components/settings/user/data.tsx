@@ -6,7 +6,7 @@
 // Sicherungen (restoring a Flowplan archive; the instance's backups live in
 // the administration) and Papierkorb & Aufbewahrung.
 import { useState, type ReactNode } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { ArrowRight, DownloadSimple, Storefront, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../../i18n";

@@ -7,7 +7,7 @@
 // long, passkeys), the passphrase and recovery key, images allowed per
 // sender, and deleting the vault.
 import { lazy, Suspense, useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { Fingerprint, Funnel, Key, LockSimple, Trash } from "@phosphor-icons/react";
 import { MAIL_PASSPHRASE_MIN } from "@/lib/mail-vault";
 import { UNDO_CHOICES } from "@/lib/mail-app/accounts";

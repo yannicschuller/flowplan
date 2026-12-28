@@ -27,7 +27,7 @@ import { CopyButton } from "./confirm-button";
 import { AiQuotaNote } from "./ai-quota";
 import { AiModelRadios } from "./ai-model-choice";
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowSquareOut, ArrowUp, CalendarCheck, CaretDown, ChatText, Check, Copy, FileText, Info, Lifebuoy, ListBullets, ListChecks, MagnifyingGlass, PencilLine, Plus, PushPin, PushPinSlash, Sparkle, Stop, Warning, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { PageIcon } from "./ui";

@@ -8,7 +8,7 @@
 // The editor and its live preview load only when opened (./theme-editor.tsx).
 import "@/app/themes.css";
 import dynamic from "next/dynamic";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopySimple, DownloadSimple, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";

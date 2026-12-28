@@ -1,6 +1,6 @@
 "use client";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { safeInsets } from "./safe-area";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";

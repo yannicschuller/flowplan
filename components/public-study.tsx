@@ -7,7 +7,7 @@
 // A signed-in member of the workspace gets "In Flowplan lernen" instead of
 // a state in the browser: the session of this view in the app (#340).
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useEffect, useState } from "react";
 import { ArrowsClockwise, Cards, GraduationCap } from "@phosphor-icons/react";
 import { useT } from "./i18n";

@@ -18,7 +18,7 @@
 // this browser.
 import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";

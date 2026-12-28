@@ -11,7 +11,7 @@
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { heldNode, holdNode, type HeldNode } from "@/lib/held-position";
 import { useEffect, useReducer, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import type { Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";

@@ -5,7 +5,7 @@
 // file picker and the dialogs (components/file-versions-dialog.tsx), which
 // load on first use.
 import { useEffect, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { fileFamily } from "@/lib/file-kinds";
 

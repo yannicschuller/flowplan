@@ -13,7 +13,7 @@
 // AI the ones that read the board are disabled with the reason. Turning
 // notes into records works without AI.
 import dynamic from "next/dynamic";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";

@@ -9,7 +9,7 @@
 // the AI, both only on a click.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import {
   Archive,
   ArrowBendDoubleUpLeft,

@@ -14,7 +14,7 @@ import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/mo
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { PageEmbed } from "@/lib/page-embed-node";
 import { findEmbedPage, parseEmbedSyntax, type PageEmbedAttrs } from "@/lib/page-embed";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useEditorEditable } from "./editor-editable";
 
 const PageEmbedView = dynamic(() => loadView(() => import("./page-embed-view")), { ssr: false, loading: () => <div className="page-embed-loading" aria-busy="true" /> });

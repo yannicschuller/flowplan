@@ -8,7 +8,7 @@
 // windows and with ⌘/Ctrl/Shift the link opens as before (the page, with
 // its back link, #393). Nothing is saved; no cookies.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { ArrowsOut } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { RECORD_DOCK_MEDIA } from "@/lib/side-panel";

@@ -8,7 +8,7 @@
 // (components/record-history.tsx, loaded when first shown). The choice is
 // remembered on this device only ("Alles" of before counts as "Verlauf").
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "./i18n";

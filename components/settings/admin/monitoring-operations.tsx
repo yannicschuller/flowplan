@@ -6,7 +6,7 @@
 // workers and deliveries, the instance in numbers, the server's own
 // warnings, alerts by webhook and the usage statistics with their danger zone.
 import { useEffect, useState, type ReactNode } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import type { MonitoringOperationsTab } from "@/lib/admin-monitoring";
 import type { SystemOverview } from "@/lib/cluster/system";

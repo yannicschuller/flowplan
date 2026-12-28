@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";

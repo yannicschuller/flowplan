@@ -3,7 +3,7 @@ import { isFormattedText } from "@/lib/inline-markdown";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useSharedLive } from "./shared-live";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";

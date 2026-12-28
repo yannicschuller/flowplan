@@ -3,7 +3,7 @@
 // touch phones, where it does something: desktop pages and the shell's
 // first load do not carry it.
 import { lazy, Suspense, type ComponentProps } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
 import { phoneChunk } from "@/lib/phone-chunk";

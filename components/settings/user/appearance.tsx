@@ -25,7 +25,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Keyboard, Megaphone, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { LANGUAGES, LOCALES, isLocale } from "@/lib/i18n";
 import { clearLocale, setLocale, useT } from "../../i18n";
 import { Select } from "../../select";

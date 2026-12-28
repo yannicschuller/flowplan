@@ -3,7 +3,7 @@
 // scripts/quality). On a phone it is fetched at the first touch, while the
 // page is online, not first when a menu opens: offline (a train, a
 // tunnel) the chunk would be missing then. If it still cannot be loaded, the
-// place that draws it says what happens (components/view-fallback.tsx: the
+// place that draws it says what happens (components/load-view.tsx: the
 // menu without its sheet header until the connection is back); the next call
 // asks again.
 export function phoneChunk<T>(load: () => Promise<T>, media: string): () => Promise<T> {

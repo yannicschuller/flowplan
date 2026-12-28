@@ -10,7 +10,7 @@
 // The thumbnails of a Files cell (#1311, components/file-thumbnails.tsx)
 // open the viewer with all of the cell's images, to page through.
 import { useCallback, useEffect } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { useViewerEntry } from "./use-viewer-entry";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, OWN_FILE, fileImageGroup, isViewableImage, type FileImage } from "@/lib/file-image-group";

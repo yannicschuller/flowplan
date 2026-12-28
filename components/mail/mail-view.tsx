@@ -9,7 +9,7 @@
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";

@@ -11,7 +11,7 @@
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";

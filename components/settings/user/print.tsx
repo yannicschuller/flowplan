@@ -4,7 +4,7 @@
 // the print dialog offers. A person's own presets; the workspace's, which
 // owners define for everyone (members use them, the dialog marks them).
 import { useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import { FilePdf } from "@phosphor-icons/react";
 import { useT } from "../../i18n";

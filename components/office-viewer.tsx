@@ -8,7 +8,7 @@
 // instead of downloading; in text being edited only with ⌘/Ctrl. A .ppt
 // or .doc is only downloaded.
 import { Suspense, lazy, useEffect } from "react";
-import { loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
 import { isPreviewableOffice } from "@/lib/office-files";
 import { fileLink } from "./pdf-viewer";

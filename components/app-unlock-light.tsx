@@ -6,7 +6,7 @@
 // and only inside the iPhone, iPad and Android app, so a browser's document
 // page carries none of it.
 import { useEffect, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { useT } from "./i18n";
 import type { AppUnlockInfo, AppUnlockTarget } from "./app-unlock";

@@ -2,7 +2,7 @@
 // Settings → Arbeitsbereich → Gruppen & Rechte: groups and their members,
 // SSO group mappings, and the access of groups to spaces. Owners only.
 import { useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { MagnifyingGlass, Plus, ShieldCheck, Users } from "@phosphor-icons/react";
 import type { Space } from "@/lib/types";
 import { useT } from "../../i18n";

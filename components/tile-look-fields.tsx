@@ -9,7 +9,7 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { colorLabel } from "./color-label";
 import { TagSymbol } from "./tag-symbol";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { PAGE_TAG_COLORS, type PageTagColor } from "@/lib/page-properties";
 import { MAX_TILE_RULES, type TileLook, type TileRule } from "@/lib/tile-look";
 

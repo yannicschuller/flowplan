@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { SHOW_EVENT, setPresentDisplays, type ShowRequest } from "./show-on-display";
 
 const PresentDialog = dynamic(() => loadView(() => import("./present-dialog").then((m) => ({ default: m.PresentDialog }))), { ssr: false });

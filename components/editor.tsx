@@ -24,7 +24,7 @@ import { CalcHint, calcHintShown } from "@/lib/calc-hint-plugin";
 import { atOpensMention, typedMenu } from "@/lib/mention-trigger";
 import type { AnnotationResult } from "./image-annotator";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 // The mask editor of flashcards (image occlusion) loads when it opens.
 // Only after "Annotate image": its own chunk, out of the document page's first load.
 const ImageAnnotator = dynamic(() => loadView(() => import("./image-annotator").then((m) => m.ImageAnnotator)), { ssr: false });

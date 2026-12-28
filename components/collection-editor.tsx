@@ -12,7 +12,7 @@
 // Sharing is one switch row; the live count sits in the footer. Loaded on
 // demand.
 import { useEffect, useId, useRef, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";

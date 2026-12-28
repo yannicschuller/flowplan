@@ -13,7 +13,7 @@
 // image occlusion flashcards (tape-cards.tsx).
 import { postUpload } from "@/lib/upload-progress";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowDown,

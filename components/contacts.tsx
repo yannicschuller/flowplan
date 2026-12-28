@@ -8,7 +8,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CopyButton } from "./confirm-button";
 import { MenuContent } from "./menu-sheet";
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import {
   AddressBook,
   ArrowsClockwise,

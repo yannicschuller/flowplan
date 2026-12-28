@@ -15,7 +15,7 @@ import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { LoadState } from "./load-state";
 import { ViewSkeleton } from "./skeleton";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import type { DatabaseData } from "./database-view";
 import { leaveTo } from "@/lib/history-nav";
 import { pageLocationHash } from "@/lib/page-location";

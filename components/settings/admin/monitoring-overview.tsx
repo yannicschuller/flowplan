@@ -5,7 +5,7 @@
 // leads to its tab), the recommendations, the latest events and the quick
 // actions. Loaded only while this tab is open (monitoring.tsx).
 import { useState, type ReactNode } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import {
   ArrowClockwise,

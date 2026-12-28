@@ -4,7 +4,7 @@
 // through the link (lib/share-canvas.ts), live with members and other
 // guests. The editor's code loads only then, and only for these pages.
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useCallback, useMemo, useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";

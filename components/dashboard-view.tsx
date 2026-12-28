@@ -5,7 +5,8 @@
 // only read.
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ViewBoundary, loadView } from "@/components/view-fallback";
+import { loadView } from "@/components/load-view";
+import { ViewBoundary } from "@/components/view-fallback";
 import {
   ArrowDown,
   ArrowUp,

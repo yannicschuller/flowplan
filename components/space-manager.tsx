@@ -5,7 +5,7 @@ import { Select } from "./select";
 import { SpaceAppearance } from "./space-appearance";
 import { SpaceGitExport } from "./space-git-export";
 import { useId, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { BookOpen, GearSix, PaintBrush, Trash, UsersThree } from "@phosphor-icons/react";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import dynamic from "next/dynamic";

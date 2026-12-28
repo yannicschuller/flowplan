@@ -9,7 +9,7 @@ import type { NodeViewProps } from "@tiptap/react";
 import { ArrowSquareOut, PresentationChart } from "@phosphor-icons/react";
 import { WhiteboardEmbed } from "@/lib/document-schema";
 import type { PageRef } from "./render";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { PageIcon } from "../ui";
 import { shownPageIcon } from "@/lib/page-link-icons";

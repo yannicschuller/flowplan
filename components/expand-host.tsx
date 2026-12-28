@@ -8,7 +8,7 @@
 // Files images (components/file-image-viewer.tsx); the viewer itself is
 // loaded on first use.
 import { useCallback, useEffect } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { EXPAND_EVENT, expandableImage, isDocumentImage, resolveExpand, type ExpandOpen, type ExpandRequest } from "@/lib/expand-items";
 import dynamic from "next/dynamic";
 import { useViewerEntry } from "./use-viewer-entry";

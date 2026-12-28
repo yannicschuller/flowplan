@@ -10,7 +10,7 @@
 // The space on the target is shown here and in the "Usage" tab.
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton, useConfirm } from "../../confirm-button";

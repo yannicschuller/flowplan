@@ -10,7 +10,7 @@
 // explanation is asked for then (GET /api/vocabulary/{database}/{record})
 // and drawn by the app's read-only document.
 import dynamic from "next/dynamic";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut, BookOpenText } from "@phosphor-icons/react";

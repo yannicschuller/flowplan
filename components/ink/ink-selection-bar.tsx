@@ -9,7 +9,7 @@
 // row for its look (components/ink/text-style-bar.tsx). Every
 // button is one undo step. Kept inside the page surface's width.
 import dynamic from "next/dynamic";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import {
   Copy,

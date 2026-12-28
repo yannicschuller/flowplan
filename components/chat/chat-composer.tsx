@@ -7,7 +7,7 @@
 // them, from the device: chosen, pasted or dropped, #1670), and video clips recorded right here (lib/clips.ts,
 // components/clip-recorder.tsx). Used for new messages, replies and edits.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { At, CircleNotch, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";

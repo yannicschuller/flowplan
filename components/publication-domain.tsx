@@ -7,7 +7,7 @@
 import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { useCallback, useEffect, useId, useState } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import { CaretRight, Copy, MagicWand } from "@phosphor-icons/react";
 import { api } from "./ui";
 import dynamic from "next/dynamic";

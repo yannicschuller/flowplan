@@ -4,7 +4,7 @@
 // summary and progress (components/folder-tree-upload.tsx, loaded with the
 // first one).
 import { useCallback, useRef, useState, type InputHTMLAttributes } from "react";
-import { loadView } from "./view-fallback";
+import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
 import type { TreeSource } from "@/lib/folder-client";
 import type { TreeTarget } from "@/lib/tree-upload";

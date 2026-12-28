@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
 // The chat opened for the first time without a connection: its lazily loaded
-// parts (components/view-fallback.tsx) say so in their place and come by
+// parts (components/load-view.tsx) say so in their place and come by
 // themselves once the connection is back. One of them took the whole app
 // down before ("Etwas ist schiefgelaufen"), and only a reload helped.
 test("the chat first opened offline shows by itself once back online", async ({ browser }, info) => {

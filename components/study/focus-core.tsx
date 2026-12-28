@@ -45,7 +45,7 @@
 //   instead of an interval.
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";

@@ -17,7 +17,7 @@
 // messages first in each group.
 import "@/app/chat.css";
 import { useState, useSyncExternalStore } from "react";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { MenuContent } from "../menu-sheet";
 import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";

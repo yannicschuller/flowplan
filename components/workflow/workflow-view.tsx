@@ -9,7 +9,7 @@
 // version.
 import "@/app/workflow.css";
 import dynamic from "next/dynamic";
-import { loadView } from "../view-fallback";
+import { loadView } from "../load-view";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowClockwise,

@@ -10,7 +10,7 @@
 // (components/settings/user/workspace-features.tsx) and the instance's
 // (components/settings/admin/modules-default.tsx).
 import { useState } from "react";
-import { loadView } from "../../view-fallback";
+import { loadView } from "../../load-view";
 import dynamic from "next/dynamic";
 import type { FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
