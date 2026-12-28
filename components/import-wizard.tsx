@@ -71,6 +71,7 @@ import {
   matchSources,
   pageFormat,
   pageTitle,
+  parentPages,
   readZipEntries,
   sheetInBatches,
   shownOptions,
@@ -96,7 +97,7 @@ import { queueDatabaseImport } from "./pending-database-import";
 
 type T = (de: string, en: string) => string;
 type SpaceInfo = { id: string; name: string };
-type PageInfo = { id: string; title: string; space_id: string; parent_id: string | null; kind?: string };
+type PageInfo = { id: string; title: string; space_id: string; parent_id: string | null; kind?: string; deleted_at?: string | null; template_draft?: unknown };
 
 // What the source import's preview counts (lib/importers/types.ts ImportPreview).
 type Preview = {
@@ -749,7 +750,7 @@ export function ImportWizard({
               setSpace(id);
               setParent("");
             }}
-            pages={route === "sheet" ? pages.filter((p) => p.space_id === space && p.kind !== "database") : null}
+            pages={route === "sheet" ? parentPages(pages, space) : null}
             parent={parent}
             onParent={setParent}
           />

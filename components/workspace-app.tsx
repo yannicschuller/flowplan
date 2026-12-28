@@ -10697,10 +10697,10 @@ export default function WorkspaceApp({
       {importWizard && (
         <ImportWizard
           workspace={{ id: boot.workspace.id, name: boot.workspace.name }}
-          spaces={liveSpaces.filter((sp) => !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
-          pages={boot.pages}
+          spaces={liveSpaces.filter((sp) => writesIn(sp.id) && !(sp as { encrypted?: number }).encrypted && !(sp as { encrypt_titles?: number }).encrypt_titles)}
+          pages={activePages}
           spaceId={currentSpaceId}
-          canWrite={boot.workspace.role !== "viewer"}
+          canWrite={canCreate}
           importLimit={importLimitOf(boot.myLimits)}
           slack={boot.workspace.role === "owner" && chatShown}
           mutate={(b) => mutate(b)}
