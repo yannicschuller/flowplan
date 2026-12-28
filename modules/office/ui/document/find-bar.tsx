@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowsLeftRight, CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
-import type { DocView } from "./view";
+import type { DocView } from "./core";
 
 export function FindBar({ view, initial, replace, readOnly, run, close }: { view: DocView; initial: string; replace: boolean; readOnly: boolean; run: (act: (view: DocView) => unknown, focus?: boolean) => void; close: () => void }) {
   const t = useT();

@@ -5,14 +5,15 @@
 // when it is written (write.ts). The same file gives the same workbook in
 // every browser: people who open it at once each read it themselves.
 import type { CellStyle, Color, Dxf, Model } from "@ironcalc/wasm";
-import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./ops";
+import { areaOf, columnNumber, LAST_COLUMN, LAST_ROW, nowhere, relativeFormula, type Area } from "./refs";
 import { attributes, child, children, parse, pieces, read, relations, unescape, unzip, bytesOf, type Parts, type Tag } from "./package";
 import type { BookInfo } from "./book";
 import { rectOf } from "./charts";
 import { readCharts, themeOf } from "./chart-file";
-import type { Rule } from "./own";
+import type { Rule } from "./op";
 import { listOf } from "./lists";
 import { addRules, areaList, ruleOf } from "./rules";
+import { bare, colourOf } from "./xml-values";
 
 // What a look has beyond the engine's: under a number in the font's family,
 // which the engine keeps with the cell wherever it goes.
@@ -47,16 +48,7 @@ const FORMATS: Record<number, string> = {
   44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 45: "mm:ss", 46: "[h]:mm:ss", 47: "mmss.0", 48: "##0.0E+0", 49: "@",
 };
 export const BUILT_IN = FORMATS;
-const PALETTE = "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF 000080 FF00FF FFFF00 00FFFF 800080 800000 008080 0000FF 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696 003366 339966 003300 333300 993300 993366 333399 333333".split(" ");
 
-export function colourOf(tag: Tag | undefined): Color {
-  if (!tag) return undefined;
-  const { rgb, theme, tint, indexed } = tag.at;
-  if (theme !== undefined && +theme >= 0 && +theme < 12) return [+theme, Number(tint ?? 0) || 0];
-  if (rgb && /^[\da-f]{6,8}$/i.test(rgb)) return `#${rgb.slice(-6).toUpperCase()}`;
-  if (indexed !== undefined && PALETTE[+indexed]) return `#${PALETTE[+indexed]}`;
-  return undefined;
-}
 const on = (tag: Tag | undefined) => !!tag && !["0", "false", "none"].includes(tag.at.val ?? "1");
 const BORDERS: Record<string, string> = { hair: "dotted", dashed: "mediumdashed", dashDot: "mediumdashdot", dashDotDot: "mediumdashdotdot", mediumDashed: "mediumdashed", mediumDashDot: "mediumdashdot", mediumDashDotDot: "mediumdashdotdot", slantDashDot: "slantdashdot" };
 export const borderName = (style: string) => Object.entries(BORDERS).find(([name, own]) => own === style && !["hair", "dashed", "dashDot", "dashDotDot"].includes(name))?.[0] ?? style;
@@ -146,8 +138,6 @@ function looks(parts: Parts, path: string): Looks {
   return { styles, dxfs, extras, base };
 }
 
-// Newer functions are written with a prefix in files (write.ts puts it back).
-export const bare = (formula: string) => formula.replace(/_xlfn\.ANCHORARRAY\(([^()]+)\)/g, "$1#").replace(/_xlfn\.(?:_xlws\.)?|_xlpm\./g, "");
 const plainRich = (si: Tag): string => si.in.map((t) => (t.name === "t" ? t.text : t.name === "r" ? plainRich(t) : "")).join("");
 // What a cell shows although it looks like a number, a date or a formula.
 // true: it had to be quoted.

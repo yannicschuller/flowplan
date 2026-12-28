@@ -4,20 +4,8 @@
 import { emptyFooter, footerNumbers, withNumbers, type FooterNumbers, type PageNumbers, type XmlNode } from "@/modules/office/office-doc-footer";
 import { turned, twips, TWIPS, type PageMargins, type PageSize } from "@/modules/office/office-doc-page";
 import { oneStep, undoable, writePart } from "./shared";
-import type { DocCore, DocView } from "./view";
+import type { DocCore, DocView, Refs, Section } from "./core";
 
-type Refs = { default?: string; first?: string; even?: string };
-type Address = { kind: "section"; sectionId: string };
-type Section = { address: Address; pageSetup?: Partial<PageSize>; margins?: Partial<PageMargins>; headerFooterMargins?: { header?: number; footer?: number }; oddEvenHeadersFooters?: boolean; footerRefs?: Refs };
-export type PageApi = {
-  sections: {
-    list: () => { items: Section[] };
-    setPageSetup: (input: { target: Address; width: number; height: number; orientation: "portrait" | "landscape" }) => unknown;
-    setPageMargins: (input: { target: Address } & PageMargins) => unknown;
-    setHeaderFooterRef: (input: { target: Address; kind: "footer"; variant: keyof Refs; refId: string }) => unknown;
-  };
-  headerFooters: { parts: { create: (input: { kind: "footer"; sourceRefId?: string }) => { success: boolean; refId?: string }; list: (input: { kind: "footer" }) => { items: { refId: string; partPath: string }[] } } };
-};
 export type SectionSetup = { size: PageSize; margins: PageMargins; numbers: FooterNumbers };
 export type SetupChange = { paper?: PageSize; landscape?: boolean; margins?: PageMargins; numbers?: PageNumbers | null };
 

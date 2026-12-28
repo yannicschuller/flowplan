@@ -13,8 +13,9 @@ import { drawChart, scaleOf, written, type Look } from "@/modules/office/ui/shee
 import { asKind, blockOf, guess, newChart, seriesOf } from "@/modules/office/ui/sheet/chart-form";
 import { writeNumber } from "@/modules/office/ui/sheet/chart-numbers";
 import { chartXml, patchChart, readChart, themeColors } from "@/modules/office/ui/sheet/chart-xml";
-import { placeAt, rectOf, shiftedPlace, type Chart, type Kind, type Place, type Spec } from "@/modules/office/ui/sheet/charts";
-import type { Op, Shift } from "@/modules/office/ui/sheet/ops";
+import { placeAt, rectOf, shiftedPlace } from "@/modules/office/ui/sheet/charts";
+import type { Chart, Kind, Op, Place, Spec } from "@/modules/office/ui/sheet/op";
+import type { Shift } from "@/modules/office/ui/sheet/refs";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const CELLS = [

@@ -11,7 +11,7 @@ import { hasContents, insertContents, removeContents, updateContents } from "./c
 import { headings } from "./headings";
 import { backToText, Item, Menu, type Run } from "./menu";
 import { insertNote, noteAt, removeNote } from "./notes";
-import { inNote, type DocView } from "./view";
+import { inNote, type DocView } from "./core";
 
 export function InsertMenu({ view, run, breakLabel }: { view: DocView | null; run: Run; breakLabel: string }) {
   const t = useT();

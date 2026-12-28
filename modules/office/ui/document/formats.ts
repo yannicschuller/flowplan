@@ -3,7 +3,8 @@
 // second time out of sight, with all its pages (print.ts).
 import type { DocJson } from "@/modules/office/office-doc-repair";
 import type { OfficeExport, OfficeFormats } from "../types";
-import { exportDocx, type DocView } from "./view";
+import { exportDocx } from "./view";
+import type { DocView } from "./core";
 
 type Notes = { id: string; content?: DocJson[] }[];
 type Held = {

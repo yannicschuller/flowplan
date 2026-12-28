@@ -234,7 +234,7 @@ test("domain actions preserve the theme draft, report clipboard failure and allo
   await render(h(PublicationDomain, { pageId: "page", editable: true, password: false, onError: (message) => errors.push(message) }));
   await nextTask();
   await click("Copy value");
-  assert.deepEqual(errors, ["Copying failed."]);
+  assert.deepEqual(errors, ["Copying did not work – the text is selected, copy it yourself."]);
   const footer = field('input[maxlength="300"]');
   await edit(footer, "unsaved");
   await click("Check now");

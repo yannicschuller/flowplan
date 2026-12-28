@@ -1,5 +1,5 @@
 // Search and replace over the cells of a sheet or of all of them.
-import type { Op } from "./ops";
+import type { Op } from "./op";
 import { unmarked, type SheetView } from "./view";
 
 export type Search = { query: string; exact: boolean; whole: boolean; formulas: boolean; everywhere: boolean };

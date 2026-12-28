@@ -5,7 +5,7 @@ import { CaretDown } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { choices, listHere, type Choice } from "./lists";
-import type { Op } from "./ops";
+import type { Op } from "./op";
 import { Item, Menu, type Grid } from "./toolbar";
 import type { SheetView } from "./view";
 

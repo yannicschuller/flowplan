@@ -512,7 +512,6 @@
       "from": "modules/issues/issue-sync.ts",
       "to": "modules/issues/issue-connections.ts",
       "names": [
-        "MapState",
         "testIssueConnection",
         "issueServersOf",
         "IssueReadCredential",
@@ -6304,6 +6303,125 @@
       "names": [
         "checkResponse",
         "refusalMessage"
+      ]
+    },
+    {
+      "from": "modules/office/ui/sheet/ops.ts",
+      "to": "modules/office/ui/sheet/refs.ts",
+      "names": [
+        "Area",
+        "Shift",
+        "Rename",
+        "LAST_ROW",
+        "LAST_COLUMN",
+        "isShift",
+        "Structural",
+        "structural",
+        "moved",
+        "movedSpan",
+        "movedArea",
+        "columnName",
+        "columnNumber",
+        "cellName",
+        "areaName",
+        "areaOf",
+        "quoted",
+        "shiftFormula",
+        "retargeted",
+        "edged",
+        "nowhere",
+        "relativeFormula"
+      ]
+    },
+    {
+      "from": "modules/office/ui/sheet/charts.ts",
+      "to": "modules/office/ui/sheet/op.ts",
+      "names": [
+        "Corner",
+        "Place",
+        "Kind",
+        "Foreign",
+        "Source",
+        "Axis",
+        "Series",
+        "Labels",
+        "Legend",
+        "Spec",
+        "ChartBody",
+        "Chart",
+        "ChartOp"
+      ]
+    },
+    {
+      "from": "modules/office/ui/sheet/own.ts",
+      "to": "modules/office/ui/sheet/op.ts",
+      "names": [
+        "RuleBody",
+        "Rule",
+        "ListBody",
+        "List",
+        "Own"
+      ]
+    },
+    {
+      "from": "modules/office/ui/sheet/ops.ts",
+      "to": "modules/office/ui/sheet/op.ts",
+      "names": [
+        "ClipCell",
+        "Op"
+      ]
+    },
+    {
+      "from": "modules/office/ui/sheet/read.ts",
+      "to": "modules/office/ui/sheet/xml-values.ts",
+      "names": [
+        "colourOf",
+        "bare"
+      ]
+    },
+    {
+      "from": "modules/office/ui/document/view.ts",
+      "to": "modules/office/ui/document/core.ts",
+      "names": [
+        "SearchState",
+        "DocCore",
+        "DocView",
+        "inNote"
+      ]
+    },
+    {
+      "from": "modules/office/ui/document/page.ts",
+      "to": "modules/office/ui/document/core.ts",
+      "names": [
+        "PageApi"
+      ]
+    },
+    {
+      "from": "modules/office/ui/document/contents.ts",
+      "to": "modules/office/ui/document/core.ts",
+      "names": [
+        "TocApi"
+      ]
+    },
+    {
+      "from": "modules/office/ui/document/notes.ts",
+      "to": "modules/office/ui/document/core.ts",
+      "names": [
+        "NotesApi"
+      ]
+    },
+    {
+      "from": "modules/office/ui/document/shell.tsx",
+      "to": "modules/office/ui/document/core.ts",
+      "names": [
+        "Commands"
+      ]
+    },
+    {
+      "from": "modules/office/ui/slides/formats.ts",
+      "to": "modules/office/ui/slides/pictures.tsx",
+      "names": [
+        "Source"
       ]
     }
   ],

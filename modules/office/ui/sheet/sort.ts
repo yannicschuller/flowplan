@@ -1,7 +1,7 @@
 // Sorting: which rows it is about, whether the first one is a heading, and
 // the order they get. The rows themselves move by a record (book.ts).
 import { movable } from "./book";
-import { LAST_ROW, type Area } from "./ops";
+import { LAST_ROW, type Area } from "./refs";
 import { columnsOnly, rowsOnly, count, type SheetView } from "./view";
 
 const MOST = 100_000;

@@ -51,7 +51,7 @@ import { showNotice } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
 import { shortName, type Shown } from "./panel";
-import { columnName } from "./ops";
+import { columnName } from "./refs";
 import { sort, sorting, type Refusal, type Sorting } from "./sort";
 import type { SheetView } from "./view";
 import { menuHost } from "../menu-host";

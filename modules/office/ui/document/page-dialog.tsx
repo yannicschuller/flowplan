@@ -11,7 +11,7 @@ import type { FooterNumbers, NumberPlace } from "@/modules/office/office-doc-foo
 import { cm, fits, MARGINS, marginsOf, PAPERS, paperOf, readCm, turned, type PageMargins } from "@/modules/office/office-doc-page";
 import { backToText, type Run } from "./menu";
 import { changeSetup, readSetup, type SectionSetup, type SetupChange } from "./page";
-import type { DocView } from "./view";
+import type { DocView } from "./core";
 
 type Side = keyof PageMargins;
 const SIDES: Side[] = ["top", "bottom", "left", "right"];

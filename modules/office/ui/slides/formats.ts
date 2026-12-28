@@ -1,10 +1,7 @@
 // A presentation in other formats: a page per slide for a PDF, and pictures.
 import type { Picture } from "./codec";
-import type { Deck } from "./model";
 import type { OfficeFormats } from "../types";
-
-// The deck of this moment, and what its pictures are shown from.
-export type Source = { deck: Deck; emu: number; fonts: { family: string; src: string; weight?: number; italic?: boolean }[]; picture: (key: string) => string | undefined };
+import type { Source } from "./pictures";
 
 export const slidesFormats = (source: () => Source): OfficeFormats => ({
   pdf: async (name) => {

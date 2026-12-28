@@ -1,7 +1,7 @@
 // The headings of a text document: for its table of contents and the outline
 // at the side. A German Word calls the style "berschrift1", so the style's
 // name in the file counts, not its id.
-import type { DocCore } from "./view";
+import type { DocCore } from "./core";
 
 // `start`: where its words begin, behind the borders of what holds them.
 export type Heading = { pos: number; start: number; level: number; text: string; id: string };

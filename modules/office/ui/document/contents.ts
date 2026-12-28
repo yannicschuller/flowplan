@@ -4,14 +4,8 @@
 import { twips } from "@/modules/office/office-doc-page";
 import { headings, levels } from "./headings";
 import { oneStep } from "./shared";
-import type { DocCore, DocView } from "./view";
+import type { Block, DocCore, DocView } from "./core";
 
-type Address = { kind: "block"; nodeType: "tableOfContents"; nodeId: string };
-type Block = { kind: "block"; nodeType: "paragraph" | "heading" | "listItem"; nodeId: string };
-export type TocApi = {
-  toc: { list: () => { items: { address: Address }[] }; update: (input: { target: Address; mode: "all" | "pageNumbers" }) => unknown; remove: (input: { target: Address }) => unknown };
-  create: { tableOfContents: (input: { at: { kind: "documentStart" } | { kind: "before"; target: Block }; config: { rightAlignPageNumbers: boolean } }) => { success: boolean } };
-};
 type Paragraph = { type: { name: string }; attrs: Record<string, unknown> & { sdBlockId?: string; paragraphProperties?: Record<string, unknown> & { styleId?: string; tabStops?: unknown[] } }; nodeSize: number };
 type Tree = Paragraph & { forEach: (each: (node: Tree, offset: number) => void) => void };
 type Editable = { setNodeMarkup: (pos: number, type: undefined, attrs: unknown) => unknown; removeMark: (from: number, to: number, mark: unknown) => unknown; docChanged: boolean };

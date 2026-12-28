@@ -3,7 +3,7 @@
 // footers, footnotes, styles …), each as the library keeps it there.
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector, UndoManager, type Transaction, type YMapEvent } from "yjs";
 import type { XmlNode } from "@/modules/office/office-doc-footer";
-import type { DocCore } from "./view";
+import type { DocCore } from "./core";
 
 type Listener = (event: YMapEvent<unknown>, transaction: Transaction) => void;
 

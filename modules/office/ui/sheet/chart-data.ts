@@ -1,8 +1,8 @@
 // What the cells of a chart hold just now: numbers to draw, texts to write.
 import type { Model } from "@ironcalc/wasm";
 import type { Book } from "./book";
-import type { Chart, Source, Spec } from "./charts";
-import { areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./ops";
+import type { Chart, Source, Spec } from "./op";
+import { areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 
 // null: nothing there; NaN: an error, which a line goes over.
 export type Points = { numbers: (number | null)[]; texts: string[]; format: string };

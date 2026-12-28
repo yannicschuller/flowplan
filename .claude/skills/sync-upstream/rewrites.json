@@ -50646,16 +50646,6 @@
       "note": "Keep ticket number reads and writes scoped to their database and show a useful refusal."
     },
     {
-      "from": "modules/import-export/ui/export-download.ts",
-      "names": [
-        "fetchExport"
-      ],
-      "to": [
-        "modules/import-export/ui/export-download.ts"
-      ],
-      "note": "Decode failed export responses before downloading or printing, with a localized fallback."
-    },
-    {
       "from": "modules/import-export/ui/import-bookstack.tsx",
       "names": [
         "ImportBookStack"
@@ -80911,9 +80901,9 @@
         "FLOWPLAN_THEME"
       ],
       "to": [
-        "modules/mobile/mobile-widget-theme.ts"
+        "modules/shared/default-accent.ts"
       ],
-      "note": "K-Note's colours."
+      "note": "K-Note's colours, in shared because the displays draw with them too."
     },
     {
       "from": "modules/mobile/widget-push.ts",
@@ -104907,16 +104897,6 @@
       "note": "Sync f8bbb720 (#1704): over a selection made with a mouse or keys every mark, \"Umwandeln in\" and colour also next to the toolbar (`rich`), in K-Note's order with the type first; the reactions stay a row of their own instead of a button behind the formats."
     },
     {
-      "from": "modules/encrypted-folders/ui/encrypted-files.ts",
-      "names": [
-        "transferFiles"
-      ],
-      "to": [
-        "modules/encrypted-folders/ui/encrypted-files.ts"
-      ],
-      "note": "Fork fix: the steps of a move run through resumable() (modules/encrypted-folders/resumable.ts): Retry after a failed purge no longer trashes the original a second time (404), which left the readable file in the trash (tests/encrypted-transfer-retry.test.ts)."
-    },
-    {
       "from": "tests/browser/block-indent.spec.ts",
       "names": [],
       "to": [
@@ -108393,6 +108373,149 @@
         "modules/ui/ui/menu-switch.tsx"
       ],
       "note": "Sync fd6f308e: Tailwind: utilities on MenuSwitch."
+    },
+    {
+      "from": "modules/office/ui/sheet/ops.ts",
+      "names": [
+        "rows",
+        "bounded",
+        "REFERENCE",
+        "Found",
+        "references",
+        "plain",
+        "same",
+        "number",
+        "dollar",
+        "NOWHERE"
+      ],
+      "to": [
+        "modules/office/ui/sheet/refs.ts"
+      ],
+      "note": "No cycles between the files of the office editors: places and formula references are in refs.ts, the types of records and own things in op.ts."
+    },
+    {
+      "from": "modules/office/ui/sheet/read.ts",
+      "names": [
+        "PALETTE"
+      ],
+      "to": [
+        "modules/office/ui/sheet/xml-values.ts"
+      ],
+      "note": "No cycles between the files of the office editors: colours and formulas of files are read in xml-values.ts."
+    },
+    {
+      "from": "modules/office/ui/sheet/lists.ts",
+      "names": [
+        "choices",
+        "placeOf",
+        "read",
+        "matching",
+        "listHere"
+      ],
+      "to": [
+        "modules/office/ui/sheet/lists.ts"
+      ],
+      "note": "No cycles between the files of the office editors: the sheet comes in as ListView, a type of this file, instead of SheetView."
+    },
+    {
+      "from": "modules/office/ui/sheet/own.ts",
+      "names": [
+        "shifted"
+      ],
+      "to": [
+        "modules/office/ui/sheet/own.ts"
+      ],
+      "note": "isShift takes any record, so the cast and the check for a new name are gone."
+    },
+    {
+      "from": "modules/office/ui/document/contents.ts",
+      "names": [
+        "Address",
+        "Block"
+      ],
+      "to": [
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "No cycles between the files of the office editors: the types of the library are in core.ts (Address is TocAddress there)."
+    },
+    {
+      "from": "modules/office/ui/document/notes.ts",
+      "names": [
+        "NoteAddress"
+      ],
+      "to": [
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "No cycles between the files of the office editors: the types of the library are in core.ts."
+    },
+    {
+      "from": "modules/office/ui/document/page.ts",
+      "names": [
+        "Refs",
+        "Address",
+        "Section"
+      ],
+      "to": [
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "No cycles between the files of the office editors: the types of the library are in core.ts."
+    },
+    {
+      "from": "modules/office/ui/document/view.ts",
+      "names": [
+        "LinkedStyle",
+        "CommentRow",
+        "Step",
+        "Transaction",
+        "PageStyles",
+        "DocNode"
+      ],
+      "to": [
+        "modules/office/ui/document/core.ts"
+      ],
+      "note": "No cycles between the files of the office editors: the types of the library are in core.ts."
+    },
+    {
+      "from": "modules/vocabulary/ui/vocabulary-host.tsx",
+      "names": [
+        "ReadOnlyDocument",
+        "VocabularyHost",
+        "VocabularyCard"
+      ],
+      "to": [
+        "modules/vocabulary/ui/vocabulary-host.tsx"
+      ],
+      "note": "Module layers: the read-only document comes in as the prop Document (modules/app-shell/ui/dialogs/page-dialogs.tsx, lazy-views.tsx) instead of an import of documents."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "VocabularyHost"
+      ],
+      "to": [
+        "modules/app-shell/ui/lazy-views.tsx"
+      ],
+      "note": "The shell split: lazy views are in lazy-views.tsx, the vocabulary card is mounted in dialogs/page-dialogs.tsx."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "OfficeScreen"
+      ],
+      "to": [
+        "modules/app-shell/ui/lazy-views.tsx"
+      ],
+      "note": "The shell split: lazy views are in lazy-views.tsx."
+    },
+    {
+      "from": "modules/import-export/ui/export-download.ts",
+      "names": [
+        "fetchExport"
+      ],
+      "to": [
+        "modules/document-model/ui/export-fetch.ts"
+      ],
+      "note": "Decode failed export responses before downloading or printing, with a localized fallback."
     }
   ]
 }

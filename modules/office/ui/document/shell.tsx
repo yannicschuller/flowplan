@@ -10,7 +10,8 @@ import { useMedia } from "@/modules/ui/ui/use-media";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
-import { inText, isComment, type DocView } from "./view";
+import { inText, isComment } from "./view";
+import type { Commands, DocView } from "./core";
 import { Toolbar, type ToolbarAsk } from "./toolbar";
 import { FindBar } from "./find-bar";
 import { Review, type NewComment } from "./review";
@@ -26,8 +27,6 @@ const remembered = () => {
     return false;
   }
 };
-
-export type Commands = SuperDocUIState["toolbar"]["commands"];
 
 export function DocumentShell({ view, host, readOnly, me, touch }: { view: DocView | null; host: RefObject<HTMLDivElement | null>; readOnly: boolean; me: { name: string }; touch: () => void }) {
   const t = useT();

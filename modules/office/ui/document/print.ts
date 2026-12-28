@@ -3,7 +3,8 @@
 // now, opened a second time out of sight. The one on the screen only has the
 // pages in view, at some zoom, with the caret and the marks of changes.
 import { printLeaves } from "../print-view";
-import { openView, type DocView } from "./view";
+import { openView } from "./view";
+import type { DocView } from "./core";
 
 const LONGEST_MS = 60_000;
 

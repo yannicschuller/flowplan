@@ -2,7 +2,8 @@
 // mails and documents, and as text; and back from tables of Excel,
 // LibreOffice, Google Sheets and web pages, and from text and CSV.
 import type { BorderStyle, CellStyle, Color } from "@ironcalc/wasm";
-import { LAST_COLUMN, LAST_ROW, type Area, type ClipCell, type Op } from "./ops";
+import type { ClipCell, Op } from "./op";
+import { LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import type { SheetView } from "./view";
 
 export const CELLS = "application/x-flowplan-cells";

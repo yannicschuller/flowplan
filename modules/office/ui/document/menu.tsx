@@ -5,7 +5,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import type { DocView } from "./view";
+import type { DocView } from "./core";
 
 export type Run = (act: (view: DocView) => unknown, focus?: boolean) => void;
 

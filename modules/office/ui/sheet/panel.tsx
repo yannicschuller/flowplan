@@ -5,7 +5,7 @@ import { cloneElement, useEffect, useId, useRef, useState, useSyncExternalStore,
 import { ArrowLeft, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
-import { areaName, areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./ops";
+import { areaName, areaOf, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import type { SheetView } from "./view";
 
 export type Shown = "rules" | "list" | "database" | "chart";

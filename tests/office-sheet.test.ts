@@ -8,7 +8,8 @@ import { textCells } from "@/modules/office/ui/sheet/clipboard";
 import { openFile, packState, unpackState, writeFile } from "@/modules/office/ui/sheet/file";
 import { decimals, kindOf } from "@/modules/office/ui/sheet/actions";
 import { bytesOf, read, unzip, zip } from "@/modules/office/ui/sheet/package";
-import { areaOf, nowhere, relativeFormula, shiftFormula, type Op, type Shift } from "@/modules/office/ui/sheet/ops";
+import type { Op } from "@/modules/office/ui/sheet/op";
+import { areaOf, nowhere, relativeFormula, shiftFormula, type Shift } from "@/modules/office/ui/sheet/refs";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const engine = { fromBytes: (bytes: Uint8Array, language: string) => Model.fromBytes(bytes, language) };

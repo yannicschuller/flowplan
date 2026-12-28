@@ -13,7 +13,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { api, showNotice } from "@/modules/ui/ui/ui";
 import { Button } from "@/modules/ui/ui/ui-kit";
 import { columnsOf, insert, MOST_ROWS, occupied, placeFor, table } from "./database";
-import { areaName } from "./ops";
+import { areaName } from "./refs";
 import { Field, Panel } from "./panel";
 import type { SheetView } from "./view";
 

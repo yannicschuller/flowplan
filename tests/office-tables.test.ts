@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import init, { Model, type CfRuleInput } from "@ironcalc/wasm";
 import { openFile, writeFile, engine, type Workbook } from "@/modules/office/ui/sheet/file";
 import { bytesOf, read, unzip, zip } from "@/modules/office/ui/sheet/package";
-import { after, joined, listAt, restoring, without, type Own } from "@/modules/office/ui/sheet/own";
+import { after, joined, listAt, restoring, without } from "@/modules/office/ui/sheet/own";
+import type { Op, Own } from "@/modules/office/ui/sheet/op";
 import { Session } from "@/modules/office/ui/sheet/session";
 import { columnsOf, insert as insertDatabase, occupied, placeFor, serial, table } from "@/modules/office/ui/sheet/database";
 import { databaseCsv } from "@/modules/databases/database-csv";
@@ -15,7 +16,8 @@ import { choices, matching, typedList, typedValues } from "@/modules/office/ui/s
 import { heading, region, sort, sorting } from "@/modules/office/ui/sheet/sort";
 import { nextHit, replaceAll, search, type Search } from "@/modules/office/ui/sheet/find";
 import { SheetView } from "@/modules/office/ui/sheet/view";
-import { fit, relativeFormula, spare, type Area, type Op, type Shift } from "@/modules/office/ui/sheet/ops";
+import { fit, spare } from "@/modules/office/ui/sheet/ops";
+import { relativeFormula, type Area, type Shift } from "@/modules/office/ui/sheet/refs";
 
 await init({ module_or_path: readFileSync("node_modules/@ironcalc/wasm/wasm_bg.wasm") });
 const EMPTY = { past: [], behind: {} };

@@ -1,7 +1,8 @@
 // What the tools do: the same for the toolbar, the menu of a cell and the
 // keyboard. All of it through records (ops.ts), each a step to undo.
 import { Model } from "@ironcalc/wasm";
-import { areaName, LAST_COLUMN, LAST_ROW, type Area, type Op } from "./ops";
+import type { Op } from "./op";
+import { areaName, LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import { cross, placedRule, without } from "./own";
 import { columnsOnly, rowsOnly, type SheetView } from "./view";
 

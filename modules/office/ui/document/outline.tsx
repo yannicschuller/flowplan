@@ -6,7 +6,7 @@ import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { IconButton } from "@/modules/ui/ui/ui-kit";
 import { headings, type Heading } from "./headings";
-import type { DocView } from "./view";
+import type { DocView } from "./core";
 
 // The position in the text at the top of what is visible. What is painted
 // there says it, so nothing has to be measured while scrolling.

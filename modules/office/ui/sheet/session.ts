@@ -5,9 +5,10 @@
 // themselves shows at once: it is taken back and put on top again when
 // somebody else's change arrives before their own has its place.
 import { Book, Broken, type BookInfo, type Engine, type Undo } from "./book";
-import type { ChartOp } from "./charts";
+import type { ChartOp, Op } from "./op";
 import { spareList } from "./own";
-import { cross, movedArea, movedSpan, spare, structural, touched, type Area, type Op, type Structural } from "./ops";
+import { cross, spare, touched } from "./ops";
+import { movedArea, movedSpan, structural, type Area, type Structural } from "./refs";
 
 type Message = { v: 1; w: string; b: number; o: Op[] };
 type Past = { q: number; w: string; ops: Structural[] };

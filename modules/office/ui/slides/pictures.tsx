@@ -6,9 +6,9 @@ import { LocaleProvider } from "@/modules/i18n/ui/i18n";
 import { PAGE_LOCALE, tr } from "@/modules/i18n/locale-tag";
 import { printLeaves, usedStyles } from "../print-view";
 import type { OfficeExport } from "../types";
-import type { Source } from "./formats";
 import { type Frame, Pictures, SlideView } from "./view";
 import { Zip } from "./zip";
+import type { Deck } from "./model";
 
 // As wide as a picture gets; PowerPoint's own are 1280 or 1920.
 const WIDE = 1920;
@@ -149,3 +149,6 @@ function dataUrl(file: Blob): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+// The deck of this moment, and what its pictures are shown from.
+export type Source = { deck: Deck; emu: number; fonts: { family: string; src: string; weight?: number; italic?: boolean }[]; picture: (key: string) => string | undefined };

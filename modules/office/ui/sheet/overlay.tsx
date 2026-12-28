@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { OfficePeer } from "@/modules/office/office-channel";
 import { cursorColor } from "@/modules/document-model/cursor-protocol";
-import type { Area } from "./ops";
+import type { Area } from "./refs";
 import type { SheetView } from "./view";
 
 export type Presence = { s: string; a: Area };

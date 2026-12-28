@@ -11,9 +11,10 @@ import { Cells } from "./chart-data";
 import { useCharts, useChosen } from "./chart-layer";
 import { foreignText, kindName } from "./chart-names";
 import { isRound } from "./chart-xml";
-import { COLORS, type Kind, type Legend, type Source, type Spec } from "./charts";
+import { COLORS } from "./charts";
+import type { Kind, Legend, Source, Spec } from "./op";
 import { areasOf, Field, Panel, shortName, Tick } from "./panel";
-import { quoted } from "./ops";
+import { quoted } from "./refs";
 import { ColourButton } from "./toolbar";
 import type { SheetView } from "./view";
 

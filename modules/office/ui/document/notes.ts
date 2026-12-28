@@ -1,10 +1,8 @@
 // Footnotes. Their text is a part of the file of its own; the library shows
 // it at the foot of the page and lets it be changed there.
 import { oneStep } from "./shared";
-import { inNote, type DocCore, type DocView } from "./view";
+import { inNote, type DocCore, type DocView } from "./core";
 
-type NoteAddress = { kind: "entity"; entityType: "footnote"; noteId: string };
-export type NotesApi = { footnotes: { insert: (input: { type: "footnote"; content: string }) => { success: boolean }; remove: (input: { target: NoteAddress }) => { success: boolean } } };
 type Tree = { nodesBetween: (from: number, to: number, each: (node: { type: { name: string }; attrs: { id?: string | number } }) => void) => void; textBetween: (from: number, to: number) => string; content: { size: number } };
 
 // Behind the caret; of a selection, behind its end.

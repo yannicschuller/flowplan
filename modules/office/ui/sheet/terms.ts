@@ -2,7 +2,7 @@
 // lists keep it: in English, without "=" (own.ts). The engine translates,
 // in a copy of the workbook that knows its sheets and names.
 import type { Model } from "@ironcalc/wasm";
-import { LAST_COLUMN, LAST_ROW } from "./ops";
+import { LAST_COLUMN, LAST_ROW } from "./refs";
 import { unmarked, type SheetView } from "./view";
 
 export class Terms {

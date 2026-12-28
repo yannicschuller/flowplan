@@ -7,7 +7,7 @@ import { emptyFooter, footerNumbers, withNumbers, type XmlNode } from "@/modules
 import { cm, fits, fromCm, inOrder, MARGINS, marginsOf, PAPERS, paperOf, readCm, turned } from "@/modules/office/office-doc-page";
 import { textFirst, writePart } from "@/modules/office/ui/document/shared";
 import { headings } from "@/modules/office/ui/document/headings";
-import type { DocCore } from "@/modules/office/ui/document/view";
+import type { DocCore } from "@/modules/office/ui/document/core";
 
 const PATTERN = "Seite # von ##";
 const text = (node: XmlNode): string => (node.type === "text" ? (node.text ?? "") : (node.elements ?? []).map(text).join(""));

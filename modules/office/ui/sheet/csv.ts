@@ -7,7 +7,7 @@ import Papa from "papaparse";
 import { CSV_FORMULA } from "@/modules/shared/cell-text";
 import { TooLarge } from "../types";
 import { kindOf } from "./actions";
-import type { Area } from "./ops";
+import type { Area } from "./refs";
 import type { SheetView } from "./view";
 
 const MOST = 2_000_000;

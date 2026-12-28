@@ -9,7 +9,8 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { replaced } from "./replaced";
-import { isComment, type DocView } from "./view";
+import { isComment } from "./view";
+import type { DocView } from "./core";
 
 export type NewComment = { capture: SelectionCapture; text: string };
 type Comment = CommentsSlice["items"][number];

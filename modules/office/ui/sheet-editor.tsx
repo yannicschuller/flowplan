@@ -20,7 +20,7 @@ import { clear, freeze, frozen, hidden, hide, insert, remove, toggle } from "./s
 import { LANGUAGES } from "./sheet/book";
 import { CELLS, copyCells, pasteCells, type Clipping, type Pasted } from "./sheet/clipboard";
 import { engine, openFile, packState, unpackState, writeFile, type Workbook } from "./sheet/file";
-import { areaName, LAST_COLUMN, LAST_ROW } from "./sheet/ops";
+import { areaName, LAST_COLUMN, LAST_ROW } from "./sheet/refs";
 import { Overlay } from "./sheet/overlay";
 import type { Loss, Unseen } from "./sheet/read";
 import type { Shown } from "./sheet/panel";

@@ -10,9 +10,9 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
-import type { Commands } from "./shell";
+import type { Commands, DocView } from "./core";
 import { noteAt, removeNote } from "./notes";
-import { inText, type DocView } from "./view";
+import { inText } from "./view";
 
 export function PointerMenu({ view, stage, commands, run, comment, link }: { view: DocView; stage: RefObject<HTMLDivElement | null>; commands: Commands; run: (act: (view: DocView) => unknown, focus?: boolean) => void; comment: () => void; link: () => void }) {
   const t = useT();

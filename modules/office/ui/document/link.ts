@@ -1,4 +1,4 @@
-import type { DocView } from "./view";
+import type { DocView } from "./core";
 
 type Piece = { from: number; to: number; href: string | null };
 type Node = { isText: boolean; text?: string; nodeSize: number; marks: readonly { type: { name: string }; attrs: Record<string, unknown> }[]; descendants: (each: (node: Node, pos: number) => void) => void };

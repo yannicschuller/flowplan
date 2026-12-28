@@ -1,5 +1,5 @@
 // What charts are called, on the screen, to screen readers and on paper.
-import type { Foreign, Spec } from "./charts";
+import type { Foreign, Spec } from "./op";
 import type { ChartData } from "./chart-data";
 
 type T = (de: string, en: string) => string;

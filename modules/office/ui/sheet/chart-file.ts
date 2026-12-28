@@ -2,7 +2,8 @@
 // anchored, and the parts, relations and content types they need. Pictures
 // and shapes in the same drawing are not touched.
 import type { Book } from "./book";
-import { placeAt, rectOf, type Chart, type Corner, type Place, type Sizes, type Spec } from "./charts";
+import { placeAt, rectOf, type Sizes } from "./charts";
+import type { Chart, Corner, Place, Spec } from "./op";
 import { chartsData, NOTHING } from "./chart-data";
 import { CHART, chartXml, MAIN, patchChart, readChart, REL, themeColors, type Theme } from "./chart-xml";
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, type Parts, type Tag } from "./package";

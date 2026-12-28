@@ -131,7 +131,7 @@ test("the words of the export are known in every language", () => {
     assert.ok(SUBPAGE_WORDS.includes(catalog["Sub-pages"]), `${file}: ${catalog["Sub-pages"]}`);
     assert.deepEqual([yesNoWord(catalog.Yes), yesNoWord(catalog.No)], [true, false], file);
     assert.ok(RECORD_WORDS.includes(catalog.Record), `${file}: ${catalog.Record}`);
-    const heading = catalog["Flowplan Markdown export\n\n"];
-    assert.ok(/Flowplan/.test(heading) && /Markdown/.test(heading), `${file}: ${heading}`);
+    const heading = catalog["K-Note Markdown export\n\n"];
+    assert.ok(/K-Note/.test(heading) && /Markdown/.test(heading), `${file}: ${heading}`);
   }
 });

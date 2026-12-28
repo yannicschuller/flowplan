@@ -10,7 +10,8 @@ import { frozenFirst, frozenIds } from "@/modules/databases/frozen-columns";
 import type { Field, View } from "@/modules/shared/types";
 import { viewHiddenFields } from "@/modules/databases/view-toolbar";
 import { dateFormat } from "./actions";
-import { LAST_COLUMN, LAST_ROW, type Area, type Op } from "./ops";
+import type { Op } from "./op";
+import { LAST_COLUMN, LAST_ROW, type Area } from "./refs";
 import type { SheetView } from "./view";
 
 export const MOST_ROWS = 10_000;

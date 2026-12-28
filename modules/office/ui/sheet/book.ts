@@ -2,8 +2,10 @@
 // ops.ts: the same records in the same order give the same workbook for
 // everybody. Also works out what undoes a record. No interface here.
 import type { CellStyle, Model } from "@ironcalc/wasm";
-import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, retargeted, shiftFormula, touched, type Area, type Op, type Shift } from "./ops";
-import { after, holds, restoring, type Own, type Rule } from "./own";
+import { touched } from "./ops";
+import type { Op, Own, Rule } from "./op";
+import { edged, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, relativeFormula, retargeted, shiftFormula, type Area, type Shift } from "./refs";
+import { after, holds, restoring } from "./own";
 import { withFormulas } from "./charts";
 import { addRules, areaList } from "./rules";
 

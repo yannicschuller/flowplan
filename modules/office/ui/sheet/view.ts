@@ -5,9 +5,10 @@
 // becomes a record for everybody.
 import type { BorderArea, CellStyle, Color, Model } from "@ironcalc/wasm";
 import { Session } from "./session";
-import { areaOf, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, structural, type Area, type Op, type Structural } from "./ops";
+import type { List, Op } from "./op";
+import { areaOf, isShift, LAST_COLUMN, LAST_ROW, moved, nowhere, shiftFormula, structural, type Area, type Structural } from "./refs";
 import { choices, matching } from "./lists";
-import { listAt, type List } from "./own";
+import { listAt } from "./own";
 import { contrast } from "@/modules/appearance/workspace-theme";
 
 export type Selection = { s: string; r: number; c: number; a: Area };

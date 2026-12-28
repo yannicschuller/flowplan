@@ -4,13 +4,15 @@
 // is taken over from there, moved along with the rows and columns that came
 // and went since.
 import type { CellStyle, CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
-import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./ops";
+import { areaName, areaOf, cellName, columnName, LAST_COLUMN, LAST_ROW, movedArea, movedSpan, shiftFormula, type Area, type Structural } from "./refs";
 import { attributes, bytesOf, child, children, escape, parse, pieces, read, relations, relationsPath, zip, type Parts } from "./package";
-import { borderName, BUILT_IN, colourOf, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
+import { borderName, BUILT_IN, columnWidth, EXTRA, ROW_PX, type Extra, type Kept } from "./read";
+import { colourOf } from "./xml-values";
 import type { Book } from "./book";
 import { prepareCharts, writeCharts } from "./chart-file";
 import { listOf, listXml } from "./lists";
-import { corner, type List, type Rule } from "./own";
+import { corner } from "./own";
+import type { List, Rule } from "./op";
 import { areaList, areaNames, dxfXml, ruleOf, ruleXml } from "./rules";
 
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main",

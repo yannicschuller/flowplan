@@ -8,21 +8,9 @@
 // Formulas are kept as in files: in English, without "=", relative to the
 // first row and column of the areas.
 import type { CfRuleInput, Cfvo } from "@ironcalc/wasm";
-import { chartsAfter, restoredCharts, type Chart } from "./charts";
-import { isShift, LAST_COLUMN, LAST_ROW, movedArea, relativeFormula, shiftFormula, type Area, type Op, type Structural } from "./ops";
-
-// `src`: the rule of the file it was read from, as long as nobody changed
-// what it says; it is written back word for word (write.ts).
-export type RuleBody = { areas: Area[]; rule: CfRuleInput; src?: number };
-export type Rule = RuleBody & { id: string };
-// What cells may be chosen from: "a,b" in quotes or cells (`A1:A5`, a name,
-// INDIRECT …). `strict`: what happens to anything else that is typed; `more`:
-// its other attributes in files. A cell is in one list at most.
-export type ListBody = { formula: string; strict: "stop" | "warning" | "information" | "none"; more?: Record<string, string> };
-export type List = ListBody & { areas: Area[] };
-// `drawn`: the charts of the file are among its own, too (sessions from
-// before that leave them in the file).
-export type Own = { rules?: Record<string, Rule[]>; lists?: Record<string, List[]>; charts?: Record<string, Chart[]>; drawn?: true };
+import { chartsAfter, restoredCharts } from "./charts";
+import type { List, ListBody, Op, Own, Rule, RuleBody } from "./op";
+import { isShift, LAST_COLUMN, LAST_ROW, movedArea, relativeFormula, shiftFormula, type Area, type Structural } from "./refs";
 
 export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -92,7 +80,7 @@ function placed<T extends Bound>(one: T, areas: Area[], formulas: Change<T>): T 
 // the sheet it is on; `mine`: whether that is the one it happened to.
 // null: nothing of it is left.
 function shifted<T extends Bound>(one: T, own: string, by: Structural, mine: boolean, formulas: Change<T>): T | null {
-  if (isShift(by as Op) && mine && by.k !== "name") {
+  if (isShift(by) && mine) {
     if (by.k === "dr" || by.k === "dc") {
       const gone: Area = by.k === "dr" ? [by.at, 1, by.at + by.n - 1, LAST_COLUMN] : [1, by.at, LAST_ROW, by.at + by.n - 1];
       const rest = one.areas.flatMap((a) => without(a, gone));

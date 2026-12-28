@@ -4,7 +4,8 @@
 // paper; the series keep the colors of the file. No interface here.
 import { chartTextWidth, fitChartText } from "@/modules/ui/chart-text";
 import { contrast } from "@/modules/appearance/workspace-theme";
-import { COLORS, type Axis, type Legend, type Spec } from "./charts";
+import { COLORS } from "./charts";
+import type { Axis, Legend, Spec } from "./op";
 import type { ChartData, Points, SeriesData } from "./chart-data";
 import { dateOf, dayOf, writeNumber } from "./chart-numbers";
 import { isBar, isLine, isRound } from "./chart-xml";

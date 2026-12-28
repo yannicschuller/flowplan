@@ -2,7 +2,8 @@
 // xlsx, and back. A chart of a file keeps everything in its XML that is not
 // said otherwise here: only what somebody changed is written anew, the rest
 // stays word for word.
-import { COLORS, type Axis, type Foreign, type Kind, type Labels, type Legend, type Series, type Source, type Spec } from "./charts";
+import { COLORS } from "./charts";
+import type { Axis, Foreign, Kind, Labels, Legend, Series, Source, Spec } from "./op";
 import type { ChartData, Points } from "./chart-data";
 import { child, children, escape, parse, pieces, type Tag } from "./package";
 

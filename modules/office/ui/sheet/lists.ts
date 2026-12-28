@@ -1,11 +1,12 @@
 // Dropdown lists between files, what people see and what they type.
 import type { Model } from "@ironcalc/wasm";
-import { areaOf, relativeFormula, type Area } from "./ops";
-import { corner, listAt, type List } from "./own";
+import { areaOf, relativeFormula, type Area } from "./refs";
+import { corner, listAt } from "./own";
+import type { List } from "./op";
 import { child, escape, type Tag } from "./package";
-import { bare } from "./read";
+import { bare } from "./xml-values";
 import { areaList, areaNames } from "./rules";
-import type { SheetView } from "./view";
+import type { Book } from "./book";
 
 // ---- Files ----
 
@@ -41,7 +42,9 @@ export const typedList = (values: string[]) => `"${values.join(",").replace(/"/g
 export type Choice = { shown: string; typed: string };
 const MOST = 5000;
 
-export function choices(view: SheetView, list: List, r: number, c: number): Choice[] {
+// What of the sheet on the screen (view.ts) is asked here.
+type ListView = { book: Book; live: Model; language: string; sheet: string; index: number; within: (a: Area, s?: string) => Area; selection: () => { s: string; r: number; c: number } };
+export function choices(view: ListView, list: List, r: number, c: number): Choice[] {
   const typed = typedValues(list.formula);
   if (typed) return typed.map((shown) => ({ shown, typed: shown }));
   const [r0, c0] = corner(list.areas),
@@ -70,7 +73,7 @@ export function choices(view: SheetView, list: List, r: number, c: number): Choi
   }
 }
 // "Listen!$A$1:$A$9", or a name that stands for such cells.
-function placeOf(view: SheetView, formula: string): { s: string; a: Area } | null {
+function placeOf(view: ListView, formula: string): { s: string; a: Area } | null {
   const m = /^(?:(?:'((?:[^']|'')+)'|([^'!():,"]+))!)?(\$?[A-Z]{1,3}\$?\d*(?::\$?[A-Z]{1,3}\$?\d*)?|\$?\d+:\$?\d+)$/i.exec(formula),
     a = m && areaOf(m[3]);
   if (!a) {
@@ -81,7 +84,7 @@ function placeOf(view: SheetView, formula: string): { s: string; a: Area } | nul
     s = called ? view.book.sheets().find((sheet) => sheet.name.toLowerCase() === called)?.id : view.sheet;
   return s ? { s, a } : null;
 }
-function read(view: SheetView, m: Model, i: number, [r1, c1, r2, c2]: Area, results = false): Choice[] {
+function read(view: ListView, m: Model, i: number, [r1, c1, r2, c2]: Area, results = false): Choice[] {
   const out = new Map<string, Choice>();
   for (let r = r1; r <= r2; r++)
     for (let c = c1; c <= c2 && out.size < MOST; c++) {
@@ -97,7 +100,7 @@ function read(view: SheetView, m: Model, i: number, [r1, c1, r2, c2]: Area, resu
 
 const fold = (text: string) => text.trim().replace(/^'/, "").toLocaleLowerCase();
 // Among the choices, as it is written there; null: it is none of them.
-export function matching(view: SheetView, from: Choice[], text: string): string | null {
+export function matching(view: ListView, from: Choice[], text: string): string | null {
   const wanted = fold(text);
   const found = from.find((one) => fold(one.shown) === wanted || fold(one.typed) === wanted);
   if (found) return found.typed;
@@ -105,7 +108,7 @@ export function matching(view: SheetView, from: Choice[], text: string): string 
   const n = number(text);
   return Number.isNaN(n) ? null : (from.find((one) => number(one.typed) === n)?.typed ?? null);
 }
-export const listHere = (view: SheetView) => {
+export const listHere = (view: ListView) => {
   const { s, r, c } = view.selection();
   return listAt(view.book.info, s, r, c);
 };

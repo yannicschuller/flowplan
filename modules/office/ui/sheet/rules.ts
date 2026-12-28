@@ -2,10 +2,11 @@
 // rules (own.ts). Rules the engine cannot show stay in the file as they are
 // and are no rules here.
 import type { CfRuleInput, Cfvo, Color, Dxf, Icon, IconThreshold, Model } from "@ironcalc/wasm";
-import { areaName, areaOf, cellName, type Area } from "./ops";
-import { corner, some, type RuleBody } from "./own";
+import { areaName, areaOf, cellName, type Area } from "./refs";
+import { corner, some } from "./own";
+import type { RuleBody } from "./op";
 import { child, children, escape, type Tag } from "./package";
-import { bare, colourOf } from "./read";
+import { bare, colourOf } from "./xml-values";
 
 export const areaList = (text: string): Area[] => some(text.trim().split(/\s+/).map(areaOf));
 export const areaNames = (areas: Area[]) => areas.map(areaName).join(" ");

@@ -1,9 +1,10 @@
 // From chosen cells to a chart, and from a chart back to the cells and
 // choices its panel shows (chart-panel.tsx).
 import type { SheetView } from "./view";
-import { areaName, quoted, type Area } from "./ops";
+import { areaName, quoted, type Area } from "./refs";
 import { newId } from "./own";
-import { COLORS, placeAt, type Chart, type Kind, type Series, type Sizes, type Source, type Spec } from "./charts";
+import { COLORS, placeAt, type Sizes } from "./charts";
+import type { Chart, Kind, Series, Source, Spec } from "./op";
 import { rangesOf } from "./chart-data";
 import { isDate } from "./chart-numbers";
 import { isLine, isRound } from "./chart-xml";
