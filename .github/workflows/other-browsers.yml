@@ -12,8 +12,6 @@ on:
   schedule:
     # On the default branch (main), after the nightly Chromium run started.
     - cron: "11 3 * * *"
-  push: # temporary, for one run
-    branches: [fix/engines-rest]
   workflow_dispatch:
     inputs:
       only:
@@ -42,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(inputs.only == 'webkit' && '["webkit"]' || inputs.only == 'firefox' && '["firefox"]' || '["webkit"]') }}
+        browser: ${{ fromJSON(inputs.only == 'webkit' && '["webkit"]' || inputs.only == 'firefox' && '["firefox"]' || '["webkit","firefox"]') }}
     env:
       TEST_BROWSER: ${{ matrix.browser }}
       TEST_SERVERS: "2"
