@@ -239,7 +239,7 @@ export async function duplicatePages(
     for (const p of tree) {
       const target = pageIds.get(p.id)!;
       await run(
-        "UPDATE pages SET parent_id=?,parent_row_id=?,icon=?,cover=?,cover_position=?,position=?,full_width=?,caption_numbers=?,font=?,icon_size=? WHERE id=?",
+        "UPDATE pages SET parent_id=?,parent_row_id=?,icon=?,cover=?,cover_position=?,position=?,full_width=?,full_width_below=?,caption_numbers=?,font=?,icon_size=? WHERE id=?",
         p.id === root?.id ? root.parent_id : pageIds.get(p.parent_id!) || null,
         // Below a record: the copy of the record in the copied database (#231).
         p.id === root?.id
@@ -252,6 +252,7 @@ export async function duplicatePages(
         p.cover_position ?? 50,
         p.id === root?.id ? p.position + 0.5 : p.position,
         p.full_width,
+        p.full_width_below || 0,
         p.caption_numbers || 0,
         p.font,
         p.icon_size || "",

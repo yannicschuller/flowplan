@@ -2288,6 +2288,11 @@ function migrate(d: DatabaseSync) {
   // office_updates, there only while somebody edits a file. An older version
   // ignores them, so no new number.
   migrateOfficeLive(d);
+  // Full width for a folder's subfolders as well (#1899,
+  // lib/folder-width.ts): pages.full_width_below. An older version ignores
+  // the column and shows the subfolders at their own width, so the number stays.
+  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "full_width_below"))
+    d.exec("ALTER TABLE pages ADD COLUMN full_width_below INTEGER NOT NULL DEFAULT 0");
   // Schema 226 – apps that connect to /api/mcp by signing in (#1862,
   // lib/oauth.ts). A connection has its row in api_tokens; an older version
   // would show it as a personal token without its app, hence the number.

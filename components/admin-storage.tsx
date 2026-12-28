@@ -25,6 +25,12 @@ export function bytes(value: number) {
   }
   return `${v.toLocaleString(LOCALE_TAG, { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
 }
+// "7 days" or "24 hours" of the cache's age limit.
+function unusedFor(t: Awaited<ReturnType<typeof useT>>, seconds: number) {
+  if (seconds >= 86_400 && seconds % 86_400 === 0) return counted(t, "days", seconds / 86_400);
+  const hours = Math.round(seconds / 360) / 10;
+  return t(`${number(hours)} Std.`, `${number(hours)} h`);
+}
 const number = (n: number) => n.toLocaleString(LOCALE_TAG);
 
 // /api/admin/storage, loaded when the section opens; `load` checks again.
@@ -176,14 +182,22 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
       {s3.enabled && s3.cache && (
         <SettingRow
           label={t("Lokaler Zwischenspeicher", "Local cache")}
-          description={
+          description={[
             s3.cache.limitBytes
               ? t(
                   `Die Dateien liegen im Bucket; lokal bleiben die zuletzt benutzten, bis zu ${bytes(s3.cache.limitBytes)} (S3_LOCAL_CACHE). Fehlt eine Datei, holt Flowplan sie beim Aufruf aus dem Bucket.`,
                   `The files are in the bucket; the most recently used stay local, up to ${bytes(s3.cache.limitBytes)} (S3_LOCAL_CACHE). A missing file is fetched from the bucket when it is opened.`,
                 )
-              : t("Die Dateien liegen im Bucket; lokal bleiben die benutzten, ohne Grenze.", "The files are in the bucket; the ones in use stay local, without a limit.")
-          }
+              : s3.cache.maxAgeSeconds
+                ? t("Die Dateien liegen im Bucket; lokal bleiben die zuletzt benutzten.", "The files are in the bucket; the most recently used stay local.")
+                : t("Die Dateien liegen im Bucket; lokal bleiben die benutzten, ohne Grenze.", "The files are in the bucket; the ones in use stay local, without a limit."),
+            s3.cache.maxAgeSeconds
+              ? t(
+                  `Was ${unusedFor(t, s3.cache.maxAgeSeconds)} nicht benutzt wurde, geht lokal weg (S3_LOCAL_CACHE_MAX_AGE).`,
+                  `Files not used for ${unusedFor(t, s3.cache.maxAgeSeconds)} are removed locally (S3_LOCAL_CACHE_MAX_AGE).`,
+                )
+              : "",
+          ].filter(Boolean).join(" ")}
         >
           <span>
             {s3.cache.limitBytes

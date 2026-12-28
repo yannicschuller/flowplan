@@ -905,6 +905,26 @@ const folderScenes: Scene[] = [
     },
   },
   {
+    // Full width from a folder above (#1899): the subfolder's switches.
+    id: "folder-width-menu",
+    group: "Pages",
+    title: "Subfolder at the full width of the folder above",
+    covers: ["components/workspace-app.tsx", "components/menu-switch.tsx", "lib/folder-width.ts"],
+    steps: async (page, ctx) => {
+      const { id, contracts } = await folderFixture(ctx, "Renovation (full width)");
+      await folderLook(page, "list");
+      await ctx.command({ action: "page.update", pageId: id, patch: { full_width_below: true } });
+      await ctx.open(`#page=${contracts}`);
+      await page.getByRole("link", { name: "Lease.pdf" }).waitFor();
+      await folderDates(page);
+      await button(page, "Page actions").click();
+      const level = menu(page).getByRole("menuitem", { name: "Appearance …", exact: true });
+      if (await level.count()) await level.click();
+      else await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
+      await menu(page).getByRole("menuitemcheckbox", { name: /Subfolders as well/ }).waitFor();
+    },
+  },
+  {
     id: "folder-tiles",
     group: "Pages",
     title: "Folder as tiles",

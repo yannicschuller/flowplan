@@ -31,6 +31,12 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 - At most 20,000 files and 50 GB fit into one ZIP, and two can run at a time per person.
 - If a file is deleted during the download, `Missing files.txt` in the ZIP names it.
 
+## Full width with subfolders {since=0.17.1}
+
+In the folder's **⋯** menu or in the page tree, **Appearance** has the switch **Subfolders as well** next to **Full width**. It shows the folder and all its subfolders at full width, at every level and also the ones added later. Documents and databases in the folder keep their own width.
+
+The subfolders then say "From the folder above". When you switch it off at the top, every subfolder is back to its own setting.
+
 ## Find and view files {since=0.17.0}
 
 - **List or tiles**: the switch at the top right changes the layout. Your device remembers it, as well as the order by name, date, size, kind or person.

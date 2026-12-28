@@ -250,11 +250,12 @@ export async function copyPublication(user: Identity, input: unknown) {
     const icon = imageFileId(p.icon) ? (await copyFile(p.icon)) : p.icon;
     const cover = imageFileId(p.cover) ? (await copyCover(p.cover)) : p.cover;
     await run(
-      "UPDATE pages SET icon=?,cover=?,cover_position=?,full_width=?,caption_numbers=?,font=?,position=? WHERE id=?",
+      "UPDATE pages SET icon=?,cover=?,cover_position=?,full_width=?,full_width_below=?,caption_numbers=?,font=?,position=? WHERE id=?",
       icon || "file",
       cover,
       p.cover_position ?? 50,
       p.full_width,
+      p.full_width_below || 0,
       p.caption_numbers || 0,
       p.font,
       p.position,
