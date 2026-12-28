@@ -304,8 +304,14 @@ function morePages(headers: Record<string, string>, got: number, seen: number) {
 }
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-// The provider's API, reduced to what the sync needs.
-export function issueApi(client: Client) {
+// The provider's API, reduced to what the sync needs. `mayWrite` is asked right
+// before everything that is sent into the repository and throws when it may
+// not go there any more: preparing a change can take several questions.
+export function issueApi(client: Client, mayWrite: () => Promise<void> = async () => {}) {
+  const write = async (method: "POST" | "PUT" | "PATCH", path: string, body: z.util.JSONType) => {
+    await mayWrite();
+    return await call(client, method, path, body);
+  };
   const gh = client.provider === "github";
   const gl = client.provider === "gitlab";
   const fj = client.provider === "forgejo";
@@ -372,7 +378,7 @@ export function issueApi(client: Client) {
     }
     const ids: number[] = [];
     for (const name of names) {
-      if (!labelIds.has(name)) labelIds.set(name, Number(jsonMembers(await call(client, "POST", `${repo}/labels`, { name, color: "#9e9e9e" })).id));
+      if (!labelIds.has(name)) labelIds.set(name, Number(jsonMembers(await write("POST", `${repo}/labels`, { name, color: "#9e9e9e" })).id));
       ids.push(labelIds.get(name)!);
     }
     return ids;
@@ -458,20 +464,20 @@ export function issueApi(client: Client) {
         : gl
           ? await gitlabBody(change)
           : { ...forgejoBody({ ...change, state: undefined }), ...(!!change.labels && { labels: await forgejoLabels(change.labels) }) };
-      const created = toIssue(await call(client, "POST", `${repo}/issues`, body));
+      const created = toIssue(await write("POST", `${repo}/issues`, body));
       // New issues start open; a closed status follows in a second step.
       return change.state === "closed" ? this.update(created.number, { state: "closed" }) : created;
     },
     async update(number: number, change: IssueChange) {
-      if (gh) return toIssue(await call(client, "PATCH", `${repo}/issues/${number}`, githubBody(change)));
+      if (gh) return toIssue(await write("PATCH", `${repo}/issues/${number}`, githubBody(change)));
       if (fj) {
         // Labels have a call of their own; the edit after it answers with the whole issue.
-        if (change.labels) await call(client, "PUT", `${repo}/issues/${number}/labels`, { labels: await forgejoLabels(change.labels) });
-        return toIssue(await call(client, "PATCH", `${repo}/issues/${number}`, forgejoBody(change)));
+        if (change.labels) await write("PUT", `${repo}/issues/${number}/labels`, { labels: await forgejoLabels(change.labels) });
+        return toIssue(await write("PATCH", `${repo}/issues/${number}`, forgejoBody(change)));
       }
       const body = await gitlabBody(change);
       if (change.state) body.state_event = change.state === "closed" ? "close" : "reopen";
-      return toIssue(await call(client, "PUT", `${repo}/issues/${number}`, body));
+      return toIssue(await write("PUT", `${repo}/issues/${number}`, body));
     },
     async comments(number: number): Promise<RemoteComment[]> {
       const data = fj
@@ -488,7 +494,7 @@ export function issueApi(client: Client) {
         }));
     },
     async comment(number: number, body: string): Promise<RemoteComment> {
-      const c = await call(client, "POST", gl ? `${repo}/issues/${number}/notes` : `${repo}/issues/${number}/comments`, { body });
+      const c = await write("POST", gl ? `${repo}/issues/${number}/notes` : `${repo}/issues/${number}/comments`, { body });
       return { id: String(jsonMembers(c).id ?? ""), author: "", body, url: gl ? "" : str(jsonMembers(c).html_url) };
     },
     // The repository's labels (#1184: options of a new labels property and

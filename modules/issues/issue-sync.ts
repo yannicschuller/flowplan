@@ -396,9 +396,8 @@ async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
     added++;
   }
 }
-// False when the repository was removed before all of them were posted.
 async function pushComments(ctx: Context, rowId: string, number: number) {
-  if (!ctx.config.comments.push) return true;
+  if (!ctx.config.comments.push) return;
   // Imported history (#1263, #1285: notes, internal, system lines) stays here.
   const linked = orm.select({ one: sql`1` }).from(CL).where(eq(CL.comment_id, commentsTable.id));
   const comments = await orm
@@ -420,7 +419,6 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
     .orderBy(asc(commentsTable.created_at))
     .limit(MAX_COMMENTS);
   for (const c of comments) {
-    if (!(await stillMapped(ctx))) return false;
     const posted = await ctx.api.comment(number, `**${c.name || "K-Note"}** (K-Note):\n\n${c.body}`);
     await transaction(async () =>
       await orm
@@ -429,7 +427,6 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
         .onConflictDoNothing(),
     );
   }
-  return true;
 }
 
 async function pull(ctx: Context) {
@@ -556,10 +553,13 @@ function repositoryFor(contexts: Context[], row: RowData, cells: Cells) {
 
 // Whether the database still syncs with this repository, as it did when the
 // run began: it may have been removed, or removed and added again, since.
-async function stillMapped({ map, repo }: Context) {
+async function stillMapped({ map, repo }: Pick<Context, "map" | "repo">) {
   const now = await mapOf(map.page_id);
   return !!now && now.connection_id === map.connection_id && now.created_at === map.created_at && reposOf(now).some((r) => sameRepo(r.repo, repo.repo) && r.since === repo.since);
 }
+// Nothing private goes to a repository that was removed meanwhile
+// (issueApi, mayWrite).
+class RepositoryRemoved extends Error {}
 
 // Pushes the candidates, each to its repository. A repository that fails
 // (`attempt` answers false) is left alone for the rest of the run: its
@@ -599,19 +599,23 @@ async function push(contexts: Context[], scan: boolean, failed: Set<Context>, at
       await later();
       continue;
     }
-    let result: Awaited<ReturnType<typeof pushRecord>> = "gone";
+    // Removed on the way: it stays queued.
+    let removed = false;
     const reached = await attempt(target, async () => {
-      result = await pushRecord(target, rowId, row, done);
-      if (result === true) pushed++;
+      try {
+        if (await pushRecord(target, rowId, row, done)) pushed++;
+      } catch (error) {
+        if (!(error instanceof RepositoryRemoved)) throw error;
+        removed = true;
+      }
     });
-    if (!reached || result === "gone") await later();
+    if (!reached || removed) await later();
   }
   state.lastPush = Date.now();
   state.pushed = pushed;
 }
 
-// One record to its issue (or a new one); false when there was nothing to do,
-// "gone" when its repository was removed meanwhile: it stays queued.
+// One record to its issue (or a new one); false when there was nothing to do.
 async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () => Promise<void>) {
   let link = await firstLink(eq(L.row_id, rowId));
   const cells = parse<Cells>(row.cells, {});
@@ -623,7 +627,7 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
   }
   const localHash = hash(view);
   if (link && localHash === link.local_hash) {
-    if (!(await pushComments(ctx, rowId, link.number))) return "gone";
+    await pushComments(ctx, rowId, link.number);
     await done();
     return false;
   }
@@ -648,9 +652,6 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
   }
   if (ctx.config.milestone && !ctx.milestones) ctx.milestones = await ctx.api.milestones();
   const change = issueFromView(ctx.config, ctx.fields, view, previous, ctx.milestones);
-  // The questions above took time: nothing private goes to a repository that
-  // was removed while they were on their way.
-  if (!(await stillMapped(ctx))) return "gone";
   const issue = link ? await ctx.api.update(link.number, change) : await ctx.api.create(change);
   await transaction(async () =>
     await quietly(async () => {
@@ -670,7 +671,7 @@ async function pushRecord(ctx: Context, rowId: string, row: RowData, done: () =>
     }),
   );
   link = await firstLink(eq(L.row_id, rowId));
-  if (link && !(await pushComments(ctx, rowId, link.number))) return "gone";
+  if (link) await pushComments(ctx, rowId, link.number);
   return true;
 }
 
@@ -721,7 +722,13 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
       return await fail(errorMessage(error) || "Unknown error");
     }
     const shared = { page, map, config, connection, who, fields, ...(await peopleMaps(connection)), hidden: await hiddenRowIds(who, page), state, several: stored.length > 1 };
-    const contexts = stored.map((r): Context => ({ ...shared, repo: { ...r, error: null }, api: issueApi({ ...client, repo: r.repo }), milestones: null }));
+    const contexts = stored.map((r): Context => {
+      const repo = { ...r, error: null };
+      const api = issueApi({ ...client, repo: r.repo }, async () => {
+        if (!(await stillMapped({ map, repo }))) throw new RepositoryRemoved();
+      });
+      return { ...shared, repo, api, milestones: null };
+    });
     const failed = new Set<Context>();
     // Repositories this run reached; the others keep the error they had.
     const reached = new Set<Context>(contexts.length === 1 ? contexts : []);
