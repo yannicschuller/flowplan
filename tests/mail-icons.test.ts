@@ -21,7 +21,10 @@ const ORIGIN = "https://flowplan.example.test";
 // Names of the tests, answered without a name server.
 const realLookup = dns.lookup;
 const asked: string[] = [];
+// The database of the PostgreSQL run is reached by name, too.
+const database = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).hostname : "";
 dns.lookup = ((host: string, options: unknown, callback: (...args: unknown[]) => void) => {
+  if (database && host === database) return (realLookup as unknown as (...args: unknown[]) => void)(host, options, callback);
   asked.push(host);
   if (host === "gone.example.com") return callback(Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" }));
   if (host === "slow.example.com") return callback(Object.assign(new Error("EAI_AGAIN"), { code: "EAI_AGAIN" }));
