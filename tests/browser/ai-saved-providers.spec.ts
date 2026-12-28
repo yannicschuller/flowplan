@@ -100,9 +100,14 @@ test("one's own: the second provider is used with one click", async ({ browser, 
     await expect(person.locator(".sidebar, .workspace-switch").first()).toBeAttached({ timeout: 30_000 });
     const r = await person.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "ai.provider", provider: { kind: OPENAI, baseUrl: "https://one.example.com/v1", model: "own-one", embeddingModel: "" }, apiKey: `sk-${randomBytes(8).toString("hex")}1111` } });
     expect(r.ok(), await r.text()).toBe(true);
-    await person.goto(`${origin}/#settings/ai`);
     const card = person.locator("section.setting-group", { has: person.locator("#ai-own-model") });
-    await expect(card.locator("#ai-own-model")).toHaveValue("own-one", { timeout: 30_000 });
+    // The first visit may still set up the workspace and go to the start page.
+    await expect(async () => {
+      await person.evaluate(() => {
+        if (!location.hash.startsWith("#settings/ai")) location.hash = "settings/ai";
+      });
+      await expect(card.locator("#ai-own-model")).toHaveValue("own-one", { timeout: 5000 });
+    }).toPass({ timeout: 45_000 });
     await add(person, card, { name: "Zwei", url: "https://two.example.com/v1", model: "own-two", key: `sk-${randomBytes(8).toString("hex")}2222` });
     const list = card.getByRole("list", { name: "Gespeicherte Anbieter" });
     // The instance's is in use until one of them is chosen.
