@@ -65,7 +65,9 @@ export type Op =
   | { o: "slide="; id: string; set: Fields }
   | { o: "el+"; on: string; el: El }
   | { o: "el-"; on: string; id: string }
-  | { o: "el="; on: string; id: string; set: Fields };
+  // `b`: the last update its author had when they began it. `w`: a text was
+  // written, "" for the element's own, "row,column" for a table's cell.
+  | { o: "el="; on: string; id: string; set: Fields; b?: number; w?: string };
 
 export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const patched = <T extends object>(thing: T, set: Fields): T => {
@@ -125,7 +127,8 @@ function step(deck: Deck, op: Op): Step {
   }
   const target = op.o === "slide=" ? find(op.id) : find(op.on)?.els.find((e) => e.id === op.id);
   const before = old(target, op.set);
-  return { op, before, back: before && { ...op, set: before } };
+  const back: Op = op.o === "slide=" ? { o: "slide=", id: op.id, set: before! } : { o: "el=", on: op.on, id: op.id, set: before! };
+  return { op, before, back: before && back };
 }
 // The fields that still have the value the change gave them: what somebody
 // else has written since stays.
@@ -229,6 +232,33 @@ export class DeckStore {
     }
     return undefined;
   }
+}
+
+// This person's texts as everybody has them, to notice when somebody who had
+// not seen one wrote over it: the last one to write a text wins.
+export class OwnTexts {
+  private own = new Map<string, { q: number; on: string; id: string; cell: string; text: string }>();
+  // An update in the server's order; returns the own texts that went.
+  receive(ops: Op[], mine: boolean, seq: number): string[] {
+    const lost: string[] = [];
+    for (const op of ops) {
+      if (op.o !== "el=") continue;
+      for (const [key, was] of this.own) {
+        const now = was.on === op.on && was.id === op.id ? textAt(op.set, was.cell) : undefined;
+        if (now === undefined || now === was.text) continue;
+        this.own.delete(key);
+        if (!mine && op.b !== undefined && op.b < was.q) lost.push(was.text);
+      }
+      const text = mine && op.w !== undefined && textAt(op.set, op.w);
+      if (text) this.own.set(`${op.on}:${op.id}:${op.w}`, { q: seq, on: op.on, id: op.id, cell: op.w!, text });
+    }
+    return lost;
+  }
+}
+function textAt(set: Fields, cell: string): string | undefined {
+  if (!cell) return "paras" in set ? textIn((set.paras as Para[] | null) ?? undefined) : undefined;
+  const [r, c] = cell.split(",").map(Number);
+  return "rows" in set ? textIn((set.rows as TableEl["rows"])[r]?.cells[c]?.paras) : undefined;
 }
 
 export const newId = () => crypto.randomUUID?.().slice(0, 13) ?? Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");

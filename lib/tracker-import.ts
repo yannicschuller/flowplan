@@ -13,6 +13,7 @@ import { createPage } from "./seed";
 import { storedDocument, escaped } from "./document-server";
 import { markdownToHtml } from "./markdown-import";
 import { ct } from "./content-locale";
+import { columnReading, readColumnDate, readColumnNumber, type ColumnReading } from "./table-database";
 import type { Field, Identity, Space, View } from "./types";
 import { forEachAsync } from "./each-async";
 
@@ -36,7 +37,7 @@ const paragraphs = (text: string) =>
     .join("");
 
 // "06/Oct/26 10:15 AM", "2026-10-06 10:15", ISO → YYYY-MM-DD
-function day(value: string) {
+function day(value: string, reading?: ColumnReading) {
   const v = value.trim();
   if (!v) return "";
   const iso = /^(\d{4}-\d{2}-\d{2})/.exec(v);
@@ -51,6 +52,8 @@ function day(value: string) {
       return `${year}-${String(m + 1).padStart(2, "0")}-${jira[1].padStart(2, "0")}`;
     }
   }
+  const slashed = readColumnDate(v, reading);
+  if (slashed) return slashed.slice(0, 10);
   const parsed = Date.parse(v);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : "";
 }
@@ -100,11 +103,14 @@ export function parseJira(csv: string, title = "Jira"): Draft {
     has("Resolved") && f.resolved,
     (has("Parent id") || has("Parent")) && f.parent,
   ].filter((x): x is Field => !!x);
+  // Every date of an export has the same format, so all of them tell it.
+  const days = columnReading(lines.flatMap((l) => ["Created", "Due date", "Resolved"].map((name) => first(l, name))));
+  const numbers = columnReading(lines.map((l) => first(l, pointsColumn)));
   const records = lines.map((l): Record_ => {
     const comments = many(l, "Comment").map((c) => {
       // "06/Oct/26 10:15 AM;557058:abc;Text"
       const [at, author, ...text] = c.split(";");
-      return text.length ? { at: day(at), author: author || "", text: text.join(";") } : { at: "", author: "", text: c };
+      return text.length ? { at: day(at, days), author: author || "", text: text.join(";") } : { at: "", author: "", text: c };
     });
     const attachments = many(l, "Attachment").map((a) => {
       const parts = a.split(";");
@@ -117,7 +123,7 @@ export function parseJira(csv: string, title = "Jira"): Draft {
       (links.length
         ? `<h3>${escaped(ct("Anhänge", "Attachments"))}</h3><ul>${links.map((a) => `<li><a href="${escaped(a.url)}">${escaped(a.name)}</a></li>`).join("")}</ul>`
         : "");
-    const points = Number(first(l, pointsColumn).replace(",", "."));
+    const points = readColumnNumber(first(l, pointsColumn), numbers);
     return {
       key: first(l, "Issue key"),
       ref: first(l, "Issue id"),
@@ -132,10 +138,10 @@ export function parseJira(csv: string, title = "Jira"): Draft {
         [f.reporter.id]: first(l, "Reporter"),
         [f.labels.id]: unique(many(l, "Labels")),
         [f.sprint.id]: many(l, "Sprint").at(-1) || "",
-        [f.points.id]: Number.isFinite(points) && first(l, pointsColumn) ? points : null,
-        [f.created.id]: day(first(l, "Created")),
-        [f.due.id]: day(first(l, "Due date")),
-        [f.resolved.id]: day(first(l, "Resolved")),
+        [f.points.id]: points,
+        [f.created.id]: day(first(l, "Created"), days),
+        [f.due.id]: day(first(l, "Due date"), days),
+        [f.resolved.id]: day(first(l, "Resolved"), days),
       },
       html,
       comments,

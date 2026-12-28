@@ -181,3 +181,61 @@ test("an update that is no Yjs document is refused, not a server error", async (
   for (const update of ["DQoNCg==", b64(new Uint8Array([1, 2, 3, 4, 5]))])
     await assert.rejects(act({ action: "document.rescue", pageId, update }), (e: any) => e.status === 400);
 });
+
+test("a whiteboard restored while changes wait: they become a version, the board stays as restored", async () => {
+  const { whiteboardItems } = await import("../lib/whiteboard");
+  const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Board" })).id as string;
+  const read = async () => {
+    const { whiteboard } = (await pageData(owner, pageId)) as { whiteboard: { state: string; generation: string } };
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
+    return { doc, generation: whiteboard.generation };
+  };
+  const texts = (state: Uint8Array) => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, state);
+    return whiteboardItems(doc).map((i) => i.text).sort();
+  };
+  const note = (text: string) => new Y.Map<unknown>(Object.entries({ type: "sticky", x: 0, y: 0, w: 100, h: 100, z: 1, text }));
+  const items = (doc: Y.Doc) => doc.getMap<Y.Map<unknown>>("items");
+  const board = await read();
+  const save = async (change: () => void) => {
+    const since = Y.encodeStateVector(board.doc);
+    change();
+    const update = b64(Y.encodeStateAsUpdate(board.doc, since));
+    await act({ action: "whiteboard.sync", pageId, generation: board.generation, update });
+    return update;
+  };
+  await save(() => items(board.doc).set("n1", note("Eins")));
+  const first = (await act({ action: "page.snapshot", pageId })).id as string;
+  const sent = await save(() => items(board.doc).set("n2", note("Zwei")));
+  // Written on the board with both notes; the answer never came.
+  const since = Y.encodeStateVector(board.doc);
+  items(board.doc).get("n2")!.set("text", "Zwei, unterwegs");
+  items(board.doc).set("n3", note("Drei"));
+  const update = b64(Y.encodeStateAsUpdate(board.doc, since));
+  await act({ action: "snapshot.restore", pageId, snapshotId: first });
+  // The state before is a version, like a document's.
+  const list = async () => await all<{ state: Uint8Array; title: string; kind: string }>("SELECT state,title,kind FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC", pageId);
+  assert.deepEqual(texts((await list())[0].state), ["Eins", "Zwei"]);
+  const rescue = async (update: string) => (await act({ action: "document.rescue", pageId, update, device: "Firefox · Linux" })).outcome;
+  // What the server had already is no change that waits.
+  assert.equal(await rescue(sent), "none");
+  assert.equal(await rescue(update), "kept");
+  const [kept] = await list();
+  assert.equal(kept.kind, "unsent");
+  assert.match(kept.title, /Firefox · Linux/);
+  assert.deepEqual(texts(kept.state), ["Drei", "Eins", "Zwei, unterwegs"]);
+  assert.deepEqual(whiteboardItems((await read()).doc).map((i) => i.text), ["Eins"]);
+  // Sent again after a lost answer: one version.
+  const count = (await list()).length;
+  assert.equal(await rescue(update), "none");
+  assert.equal((await list()).length, count);
+  // Changes that fit on no version are refused, and stay on the device.
+  const other = new Y.Doc();
+  items(other).set("x", note("Fremd"));
+  const later = Y.encodeStateVector(other);
+  items(other).get("x")!.set("text", "Anderes Board");
+  await assert.rejects(rescue(b64(Y.encodeStateAsUpdate(other, later))), (e: any) => e.status === 409);
+  await assert.rejects(rescue("AAEC"), (e: any) => e.status === 400);
+});

@@ -104,7 +104,7 @@ Text properties – all except the title – can contain **bold**, *italic*, ~~s
 - **Pasting** from Word, Google Docs or web pages keeps bold, italic, strikethrough, code and links; headings become bold, paragraphs and list items line breaks, images and tables are left out.
 - **Import and export:** CSV (including Notion exports), Jira and Trello, vCards, LDAP and form answers are plain text – asterisks and underscores stay as written. Tables from AFFiNE and tables from documents (**Turn into database**) keep their formatting. The Markdown export writes the formatting as Markdown, the CSV export plain text. Older content archives come in as plain text.
 - **Existing values** from before this feature look as they did: `*asterisks*` keep their asterisks.
-- **Changing the type:** when another property becomes text, its values stay as written; when text becomes another type, the text without formatting counts.
+- **Changing the type:** as text, values stay as written; when text becomes another type, it counts without formatting. {since=0.17.1} People and relations become names (Flowplan asks first), and **Undo** brings back every value.
 - **API and MCP:** the value is a string with inline Markdown: `**bold**`, `_italic_` (or `*italic*`), `~~strikethrough~~`, `` `code` ``, `[label](https://…)` and `\n` for a line break. A backslash keeps `` \ * _ ~ ` [ ] `` as characters – so send plain text escaped. Links with other schemes (such as `javascript:`) show only their label; `# ` or `- ` at the start stay text. The title is plain text.
 
 ### Multi-select with the workspace tags

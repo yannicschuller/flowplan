@@ -17,7 +17,7 @@ If the administrators run an office server (Collabora Online, OnlyOffice or its 
 - below a file's card in a document,
 - next to a file in a files property.
 
-Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing.
+Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing. When two people write in the same cell or the same text of a slide at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}
 
 ### New files
 

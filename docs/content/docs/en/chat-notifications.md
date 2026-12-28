@@ -53,6 +53,8 @@ Every event has a default text that you can change in the form (**Template for e
 | `{date}` | Date and time (in the digest: the day) |
 | `{count}` | Number of changes or due records |
 
+Numbers are written in the format of their property and in the **Language of the messages**, for example `€1,234.50`. Webhooks in the JSON format keep the stored value. {since=0.17.1}
+
 A small Markdown is allowed: `**bold**`, `_italic_`, `` `code` ``, `[text](address)`, lines starting with `- ` as a list and `> ` as a quote. Flowplan converts it to the platform's markup (Slack mrkdwn, Matrix HTML, Teams Markdown, Discord Markdown). Values from Flowplan are never read as markup – a `*` in a title stays a `*`. When `{changes}` is not in the template, Slack, Teams and Discord show the changes as fields of their own and Matrix as a list below. Long values are shortened (titles 200 characters, comments 1,000, at most 10 changes and 25 due records) so the platforms' limits are kept. The **language of the messages** (default texts, date format) is set per webhook.
 
 Example:

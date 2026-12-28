@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Import: Ob „1,234“ tausend meint und bei „03/04/2026“ der Tag vorn steht, entscheidet jetzt die ganze Spalte. Werte, die keine Zahl oder kein eindeutiges Datum sind, bleiben als Text erhalten.",
+  "en": "Import: whether “1,234” means a thousand and “03/04/2026” starts with the day is now decided by the whole column. Values that are no number or no clear date are kept as text.",
+  "fr": "Import : c’est désormais toute la colonne qui décide si « 1,234 » signifie mille et si « 03/04/2026 » commence par le jour. Les valeurs qui ne sont ni un nombre ni une date claire restent en texte.",
+  "zh": "导入：“1,234”是否表示一千多、“03/04/2026”是否日在前，现在由整列的值决定。无法识别为数字或明确日期的值会保留为文本。",
+  "issues": []
+}

@@ -41,6 +41,9 @@ import { browserZone, sqlTimestampToIso } from "@/lib/date-values";
 import { formatDateValueHere } from "@/lib/clock-date";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { isLinkField } from "@/lib/cell-links";
+import { cellLabel } from "@/lib/cell-label";
+import { changedMeanwhile } from "@/lib/row-patch";
+import { mineCounts } from "./confirm-dialog";
 import { ScopeBadge, ScopeChoice } from "./meta-scope";
 import { TagSymbol } from "./tag-symbol";
 import { tagLabel, tagPath } from "@/lib/tag-paths";
@@ -477,9 +480,12 @@ function PropertyRow({
             related={{}}
             links={isLinkField(def.type)}
             placeholder={t("Leer", "Empty")}
-            onChange={(next) => {
-              const same = JSON.stringify(next ?? "") === JSON.stringify(value ?? "");
-              return same ? undefined : onChange(next === "" ? null : next);
+            onChange={async (next, from) => {
+              if (JSON.stringify(next ?? "") === JSON.stringify(value ?? "")) return undefined;
+              // Somebody else changed it while this one was typed.
+              const text = (v: unknown) => cellLabel(field, v, { t });
+              if (from && changedMeanwhile({ value }, from, { value: next }).length && !(await mineCounts(def.name, text(next), text(value)))) return undefined;
+              return onChange(next === "" ? null : next);
             }}
           />
         )}

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Whiteboards: Wird eine frühere Version wiederhergestellt, während noch nicht gesendete Änderungen warten, sichert Flowplan sie als eigene Version. Auch der Stand vor dem Wiederherstellen bleibt als Version erhalten, und von Hand gesicherte Versionen lassen sich wiederherstellen.",
+  "en": "Whiteboards: when an earlier version is restored while unsent changes are waiting, Flowplan keeps them as a version of their own. The board as it was before restoring stays as a version too, and versions saved by hand can be restored.",
+  "fr": "Tableaux blancs : si une version antérieure est restaurée alors que des modifications non envoyées attendent, Flowplan les conserve comme version à part. L’état d’avant la restauration reste aussi une version, et les versions enregistrées à la main peuvent être restaurées.",
+  "zh": "白板：在仍有未发送的更改时恢复早期版本，Flowplan 会将这些更改保存为单独的版本。恢复之前的状态也会保留为一个版本，手动保存的版本也可以恢复了。",
+  "issues": []
+}

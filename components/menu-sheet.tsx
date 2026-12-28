@@ -20,6 +20,17 @@ import { phoneChunk } from "@/lib/phone-chunk";
 const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: (() => null) as never });
 const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
 
+// A menu opens as its button is pressed, and Radix takes any release over an
+// entry as choosing it (press, drag, release). When what the button sits in
+// moves in that moment – a dialog that grows while its content loads – the
+// menu comes to lie under the resting pointer, and the release of a plain
+// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯").
+// Such a release counts only after the pointer was moved to the entry.
+let press: { x: number; y: number; inMenu: boolean } | null = null;
+if (typeof window !== "undefined")
+  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[role=menu]") }), true);
+const openingPress = (e: PointerEvent) => !!press && !press.inMenu && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8;
+
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
 export const MENU_SHEET = "menu-sheet";
 
@@ -52,6 +63,10 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
       {...props}
       {...(phone ? { side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
       ref={setRef}
+      onPointerUpCapture={(e) => {
+        props.onPointerUpCapture?.(e);
+        if (openingPress(e.nativeEvent)) e.stopPropagation();
+      }}
       className={phone ? `${className ?? ""} ${MENU_SHEET}`.trim() : className}
     >
       {phone && (

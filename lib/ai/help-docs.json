@@ -2496,6 +2496,7 @@
     "{text} Kommentartext bzw. Name der erwähnten Person, bei einer Buchung die Zeit",
     "{date} Datum und Uhrzeit (in der Übersicht: der Tag)",
     "{count} Anzahl der Änderungen bzw. fälligen Einträge",
+    "Zahlen stehen im Format ihrer Eigenschaft und in der Sprache der Nachrichten, etwa 1.234,50 €. Webhooks im Format JSON behalten den gespeicherten Wert. {since=0.17.1}",
     "Erlaubt ist ein kleines Markdown: fett, _kursiv_, ` Code , Text, Zeilen mit - als Liste und > als Zitat. Flowplan übersetzt das in die Auszeichnung der Plattform (Slack mrkdwn, Matrix-HTML, Teams-Markdown, Discord-Markdown). Werte aus Flowplan werden nie als Auszeichnung gelesen – ein im Titel bleibt ein . Steht {changes}` nicht in der Vorlage, zeigen Slack, Teams und Discord die Änderungen als eigene Felder, Matrix als Liste darunter. Lange Werte werden gekürzt (Titel 200 Zeichen, Kommentar 1.000, höchstens 10 Änderungen und 25 fällige Einträge), damit die Grenzen der Plattformen eingehalten werden. Die Sprache der Nachrichten (Standardtexte, Datumsformat) ist je Webhook einstellbar.",
     "Beispiel:",
     "{actor} hat [{title}]({url}) in **{page}** geändert:",
@@ -2990,7 +2991,7 @@
     "– Farbige Cursor und Auswahlen mit Namen zeigen, wo andere gerade schreiben; Bewegungen kommen ebenfalls sofort an.",
     "– Auch Seitenleiste, offene Datenbanken und Posteingang bleiben aktuell, ohne neu zu laden: Legt jemand eine Seite an, benennt sie um, ändert einen Eintrag in der Datenbank, die du offen hast, oder erwähnt dich, siehst du das nach wenigen Sekunden. Der Server meldet nur, dass sich etwas geändert hat – nie Titel oder Seiten, die du nicht sehen darfst; dein Browser holt dann das Geänderte mit deinen Rechten. Mehrere Tabs teilen sich dafür eine Verbindung. Ohne diese Verbindung (etwa hinter einem Proxy, der Server-Sent Events puffert) gleicht Flowplan wie bisher alle 10 Sekunden ab. {since=0.11.0}",
     "– Ohne Verbindung arbeitest du weiter; die Änderungen werden abgeglichen, sobald das Netz zurück ist.",
-    "– Datenbank-Änderungen werden auf Versionskonflikte geprüft: Hat jemand denselben Eintrag inzwischen geändert, wird deine Änderung nicht stillschweigend darübergeschrieben, sondern abgelehnt, und du siehst den neuen Stand.",
+    "– Datenbanken: Hat jemand denselben Wert geändert, während du ihn tippst, bleibt dein Text stehen. Beim Speichern fragt Flowplan, welcher Wert zählt, und zeigt beide. Andere Werte desselben Eintrags bleiben davon unberührt. {since=0.17.1}",
     "– Gäste mit Bearbeitungslink arbeiten ebenfalls live mit und sehen die Cursor der Mitglieder; Mitglieder sehen die Gäste als „Gast · “. Kommentare von Gästen sind nur über Freigabelinks zu sehen, nicht auf einer im Web veröffentlichten Seite. {since=0.11.5}",
     "– Auf Whiteboards gibt es zusätzlich Live-Cursor wie in Miro."
    ]
@@ -4970,7 +4971,7 @@
     "– Einfügen aus Word, Google Docs oder Webseiten behält Fett, Kursiv, Durchgestrichen, Code und Links; Überschriften werden fett, Absätze und Listenpunkte zu Zeilenumbrüchen, Bilder und Tabellen fallen weg.",
     "– Import und Export: CSV (auch Notion-Exporte), Jira und Trello, vCards, LDAP und Formularantworten sind reiner Text – Sternchen und Unterstriche bleiben, wie sie geschrieben sind. Tabellen aus AFFiNE und Tabellen aus Dokumenten (In Datenbank umwandeln) behalten ihre Formatierung. Der Markdown-Export schreibt die Formatierung als Markdown, der CSV-Export reinen Text. Ältere Inhaltsarchive kommen als reiner Text herein.",
     "– Bestehende Werte aus der Zeit vor dieser Funktion sehen aus wie vorher: Sternchen bleibt mit Sternchen.",
-    "– Typ ändern: Wird eine andere Eigenschaft zu Text, bleiben ihre Werte, wie sie geschrieben sind; wird Text zu einem anderen Typ, zählt der Text ohne Formatierung.",
+    "– Typ ändern: Als Text bleiben Werte wie geschrieben; wird Text zu einem anderen Typ, zählt er ohne Formatierung. {since=0.17.1} Aus Personen und Relationen werden Namen (Flowplan fragt vorher), und Rückgängig stellt danach alle Werte wieder her.",
     "– API und MCP: Der Wert ist ein String mit Inline-Markdown: fett, _kursiv_ (auch kursiv), ~~durchgestrichen~~, ` Code , Text und \\n für einen Zeilenumbruch. Ein Backslash hält \\ * _ ~ [ ] ` als Zeichen fest – reinen Text also maskiert senden. Links mit anderen Schemata (etwa javascript:) zeigen nur ihren Text; # oder - ` am Anfang bleiben Text. Der Titel ist reiner Text."
    ]
   },
@@ -9314,7 +9315,7 @@
     "– {since=0.14.3} Ticketnummern: Eine Spalte kann in die Ticketnummer der Datenbank (oder eine neue) gehen; Werte wie PRJ-17 werden die Nummern der Einträge, mit Vorschau und den alten Werten in „Spalte (alt)“. Nummern, die ein Eintrag schon hat, gelten als doppelt.",
     "– {since=0.14.3} Inhalt der Einträge: Eine Spalte kann in den Inhalt des Eintrags gehen („Inhalt“ von selbst); Markdown wird umgewandelt, sonst wird jede Zeile ein Absatz.",
     "– {since=0.16.0} Relationen über eine Eigenschaft: Bei Verknüpfen über findet eine Relationsspalte ihre Einträge über eine andere Eigenschaft der verknüpften Datenbank statt über den Titel – verglichen wie bei einer Schlüsselspalte; bei E-Mail-Adressen zählt die Groß- und Kleinschreibung nicht. Werte ohne oder mit mehreren Treffern bleiben leer; die Vorschau nennt sie.",
-    "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0), Summen und Filter wie „ist leer“ stimmen also nach dem Wiederimport. Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. Dateien mit nur einer Spalte, kurze Zeilen und Kommas am Zeilenende gehen ebenfalls; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
+    "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0). Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. {since=0.17.1} „1,234“ und „03/04/2026“ liest Flowplan nach der ganzen Spalte; ein unklares Datum bleibt Text. Einspaltige Dateien, kurze Zeilen und Kommas am Zeilenende gehen; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
     "– Passt ein Wert nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft (etwa „2026-02-30“), stoppt Flowplan den Import dort und nennt die Eigenschaft, statt den Wert wegzulassen.",
     "– Neue Optionen: Werte, die eine Auswahl oder Mehrfachauswahl noch nicht als Option hat, legt der Import als neue Optionen an; bei anderer Groß- und Kleinschreibung nimmt er die vorhandene Option. Höchstens 100 neue Optionen je Import, also keine Tausende aus einer Freitext-Spalte. Ein Hinweis nennt, welche Optionen in welcher Eigenschaft dazugekommen sind.",
     "– {since=0.14.1} Große Dateien: CSV-, Excel- und Numbers-Dateien mit bis zu 100.000 Zeilen (CSV bis 50 MB, auch im ZIP) gehen in Schritten zu je 5.000, mit Fortschritt und Abbrechen. Scheitert ein Schritt, nennt die Meldung, was übernommen ist und welche Zeilen fehlen. Kein Rückgängig: Den Stand davor findest du im Versionsverlauf.",
@@ -9398,9 +9399,9 @@
     "– Dokumente sichern automatisch höchstens alle fünf Minuten, Datenbanken vor der ersten Änderung nach zehn Minuten Ruhe.",
     "– Aktuelle Version sichern legt jederzeit einen Stand an; manuell gesicherte Versionen bleiben dauerhaft.",
     "– Änderungen vergleicht eine Version mit dem aktuellen Stand oder mit einer beliebigen anderen Version (Vergleichen mit): hinzugefügter und entfernter Text, bei Datenbanken neue, geänderte und entfernte Einträge und Eigenschaften.",
-    "– Vergleich im Detail: Der Vergleich geht Block für Block durch das Dokument – Überschriften, Absätze, Listenpunkte, Tabellenzellen, Zitate und Code bleiben als solche erkennbar – und markiert innerhalb eines geänderten Blocks die einzelnen Wörter: Hinzugefügtes grün, Entferntes rot und durchgestrichen; unveränderte Blöcke sind abgeblendet. Eine Zusammenfassung zeigt, wie viele Wörter hinzugekommen und weggefallen sind (etwa „+120 Wörter · −35 Wörter“), und mit den Pfeilen springst du von Änderung zu Änderung – auch per Tastatur. Das Gleiche gilt für die Versionen eines Eintragsdokuments. Sehr lange Dokumente (über 60.000 Wörter auf beiden Seiten zusammen) oder Versionen, die sich an zu vielen Stellen unterscheiden, meldet Flowplan als zu groß zum Vergleichen; wiederherstellen lassen sie sich trotzdem.",
+    "– Vergleich im Detail: Der Vergleich geht Block für Block durch Seiten und Eintragsdokumente – Überschriften, Absätze, Listenpunkte, Tabellenzellen, Zitate und Code bleiben als solche erkennbar – und markiert innerhalb eines geänderten Blocks die einzelnen Wörter: Hinzugefügtes grün, Entferntes rot und durchgestrichen; unveränderte Blöcke sind abgeblendet. Eine Zusammenfassung zeigt, wie viele Wörter hinzugekommen und weggefallen sind (etwa „+120 Wörter · −35 Wörter“), und mit den Pfeilen springst du von Änderung zu Änderung – auch per Tastatur. Sehr lange (über 60.000 Wörter zusammen) oder an zu vielen Stellen verschiedene Versionen meldet Flowplan als zu groß zum Vergleichen; wiederherstellen lassen sie sich trotzdem.",
     "– Einzelne Absätze zurückholen: Im Vergleich mit dem aktuellen Stand hat jeder entfernte oder geänderte Absatz den Knopf Wiederherstellen. Der Absatz kommt mit seiner Formatierung an seinen alten Platz zurück; der Rest der Seite bleibt, wie er ist.",
-    "– Wiederherstellen setzt die Seite auf diesen Stand zurück. Danach beginnt die Anzeige der Autoren neu; der wiederhergestellte Text erscheint als „früher“. Flowplan fragt vorher nach und sichert den aktuellen Stand als Version; Text, den ein anderes Gerät noch nicht senden konnte, wird übernommen oder als Version Nicht gesendete Änderungen von … gesichert. {since=0.13.4}",
+    "– Wiederherstellen setzt die Seite auf diesen Stand zurück. Danach beginnt die Anzeige der Autoren neu; der wiederhergestellte Text erscheint als „früher“. Flowplan fragt vorher nach und sichert den aktuellen Stand als Version; Text, den ein anderes Gerät noch nicht senden konnte, wird übernommen oder als Version Nicht gesendete Änderungen von … gesichert. {since=0.13.4} Bei Whiteboards immer als Version. {since=0.17.1}",
     "– Datenbanken kommen beim Wiederherstellen mit Eigenschaften, Optionen und Einträgen zurück – und mit den Einstellungen, die Optionen beim Namen nennen: Erledigt-Regel, Workflow, Automationen und die Status-Zuordnung der Issue-Synchronisierung, so wie sie damals waren. Die Version von vor einer umbenannten Option lässt die Erledigt-Regel also nicht beim neuen Namen stehen. Kommt eine Automation dabei verändert zurück, handelt sie danach im Namen der Person, die wiederhergestellt hat. Ältere und importierte Versionen lassen die Einstellungen, wie sie sind.",
     "Automatische Versionen werden nach sieben Tagen auf eine je Tag verdichtet und nach 180 Tagen gelöscht (einstellbar unter Einstellungen → Instanz → Grenzen & Aufbewahrung).",
     "Versionen von Datenbanken speichert Flowplan komprimiert, in etwa einem Zehntel der Größe; ältere werden nach dem Update im Hintergrund komprimiert. {since=0.14.1}"
@@ -15024,7 +15025,7 @@
     "– oben in der Vorschau,",
     "– unter der Karte einer Datei in einem Dokument,",
     "– neben einer Datei in einer Dateien-Eigenschaft.",
-    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts."
+    "Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Schreiben zwei gleichzeitig in dieselbe Zelle oder denselben Text einer Folie, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}"
    ]
   },
   {
@@ -17126,7 +17127,7 @@
    "paragraphs": [
     "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 27 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
     "Das Zeitformat einer Datumseigenschaft steht auf Automatisch: Uhrzeiten folgen dem Uhrzeitformat der Person, die sie liest. 24 Stunden oder 12 Stunden legen es für alle fest. Eine Formel mit dem Format Datum zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}",
-    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig, danach änderst du beides wie gewohnt. {since=0.13.2}",
+    "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an – auch in Listen, Boards und Galerien, die keine Spaltenköpfe haben; in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
     "Eine Zahl kann eine eigene Einheit haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}",
     "Brauchst du bei einem Datum keine Uhrzeit – etwa in einem Formular, das andere ausfüllen –, schalte im Eigenschaftsdialog Mit Uhrzeit aus. {since=0.10.0} Dann gibt es + Uhrzeit für diese Eigenschaft nirgends mehr: nicht in der Tabelle, im Eintrag, in Formularen und Umfragen, im Kalender und bei der Schnellerfassung. Werte, die schon eine Uhrzeit haben, bleiben so und zeigen sie weiter; Uhrzeit entfernen steht bei ihnen bereit, eine neue Uhrzeit lässt sich aber nicht mehr hinzufügen. Der Dialog zeigt, wie viele Einträge noch eine Uhrzeit haben. Über die API und MCP wird eine neue Uhrzeit abgelehnt; der CSV-Import, Automationen („Jetzt“) und die Schnellerfassung übernehmen nur das Datum. Eingeschaltet (Standard) ist alles wie bisher.",
@@ -17240,13 +17241,13 @@
     "– Eigenschaft hinzufügen → Relation und die Zieldatenbank wählen.",
     "– Optional in beide Richtungen: Die Zieldatenbank erhält eine Gegen-Eigenschaft, Änderungen werden auf beiden Seiten gepflegt.",
     "– In der Zelle Einträge suchen und verknüpfen; mehrere Verknüpfungen lassen sich einzeln entfernen oder gemeinsam leeren.",
-    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen sind genauso sortiert und beschriftet. {since=0.11.6}",
+    "Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (Notizen · Bereiche). Über Bereiche hinweg folgt der Bereich (Notizen · Familie). Andere Datenbankauswahlen ebenso. {since=0.11.6}",
     "{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten „Beispiel-Stiftung“ in Kunden erstellen, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.",
     "{since=0.17.0} Filtern unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa Status: Aktiv, mit denselben Bedingungen wie die Filter einer Ansicht. Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.",
     "{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation Filter beim Auswählen, etwa Typ: Workshop oder ein Datum in Dieser Monat. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.",
     "Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.",
     "In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}",
-    "Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
+    "Verknüpfte Einträge zeigen ihr Symbol. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. In Datenbank öffnen wechselt in die Datenbank des Eintrags."
    ]
   },
   {
@@ -17258,7 +17259,7 @@
     "– Zuerst eine Relation anlegen.",
     "– Eigenschaft hinzufügen → Rollup, dann Relation und Eigenschaft der Zieldatenbank wählen.",
     "– Berechnung wählen – 22 stehen zur Verfügung, passend zum Typ: Originalwerte, eindeutige Werte, Anzahl, leer/gefüllt (auch als Anteil), Summe, Mittelwert, Median, Minimum, Maximum, Spannweite, abgehakt/nicht abgehakt, frühestes und spätestes Datum, Zeitraum.",
-    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
+    "Frühestes und spätestes Datum über Erstellt am oder Bearbeitet am ergeben einen Zeitpunkt in UTC, angezeigt in deiner Zeitzone. Zahlen-Rollups erscheinen als Zahl, Fortschrittsbalken, Fortschrittsring oder Bewertung, mit einstellbarem Zielwert. Summe, Mittelwert, Median, Minimum, Maximum und Spannweite übernehmen Währung und Einheit der Eigenschaft. {since=0.17.1} Werte aus Datenbanken, die jemand nicht lesen darf, werden für diese Person nicht geladen."
    ]
   },
   {
@@ -17282,6 +17283,7 @@
     "– Bezüge mit prop(\"Name\") bleiben beim Umbenennen der Eigenschaft gültig.",
     "– Syntaxfehler zeigen ihre Position und verhindern das Speichern.",
     "– Zahlenergebnisse gehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen.",
+    "– Wahr oder falsch zeigt Ja oder Nein; API und CSV behalten true und false. {since=0.17.1}",
     "– Datumsfunktionen rechnen ohne Angabe einer Zone in UTC; now() und today() aktualisieren sich minütlich.",
     "– Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt #ERROR. In Zahlenvergleichen zählt es als 0: dateBetween(prop(\"Fällig\"), today()) < 3 trifft auch Einträge ohne Datum, wenn nicht !empty(prop(\"Fällig\")) && davor steht.",
     "– Datumswerte lassen sich direkt vergleichen, und and, or, not gehen auch als Wörter: prop(\"Fällig\") < today() and not prop(\"Erledigt\"). Tage beginnen um Mitternacht UTC; ein leeres Datum passt nie. {since=0.17.0}",
@@ -21309,7 +21311,7 @@
    "anchor": "gemeinsam-arbeiten",
    "paragraphs": [
     "– Live-Cursor: Du siehst die Mauszeiger der anderen mit Namen in Echtzeit, wie in Miro. Wer außerhalb deines Ausschnitts arbeitet, erscheint als Markierung am Rand; ein Klick darauf springt hin.",
-    "– Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung.",
+    "– Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung. Schreiben zwei gleichzeitig in dasselbe Element, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}",
     "– Timer für Workshop-Phasen, sichtbar für alle. Auf Wunsch läuft dazu Hintergrundmusik (Ruhig, Fokus oder Lo-fi): im Timer-Fenster unter Musik während des Timers wählen. Sie startet und endet mit dem Timer für alle; Lautstärke und Stumm stellt jede Person für sich über das Lautsprecher-Symbol im Timer ein. Blockiert der Browser den Ton, weil auf der Seite noch nichts angeklickt wurde, erscheint Ton an. Die Musik entsteht im Browser, ohne Audiodateien und ohne externe Dienste.",
     "– Abstimmung: Stimmen pro Person festlegen, starten; alle vergeben Punkte auf Elemente, das Ergebnis zeigt die Reihenfolge. Verdeckt abstimmen zeigt jeder Person nur die eigenen Stimmen, bis die Abstimmung endet – so beeinflusst niemand die anderen.",
     "– Folge mir (unter Moderation): Alle anderen sehen deinen Ausschnitt und folgen dir beim Verschieben und Zoomen. Wer selbst schiebt oder zoomt, hört auf zu folgen und kann mit Folgen zurück. Beenden hebt es für alle auf.",
@@ -25031,6 +25033,7 @@
     "{text} Comment text or the name of the mentioned person, for a booking the time",
     "{date} Date and time (in the digest: the day)",
     "{count} Number of changes or due records",
+    "Numbers are written in the format of their property and in the Language of the messages, for example €1,234.50. Webhooks in the JSON format keep the stored value. {since=0.17.1}",
     "A small Markdown is allowed: bold, _italic_, ` code , text, lines starting with - as a list and > as a quote. Flowplan converts it to the platform's markup (Slack mrkdwn, Matrix HTML, Teams Markdown, Discord Markdown). Values from Flowplan are never read as markup – a in a title stays a . When {changes}` is not in the template, Slack, Teams and Discord show the changes as fields of their own and Matrix as a list below. Long values are shortened (titles 200 characters, comments 1,000, at most 10 changes and 25 due records) so the platforms' limits are kept. The language of the messages (default texts, date format) is set per webhook.",
     "Example:",
     "{actor} changed [{title}]({url}) in **{page}**:",
@@ -25525,7 +25528,7 @@
     "– Coloured cursors and selections with names show where others are writing; their movements arrive immediately too.",
     "– The sidebar, open databases and the inbox stay current too, without reloading: when someone creates or renames a page, changes a record in the database you have open, or mentions you, you see it within a few seconds. The server only says that something changed – never titles or pages you may not see; your browser then fetches what changed with your permissions. Tabs share one connection. Without that connection (for example behind a proxy that buffers server-sent events), Flowplan syncs every 10 seconds as before. {since=0.11.0}",
     "– Without a connection you keep working; changes are merged as soon as the network is back.",
-    "– Database changes are checked for version conflicts: if someone changed the same record in the meantime, your change is not silently written over it but refused, and you see the new state.",
+    "– Databases: when someone changes a value while you are typing it, your text stays. On saving, Flowplan asks which value counts and shows both. Other values of the same record are not affected. {since=0.17.1}",
     "– Guests with an edit link also work live and see the members' cursors; members see the guests as \"Guest · \". Guest comments are only visible through share links, not on a page published on the web. {since=0.11.5}",
     "– Whiteboards also have live cursors as in Miro."
    ]
@@ -27505,7 +27508,7 @@
     "– Pasting from Word, Google Docs or web pages keeps bold, italic, strikethrough, code and links; headings become bold, paragraphs and list items line breaks, images and tables are left out.",
     "– Import and export: CSV (including Notion exports), Jira and Trello, vCards, LDAP and form answers are plain text – asterisks and underscores stay as written. Tables from AFFiNE and tables from documents (Turn into database) keep their formatting. The Markdown export writes the formatting as Markdown, the CSV export plain text. Older content archives come in as plain text.",
     "– Existing values from before this feature look as they did: asterisks keep their asterisks.",
-    "– Changing the type: when another property becomes text, its values stay as written; when text becomes another type, the text without formatting counts.",
+    "– Changing the type: as text, values stay as written; when text becomes another type, it counts without formatting. {since=0.17.1} People and relations become names (Flowplan asks first), and Undo brings back every value.",
     "– API and MCP: the value is a string with inline Markdown: bold, _italic_ (or italic), ~~strikethrough~~, ` code , label and \\n for a line break. A backslash keeps \\ * _ ~ [ ] ` as characters – so send plain text escaped. Links with other schemes (such as javascript:) show only their label; # or - ` at the start stay text. The title is plain text."
    ]
   },
@@ -31849,7 +31852,7 @@
     "– {since=0.14.3} Ticket numbers: a column can go into the database's ticket number (or a new one); values like PRJ-17 become the records' numbers, previewed first, the old values kept in “Column (old)”. Numbers records already have count as duplicates.",
     "– {since=0.14.3} Record content: a column can go into the Record content (“Content” by itself); Markdown is converted, otherwise each line becomes a paragraph.",
     "– {since=0.16.0} Relations by a property: Link by under a relation column finds records by a property of the related database, like a key column; e-mail addresses ignore letter case. Values matching no record or several stay empty; the preview lists them.",
-    "– Reading values: empty number cells stay empty (not 0), so sums and filters such as \"is empty\" still match after re-importing. Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may also read Yes/No, x or ✓, dates also 05.11.2026. Single-column files, short rows and trailing commas work too; only a broken quote makes a file unreadable.",
+    "– Reading values: empty number cells stay empty (not 0). Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may read Yes/No, x or ✓, dates 05.11.2026. {since=0.17.1} Flowplan reads \"1,234\" and \"03/04/2026\" by the whole column; an unclear date stays text. Single-column files, short rows and trailing commas work; only a broken quote makes a file unreadable.",
     "– If a value does not fit a number, date or checkbox property (such as \"2026-02-30\"), Flowplan stops the import there and names the property rather than dropping the value.",
     "– New options: values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import, so a free-text column never makes thousands. A notice says which options were added to which property.",
     "– {since=0.14.1} Large files: CSV, Excel and Numbers files with up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and Cancel. If a step fails, the notice names what came in and which rows failed. No Undo: the state before is in the version history.",
@@ -31933,9 +31936,9 @@
     "– Documents save automatically at most every five minutes, databases before the first change after ten quiet minutes.",
     "– Save current version creates a state at any time; manually saved versions are kept permanently.",
     "– Changes compares a version with the current state or with any other version (Compare with): added and removed text, for databases new, changed and removed records and properties.",
-    "– The comparison in detail: it walks the document block by block – headings, paragraphs, list items, table cells, quotes and code stay recognisable – and marks the words changed inside a block: additions green, deletions red and struck through, unchanged blocks dimmed. A summary counts words added and removed (\"+120 words · −35 words\"); the arrows (also keys) jump between changes. The same applies to record documents. Very long documents (over 60,000 words on both sides) or versions that differ in too many places are too large to compare but can still be restored.",
+    "– The comparison in detail: it walks pages and record documents block by block – headings, paragraphs, list items, table cells, quotes and code stay recognisable – and marks the words changed inside a block: additions green, deletions red and struck through, unchanged blocks dimmed. A summary counts words added and removed (\"+120 words · −35 words\"); the arrows (also keys) jump between changes. Versions over 60,000 words in total or differing in too many places can only be restored.",
     "– Bring back single paragraphs: compared with the current state, every removed or changed paragraph has a Restore button. The paragraph returns to its old place with its formatting; the rest stays.",
-    "– Restore sets the page back to that state. The authors view then starts over; the restored text appears as \"earlier\". Flowplan asks first and saves the current state as a version; another device's unsent text is merged in or kept as a version Unsent changes from …. {since=0.13.4}",
+    "– Restore sets the page back to that state. The authors view then starts over; the restored text appears as \"earlier\". Flowplan asks first and saves the current state as a version; another device's unsent text is merged in or kept as a version Unsent changes from …. {since=0.13.4} On whiteboards it is always kept as a version. {since=0.17.1}",
     "– Databases come back with properties, options and records – and with the settings that name options: done rule, workflow, automations and the issue sync's status mapping, as they were then. So restoring the version from before an option rename doesn't leave the done rule on the new name. An automation that comes back changed then acts for the person who restored it. Older and imported versions leave the settings as they are.",
     "Automatic versions are thinned out to one per day after seven days and deleted after 180 days (adjustable under Settings → Instance → Limits & retention)."
    ]
@@ -37557,7 +37560,7 @@
     "– at the top of the preview,",
     "– below a file's card in a document,",
     "– next to a file in a files property.",
-    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing."
+    "Others can open the same file at the same time; you see each other by name. Whoever may only read the page sees the file in the editor but changes nothing. When two people write in the same cell or the same text of a slide at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}"
    ]
   },
   {
@@ -39656,7 +39659,7 @@
    "heading": "Edit properties",
    "anchor": "edit-properties",
    "paragraphs": [
-    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
+    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
     "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
@@ -39790,7 +39793,7 @@
     "– Create a relation first.",
     "– Add property → Rollup, then choose the relation and a property of the target database.",
     "– Choose a calculation – 22 are available, depending on the type: original values, unique values, count, empty/not empty (also as a percentage), sum, average, median, minimum, maximum, range, checked/unchecked, earliest and latest date, date range.",
-    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Values from databases someone may not read are not loaded for that person."
+    "Earliest and latest date over Created at or Edited at give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person."
    ]
   },
   {
@@ -39799,7 +39802,7 @@
    "heading": "AI properties",
    "anchor": "ai-properties",
    "paragraphs": [
-    "When AI is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. See AI in databases."
+    "When AI is switched on, a property can take its value from an instruction to the AI. See AI in databases."
    ]
   },
   {
@@ -39808,12 +39811,13 @@
    "heading": "Formulas",
    "anchor": "formulas",
    "paragraphs": [
-    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions while you type and a live preview on a record.",
+    "Choose the type Formula in the property dialog. The editor offers 58 functions with search and examples, suggestions and a live preview.",
     "round(prop(\"Effort\") * prop(\"Hourly rate\"), 2)",
     "if(prop(\"Done\"), \"✓\", concat(format(dateBetween(prop(\"Due\"), today(), \"days\")), \" days\"))",
     "– References with prop(\"Name\") stay valid when the property is renamed.",
     "– Syntax errors show their position and prevent saving.",
     "– Numeric results are available in filters, sorting, charts and column calculations.",
+    "– True or false shows Yes or No; the API and CSV keep true and false. {since=0.17.1}",
     "– Date functions calculate in UTC unless a zone is given; now() and today() update every minute.",
     "– If a date is empty, date functions return an empty result instead of #ERROR. In comparisons of numbers it counts as 0: dateBetween(prop(\"Due\"), today()) < 3 also matches records without a date unless !empty(prop(\"Due\")) && stands before it.",
     "– Dates compare directly, and and, or, not also work as words: prop(\"Due\") < today() and not prop(\"Done\"). Days start at midnight UTC; an empty date never matches. {since=0.17.0}",
@@ -43841,7 +43845,7 @@
    "anchor": "work-together",
    "paragraphs": [
     "– Live cursors: you see the others' pointers with names in real time, as in Miro. Someone working outside your viewport appears as a marker at the edge; a click on it jumps there.",
-    "– Changes appear for everyone within seconds, also after a time without a connection.",
+    "– Changes appear for everyone within seconds, also after a time without a connection. When two people write in the same element at once, one of the two texts stays; whoever's text was replaced sees a note and can copy it. {since=0.17.1}",
     "– A timer for workshop phases, visible to everyone. If you like, background music plays along (Calm, Focus or Lo-fi): choose it in the timer window under Music while the timer runs. It starts and stops with the timer for everyone; volume and mute are up to each person via the speaker icon in the timer. If the browser blocks sound because nothing on the page has been clicked yet, Sound on appears. The music is generated in the browser, without audio files or external services.",
     "– Voting: set the votes per person and start; everyone puts dots on elements, and the result shows the ranking. Anonymous voting shows everyone only their own votes until the vote ends – so nobody influences the others.",
     "– Follow me (under Facilitation): everyone else sees your viewport and follows you as you pan and zoom. Whoever pans or zooms themselves stops following and can return with Follow. End lifts it for everyone.",

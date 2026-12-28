@@ -18,6 +18,7 @@
 import { personCell } from "../person-values";
 import { compileFormula } from "../formula";
 import { importDate, inferField } from "../zip-import-fields";
+import { columnReading, readColumnNumber, type ColumnReading } from "../table-database";
 import { yesNoWord } from "../checkbox-words";
 import type { RollupAggregate } from "../rollups";
 import { attr, byTag, children, find, findOne, hasClass, parseHtml } from "./html";
@@ -138,10 +139,10 @@ const looksLikeRelation = (values: string[]) => {
 // Notion's dates: "September 24, 2026", "September 24, 2026 10:15 AM",
 // ISO, a range "A → B" (its start).
 // `times`: dates the HTML export spells out (notionTimes), in any language.
-export function notionDate(value: string, times?: Map<string, string>): string | null {
+export function notionDate(value: string, times?: Map<string, string>, reading?: ColumnReading): string | null {
   const known = times?.get(value.replace(/\s+/g, " ").trim().replace(/^@/, ""));
   const start = (known?.split("/")[0] || value.split(/\s+→\s+/)[0]).trim();
-  const day = importDate(start);
+  const day = importDate(start, reading);
   if (!day) return null;
   const iso = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(start);
   const clock = iso ? [iso[1], iso[2], ""] : /\b(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:\(|$|[A-Z]{2,5}\b|GMT)/i.exec(start.replace(/^[A-Za-z]+ \d{1,2}, \d{4}/, ""))?.slice(1);
@@ -154,9 +155,12 @@ export function notionDate(value: string, times?: Map<string, string>): string |
   if (hour > 23 || Number(clock[1]) > 59) return day;
   return `${day}T${String(hour).padStart(2, "0")}:${clock[1]}`;
 }
-// "1,234.5", "$12", "50%", "-3" → a number; null when it is none.
-export function notionNumber(value: string): number | null {
-  let text = value.replace(/[\s $€£¥%]/g, "").replace(/^(-?)[A-Za-z]{1,3}(?=\d)/, "$1");
+const bareNumber = (value: string) => value.replace(/[\s $€£¥%]/g, "").replace(/^(-?)[A-Za-z]{1,3}(?=\d)/, "$1");
+// "1,234.5", "$12", "50%", "-3" → a number; null when it is none. Without a
+// word from its column a lone separator before three digits groups thousands.
+export function notionNumber(value: string, reading: ColumnReading = {}): number | null {
+  let text = bareNumber(value);
+  if (reading.decimal && /^-?\d{1,3}[.,]\d{3}$/.test(text)) return readColumnNumber(text, reading);
   if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) text = text.replaceAll(",", "");
   else if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(text)) text = text.replaceAll(".", "").replace(",", ".");
   else text = text.replace(",", ".");
@@ -197,11 +201,15 @@ export function notionCsvColumns(
   escapeText: (value: string) => string,
   times?: Map<string, string>,
 ): CsvColumn[] {
-  const dateOf = (raw: string) => notionDate(raw, times);
   return header.map((rawName, i) => {
     const name = (rawName || `Spalte ${i + 1}`).slice(0, 200);
     const values = records.map((r) => r[i] || "");
     const filled = values.map((v) => v.trim()).filter(Boolean);
+    // How the whole column writes its numbers and days; a range is two days.
+    const numbers = columnReading(filled.map(bareNumber)),
+      days = columnReading(filled.flatMap((v) => v.split(/\s+→\s+/)).map((v) => v.split(/[ T]/)[0]));
+    const numberOf = (raw: string) => notionNumber(raw, numbers);
+    const dateOf = (raw: string) => notionDate(raw, times, days);
     const fid = i === 0 ? "title" : `f${i}`;
     const text = (approximated?: CsvColumn["approximated"]): CsvColumn => ({
       field: { id: fid, name, type: "text" },
@@ -214,7 +222,9 @@ export function notionCsvColumns(
     const as = (column: Omit<CsvColumn, "notion">): CsvColumn => ({ ...column, ...(notion ? { notion } : {}) });
     switch (notion) {
       case "number":
-        return as({ field: { id: fid, name, type: "number" }, value: (raw) => notionNumber(raw) });
+        // A value that is no number is kept as text rather than lost.
+        if (filled.some((raw) => numberOf(raw) === null)) return as(text("property"));
+        return as({ field: { id: fid, name, type: "number" }, value: numberOf });
       case "select":
       case "status":
         return as({ field: { id: fid, name, type: "select", options: options(filled) }, value: (raw) => raw.trim().slice(0, 500) || null });
@@ -272,7 +282,7 @@ export function notionCsvColumns(
     const inferred = inferField(name, values, i);
     switch (inferred.type) {
       case "number":
-        return { field: inferred, value: (raw) => notionNumber(raw) };
+        return { field: inferred, value: numberOf };
       case "checkbox":
         return { field: inferred, value: (raw) => yesNoWord(raw) === true };
       case "date":

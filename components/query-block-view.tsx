@@ -368,7 +368,8 @@ function ItemList({ config, items, t }: { config: QueryBlockConfig; items: Query
   return (
     <ul className="query-list">
       {items.map((item) => {
-        const details = config.columns.map((c) => cellText(item, c, t)).filter(Boolean);
+        // Without column names a tick says its own.
+        const details = config.columns.map((c) => { const text = cellText(item, c, t); return text === "✓" ? `✓ ${columnLabel(c, t)}` : text; }).filter(Boolean);
         return (
           <li key={item.key}>
             <ItemLink item={item} t={t} />

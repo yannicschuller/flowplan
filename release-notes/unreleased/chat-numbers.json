@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Chat-Benachrichtigungen: Zahlen in Nachrichten an Slack, Teams, Matrix und Discord stehen mit Währung und Einheit in der Sprache der Nachrichten. JSON-Webhooks bleiben unverändert.",
+  "en": "Chat notifications: numbers in messages to Slack, Teams, Matrix and Discord carry their currency and unit in the language of the messages. JSON webhooks are unchanged.",
+  "fr": "Notifications de chat : dans les messages vers Slack, Teams, Matrix et Discord, les nombres portent leur devise et leur unité dans la langue des messages. Les webhooks JSON ne changent pas.",
+  "zh": "聊天通知：发送到 Slack、Teams、Matrix 和 Discord 的消息中，数字会按消息语言显示货币和单位。JSON Webhook 保持不变。",
+  "issues": []
+}

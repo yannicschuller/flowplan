@@ -6,12 +6,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CaretDown, CaretUp } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { tellOverwritten } from "../replaced-draft";
 import { useMedia } from "../use-media";
 import type { OfficeEditorProps } from "./types";
 import Canvas, { type Editing, type Peer, boundsOf, writable } from "./slides/canvas";
 import { type Picture, packOps, packPicture, packState, unpack, unpackState } from "./slides/codec";
 import type { Opened } from "./slides/import";
-import { type Align, type Cell, type Deck, DeckStore, type El, type Fields, type Layout, type Level, type Op, type Para, type RunStyle, type ShapeEl, type Slide, type TableEl, copyEl, copySlide, isEmptyText, newId, same, stacked, textIn } from "./slides/model";
+import { type Align, type Cell, type Deck, DeckStore, type El, type Fields, type Layout, type Level, type Op, type Para, type RunStyle, type ShapeEl, type Slide, type TableEl, copyEl, copySlide, isEmptyText, newId, OwnTexts, same, stacked, textIn } from "./slides/model";
 import Present, { type Presenting } from "./slides/present";
 import { openPresenter, presenterId } from "./slides/presenter-link";
 import Rail from "./slides/rail";
@@ -40,7 +41,7 @@ export default function SlidesEditor(props: OfficeEditorProps) {
       const opened = await openPptx(file);
       if (gone) return;
       if (opened.losses.has("signature")) onLosses([t("die digitale Signatur (sie gilt nur für die unveränderte Datei)", "the digital signature (it is only valid for the unchanged file)")]);
-      setSession({ file, opened, store: new DeckStore(from?.deck ?? opened.deck, (ops) => channel.push(packOps(ops))), pictures: from?.pictures ?? new Map() });
+      setSession({ file, opened, store: new DeckStore(from?.deck ?? opened.deck, (ops) => channel.push(packOps(ops.map((op) => (op.o === "el=" ? { b: channel.seq, ...op } : op))))), pictures: from?.pictures ?? new Map() });
     })().catch((error) => {
       if (!gone) setFailure(error);
     });
@@ -156,7 +157,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
   const edited = editing && slide.els.find((e) => e.id === editing.id);
 
   // ---- Texts that are being typed: sent when there is a pause ----
-  const typed = useRef<{ slide: string; id: string; cell?: string; paras: Para[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const typed = useRef<{ slide: string; id: string; cell?: string; paras: Para[]; began: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const ownTexts = useRef(new OwnTexts());
   const elementOf = useCallback((slideId: string, id: string) => store.view.slides.find((s) => s.id === slideId)?.els.find((e) => e.id === id), [store]);
   const sendTyped = useCallback(() => {
     const now = typed.current;
@@ -167,12 +169,12 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     if (!el) return;
     const set = el.kind === "table" && now.cell ? { rows: withCell(el, now.cell, (cell) => ({ ...cell, paras: now.paras })) } : { paras: now.paras, ...(el.kind === "shape" ? fitting(el, root.current) : {}) };
     if (Object.entries(set).every(([k, v]) => same((el as unknown as Fields)[k] ?? null, v))) return;
-    store.commit([{ o: "el=", on: now.slide, id: now.id, set }], `text:${now.id}:${now.cell ?? ""}`, now.slide);
+    store.commit([{ o: "el=", on: now.slide, id: now.id, set, b: now.began, w: now.cell ?? "" }], `text:${now.id}:${now.cell ?? ""}`, now.slide);
   }, [elementOf, store]);
   const onTyped = (paras: Para[]) => {
     if (!editing) return;
     clearTimeout(typed.current?.timer);
-    typed.current = { slide: slide.id, id: editing.id, cell: editing.cell, paras, timer: setTimeout(sendTyped, 500) };
+    typed.current = { slide: slide.id, id: editing.id, cell: editing.cell, paras, began: typed.current?.began ?? channel.seq, timer: setTimeout(sendTyped, 500) };
   };
   const endEditing = useCallback(
     (then: Editing | null = null) => {
@@ -201,8 +203,15 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     const offs = [
       channel.on("update", (update) => {
         const got = unpack(update.data);
-        if ("ops" in got) store.receive(got.ops, update.mine);
-        else if (!update.mine) {
+        if ("ops" in got) {
+          // Somebody else's text for the one being typed here: what is typed
+          // goes out first, so it is not replaced unseen.
+          const now = typed.current;
+          if (!update.mine && now && got.ops.some((op) => op.o === "el=" && op.on === now.slide && op.id === now.id)) sendTyped();
+          const lost = ownTexts.current.receive(got.ops, update.mine, update.seq);
+          store.receive(got.ops, update.mine);
+          if (lost.length) tellOverwritten(lost.join("\n"));
+        } else if (!update.mine) {
           pictures.set(got.key, got.picture);
           arrived();
         }

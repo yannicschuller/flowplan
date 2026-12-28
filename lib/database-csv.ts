@@ -15,7 +15,7 @@ import { isTimestampType, stripUnit } from "./field-format";
 import { fileIdOf, fileUrls } from "./file-cells";
 import { escapeInline, isFormattedText, toPlain } from "./inline-markdown";
 import { foldName } from "./page-properties";
-import { parseCheckbox, parseDate, readNumber } from "./table-database";
+import { columnReading, parseCheckbox, readColumnDate, readColumnNumber, type ColumnReading } from "./table-database";
 import type { Field, Row, View } from "./types";
 
 export type CsvContext = {
@@ -178,16 +178,20 @@ export function parseCsvFile(text: string) {
     unreadable: result.errors.some((e) => e.type === "Quotes"),
   };
 }
-const numberValue = (raw: string, field?: Field): number | string | null => {
+const numberValue = (raw: string, field: Field, reading: ColumnReading): number | string | null => {
   if (!raw.trim()) return null;
-  return readNumber(stripUnit(raw, field)) ?? raw;
+  return readColumnNumber(stripUnit(raw, field), reading) ?? raw;
 };
 
 // The CSV import: a function from one CSV row (parsed with csvImportText) to
 // the cells of `fields`, the writable properties that have a column in the
 // file; properties without a column (hidden in the exported view) are left
-// out. Names are looked up once per file.
-export function csvImporter(fields: Field[], allFields: Field[], ctx: CsvContext) {
+// out. Names are looked up once per file. `rows`: the whole file, whose
+// columns say how their numbers and dates are written (columnReading).
+export function csvImporter(fields: Field[], allFields: Field[], ctx: CsvContext, rows: readonly Record<string, string>[] = []) {
+  const readings = new Map(
+    fields.filter((f) => f.type === "number" || f.type === "date").map((f) => [f.id, columnReading(rows.map((row) => (f.type === "number" ? stripUnit(row[f.name] || "", f) : row[f.name] || "")))]),
+  );
   const people = peopleLookup(ctx),
     sprints = sprintsLookup(ctx);
   // Per property: the names (csvListSplitter keeps a name with a comma whole)
@@ -229,14 +233,14 @@ export function csvImporter(fields: Field[], allFields: Field[], ctx: CsvContext
           // refuses it with the property's name (rows.import).
           case "number":
             // "12 kg" in a property with the unit kg (#522) reads as 12.
-            return [f.id, numberValue(text, f)];
+            return [f.id, numberValue(text, f, readings.get(f.id)!)];
           case "checkbox":
             return [f.id, text.trim() ? (parseCheckbox(text) ?? { "1": true, "0": false }[text.trim()] ?? text) : false];
           case "date": {
             // "2026-11-20 14:30" (a spreadsheet's date with a time, #779)
             // keeps its time.
             const value = text.trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2})?)$/, "$1T$2");
-            return [f.id, !value ? "" : validDateValue(value) ? value : parseDate(text) || text];
+            return [f.id, !value ? "" : validDateValue(value) ? value : readColumnDate(text, readings.get(f.id)) || text];
           }
           case "select":
             return [

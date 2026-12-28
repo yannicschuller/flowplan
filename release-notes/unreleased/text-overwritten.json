@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Whiteboards, Tabellen und Präsentationen: Schreiben zwei gleichzeitig denselben Notizzettel, dieselbe Zelle oder denselben Folientitel, bleibt einer der Texte. Wessen Text ersetzt wurde, sieht jetzt einen Hinweis und kann ihn kopieren.",
+  "en": "Whiteboards, spreadsheets and presentations: when two people write the same sticky note, cell or slide title at once, one of the texts stays. Whoever's text was replaced now sees a note and can copy it.",
+  "fr": "Tableaux blancs, feuilles de calcul et présentations : quand deux personnes écrivent en même temps la même note, la même cellule ou le même titre, un seul texte reste. La personne dont le texte a été remplacé voit maintenant un message et peut le copier.",
+  "zh": "白板、表格和演示文稿：两个人同时编辑同一张便签、同一个单元格或同一个幻灯片标题时，只会保留其中一段文字。文字被替换的人现在会看到提示，并可以复制自己的文字。",
+  "issues": []
+}

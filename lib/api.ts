@@ -324,6 +324,7 @@ import {
   templateSpaceRefs,
 } from "./page-templates";
 import { formSettings, saveFormSubmission } from "./forms";
+import { keepTypeVersion, valuesBeforeTypes, versionBeforeTypes } from "./type-undo";
 import { dropCells, holdsValues, restoreRemovedValues } from "./removed-field-values";
 import { withBlockedAnswers } from "./form-protection";
 import { formConfigSchema } from "./form-settings";
@@ -3425,8 +3426,10 @@ async function runCommand(
           break;
         }
         const sid = id();
-        // Workflow pages: the draft's Yjs state (lib/workflows/store.ts).
-        const draft = p.kind === "workflow" ? await one<{ state: Uint8Array }>("SELECT state FROM workflow_drafts WHERE page_id=?", p.id) : undefined;
+        // Whiteboards and workflows (the draft, lib/workflows/store.ts) keep
+        // their Yjs state in a table of their own.
+        const own = p.kind === "workflow" ? "workflow_drafts" : p.kind === "whiteboard" ? "whiteboards" : null;
+        const draft = own ? await one<{ state: Uint8Array }>(`SELECT state FROM ${own} WHERE page_id=?`, p.id) : undefined;
         await run(
           "INSERT INTO snapshots(id,page_id,state,html,title,created_by,kind) VALUES(?,?,?,?,?,?,'manual')",
           sid,
@@ -3465,7 +3468,7 @@ async function runCommand(
           result = await restoreVersion(user, { pageId: p.id, versionId: uuid.parse(b.snapshotId) });
         } else if (p.kind === "whiteboard") {
           if (!s.state) throw new HttpError(400, "Version ohne Inhalt.");
-          await restoreWhiteboardSnapshot(p, s.state);
+          await restoreWhiteboardSnapshot(p, s.state, user.id);
         } else if (p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") {
           // Versions of a dashboard, notebook or folder only hold its
           // appearance (restored above); notebook sheets keep their own ink
@@ -3669,7 +3672,7 @@ async function runCommand(
         break;
       }
       case "database.update": {
-        const versionKept = await autoDatabaseSnapshot(user, await write());
+        const autoKept = await autoDatabaseSnapshot(user, await write());
         const d = await database(pid());
         if (b.version !== d.version)
           throw new HttpError(
@@ -3730,6 +3733,12 @@ async function runCommand(
           deletedFields = new Set(
             d.fields.filter((f) => !currentFields.has(f.id)).map((f) => f.id),
           );
+        // Another type: the database as it was stays a version "Rückgängig"
+        // brings the values back from (lib/type-undo.ts).
+        const typeVersion = await versionBeforeTypes(pid(), d.fields, fields);
+        const typesBack =
+          b.undoTypes === undefined ? null : await valuesBeforeTypes(user, pid(), uuid.parse(b.undoTypes), d.fields, fields);
+        const versionKept = autoKept || !!typeVersion;
         // A removed property's values leave the records with it (its read
         // rule goes too, lib/removed-field-values.ts): the database as it
         // was stays a version first.
@@ -3873,7 +3882,7 @@ async function runCommand(
           );
         }
         // Another type: values the new one can hold are written its way.
-        await convertTypes(user.id, pid(), d.fields, fields, async () => versionKept || databaseSnapshot(user, await write()));
+        await convertTypes(user, await write(), d.fields, fields);
         // Formatted text (#126): a property that becomes or stops being
         // formatted text keeps its values' text.
         await convertFormattedValues(pid(), d.fields, fields);
@@ -3902,11 +3911,13 @@ async function runCommand(
             copy = { id: crypto.randomUUID(), name, type: "text" };
             fields.splice(fields.indexOf(after) + 1, 0, copy);
           }
-          await databaseSnapshot(user, await write());
+          if (!typeVersion) await databaseSnapshot(user, await write());
           // One entry per record in its activity, not one per value (#1091).
           const numbers = await withRowActivity({ k: "tickets" }, () => takeOverTicketNumbers(pid(), before, d.fields, copy), user.id);
           result = { ticketNumbers: numbers, ...(copy ? { copyField: copy.id } : {}) };
         }
+        await typesBack?.();
+        if (typeVersion) result = { ...(result as object), typeVersion: await keepTypeVersion(user, await write(), typeVersion) };
         await run(
           "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
           JSON.stringify(fields),

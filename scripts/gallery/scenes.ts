@@ -5749,6 +5749,52 @@ const databaseScenes: Scene[] = [
       await page.getByText("The records' current values become options").waitFor();
     },
   },
+  // People turned into text: the names stay, the link goes – said before.
+  {
+    id: "database-person-to-text",
+    group: "Databases",
+    title: "Property settings – a person property becomes text",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx", "components/confirm-dialog.tsx", "lib/type-conversion.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Handover" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Task", type: "text" },
+          { id: "owner", name: "Owner", type: "person" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Owner" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("combobox", { name: "Property type" }).selectOption("text");
+      await dialog(page, "Edit property").getByRole("button", { name: "Save" }).click();
+      await page.getByRole("alertdialog").waitFor();
+    },
+  },
+  // Somebody else changed the value while it was typed: which one counts.
+  {
+    id: "database-which-value",
+    group: "Databases",
+    title: "Which value counts? (changed by somebody else meanwhile)",
+    covers: ["components/confirm-dialog.tsx", "app/confirm-dialog.css", "components/cell-input.tsx", "lib/row-patch.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { id: rowId } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Paper" } });
+      const read = async () => (await (await ctx.api.get(`/api/pages/${db}`)).json()).rows[0] as { version: number };
+      await ctx.open(`#page=${db}&row=${rowId}&full=1`);
+      const title = page.getByRole("textbox", { name: "Record title" });
+      await title.fill("Paper, 500 sheets");
+      await ctx.command({ action: "row.update", pageId: db, rowId, version: (await read()).version, cells: { title: "Paper A4" } });
+      await title.blur();
+      await page.getByRole("alertdialog").waitFor();
+    },
+  },
   // A number typed with a decimal comma in a public form (#1411) and one
   // that is no number: marked, with its message.
   {

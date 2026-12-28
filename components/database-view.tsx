@@ -8,9 +8,8 @@ import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
-import { tellReplaced } from "./replaced-draft";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
-import { patchBase } from "@/lib/row-patch";
+import { changedMeanwhile, patchBase, sameCell } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
 import { serverMessage } from "@/lib/server-message";
@@ -41,7 +40,7 @@ import { headerSelection, toggleShown } from "@/lib/table-selection";
 import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
-import { confirmAsk, confirmDanger } from "./confirm-dialog";
+import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
 import { guessProperties } from "@/lib/flowlet-fields";
 import { Select } from "./select";
@@ -318,7 +317,7 @@ import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
-import { cellLabel } from "@/lib/cell-label";
+import { cellLabel, numberField } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
 import {
   parseRecurrence,
@@ -1732,13 +1731,13 @@ function DatabaseViewBody({
   // The title as text, formatted like the table's first column (#529): a
   // date title "23.11.2026", a number with its unit, a formula's result.
   function computedTitleText(row: Row) {
-    return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], { members });
+    return titleDisplayText(fields[0], computedCells(row, fields, related, data.relatedSchemas)[fields[0].id], labelContext);
   }
   function recordTitleText(row: Row) {
     const mode = titleMode(fields[0]);
     if (mode === "readonly") return computedTitleText(row);
     const v = row.cells[fields[0]?.id || "title"];
-    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, { members });
+    return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, labelContext);
   }
   // A property as one line of text (timeline labels): people by name,
   // related records by title, as the cards show them.
@@ -2386,7 +2385,7 @@ function DatabaseViewBody({
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
     const importFields = all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name));
-    const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext()), 2000, signal);
+    const mapped = await mapInSlices(result.rows, csvImporter(importFields, all, csvContext(), result.rows), 2000, signal);
     if (!mapped) return;
     // Relations matched by another property (#1268): their cells go as the
     // file has them; the server finds the records (rows.import).
@@ -2506,7 +2505,7 @@ function DatabaseViewBody({
     const all = [...fields, ...mapped.newFields];
     const keyProperty = all.find((f) => f.id === fieldId);
     if (!keyProperty) throw new Error("key");
-    const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext()), 5000)) || [];
+    const cells = (await mapInSlices(mapped.rows, csvImporter([keyProperty], all, csvContext(), mapped.rows), 5000)) || [];
     const keys = cells.map((c) => importKey(c[fieldId], keyProperty, all));
     const unique = fileKeys(keys).unique.map((i) => keys[i]);
     const answer = (await mutate({ pageId: page.id, action: "rows.import.match", fieldId, keys: unique }, { refresh: false })) as MatchAnswer;
@@ -2797,14 +2796,48 @@ function DatabaseViewBody({
   const rowChange = <T,>(b: Record<string, unknown>, send: (body: Record<string, unknown>) => Promise<T>) => {
     const rowId = typeof b.rowId === "string" ? b.rowId : null;
     const shown = () => rowsNow.current.find((r) => r.id === rowId)?.version;
-    const withBase =
-      b.action === "row.update" && rowId && b.cells && typeof b.cells === "object" && b.base === undefined
-        ? { ...b, base: patchBase(rowsNow.current.find((r) => r.id === rowId)?.cells, b.cells as Record<string, unknown>) }
-        : b;
+    const cells = b.action === "row.update" && rowId && b.cells && typeof b.cells === "object" ? (b.cells as Record<string, unknown>) : null;
+    const seen = () => rowsNow.current.find((r) => r.id === rowId)?.cells;
+    const base = cells && ((b.base as Record<string, unknown> | undefined) ?? patchBase(seen(), cells));
+    // Values somebody else changed while this one was typed (its editor says
+    // what it was made on): which one counts is asked before it is sent. Kept
+    // when the window goes meanwhile, with a version the server refuses, so
+    // the question comes back (lib/offline-queue.ts mergeChange).
+    const foreign = cells && base ? changedMeanwhile(seen() ?? base, base, cells) : [];
     // The page along with it, for a change kept when the window goes.
-    const body = { pageId: page.id, ...withBase };
+    const body = { pageId: page.id, ...b, ...(base ? { base } : {}), ...(foreign.length ? { version: 0 } : {}) };
     const key = idempotencyKeyOf(b);
-    return rowChanges.run(key ? keyed(body, key) : body, shown, send);
+    return rowChanges.run(key ? keyed(body, key) : body, shown, cells ? (sent) => sendAsking(sent, foreign, seen, send) : send);
+  };
+  // Sends a change of values. The server refuses it when somebody else saved
+  // one of them first: asked as well, then sent again.
+  const sendAsking = async <T,>(sent: Record<string, unknown>, foreign: string[], seen: () => Record<string, unknown> | undefined, send: (body: Record<string, unknown>) => Promise<T>): Promise<T> => {
+    let body = sent;
+    let theirs = seen() ?? {};
+    for (let asked = foreign; ; ) {
+      if (asked.length) {
+        const cells = { ...(body.cells as Record<string, unknown>) };
+        for (const id of asked) {
+          const f = fields.find((x) => x.id === id);
+          const text = (v: unknown) => (f ? cellLabel(f, v, labelContext) : cellText(v));
+          if (!(await mineCounts(f?.name ?? "", text(cells[id]), text(theirs[id])))) delete cells[id];
+        }
+        // Nothing of their own is left: the other value stays.
+        if (!Object.keys(cells).length) return {} as T;
+        body = { ...body, cells, base: patchBase(theirs, cells) };
+      }
+      try {
+        return await send(body);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 409) throw e;
+        const now = await api<{ rows?: Row[] }>(`/api/pages/${page.id}`).catch(() => null);
+        const row = now?.rows?.find((r) => r.id === body.rowId);
+        asked = row ? changedMeanwhile(row.cells, body.base as Record<string, unknown>, body.cells as Record<string, unknown>) : [];
+        if (!row || !asked.length) throw e;
+        theirs = row.cells;
+        void onRefresh().catch(() => {});
+      }
+    }
   };
   const sendCommand = (sent: Record<string, unknown>) => {
     // The action's Idempotency-Key stays with it (lib/idempotency-key.ts).
@@ -3580,7 +3613,9 @@ function DatabaseViewBody({
     setEditingCell((open) => (open && open.rowId === rowId && open.fieldId === fieldId && open.groupKey === groupKey ? null : open));
   }
   // `keepOpen`: the cell's editor stays (a multi-select's search, #423).
-  async function updateCell(row: Row, field: Field, value: unknown, keepOpen = false) {
+  // `from`: what a typed value was made on (rowChange asks when somebody
+  // else changed it meanwhile).
+  async function updateCell(row: Row, field: Field, value: unknown, from?: { value: unknown }, keepOpen = false) {
     if (JSON.stringify(row.cells[field.id]) === JSON.stringify(value)) return;
     // The cell's edit this change came from (the same cell opened again
     // meanwhile is a new one and stays open).
@@ -3590,6 +3625,7 @@ function DatabaseViewBody({
       rowId: row.id,
       version: row.version,
       cells: { [field.id]: value },
+      ...(from ? { base: { [field.id]: from.value ?? null } } : {}),
     });
     // Only the cell that was saved closes: on a slow connection another one
     // (the next cell, after the record's title) may be open by now.
@@ -3912,6 +3948,8 @@ function DatabaseViewBody({
         </span>
       );
     }
+    // In a list or on a card a box alone says nothing: with its name.
+    if (f.type === "checkbox" && place === "button") return <CardCheck name={f.name} checked={v === true} state={v === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />;
     if (f.type === "checkbox")
       return (
         <span className={`check-display ${v ? "checked" : ""}`}>
@@ -4021,6 +4059,8 @@ function DatabaseViewBody({
     // Formulas with a number result take the chosen number format and unit.
     const formulaNumber = formulaNumberText(f, v);
     if (formulaNumber !== null) return formulaNumber;
+    // A yes/no result in words.
+    if (typeof v === "boolean") return cellLabel(f, v, labelContext);
     return cellText(v) || <span className="muted">—</span>;
   }
   // A record's property, compact (#519): the value as text or chips on a
@@ -4070,6 +4110,8 @@ function DatabaseViewBody({
         </span>
       );
     if (f.type === "text" || f.type === "aliases") return <span className="record-value-text">{cellText(v)}</span>;
+    // Its name is beside it already.
+    if (f.type === "checkbox") return display(r, f);
     return display(r, f, "button");
   }
   function recordPropertyValue(r: Row, f: Field) {
@@ -4204,8 +4246,8 @@ function DatabaseViewBody({
             optionPicker={optionPicker(f)}
             relationCreate={relationCreate(f)}
             relationFilter={relationFilter(f)}
-            onChange={(next) => {
-              const result = updateCell(r, f, next);
+            onChange={(next, from) => {
+              const result = updateCell(r, f, next, from);
               if (closes) done();
               return result;
             }}
@@ -4297,11 +4339,7 @@ function DatabaseViewBody({
                     <div key={row.kind} className={`card-row card-row-${row.kind}`}>
                       {row.fields.map((f) => (
                         <span key={f.id}>
-                          {f.type === "checkbox" ? (
-                            <CardCheck name={f.name} checked={r.cells[f.id] === true} state={r.cells[f.id] === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />
-                          ) : (
-                            display(r, f, "button")
-                          )}
+                          {display(r, f, "button")}
                         </span>
                       ))}
                     </div>
@@ -4715,7 +4753,7 @@ function DatabaseViewBody({
         rows,
         calculationFor(view.calculations, f.id),
       );
-      return summary ? [{ f, text: summaryText(summary, f, t) }] : [];
+      return summary ? [{ f, text: summaryText(summary, numberField(f, labelContext), t) }] : [];
     });
     const named = list.length > 1;
     return list.map(({ f, text }) => (
@@ -5192,7 +5230,7 @@ function DatabaseViewBody({
                     value={r.cells[f.id]}
                     members={members}
                     related={related}
-                    onChange={(v) => (active() ? updateCell(r, f, v) : undefined)}
+                    onChange={(v, from) => (active() ? updateCell(r, f, v, from) : undefined)}
                     keepRequired
                   />
                 )}
@@ -5219,7 +5257,7 @@ function DatabaseViewBody({
                   members={members}
                   related={related}
                   // A multi-select's search stays open for more (#423), several people too (#535).
-                  onChange={(v) => updateCell(r, f, v, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f))}
+                  onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f))}
                   keepRequired
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
@@ -5515,7 +5553,7 @@ function DatabaseViewBody({
   const phoneQuickPreview = (fieldId: string, value: unknown) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f || isEmptyValue(value, f.type)) return null;
-    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
+    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, f.type === "checkbox" ? undefined : "button");
   };
   // What the bottom bar's "+" opens on a phone, in every view (#1606).
   function phoneQuickAdd() {
@@ -6641,7 +6679,7 @@ function DatabaseViewBody({
                         )}
                         <button
                           className={`column-calculation${summary ? "" : " column-calculation-empty"}`}
-                          title={summary ? `${f.name}: ${summaryText(summary, f, t)}` : undefined}
+                          title={summary ? `${f.name}: ${summaryText(summary, numberField(f, labelContext), t)}` : undefined}
                           disabled={schemaBusy}
                           onClick={() =>
                             setCalculationEdit({
@@ -6656,7 +6694,7 @@ function DatabaseViewBody({
                             // Below its column the name is only read out.
                             <>
                               <span className="sr-only">{f.name}: </span>
-                              <strong>{summaryText(summary, f, t)}</strong>
+                              <strong>{summaryText(summary, numberField(f, labelContext), t)}</strong>
                             </>
                           ) : (
                             // The name says which column: "Status: Berechnen"
@@ -7077,7 +7115,7 @@ function DatabaseViewBody({
                         value={r.cells[f.id]}
                         members={members}
                         related={related}
-                        onChange={(v) => updateCell(r, f, v)}
+                        onChange={(v, from) => updateCell(r, f, v, from)}
                         keepRequired
                         upload={uploadFile}
                         files={data.files}
@@ -8512,6 +8550,25 @@ function DatabaseViewBody({
               )
                 return;
             }
+            // People or linked records as text (0.17.1): only their names stay.
+            if (
+              stored &&
+              draft.type === "text" &&
+              (stored.type === "person" || stored.type === "relation") &&
+              !(await confirmDanger(
+                stored.type === "person"
+                  ? t(
+                      `„${stored.name}“ in Text umwandeln? In den Einträgen stehen dann die Namen der Personen. Die Verknüpfung mit den Personen geht verloren.`,
+                      `Turn “${stored.name}” into text? The records then hold the people’s names. The link to the people is lost.`,
+                    )
+                  : t(
+                      `„${stored.name}“ in Text umwandeln? In den Einträgen stehen dann die Titel der verknüpften Einträge. Die Verknüpfung geht verloren.`,
+                      `Turn “${stored.name}” into text? The records then hold the titles of the linked records. The link is lost.`,
+                    ),
+                t("Umwandeln", "Convert"),
+              ))
+            )
+              return;
             setOptionConfirm(null);
             const next = fields.some((f) => f.id === fieldDraft.id)
               ? fields.map((f) => (f.id === fieldDraft.id ? draft : f))
@@ -8536,14 +8593,6 @@ function DatabaseViewBody({
               carry ? renames : undefined,
               takenOver ? { ticketTakeover: { fieldId: draft.id, ...(takeover.keepOld ? { copyName } : {}) } } : undefined,
             );
-            const numbers = (r as { ticketNumbers?: { taken: number } } | null)?.ticketNumbers;
-            if (numbers)
-              showToast({
-                text:
-                  numbers.taken === 1
-                    ? t("1 Nummer übernommen.", "1 number kept.")
-                    : t(`${numbers.taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${numbers.taken.toLocaleString(LOCALE_TAG)} numbers kept.`),
-              });
             if (r) setNewField(false);
             else
               setFieldError(
@@ -9812,7 +9861,7 @@ function DatabaseViewBody({
                   key={`${selected.id}-${titleApplied}`}
                   value={cellText(selected.cells[fields[0].id])}
                   focus={freshRowId === selected.id}
-                  onSave={(title) => updateCell(selected, fields[0], title)}
+                  onSave={(title, from) => updateCell(selected, fields[0], title, from)}
                 />
               ) : selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "typed" ? (
                 // A date, number, select or person title (#529): typed in
@@ -9823,7 +9872,7 @@ function DatabaseViewBody({
                   value={selected.cells[fields[0].id]}
                   members={members}
                   focus={freshRowId === selected.id}
-                  onSave={(v) => updateCell(selected, fields[0], v)}
+                  onSave={(v, from) => updateCell(selected, fields[0], v, from)}
                 />
               ) : selectedEditable && !fieldLocked(selected, fields[0]) && titleMode(fields[0]) === "editor" ? (
                 // Other types (a checkbox, relation, files …): the property's
@@ -9837,7 +9886,7 @@ function DatabaseViewBody({
                     links
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
-                    onChange={(v) => updateCell(selected, fields[0], v)}
+                    onChange={(v, from) => updateCell(selected, fields[0], v, from)}
                     keepRequired
                     upload={uploadFile}
                     files={data.files}
@@ -9847,7 +9896,7 @@ function DatabaseViewBody({
                 <span className="row-title-value">
                   {titleMode(fields[0]) === "text"
                     ? cellText(selected.cells[fields[0].id]) || t("Ohne Titel", "Untitled")
-                    : titleDisplayText(fields[0], selected.cells[fields[0].id], { members }) || t("Ohne Titel", "Untitled")}
+                    : titleDisplayText(fields[0], selected.cells[fields[0].id], labelContext) || t("Ohne Titel", "Untitled")}
                 </span>
               )}
             </h2>
@@ -10505,13 +10554,16 @@ function RowTitle({
 }: {
   value: string;
   focus: boolean;
-  onSave: (title: string) => unknown;
+  onSave: (title: string, from?: { value: unknown }) => unknown;
 }) {
   const t = useT();
   const [draft, setDraft] = useState(value);
   const input = useRef<HTMLTextAreaElement>(null);
   // Typed and not saved yet.
   const typed = useRef<string | null>(null);
+  // The title it was typed over: it stays typed when somebody else changes
+  // the title meanwhile, and saving asks which one counts.
+  const from = useRef(value);
   const latest = useRef({ value, onSave });
   useEffect(() => {
     latest.current = { value, onSave };
@@ -10520,13 +10572,16 @@ function RowTitle({
     if (typed.current === null) return;
     const title = typed.current.replace(/\s+/g, " ").trim();
     typed.current = null;
-    if (title !== latest.current.value) void latest.current.onSave(title);
+    if (title === latest.current.value || title === from.current) setDraft(latest.current.value);
+    else {
+      const replaced = from.current !== latest.current.value;
+      const result = latest.current.onSave(title, { value: from.current });
+      if (replaced) void Promise.resolve(result).then(() => typed.current === null && setDraft(latest.current.value));
+    }
   }).current;
   useEffect(() => () => save(), [save]);
   useEffect(() => {
-    if (typed.current !== null && typed.current.trim() !== value) tellReplaced(typed.current);
-    setDraft(value);
-    typed.current = null;
+    if (typed.current === null) setDraft(value);
   }, [value]);
   useEffect(() => {
     if (!focus) return;
@@ -10556,6 +10611,7 @@ function RowTitle({
       rows={1}
       value={draft}
       onChange={(e) => {
+        if (typed.current === null) from.current = value;
         typed.current = e.target.value.replace(/\n/g, "");
         setDraft(typed.current);
       }}
@@ -10586,7 +10642,7 @@ function TypedTitle({
   value: unknown;
   members: User[];
   focus: boolean;
-  onSave: (value: unknown) => unknown;
+  onSave: (value: unknown, from?: { value: unknown }) => unknown;
 }) {
   const t = useT();
   const [editing, setEditing] = useState(false);
@@ -10596,6 +10652,8 @@ function TypedTitle({
   const input = useRef<HTMLTextAreaElement>(null);
   // Typed and not saved yet.
   const typed = useRef<string | null>(null);
+  // The value it was typed over, as in RowTitle.
+  const from = useRef(value);
   const latest = useRef({ field, value, members, onSave, t });
   useEffect(() => {
     latest.current = { field, value, members, onSave, t };
@@ -10611,7 +10669,12 @@ function TypedTitle({
     }
     typed.current = null;
     setError("");
-    if (JSON.stringify(result.value ?? null) !== JSON.stringify(value ?? null)) void onSave(result.value);
+    if (sameCell(result.value, value) || sameCell(result.value, from.current)) setDraft(titleEditText(field, value, { members }));
+    else {
+      const replaced = !sameCell(from.current, value);
+      const saved = onSave(result.value, { value: from.current });
+      if (replaced) void Promise.resolve(saved).then(() => typed.current === null && setDraft(titleEditText(field, latest.current.value, { members })));
+    }
     return true;
   }).current;
   useEffect(() => () => void save(), [save]);
@@ -10651,6 +10714,7 @@ function TypedTitle({
         value={shown}
         onFocus={() => setEditing(true)}
         onChange={(e) => {
+          if (typed.current === null) from.current = value;
           typed.current = e.target.value.replace(/\n/g, "");
           setDraft(typed.current);
           setError("");

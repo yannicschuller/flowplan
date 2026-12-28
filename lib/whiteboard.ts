@@ -344,7 +344,22 @@ export async function writeWhiteboard(
     to.destroy();
   }
 }
-export async function restoreWhiteboardSnapshot(page: Page, state: Uint8Array) {
+export async function restoreWhiteboardSnapshot(page: Page, state: Uint8Array, userId: string) {
+  // The current state is kept as a version first, as for documents (#943) –
+  // unless the latest version holds it already. Changes a device could not
+  // send yet were made on it (lib/document-rescue.ts).
+  const current = await one<Stored>(`SELECT state,generation FROM whiteboards WHERE page_id=?${sql.forUpdate()}`, page.id);
+  const latest = await one<{ state: Uint8Array | null }>("SELECT state FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 1", page.id);
+  if (current && !(latest?.state && Buffer.from(latest.state).equals(Buffer.from(current.state))))
+    await run(
+      "INSERT INTO snapshots(id,page_id,state,html,title,created_by) VALUES(?,?,?,?,?,?)",
+      id(),
+      page.id,
+      current.state,
+      whiteboardSummary(await whiteboardSnapshotItems(page)),
+      page.title,
+      userId,
+    );
   await run(
     "UPDATE whiteboards SET state=?,generation=?,updated_at=? WHERE page_id=?",
     state,
