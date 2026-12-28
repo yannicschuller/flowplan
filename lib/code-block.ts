@@ -1,6 +1,8 @@
 import CodeBlock, { backtickInputRegex, tildeInputRegex } from "@tiptap/extension-code-block";
 import { mergeAttributes, textblockTypeInputRule } from "@tiptap/core";
-import type { DOMOutputSpec } from "@tiptap/pm/model";
+import { Slice, type DOMOutputSpec, type Node as PMNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { inlineText } from "./inline-text";
 import { fenceLanguage } from "./code-languages";
 import { captionAttribute, captionText } from "./block-captions";
 import { optionAttributes, optionsFromAttributes, previewFirst, type CodeBlockOptions } from "./code-block-options";
@@ -48,6 +50,64 @@ export const FlowCodeBlock = CodeBlock.extend({
       collapsedLines: option("collapsedLines"),
       caption: captionAttribute(),
     };
+  },
+  // Code holds plain text only: chips in the text become their text first
+  // (they were dropped).
+  addCommands() {
+    const parent = this.parent?.() || {};
+    const plain = ({ tr, state }: { tr: Transaction; state: EditorState }) => {
+      const chips: { from: number; to: number; text: string }[] = [];
+      for (const { $from, $to } of tr.selection.ranges)
+        tr.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+          if (!node.isTextblock || node.type.spec.code) return;
+          node.forEach((child, offset) => {
+            const text = child.isText || child.type.name === "hardBreak" ? "" : inlineText(child);
+            if (text) chips.push({ from: pos + 1 + offset, to: pos + 1 + offset + child.nodeSize, text });
+          });
+        });
+      for (const { from, to, text } of chips.reverse()) tr.replaceWith(from, to, state.schema.text(text));
+      return true;
+    };
+    return {
+      ...parent,
+      setCodeBlock:
+        (attributes) =>
+        ({ commands, tr, state, dispatch }) => {
+          if (dispatch) plain({ tr, state });
+          return commands.setNode(this.name, attributes);
+        },
+      toggleCodeBlock:
+        (attributes) =>
+        ({ commands, tr, state, dispatch, editor }) => {
+          if (dispatch && !editor.isActive(this.name)) plain({ tr, state });
+          return commands.toggleNode(this.name, "paragraph", attributes);
+        },
+    };
+  },
+  // Part of a code block pasted into a line of text joins that line: its
+  // line breaks become real ones. As raw characters only the editor showed
+  // them; exports and published pages put the lines together.
+  addProseMirrorPlugins() {
+    return [
+      ...(this.parent?.() || []),
+      new Plugin({
+        key: new PluginKey("codeIntoText"),
+        props: {
+          transformPasted: (slice, view) => {
+            const code = slice.content.firstChild;
+            const into = view.state.selection.$from.parent;
+            if (!slice.openStart || !code?.type.spec.code || !into.isTextblock || into.type.spec.code || !into.content.size) return slice;
+            const { paragraph, hardBreak } = view.state.schema.nodes;
+            const line: PMNode[] = [];
+            code.textContent.split("\n").forEach((text, index) => {
+              if (index) line.push(hardBreak.create());
+              if (text) line.push(view.state.schema.text(text));
+            });
+            return new Slice(slice.content.replaceChild(0, paragraph.create(null, line)), slice.openStart, slice.openEnd);
+          },
+        },
+      }),
+    ];
   },
   // ```mermaid starts a block that shows code and diagram side by side (#95).
   addInputRules() {

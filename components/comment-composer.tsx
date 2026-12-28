@@ -16,6 +16,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
 import { Plugin, Selection } from "@tiptap/pm/state";
 import {
@@ -216,6 +217,7 @@ export function CommentComposer({
   const emojiSuggest = useEmojiSuggest();
   const editor = useEditor({
     extensions: [
+      SafeCommands,
       StarterKit.configure({
         heading: false,
         horizontalRule: false,

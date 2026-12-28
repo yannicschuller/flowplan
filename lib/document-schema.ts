@@ -3,11 +3,12 @@ import { DrawBlock } from "./draw-block-node";
 import { Suggestion } from "./suggestions";
 import { BlockReactionAttribute } from "./block-reactions";
 import { BlockIdAttribute } from "./block-ids";
-import { focusToggleTitle, titleAbove, toggleBlocksPlugin, toggleNodeView, toggleOpen, togglesAround } from "./toggle-view";
+import { SafeCommands } from "./safe-commands";
+import { focusToggleTitle, titleAbove, toggleBlocksPlugin, toggleEdgeKeys, toggleNodeView, toggleOpen, togglesAround } from "./toggle-view";
 import { nestSelection } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Extension, Mark, Node, mergeAttributes, getSchema, getMarkRange, getAttributesFromExtensions, getRenderedAttributes } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { PAGE_CHIP, chipDisplay, chipFromElement, chipTitle, isPageChipHref } from "./page-chip";
 import { fileBlockDisplay } from "./file-blocks";
 import { TagMention } from "./tag-mention";
@@ -310,6 +311,7 @@ export const Toggle = Node.create<{ storageKey: string | null }>({
       },
       ArrowUp: toTitle,
       ArrowLeft: toTitle,
+      ...toggleEdgeKeys(() => this.editor.view),
     };
   },
 });
@@ -478,7 +480,7 @@ export const SyncedBlock = Node.create({
 // an Obsidian `symbol`, shown as data-status / data-symbol on the item.
 type FlowTaskItemOptions = TaskItemOptions & {
   // Right click or long press on the box: the menu of the five states.
-  onStatusMenu: ((pos: number, anchor: DOMRect) => void) | null;
+  onStatusMenu: ((pos: number, anchor: DOMRect, state: EditorState) => void) | null;
   // The interface language for the box's accessible name.
   translate: (de: string, en: string) => string;
   // Why the box cannot be ticked while the text is not editable (#278:
@@ -595,7 +597,7 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
         const open = () => {
           const pos = typeof props.getPos === "function" ? props.getPos() : undefined;
           if (typeof pos !== "number" || !options.onStatusMenu || !props.editor.isEditable) return false;
-          options.onStatusMenu(pos, box.getBoundingClientRect());
+          options.onStatusMenu(pos, box.getBoundingClientRect(), props.editor.state);
           return true;
         };
         // A right click leaves the selection alone (no toolbar over the menu).
@@ -1036,6 +1038,7 @@ export const documentExtensions = [
       HTMLAttributes: { rel: "noopener noreferrer" },
     },
   }),
+  SafeCommands,
   FlowCode,
   FlowCodeBlock,
   MermaidBlock,
