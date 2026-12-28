@@ -254,3 +254,16 @@ export function withoutNewTimes<T extends Record<string, unknown>>(
 export function cleanNoTime(fields: { type: string; noTime?: boolean }[]) {
   for (const f of fields) if (f.type !== "date" || !f.noTime) delete f.noTime;
 }
+
+// "2026-03-01", "2026-03-01 14:30", "01.03.2026" → a date value.
+export function dateFrom(text: string): string | null {
+  const t = text.trim();
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?))?$/.exec(t);
+  const german = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?$/.exec(t);
+  const value = iso
+    ? `${iso[1]}${iso[2] ? `T${iso[2]}` : ""}`
+    : german
+      ? `${german[3]}-${german[2].padStart(2, "0")}-${german[1].padStart(2, "0")}${german[4] ? `T${german[4].padStart(2, "0")}:${german[5]}` : ""}`
+      : "";
+  return validDateValue(value) ? value : null;
+}

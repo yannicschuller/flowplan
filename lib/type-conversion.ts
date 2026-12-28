@@ -2,16 +2,15 @@
 // written its way: "12,5" becomes the number 12.5, a choice a list with one
 // choice, a list the text "A, B". What does not fit stays in the record as
 // it was – nothing is dropped, and changing the type back shows it again.
-// People and linked records become their names in a text property or a choice;
-// for every other type, and for files and sprints, the ids stay.
+// People and linked records become their names in whatever is written; for
+// other types, and for files and sprints, the ids stay.
 // Text that becomes options: lib/select-conversion.ts (#1410). Pure; the
 // records of a database: lib/type-conversion-server.ts.
 import { aliasList } from "./aliases";
 import { cellText } from "./cell-text";
-import { validDateValue } from "./date-values";
+import { dateFrom, validDateValue } from "./date-values";
 import { isFormattedText, toPlain } from "./inline-markdown";
 import { numberDraft, parseNumberInput, type DecimalSeparator } from "./number-input";
-import { dateFrom } from "./page-record-values";
 import { isTagField } from "./page-properties";
 import { parseCheckbox, readNumber } from "./table-database";
 import type { Field, FieldType } from "./types";
@@ -31,8 +30,16 @@ export function typeChanges(before: Field[], after: Field[]): TypeChange[] {
   });
 }
 
-// People and links that become text or a choice: their ids are given as names.
-export const becomesNames = (change: TypeChange) => ["text", "select", "multiselect"].includes(change.after.type) && (change.before.type === "person" || change.before.type === "relation");
+// People and links that become something written: their ids are given as
+// names, also where a name does not fit (a number, a date) – like "ca. 5" it
+// stays readable there. Types that hold ids themselves, or only yes and no,
+// show nothing of it and keep the ids, so changing back shows them again.
+export const NAMED_TYPES: readonly FieldType[] = ["text", "select", "multiselect", "number", "date", "url", "email", "phone"];
+const linked = (type: FieldType) => type === "person" || type === "relation";
+export const becomesNames = (change: { before: Pick<Field, "type">; after: Pick<Field, "type"> }) => linked(change.before.type) && NAMED_TYPES.includes(change.after.type);
+// …and those whose people or links are no longer shown.
+export const hidesLinks = (change: { before: Pick<Field, "type">; after: Pick<Field, "type"> }) =>
+  linked(change.before.type) && change.before.type !== change.after.type && !becomesNames(change);
 const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 // The ids in such a value (anything else is text already).
 export const namedIds = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && ID.test(v));

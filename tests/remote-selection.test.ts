@@ -114,3 +114,23 @@ test("without the plugin y-tiptap moves the selection to another paragraph with 
     assert.equal(b.state.selection.$from.index(0) === 0, withPlugin);
   }
 });
+
+test("a click ProseMirror has not heard of yet counts when somebody else writes", async () => {
+  const { a, b } = await pair("<p>Erste Zeile</p><p></p>", true);
+  // The document was just opened: ProseMirror's caret is at its start.
+  b.commands.setTextSelection(1);
+  const line = b.view.dom.querySelectorAll("p")[1];
+  const doc = b.view.dom.ownerDocument;
+  const at = { isCollapsed: true, focusNode: line, focusOffset: 0, anchorNode: line, anchorOffset: 0, rangeCount: 0, collapse() {}, extend() {}, removeAllRanges() {}, addRange() {} };
+  Object.defineProperty(doc, "activeElement", { configurable: true, get: () => b.view.dom });
+  const real = doc.getSelection;
+  doc.getSelection = (() => at) as never;
+  try {
+    a.commands.insertContentAt(a.state.doc.content.size - 1, "Mara");
+  } finally {
+    doc.getSelection = real;
+    delete (doc as unknown as Record<string, unknown>).activeElement;
+  }
+  assert.equal(b.state.selection.$from.index(0), 1, "in the line that was clicked");
+  assert.equal(b.state.selection.$from.parentOffset, 0);
+});

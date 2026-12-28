@@ -27,6 +27,7 @@ import type { OptionColor } from "@/lib/option-colors";
 import type { PageLocation } from "@/lib/page-location";
 import { HIDDEN_LINK_LABELS, TITLE_PLACEHOLDER, isLabelPlaceholder, labelWithTitle, pageLinksIn } from "@/lib/link-labels";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
+import { showLinksAs } from "@/lib/shown-text";
 import { PageIcon } from "./ui";
 
 type Info = { icon: string; kind: string; title?: string; color?: OptionColor };
@@ -167,6 +168,9 @@ export function shownLinkText(href: string | null | undefined, text: string): st
   if (info) return placeholder && info.title ? labelWithTitle(text, info.title) : text;
   return info === undefined ? TITLE_PLACEHOLDER : HIDDEN_LINK_LABELS[PAGE_LOCALE];
 }
+
+// The table of contents and the names of blocks say the same as the link.
+showLinksAs(shownLinkText, () => version);
 
 // The icon a link shows, or null for the plain link symbol.
 export function linkIconFor(href: string | null | undefined): string | null {

@@ -14,9 +14,10 @@
 // link) works as it always did.
 import { type Mark, type Node as PMNode, type NodeType } from "@tiptap/pm/model";
 import { Transform } from "@tiptap/pm/transform";
+import { PAGE_CHIP } from "./page-chip-name";
 import { parsePageLocation } from "./page-location";
 
-export const PAGE_CHIP = "pageLink";
+export { PAGE_CHIP };
 // The longest text a chip keeps (a title, an alias, "Page › block text").
 export const MAX_CHIP_TITLE = 500;
 

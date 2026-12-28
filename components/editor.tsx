@@ -151,6 +151,8 @@ import { quoteShortcut } from "@/lib/quote-shortcut-pref-client";
 import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { showsFormattingToolbar } from "@/lib/toolbar-pref";
 import { textLoaded } from "@/lib/typed-ahead";
+import { shownText } from "@/lib/shown-text";
+import { useLinkTargetsVersion } from "./page-link-icons-store";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { useToolbarLayout } from "@/lib/toolbar-layout-client";
 import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/lib/feature-modules";
@@ -3629,10 +3631,12 @@ function DocumentEditor({
       return `${canShiftText(current.state, false) ? "i" : ""}${canShiftText(current.state, true) ? "o" : ""}`;
     },
   });
+  // Link texts in them change when the store learns who may read what.
+  useLinkTargetsVersion();
   const headings: { text: string; pos: number; level: number }[] = [];
   editor?.state.doc.descendants((node, pos) => {
     if (node.type.name === "heading")
-      headings.push({ text: node.textContent, pos, level: node.attrs.level });
+      headings.push({ text: shownText(node), pos, level: node.attrs.level });
   });
   // The mention dialog's day of the journal (components/mention-picker.tsx).
   async function insertDayLink(date: string) {

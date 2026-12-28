@@ -4,8 +4,9 @@
 // down until the page is reloaded (the chat did, through its sidebar).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { dirname, join } from "node:path";
 import { Window } from "happy-dom";
 
 registerHooks({
@@ -34,6 +35,31 @@ test("every part loaded on demand goes through loadView", () => {
     }
   }
   assert.ok(seen > 150, `${seen} lazy parts found`);
+});
+
+test("the app's frame and a database come without the editor", () => {
+  // Every module a file loads with it (not types, not on demand).
+  const from = new Map<string, string>();
+  const queue = ["components/workspace-app.tsx", "components/database-view.tsx"];
+  const fileOf = (name: string, by: string) => {
+    const path = name.startsWith("@/") ? name.slice(2) : name.startsWith(".") ? join(dirname(by), name) : "";
+    return path && ["", ".ts", ".tsx", "/index.ts", "/index.tsx"].map((end) => path + end).find((p) => /\.tsx?$/.test(p) && existsSync(p));
+  };
+  for (let file; (file = queue.shift()); )
+    for (const m of readFileSync(file, "utf8").matchAll(/^(?:import|export)\s+(?!type\b)(?:([^;"']*?)\s+from\s+)?["']([^"']+)["']/gm)) {
+      // import { type A, type B }: only types.
+      const names = /^\{([^}]*)\}$/.exec(m[1]?.trim() ?? "");
+      if (names && names[1].split(",").every((n) => !n.trim() || n.trim().startsWith("type "))) continue;
+      let way: string = `${m[2]} < ${file}`;
+      for (let up: string | undefined = from.get(file); up; up = from.get(up)) way += ` < ${up}`;
+      assert.ok(!/^(?:@tiptap\/|prosemirror-|yjs$|y-prosemirror)/.test(m[2]), way);
+      const next = fileOf(m[2], file);
+      if (next && !from.has(next) && !next.endsWith("workspace-app.tsx")) {
+        from.set(next, file);
+        queue.push(next);
+      }
+    }
+  assert.ok(from.size > 300, `${from.size} modules`);
 });
 
 test("a part that failed offline comes once the connection is back, also when that was before it showed", async () => {

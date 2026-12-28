@@ -43,6 +43,7 @@ import { useT } from "./i18n";
 import { useUiSwitches } from "@/lib/ui-theme-client";
 import { useClockVersion } from "@/lib/use-clock";
 import { confirmAsk, confirmDanger, mineCounts } from "./confirm-dialog";
+import { becomesNames, hidesLinks } from "@/lib/type-conversion";
 import { FlowletSelect, newPlacement, useSurfaceBlocks, type SurfaceBlock } from "./flowlet-picker";
 import { guessProperties } from "@/lib/flowlet-fields";
 import { Select } from "./select";
@@ -8611,14 +8612,32 @@ function DatabaseViewBody({
               )
                 return;
             }
-            // People or linked records as text or as a choice (0.17.1): only
+            // People or linked records in a type that shows none of them: they
+            // stay stored, and back in the old type they show again.
+            if (
+              stored &&
+              hidesLinks({ before: stored, after: draft }) &&
+              !(await confirmDanger(
+                stored.type === "person"
+                  ? t(
+                      `„${stored.name}“ umwandeln? Die Personen passen nicht zum neuen Typ und werden nicht mehr angezeigt. Zurück im alten Typ sind sie wieder da.`,
+                      `Convert “${stored.name}”? The people do not fit the new type and are no longer shown. They return when you change the type back.`,
+                    )
+                  : t(
+                      `„${stored.name}“ umwandeln? Die verknüpften Einträge passen nicht zum neuen Typ und werden nicht mehr angezeigt. Zurück im alten Typ sind sie wieder da.`,
+                      `Convert “${stored.name}”? The linked records do not fit the new type and are no longer shown. They return when you change the type back.`,
+                    ),
+                t("Umwandeln", "Convert"),
+              ))
+            )
+              return;
+            // People or linked records as something written (0.17.1): only
             // their names stay.
             if (
               stored &&
-              ["text", "select", "multiselect"].includes(draft.type) &&
-              (stored.type === "person" || stored.type === "relation") &&
+              becomesNames({ before: stored, after: draft }) &&
               !(await confirmDanger(
-                draft.type !== "text"
+                ["select", "multiselect"].includes(draft.type)
                   ? stored.type === "person"
                     ? t(
                         `„${stored.name}“ in eine Auswahl umwandeln? Die Namen der Personen werden zu Optionen. Die Verknüpfung mit den Personen geht verloren.`,
@@ -8627,6 +8646,16 @@ function DatabaseViewBody({
                     : t(
                         `„${stored.name}“ in eine Auswahl umwandeln? Die Titel der verknüpften Einträge werden zu Optionen. Die Verknüpfung geht verloren.`,
                         `Turn “${stored.name}” into a choice? The titles of the linked records become options. The link is lost.`,
+                      )
+                  : draft.type !== "text"
+                  ? stored.type === "person"
+                    ? t(
+                        `„${stored.name}“ umwandeln? In den Einträgen stehen dann die Namen der Personen als Text. Die Verknüpfung mit den Personen geht verloren.`,
+                        `Convert “${stored.name}”? The records then hold the people’s names as text. The link to the people is lost.`,
+                      )
+                    : t(
+                        `„${stored.name}“ umwandeln? In den Einträgen stehen dann die Titel der verknüpften Einträge als Text. Die Verknüpfung geht verloren.`,
+                        `Convert “${stored.name}”? The records then hold the titles of the linked records as text. The link is lost.`,
                       )
                   : stored.type === "person"
                   ? t(

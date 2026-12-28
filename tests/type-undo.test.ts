@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { undoFor, type UndoState } from "../lib/undo";
+import { hidesLinks } from "../lib/type-conversion";
 import type { Database, Field, Identity } from "../lib/types";
 
 // A property that changes its type (lib/type-conversion-server.ts): people
@@ -103,6 +104,30 @@ test("people and links become a choice by name, never by id", async () => {
   assert.deepEqual((await cells(page)).map((c) => c.to), [["Nord, GmbH", "Süd"], ["Süd"], undefined]);
   await links.undo();
   assert.deepEqual(await cells(page), before);
+});
+
+test("people and links in a type that holds no names: names where one writes, ids kept where not", async () => {
+  const clients = await make([title], "Kunden");
+  const north = await add(clients, { title: "Nord" });
+  const who: Field = { id: "who", name: "Wer", type: "person", multiPerson: true };
+  const link: Field = { id: "to", name: "Kunde", type: "relation", relationPage: clients };
+  const page = await make([title, who, link]);
+  await add(page, { title: "A", who: [owner.id, ben.id], to: [north] });
+  const before = await cells(page);
+  for (const type of ["number", "date", "url", "email", "phone"] as const) {
+    const people = await retype(page, "who", { type, multiPerson: undefined });
+    const links = await retype(page, "to", { type, relationPage: undefined });
+    assert.deepEqual(await cells(page), [{ title: "A", who: "Olga, Ben", to: "Nord" }], type);
+    await links.undo();
+    await people.undo();
+    assert.deepEqual(await cells(page), before, type);
+  }
+  const box = await retype(page, "who", { type: "checkbox", multiPerson: undefined });
+  assert.deepEqual(await cells(page), before);
+  await box.undo();
+  const change = (from: Field["type"], to: Field["type"]) => ({ before: { type: from }, after: { type: to } });
+  assert.ok(hidesLinks(change("person", "checkbox")) && hidesLinks(change("relation", "person")), "asked first");
+  assert.ok(!hidesLinks(change("person", "person")) && !hidesLinks(change("person", "number")) && !hidesLinks(change("text", "checkbox")));
 });
 
 test("undo keeps what somebody changed meanwhile, in values and properties", async () => {
