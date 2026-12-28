@@ -75,6 +75,7 @@ import { addDomain, removeDomain, savePublicationTheme } from "./custom-domains"
 import { afterEncryptedPageCreate, e2eeCommand, encryptedPageData, guardEncryptedCommand, isEncryptedPage, makeSpaceEncrypted, requirePlaintext } from "./e2ee-server";
 import { emergencyCommand } from "./emergency-access";
 import { deadmanCommand } from "./dead-man-switch";
+import { deleteSavedProvider, saveSavedProvider, switchProvider } from "./ai/saved-providers";
 import { saveInstanceAi, saveUserAiPrefs, saveUserAiProvider, setUserAiPolicy } from "./ai/settings";
 import { saveImageLibraryKey } from "./image-library";
 import { saveQuotaConfig } from "./ai/quota";
@@ -1527,6 +1528,16 @@ async function runCommand(
       case "admin.ai":
         result = await saveInstanceAi(user, b);
         break;
+      // The instance's other saved providers (#1912, lib/ai/saved-providers.ts).
+      case "admin.aiProvider.save":
+        result = await saveSavedProvider(user, "instance", b);
+        break;
+      case "admin.aiProvider.use":
+        result = await switchProvider(user, "instance", b);
+        break;
+      case "admin.aiProvider.delete":
+        result = await deleteSavedProvider(user, "instance", b);
+        break;
       // The Pexels or Pixabay key of the image library (#831, #1128, lib/image-library.ts).
       case "admin.imageLibrary":
         result = await saveImageLibraryKey(user, b);
@@ -1547,6 +1558,16 @@ async function runCommand(
         break;
       case "ai.provider":
         result = await saveUserAiProvider(user, b);
+        break;
+      // The person's other saved providers (#1912).
+      case "ai.provider.save":
+        result = await saveSavedProvider(user, "user", b);
+        break;
+      case "ai.provider.use":
+        result = await switchProvider(user, "user", b);
+        break;
+      case "ai.provider.delete":
+        result = await deleteSavedProvider(user, "user", b);
         break;
       case "ai.rule":
         result = await setAiRule(user, b);

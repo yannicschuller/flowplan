@@ -3,7 +3,7 @@
 // trackers, the assistant's access.
 import type { Area, Case } from "./matrix";
 import { EDITORS, EVERYONE, MEMBERS } from "./matrix";
-import { as, owner, workspace, type Content, type Who } from "./world";
+import { as, editor, owner, workspace, type Content, type Who } from "./world";
 import type { Identity } from "../../lib/types";
 const { id, run } = await import("../../lib/db");
 const { tapeMasks } = await import("../../lib/notebook-organize-model");
@@ -12,6 +12,16 @@ const OWNER: readonly Who[] = ["owner"];
 // The guest is a member, but opens only the one page shared with them.
 const READERS = MEMBERS.filter((w) => w !== "guest");
 const zone = "UTC";
+
+// Own AI providers allowed, and one that waits: of `userId`, null the instance's.
+const aiProvider = { kind: "openai", baseUrl: "https://api.example.com/v1", model: "m", embeddingModel: "" };
+const ownAi: NonNullable<Case["before"]> = async () => await run("INSERT INTO ai_instance(id,config) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config", JSON.stringify({ userProviders: true }));
+const savedAi = async (userId: string | null) =>
+  await run("INSERT INTO ai_saved_providers(id,user_id,name,provider,key_hint,created_at,updated_at) VALUES('rights-ai',?,'',?,'',1,1)", userId, JSON.stringify({ ...aiProvider, kind: "ollama" }));
+const otherAi: NonNullable<Case["before"]> = async (c, me) => {
+  await ownAi(c, me);
+  await savedAi(me.id === owner.id ? editor.id : owner.id);
+};
 
 /* ---------- Studying: whoever reads the deck, for themselves ---------- */
 
@@ -203,6 +213,23 @@ const connections: Area = {
   "ai.provider": [
     { as: EVERYONE, body: () => ({ provider: null }) },
     { name: "one of one's own while the administration does not allow it", as: [], body: () => ({ provider: { kind: "openai", baseUrl: "https://ai.example.test/v1", model: "m", embeddingModel: "" }, apiKey: "placeholder" }) },
+  ],
+  // Several of them (#1912): only one's own, and only while they are
+  // allowed – but deleting one always works.
+  "ai.provider.save": [
+    { as: EVERYONE, before: ownAi, body: () => ({ provider: aiProvider }) },
+    { name: "while the administration does not allow it", as: [], body: () => ({ provider: aiProvider }) },
+    { name: "somebody else's", as: [], before: otherAi, body: () => ({ id: "rights-ai", provider: aiProvider }) },
+    { name: "the instance's", as: [], before: async (c, me) => { await ownAi(c, me); await savedAi(null); }, body: () => ({ id: "rights-ai", provider: aiProvider }) },
+  ],
+  "ai.provider.use": [
+    { as: EVERYONE, before: async (c, me) => { await ownAi(c, me); await savedAi(me.id); }, body: () => ({ id: "rights-ai" }) },
+    { name: "while the administration does not allow it", as: [], before: async (_, me) => await savedAi(me.id), body: () => ({ id: "rights-ai" }) },
+    { name: "somebody else's", as: [], before: otherAi, body: () => ({ id: "rights-ai" }) },
+  ],
+  "ai.provider.delete": [
+    { as: EVERYONE, before: async (_, me) => await savedAi(me.id), body: () => ({ id: "rights-ai" }) },
+    { name: "somebody else's", as: [], before: otherAi, body: () => ({ id: "rights-ai" }) },
   ],
   "ai.rule": [
     { name: "a page", as: READERS, body: (c) => ({ targetId: c.doc, mode: "exclude" }) },

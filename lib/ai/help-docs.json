@@ -692,6 +692,15 @@
   {
    "slug": "ai-quotas",
    "page": "KI-Kontingente",
+   "heading": "Mehrere Anbieter",
+   "anchor": "mehrere-anbieter",
+   "paragraphs": [
+    "Anbieter hinzufügen speichert bis zu 10, für dich oder in den Einstellungen der Instanz. Verwenden wechselt zu einem anderen, ohne etwas neu einzugeben; laufende Antworten beendet der bisherige. Den aktiven kannst du erst nach einem Wechsel löschen. Modelle, die für Personen oder Gruppen festgelegt sind, gelten für jeden Anbieter derselben Art. Bei der Instanz kann ein Wechsel den Index der Suche nach Bedeutung neu aufbauen."
+   ]
+  },
+  {
+   "slug": "ai-quotas",
+   "page": "KI-Kontingente",
    "heading": "Für Nutzer",
    "anchor": "fuer-nutzer",
    "paragraphs": [
@@ -966,6 +975,7 @@
     "– KI-Funktionen verwenden: KI für dich ganz ausschalten – oder einzelne Funktionen.",
     "– Auf diesem Gerät: ob das Modell des Geräts hier verfügbar ist und ob Flowplan es nutzen soll – Wenn möglich (Standard), Nur ohne KI auf dem Server oder Aus (KI auf dem Gerät).",
     "– Eigenen Anbieter einrichten (wenn die Administration es erlaubt): Anbieter, Adresse, Modell und dein Schlüssel. Eigene Anbieter müssen öffentliche https-Adressen haben. Gibt es auch einen Anbieter der Instanz, wählst du unter Welchen Anbieter verwenden zwischen Den der Instanz und Meinen eigenen.",
+    "– Anbieter hinzufügen speichert mehrere und wechselt mit einem Klick, für dich oder die Instanz (Details). {since=0.17.1}",
     "– Meine Anweisungen (Details). {since=0.16.0}",
     "Modell: Unter Verwendeter Anbieter steht das Modell, das für dich arbeitet. Hat die Administration es für dich oder deine Gruppe festgelegt, steht dort Von der Administration festgelegt (Modell je Person und Gruppe). {since=0.11.0}",
     "KI-Kontingent: Hat die Administration Kontingente gesetzt, zeigt Einstellungen → Speicher & KI, wie viel KI über den Anbieter der Instanz dir noch bleibt und wann es neu beginnt; Einstellungen → KI nennt es oben in einer Zeile mit Link. {since=0.11.3}"
@@ -23372,6 +23382,15 @@
   {
    "slug": "ai-quotas",
    "page": "AI quotas",
+   "heading": "Several providers",
+   "anchor": "several-providers",
+   "paragraphs": [
+    "Add provider saves up to 10, for you or in the instance settings. Use switches to another one without entering anything again; running answers finish with the old one. The active one can only be deleted after switching. Models set for people or groups apply to every provider of the same kind. For the instance, switching may rebuild the index of semantic search."
+   ]
+  },
+  {
+   "slug": "ai-quotas",
+   "page": "AI quotas",
    "heading": "For users",
    "anchor": "for-users",
    "paragraphs": [
@@ -23646,6 +23665,7 @@
     "– Use AI features: switch AI off for yourself entirely – or single features.",
     "– On this device: whether the device's model is available here and whether Flowplan should use it – When possible (default), Only without AI on the server or Off (on-device AI).",
     "– Set up own provider (if administrators allow it): provider, address, model and your key. Your own providers need public https addresses. If there is an instance provider too, choose under Which provider to use between The instance's and My own.",
+    "– Add provider saves several and switches with one click, for you or the instance (details). {since=0.17.1}",
     "– My instructions (details). {since=0.16.0}",
     "Model: below Provider in use you see the model that works for you. If the administrators set it for you or your group, it says Set by the administration (model per person and group). {since=0.11.0}",
     "AI quota: when the administrators set quotas, Settings → Storage & AI shows how much AI through the instance's provider you have left and when it starts again; Settings → AI names it at the top in one line with a link. {since=0.11.3}"

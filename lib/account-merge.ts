@@ -28,7 +28,7 @@ import { all, audit, foreignKeyColumns, one, run, tableColumns, tableNames, upda
 import { HttpError } from "./auth";
 import { securityEvent } from "./security-events";
 import { openSecret, sealSecret } from "./secret-box";
-import { userAiKeyAad } from "./ai/settings";
+import { mergeAiProviders } from "./ai/saved-providers";
 import { rewriteDocument, rewriteReferences } from "./document-rewrite";
 import type { Identity } from "./types";
 import { mapAsync } from "./each-async";
@@ -64,6 +64,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "e2ee_identities.user_id": "custom",
   "e2ee_space_keys.user_id": "custom",
   "ai_user_settings.user_id": "custom",
+  // Saved AI providers (#1912): sealed to the account, re-sealed for the target.
+  "ai_saved_providers.user_id": "custom",
   // Sign-ins of the source: gone with it.
   "sessions.user_id": "drop",
   // The groups of the source's latest SSO sign-in (#289): the target's own
@@ -631,16 +633,8 @@ async function mergeSingles(from: string, to: string) {
   }
   await run("DELETE FROM e2ee_identities WHERE user_id=?", from);
   await run("DELETE FROM e2ee_space_keys WHERE user_id=?", from);
-  // Own AI provider key, sealed to the account.
-  const ai = await one<{ key_cipher: string | null }>("SELECT key_cipher FROM ai_user_settings WHERE user_id=?", from);
-  if (ai && !(await has("ai_user_settings", to))) {
-    let cipher: string | null = null;
-    try {
-      cipher = ai.key_cipher ? sealSecret(openSecret(ai.key_cipher, userAiKeyAad(from)), userAiKeyAad(to)) : null;
-    } catch {}
-    await run("UPDATE ai_user_settings SET user_id=?,key_cipher=?,key_hint=CASE WHEN ? IS NULL THEN '' ELSE key_hint END WHERE user_id=?", to, cipher, cipher, from);
-  }
-  await run("DELETE FROM ai_user_settings WHERE user_id=?", from);
+  // Own AI providers, their keys sealed to the account.
+  await mergeAiProviders(from, to);
   // Transcription minutes (#817): summed per month into the target.
   await run(
     "INSERT INTO transcription_usage(user_id,month,seconds,requests) SELECT ?,month,seconds,requests FROM transcription_usage WHERE user_id=? ON CONFLICT(user_id,month) DO UPDATE SET seconds=transcription_usage.seconds+excluded.seconds,requests=transcription_usage.requests+excluded.requests",

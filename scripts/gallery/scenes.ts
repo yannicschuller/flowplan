@@ -3767,6 +3767,47 @@ const pages: Scene[] = [
       await page.locator("#ai-my-instructions-text").scrollIntoViewIfNeeded();
     },
   },
+  // Several saved AI providers (#1912): the list above the active one's
+  // fields, in the administration and in one's own settings, and the dialog
+  // for another one – the server's own answers with providers filled in.
+  {
+    id: "admin-ai-providers",
+    group: "Admin",
+    title: "AI: several providers of the instance",
+    covers: ["components/ai-settings.tsx", "components/ai-saved-providers.tsx", "components/ai-provider-fields.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/admin");
+      await ctx.open("#settings/instance/ai/ai-provider");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-ai-providers",
+    group: "Settings",
+    title: "AI: several own providers",
+    covers: ["components/ai-settings.tsx", "components/ai-saved-providers.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/settings");
+      await ctx.open("#settings/ai");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Actions for Mistral", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Delete …" }).waitFor();
+    },
+  },
+  {
+    id: "settings-ai-provider-dialog",
+    group: "Settings",
+    title: "AI: edit a saved provider",
+    covers: ["components/ai-saved-providers.tsx", "components/ai-provider-fields.tsx"],
+    steps: async (page, ctx) => {
+      await savedAiProviders(page, "/api/ai/settings");
+      await ctx.open("#settings/ai");
+      await page.locator(".ai-providers").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Actions for Mistral", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Edit …" }).click();
+      await waitDialog(page, "Edit provider");
+    },
+  },
   // Push: rotating the relay's signing key, with or without a transition.
   {
     id: "admin-push-rotate",
@@ -9673,6 +9714,30 @@ async function manyTags(page: Page, ctx: SceneContext) {
   });
   await page.locator(".tag-settings-row").nth(9).waitFor();
 }
+// The AI settings (`path`) with an active provider and two that wait (#1912).
+async function savedAiProviders(page: Page, path: string) {
+  const provider = (baseUrl: string, model: string, kind = "openai") => ({ kind, baseUrl, model, embeddingModel: "" });
+  const active = provider("https://openrouter.example.com/api/v1", "writer-large");
+  await page.route(
+    (url) => url.pathname === path,
+    async (route) => {
+      const response = await route.fetch();
+      const d = await response.json();
+      d.settings = { ...d.settings, enabled: true, provider: active, source: "user" };
+      d.key = { stored: true, hint: "4f2a", unreadable: false };
+      if (d.instance) d.instance = { ...d.instance, enabled: true, provider: true, userProviders: true };
+      d.providers = {
+        max: 10,
+        active: { id: "active", name: "", rev: "1" },
+        others: [
+          { id: "mistral", name: "Mistral", provider: provider("https://api.mistral.example.com/v1", "medium-latest"), key: { stored: true, hint: "91bc", unreadable: false }, rev: "2" },
+          { id: "local", name: "", provider: provider("https://ollama.example.com", "llama3.1", "ollama"), key: { stored: false, hint: "", unreadable: false }, rev: "3" },
+        ],
+      };
+      await route.fulfill({ response, json: d });
+    },
+  );
+}
 const pickTags = async (page: Page) => {
   for (const name of ["client-old", "Clients", "customer"]) await page.getByRole("checkbox", { name: `Select ${name}`, exact: true }).check();
 };
@@ -9697,7 +9762,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx", "components/two-factor.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx", "app/page-properties.css"],
-  "settings-ai": ["components/ai-settings.tsx"],
+  "settings-ai": ["components/ai-settings.tsx", "components/ai-provider-fields.tsx"],
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
   "settings-appearance": ["components/settings/user/appearance.tsx"],

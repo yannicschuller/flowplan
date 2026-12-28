@@ -916,6 +916,12 @@
   "Usage {0}": [
     "Belegung {0}"
   ],
+  "Use “{0}”?": [
+    "„{0}“ verwenden?"
+  ],
+  "Use {0}": [
+    "{0} verwenden"
+  ],
   "Value {0}": [
     "Wert {0}"
   ],

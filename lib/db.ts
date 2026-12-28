@@ -636,6 +636,18 @@ function migrate(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS ai_access_rules(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,target_id TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('workspace','space','page')),workspace_id TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('include','exclude')),PRIMARY KEY(user_id,target_id));
     CREATE TABLE IF NOT EXISTS ai_blocks(target_id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('space','page')),workspace_id TEXT NOT NULL,created_by TEXT,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS ai_blocks_workspace ON ai_blocks(workspace_id);`);
+  // Several saved providers (#1912, lib/ai/saved-providers.ts): the active one
+  // stays in the two rows above, as before; provider_id and provider_name are
+  // its id and name in the list. The others are here (user_id NULL: the
+  // instance's), each with its own sealed key. An older version ignores all
+  // of it and goes on with the active one.
+  for (const table of ["ai_instance", "ai_user_settings"]) {
+    const columns = d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((c) => c.name === "provider_id")) d.exec(`ALTER TABLE ${table} ADD COLUMN provider_id TEXT`);
+    if (!columns.some((c) => c.name === "provider_name")) d.exec(`ALTER TABLE ${table} ADD COLUMN provider_name TEXT NOT NULL DEFAULT ''`);
+  }
+  d.exec(`CREATE TABLE IF NOT EXISTS ai_saved_providers(id TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL DEFAULT '',provider TEXT NOT NULL,key_cipher TEXT,key_hint TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ai_saved_providers_user ON ai_saved_providers(user_id);`);
   // Semantic search (lib/ai/semantic.ts): one vector per text chunk of a
   // page or record, made with the instance's embedding model. Only the hash
   // of the chunk is kept, never its text; changed pages and records are

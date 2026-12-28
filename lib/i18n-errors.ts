@@ -2036,6 +2036,11 @@ const exact: Record<string, string> = {
   "Höchstens 500 Regeln für den KI-Zugriff.": "At most 500 rules for AI access.",
   "Nur Eigentümer des Arbeitsbereichs oder des Bereichs dürfen das ändern.": "Only owners of the workspace or the space may change this.",
   "Eigene KI-Anbieter sind auf dieser Instanz nicht erlaubt.": "Own AI providers are not allowed on this instance.",
+  // Several saved providers (#1912, lib/ai/saved-providers.ts).
+  "Der KI-Anbieter wurde inzwischen geändert. Bitte lade die Einstellungen neu und versuche es noch einmal.": "The AI provider was changed in the meantime. Please reload the settings and try again.",
+  "Es lassen sich höchstens 10 KI-Anbieter speichern.": "You can save at most 10 AI providers.",
+  "Für diesen KI-Anbieter fehlt der API-Schlüssel. Bearbeite ihn zuerst.": "This AI provider has no API key. Edit it first.",
+  "Dieser KI-Anbieter wird gerade verwendet. Wechsle zuerst zu einem anderen.": "This AI provider is in use. Switch to another one first.",
   "Bitte zuerst einen KI-Anbieter wählen.": "Please choose an AI provider first.",
   "Ungültiger API-Schlüssel.": "Invalid API key.",
   "Ungültiger Modellname.": "Invalid model name.",

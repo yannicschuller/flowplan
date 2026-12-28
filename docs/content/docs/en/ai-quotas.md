@@ -74,6 +74,10 @@ This holds for every AI feature and is decided on the server. [Workflows](/workf
 
 For a group or role you can choose **Up to Opus – your choice** (or **Up to Sonnet …**) instead of a fixed model. Its members may then use that model or a smaller one of the instance: the Haiku, Sonnet and Opus models that cost no more by the price list (for providers without these families, all models of the price list that cost no more). Whoever may use more than one model through groups and roles picks it in the AI panel or under **Settings → AI → Default model**. What they start with is set next to the rule: **Default: smallest model** (the cheapest allowed by the price list) or **Default: most capable model**; new rules start on the smallest, older ones stay on the most capable. If several such rules apply, a person gets the smallest only when all of them say so. A person's own model still applies as fixed. The server checks every choice; if the plan no longer allows the chosen model, the default applies again. [Workflows](/workflows) always use the most capable allowed model. The quota counts the chosen model. In the [limits file](/account-limits), `"aiModels": "all"` means “Up to Opus – your choice”.
 
+## Several providers {since=0.17.1}
+
+**Add provider** saves up to 10, for you or in the instance settings. **Use** switches to another one without entering anything again; running answers finish with the old one. The active one can only be deleted after switching. Models set for people or groups apply to every provider of the same kind. For the instance, switching may rebuild the index of semantic search.
+
 ## For users {since=0.11.0}
 
 - **Settings → Storage & AI** shows a bar per period: “1,500 of 10,000 left” and when it starts again – in tokens or, if the administrators chose cost, in money –, plus your models ([Storage & AI](/account-limits#storage-ai-in-the-settings)). Up to 0.11.2 this was under **Settings → AI → AI quota**; there is only a line with a link there now. {since=0.11.3}
