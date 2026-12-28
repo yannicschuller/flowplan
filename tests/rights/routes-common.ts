@@ -135,13 +135,11 @@ async function textOf(res: Response) {
   let body = "";
   if (res.headers.get("content-type")?.startsWith("text/event-stream")) {
     const reader = res.body!.getReader();
-    const end = new Promise<{ done: true; value?: undefined }>((resolve) => setTimeout(() => resolve({ done: true }), 25));
-    for (;;) {
-      const part = await Promise.race([reader.read(), end]);
-      if (part.done) break;
-      body += Buffer.from(part.value).toString("utf8");
-    }
-    await reader.cancel();
+    // The stream itself never ends: what comes within 25 ms is its start.
+    let ended = Promise.resolve();
+    AbortSignal.timeout(25).addEventListener("abort", () => (ended = reader.cancel()));
+    for (let part = await reader.read(); !part.done; part = await reader.read()) body += Buffer.from(part.value).toString("utf8");
+    await ended;
   } else {
     const bytes = Buffer.from(await res.arrayBuffer());
     body = bytes.subarray(0, 2).toString("latin1") === "PK" ? [...(await readExportZip(bytes))].map(([name, data]) => `${name}\n${data.toString("utf8")}`).join("\n") : bytes.toString("utf8");

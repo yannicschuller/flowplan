@@ -34,7 +34,6 @@ async function visitor(browser: Browser, page: Page) {
 }
 
 test("a presentation: made in a folder, written by two people, presented", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -132,7 +131,6 @@ async function twoSlides(tab: Page) {
 }
 
 test("presenting with the notes: a second window on a computer, below the slide on a phone", async ({ page, isMobile }) => {
-  test.setTimeout(90_000);
   const { tidy } = await made(page, "Referentenansicht");
   await twoSlides(page);
   const show = page.locator(".os-present"),
@@ -178,7 +176,6 @@ test("presenting with the notes: a second window on a computer, below the slide 
 });
 
 test("transitions: chosen for a slide, for all of them, taken back and played", async ({ page }) => {
-  test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const { tidy } = await made(page, "Übergänge");
   await twoSlides(page);
@@ -222,7 +219,6 @@ test("transitions: chosen for a slide, for all of them, taken back and played", 
 });
 
 test("a new presentation starts with a status report, chosen where it is named", async ({ page }) => {
-  test.setTimeout(90_000);
   const { tidy, folder } = await made(page, "Bericht");
   await page.goto(`/#page=${folder}`);
   await page.getByRole("button", { name: "Neue Office-Datei" }).click();
@@ -241,7 +237,6 @@ test("a new presentation starts with a status report, chosen where it is named",
 });
 
 test("a presentation downloads as pictures and as pages for a PDF", async ({ page }, info) => {
-  test.setTimeout(120_000);
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

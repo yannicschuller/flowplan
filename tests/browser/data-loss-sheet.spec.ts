@@ -1,6 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { dataLossTests } from "./data-loss";
 import { officeEditor } from "./data-loss-office";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // The spreadsheet editor (modules/office/ui/sheet-editor.tsx): one cell. The
 // shared table of disturbances: ./data-loss.ts.
@@ -17,7 +20,7 @@ const reads = (page: Page, cell: string, text: string | RegExp) =>
     await expect(content(page)).toHaveValue(text, { timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
 
-dataLossTests(
+const disturbances = dataLossTests(
   "Spreadsheet",
   officeEditor("sheet", {
     ready: (page) => expect(page.locator(".office-screen[data-shown] .office-sheet-grid canvas")).toBeVisible({ timeout: 30_000 }),
@@ -54,3 +57,4 @@ dataLossTests(
     },
   }),
 );
+for (const [title, run] of disturbances) test(title, run);

@@ -158,7 +158,8 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     [fit, setFit] = useState(1),
     [presenting, setPresenting] = useState<Presenting | null>(null),
     [notesOpen, setNotesOpen] = useState(true),
-    [, setLook] = useState(0);
+    // The look at the caret of the text that is written in.
+    [look, setLook] = useState<ReturnType<TextControl["look"]> | null>(null);
   const control = useRef<TextControl | null>(null);
   // Where the open slide was, for when it goes away.
   const [index, setIndex] = useState(0);
@@ -312,7 +313,6 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     flush();
     const on = store[which]();
     if (on && store.view.slides.some((s) => s.id === on)) setCurrentId(on);
-    setLook((n) => n + 1);
   };
   // A little aside from what is there already.
   const spot = (w: number, h: number) => {
@@ -474,16 +474,17 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
     if (editing && control.current) control.current.style(to);
     else rewrite(() => (paras, span) => styled(paras, span, to), "style");
   };
+  const seeLook = () => setLook(control.current?.look() ?? null);
   const textLook = () => {
     const el = texts[0];
     if (!el) return null;
     const own = el.kind === "shape" ? el.levels : [el.level];
     const cell = el.kind === "table" ? el.rows[0]?.cells[0] : null;
     const paras = el.kind === "shape" ? el.paras : cell?.paras;
-    const look = editing && control.current ? control.current.look() : { para: paras?.[0] ?? { runs: [] }, run: { ...levelOf(own, paras?.[0]), ...paras?.[0]?.runs[0] } };
-    const level = levelOf(own, look.para),
-      list = look.para.bu ?? level.bu;
-    return { run: look.run, al: look.para.al ?? level.al, list: list === "char" || list === "num" ? list : undefined };
+    const at = editing && look ? look : { para: paras?.[0] ?? { runs: [] }, run: { ...levelOf(own, paras?.[0]), ...paras?.[0]?.runs[0] } };
+    const level = levelOf(own, at.para),
+      list = at.para.bu ?? level.bu;
+    return { run: at.run, al: at.para.al ?? level.al, list: list === "char" || list === "num" ? list : undefined };
   };
   const cellAt = (el: TableEl) => (editing?.cell ? editing.cell.split(",").map(Number) : [el.rows.length - 1, el.cols.length - 1]);
   const table = picked.length === 1 && picked[0].kind === "table" ? picked[0] : null;
@@ -599,10 +600,11 @@ function Editor({ session, channel, readOnly, register, ready }: OfficeEditorPro
               label={t("Text der Folie", "Text of the slide")}
               start={editing.start}
               onChange={onTyped}
-              onSelect={() => setLook((n) => n + 1)}
+              onSelect={seeLook}
               onKey={textKey}
               control={(to) => {
                 control.current = to;
+                seeLook();
               }}
             />
           ),

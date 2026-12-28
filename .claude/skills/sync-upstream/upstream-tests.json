@@ -3395,11 +3395,11 @@
     },
     "tests/browser/data-loss-database.spec.ts": {
       "upstream": "a72fbc0b3111e6341da9c58f7763cf29280a426d",
-      "fork": "929248a15b43ac6d6b4d21c4a7dd72ffc0e1b55c"
+      "fork": "c215bfcf415809145d75776e274b1fdbd3393372"
     },
     "tests/browser/data-loss-document.spec.ts": {
       "upstream": "c43a00e4e7a3e42d187e265f03ab63a6bb9595a2",
-      "fork": "c5706433039496d1d21060631df6f4a79cfa5e09"
+      "fork": "378886441c785c0f7840e9af95bfe21ee3c0658c"
     },
     "tests/browser/data-loss-office.ts": {
       "upstream": "d52a53f4d6fbd35bcfad91d9772d7cef671f4d26",
@@ -3407,19 +3407,27 @@
     },
     "tests/browser/data-loss-sheet.spec.ts": {
       "upstream": "41c00e2d8a7d6d69a66ef4128847743be9d33e35",
-      "fork": "e4b7c24fef92f5a564ecb36f3482268008391120"
+      "fork": "2ba355edccaac7ca25046be7f0e86fc041b1991b"
+    },
+    "tests/browser/data-loss-slides.spec.ts": {
+      "upstream": "970177b25af1ce930d62a1170298b2bb19069843",
+      "fork": "119705b27f79310d3ea9f0fa0baaaa59be0eb23e"
+    },
+    "tests/browser/data-loss-text-document.spec.ts": {
+      "upstream": "e982e78b43649599f674dd8862f9a3403f0b9f78",
+      "fork": "ced7df1142f69bd9248a79e0a2cf8cce2f0fbdbc"
     },
     "tests/browser/data-loss-whiteboard.spec.ts": {
       "upstream": "f3167823909db246d1c9251a33f4dd613a93ff0c",
-      "fork": "bfd9f5f3e503422dd402522ec1c69b53bd63ad82"
+      "fork": "f9b8e8d5ccaffb357c9a52efdb7fe11424aa1e27"
     },
     "tests/browser/data-loss-workflow.spec.ts": {
       "upstream": "59ea6196def6971c88c92712ccf0777e5d6c3658",
-      "fork": "056f15b67ffe13691b706ecd766e51cf00cdbf0f"
+      "fork": "594b142d7a324f91c65a3600e94110677efe3dae"
     },
     "tests/browser/data-loss.ts": {
       "upstream": "9db055eced4375bcc584dee99e5a8743549855b2",
-      "fork": "ab03151699fd2d7a21ab7cf5533dbd6c17b0d70e"
+      "fork": "f73cbb86dee339037ec3b8c6ed0447cfdae8f454"
     },
     "tests/browser/database-cells-focus.spec.ts": {
       "upstream": "3f9fec2f0d9493e6b2d80801a7e86bddc37f0010",
@@ -4575,7 +4583,7 @@
     },
     "tests/browser/office-slides.spec.ts": {
       "upstream": "c27547bf1fe187d9d2c62216f0cfada352bc8826",
-      "fork": "05defd883ea6f0081ea87d7d9cff75b3c8dd0703"
+      "fork": "d5b7dd52c3fe6ce4d31ecd402ed9f6b55ea715c3"
     },
     "tests/browser/office-viewer.spec.ts": {
       "upstream": "4ea9b06d7630e2835e20daa61baf135a7b88244c",
@@ -7555,7 +7563,7 @@
     },
     "tests/import-follow.test.ts": {
       "upstream": "24224d7f2ba9ef9baf167f430cd2c906153f5092",
-      "fork": "a419e713da2362e1a24fbde536a316ba78e801ab"
+      "fork": "ef23d8ef117e9b4fbfe12c20fafc2834b3ed7718"
     },
     "tests/import-limit.test.ts": {
       "upstream": "c8db11f74130ff036a36a6d8002cc1231b7162cb",
@@ -8011,7 +8019,7 @@
     },
     "tests/mail-soon.test.ts": {
       "upstream": "990b955934520af88cc0803fd0932225c567ecbb",
-      "fork": "c558d75b065f29147e1297cb50e1292db6bf8bcf"
+      "fork": "4d056ed72cd1e998b6f44238ce660e4b9685a152"
     },
     "tests/mail-team-inbox.test.ts": {
       "upstream": "4b3ff6921e1eb57ab298f9e1b5958409112b8842",
@@ -8599,7 +8607,7 @@
     },
     "tests/office-typing.test.ts": {
       "upstream": "cad17609e082973e57c69dd8435ac1f923493421",
-      "fork": "7eabb03ee62bdbe006486636d2c17721c79d77db"
+      "fork": "4c150103ca86b0f29819a2a7b71e55b31504fbca"
     },
     "tests/offline-app.test.ts": {
       "upstream": "ad7484deac12d46c8fc25f3989878bdeb3bc3430",
@@ -9439,7 +9447,7 @@
     },
     "tests/rights/routes-common.ts": {
       "upstream": "107c3a70c01ba912b91dd1cc6213f3ce2cb443ad",
-      "fork": "6dd820492dbca5b37837f74055275269094bb0d0"
+      "fork": "f34fdccc9954d59539c927bc96aeb0d58d89f86c"
     },
     "tests/rights/routes-content.ts": {
       "upstream": "28711df740e801ca2aadf467522aa6b2e78bc276",

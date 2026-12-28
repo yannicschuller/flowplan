@@ -7,7 +7,7 @@
 // into the file itself, which only a browser can: a window that closes before
 // that asks. The editors are parts of their own
 // (modules/office/ui/types.ts), loaded when a file of their kind opens.
-import { Component, lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffectEvent, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, CloudArrowUp, CloudSlash, DownloadSimple, FileDoc, FilePpt, FileXls, FolderOpen, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, downloadBlob } from "@/modules/ui/ui/ui";
@@ -49,6 +49,76 @@ export default function OfficeScreen({ fileId, me, dark, onTitle }: { fileId: st
   const [{ round, fresh }, setRound] = useState({ round: 0, fresh: false });
   const reopen = useCallback((fresh = false) => setRound(({ round }) => ({ round: round + 1, fresh })), []);
   return <OfficeFile key={`${fileId}:${round}`} fileId={fileId} fresh={fresh} me={me} dark={dark} onTitle={onTitle} reopen={reopen} />;
+}
+
+type Opening = {
+  fileId: string;
+  fresh: boolean;
+  t: ReturnType<typeof useT>;
+  entitle: (name: string | null, page: Place["page"]) => void;
+  handle: RefObject<OfficeEditorHandle | null>;
+  mounted: RefObject<OfficeChannel | null>;
+  // Up to which change the file is saved.
+  saved: RefObject<number>;
+  setPlace: (place: Place) => void;
+  setSaving: (saving: Saving) => void;
+  setLoaded: (loaded: Loaded) => void;
+  setWaiting: (waiting: boolean) => void;
+  setFailed: (message: string) => void;
+};
+// Opens the file, or the session others are in; what comes back leaves it.
+function openFile({ fileId, fresh, t, entitle, handle, mounted, saved, setPlace, setSaving, setLoaded, setWaiting, setFailed }: Opening): () => void {
+  let current = true,
+    channel: OfficeChannel | null = null;
+  const open = async () => {
+    try {
+      const opened = await openOffice(fileId, fresh);
+      if (!current) return;
+      setPlace({ name: opened.file.name, page: opened.page });
+      entitle(opened.file.name, opened.page);
+      const edit = opened.mode === "edit";
+      const made = (channel = new OfficeChannel(fileId, opened.room?.generation ?? null, edit, opened.file.version));
+      saved.current = opened.room?.savedSeq ?? 0;
+      const state = await made.loadState();
+      const start = state
+        ? { state }
+        : { file: await (await officeContent(opened.file)).arrayBuffer() };
+      if (!current) return;
+      // Of an earlier session, in the state but not in the file.
+      if (edit && made.seq > saved.current) setSaving("changed");
+      setLoaded({ opened, channel: made, start });
+    } catch (error) {
+      if (!current) return;
+      setWaiting(isOffline(error));
+      setFailed(serverMessage(error instanceof Error ? error.message : String(error)));
+    }
+  };
+  open().catch(console.error);
+  return () => {
+    current = false;
+    mounted.current = null;
+    // What is still on its way goes on without the editor.
+    const editor = handle.current,
+      left = channel;
+    left?.on("refused", (message) => showToast({ tone: "error", text: serverMessage(message) }));
+    // Another version came first: this one joins the earlier ones.
+    left?.on("gone", () => {
+      if (!editor || !left.pending) return;
+      const keepOwn = async () => {
+        let kept = false;
+        try {
+          kept = await left.keep(await editor.copy());
+        } catch (error) {
+          console.error(error);
+        }
+        if (kept) showToast({ text: t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.") });
+        else showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
+      };
+      keepOwn().catch(console.error);
+    });
+    left?.close();
+    entitle(null, null);
+  };
 }
 
 function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: string; fresh: boolean; me: { id: string; name: string }; dark: boolean; onTitle?: (name: string | null, page: { id: string; title: string } | null) => void; reopen: (fresh?: boolean) => void }) {
@@ -113,59 +183,7 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
     })());
   }, [loaded]);
 
-  useEffect(() => {
-    let current = true,
-      channel: OfficeChannel | null = null;
-    const open = async () => {
-      try {
-        const opened = await openOffice(fileId, fresh);
-        if (!current) return;
-        setPlace({ name: opened.file.name, page: opened.page });
-        entitle(opened.file.name, opened.page);
-        const edit = opened.mode === "edit";
-        const made = (channel = new OfficeChannel(fileId, opened.room?.generation ?? null, edit, opened.file.version));
-        saved.current = opened.room?.savedSeq ?? 0;
-        const state = await made.loadState();
-        const start = state
-          ? { state }
-          : { file: await (await officeContent(opened.file)).arrayBuffer() };
-        if (!current) return;
-        // Of an earlier session, in the state but not in the file.
-        if (edit && made.seq > saved.current) setSaving("changed");
-        setLoaded({ opened, channel: made, start });
-      } catch (error) {
-        if (!current) return;
-        setWaiting(isOffline(error));
-        setFailed(serverMessage(error instanceof Error ? error.message : String(error)));
-      }
-    };
-    open().catch(console.error);
-    return () => {
-      current = false;
-      mounted.current = null;
-      // What is still on its way goes on without the editor.
-      const editor = handle.current,
-        left = channel;
-      left?.on("refused", (message) => showToast({ tone: "error", text: serverMessage(message) }));
-      // Another version came first: this one joins the earlier ones.
-      left?.on("gone", () => {
-        if (!editor || !left.pending) return;
-        const keepOwn = async () => {
-          let kept = false;
-          try {
-            kept = await left.keep(await editor.copy());
-          } catch (error) {
-            console.error(error);
-          }
-          if (kept) showToast({ text: t("Von dieser Datei gibt es inzwischen eine neue Fassung. Deine steht jetzt unter ihren Versionen.", "There is a new version of this file now. Yours is among its versions.") });
-          else showToast({ tone: "error", text: t("Deine letzten Eingaben in der Office-Datei konnten nicht gespeichert werden.", "Your last changes to the Office file could not be saved.") });
-        };
-        keepOwn().catch(console.error);
-      });
-      left?.close();
-      entitle(null, null);
-    };
-  }, [fileId, fresh, t]);
+  useSubscription(() => openFile({ fileId, fresh, t, entitle: (name, page) => entitle(name, page), handle, mounted, saved, setPlace, setSaving, setLoaded, setWaiting, setFailed }), [fileId, fresh, t]);
   useSubscription(() => {
     if (!waiting) return () => {};
     const again = () => navigator.onLine && reopen(fresh);

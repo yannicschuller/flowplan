@@ -1,6 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { dataLossTests, questions, saves, withEditor } from "./data-loss";
 import { officeEditor } from "./data-loss-office";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // The editor for Word files (modules/office/ui/document-editor.tsx). The
 // shared table of disturbances: ./data-loss.ts.
@@ -25,9 +28,9 @@ const textDocument = officeEditor("document", {
   },
 });
 
-dataLossTests("Text document", textDocument);
+for (const [title, run] of dataLossTests("Text document", textDocument)) test(title, run);
 
-withEditor("Text document: two begin at the same moment, and the second leaves the editor at once", "desktop", textDocument, async ({ page, context, editor, server }) => {
+test("Text document: two begin at the same moment, and the second leaves the editor at once", withEditor("desktop", textDocument, async ({ page, context, editor, server }) => {
   questions(page);
   const other = await server.context.newPage();
   await Promise.all([editor.open(page), editor.open(other)]);
@@ -53,4 +56,4 @@ withEditor("Text document: two begin at the same moment, and the second leaves t
   await editor.arrived("Zweitens", 40_000);
   await editor.arrived("Erstens", 20_000);
   await line.back();
-});
+}));

@@ -108412,7 +108412,7 @@
       "to": [
         "tests/mail-soon.test.ts"
       ],
-      "note": "Sync fd6f308e: startMailWorker takes the function that queues the weekly digests as an argument in the fork; the test passes one that queues none."
+      "note": "Sync fd6f308e: startMailWorker takes the function that queues the weekly digests as an argument in the fork; the test passes one that queues none. The time without a worker is waited in the bounded rounds of until()."
     },
     {
       "from": "tests/number-reading.test.ts",
@@ -108436,7 +108436,7 @@
       "to": [
         "tests/office-typing.test.ts"
       ],
-      "note": "Sync fd6f308e: The mocked answer carries id, name and pageId, which the fork's answer schema checks."
+      "note": "Sync fd6f308e: The mocked answer carries id, name and pageId, which the fork's answer schema checks. The selection test uses real ProseMirror states instead of stand-ins."
     },
     {
       "from": "tests/property-type-matrix.test.ts",
@@ -109280,7 +109280,7 @@
       "to": [
         "tests/import-follow.test.ts"
       ],
-      "note": "Fork fix: a cancelled import does not write when the cancel mark cannot be read. Added test only."
+      "note": "Fork fix: a cancelled import does not write when the cancel mark cannot be read. Added test only. The reads are staggered by turns of the event loop instead of quarter milliseconds."
     },
     {
       "from": "tests/office-slides.test.ts",
@@ -109304,7 +109304,7 @@
       "to": [
         "tests/browser/office-slides.spec.ts"
       ],
-      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests."
+      "note": "Strict lint: answers are parsed, animations are noted on the document element instead of a window property. Same tests. The longer timeouts of single tests are gone."
     },
     {
       "from": "app/vocabulary.css",
@@ -109476,7 +109476,7 @@
       "to": [
         "modules/office/ui/document-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) What opened the document in an effect is the function openDocument."
     },
     {
       "from": "modules/office/ui/document/awareness.ts",
@@ -109753,7 +109753,7 @@
       "to": [
         "modules/office/ui/office-screen.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) What opened the file in an effect is the function openFile."
     },
     {
       "from": "modules/office/ui/print-view.ts",
@@ -109778,7 +109778,7 @@
       "to": [
         "modules/office/ui/sheet-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Opening is openSession, the grid for the tools gridOf; the class sheet-grid is office-sheet-grid. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. Opening is openSession, the grid for the tools gridOf; the class sheet-grid is office-sheet-grid. (Sync fd6f308e) The way to draw the grid is given anew, with the light or dark page, when the theme changes."
     },
     {
       "from": "modules/office/ui/sheet/book.ts",
@@ -110276,7 +110276,7 @@
       "to": [
         "modules/office/ui/sheet/view.ts"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. KEPT is READERS; what the component sets goes through methods (adopt, writes, draws, opensList). (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. KEPT is READERS; what the component sets goes through methods (adopt, writes, draws, opensList). (Sync fd6f308e) draws() takes dark."
     },
     {
       "from": "modules/office/ui/sheet/write.ts",
@@ -110303,7 +110303,7 @@
       "to": [
         "modules/office/ui/slides-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) The look at the caret is state (seeLook) instead of being read from the text editor while drawing."
     },
     {
       "from": "modules/office/ui/slides/canvas.tsx",
@@ -110487,7 +110487,7 @@
       "to": [
         "modules/office/ui/slides/text-editor.tsx"
       ],
-      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e)"
+      "note": "Strict lint: typed declarations, instanceof, zod for stored data and maps instead of casts and records. Same behaviour. (Sync fd6f308e) A text from outside (undo, somebody else) tells the toolbar its look, too."
     },
     {
       "from": "modules/office/ui/slides/text.ts",
@@ -110829,7 +110829,7 @@
       "to": [
         "tests/browser/data-loss-database.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/data-loss-document.spec.ts",
@@ -110837,7 +110837,7 @@
       "to": [
         "tests/browser/data-loss-document.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/data-loss-office.ts",
@@ -110853,7 +110853,7 @@
       "to": [
         "tests/browser/data-loss-sheet.spec.ts"
       ],
-      "note": "The fork's class is .office-sheet-grid."
+      "note": "The fork's class is .office-sheet-grid. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/data-loss-whiteboard.spec.ts",
@@ -110861,7 +110861,7 @@
       "to": [
         "tests/browser/data-loss-whiteboard.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/data-loss-workflow.spec.ts",
@@ -110869,7 +110869,7 @@
       "to": [
         "tests/browser/data-loss-workflow.spec.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/data-loss.ts",
@@ -110877,7 +110877,7 @@
       "to": [
         "tests/browser/data-loss.ts"
       ],
-      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases."
+      "note": "Strict lint: typed editors and answers instead of casts and window properties. Same cases. Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     },
     {
       "from": "tests/browser/office-document.spec.ts",
@@ -111365,7 +111365,7 @@
       "to": [
         "tests/rights/routes-common.ts"
       ],
-      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases."
+      "note": "Strict lint: command answers are parsed (made, zod) instead of cast, bodies are JsonMembers, a refused preparation is told from a failure. Same cases. A stream is read until it is cancelled after 25 ms."
     },
     {
       "from": "tests/rights/routes-content.ts",
@@ -111438,6 +111438,22 @@
         "tests/workflow-conditions.test.ts"
       ],
       "note": "Strict lint: typed values and parsed answers instead of casts. Same tests."
+    },
+    {
+      "from": "tests/browser/data-loss-slides.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-slides.spec.ts"
+      ],
+      "note": "Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
+    },
+    {
+      "from": "tests/browser/data-loss-text-document.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/data-loss-text-document.spec.ts"
+      ],
+      "note": "Each spec registers its tests itself: dataLossTests gives titles and tests, withEditor one test; the three minutes are set for the file (test.describe.configure)."
     }
   ]
 }

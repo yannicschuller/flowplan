@@ -1,5 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { closeTab, commandSaves, createPage, dataLossTests, goTo, questions, saves, toBackground, withEditor, words, type Editor, type Server } from "./data-loss";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // A cell of a table, and a record's page: its title and its text
 // (modules/databases/row-queue.ts, modules/offline/ui/offline-queue.tsx, modules/databases/ui/row-document.tsx).
@@ -83,9 +86,9 @@ async function cell(server: Server): Promise<Cell> {
   };
   return editor;
 }
-dataLossTests("Cell", cell);
+for (const [title, run] of dataLossTests("Cell", cell)) test(title, run);
 
-withEditor("Cell: somebody else's value arrives while one is still typing", "desktop", cell, async ({ page, editor, server }) => {
+test("Cell: somebody else's value arrives while one is still typing", withEditor("desktop", cell, async ({ page, editor, server }) => {
   const { id, rowId, rows, input } = editor;
   const theirs = async (cells: Partial<Cells>) => {
     await server.command({ action: "row.update", pageId: id, rowId, version: (await rows())[0].version, cells });
@@ -112,9 +115,9 @@ withEditor("Cell: somebody else's value arrives while one is still typing", "des
   await expect(input(page)).toHaveText("Noch nicht fertig");
   await page.keyboard.press("Enter");
   await editor.arrived("Noch nicht fertig", 20_000);
-});
+}));
 
-withEditor("Record page: somebody else's title arrives while one is still typing", "desktop", recordPage, async ({ page, editor, server }) => {
+test("Record page: somebody else's title arrives while one is still typing", withEditor("desktop", recordPage, async ({ page, editor, server }) => {
   await editor.open(page);
   const { id, rowId, rows } = editor;
   const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
@@ -123,9 +126,9 @@ withEditor("Record page: somebody else's title arrives while one is still typing
   await page.evaluate(() => window.dispatchEvent(new Event("flowplan:pages-changed")));
   await expect(page.locator(".toast", { hasText: "Deine Eingabe wurde nicht gespeichert" })).toContainText("Halb fertig", { timeout: 20_000 });
   await expect(title).toHaveValue("Von anderen");
-});
+}));
 
-withEditor("Cell: two quick changes, the tab closed while the first is on its way", "desktop", cell, async ({ page, context, editor }) => {
+test("Cell: two quick changes, the tab closed while the first is on its way", withEditor("desktop", cell, async ({ page, context, editor }) => {
   const { rows, rowId } = editor;
   questions(page);
   await editor.open(page);
@@ -142,9 +145,9 @@ withEditor("Cell: two quick changes, the tab closed while the first is on its wa
   const again = await context.newPage();
   await again.goto(`/#page=${editor.id}`);
   await expect.poll(async () => (await rows()).map((r) => `${r.cells.title}|${r.cells.note}`), { timeout: 60_000 }).toEqual(["Beta|Zuerst"]);
-});
+}));
 
-withEditor("Cell: a new record whose answer is lost is there once, and nothing says it was thrown away", "desktop", cell, async ({ page, context, editor }) => {
+test("Cell: a new record whose answer is lost is there once, and nothing says it was thrown away", withEditor("desktop", cell, async ({ page, context, editor }) => {
   const { rows } = editor;
   await editor.open(page);
   const said = await words(page);
@@ -160,15 +163,15 @@ withEditor("Cell: a new record whose answer is lost is there once, and nothing s
   await editor.saved(page);
   expect((await rows()).length).toBe(2);
   expect(await said()).not.toContain("verworfen");
-});
+}));
 
-withEditor("Cell: the app goes to the background while one is still typing", "mobile", cell, async ({ page, context, editor }) => {
+test("Cell: the app goes to the background while one is still typing", withEditor("mobile", cell, async ({ page, context, editor }) => {
   await editor.open(page);
   await editor.type(page, "Weggewischt", "open");
   await toBackground(page);
   await editor.open(await context.newPage());
   await editor.arrived("Weggewischt", 60_000);
-});
+}));
 
 // The record as a page: the text goes the way of a document, the title that
 // of a cell.
@@ -229,9 +232,9 @@ async function recordPage(server: Server): Promise<Row> {
   };
   return Object.assign(editor, { id, rowId, rows });
 }
-dataLossTests("Record page", recordPage);
+for (const [title, run] of dataLossTests("Record page", recordPage)) test(title, run);
 
-withEditor("Cell: two tabs share what waits, and each change goes once", "desktop", cell, async ({ page, context, editor }) => {
+test("Cell: two tabs share what waits, and each change goes once", withEditor("desktop", cell, async ({ page, context, editor }) => {
   const { rows, rowId } = editor;
   const second = await context.newPage();
   await editor.open(page);
@@ -266,9 +269,9 @@ withEditor("Cell: two tabs share what waits, and each change goes once", "deskto
   const keys = new Map<string, Set<string>>();
   for (const { key, cells } of sent) keys.set(cells, (keys.get(cells) ?? new Set()).add(key.replace(/-merged$/, "")));
   expect([...keys.values()].map((all) => all.size)).toEqual([1, 1, 1]);
-});
+}));
 
-withEditor("Cell: a tab behind another keeps its save, and a refusal is told once", "desktop", cell, async ({ page, context, editor }) => {
+test("Cell: a tab behind another keeps its save, and a refusal is told once", withEditor("desktop", cell, async ({ page, context, editor }) => {
   await editor.open(page);
   let release = () => {};
   const answered = new Promise<void>((done) => (release = done));
@@ -300,4 +303,4 @@ withEditor("Cell: a tab behind another keeps its save, and a refusal is told onc
   expect(count).toBe(1);
   expect(await other()).not.toMatch(/Das geht hier nicht|verworfen/);
   await line.back();
-});
+}));

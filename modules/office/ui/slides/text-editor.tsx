@@ -131,6 +131,7 @@ export default function TextEditor({ paras, levels, scale, tighter, label, start
     if (!ref.current || (ref.current.childNodes.length && same(paras, now.current))) return;
     const end = { p: Math.min(span.current.to.p, paras.length - 1), o: span.current.to.o };
     show(paras, { from: end, to: end });
+    selected();
   }, [paras]);
   useLayoutSync(() => {
     ref.current?.style.setProperty("--os-fit", String(scale ?? 1));

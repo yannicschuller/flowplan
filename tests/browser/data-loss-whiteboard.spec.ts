@@ -1,6 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import * as Y from "yjs";
 import { commandSaves, createPage, dataLossTests, goTo, keptOrSaved, type Editor, type Server } from "./data-loss";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // A whiteboard (modules/whiteboards/ui/whiteboard.tsx): the text of a sticky
 // note. The shared table of disturbances: ./data-loss.ts.
@@ -79,4 +82,4 @@ async function whiteboard(server: Server): Promise<Editor> {
   return editor;
 }
 
-dataLossTests("Whiteboard", whiteboard);
+for (const [title, run] of dataLossTests("Whiteboard", whiteboard)) test(title, run);

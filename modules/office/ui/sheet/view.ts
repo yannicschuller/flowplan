@@ -212,10 +212,9 @@ export class SheetView {
     };
   }
   // What the component says at each of its renderings.
-  adopt({ readOnly, offered, dark }: Pick<SheetView, "readOnly" | "offered" | "dark">) {
+  adopt({ readOnly, offered }: Pick<SheetView, "readOnly" | "offered">) {
     this.readOnly = readOnly;
     this.offered = offered;
-    this.dark = dark;
   }
   // Set by the component: whether somebody writes in a cell just now.
   writing: () => boolean = () => false;
@@ -229,8 +228,10 @@ export class SheetView {
       this.settle = () => {};
     };
   }
-  // The component's way to draw the grid again, until it goes.
-  draws(redraw: () => void): () => void {
+  // The component's way to draw the grid again, on a light or a dark page,
+  // until it goes.
+  draws(dark: boolean, redraw: () => void): () => void {
+    this.dark = dark;
     this.redraw = redraw;
     return () => {
       this.redraw = () => {};

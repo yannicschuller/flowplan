@@ -4,7 +4,7 @@
 // first change only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setInterval, setTimeout as delay } from "node:timers/promises";
+import { setImmediate, setInterval } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,7 +167,7 @@ test("an import that ends while its state is being read is done, not interrupted
     const job = await jobs.launchJob(owner, "import", "short", async () => round);
     const seen = await Promise.all(
       Array.from({ length: 12 }, async (_, i) => {
-        await delay(i / 4);
+        for (let turn = 0; turn < i; turn++) await setImmediate();
         return await jobs.jobOutcome(owner, job);
       }),
     );

@@ -1,5 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { betweenTags, commandSaves, createPage, dataLossTests, goTo, questions, toBackground, withEditor, type Editor, type Server } from "./data-loss";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // A page's text (modules/screens/ui/editor.tsx). The shared table of disturbances:
 // ./data-loss.ts.
@@ -57,9 +60,9 @@ async function document(server: Server): Promise<Editor & { id: string; html: ()
   return Object.assign(editor, { id, html });
 }
 
-dataLossTests("Document", document);
+for (const [title, run] of dataLossTests("Document", document)) test(title, run);
 
-withEditor("Document: the title typed just before the tab closes on a slow line", "desktop", document, async ({ page, context, editor, server }) => {
+test("Document: the title typed just before the tab closes on a slow line", withEditor("desktop", document, async ({ page, context, editor, server }) => {
   const { id } = editor;
   questions(page);
   await editor.open(page);
@@ -73,13 +76,13 @@ withEditor("Document: the title typed just before the tab closes on a slow line"
   await expect.poll(() => sent).toBe(1);
   await page.reload();
   await expect.poll(async () => (await (await server.request.get(`/api/pages/${id}`)).json()).page.title, { timeout: 30_000 }).toBe("Ein neuer Titel");
-});
+}));
 
-withEditor("Document: the app goes to the background right after typing", "mobile", document, async ({ page, context, editor }) => {
+test("Document: the app goes to the background right after typing", withEditor("mobile", document, async ({ page, context, editor }) => {
   await editor.open(page);
   await editor.type(page, "Weggewischt", "open");
   await editor.shows(page, "Weggewischt");
   await toBackground(page);
   await editor.open(await context.newPage());
   await editor.arrived("Weggewischt", 60_000);
-});
+}));

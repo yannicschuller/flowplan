@@ -16,15 +16,16 @@ const { queueMail, setMailSender, startMailWorker } = await import("../modules/n
 
 const sent: string[] = [];
 setMailSender(async (m) => { sent.push(m.subject); });
-const until = async (n: number) => {
+const until = async (n: number, tries = 50) => {
   if (sent.length >= n) return;
   let rounds = 0;
-  for await (const _ of setInterval(100)) if (sent.length >= n || ++rounds === 50) return;
+  for await (const _ of setInterval(100)) if (sent.length >= n || ++rounds === tries) return;
 };
 
 test("queued mail is sent by itself within seconds, each once", async () => {
   await queueMail("eva@example.org", "Before the worker", "x", "x");
-  await new Promise((done) => setTimeout(done, 1300));
+  // A mail goes out a second after it was queued: this one must not.
+  await until(1, 13);
   assert.deepEqual(sent, []);
   startMailWorker(async () => 0);
   await transaction(async () => { await queueMail("eva@example.org", "In a transaction", "x", "x"); });

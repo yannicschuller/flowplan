@@ -1,5 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { commandSaves, createPage, dataLossTests, goTo, keptOrSaved, type Editor, type Server } from "./data-loss";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // The draft of a workflow (modules/workflows/ui/use-draft.ts): a node's note
 // in its panel. The shared table of disturbances: ./data-loss.ts.
@@ -71,4 +74,4 @@ async function workflow(server: Server): Promise<Editor> {
   return editor;
 }
 
-dataLossTests("Workflow", workflow);
+for (const [title, run] of dataLossTests("Workflow", workflow)) test(title, run);

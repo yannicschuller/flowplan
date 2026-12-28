@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import { chromium, expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type Request, type Route, type TestInfo } from "@playwright/test";
 import type { JsonMembers } from "../../modules/shared/json-value";
 
 // One rule for every editor: what the interface showed as saved is on the
@@ -251,28 +251,11 @@ const DISTURBANCES = {
 } satisfies Record<string, (t: Test) => Promise<void>>;
 export type Disturbance = keyof typeof DISTURBANCES;
 
-// Every disturbance for one editor. `make` creates a fresh page or file for
-// each test.
-export function dataLossTests(name: string, make: (server: Server) => Promise<Editor>) {
-  for (const [disturbance, run] of Object.entries(DISTURBANCES))
-    test(`${name}: ${disturbance}`, async ({ page, context, browser }, info) => {
-      test.skip(info.project.name !== "desktop", "The saving is the same on phones; what differs there is a test of its own.");
-      test.setTimeout(180_000);
-      await signIn(page.request);
-      const server = await serverOf(browser);
-      try {
-        await run({ page, context, browser, server, editor: await make(server) });
-      } finally {
-        await context.unrouteAll({ behavior: "ignoreErrors" });
-        await server.context.close();
-      }
-    });
-}
-// A test of its own with the same start.
-export function withEditor<E extends Editor>(name: string, project: "desktop" | "mobile", make: (server: Server) => Promise<E>, run: (t: Test<E>) => Promise<void>) {
-  test(name, async ({ page, context, browser }, info) => {
-    test.skip(info.project.name !== project, `For ${project}.`);
-    test.setTimeout(180_000);
+// The start and the end of each of these tests.
+type Run = (fixtures: Pick<Test, "page" | "context" | "browser">, info: TestInfo) => Promise<void>;
+export function withEditor<E extends Editor>(project: "desktop" | "mobile", make: (server: Server) => Promise<E>, run: (t: Test<E>) => Promise<void>): Run {
+  return async ({ page, context, browser }, info) => {
+    info.skip(info.project.name !== project, `For ${project}.`);
     await signIn(page.request);
     const server = await serverOf(browser);
     try {
@@ -281,8 +264,13 @@ export function withEditor<E extends Editor>(name: string, project: "desktop" | 
       await context.unrouteAll({ behavior: "ignoreErrors" });
       await server.context.close();
     }
-  });
+  };
 }
+// Every disturbance for one editor, as titles and tests. `make` creates a
+// fresh page or file for each. The saving is the same on phones; what differs
+// there is a test of its own.
+export const dataLossTests = (name: string, make: (server: Server) => Promise<Editor>) =>
+  Object.entries(DISTURBANCES).map(([disturbance, run]): [string, Run] => [`${name}: ${disturbance}`, withEditor("desktop", make, run)]);
 export const createPage = (server: Server, kind: string, title: string, more: JsonMembers = {}) =>
   server.command({ action: "page.create", workspaceId: server.boot.workspace.id, spaceId: server.boot.spaces[0].id, kind, title: `${title} ${Date.now()}`, ...more });
 export const commandSaves = (...actions: string[]) => (request: Request) =>

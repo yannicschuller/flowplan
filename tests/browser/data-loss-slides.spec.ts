@@ -1,6 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { dataLossTests } from "./data-loss";
 import { officeEditor } from "./data-loss-office";
+
+// What waits is sent again after 10 to 30 s, and a test waits for that more than once.
+test.describe.configure({ timeout: 180_000 });
 
 // The presentation editor (modules/office/ui/slides-editor.tsx): the title
 // of a slide. The shared table of disturbances: ./data-loss.ts.
@@ -17,7 +20,7 @@ async function write(page: Page, text: string, element = 0) {
   await page.keyboard.type(text);
 }
 
-dataLossTests(
+const disturbances = dataLossTests(
   "Presentation",
   officeEditor("slides", {
     ready: (page) => expect(room(page).locator(".os-slide")).toBeVisible({ timeout: 30_000 }),
@@ -43,3 +46,4 @@ dataLossTests(
     },
   }),
 );
+for (const [title, run] of disturbances) test(title, run);

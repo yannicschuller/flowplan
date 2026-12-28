@@ -4,7 +4,7 @@
 // record (sheet/ops.ts) that goes through the server's order
 // (sheet/session.ts), so several people can write at once; xlsx files are
 // read and written here in the browser (sheet/read.ts, sheet/write.ts).
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { lazy, Suspense, useCallback, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { init, IronCalc, type IronCalcHandle } from "@ironcalc/workbook";
 import "@ironcalc/workbook/style.css";
 import "@/modules/office/ui/office-sheet.css";
@@ -251,7 +251,6 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   view.adopt({
     readOnly,
     offered: ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell."))),
-    dark,
   });
 
   useSubscription(() => (host && !readOnly ? catchTyping(host) : () => {}), [host, readOnly]);
@@ -261,14 +260,19 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   // written in a cell.
   useSubscription(() => {
     if (!host) return () => {};
-    library.current?.setLanguage(LIBRARY.get(view.language) ?? "en-US");
-    const undrawn = view.draws(() => {
+    const undrawn = view.draws(dark, () => {
       const root = host.querySelector(".ic-workbook-container");
       if (!root || view.still) return;
       gatherHandles(host);
       notePen(host);
       view.quietly(() => root.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageUp", bubbles: true, cancelable: true })));
     });
+    view.redraw();
+    return undrawn;
+  }, [host, view, dark]);
+  useSubscription(() => {
+    if (!host) return () => {};
+    library.current?.setLanguage(LIBRARY.get(view.language) ?? "en-US");
     view.writtenIn(getComputedStyle(host).getPropertyValue("--palette-sheet-default-cell-font-family").trim() || "sans-serif");
     // Others moved the cell somebody writes in: its field goes along.
     const along = view.follow(() => {
@@ -296,12 +300,8 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
     return () => {
       watch.disconnect();
       along();
-      undrawn();
     };
   }, [host, view, grid]);
-  useEffect(() => {
-    view.redraw();
-  }, [view, dark]);
 
   // Where this person is, for the others.
   useSubscription(() => {

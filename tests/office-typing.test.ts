@@ -4,6 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { z } from "zod";
+import { Schema } from "@tiptap/pm/model";
+import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { Marked } from "../modules/office/ui/document/replaced";
 
 const newFile = z.object({ today: z.string() });
@@ -104,20 +106,17 @@ test("on a phone a cell that is only selected does not bring up the keyboard", a
 });
 
 test("another view of the document takes over the selection, not the focus", () => {
-  type Marks = { type: string; anchor: number; head: number };
-  type Taken = { taken: Marks };
-  class Selection {
-    static fromJSON(_doc: Record<string, never>, json: Marks): Taken {
-      return { taken: json };
-    }
-  }
-  class TextSelection extends Selection {}
-  const done: (Taken | string)[] = [];
-  const tr = { setSelection: (selection: Taken) => (done.push(selection), tr), setMeta: () => tr };
-  const view = { dispatch: () => done.push("dispatched"), focus: () => assert.fail("focus") };
-  const from = { state: { selection: { toJSON: () => ({ type: "text", anchor: 3, head: 5 }) } } };
-  sameSelection(from as never, { state: { tr, doc: {}, selection: new TextSelection() }, view } as never);
-  assert.deepEqual(done, [{ taken: { type: "text", anchor: 3, head: 5 } }, "dispatched"]);
+  const schema = new Schema({ nodes: { doc: { content: "paragraph+" }, paragraph: { content: "text*", toDOM: () => ["p", 0] }, text: {} } });
+  const doc = schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Delta")])]);
+  const from = EditorState.create({ doc, selection: TextSelection.create(doc, 3, 5) });
+  // The other view: the same text, with the caret at its beginning.
+  let state = EditorState.create({ doc, selection: TextSelection.create(doc, 1) });
+  const dispatch = (tr: Transaction) => {
+    assert.equal(tr.getMeta("addToHistory"), false);
+    state = state.apply(tr);
+  };
+  sameSelection({ state: from }, { state, view: { dispatch, dom: document.createElement("div"), focus: () => assert.fail("focus") } });
+  assert.deepEqual(state.selection.toJSON(), { type: "text", anchor: 3, head: 5 });
 });
 
 test("a tracked replacement: the old text and the new one", () => {
