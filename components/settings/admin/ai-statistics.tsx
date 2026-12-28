@@ -16,6 +16,7 @@ import { Select } from "../../select";
 import { Kpi } from "./live";
 import { useLive } from "./use-live";
 import { compact, longDay, ms, num, percent, shortDay } from "./monitoring-format";
+import { counted } from "@/lib/counted";
 
 type T = (de: string, en: string) => string;
 type Row = { requests: number; tokensIn: number; tokensOut: number; errors: number; timeouts: number; avgMs: number | null; p95: number | null; cost: number | null };
@@ -33,7 +34,7 @@ export function AiStatisticsSection() {
   const live = useLive<AiStatistics>(`/api/admin/monitoring?view=ai&days=${days}`, 60_000);
   const s = live.data;
   const money = (n: number | null) => (n === null ? "–" : n.toLocaleString(undefined, { style: "currency", currency: s?.currency || "EUR", maximumFractionDigits: n < 10 ? 2 : 0 }));
-  const failed = (r: Row) => (r.errors || r.timeouts ? t(`${num(r.errors)} Fehler · ${num(r.timeouts)} Zeitüberschr.`, `${num(r.errors)} errors · ${num(r.timeouts)} timeouts`) : "–");
+  const failed = (r: Row) => (r.errors || r.timeouts ? `${counted(t, "errors", r.errors)} · ${r.timeouts === 1 ? t("1 Zeitüberschr.", "1 timeout") : t(`${num(r.timeouts)} Zeitüberschr.`, `${num(r.timeouts)} timeouts`)}` : "–");
   const share = (r: Row) => (r.requests ? percent((r.errors + r.timeouts) / r.requests) : "–");
   const common = (label: (r: Row & { key: string }) => ReactNode) => [
     { key: "name", header: t("Name", "Name"), primary: true, render: label },

@@ -33,7 +33,8 @@ import { rewriteStoredDocument } from "./document-rewrite";
 import { unwritableFieldIds, visibleFields } from "./field-access";
 import { assignedTo } from "./cross-records";
 import { calculatedNumberText, formatFieldNumber, formulaNumberText, isFormulaDate } from "./field-format";
-import { cellLabel } from "./cell-label";
+import { cellLabel, numberField, type CellLabelContext } from "./cell-label";
+import { rollupSchemas } from "./related-data";
 import { dateText } from "./displays/render/format";
 import { userClockHours } from "./user-clock";
 import { localizedMessage } from "./i18n-errors";
@@ -221,8 +222,9 @@ async function personName(id: string) {
   if (names.size > 2000) names.clear();
   return names.get(id) || "";
 }
-// `where`: the person's zone and clock, the database's sprints.
-export async function valueText(field: Field, value: unknown, where: { zone?: string; hour12?: boolean; sprints?: { id: string; name: string }[] } = {}): Promise<string> {
+// `where`: the person's zone and clock, the database's sprints, the
+// properties a rollup is worked out from.
+export async function valueText(field: Field, value: unknown, where: { zone?: string; hour12?: boolean; sprints?: { id: string; name: string }[] } & Pick<CellLabelContext, "fields" | "schemas"> = {}): Promise<string> {
   if (value === null || value === undefined || value === "") return "";
   const tag = localeTag(contentLocale());
   const format = { lang: contentLocale(), zone: where.zone || "UTC", hour12: !!where.hour12 };
@@ -232,11 +234,13 @@ export async function valueText(field: Field, value: unknown, where: { zone?: st
     case "updated_by":
       return (await mapAsync((Array.isArray(value) ? value : [value]), async (v) => await personName(String(v)))).filter(Boolean).join(", ");
     case "checkbox":
-      return value === true ? "✓" : "";
+      // The widget lists values without their names.
+      return cellLabel(field, value);
     case "number":
       return typeof value === "number" ? formatFieldNumber(value, field, field.decimals, localeTag(contentLocale())) : cellText(value);
     case "formula":
       if (isFormulaDate(field) && dateText(value, undefined, format)) return dateText(value, undefined, format);
+      if (typeof value === "boolean") return cellLabel(field, value, { tag, t: ct });
       return formulaNumberText(field, value, tag) ?? (typeof value === "object" && !Array.isArray(value) ? "" : cellText(value));
     case "time":
       return typeof value === "number" ? `${Math.round((value / 3600) * 10) / 10} h` : "";
@@ -253,7 +257,7 @@ export async function valueText(field: Field, value: unknown, where: { zone?: st
     case "updated_at":
       return dateText(sqlTimestampToIso(value), field, format);
     case "rollup":
-      return dateText(value, undefined, format) || cellLabel(field, value, { tag, t: ct });
+      return dateText(value, undefined, format) || cellLabel(field, value, { fields: where.fields, schemas: where.schemas, tag, t: ct });
     case "progress":
     case "sla":
       return cellLabel(field, value, { tag, t: ct });
@@ -830,7 +834,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
   if (access.page.kind === "database") {
     const loaded = await loadView(user, access.page, config.viewId);
     const props = config.properties.map((id) => loaded.shown.find((f) => f.id === id)).filter((f): f is Field => !!f && f !== loaded.fields[0]);
-    const where = { zone: ctx.zone, hour12: (await userClockHours(user.id, contentLocale())) === 12, sprints: (loaded.settings as DatabaseSettings | undefined)?.sprints };
+    const where = { zone: ctx.zone, hour12: (await userClockHours(user.id, contentLocale())) === 12, sprints: (loaded.settings as DatabaseSettings | undefined)?.sprints, fields: loaded.fields, schemas: await rollupSchemas(user, access.page, loaded.fields, props) };
     return {
       title: heading,
       view: loaded.view.name,
@@ -896,10 +900,11 @@ async function counterData(ctx: Context, config: WidgetConfig<"counter">) {
   const rows = loaded.rows.filter(inGroup);
   const numbers = (list: Row[]) => (field ? list.map((r) => numberOf(r.cells[field.id])).filter((n) => Number.isFinite(n)) : []);
   const value = aggregate(numbers(rows), config.aggregate, rows.length);
+  const terms = field && config.aggregate !== "count" ? numberField(field, { fields: loaded.fields, schemas: await rollupSchemas(ctx.user, access.page, loaded.fields, [field]) }) : undefined;
   const format = (v: number | null) =>
     v === null
       ? "–"
-      : calculatedNumberText(v, config.aggregate === "count" ? undefined : field, localeTag(contentLocale()));
+      : calculatedNumberText(v, terms, localeTag(contentLocale()));
   let history: { day: string; value: number | null; estimated?: true }[] | undefined;
   if (config.history) {
     const key = createHash("sha256")

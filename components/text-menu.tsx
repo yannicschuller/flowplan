@@ -112,6 +112,7 @@ import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { followScroll, inView, keepInside, stopFollowing } from "@/lib/scroll-follow";
+import { onWindowResize } from "./window-resize";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
@@ -463,14 +464,14 @@ export function TextMenu({
       measureRef.current();
     };
     window.addEventListener("scroll", moved, true);
-    window.addEventListener("resize", close);
+    const unwatch = onWindowResize({ close, place: () => measureRef.current() });
     return () => {
       document.removeEventListener("mousedown", outside, true);
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", key);
       document.removeEventListener("keydown", typing);
       window.removeEventListener("scroll", moved, true);
-      window.removeEventListener("resize", close);
+      unwatch();
     };
   }, [place, close, editor]);
   useEffect(() => {

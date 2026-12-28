@@ -83,7 +83,6 @@
 /* "Jemandem direkt schreiben": a row like the conversations (icon, text,
    the same hover surface), muted until hovered. */
 .chat-nav-row.chat-nav-add {
-  width: 100%;
   border: 0;
   background: none;
   font: inherit;
@@ -170,6 +169,7 @@
   margin-block: 0;
 }
 .chat-overview-group h2 {
+  overflow-wrap: anywhere;
   font-size: var(--text-sm);
   color: var(--muted);
   margin: 20px 0 6px;
@@ -399,7 +399,12 @@
   align-items: baseline;
   gap: 8px;
 }
+.chat-message-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .chat-message-head time {
+  flex: none;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -580,11 +585,8 @@
   margin-left: auto;
 }
 /* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at the
-   right above the keyboard, right on the send button: the row ends before
-   it while it shows, and the tools scroll sideways where they do not fit. */
-html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-bar {
-  padding-right: calc(var(--control-touch) + var(--space-3));
-}
+   right above the keyboard; the row ends before it while it shows
+   (app/globals.css), and the tools scroll sideways where they do not fit. */
 html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
   min-width: 0;
   overflow-x: auto;
@@ -1069,7 +1071,7 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
     right: 8px;
   }
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .chat-message:not(:focus-within) .chat-message-tools:not(:has([data-state="open"])) {
     display: none;
   }

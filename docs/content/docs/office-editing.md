@@ -17,7 +17,7 @@ Betreibt die Administration einen eigenen Office-Server (Collabora Online, OnlyO
 - unter der Karte einer Datei in einem Dokument,
 - neben einer Datei in einer Dateien-Eigenschaft.
 
-Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts.
+Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Schreiben zwei gleichzeitig in dieselbe Zelle oder denselben Text einer Folie, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}
 
 ### Neue Dateien
 

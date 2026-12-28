@@ -627,7 +627,7 @@ async function propertyText(
         return id ? file?.name || ct("Datei nicht verfügbar", "File not available") : raw;
       }))
       .join(", ");
-  if (field.type === "checkbox") return value ? ct("Ja", "Yes") : ct("Nein", "No");
+  if (field.type === "checkbox" || (field.type === "formula" && typeof value === "boolean")) return value ? ct("Ja", "Yes") : ct("Nein", "No");
   // Created and edited time as ISO 8601 instants, like dates with time.
   if (field.type === "created_at" || field.type === "updated_at") return cellText(sqlTimestampToIso(value));
   if (field.type === "checklist")

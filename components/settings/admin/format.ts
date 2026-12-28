@@ -1,6 +1,7 @@
 // Numbers and times as the administration shows them.
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { counted } from "@/lib/counted";
 
 export const mb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB`;
 export const mbText = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: bytes < 10 * 1024 * 1024 ? 1 : 0 })} MB`;
@@ -9,7 +10,7 @@ export const duration = (seconds: number, t: (de: string, en: string) => string)
     ? t(`${Math.round(seconds / 60)} Min.`, `${Math.round(seconds / 60)} min`)
     : seconds < 86400
       ? t(`${Math.round(seconds / 3600)} Std.`, `${Math.round(seconds / 3600)} h`)
-      : t(`${Math.round(seconds / 86400)} Tage`, `${Math.round(seconds / 86400)} days`);
+      : counted(t, "days", Math.round(seconds / 86400));
 // "gerade eben", "vor 3 Std.", "gestern", "vor 41 Tagen".
 export const ago = (ms: number, t: (de: string, en: string) => string, now = Date.now()) => {
   const minutes = Math.round((now - ms) / 60_000);

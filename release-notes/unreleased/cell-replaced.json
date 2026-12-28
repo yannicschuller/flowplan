@@ -1,6 +1,8 @@
 {
   "section": "fixes",
-  "de": "Datenbanken: Ändert jemand anderes einen Wert, während du ihn gerade tippst, sagt Flowplan dir das und zeigt deinen Text. Bisher verschwand er ohne Hinweis.",
-  "en": "Databases: when somebody else changes a value while you are typing it, Flowplan tells you and shows your text. Until now it disappeared without a word.",
+  "de": "Datenbanken: Ändert jemand anderes einen Wert, während du ihn gerade tippst, bleibt dein Text stehen. Beim Speichern fragt Flowplan, welcher der beiden Werte zählt.",
+  "en": "Databases: when somebody else changes a value while you are typing it, your text stays. On saving, Flowplan asks which of the two values counts.",
+  "fr": "Bases de données : si quelqu’un modifie une valeur pendant que vous la saisissez, votre texte reste. À l’enregistrement, Flowplan demande laquelle des deux valeurs compte.",
+  "zh": "数据库：当你正在输入某个值时，如果其他人更改了它，你输入的文字会保留。保存时，Flowplan 会询问以哪个值为准。",
   "issues": []
 }

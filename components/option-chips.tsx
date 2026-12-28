@@ -11,7 +11,7 @@ export function coloredChoices(f: Field, value: unknown) {
   return (
     <span className="tags">
       {values.map((v, i) => (
-        <span key={v + i} className={choiceChipClass(f, v)}>
+        <span key={v + i} className={choiceChipClass(f, v)} title={v}>
           {v}
         </span>
       ))}

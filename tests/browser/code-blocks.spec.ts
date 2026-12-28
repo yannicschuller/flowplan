@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { allowClipboard, pageErrors, readClipboard } from "./engines";
 import { startWriting } from "./phone-bar";
 // The language picker (components/code-language-picker.tsx): a button with
 // the full name, a search in a list below it.
@@ -8,6 +9,20 @@ async function pickLanguage(scope: Locator, query: string) {
   const search = scope.page().getByRole("combobox", { name: "Sprache suchen", exact: true });
   await search.fill(query);
   await search.press("Enter");
+}
+// The code marked and deleted with the key, as a person does it. (fill("")
+// uses the browser's own delete, with which WebKit now and then takes the
+// whole block away.)
+async function emptyCode(scope: Locator) {
+  const code = scope.locator("pre code");
+  await code.click();
+  await code.evaluate((el) => {
+    const { editor } = el.closest(".ProseMirror") as HTMLElement & { editor: { state: { selection: { $from: { start(): number; end(): number } } }; commands: { setTextSelection(range: { from: number; to: number }): boolean } } };
+    const { $from } = editor.state.selection;
+    editor.commands.setTextSelection({ from: $from.start(), to: $from.end() });
+  });
+  await scope.page().keyboard.press("Backspace");
+  await expect(code).toHaveText("");
 }
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -36,23 +51,22 @@ async function fixture(page: Page, title: string, kind = "document") {
 }
 test("code blocks select languages, preserve literal input, indent, wrap and copy on desktop and mobile", async ({
   page,
-  context,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const f = await fixture(
     page,
     `Code editor ${info.project.name} ${Date.now()}`,
   );
-  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: f.origin,
-  });
+  await allowClipboard(page, f.origin);
   await page.goto(`/#page=${f.host.id}`);
   await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();
-  await page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first().click();
+  // A finger on a phone: a mouse pressed there takes the focus from the search
+  // field, and the sheet moves with the keyboard before the button is let go.
+  const entry = page.locator(".slash-menu").getByRole("option", { name: /^Code / }).first();
+  await (info.project.name === "mobile" ? entry.tap() : entry.click());
   const block = page.locator(".code-block-view"),
     code = block.locator("pre code");
   await expect(block).toBeVisible();
@@ -60,7 +74,7 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
     'const message = "<script>alert(1)</script>";\nconsole.log(message);';
   await code.click();
   await page.evaluate((text) => navigator.clipboard.writeText(text), source);
-  await page.keyboard.press("ControlOrMeta+V");
+  await page.keyboard.press("ControlOrMeta+v");
   await expect(code).toHaveText(source);
   // Pasted code in a plain block: a suggestion, applied only on a click.
   const suggestion = block.getByRole("button", { name: "Sieht aus wie JavaScript – übernehmen?", exact: true });
@@ -85,7 +99,7 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
   const text = await code.textContent();
   await block.getByRole("button", { name: "Kopieren", exact: true }).click();
   await expect(block.getByRole("button", { name: "Kopiert", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  expect(await readClipboard(page)).toBe(text);
   await expect
     .poll(async () => (await f.read()).html)
     .toContain("language-javascript");
@@ -183,7 +197,7 @@ test("record code appears highlighted in feeds and public pages and remains edit
   await pickLanguage(entry, "ruby");
   // The new language applies (and re-highlights) before the code is replaced.
   await expect(languageButton(entry)).toHaveAccessibleName("Code-Sprache: Ruby");
-  await entry.locator("pre code").fill("");
+  await emptyCode(entry);
   await expect(entry.locator("pre code")).toHaveText("");
   await entry.locator("pre code").click();
   await page.keyboard.insertText("def greet(name)");
@@ -224,7 +238,7 @@ test("record code appears highlighted in feeds and public pages and remains edit
       exact: true,
     });
     await pickLanguage(editor, "javascript");
-    await editor.locator("pre code").fill("");
+    await emptyCode(editor);
     await editor.locator("pre code").click();
     await guest.keyboard.insertText(
       'const value = "<img src=x onerror=alert(1)>";',

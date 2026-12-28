@@ -11,6 +11,7 @@ import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { deviceKindNames, deviceName, deviceOf, deviceUnits, formatPower, portConnections, zeroU } from "@/lib/whiteboard-rack";
+import { useBackLayer } from "../use-back-layer";
 
 export type CardState = { id: string; via: "hover" | "touch" | "key" } | null;
 const OPEN_DELAY = 550,
@@ -159,6 +160,7 @@ export function DeviceCard({
   useLayoutEffect(() => {
     if (focusFirst && placed) ref.current?.focus({ preventScroll: true });
   }, [focusFirst, placed]);
+  useBackLayer(!!device, () => onClose(false));
   if (!device) return null;
   const name = deviceName(item, t);
   const kind = t(...deviceKindNames[device.kind]);

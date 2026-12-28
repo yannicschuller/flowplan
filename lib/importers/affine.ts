@@ -736,7 +736,7 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
   let current: string | null = null;
   const live = ws.docs.filter((d) => !d.trash);
   const trashed = ws.docs.length - live.length;
-  if (trashed) warnings.add(`${trashed} Dokumente im Papierkorb werden nicht übernommen.`);
+  if (trashed) warnings.add(trashed === 1 ? "1 Dokument im Papierkorb wird nicht übernommen." : `${trashed} Dokumente im Papierkorb werden nicht übernommen.`);
   // More documents than one import may bring (#82): counted, not converted.
   if (live.length > maxImportPages()) {
     for (const w of ws.warnings) warnings.add(w);
@@ -998,12 +998,12 @@ export function parseAffine(ws: AWorkspace, fallbackTitle: string, options: Affi
   const homes = attachRowDocs(pages, claims, { byId, extraLinks, placeOf, titleOf, warn: (m) => warnings.add(m) });
   const below = placeLinkedDocs(pages, homes, linksFrom);
   if (below)
-    warnings.add(`${below} Dokumente, die nur aus Dokumenten in Datenbankeinträgen verlinkt sind, liegen unter der Datenbank (Einträge haben keine Unterseiten).`);
-  if (canvasDatabases) warnings.add(`${canvasDatabases} Datenbanken stehen in AFFiNE nur auf dem Whiteboard; sie werden Datenbankseiten unter ihrem Dokument.`);
-  if (templateLinks) warnings.add(`${templateLinks} Links auf Vorlagen werden als Text übernommen.`);
-  if (affineIcons) warnings.add(`${affineIcons} Symbole aus AFFiNEs Symbolbibliothek werden nicht übernommen (nur Emojis).`);
-  if (dropped) warnings.add(`${dropped} Elemente auf Whiteboards konnten nicht übernommen werden.`);
-  if (missingFiles) warnings.add(`${missingFiles} Bilder oder Anhänge fehlen in der Datei.`);
+    warnings.add(below === 1 ? "1 Dokument, das nur aus Dokumenten in Datenbankeinträgen verlinkt ist, liegt unter der Datenbank (Einträge haben keine Unterseiten)." : `${below} Dokumente, die nur aus Dokumenten in Datenbankeinträgen verlinkt sind, liegen unter der Datenbank (Einträge haben keine Unterseiten).`);
+  if (canvasDatabases) warnings.add(canvasDatabases === 1 ? "1 Datenbank steht in AFFiNE nur auf dem Whiteboard; sie wird eine Datenbankseite unter ihrem Dokument." : `${canvasDatabases} Datenbanken stehen in AFFiNE nur auf dem Whiteboard; sie werden Datenbankseiten unter ihrem Dokument.`);
+  if (templateLinks) warnings.add(templateLinks === 1 ? "1 Link auf eine Vorlage wird als Text übernommen." : `${templateLinks} Links auf Vorlagen werden als Text übernommen.`);
+  if (affineIcons) warnings.add(affineIcons === 1 ? "1 Symbol aus AFFiNEs Symbolbibliothek wird nicht übernommen (nur Emojis)." : `${affineIcons} Symbole aus AFFiNEs Symbolbibliothek werden nicht übernommen (nur Emojis).`);
+  if (dropped) warnings.add(dropped === 1 ? "1 Element auf einem Whiteboard konnte nicht übernommen werden." : `${dropped} Elemente auf Whiteboards konnten nicht übernommen werden.`);
+  if (missingFiles) warnings.add(missingFiles === 1 ? "1 Bild oder Anhang fehlt in der Datei." : `${missingFiles} Bilder oder Anhänge fehlen in der Datei.`);
 
   // Collections: their documents as of the import, and the rules as text.
   const now = Date.now();
@@ -1147,12 +1147,12 @@ function attachRowDocs(
     const home = homes.get(owner)!;
     page.parent = ancestors(home).has(page.key) ? attached.get(owner)!.parent ?? ROOT : home;
   }
-  if (lostTags) ctx.warn(`${lostTags} Dokumente in Datenbankeinträgen haben Tags, die Datenbank aber keine Spalte „Tags“; diese Tags werden nicht übernommen.`);
-  if (lostProperties) ctx.warn(`${lostProperties} Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte und werden nicht übernommen.`);
+  if (lostTags) ctx.warn(lostTags === 1 ? "1 Dokument in einem Datenbankeintrag hat Tags, die Datenbank aber keine Spalte „Tags“; diese Tags werden nicht übernommen." : `${lostTags} Dokumente in Datenbankeinträgen haben Tags, die Datenbank aber keine Spalte „Tags“; diese Tags werden nicht übernommen.`);
+  if (lostProperties) ctx.warn(lostProperties === 1 ? "1 Eigenschaft von Dokumenten in Datenbankeinträgen hat keine passende Spalte und wird nicht übernommen." : `${lostProperties} Eigenschaften von Dokumenten in Datenbankeinträgen haben keine passende Spalte und werden nicht übernommen.`);
   // Where the unusual cases went (#117).
-  if (shared) ctx.warn(`${shared} Datenbankeinträge nennen ein Dokument, das schon Inhalt eines anderen Eintrags ist; sie verlinken auf diesen Eintrag.`);
-  if (linked) ctx.warn(`${linked} Datenbankeinträge nennen einen Journaltag oder das Dokument ihrer Datenbank; sie verlinken darauf.`);
-  if (inFolders) ctx.warn(`${inFolders} Dokumente in Datenbankeinträgen liegen in AFFiNE auch in Ordnern; die Ordner verlinken auf den Eintrag.`);
+  if (shared) ctx.warn(shared === 1 ? "1 Datenbankeintrag nennt ein Dokument, das schon Inhalt eines anderen Eintrags ist; er verlinkt auf diesen Eintrag." : `${shared} Datenbankeinträge nennen ein Dokument, das schon Inhalt eines anderen Eintrags ist; sie verlinken auf diesen Eintrag.`);
+  if (linked) ctx.warn(linked === 1 ? "1 Datenbankeintrag nennt einen Journaltag oder das Dokument seiner Datenbank; er verlinkt darauf." : `${linked} Datenbankeinträge nennen einen Journaltag oder das Dokument ihrer Datenbank; sie verlinken darauf.`);
+  if (inFolders) ctx.warn(inFolders === 1 ? "1 Dokument in einem Datenbankeintrag liegt in AFFiNE auch in einem Ordner; der Ordner verlinkt auf den Eintrag." : `${inFolders} Dokumente in Datenbankeinträgen liegen in AFFiNE auch in Ordnern; die Ordner verlinken auf den Eintrag.`);
   return homes;
 }
 

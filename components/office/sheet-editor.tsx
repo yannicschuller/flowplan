@@ -32,6 +32,7 @@ import { Session } from "./sheet/session";
 import { Tabs } from "./sheet/tabs";
 import { gatherHandles } from "./sheet/handles";
 import { notePen } from "./sheet/pen";
+import { tellOverwritten } from "../replaced-draft";
 import { sheetFormats } from "./sheet/formats";
 import { Item, Line, menuHost, Toolbar, type Grid } from "./sheet/toolbar";
 import { catchTyping, waiting } from "./sheet/typing";
@@ -167,6 +168,7 @@ function Editor({ view, unseen, peers, file, channel, readOnly, dark }: Open & {
   const last = useRef<Clipping | null>(null);
   view.readOnly = readOnly;
   view.offered = ({ strict, more }) => showNotice(more?.error || (strict === "stop" ? t("Diese Zelle nimmt nur Werte aus ihrer Liste.", "This cell only takes values from its list.") : t("Der Wert steht nicht in der Liste dieser Zelle.", "The value is not in the list of this cell.")));
+  view.overwritten = tellOverwritten;
   view.dark = dark;
 
   const grid = useMemo<Grid>(() => {

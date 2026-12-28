@@ -52,7 +52,13 @@ export function SheetTapes({
   const keyHints = useKeyboardHints();
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraftState] = useState<Draft | null>(null);
+  // Let go right after a move, the last drawing does not have it yet.
+  const draftNow = useRef<Draft | null>(null);
+  const setDraft = (next: Draft | null) => {
+    draftNow.current = next;
+    setDraftState(next);
+  };
   const [selected, setSelected] = useState<string | null>(null);
   if (!tapes.length && !taping) return null;
   // A point of the pointer in the sheet's points.
@@ -71,11 +77,13 @@ export function SheetTapes({
     setDraft({ pointer: event.pointerId, x: p.x, y: p.y, box: null });
   };
   const move = (event: React.PointerEvent) => {
+    const draft = draftNow.current;
     if (!draft || draft.pointer !== event.pointerId) return;
     const p = at(event);
     setDraft({ ...draft, box: { x: Math.min(draft.x, p.x), y: Math.min(draft.y, p.y), w: Math.abs(p.x - draft.x), h: Math.abs(p.y - draft.y) } });
   };
   const up = (event: React.PointerEvent) => {
+    const draft = draftNow.current;
     if (!draft || draft.pointer !== event.pointerId) return;
     const box = draft.box;
     setDraft(null);

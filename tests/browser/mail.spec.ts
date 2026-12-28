@@ -285,6 +285,12 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(compose).toBeVisible();
     const box = (await compose.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1);
+    // With a hardware keyboard's hints on, too: no shortcut in "Senden", and
+    // nothing of the row beyond the screen.
+    await page.evaluate(() => document.documentElement.setAttribute("data-keyboard-hints", "on"));
+    await expect(compose.locator(".mail-compose-foot kbd")).toBeHidden();
+    const ends = await compose.locator(".mail-compose-foot button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().right));
+    expect(Math.max(...ends)).toBeLessThanOrEqual(page.viewportSize()!.width);
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
     await back.click();
     await expect(list).toBeVisible();

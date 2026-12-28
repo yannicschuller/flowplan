@@ -18,6 +18,7 @@ import { MarketplaceLink, PublishButton } from "./marketplace";
 import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
 import type { FlowletOrigin } from "@/lib/flowlet-signature";
 import type { ConsentState } from "@/lib/flowlets";
+import { counted } from "@/lib/counted";
 
 type Flowlet = {
   id: string;
@@ -291,7 +292,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                         day(v.createdAt),
                         v.author,
                         v.marketplace ? t(`Marketplace, von ${v.marketplace.publisher}`, `Marketplace, by ${v.marketplace.publisher}`) : sources[v.source],
-                        t(`${v.files} Dateien`, `${v.files} files`),
+                        counted(t, "files", v.files),
                         size(v.size),
                       ]
                         .filter(Boolean)

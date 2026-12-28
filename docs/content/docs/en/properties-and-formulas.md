@@ -11,7 +11,7 @@ Relations connect databases, rollups calculate across linked records, formulas c
 
 ## Edit properties
 
-A click on the column header or **View and properties** opens the property dialog: name, type (one of {{facts.fieldTypes}} property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to formulas with a numeric result; date fields show short, long or ISO dates and optionally times. Below the field, **+ Time** shows a time field that starts at 09:00 (on today if there is no date yet); **Remove time** makes it an all-day date again, and **Remove date** clears both date and time. {since=0.9.8}
+A click on the column header or **View and properties** opens the property dialog: name, type (one of {{facts.fieldTypes}} property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, **+ Time** shows a time field that starts at 09:00 (on today if there is no date yet); **Remove time** makes it an all-day date again, and **Remove date** clears both date and time. {since=0.9.8}
 
 A date's **Time format** **Automatic** follows the reader's [time format](/languages#time-format-24-or-12-hours); **24 hours** or **12 hours** applies to everyone. A formula with **Format** **Date** shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}
 
@@ -143,15 +143,15 @@ Linked records show their icon. Clicking one opens it in a window over the curre
 
 :::
 
-Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Values from databases someone may not read are not loaded for that person.
+Earliest and latest date over **Created at** or **Edited at** give an instant in UTC, shown in your time zone. Number rollups appear as a number, progress bar, progress ring or rating, with an adjustable target value. Sum, average, median, minimum, maximum and range take the property's currency and unit. {since=0.17.1} Values from databases someone may not read are not loaded for that person.
 
 ## AI properties
 
-When [AI](/ai) is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. See [AI in databases](/ai-actions#ai-in-databases).
+When [AI](/ai) is switched on, a property can take its value from an instruction to the AI. See [AI in databases](/ai-actions#ai-in-databases).
 
 ## Formulas
 
-Choose the type **Formula** in the property dialog. The editor offers 58 functions with search and examples, suggestions while you type and a live preview on a record.
+Choose the type **Formula** in the property dialog. The editor offers 58 functions with search and examples, suggestions and a live preview.
 
 ```
 round(prop("Effort") * prop("Hourly rate"), 2)
@@ -164,6 +164,7 @@ if(prop("Done"), "✓", concat(format(dateBetween(prop("Due"), today(), "days"))
 - References with `prop("Name")` stay valid when the property is renamed.
 - Syntax errors show their position and prevent saving.
 - Numeric results are available in filters, sorting, charts and column calculations.
+- True or false shows **Yes** or **No**; the API and CSV keep `true` and `false`. {since=0.17.1}
 - Date functions calculate in UTC unless a zone is given; `now()` and `today()` update every minute.
 - If a date is empty, date functions return an empty result instead of `#ERROR`. In comparisons of numbers it counts as 0: `dateBetween(prop("Due"), today()) < 3` also matches records without a date unless `!empty(prop("Due")) &&` stands before it.
 - Dates compare directly, and `and`, `or`, `not` also work as words: `prop("Due") < today() and not prop("Done")`. Days start at midnight UTC; an empty date never matches. {since=0.17.0}

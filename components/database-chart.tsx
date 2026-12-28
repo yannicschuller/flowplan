@@ -34,6 +34,7 @@ import {
   type ChartSeries,
   type SeriesValue,
 } from "@/lib/database-chart";
+import { numberFields } from "@/lib/cell-label";
 import { cellText } from "@/lib/cell-text";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
@@ -1103,7 +1104,7 @@ function FlowGraphic({ data, config }: { data: NonNullable<ReturnType<typeof cha
       />
       {data.graph.dropped > 0 && (
         <p className="muted" role="status">
-          {t(
+          {data.graph.dropped === 1 ? t("1 Fluss fehlt im Diagramm (Kreis, gleiche Quelle und Ziel oder negativer Betrag); die Wertetabelle enthält alle.", "1 flow is left out of the diagram (cycle, same source and target or negative amount); the value table contains all of them.") : t(
             `${data.graph.dropped} Flüsse fehlen im Diagramm (Kreise, gleiche Quelle und Ziel oder negative Beträge); die Wertetabelle enthält alle.`,
             `${data.graph.dropped} flows are left out of the diagram (cycles, same source and target or negative amounts); the value table contains all of them.`,
           )}
@@ -1192,19 +1193,21 @@ export default function DatabaseChart({
   );
   // What is shown: dates as the reader writes them (#1813). The CSV keeps
   // the sortable labels and plain numbers.
-  const groupField = fields.find((f) => f.id === config.xField),
-    seriesDate = fields.find((f) => f.id === config.seriesField);
+  // Numbers of a rollup in the currency and unit of what it sums up.
+  const valued = useMemo(() => numberFields(fields, schemas), [fields, schemas]);
+  const groupField = valued.find((f) => f.id === config.xField),
+    seriesDate = valued.find((f) => f.id === config.seriesField);
   const timeline = !flow && chartDateField(groupField);
   const shownPoints = flow ? points : points.map((p) => ({ ...p, label: chartDateLabel(p.key, p.label, groupField, config.dateBucket, t) }));
   const shownSeries = config.measures?.length ? series : series.map((x) => ({ ...x, label: chartDateLabel(x.key, x.label, seriesDate, config.dateBucket, t) }));
-  const number: NumberText = (n) => chartNumberText(n, config.aggregate, config.yField, fields);
+  const number: NumberText = (n) => chartNumberText(n, config.aggregate, config.yField, valued);
   const numberOf = (key: string): NumberText => {
     const measure = config.measures?.[Number(key.slice(1)) - 1];
-    return measure && series.length && key !== "m0" ? (n) => chartNumberText(n, measure.aggregate, measure.field, fields) : number;
+    return measure && series.length && key !== "m0" ? (n) => chartNumberText(n, measure.aggregate, measure.field, valued) : number;
   };
   // One axis for several values: with a format only if they share it.
   const oneFormat = !config.measures?.length || new Set(series.map((x) => numberOf(x.key)(1.5))).size <= 1;
-  const axisNumber = (n: number, whole: boolean) => (oneFormat ? chartNumberText(n, config.aggregate, config.yField, fields, whole) : plainNumber(n));
+  const axisNumber = (n: number, whole: boolean) => (oneFormat ? chartNumberText(n, config.aggregate, config.yField, valued, whole) : plainNumber(n));
   const withSeries = series.length > 0 && config.kind !== "donut";
   // Further values: series are measures, a total across them means nothing.
   const measured = !!config.measures?.length && series.length > 0;

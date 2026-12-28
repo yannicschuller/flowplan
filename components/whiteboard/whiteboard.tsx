@@ -226,6 +226,8 @@ import { presentationSlides } from "@/lib/whiteboard-frames";
 // Workshop facilitation: private mode, planning poker, timer music, gathering.
 import { boardSignal, useFacilitation, type ToolPanel } from "./facilitation";
 import { useBreakoutFollow } from "./breakout-follow";
+import { watchTexts } from "@/lib/whiteboard-lost-text";
+import { tellOverwritten } from "../replaced-draft";
 import { sharedUpdate } from "@/lib/whiteboard-private-mode";
 // Rack planning: racks, devices, ports and cables (#90).
 import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remapRack, snapDevice, RACK_HEADER, RACK_U, RACK_FOOTER, RACK_MAX_U } from "@/lib/whiteboard-rack";
@@ -256,6 +258,7 @@ import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
+import { useBackLayer } from "../use-back-layer";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -811,6 +814,24 @@ export default function Whiteboard({
       doc.off("update", onUpdate);
     };
   }, [doc, itemsMap, read, keep]);
+  // Somebody else changed a text: an open field shows it, so that what is
+  // typed next goes on from there; one's own text that went is told.
+  const openText = useRef<string | null>(null);
+  openText.current = editing;
+  useEffect(
+    () =>
+      watchTexts(itemsMap, {
+        lost: tellOverwritten,
+        replaced: (element, text) => {
+          const field = openText.current === element ? container.current?.querySelector<HTMLTextAreaElement>("textarea.wb-editor") : null;
+          if (!field || field.value === text) return;
+          const at = Math.min(field.selectionStart, text.length);
+          field.value = text;
+          field.setSelectionRange(at, at);
+        },
+      }),
+    [itemsMap],
+  );
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
     try {
@@ -1438,6 +1459,14 @@ export default function Whiteboard({
       document.removeEventListener("keydown", key, true);
     };
   }, [moreOpen, actionsOpen, plusOpen, moderationOpen]);
+  useBackLayer(moreOpen || actionsOpen || plusOpen || moderationOpen, () => {
+    setMoreOpen(false);
+    setActionsOpen(false);
+    setPlusOpen(false);
+    setModerationOpen(false);
+  });
+  // (Private mode and estimating too, components/whiteboard/facilitation.tsx.)
+  useBackLayer(!!toolPanel, () => setToolPanel(null));
   // A tool's setup panel stays open while people work on the board (votes
   // are cast with it open); Escape in it closes it, back to "Moderation".
   useEffect(() => {
@@ -2922,9 +2951,10 @@ export default function Whiteboard({
         (s) => new Set([...(g.add ? s : []), ...extras.expand(inside.map((i) => i.id))]),
       );
     } else if (g.kind === "create") {
-      // A quick tap lifts before the board has re-rendered (once per frame):
-      // the new item is in the shared map, not yet in `byId`.
-      const item = byId.get(g.id) || (itemsMap.get(g.id)?.toJSON() as WhiteboardItem | undefined);
+      // Lifted before the board has re-rendered (once per frame): `byId`
+      // lacks the new item after a quick tap and has it without the size
+      // of a quick drag. The shared map knows both.
+      const item = itemsMap.get(g.id)?.toJSON() as WhiteboardItem | undefined;
       // A click without dragging gives a default size.
       if (item && item.w < 12 && item.h < 12)
         change(() =>
@@ -2938,7 +2968,7 @@ export default function Whiteboard({
       setTool("select");
       setSelection(new Set([g.id]));
     } else if (g.kind === "connector") {
-      const item = byId.get(g.id) || (itemsMap.get(g.id)?.toJSON() as WhiteboardItem | undefined);
+      const item = itemsMap.get(g.id)?.toJSON() as WhiteboardItem | undefined;
       if (
         item &&
         item.from &&

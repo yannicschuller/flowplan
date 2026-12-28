@@ -193,7 +193,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
             </button>
           )}
           {/* Visible feedback (#707): the button confirms the copy, a refused
-              copy selects the code. */}
+              copy shows it in a field to copy by hand. */}
           <CopyButton value={node.textContent} />
           {editable && (
             <CodeBlockMenu

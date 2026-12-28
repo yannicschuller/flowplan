@@ -6,6 +6,7 @@
 // tool's terms and Flowplan's (lib/migration-glossary.ts).
 import { useRef, useState } from "react";
 import { ArrowRight, CheckCircle, Equals, Minus, Sparkle, UploadSimple, WarningCircle } from "@phosphor-icons/react";
+import { importedLine } from "@/lib/counted";
 import { MIGRATION_SOURCES, migrationSource, type MigrationSource } from "@/lib/migration-sources";
 import { MIGRATION_GLOSSARY, SHARED_HABITS, type GlossaryEntry } from "@/lib/migration-glossary";
 import type { OnboardingSource } from "@/lib/getting-started-items";
@@ -161,10 +162,7 @@ export function ImportPanel({
         <p className="onboarding-import-done" role="status">
           <CheckCircle size={18} weight="fill" aria-hidden />
           <span>
-            {t(
-              `${done.pages} Seiten, ${done.rows} Datenbankeinträge und ${done.files} Dateien importiert.`,
-              `${done.pages} pages, ${done.rows} database records and ${done.files} files imported.`,
-            )}
+            {importedLine(t, done)}
           </span>
         </p>
       )}

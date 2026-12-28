@@ -26,6 +26,7 @@ import { InkSlider, SectionHead, Segmented, SettingSwitch } from "./panel-parts"
 import { RulerSection, ShapeFillSection, ShapeKindSection, ShapeLineSection, ShapePreview } from "./shape-panel";
 import { AlignControls, LookToggles } from "./text-style-bar";
 import { LINE_HEIGHT } from "@/lib/ink/model";
+import { useBackLayer } from "../use-back-layer";
 
 type T = ReturnType<typeof useT>;
 const STYLED: InkTool[] = ["pen", "highlighter", "text"];
@@ -289,6 +290,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
       onClick={() => editor.setStyle({ color: c })}
     />
   );
+  useBackLayer(picker, () => setPicker(false));
   return (
     <section className="ink-panel-sec" aria-labelledby={id}>
       <SectionHead id={id} label={t("Farbe", "Colour")} value={color.toUpperCase()} />

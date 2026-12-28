@@ -14,6 +14,7 @@ import { PageIcon } from "../ui";
 import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
 import { resolveDropped, takeDropped, takePasted, type Dropped } from "@/lib/dropped-files";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
+import { draftText, readChatDraft, writeChatDraft } from "@/lib/chat-drafts";
 import type { MediaPick } from "../media-picker";
 import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
@@ -47,6 +48,7 @@ export function ChatComposer({
   submitLabel,
   autoFocus,
   draftKey,
+  deviceKey,
   schedule,
   allowEmpty,
   presence,
@@ -73,6 +75,9 @@ export function ChatComposer({
   autoFocus?: boolean;
   // Unsent text kept per conversation in this tab.
   draftKey?: string;
+  // Where this device keeps it too (lib/chat-drafts.ts). Never given for an
+  // encrypted conversation, nor while it is not known whether it is one.
+  deviceKey?: string;
   // Sending later (#951): the composer offers a time.
   schedule?: (text: string, files: MediaPick[], at: number) => Promise<boolean>;
   // Sending without text (a call's announcement, components/chat/chat-call.tsx).
@@ -120,11 +125,39 @@ export function ChatComposer({
     el.setSelectionRange(want.start, want.end);
   });
   const listId = useId();
+  // On its way out: no draft any more, whatever happens to the app meanwhile.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (!draftKey) return;
+    if (!draftKey || leaving.current) return;
     drafts.set(draftKey, text);
     draftRefs.set(draftKey, refs);
   }, [draftKey, text, refs]);
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!deviceKey || leaving.current) return;
+    if (draftKey) kept.set(deviceKey, draftKey);
+    if (loaded.current !== deviceKey) {
+      loaded.current = deviceKey;
+      const draft = text ? null : readChatDraft(deviceKey);
+      if (draft) {
+        setText(draft.text);
+        setRefs(draft.refs);
+        return;
+      }
+    }
+    writeChatDraft(deviceKey, { text, refs });
+  }, [draftKey, deviceKey, text, refs]);
+  // Sent or emptied in another tab: not a draft here either.
+  useEffect(() => {
+    if (!deviceKey) return;
+    const other = (e: StorageEvent) => {
+      if (e.key !== deviceKey || e.newValue !== null || !e.oldValue || leaving.current) return;
+      const gone = draftText(e.oldValue);
+      setText((now) => (now === gone ? "" : now));
+    };
+    window.addEventListener("storage", other);
+    return () => window.removeEventListener("storage", other);
+  }, [deviceKey]);
   useEffect(() => {
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
@@ -188,23 +221,37 @@ export function ChatComposer({
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
+    const at = later ? new Date(later).getTime() : NaN;
+    if (later !== null && schedule && !(at > Date.now())) return field.current?.focus();
     setSending(true);
     onTyping?.(false);
+    leaving.current = true;
+    if (draftKey) {
+      drafts.delete(draftKey);
+      draftRefs.delete(draftKey);
+    }
+    if (deviceKey) writeChatDraft(deviceKey, { text: "", refs: [] });
+    let gone = false;
     try {
-      const at = later ? new Date(later).getTime() : NaN;
-      if (later !== null && schedule && !(at > Date.now())) return;
       if (await (later !== null && schedule ? schedule(body, files, at) : onSend(body, files))) {
+        gone = true;
         setLater(null);
         setText("");
         setRefs([]);
         // Only what went out: a file pasted meanwhile stays for the next one.
         setFiles((all) => all.filter((f) => !files.includes(f)));
-        if (draftKey) {
-          drafts.delete(draftKey);
-          draftRefs.delete(draftKey);
-        }
       }
     } finally {
+      leaving.current = false;
+      // Not taken (a time that did not work out): a draft again.
+      if (!gone) {
+        const now = field.current?.value ?? text;
+        if (draftKey) {
+          drafts.set(draftKey, now);
+          draftRefs.set(draftKey, refs);
+        }
+        if (deviceKey) writeChatDraft(deviceKey, { text: now, refs });
+      }
       setSending(false);
       field.current?.focus();
     }
@@ -519,3 +566,14 @@ function localInput(ms: number) {
 // Unsent texts of this tab, per conversation (and thread).
 const drafts = new Map<string, string>();
 const draftRefs = new Map<string, ComposerRef[]>();
+// Which of them this device keeps under which key: sent or emptied in another
+// tab, a conversation that is not open here forgets it as well.
+const kept = new Map<string, string>();
+if (typeof window !== "undefined")
+  window.addEventListener("storage", (e) => {
+    if (!e.key || e.newValue !== null || !e.oldValue) return;
+    const draftKey = kept.get(e.key);
+    if (!draftKey || drafts.get(draftKey) !== draftText(e.oldValue)) return;
+    drafts.delete(draftKey);
+    draftRefs.delete(draftKey);
+  });

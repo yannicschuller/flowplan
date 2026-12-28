@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
 
 const localDay = (date: Date) => {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -8,8 +9,7 @@ const localDay = (date: Date) => {
 test("a journal creates today's page, carries open tasks over and lists past days", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

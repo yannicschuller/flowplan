@@ -2,6 +2,7 @@
 // lib/zip-import.ts; lib/importers/notion-props.ts).
 import type { Field } from "./types";
 import { yesNoWord } from "./checkbox-words";
+import { columnReading, readColumnDate, type ColumnReading } from "./table-database";
 
 const monthNames = [
   "january",
@@ -38,8 +39,8 @@ function monthOf(name: string) {
 }
 // Notion writes "September 24, 2026" (optionally with a time) or ISO dates;
 // in other languages "24 septembre 2026", "24. September 2026", "24 de
-// septiembre de 2026" (#1719).
-export function importDate(value: string): string | null {
+// septiembre de 2026" (#1719), "24/12/2026" as its column reads it.
+export function importDate(value: string, reading?: ColumnReading): string | null {
   const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(value);
   if (iso) return iso[1];
   const long = /^([A-Za-z]+) (\d{1,2}), (\d{4})/.exec(value);
@@ -48,6 +49,8 @@ export function importDate(value: string): string | null {
     if (month >= 0)
       return `${long[3]}-${String(month + 1).padStart(2, "0")}-${long[2].padStart(2, "0")}`;
   }
+  const slashed = /^\d{1,2}\/\d{1,2}\/\d{4}(?!\d)/.exec(value);
+  if (slashed) return readColumnDate(slashed[0], reading);
   const day = /^(\d{1,2})(?:er|\.|º)? (?:de )?([\p{L}.]{3,20}) (?:de )?(\d{4})(?!\d)/u.exec(value);
   const month = day && Number(day[1]) >= 1 && Number(day[1]) <= 31 ? monthOf(day[2]) : undefined;
   if (day && month) return `${day[3]}-${String(month).padStart(2, "0")}-${day[1].padStart(2, "0")}`;
@@ -65,7 +68,8 @@ export function inferField(
     return { id: fid, name, type: "number" };
   if (filled.every((v) => yesNoWord(v) !== null))
     return { id: fid, name, type: "checkbox" };
-  if (filled.every((v) => importDate(v)))
+  const reading = columnReading(filled);
+  if (filled.every((v) => importDate(v, reading)))
     return { id: fid, name, type: "date" };
   const distinct = [...new Set(filled)];
   if (distinct.length <= 12 && filled.length >= distinct.length * 2)

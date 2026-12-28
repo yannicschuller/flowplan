@@ -69,7 +69,7 @@ import { TASK_TEXT_MAX } from "./task-text-max";
 import { mayHear } from "./comment-recipients";
 import { personCell, personIds } from "./person-values";
 import { recordPageEdit } from "./page-activity";
-import { assertMinutesLeft, liveEnabled, transcriptionLimits, transcriptionQuota } from "./transcription-quota";
+import { assertMinutesLeft, liveEnabled, recordingTooLong, transcriptionLimits, transcriptionQuota } from "./transcription-quota";
 import { TranscribeError, transcribe, transcribeMaxBytes, transcriptionEnabled, whisperPrompt, type TranscriptSegment } from "./transcribe";
 import { webmClusters, webmHeader, webmWindow } from "./webm";
 import { speakerNumbers } from "./transcript";
@@ -618,7 +618,7 @@ export async function storeMeetingChunk(user: Identity, meetingId: string, input
   // this never refuses one too early; its length is checked when it is
   // transcribed).
   if (session.limitMs && input.index * MEETING_CHUNK_SECONDS * 1000 > session.limitMs + MEETING_CHUNK_SECONDS * 1000)
-    throw new HttpError(413, `Die Aufnahme ist zu lang: höchstens ${Math.round(session.limitMs / 60_000)} Minuten je Aufnahme.`);
+    throw new HttpError(413, recordingTooLong(Math.round(session.limitMs / 60_000)));
   // The meeting's length, the person's open recordings and the room (the
   // audio may stay, retention): counted with everything this person has
   // staged and recorded in one step per person, so parallel pieces and
@@ -669,7 +669,7 @@ export async function finishMeetingSession(user: Identity, meetingId: string, in
   const session = ownSession(row, user, b.session);
   if (session.state !== "recording") return await meetingStatus(user, row.id);
   if (session.limitMs && b.durationMs > session.limitMs + 5_000)
-    throw new HttpError(413, `Die Aufnahme ist zu lang: höchstens ${Math.round(session.limitMs / 60_000)} Minuten je Aufnahme.`);
+    throw new HttpError(413, recordingTooLong(Math.round(session.limitMs / 60_000)));
   for (const track of session.tracks) {
     const want = b.parts[track];
     const have = await stagedParts(row.id, session.n, track);

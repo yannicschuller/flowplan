@@ -21,7 +21,7 @@ import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { isEncryptedPage } from "./e2ee-server";
 import { quotaCheckpoint } from "./instance-ops";
-import { copyPageInk, deleteSurface, pageInkDocs, writeSurface } from "./page-ink-store";
+import { copyPageInk, deleteSurface, pageInkDocs, pagePictureFiles, writeSurface } from "./page-ink-store";
 import { emptyInk, inkFiles, parseInk, serializeInk, type InkDoc } from "./ink/model";
 import { cleanRecognizedText } from "./ink/recognized";
 import { cleanPaper, effectivePaper, MAX_SHEETS, type PaperOverride } from "./notebook-paper";
@@ -405,7 +405,7 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
       return ink ? inkFiles({ ...ink, pages: { [row.id]: ink.pages[row.id] || [] } }) : [];
     }),
   ]);
-  const sourceFiles = new Set((await all<{ id: string }>("SELECT id FROM files WHERE page_id=?", source.id)).map((f) => f.id.toLowerCase()));
+  const sourceFiles = new Set((await pagePictureFiles(source.id)).map((f) => f.id.toLowerCase()));
   const files = await copyFilesTo(target, [...wantedFiles].filter((f) => sourceFiles.has(f.toLowerCase())), user);
   const copies = new Map<string, string>();
   for (const [i, row] of rows.entries()) {

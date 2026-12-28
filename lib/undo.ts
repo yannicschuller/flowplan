@@ -9,10 +9,10 @@
 // between makes the server refuse the undo instead of overwriting it.
 import { cellText } from "./cell-text";
 import { isEmptyValue } from "./empty-value";
-import { tr } from "./locale-tag";
+import { LOCALE_TAG, tr } from "./locale-tag";
 import { subtree, type Command, type PageLike } from "./optimistic-commands";
 import { scheduleFields } from "./database-timeline";
-import type { Bootstrap, Page } from "./types";
+import type { Bootstrap, Field, Page } from "./types";
 
 export type UndoState = { boot: Bootstrap; data: PageLike | null };
 export type UndoPlan = {
@@ -290,7 +290,41 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       // A property removed: the definition comes back, its values from the
       // version the server kept before dropping them (`restoreValues`,
       // lib/removed-field-values.ts).
-      if (!pageId || !data?.database || !Array.isArray(b.fields) || b.relation) return null;
+      if (!pageId || !data?.database || !Array.isArray(b.fields)) return null;
+      // Properties with another type: they become what they were again in
+      // the properties as they are then; their values come from the version
+      // kept before (`undoTypes`, lib/type-undo.ts).
+      const old = data.database;
+      const retyped = new Map((b.fields as Field[]).flatMap((f) => old.fields.filter((o) => o.id === f.id && o.type !== f.type).map((o) => [o.id, o])));
+      if (retyped.size) {
+        const { typeVersion, copyField, ticketNumbers } = (result ?? {}) as { typeVersion?: string; copyField?: string; ticketNumbers?: { taken: number } };
+        const names = [...retyped.values()].map((f) => f.name);
+        const taken = ticketNumbers?.taken ?? 0;
+        return {
+          message: ticketNumbers
+            ? taken === 1
+              ? tr("1 Nummer übernommen.", "1 number kept.")
+              : tr(`${taken.toLocaleString(LOCALE_TAG)} Nummern übernommen.`, `${taken.toLocaleString(LOCALE_TAG)} numbers kept.`)
+            : names.length === 1
+              ? tr(`Typ von „${names[0]}“ geändert`, `Type of “${names[0]}” changed`)
+              : tr(`Typ von ${names.length} Eigenschaften geändert`, `Type of ${names.length} properties changed`),
+          commands: (now) => {
+            const current = now.data?.page.id === pageId ? now.data.database : undefined;
+            const untouched = !current || current.version === old.version + 1;
+            return [
+              {
+                action: "database.update",
+                pageId,
+                version: current?.version ?? old.version + 1,
+                fields: untouched ? old.fields : current.fields.filter((f) => f.id !== copyField).map((f) => retyped.get(f.id) ?? f),
+                views: untouched ? old.views : current.views,
+                ...(typeVersion ? { undoTypes: typeVersion } : {}),
+              },
+            ];
+          },
+        };
+      }
+      if (b.relation) return null;
       const kept = new Set((b.fields as { id: string }[]).map((f) => f.id));
       const removed = data.database.fields.filter((f) => !kept.has(f.id));
       if (!removed.length) return null;

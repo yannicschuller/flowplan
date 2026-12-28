@@ -31,6 +31,18 @@ export function fullscreenElement(): Element | null {
   return d.fullscreenElement || d.webkitFullscreenElement || null;
 }
 
+// Tells of every change of the full screen, with what is full screen then.
+// Any change that leaves nothing counts as left, whether or not the change
+// into it was seen: with Escape while full screen still opens, Safari tells
+// only of the end, and no key comes. A refused request changes nothing and
+// is not told here. Returns what stops listening.
+export function watchFullscreen(changed: (element: Element | null) => void): () => void {
+  const type = !("fullscreenElement" in document) && "webkitFullscreenElement" in document ? "webkitfullscreenchange" : "fullscreenchange";
+  const change = () => changed(fullscreenElement());
+  document.addEventListener(type, change);
+  return () => document.removeEventListener(type, change);
+}
+
 // Asks for full screen and waits for the answer: true only once the
 // browser granted it (#730). A refusal, a throw or a call that returns
 // nothing (an old webkit or an extension's wrapper) is no grant – whoever

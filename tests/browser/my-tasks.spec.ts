@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
 import { chooseSource, withTaskFilters } from "./my-tasks-filters";
 
 test("a task gets a due date in the editor and is ticked off in Meine Aufgaben", async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   page.on("console", (m) => m.type() === "error" && console.log("console error:", m.text().slice(0, 300)));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -116,15 +116,16 @@ test("tasks of other workspaces follow in their own section", async ({ page }, i
   // Not among the tasks of the current workspace.
   await expect(page.locator(".my-tasks > .my-tasks-group", { hasText: text })).toHaveCount(0);
   // Opening it ("Öffnen" in its menu; a click on the page's name moves the
-  // task since #969) switches to that workspace.
-  await group.locator("li", { hasText: text }).locator(".my-task-text").click({ button: "right" });
+  // task since #969) switches to that workspace. In a narrow window the menu
+  // is a sheet that rises under the pointer: letting the button go again,
+  // slowly, chooses nothing there.
+  await group.locator("li", { hasText: text }).locator(".my-task-text").click({ button: "right", delay: 400 });
   await page.locator(".my-task-menu").getByRole("menuitem", { name: "Öffnen" }).click();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText(text);
 });
 
 test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to it (#208)", async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   // Past the introduction, which would take the focus.

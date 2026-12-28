@@ -79,7 +79,10 @@ export async function flushNotices(now = Date.now()) {
     const title = wf.title || "Workflow";
     const count = n.pending;
     if (n.kind === "failed")
-      await opsNotify([wf.runner_id], n.page_id, (tr) => tr(`Workflow „${title}“: ${count} Läufe fehlgeschlagen, zuletzt: ${n.detail}`, `Workflow “${title}”: ${count} runs failed, last: ${n.detail}`));
+      await opsNotify([wf.runner_id], n.page_id, (tr) =>
+        count === 1
+          ? tr(`Workflow „${title}“: 1 Lauf fehlgeschlagen: ${n.detail}`, `Workflow “${title}”: 1 run failed: ${n.detail}`)
+          : tr(`Workflow „${title}“: ${count} Läufe fehlgeschlagen, zuletzt: ${n.detail}`, `Workflow “${title}”: ${count} runs failed, last: ${n.detail}`));
     else if (n.kind === "cascade" || n.kind === "throttled")
       await opsNotify([wf.runner_id], n.page_id, (tr) => limitText(tr, n.kind, title, count));
   }

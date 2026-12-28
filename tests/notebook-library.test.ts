@@ -95,6 +95,24 @@ test("sheets show pictures of the page's own files only", async () => {
   assert.deepEqual(saved.doc?.pages[sheet.id].map((i) => i.id), [image(photo).id, "st"]);
 });
 
+// Uploaded again, a picture is not stored twice but linked (#947).
+test("a picture that is already in the workspace stays on the sheet: saved, exported, moved to another notebook", async () => {
+  const { linkFile } = await import("../lib/file-links");
+  const from = await create("Heft mit bekanntem Bild");
+  const [first] = await sheetsOf(from);
+  await linkFile(foreign, from, editor.id);
+  await save(editor, from, first.id, [image(foreign)], 0);
+  assert.deepEqual((await itemsOf(from, first.id)).map((i) => i.id), [image(foreign).id]);
+  assert.ok((await library.pageFileIds(from)).has(foreign));
+  await command(editor, { action: "notebook.sheet.add", pageId: from });
+  const to = await create("Ziel");
+  const before = new Set((await sheetsOf(to)).map((s) => s.id));
+  await command(editor, { action: "notebook.sheets.transfer", pageId: from, targetPageId: to, sheetIds: [first.id], mode: "move" });
+  const moved = (await sheetsOf(to)).find((s) => !before.has(s.id))!;
+  const [picture] = await itemsOf(to, moved.id);
+  assert.ok(picture?.type === "image" && picture.file && picture.file !== foreign, "a copy of its own");
+});
+
 test("a client that does not know pictures keeps them when it saves; one that knows can delete them", async () => {
   const before = (await store.pageInkDocs(nb)).get(sheet.id)!.version;
   const pen = { id: "pen1", type: "pen", color: "#1f1f1f", width: 1, points: [0, 0, 0.5, 5, 5, 0.5] };

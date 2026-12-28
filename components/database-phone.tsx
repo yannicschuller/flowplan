@@ -8,7 +8,7 @@
 // swipe goes, what it changes) are pure and live in lib/database-phone.ts.
 // Desktop never renders any of this: the view asks only in the phone layout
 // (lib/phone-media.ts).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import {
@@ -43,6 +43,7 @@ import { ScrollFade } from "./scroll-fade";
 import { safeCollisionPadding } from "./safe-area";
 import { ContextMenuSheet } from "./context-menu-sheet";
 import { haptic } from "@/lib/haptics";
+import { LONG_PRESS_MS, useLongPress } from "./long-press";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { feedViewFoldsOf, type FeedFolds, type FeedViewFolds } from "@/lib/feed-folds";
 import {
@@ -201,8 +202,6 @@ export function PhoneFieldsSetting({
 
 export type CardAction = { id: string; label: string; icon: ReactNode; danger?: boolean; run: () => void };
 
-/** How long a finger rests on a card before it is selected. */
-export const LONG_PRESS_MS = 480;
 /** How wide one of a card's More actions is behind it. */
 const REVEAL_ACTION_PX = 88;
 
@@ -806,61 +805,6 @@ export function PhoneTools({
 }
 
 // ---- A view's menu ----
-
-/**
- * A long press by a finger (not the mouse) on one of several elements:
- * `bind(id)` gives an element the handlers, `swallowed()` tells its click
- * that the press already happened (the click that ends it does nothing).
- * A finger that moves (the row scrolls) is no press; the browser's own
- * long-press menu (Android) and a right-click open the same.
- */
-export function useLongPress(onPress: (id: string, at: { x: number; y: number }) => void) {
-  const press = useRef(onPress);
-  useEffect(() => {
-    press.current = onPress;
-  });
-  const state = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
-  const swallow = useRef(false);
-  const stop = () => {
-    if (state.current) clearTimeout(state.current.timer);
-    state.current = null;
-  };
-  useEffect(() => stop, []);
-  const fire = (id: string, at: { x: number; y: number }) => {
-    stop();
-    swallow.current = true;
-    haptic("light");
-    press.current(id, at);
-  };
-  return {
-    bind: (id: string) => ({
-      onPointerDown: (e: ReactPointerEvent) => {
-        swallow.current = false;
-        stop();
-        if (e.pointerType === "mouse" || !e.isPrimary) return;
-        state.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => fire(id, { x: e.clientX, y: e.clientY }), LONG_PRESS_MS) };
-      },
-      onPointerMove: (e: ReactPointerEvent) => {
-        const s = state.current;
-        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) stop();
-      },
-      onPointerUp: stop,
-      onPointerCancel: stop,
-      onContextMenu: (e: ReactMouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        // The press opened it already.
-        if (swallow.current) return;
-        fire(id, { x: e.clientX, y: e.clientY });
-      },
-    }),
-    swallowed: () => {
-      const was = swallow.current;
-      swallow.current = false;
-      return was;
-    },
-  };
-}
 
 /** A view's menu on a phone (#1013): the context menu's sheet (components/context-menu.tsx). */
 export const PhoneViewMenu = ContextMenuSheet;

@@ -27,6 +27,7 @@ import { conversationOf, loadChatList, patchConversation, useChatList } from "./
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
+import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
 import type { PersonPresence } from "@/lib/chat-presence";
@@ -84,6 +85,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   // Encryption: the space's key, and the messages decrypted with it.
   const e2ee = useE2ee();
   const encrypted = !!channel?.encrypted;
+  // What is typed stays on this device, but never in an encrypted
+  // conversation: only once the server said just now that it is none.
+  const keepsDrafts = conv.channel?.encrypted === false;
+  useEffect(() => {
+    if (encrypted) forgetConversationDrafts(me, channelId);
+  }, [encrypted, me, channelId]);
   const spaceId = channel?.spaceId ?? null;
   const [keyOpen, setKeyOpen] = useState(false);
   useEffect(() => {
@@ -613,6 +620,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           <ChatComposer
             key={channelId}
             draftKey={channelId}
+            deviceKey={keepsDrafts ? chatDraftKey(me, channelId) : undefined}
             label={placeholder}
             placeholder={placeholder}
             people={mentionable}
@@ -654,6 +662,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               key={thread}
               ctx={ctx}
               threadId={thread}
+              deviceKey={keepsDrafts ? chatDraftKey(me, channelId, thread) : undefined}
               people={mentionable}
               channelMention={channel?.kind === "channel" && channel.mayMentionChannel}
               alsoChannel={channel?.mayAlsoChannel !== false}
@@ -693,6 +702,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
 function ThreadComposer({
   ctx,
   threadId,
+  deviceKey,
   people,
   channelMention,
   alsoChannel,
@@ -705,6 +715,7 @@ function ThreadComposer({
 }: {
   ctx: ChatContext;
   threadId: string;
+  deviceKey?: string;
   people: readonly { id: string; name: string }[];
   channelMention: boolean;
   // "Auch in den Kanal senden": not with "threads only" (lib/chat-rules.ts).
@@ -721,6 +732,7 @@ function ThreadComposer({
   return (
     <ChatComposer
       draftKey={`thread:${threadId}`}
+      deviceKey={deviceKey}
       label={t("Antworten", "Reply")}
       placeholder={t("Antworten …", "Reply …")}
       people={people}

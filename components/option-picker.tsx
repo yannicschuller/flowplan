@@ -28,6 +28,7 @@ import { MAX_OPTION_LENGTH, searchOptions } from "@/lib/option-search";
 import { isMultiPerson } from "@/lib/person-values";
 import type { Field } from "@/lib/types";
 import { Avatar } from "./ui";
+import { useBackLayer } from "./use-back-layer";
 
 // Adds the option to the property; true once it is there.
 export type CreateOption = (name: string) => Promise<boolean>;
@@ -46,7 +47,7 @@ type Look = {
 function useLook(field: Field, people: readonly PickerPerson[] | undefined): Look {
   const t = useT();
   if (!people)
-    return { options: field.options || [], person: false, nameOf: (o) => o, chip: (o) => choiceChipClass(field, o), content: (o) => o };
+    return { options: field.options || [], person: false, nameOf: (o) => o, chip: (o) => choiceChipClass(field, o), content: (o) => <span className="chip-name">{o}</span> };
   const names = new Map(people.map((p) => [p.id, p.name]));
   const nameOf = (o: string) => names.get(o) ?? t("Unbekannte Person", "Unknown person");
   return {
@@ -258,6 +259,7 @@ function OptionSearch({
   useEffect(() => {
     onCloseRef.current = onClose;
   });
+  useBackLayer(true, () => onCloseRef.current(false));
   // On a touch screen the list opens without the keyboard, which would hide
   // most of it; a tap on the field brings it up to search (#625). There a
   // tap outside closes the list, not the field losing the focus: hiding the

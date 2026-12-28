@@ -13,6 +13,7 @@ import { CountBadge } from "./ui-kit";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { neighbourDays, type DayLike } from "@/lib/journal-nav";
 import { CalendarGrid, type DayState } from "./calendar-grid";
+import { useBackLayer } from "./use-back-layer";
 
 export const monthLabel = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" });
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -272,6 +273,7 @@ function MonthPicker({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [onClose]);
+  useBackLayer(true, onClose);
   const dayState = (cell: string): DayState => {
     const entry = byDate.get(cell);
     // Days after today stay locked.

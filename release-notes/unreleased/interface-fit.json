@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Lange Namen, Adressen und Werte bleiben an ihrem Platz: in Datenbankkarten und Einträgen auf dem Handy, beim Teilen, in Boards, im Chat und in Mitgliederlisten. Eine Tabellenzeile zeigt die ersten Werte und dahinter „+10“, alle stehen im geöffneten Eintrag. Leere Kästchen sind klar zu sehen.",
+  "en": "Long names, addresses and values stay in their place: in database cards and records on a phone, when sharing, on boards, in the chat and in member lists. A table row shows the first values followed by “+10”, the opened record all of them. Empty checkboxes are clear to see.",
+  "fr": "Les noms et valeurs longs restent à leur place : cartes, enregistrements sur téléphone, partage, tableaux, chat, membres. Une ligne de table montre les premières valeurs suivies de « +10 », l’enregistrement ouvert les montre toutes. Les cases vides se voient bien.",
+  "zh": "较长的名称、地址和值现在会留在各自的位置：手机上的卡片和记录、共享、看板、聊天和成员列表。表格行先显示前几个值，后面是“+10”；打开的记录会显示全部。未勾选的复选框清晰可见。",
+  "issues": []
+}

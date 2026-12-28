@@ -57,9 +57,9 @@ The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code
 - **Upload** in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
 - Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}
 - The camera **Record a clip** records a short video and attaches it, see [Video clips](#video-clips). {since=0.14.0}
-- The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, and only if you may still write there then.
+- The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.
 
-A conversation's draft stays in the tab while you look elsewhere.
+Unsent text (no attachments) stays on the device for 30 days, or until you sign out – never in encrypted spaces. {since=0.17.1}
 
 ## Reading and unread {since=0.14.0}
 
@@ -83,11 +83,11 @@ Hovering a message, or reaching it with the keyboard, shows its tools: **React**
 | **Copy link** | A link that opens exactly this message. |
 | **Delete** | Your own messages; whoever manages the space deletes others' too. The place stays as "This message was deleted", the thread stays. |
 
-What was made of a message shows as a link below it.
+What was made shows as a link below it.
 
 ## Threads {since=0.14.0}
 
-**Reply in thread** opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick **Also send to channel**. Whoever wrote in a thread is notified of new replies.
+**Reply in thread** opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick **Also send to channel**. Whoever wrote there is notified of new replies.
 
 ## Notifications {since=0.14.0}
 
@@ -115,7 +115,7 @@ A dot next to a name shows who is around – in the sidebar's direct messages, i
 | empty ring | **Offline**. |
 | red edge | **Do not disturb**. |
 
-Only members of the same workspace see this, and only the state – no pages, no calls. Presence is not stored.
+Only workspace members see this, and only the state – no pages, no calls. Presence is not stored.
 
 **From calendars** {since=0.16.0}: someone busy shows as **In a meeting until 15:00**, someone out of office as **Away until …** (a filled orange dot) – from meetings, connected calendars and calendar records, never with a title. A status you set wins; turning off **Show when I'm busy in finding a time** hides it.
 

@@ -256,7 +256,7 @@ export function PageGraph({
           className="graph-canvas"
           // A group, not an image: its pages are links.
           role="group"
-          aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
+          aria-label={nodes.length === 1 ? t("Graph mit 1 Seite", "Graph with 1 page") : t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
           onPointerDown={(e) => {
             if ((e.target as Element).closest("[data-node]")) return;
             drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
@@ -269,6 +269,10 @@ export function PageGraph({
             setView((v) => ({ ...v, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y }));
           }}
           onPointerUp={() => {
+            drag.current = null;
+          }}
+          // The system took the finger (a back swipe, a call): no drag goes on.
+          onPointerCancel={() => {
             drag.current = null;
           }}
         >
@@ -306,7 +310,7 @@ export function PageGraph({
                     node.pageTitle
                       ? `${node.title} · ${node.pageTitle}`
                       : node.kind === "journal-month"
-                        ? t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
+                        ? node.days === 1 ? t(`${node.title} · 1 Journaltag`, `${node.title} · 1 journal day`) : t(`${node.title} · ${node.days} Journaltage`, `${node.title} · ${node.days} journal days`)
                         : node.title
                   }
                   onPointerEnter={() => setHover(node.id)}

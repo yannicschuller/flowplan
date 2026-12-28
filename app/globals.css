@@ -487,6 +487,13 @@ kbd,
     display: none !important;
   }
 }
+/* Nor in a button on a phone, with a hardware keyboard either: the row needs
+   the room (a mail's "Senden" pushed the icons beside it off the screen). */
+@media (max-width: 600px) {
+  :is(.button, .ui-button) > kbd {
+    display: none;
+  }
+}
 .muted {
   color: var(--muted);
 }
@@ -1043,6 +1050,24 @@ a.icon-button {
   min-height: 0;
   padding-bottom: 12px;
   overscroll-behavior: contain;
+}
+/* A window too low for the parts above and below the list (a phone held
+   sideways): the list keeps a height one can use, the whole sidebar
+   scrolls, and the hint about the apps gives way. */
+@media (max-height: 500px) {
+  .sidebar {
+    overflow: hidden auto;
+  }
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+  .sidebar-scroll {
+    flex: 1 0 180px;
+    overscroll-behavior: auto;
+  }
+  .sidebar .install-hint {
+    display: none;
+  }
 }
 /* Entries scrolled into view stay below the sticky filter field – only
    while one is there: the pages' field shows once its button opens it
@@ -4066,9 +4091,24 @@ tr:hover .row-open,
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* Values never get wider than the place they are in, in any view: a chip
+   ends in "…", a person's name wraps (one line in a table, below), and what
+   holds several of them may shrink. Views only say what differs. */
+.tags,
+.person-cell,
+.person-cells,
+.relation-links,
+.file-cell {
+  min-width: 0;
+  max-width: 100%;
+}
 .tag {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  vertical-align: middle;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: var(--radius-xs);
   padding: 2px 7px;
   font-size: var(--text-xs);
@@ -4146,6 +4186,26 @@ tr:hover .row-open,
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.person-cell > .avatar {
+  flex: none;
+}
+.person-cell-name,
+.relation-name {
+  min-width: 0;
+}
+.relation-links a {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* One line per value in a table without "Zellen umbrechen"; the title and
+   the opened record say all of it. */
+.data-table:not(.wrap-cells) td :is(.person-cell-name, .relation-name, .relation-links a) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Several people in one property (#535): side by side, wrapping. */
 .person-cells {
@@ -4160,7 +4220,8 @@ tr:hover .row-open,
   display: inline-flex;
   width: 15px;
   height: 15px;
-  border: 1px solid var(--border);
+  /* Not ticked it is as clear as a checkbox one ticks (the browser's own). */
+  border: 1px solid var(--muted);
   border-radius: var(--radius-xs);
 }
 .check-display.checked {
@@ -4187,6 +4248,10 @@ tr:hover .row-open,
   align-items: center;
   gap: 9px;
   padding: 0 0 12px;
+}
+/* A long group name ends in "…"; the count and the buttons stay. */
+:is(.board-column > header, .board-lane-column) > :not(.tag) {
+  flex-shrink: 0;
 }
 .board-column > header > .muted {
   font-size: var(--text-xs);
@@ -4220,9 +4285,6 @@ tr:hover .row-open,
 .board-column.collapsed > header > .tag {
   writing-mode: vertical-rl;
   max-height: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .group-move {
   display: inline-flex;
@@ -4291,7 +4353,6 @@ tr:hover .row-open,
 }
 .board-lane-column.collapsed .tag {
   max-width: 24px;
-  overflow: hidden;
 }
 .board-lane {
   border-bottom: 1px solid var(--border);
@@ -4360,6 +4421,9 @@ tr:hover .row-open,
    value is the title); relation and person names wrap. */
 .record-card {
   min-width: 0;
+  /* A button centres its content: in a row of the gallery the lower cards
+     start at the top as well. */
+  justify-content: flex-start;
 }
 .record-card > strong,
 .card-properties > span,
@@ -4368,11 +4432,10 @@ tr:hover .row-open,
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-.card-properties :is(.tags, .relation-links, .file-cell, .person-cell, .date-cell) {
+.card-properties .date-cell {
   min-width: 0;
   max-width: 100%;
 }
-.card-properties .tag,
 .card-properties .sprint-chip {
   display: inline-block;
   max-width: 100%;
@@ -4380,13 +4443,6 @@ tr:hover .row-open,
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: middle;
-}
-.card-properties .relation-links a {
-  min-width: 0;
-  max-width: 100%;
-}
-.card-properties .person-cell .avatar {
-  flex-shrink: 0;
 }
 .card-open {
   color: var(--paint-blue-80);
@@ -6743,7 +6799,7 @@ a.cell-link-icon:hover {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   a.cell-link-icon {
     min-width: 32px;
     height: 32px;
@@ -8680,6 +8736,7 @@ mark[data-color],
 .row-detail h2 {
   font-size: var(--display-md);
   margin-bottom: 27px;
+  overflow-wrap: anywhere;
 }
 .reminder-choice {
   display: flex;
@@ -9032,16 +9089,10 @@ button.record-value:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.record-value .tags {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
-}
-.record-value .person-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* The opened record says every value in full. */
+.record-value .tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* A web address, mail, phone or files: the links open, the rest of the
    row (a pencil at its end) opens the editor. */
@@ -9658,15 +9709,18 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --chip-yellow-fg: #e8c98a;
   color-scheme: dark;
 }
-[data-theme="dark"] .recent-illustration {
+[data-theme="dark"] .recent-illustration,
+[data-theme="dark"] .quick-icon.blue {
   background: var(--paint-blue-25);
   color: var(--paint-blue-70-2);
 }
-[data-theme="dark"] .illustration-1 {
+[data-theme="dark"] .illustration-1,
+[data-theme="dark"] .quick-icon.green {
   background: var(--paint-grey-25-3);
   color: var(--paint-green-70);
 }
-[data-theme="dark"] .illustration-2 {
+[data-theme="dark"] .illustration-2,
+[data-theme="dark"] .quick-icon.orange {
   background: var(--paint-grey-25-4);
   color: var(--paint-orange-75);
 }
@@ -9684,9 +9738,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
    like the page tag of the same colour (#700). */
 [data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
   filter: brightness(0.85);
-}
-[data-theme="dark"] .quick-icon {
-  filter: brightness(0.8);
 }
 [data-theme="dark"] .workspace-letter {
   background: var(--accent-soft, #34303f);
@@ -10506,8 +10557,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  /* Not the head, foot and scrollbar of a long table: an animation on the
+     pane's scroll holds them in place (lib/sticky-head.ts). */
+  *:not(:where([data-sticky-scroll], [data-sticky-scroll] *)) {
     animation: none !important;
+  }
+  * {
     transition: none !important;
     scroll-behavior: auto !important;
   }
@@ -10869,6 +10924,13 @@ time.date-chip::before {
 /* A narrow text column: the button stays inside the page's edge. */
 @container main (max-width: 767.98px) {
   .outline-toggle {
+    margin-right: -6px;
+  }
+}
+/* The same beside a shared page's text and in a dialog, which measure the
+   window: the button hung over their edge and the page scrolled sideways. */
+@media (min-width: 768px) and (max-width: 960px) {
+  :is(.public-page, .modal.center-page) .outline-toggle {
     margin-right: -6px;
   }
 }
@@ -11479,8 +11541,15 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table th > button {
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.configurable-table th > button > :not(.th-name) {
+  flex: none;
+}
+.th-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .configurable-table td:first-child {
   min-width: 0;
@@ -11610,6 +11679,11 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .column-fitting :is(th, td) * {
   white-space: nowrap !important;
   flex-wrap: nowrap !important;
+}
+/* … and every value at its own width, not cut to the column's. */
+.column-fitting :is(.tag, .tags, .person-cell, .person-cells, .relation-links, .relation-links a, .th-name) {
+  flex-shrink: 0;
+  max-width: none !important;
 }
 .column-resizer:hover,
 .column-resizer:focus {
@@ -12525,7 +12599,7 @@ tr.order-drop-after > td {
   outline: 0;
 }
 /* Fingers: a wider handle, always hinted at. */
-@media (hover: none) {
+@media (hover: none), (any-pointer: coarse) {
   .list-title-resizer {
     width: 24px;
     border-color: var(--border);
@@ -13083,7 +13157,6 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
 }
 .feed-properties .tag {
-  max-width: 100%;
   white-space: normal;
 }
 .feed-document {
@@ -13273,9 +13346,11 @@ tr.order-drop-after > td {
   height: 16px;
   cursor: pointer;
 }
+.database-group-header > .icon-button {
+  flex: none;
+}
 .database-group-header .group-toggle {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   color: var(--text);
@@ -13285,20 +13360,22 @@ tr.order-drop-after > td {
   text-align: left;
 }
 .group-toggle > span:first-of-type {
-  /* The name keeps its width on narrow screens, where the group's
-     checkbox now takes the selection column (#1347); the totals shorten
-     instead. */
-  flex-shrink: 0;
+  /* On narrow screens, where the group's checkbox takes the selection
+     column (#1347), the totals shorten first (.group-summary), then the
+     name – never the buttons after them, which left the screen. */
+  min-width: 0;
   max-width: min(250px, 40vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.group-toggle svg {
+.group-toggle svg,
+.group-toggle > .muted {
   flex-shrink: 0;
 }
 .group-summary {
   display: flex;
+  flex-shrink: 1000;
   gap: 12px;
   flex-wrap: wrap;
   min-width: 0;
@@ -13882,6 +13959,10 @@ tr.order-drop-after > td {
   max-height: 360px;
   overflow-y: auto;
   margin-top: 16px;
+}
+/* The search above a list to choose from is as wide as the list. */
+:has(> .linked-source-list, > .transfer-targets) > input {
+  width: 100%;
 }
 .linked-source-list > button {
   text-align: left;
@@ -19352,6 +19433,11 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .whiteboard.wb-layout-dock .wb-shape-menu {
   grid-template-columns: repeat(5, auto);
+  /* As the panels: clear of the card and the corner buttons at the top. */
+  max-height: calc(100% - 128px - var(--wb-inset-top) - var(--wb-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 .whiteboard.wb-layout-dock .wb-panel {
   width: min(300px, 100% - 16px);
@@ -23161,6 +23247,9 @@ button.task-assignee {
 }
 /* The picker with the repeat of a task (#810, lib/task-due-picker.ts). */
 .task-due-popover:has(.task-repeat) {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   flex-direction: column;
   align-items: stretch;
   max-width: min(300px, calc(100vw - 16px));
@@ -23263,7 +23352,7 @@ button.task-assignee {
 /* "Aufgabe hinzufügen …" (#208): one line, Enter adds to the own task page. */
 .my-tasks-add {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   row-gap: 4px;
@@ -23276,7 +23365,7 @@ button.task-assignee {
 }
 /* Where the field writes (#457): a chip at its end. */
 .my-tasks-add:has(.my-tasks-target) {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   padding-right: 6px;
 }
 .my-tasks-target .toolbar-chip {
@@ -23356,6 +23445,21 @@ button.task-assignee {
 }
 .my-tasks-add[data-typing] .my-tasks-add-hint {
   display: block;
+}
+/* A narrow screen: the text has the line to itself while one types, the
+   destination stands below it, and the help says only the first thing. */
+@media (max-width: 600px) {
+  .my-tasks-add[data-typing] > :is(input, .my-tasks-target, .my-tasks-add-chips, .my-tasks-add-hint) {
+    grid-column: 2 / -1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .my-tasks-add[data-typing] > input {
+    width: 100%;
+  }
+  .my-tasks-add-hint-more {
+    display: none;
+  }
 }
 /* The repeat and reminder the text sets (#973, #978): below the field, in
    its column. */
@@ -32919,6 +33023,18 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding-top: var(--safe-top);
 }
 
+/* Shared pages have no app shell around them that keeps out of the notch. */
+.public-page {
+  padding-left: max(25px, var(--safe-left));
+  padding-right: max(25px, var(--safe-right));
+}
+@media (max-width: 767.98px) {
+  .public-page {
+    padding-left: max(20px, var(--safe-left));
+    padding-right: max(20px, var(--safe-right));
+  }
+}
+
 /* Dialogs keep out of the safe areas as well. A centred dialog is centred
    in the room between them and never taller or wider than that room (with
    a margin), so its heading and buttons do not slide under the status bar
@@ -34509,11 +34625,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .ai-model-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   width: 100%;
 }
 .ai-model-row input {
-  flex: 1 1 auto;
+  flex: 1 1 160px;
   min-width: 0;
 }
 .ai-model-row button {
@@ -38291,6 +38408,9 @@ td.ai-filled {
 }
 .database-tab-tools {
   display: flex;
+  /* Wider than a small phone (a linked view with filters): two rows. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   flex: none;
   align-items: center;
   gap: 2px;
@@ -38975,9 +39095,6 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),
 .data-table.wrap-cells td .date-cell-text {
   white-space: normal;
-}
-.data-table.wrap-cells .tag {
-  max-width: 100%;
 }
 /* Files cells with "Zellen umbrechen" (#1311, components/file-thumbnails.tsx):
    the images as square thumbnails, side by side and wrapping, as big as
@@ -40249,6 +40366,12 @@ tr:hover .row-open-mark,
     bottom: auto;
     transform: translate(-50%, -100%);
   }
+}
+/* A row right above the keyboard ends before the button: it lay on what
+   stands at the row's end (send, the icons). What scrolls in it: chat.css,
+   mail.css. */
+html.keyboard-docked:has(.hide-keyboard-fab) :is(.chat-composer:focus-within .chat-composer-bar, .mail-compose-foot, .ai-ask-composer:focus-within .ai-ask-tools, .call-chat-form:focus-within) {
+  padding-right: calc(var(--control-touch) + var(--space-3));
 }
 /* A dialog leaves a strip at its end for the button above (design review): otherwise it covered the dialog's main button at the bottom
    right ("Erfassen", "Speichern", …). */
@@ -42508,6 +42631,7 @@ html.split-resizing.split-resizing-stacked * {
   display: grid;
   gap: 3px;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-md);
 }
 .ws-item-text > strong {
@@ -47657,6 +47781,11 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .document-editor > :is(h1, h2, h3, h4, h5, h6) {
   position: relative;
 }
+/* A heading on the first line stands beside the outline's button (a float),
+   not under it: its arrow at the end of the line lay below the button. */
+.document-editor > :first-child:has(> .heading-fold) {
+  display: flow-root;
+}
 .heading-fold {
   position: absolute;
   top: 0;
@@ -48935,6 +49064,84 @@ html.native-app body {
 .auth-screen .login-body > .error {
   margin: 0;
 }
+/* An app asks to be connected (components/connect-app.tsx, #1862): the
+   address it leads to stands out, its own name does not. */
+.connect-app-from,
+.connect-app-scope {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.connect-app-from {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.connect-app-from > svg {
+  color: var(--secondary);
+}
+.connect-app-from span {
+  display: block;
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.connect-app-from strong {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.connect-app-from p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.connect-app-scope {
+  display: grid;
+  gap: var(--space-3);
+}
+.connect-app-scope legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.connect-app-scope label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  margin: 0;
+  cursor: pointer;
+}
+.connect-app-scope input {
+  width: auto;
+  margin: 3px 0 0;
+  accent-color: var(--blue);
+}
+.connect-app-scope strong,
+.connect-app-scope small {
+  display: block;
+}
+.connect-app-scope strong {
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+.connect-app-scope small {
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.connect-app-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+.auth-screen[data-screen="connect-app"] .button.wide {
+  border-radius: var(--radius-sm);
+}
 
 /* ---- Meeting block (#199, components/meeting-block.tsx) ---- */
 .meeting-block {
@@ -49744,9 +49951,17 @@ sup.meeting-cite:hover,
 
 /* The path of the open page in the top bar (#231, components/page-breadcrumb.tsx):
    ancestors, database and record as links; "…" folds the middle. */
+/* The workspace gives way first, then the ancestors; the current page keeps
+   room for its name (it is the last one: a short name leaves no gap). */
 .breadcrumb a.breadcrumb-workspace {
   color: var(--muted);
   text-decoration: none;
+  flex-shrink: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.breadcrumb-divider {
   flex-shrink: 0;
 }
 .breadcrumb a.breadcrumb-workspace:hover {
@@ -49770,9 +49985,11 @@ sup.meeting-cite:hover,
   min-width: 0;
   flex-shrink: 1;
 }
-/* Ancestors give way first; the current segment keeps the most room. */
 .breadcrumb-path li:not(.breadcrumb-current) {
   max-width: 180px;
+}
+.breadcrumb-path li.breadcrumb-current {
+  min-width: min(10em, 60%);
 }
 .breadcrumb-path li.breadcrumb-more {
   flex-shrink: 0;

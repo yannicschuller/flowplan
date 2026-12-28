@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Bei „Bewegung reduzieren“ bleiben die Spaltennamen einer langen Tabelle beim Scrollen stehen. „1 Datenbank“ statt „1 Datenbanken“ auf der Startseite, im Import, in der Verwaltung und an weiteren Stellen, und ein Import endet mit denselben Zahlen wie seine Vorschau.",
+  "en": "With “reduce motion”, the column names of a long table stay in place while you scroll. “1 database” instead of “1 databases” on the home page, in the import, in the administration and in further places, and an import ends with the same numbers as its preview.",
+  "fr": "Avec « Réduire les animations », les noms de colonnes d’une longue table restent en place au défilement. « 1 base de données » au singulier sur l’accueil, dans l’import et ailleurs ; un import se termine avec les nombres de son aperçu.",
+  "zh": "开启“减少动态效果”后，滚动长表格时列名仍固定显示。导入结束时的数量与预览一致。",
+  "issues": []
+}

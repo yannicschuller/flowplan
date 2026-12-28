@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/clock";
 import type { RestoreProgress, RestoreResult } from "@/lib/setup-restore";
 import { useT } from "./i18n";
 import { PasswordInput } from "./password-input";
+import { counted } from "@/lib/counted";
 
 type Source = "file" | "s3" | "sftp";
 const ENDPOINT = "/api/setup/restore";
@@ -143,22 +144,19 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
         </p>
         <p>
           {result.createdAt ? `${t("Stand vom", "State of")} ${formatDateTime(new Date(result.createdAt), LOCALE_TAG)}: ` : ""}
-          {t(
-            `${result.users} Konten, ${result.workspaces} Arbeitsbereiche, ${result.pages} Seiten, ${result.files} Dateien.`,
-            `${result.users} accounts, ${result.workspaces} workspaces, ${result.pages} pages, ${result.files} files.`,
-          )}
+          {`${counted(t, "accounts", result.users)}, ${counted(t, "workspaces", result.workspaces)}, ${counted(t, "pages", result.pages)}, ${counted(t, "files", result.files)}.`}
         </p>
         {result.missingFiles > 0 && (
           <p className="callout">
             {source === "file"
-              ? t(
+              ? (result.missingFiles === 1 ? t("1 Datei ist weder in der Sicherung noch im Dateispeicher, dieser Anhang fehlt. Lagen die Dateien der alten Instanz in S3 oder auf einem SFTP-Server, stelle von dort wieder her.", "1 file is neither in the backup nor in the file storage, so that attachment is missing. If the old instance kept its files in S3 or on an SFTP server, restore from there.") : t(
                   `${result.missingFiles} Dateien sind weder in der Sicherung noch im Dateispeicher, diese Anhänge fehlen. Lagen die Dateien der alten Instanz in S3 oder auf einem SFTP-Server, stelle von dort wieder her.`,
                   `${result.missingFiles} files are neither in the backup nor in the file storage, so those attachments are missing. If the old instance kept its files in S3 or on an SFTP server, restore from there.`,
-                )
-              : t(
+                ))
+              : (result.missingFiles === 1 ? t("1 Datei wurde an der Quelle nicht gefunden, dieser Anhang fehlt.", "1 file was not found at the source, so that attachment is missing.") : t(
                   `${result.missingFiles} Dateien wurden an der Quelle nicht gefunden, diese Anhänge fehlen.`,
                   `${result.missingFiles} files were not found at the source, so those attachments are missing.`,
-                )}
+                ))}
           </p>
         )}
         {result.restart && (

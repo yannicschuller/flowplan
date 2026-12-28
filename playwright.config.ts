@@ -29,6 +29,12 @@ if (own) {
   process.env.FLOWPLAN_DATA_DIR = own.dataDir;
 }
 
+// Which browser runs the specs: Chromium, or WebKit (Safari) and Firefox at
+// night (other-browsers.yml, the specs of tests/browser/other-browsers.txt).
+// The projects keep their names: the specs ask for "desktop" and "mobile".
+const browserName = (process.env.TEST_BROWSER || "chromium") as "chromium" | "webkit" | "firefox";
+if (!["chromium", "webkit", "firefox"].includes(browserName)) throw new Error(`TEST_BROWSER=${browserName}: chromium, webkit or firefox.`);
+
 const baseURL = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 export default defineConfig({
@@ -55,6 +61,7 @@ export default defineConfig({
   },
   use: {
     baseURL,
+    browserName,
     // Every test's browser is a new device, where people who went through
     // the introduction get the card "Auf diesem Gerät auch offline
     // arbeiten?" (#295, components/offline-offer.tsx) over the page. The
@@ -86,18 +93,23 @@ export default defineConfig({
     // test's time in silence (#1249).
     actionTimeout: 45_000,
     screenshot: "only-on-failure",
-    ...(executablePath ? { launchOptions: { executablePath } } : {}),
+    ...(executablePath && browserName === "chromium" ? { launchOptions: { executablePath } } : {}),
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 1000 } } },
-    {
-      name: "mobile",
-      use: {
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-      },
-    },
+    // Playwright's Firefox cannot be a phone.
+    ...(browserName === "firefox"
+      ? []
+      : [
+          {
+            name: "mobile",
+            use: {
+              viewport: { width: 390, height: 844 },
+              isMobile: true,
+              hasTouch: true,
+            },
+          },
+        ]),
   ],
   reporter: "list",
 });

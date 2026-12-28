@@ -221,7 +221,7 @@ export function InstanceModules() {
         description={
           applied === null
             ? t("Setzt alle Konten auf diesen Standard zurück, auch spätere Änderungen gelten dann für sie.", "Puts every account on this default; later changes then apply to them as well.")
-            : t(`Zugewiesen – ${applied} Konten hatten eine eigene Auswahl.`, `Applied – ${applied} accounts had a choice of their own.`)
+            : applied === 1 ? t("Zugewiesen – 1 Konto hatte eine eigene Auswahl.", "Applied – 1 account had a choice of its own.") : t(`Zugewiesen – ${applied} Konten hatten eine eigene Auswahl.`, `Applied – ${applied} accounts had a choice of their own.`)
         }
       >
         <SaveState status={status} />

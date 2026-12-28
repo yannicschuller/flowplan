@@ -163,14 +163,11 @@
   opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
-.option-input-trigger > .tag {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.option-input-chip {
+.tag.option-input-chip {
+  display: inline-flex;
+  overflow: visible;
+  align-items: center;
   gap: 2px;
-  max-width: 100%;
 }
 /* A person in the picker (#535): the avatar and the name on a neutral chip. */
 .tag.person-chip {
@@ -186,7 +183,8 @@
   display: inline-flex;
   flex: none;
 }
-.person-chip-name {
+.person-chip-name,
+.chip-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

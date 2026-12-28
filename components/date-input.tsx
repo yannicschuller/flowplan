@@ -23,6 +23,7 @@ export default function DateInput({
   value,
   disabled,
   onChange,
+  onTyping,
   commit = "blur",
   timeZone,
   allowTime = true,
@@ -40,6 +41,8 @@ export default function DateInput({
   // its own dynamic "Jetzt" choice, components/field-default-editor.tsx).
   now?: boolean;
   onChange: (value: string) => void | Promise<unknown>;
+  // Something is typed that is not saved yet, made on `from`; null: no more.
+  onTyping?: (from: { value: unknown } | null) => void;
   commit?: "blur" | "change";
   // The shared month grid (components/date-picker.tsx, #1137) below the
   // field: shown at first in dialogs that are only about the date,
@@ -92,6 +95,7 @@ export default function DateInput({
     setTimed(mode);
     setChoice(occurrence);
     changed.current = true;
+    if (commit === "blur") onTyping?.({ value });
     try {
       const next = resolve(text, mode, occurrence);
       setError("");
@@ -111,7 +115,7 @@ export default function DateInput({
       if (next !== null) {
         const result = await onChange(next);
         if (result === null || result === false) throw failed();
-      }
+      } else onTyping?.(null);
       setError("");
     } catch (e) {
       changed.current = true;
@@ -152,7 +156,7 @@ export default function DateInput({
     // Keyboard users keep their place; a tap must not focus the date input,
     // that would open the picker again (iOS, Android).
     if (keyboard) input.current?.focus({ preventScroll: true });
-    if (dateToSave("", value) === null) return;
+    if (dateToSave("", value) === null) return onTyping?.(null);
     const result = await onChange("");
     if (result === null || result === false) {
       setDraft(before);

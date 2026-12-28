@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
 
 test("board columns keep an own card order for multi-select rows", async ({
   page,
 }, testInfo) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

@@ -40,6 +40,7 @@ import type { NotebookSheet } from "@/lib/notebook";
 import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { NotebookOutline } from "./notebook-outline";
 import { shortcutLetter } from "@/lib/keymap";
+import { useBackLayer } from "../use-back-layer";
 
 export type OverviewActions = {
   show: (sheetId: string, y?: number) => void;
@@ -371,6 +372,8 @@ export function NotebookOverview({
     document.addEventListener("pointerdown", close, true);
     return () => document.removeEventListener("pointerdown", close, true);
   }, [menu]);
+  useBackLayer(true, onClose);
+  useBackLayer(!!menu, () => setMenu(null));
   // Escape: the menu, then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {

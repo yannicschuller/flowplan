@@ -260,8 +260,11 @@
   white-space: nowrap;
 }
 .inbox-severity {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
   margin-right: 6px;
   padding: 0 6px;
   border-radius: var(--radius-xs);
@@ -303,7 +306,7 @@
 /* With a mouse the date and the tools take turns in one place at the end of
    the row, kept free for the wider of them: nothing in front of it moves,
    the button one aims at stays (#1765). */
-@media (hover: hover) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .inbox .notification-item {
     padding-right: calc(8.5 * var(--text-sm));
   }
@@ -334,8 +337,9 @@
   margin-top: 22px;
 }
 
-/* By touch: no hover – the ⋯ menu instead of the tools. */
-@media (hover: none) {
+/* By touch: no hover – the ⋯ menu instead of the tools. Also where a touch
+   screen reports a hover (an iPad with a trackpad, some Android phones). */
+@media (hover: none), (any-pointer: coarse) {
   .inbox .notification-item:is(:hover, :focus-within) > .inbox-tools {
     display: none;
   }
@@ -383,8 +387,47 @@
   .inbox-more {
     margin-top: 4px;
   }
+  /* By touch the first line has the whole width: the time stands at the end
+     of the second one, and no arrow – a tap on the row opens it, the ⋯ menu
+     says so too. */
+  @media (hover: none), (any-pointer: coarse) {
+    .inbox .notification-row {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      gap: 1px 10px;
+    }
+    .inbox .notification-row > :is(.inbox-dot, .inbox-face) {
+      grid-row: 1 / 3;
+    }
+    .inbox-text {
+      display: contents;
+    }
+    .inbox-line {
+      grid-column: 3 / 5;
+      -webkit-line-clamp: 3;
+      overflow-wrap: anywhere;
+    }
+    .inbox-detail {
+      grid-area: 2 / 3;
+    }
+    .inbox .notification-row time {
+      grid-area: 2 / 4;
+    }
+    /* Nothing below it: one line, as short as before. */
+    .inbox .notification-row:not(:has(.inbox-detail)) {
+      .inbox-line {
+        grid-column: 3;
+      }
+      time {
+        grid-area: 1 / 4;
+      }
+    }
+    .inbox .notification-row > :is(.inbox-caret, .notification-open) {
+      display: none;
+    }
+  }
   /* Beside the first line, not beside the button below it. */
-  @media (hover: hover) {
+  @media (hover: hover) and (not (any-pointer: coarse)) {
     .inbox-tools {
       bottom: auto;
       padding-top: 4px;

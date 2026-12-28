@@ -112,8 +112,9 @@ function selectShown(button: HTMLElement, text: string) {
         field.select();
         return true;
       }
-    for (const shown of around.querySelectorAll("code, pre, output"))
-      if (shown.textContent === text) {
+    // Not in text that is edited: the editor puts its own selection back.
+    for (const shown of around.querySelectorAll<HTMLElement>("code, pre, output"))
+      if (shown.textContent === text && !shown.isContentEditable) {
         getSelection()?.selectAllChildren(shown);
         return true;
       }

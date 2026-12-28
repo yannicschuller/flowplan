@@ -27,6 +27,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import { Extension, Mark, Node, type JSONContent } from "@tiptap/core";
 import { Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
@@ -40,6 +41,7 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { htmlRuns, mergeRuns, parseInline, safeHref, serializeInline, type HtmlNode, type InlineOptions, type InlineRun } from "@/lib/inline-markdown";
 import { isTextColorId, textColorList, type TextColorId } from "@/lib/text-colors";
 import { useT } from "./i18n";
+import { useSendAsTyped } from "./use-send-as-typed";
 
 // A document of exactly one paragraph.
 const SingleParagraph = Node.create({ name: "doc", topNode: true, content: "paragraph" });
@@ -298,6 +300,7 @@ export type MentionPerson = { id: string; name: string; email?: string };
 export default function RichTextEditor({
   value,
   onChange,
+  onTyping,
   commit = "blur",
   multiline = false,
   autoFocus = false,
@@ -315,6 +318,8 @@ export default function RichTextEditor({
 }: {
   value: string;
   onChange: (markdown: string) => void | Promise<unknown>;
+  // Something is typed that is not saved yet, made on `from`; null: no more.
+  onTyping?: (from: { value: unknown } | null) => void;
   commit?: "blur" | "change";
   // Enter makes a line break (the record) instead of ending the edit.
   multiline?: boolean;
@@ -343,8 +348,10 @@ export default function RichTextEditor({
   const key = (combo: string) => formatCombo(combo, mac);
   const wrap = useRef<HTMLDivElement>(null);
   const saved = useRef(value);
-  const live = useRef({ onChange, onCancel, commit, multiline });
-  live.current = { onChange, onCancel, commit, multiline };
+  const live = useRef({ onChange, onTyping, onCancel, commit, multiline });
+  live.current = { onChange, onTyping, onCancel, commit, multiline };
+  // Only with commit="change", where a button beside it saves.
+  const typed = useSendAsTyped(() => void live.current.onChange(saved.current));
   const [bar, setBar] = useState<{ x: number; y: number; below?: boolean } | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -428,7 +435,10 @@ export default function RichTextEditor({
     if (markdown !== saved.current) {
       saved.current = markdown;
       void live.current.onChange(markdown);
-    } else if (end) live.current.onCancel?.();
+    } else {
+      live.current.onTyping?.(null);
+      if (end) live.current.onCancel?.();
+    }
     if (end) editor.commands.blur();
   };
   const openLink = (editor: Editor) => {
@@ -473,6 +483,7 @@ export default function RichTextEditor({
     content: parse(value),
     extensions: [
       SingleParagraph,
+      SafeCommands,
       StarterKit.configure({
         document: false,
         blockquote: false,
@@ -511,6 +522,7 @@ export default function RichTextEditor({
             },
             Escape: () => {
               this.editor.commands.setContent(parse(saved.current));
+              live.current.onTyping?.(null);
               live.current.onCancel?.();
               this.editor.commands.blur();
               return true;
@@ -583,9 +595,10 @@ export default function RichTextEditor({
         const markdown = markdownOf(editor);
         if (markdown !== saved.current) {
           saved.current = markdown;
+          typed.current = true;
           void live.current.onChange(markdown);
         }
-      }
+      } else if (markdownOf(editor) !== saved.current) live.current.onTyping?.({ value: saved.current });
     },
     onSelectionUpdate: ({ editor }) => {
       watchTyping(editor, false);
@@ -607,10 +620,12 @@ export default function RichTextEditor({
   const editorRef = useRef<Editor | null>(null);
   editorRef.current = editor;
 
-  // A new value from outside (another person, a refresh) while not editing.
+  // A new value from outside (another person, a refresh) while nothing is typed.
   useEffect(() => {
-    if (!editor || editor.isFocused || value === saved.current) return;
+    if (!editor || value === saved.current) return;
+    if (editor.isFocused && (commit === "change" || markdownOf(editor) !== saved.current)) return;
     saved.current = value;
+    typed.current = false;
     editor.commands.setContent(parse(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, value]);

@@ -30,6 +30,9 @@ export const Tabs = Node.create<{ storageKey: string | null } & TabsViewOptions>
   group: "block",
   content: "tab+",
   defining: true,
+  // ⌫ in the text after it selects the whole block, like after a table;
+  // without this the text became a further, untitled tab.
+  isolating: true,
   addOptions() {
     return { storageKey: null, onTabDeleted: null };
   },

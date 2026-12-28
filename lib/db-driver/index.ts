@@ -11,6 +11,7 @@ import { currentTx, dbContext, postgresSchema, postgresUrl, readerThread } from 
 import { poolSize } from "./pool-stats";
 import { createPostgresDb, postgresConnectionOptions, postgresPrepare, postgresTimeouts } from "./postgres";
 import { createSqliteDb } from "./sqlite";
+import { isLocked } from "./dialect";
 import type { Db, Param, Row } from "./types";
 
 export type { Db, Param, Row, RunResult, TxOptions, Backend } from "./types";
@@ -59,24 +60,35 @@ export function startOpening(): Promise<void> {
     () => undefined,
   );
 }
+const OPENING_RETRY = 5_000;
 function opened(inner: Db): Db {
   const store = new AsyncLocalStorage<boolean>();
   let ready: Promise<void> | null = null;
   let done = false;
+  const epoch = holder.flowplanDbEpoch;
+  const steps = async () => {
+    try {
+      await dbContext.hooks.open?.(inner.backend);
+      opening.flowplanOpening = { state: "done", since: Date.now() };
+    } catch (error) {
+      console.error("Database: opening steps failed", error);
+      opening.flowplanOpening = { state: "failed", error: String((error as Error)?.message || error).slice(0, 300), since: Date.now() };
+      // SQLite's write lock was taken for too long (another process,
+      // Litestream): the steps run again until they worked, or the instance
+      // would stay half opened until a restart.
+      if (isLocked(error))
+        setTimeout(() => {
+          if (holder.flowplanDbEpoch === epoch) void store.run(true, steps);
+        }, OPENING_RETRY).unref();
+    }
+  };
   const wait = (): Promise<void> | null => {
     // The main thread opens the database; a worker thread only reads it.
     if (done || store.getStore() || currentTx() || readerThread()) return null;
     return (ready ??= store.run(true, async () => {
       opening.flowplanOpening = { state: "running", since: Date.now() };
-      try {
-        await dbContext.hooks.open?.(inner.backend);
-        opening.flowplanOpening = { state: "done", since: Date.now() };
-      } catch (error) {
-        console.error("Database: opening steps failed", error);
-        opening.flowplanOpening = { state: "failed", error: String((error as Error)?.message || error).slice(0, 300), since: Date.now() };
-      } finally {
-        done = true;
-      }
+      await steps();
+      done = true;
     }));
   };
   const gate = <T>(fn: () => Promise<T>): Promise<T> => {

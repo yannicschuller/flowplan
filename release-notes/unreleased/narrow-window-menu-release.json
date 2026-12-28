@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Menüs in schmalen Fenstern: Ein Rechtsklick wählt nicht mehr sofort den Eintrag, der beim Loslassen der Maustaste unter dem Zeiger liegt.",
+  "en": "Menus in narrow windows: a right click no longer chooses the entry that lies under the pointer when you let go of the mouse button.",
+  "fr": "Menus dans les fenêtres étroites : un clic droit ne choisit plus l’entrée qui se trouve sous le pointeur au moment où tu relâches le bouton de la souris.",
+  "zh": "窄窗口中的菜单：右键单击时，松开鼠标按键不再会直接选中指针下方的菜单项。",
+  "issues": []
+}

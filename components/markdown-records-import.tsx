@@ -12,6 +12,7 @@ type Plan = {
   missing: { name: string; type: string }[];
   skipped: string[];
   existing: number;
+  unread: { name: string; values: number }[];
 };
 
 async function send(pageId: string, files: File[], options: Record<string, string>) {
@@ -132,6 +133,15 @@ export function MarkdownRecordsImport({
           {plan.skipped.length > 0 && (
             <p className="muted small">
               {t("Berechnet und daher nicht übernommen:", "Computed and therefore not taken over:")} {plan.skipped.join(", ")}
+            </p>
+          )}
+          {plan.unread.length > 0 && (
+            <p>
+              {t(
+                "Keine lesbare Zahl oder kein eindeutiges Datum (bleibt als Text am Ende des neuen Eintrags):",
+                "Not a readable number or not a clear date (stays as text at the end of the new record):",
+              )}{" "}
+              {plan.unread.map((u) => `${u.name} (${u.values})`).join(", ")}
             </p>
           )}
           <p className="muted small">

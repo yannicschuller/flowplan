@@ -100,6 +100,7 @@ import type { NotebookAttachment } from "@/lib/notebook";
 import { addOutlineHeading, NOTEBOOK_STRUCTURE_EVENT, type NotebookStructureEvent } from "./outline-api";
 import { TAPE_COLORS, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/lib/notebook-organize-model";
 import { shortcutLetter } from "@/lib/keymap";
+import { useBackLayer } from "../use-back-layer";
 
 export type { NotebookPayload };
 type CommandAnswer = {
@@ -885,6 +886,8 @@ export default function NotebookView({
       window.removeEventListener("keydown", escape, true);
     };
   }, [menu]);
+
+  useBackLayer(!!menu, () => setMenu(null));
 
   const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null)) => (
     <div ref={placeStartMenu} className="ink-menu notebook-menu" role="menu" aria-label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)}>

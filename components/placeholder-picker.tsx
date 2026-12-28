@@ -7,6 +7,7 @@
 // dialog (components/layer-host.ts).
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "./i18n";
+import { useBackLayer } from "./use-back-layer";
 
 export type PickerItem = {
   id: string;
@@ -45,6 +46,7 @@ export function PickerList({
   const list = useId();
   const search = useRef<HTMLInputElement>(null);
   useEffect(() => search.current?.focus(), []);
+  useBackLayer(true, onClose);
   useEffect(() => setActive(0), [query]);
   // A block, not an arrow's value: newer Chromium (Electron 45, Chrome 156)
   // returns a Promise from scrollIntoView, and an effect's return value is

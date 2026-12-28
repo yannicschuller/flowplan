@@ -16,6 +16,7 @@ import { DangerZone, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "..
 import { FreshSecret } from "../../integration-settings";
 import { bytes } from "../../admin-storage";
 import { useDocs } from "./parts";
+import { counted } from "@/lib/counted";
 
 type SourceStatus = {
   token: { id: string; createdAt: number; expiresAt: number; lastUsedAt: number | null; usedAt: number | null; revokedAt: number | null; active: boolean } | null;
@@ -342,10 +343,7 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
             <label className="move-confirm">
               <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.currentTarget.checked)} />
               <span>
-                {t(
-                  `Diese Instanz ist nicht leer (${target.content.users} Konten, ${target.content.workspaces} Arbeitsbereiche, ${target.content.pages} Seiten, ${target.content.files} Dateien). Ich verstehe, dass alles ersetzt wird.`,
-                  `This instance is not empty (${target.content.users} accounts, ${target.content.workspaces} workspaces, ${target.content.pages} pages, ${target.content.files} files). I understand that everything is replaced.`,
-                )}
+                {t(`Diese Instanz ist nicht leer (${counted(t, "accounts", target.content.users)}, ${counted(t, "workspaces", target.content.workspaces)}, ${counted(t, "pages", target.content.pages)}, ${counted(t, "files", target.content.files)}). Ich verstehe, dass alles ersetzt wird.`, `This instance is not empty (${counted(t, "accounts", target.content.users)}, ${counted(t, "workspaces", target.content.workspaces)}, ${counted(t, "pages", target.content.pages)}, ${counted(t, "files", target.content.files)}). I understand that everything is replaced.`)}
               </span>
             </label>
           )}
@@ -585,9 +583,9 @@ function PreflightList({ items }: { items: PreflightItem[] }) {
     <div className="setting-row wide">
       <p className="move-summary" role="status">
         {counts.error
-          ? t(`${counts.error} Fehler – vor dem Umschalten beheben.`, `${counts.error} errors – fix them before switching.`)
+          ? (counts.error === 1 ? t("1 Fehler – vor dem Umschalten beheben.", "1 error – fix it before switching.") : t(`${counts.error} Fehler – vor dem Umschalten beheben.`, `${counts.error} errors – fix them before switching.`))
           : counts.warn
-            ? t(`Keine Fehler, ${counts.warn} Warnungen.`, `No errors, ${counts.warn} warnings.`)
+            ? (counts.warn === 1 ? t("Keine Fehler, 1 Warnung.", "No errors, 1 warning.") : t(`Keine Fehler, ${counts.warn} Warnungen.`, `No errors, ${counts.warn} warnings.`))
             : t("Alles in Ordnung.", "Everything is fine.")}
       </p>
       <ul className="move-checks">

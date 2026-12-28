@@ -11,6 +11,7 @@
 // escaped – a value never becomes markup. Pure and client-safe; the server
 // side (values of a record, applying a template) is in
 // lib/record-template-apply.ts.
+import { cellLabel } from "./cell-label";
 import { cellText } from "./cell-text";
 import { isTimed, localValue, validDateValue, Temporal } from "./date-values";
 import { formatFieldNumber, isFormulaDate, rollupValueText } from "./field-format";
@@ -239,6 +240,7 @@ export function placeholderValue(field: Field, value: unknown, fmt: PlaceholderF
       break;
     case "formula":
       if (isFormulaDate(field)) return placeholderDate(value, fmt);
+      if (typeof value === "boolean") return cellLabel(field, value, { t: translate(pickLocale(null, fmt.tag)) });
       break;
     default:
       break;

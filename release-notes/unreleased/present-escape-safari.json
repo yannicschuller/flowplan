@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Präsentieren in Safari: Esc beendet die Präsentation auch dann, wenn das Vollbild gerade erst aufgeht – bei Folien, Dokumenten und Notizbüchern.",
+  "en": "Presenting in Safari: Esc ends the presentation even while full screen is still opening – for slides, documents and notebooks.",
+  "fr": "Présentation dans Safari : Échap termine la présentation même pendant le passage en plein écran – pour les diapositives, les documents et les carnets.",
+  "zh": "在 Safari 中演示：即使全屏仍在打开，按 Esc 也会结束演示，幻灯片、文档和笔记本均如此。",
+  "issues": []
+}

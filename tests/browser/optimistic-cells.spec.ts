@@ -1,10 +1,14 @@
 import { test, expect } from "@playwright/test";
+import { pageErrors } from "./engines";
+
+// This spec answers requests itself: in WebKit those of a page with a service
+// worker pass Playwright's routes by, even the ones the worker leaves alone.
+test.use({ serviceWorkers: "block" });
 
 // A slow connection: a changed status shows at once, not only after the
 // server answered and the database was reloaded.
 test("changed cells show immediately on a slow connection", async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  const errors = pageErrors(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

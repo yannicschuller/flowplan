@@ -108,7 +108,13 @@ async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult>
     const page = await request(userId, `/api/pages/${pageId}`, null);
     const body = page.ok ? (page.body as { whiteboard?: { generation?: string } | null; workflow?: { draft?: { generation?: string } | null } | null }) : null;
     const now = entry.kind === "board" ? body?.whiteboard?.generation : body?.workflow?.draft?.generation;
-    return { refused: now && now !== generation ? "replaced" : "readonly" };
+    if (!now || now === generation) return { refused: "readonly" };
+    if (entry.kind === "workflow") return { refused: "replaced" };
+    // A version of the board was restored: kept as a version of its own.
+    const rescued = await request(userId, "/api/command", { action: "document.rescue", pageId, update: base64(update), device: deviceLabel(navigator.userAgent).slice(0, 100) });
+    if (!rescued.ok) return rescued.status === 409 ? { refused: "replaced" } : rescued.result;
+    announceRescue(rescued.body.outcome as RescueOutcome);
+    return { done: true };
   }
   if (entry.kind === "ink") {
     const { base, items } = part.content as InkPart;

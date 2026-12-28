@@ -1,0 +1,45 @@
+# The core flows that other-browsers.yml runs every night in WebKit (Safari)
+# and Firefox; everything runs in Chromium (browser.yml).
+# Signing in, start, search
+demo.spec.ts
+local-auth.spec.ts
+search.spec.ts
+command-palette.spec.ts
+# Documents
+title-save.spec.ts
+document-blocks.spec.ts
+block-handles.spec.ts
+code-blocks.spec.ts
+paste-picture.spec.ts
+inline-comments.spec.ts
+live-editing.spec.ts
+split-selection.spec.ts
+# Databases
+database-cells-focus.spec.ts
+database-table-polish.spec.ts
+optimistic-cells.spec.ts
+board-card-order.spec.ts
+files-property.spec.ts
+# Whiteboard and office files
+whiteboard.spec.ts
+office-document.spec.ts
+office-sheet.spec.ts
+office-slides.spec.ts
+present-display.spec.ts
+notebook.spec.ts
+# Journal, tasks, chat, capture
+journal.spec.ts
+my-tasks.spec.ts
+chat.spec.ts
+quick-capture.spec.ts
+# Offline
+offline.spec.ts
+offline-sync-status.spec.ts
+# Phones
+mobile-drawer.spec.ts
+mobile-editor-db.spec.ts
+text-menu-mobile.spec.ts
+# What visitors see
+public-site.spec.ts
+form-question-types.spec.ts
+form-rich-text.spec.ts

@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { SafeCommands } from "@/lib/safe-commands";
 import { Node, type JSONContent } from "@tiptap/core";
 import { Code, ImageSquare, LinkSimple, ListBullets, ListNumbers, TextB, TextItalic } from "@phosphor-icons/react";
 import { parseInline, safeHref, serializeInline } from "@/lib/inline-markdown";
@@ -23,6 +24,7 @@ import { formatCombo, isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { contentToRuns, runsToContent } from "./rich-text-editor";
 import { keepPicture, pictureSrc } from "./form-rich-images";
 import { useT } from "./i18n";
+import { useSendAsTyped } from "./use-send-as-typed";
 
 // A picture of the answer: a block with its ref (never an outside
 // address: pasted HTML pictures are not read).
@@ -132,6 +134,8 @@ export default function FormRichAnswerEditor({
   const picker = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
 
+  const typed = useSendAsTyped(() => live.current.onChange(saved.current));
+
   // Pictures chosen, pasted or dropped: checked, then kept (or uploaded).
   const addPictures = async (files: File[]) => {
     const editor = editorRef.current;
@@ -175,6 +179,7 @@ export default function FormRichAnswerEditor({
     editable: !disabled,
     content: toContent(value),
     extensions: [
+      SafeCommands,
       StarterKit.configure({
         heading: false,
         blockquote: false,
@@ -232,6 +237,7 @@ export default function FormRichAnswerEditor({
       const markdown = toMarkdown(editor.getJSON());
       if (markdown === saved.current) return;
       saved.current = markdown;
+      typed.current = true;
       live.current.onChange(markdown);
     },
   }), []);
@@ -242,8 +248,9 @@ export default function FormRichAnswerEditor({
   useEffect(() => {
     if (!editor || editor.isFocused || value === saved.current) return;
     saved.current = value;
+    typed.current = false;
     editor.commands.setContent(toContent(value));
-  }, [editor, value]);
+  }, [editor, value, typed]);
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);

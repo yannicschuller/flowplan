@@ -1,0 +1,7 @@
+{
+  "section": "fixes",
+  "de": "Was du in ein Dokument einfügst, ersetzt nicht mehr das Bild oder den Block, der gerade noch ausgewählt ist, sondern kommt darunter.",
+  "en": "What you insert into a document no longer replaces the picture or block that is still selected, but goes below it.",
+  "fr": "Ce que vous insérez dans un document ne remplace plus l’image ou le bloc encore sélectionné, mais se place en dessous.",
+  "zh": "在文档中插入内容时，不再替换仍处于选中状态的图片或块，而是放在它的下方。"
+}

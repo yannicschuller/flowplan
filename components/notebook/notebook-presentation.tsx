@@ -26,7 +26,7 @@ import type { NotebookSheet } from "@/lib/notebook";
 import type { NotebookLinkTarget } from "@/lib/notebook-organize-model";
 import { pointerTrail, type TrailPoint } from "@/lib/notebook-pointer";
 import { shortcutLetter } from "@/lib/keymap";
-import { exitAnyFullscreen, fullscreenElement, requestFullscreen } from "@/lib/fullscreen";
+import { exitAnyFullscreen, requestFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 type Tool = "laser" | "marker" | "hand";
@@ -166,33 +166,19 @@ export function NotebookPresentation({
 
   // ---- Full screen ----
   // Through lib/fullscreen.ts like the whiteboard (#533). Presenting ends
-  // with the browser's own Escape only after full screen was really granted
-  // (#730): the request is awaited, a refusal keeps the presentation in the
-  // window, and fullscreenchange tells what is full screen – not the call.
+  // with the browser's own Escape (watchFullscreen); a refusal changes
+  // nothing and keeps the presentation in the window (#730).
   useEffect(() => {
     const el = root.current;
-    let entered = false;
     let gone = false;
-    const change = () => {
-      const now = fullscreenElement();
-      if (el && now === el) entered = true;
-      else if (entered && !now) {
-        entered = false;
-        onCloseRef.current();
-      }
-    };
-    document.addEventListener("fullscreenchange", change);
-    document.addEventListener("webkitfullscreenchange", change);
-    void requestFullscreen(el).then((granted) => {
-      if (!granted) return;
-      // Closed while the browser was still asking: leave again.
-      if (gone) return exitAnyFullscreen();
-      if (fullscreenElement() === el) entered = true;
+    const unwatch = watchFullscreen((full) => {
+      if (!full) onCloseRef.current();
     });
+    // Closed while the browser was still asking: leave again.
+    void requestFullscreen(el).then((granted) => granted && gone && exitAnyFullscreen());
     return () => {
       gone = true;
-      document.removeEventListener("fullscreenchange", change);
-      document.removeEventListener("webkitfullscreenchange", change);
+      unwatch();
       exitAnyFullscreen();
     };
   }, []);

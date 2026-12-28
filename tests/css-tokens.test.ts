@@ -55,7 +55,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/office/slides/present.tsx", ["--os-ms"], "how long the transition to a slide takes, from the file"],
   ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
   ["components/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],
-  ["components/date-picker.tsx", ["--date-picker-left", "--date-picker-top"], "the shared date picker's measured position (#1137)"],
+  ["components/date-picker.tsx", ["--date-picker-left", "--date-picker-top", "--date-picker-room"], "the shared date picker's measured position (#1137)"],
   ["components/option-picker.tsx", ["--option-list-left", "--option-list-top", "--option-list-width", "--option-list-max"], "a measured list position"],
   ["components/link-preview.tsx", ["--preview-left", "--preview-top"], "a measured preview position"],
   ["components/find-in-page.tsx", ["--topbar-bottom"], "the top bar's measured bottom edge for the find bar"],

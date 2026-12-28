@@ -315,7 +315,7 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
     if (!separate && path.length > 1) group.subdecks.add(path.slice(1).join("::").slice(0, 100));
     groups.set(key, group);
   }
-  if (unknownType) warnings.push(`${unknownType} Notizen ohne bekannten Notiztyp werden nicht übernommen.`);
+  if (unknownType) warnings.push(unknownType === 1 ? "1 Notiz ohne bekannten Notiztyp wird nicht übernommen." : `${unknownType} Notizen ohne bekannten Notiztyp werden nicht übernommen.`);
   // Media: each file once, within the limits of an upload and an import.
   const files = new Map<string, ImportFile>();
   const media = { files: 0, bytes: 0, missing: 0, skipped: 0 };
@@ -481,11 +481,11 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
   media.missing = missingNames.size;
   media.skipped = skippedNames.size;
   if (missingNames.size) warnings.push(missingNames.size === 1 ? "1 Mediendatei fehlt im Anki-Paket." : `${missingNames.size} Mediendateien fehlen im Anki-Paket.`);
-  if (skippedNames.size) warnings.push(`${skippedNames.size} Mediendateien sind zu groß oder zu viele und werden nicht übernommen.`);
+  if (skippedNames.size) warnings.push(skippedNames.size === 1 ? "1 Mediendatei ist zu groß oder zu viel und wird nicht übernommen." : `${skippedNames.size} Mediendateien sind zu groß oder zu viele und werden nicht übernommen.`);
   const asBasic = [...pkg.notes].filter((n) => mappings.get(n.mid)?.kind === "occlusion" && mappings.get(n.mid)?.type !== "occlusion").length;
-  if (asBasic) warnings.push(`${asBasic} Bildverdeckungs-Notizen werden als Vorder-/Rückseite mit dem Bild übernommen (ohne Masken).`);
+  if (asBasic) warnings.push(asBasic === 1 ? "1 Bildverdeckungs-Notiz wird als Vorder-/Rückseite mit dem Bild übernommen (ohne Masken)." : `${asBasic} Bildverdeckungs-Notizen werden als Vorder-/Rückseite mit dem Bild übernommen (ohne Masken).`);
   if (noMasks) warnings.push(`${noMasks} von ${occlusionNotes} Bildverdeckungs-Notizen haben keine lesbaren Masken oder kein Bild und ergeben keine Karte.`);
-  if (skippedShapes) warnings.push(`${skippedShapes} Formen der Bildverdeckung (unbekannte Art) werden nicht übernommen.`);
+  if (skippedShapes) warnings.push(skippedShapes === 1 ? "1 Form der Bildverdeckung (unbekannte Art) wird nicht übernommen." : `${skippedShapes} Formen der Bildverdeckung (unbekannte Art) werden nicht übernommen.`);
   if (pkg.reviewsSkipped) warnings.push(`Das Anki-Paket hat mehr als ${ANKI_LIMITS.reviews} Wiederholungen; der Lernstand kann nicht übernommen werden.`);
   const suspended = pkg.cards.filter((c) => c.queue === -1).length;
   const reviewed = new Set(pkg.reviews.map((r) => r.cid));

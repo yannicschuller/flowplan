@@ -175,14 +175,15 @@ test("database columns: types of the vault, fixed names kept, caps reported", ()
       ["status", "select", ["aktiv", "ruhend"]],
       ["score", "number", undefined],
       ["done", "checkbox", undefined],
-      ["due", "date", undefined],
+      // "bald" is no date: the property stays text, nothing is lost.
+      ["due", "text", undefined],
       ["Name (2)", "text", undefined],
       ["topics", "multiselect", ["x", "y", "z"]],
     ],
   );
   const cells = pages.map((p) => columns.cells(p));
   assert.deepEqual(cells[0], { imp_p1: "aktiv", imp_p2: 3, imp_p3: true, imp_p4: "2026-01-02", imp_p5: "Doppelt", imp_p6: ["x", "y"] });
-  assert.deepEqual(cells[1], { imp_p1: "ruhend", imp_p2: 4.5, imp_p3: false, imp_p6: ["z"] });
+  assert.deepEqual(cells[1], { imp_p1: "ruhend", imp_p2: 4.5, imp_p3: false, imp_p4: "bald", imp_p6: ["z"] });
   // Over the caps: the columns and option values left out are reported.
   const report = importReport();
   const wide = { properties: Object.fromEntries(Array.from({ length: MAX_DATABASE_FIELDS + 5 }, (_, i) => [`k${i}`, "v"])) };

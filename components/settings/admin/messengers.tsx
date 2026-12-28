@@ -75,12 +75,9 @@ export default function MessengersSection() {
   return (
     <>
       <AdminStatus items={items} action={<FixLink href={guide}>{t("Anleitung", "Guide")}</FixLink>}>
-        {disabled
-          ? t(
-              `${active} Verbindungen aktiv, ${disabled} nach Fehlern ausgeschaltet · ${d.delivered} Nachrichten in 24 Stunden zugestellt.`,
-              `${active} connections active, ${disabled} switched off after errors · ${d.delivered} messages delivered in 24 hours.`,
-            )
-          : t(`${active} Verbindungen aktiv · ${d.delivered} Nachrichten in 24 Stunden zugestellt.`, `${active} connections active · ${d.delivered} messages delivered in 24 hours.`)}
+        {active === 1 ? t("1 Verbindung aktiv", "1 connection active") : t(`${active} Verbindungen aktiv`, `${active} connections active`)}
+        {disabled ? t(`, ${disabled} nach Fehlern ausgeschaltet`, `, ${disabled} switched off after errors`) : ""} ·{" "}
+        {d.delivered === 1 ? t("1 Nachricht in 24 Stunden zugestellt.", "1 message delivered in 24 hours.") : t(`${d.delivered} Nachrichten in 24 Stunden zugestellt.`, `${d.delivered} messages delivered in 24 hours.`)}
         {d.lastError ? ` ${t("Letzter Fehler:", "Last error:")} ${messengerErrorText(d.lastError, t)}` : ""}
       </AdminStatus>
 

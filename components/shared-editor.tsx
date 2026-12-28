@@ -32,6 +32,7 @@ import { SlashMenu, type SlashItem } from "./slash-menu";
 import { AlignMenu, HeadingMenu } from "./format-menus";
 import { canShiftText, pressTab } from "@/lib/block-indent";
 import { slashSections } from "@/lib/slash-commands";
+import { followSlash, type SlashWord } from "@/lib/slash-follow";
 import { typedMenu } from "@/lib/mention-trigger";
 import { blockForInsert, emptyBlockNear } from "@/lib/document-blocks";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
@@ -90,7 +91,7 @@ export default function SharedEditor({
   // "/" stays and what follows filters) or opened by the toolbar's "+"
   // ("button", with its own search field). The handle's "+" types a "/"
   // into a new block below, which opens it inline.
-  const [slash, setSlash] = useState<{ from: number; mode: "inline" | "button"; query: string } | null>(null);
+  const [slash, setSlash] = useState<(SlashWord & { mode: "inline" | "button" }) | null>(null);
   const [slashActive, setSlashActive] = useState(0);
   const slashRef = useRef(slash);
   slashRef.current = slash;
@@ -271,16 +272,11 @@ export default function SharedEditor({
     const follow = () => {
       const menu = slashRef.current;
       if (menu?.mode !== "inline") return;
-      const { selection, doc } = editor.state;
-      const close = () => setSlash(null);
-      if (!selection.empty || selection.from <= menu.from || menu.from > doc.content.size) return close();
-      if (doc.resolve(menu.from).parent !== selection.$from.parent) return close();
-      const typed = doc.textBetween(menu.from, selection.from, "\n", "\ufffc");
-      if (!typed.startsWith("/") || /[\n\ufffc]/.test(typed) || typed.length > 40 || /^\s/.test(typed.slice(1))) return close();
-      if (typed.slice(1) !== menu.query) {
-        setSlash({ ...menu, query: typed.slice(1) });
-        setSlashActive(0);
-      }
+      const word = followSlash(editor.state, menu);
+      if (!word) return setSlash(null);
+      if (word === menu) return;
+      setSlash({ ...menu, ...word });
+      if (word.query !== menu.query) setSlashActive(0);
     };
     editor.on("transaction", follow);
     return () => {

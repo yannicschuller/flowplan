@@ -2,13 +2,14 @@
 // written its way: "12,5" becomes the number 12.5, a choice a list with one
 // choice, a list the text "A, B". What does not fit stays in the record as
 // it was – nothing is dropped, and changing the type back shows it again.
-// People, records, files and sprints stay ids (no name could be read back).
+// People and linked records become their names in a text property;
+// for every other type, and for files and sprints, the ids stay.
 // Text that becomes options: lib/select-conversion.ts (#1410). Pure; the
 // records of a database: lib/type-conversion-server.ts.
 import { aliasList } from "./aliases";
 import { cellText } from "./cell-text";
 import { validDateValue } from "./date-values";
-import { escapeInline, isFormattedText, toPlain } from "./inline-markdown";
+import { isFormattedText, toPlain } from "./inline-markdown";
 import { numberDraft, parseNumberInput, type DecimalSeparator } from "./number-input";
 import { dateFrom } from "./page-record-values";
 import { isTagField } from "./page-properties";
@@ -19,27 +20,38 @@ const TEXTLIKE = new Set<FieldType>(["text", "url", "email", "phone"]);
 // Types whose stored value says the same as text.
 const SAYS_TEXT = new Set<FieldType>(["number", "select", "multiselect", "aliases", "date"]);
 
-export type TypeChange = { before: Field; after: Field; formatted: { before: boolean; after: boolean } };
+export type TypeChange = { before: Field; after: Field; formatted: boolean };
 
 // The properties whose values this step rewrites.
 export function typeChanges(before: Field[], after: Field[]): TypeChange[] {
   return after.flatMap((next) => {
     const old = before.find((f) => f.id === next.id);
     if (!old || old.type === next.type || isTagField(next)) return [];
-    return [{ before: old, after: next, formatted: { before: isFormattedText(old, before), after: isFormattedText(next, after) } }];
+    return [{ before: old, after: next, formatted: isFormattedText(old, before) }];
   });
 }
 
-// The value as the new type stores it; `value` itself when it stays.
+// People and links that become text: their ids are given as names.
+export const becomesNames = (change: TypeChange) => change.after.type === "text" && (change.before.type === "person" || change.before.type === "relation");
+const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// The ids in such a value (anything else is text already).
+export const namedIds = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === "string" && ID.test(v));
+
+// The value as the new type stores it; `value` itself when it stays. Text
+// comes out plain: lib/formatted-text.ts escapes it where it is formatted.
+// `nameOf`: how a person or linked record is called.
 // `decimal`: the separator of the person's language, for "1.234".
-export function convertStored(value: unknown, change: TypeChange, decimal: DecimalSeparator): unknown {
+export function convertStored(value: unknown, change: TypeChange, decimal: DecimalSeparator, nameOf?: (id: string) => string): unknown {
   if (value === undefined || value === null || value === "") return value;
   const from = change.before.type,
     to = change.after.type;
+  if (nameOf && becomesNames(change)) {
+    if (!namedIds(value).length) return typeof value === "string" ? value : "";
+    return (Array.isArray(value) ? value : [value]).map((v) => (namedIds(v).length ? nameOf(v) : String(v ?? ""))).filter(Boolean).join(", ");
+  }
   if (TEXTLIKE.has(to)) {
     if (typeof value === "string" || !SAYS_TEXT.has(from)) return from === "checkbox" && typeof value === "boolean" && to === "text" ? (value ? "✓" : "") : value;
-    const text = typeof value === "number" ? numberDraft(value, decimal) : cellText(value);
-    return change.formatted.after ? escapeInline(text) : text;
+    return typeof value === "number" ? numberDraft(value, decimal) : cellText(value);
   }
   if (from === "select" && to === "multiselect") return typeof value === "string" ? [value] : value;
   // Several choices stay together: one of them alone would lose the others.
@@ -52,4 +64,4 @@ export function convertStored(value: unknown, change: TypeChange, decimal: Decim
   if (to === "checkbox") return parseCheckbox(text) ?? value;
   return value;
 }
-const read = (value: string, change: TypeChange) => (change.formatted.before ? toPlain(value) : value);
+const read = (value: string, change: TypeChange) => (change.formatted ? toPlain(value) : value);

@@ -77,6 +77,8 @@ export const singleRoutes: Routes = {
 
   // One's own
   "GET tokens": mine(),
+  "GET oauth/apps": mine(),
+  "POST oauth/consent": gate(EVERYONE, 400, "consents for oneself; tried by tests/oauth.test.ts", { body: { approve: true } }),
   "GET webdav-passwords": { list: EVERYONE },
   "GET diagnostics": mine(),
   "GET app-usage": mine(),

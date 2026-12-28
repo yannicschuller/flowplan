@@ -8,6 +8,7 @@
 // saved and the cell shows its value again instead of an editor stuck open.
 import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { escapeForLayer } from "./layer-host";
+import { useBackLayer } from "./use-back-layer";
 
 // What takes the focus first: a field to type into, else any control.
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
@@ -34,6 +35,12 @@ export function InlineCellEditor({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestClose = useRef(onClose);
   latestClose.current = onClose;
+  // Back: the editor saves on its blur, then it closes.
+  useBackLayer(true, () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && box.current?.contains(active)) active.blur();
+    latestClose.current();
+  });
   useEffect(() => {
     const el = box.current;
     // A field marked data-no-autofocus (an option search on a touch screen,

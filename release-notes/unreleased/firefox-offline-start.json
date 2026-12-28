@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Offline in Firefox: Die Offline-Kopie startet sofort nach dem Einschalten, statt auf die Antwort zum dauerhaften Speicher zu warten.",
+  "en": "Offline in Firefox: The offline copy starts as soon as it is switched on, instead of waiting for the answer about persistent storage.",
+  "fr": "Hors ligne dans Firefox : la copie hors ligne démarre dès son activation, sans attendre la réponse sur le stockage persistant.",
+  "zh": "Firefox 离线使用： 开启后离线副本会立即开始创建。此前它会一直等到您回答 Firefox 关于持久存储的询问。",
+  "issues": []
+}

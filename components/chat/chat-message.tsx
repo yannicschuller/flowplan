@@ -21,6 +21,7 @@ import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
 import type { WebhookCard } from "@/lib/chat-webhook-format";
+import { useBackLayer } from "../use-back-layer";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -72,6 +73,7 @@ export function ChatMessageItem({
   const locale = useLocale();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const [reacting, setReacting] = useState(false);
+  useBackLayer(reacting, () => setReacting(false));
   // Imported from Slack by someone without an account here (lib/chat-slack-import.ts),
   // or posted by an incoming webhook (lib/chat-webhooks.ts): never a person.
   const name =

@@ -9,7 +9,7 @@ Live mit anderen auf einem Board, Zettel als Datenbankeinträge, KI für Ideen u
 ## Gemeinsam arbeiten
 
 - **Live-Cursor**: Du siehst die Mauszeiger der anderen mit Namen in Echtzeit, wie in Miro. Wer außerhalb deines Ausschnitts arbeitet, erscheint als Markierung am Rand; ein Klick darauf springt hin.
-- Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung.
+- Änderungen erscheinen bei allen innerhalb von Sekunden, auch nach einer Unterbrechung ohne Verbindung. Schreiben zwei gleichzeitig in dasselbe Element, bleibt einer der beiden Texte; wessen Text ersetzt wurde, sieht einen Hinweis und kann ihn kopieren. {since=0.17.1}
 - **Timer** für Workshop-Phasen, sichtbar für alle. Auf Wunsch läuft dazu **Hintergrundmusik** (Ruhig, Fokus oder Lo-fi): im Timer-Fenster unter **Musik während des Timers** wählen. Sie startet und endet mit dem Timer für alle; Lautstärke und Stumm stellt jede Person für sich über das Lautsprecher-Symbol im Timer ein. Blockiert der Browser den Ton, weil auf der Seite noch nichts angeklickt wurde, erscheint **Ton an**. Die Musik entsteht im Browser, ohne Audiodateien und ohne externe Dienste.
 - **Abstimmung**: Stimmen pro Person festlegen, starten; alle vergeben Punkte auf Elemente, das **Ergebnis** zeigt die Reihenfolge. **Verdeckt abstimmen** zeigt jeder Person nur die eigenen Stimmen, bis die Abstimmung endet – so beeinflusst niemand die anderen.
 - **Folge mir** (unter **Moderation**): Alle anderen sehen deinen Ausschnitt und folgen dir beim Verschieben und Zoomen. Wer selbst schiebt oder zoomt, hört auf zu folgen und kann mit **Folgen** zurück. **Beenden** hebt es für alle auf.

@@ -143,20 +143,20 @@ test("the names of a ZIP come from its central directory: stored, deflated, with
   assert.deepEqual(await readZipEntries(blob([storedZip([])])), []);
 });
 
-test("what a Markdown ZIP becomes: pages, databases, whiteboards, files, folders", () => {
+test("what a Markdown ZIP becomes: pages, databases, whiteboards, files", () => {
   const summary = zipSummary([
     ...entries("Wiki/", "Wiki/Start.md", "Wiki/Team/Ablauf.html", "Wiki/Team/Kunden.csv", "Wiki/Skizze.excalidraw", "Wiki/bild.png", "__MACOSX/Wiki/._Start.md", ".DS_Store"),
   ]);
-  assert.deepEqual(summary, { pages: 2, databases: 1, whiteboards: 1, files: 1, folders: 2, bytes: 25, notion: false });
+  assert.deepEqual(summary, { pages: 2, databases: 1, whiteboards: 1, files: 1, bytes: 25, notion: false });
   assert.equal(zipSummary(entries(`Start ${"c".repeat(32)}.md`)).notion, true);
-  // Notion: records apart from pages, folders named like a page (with or
-  // without its id, #1719) no pages of their own.
+  // Notion: records apart from pages, in a folder named like the
+  // database with or without its id (#1719).
   const nid = (c: string) => c.repeat(32);
   for (const folder of ["Projets", `Projets ${nid("b")}`]) {
     const notion = zipSummary(
       entries(`Base ${nid("a")}.html`, `Base/Projets ${nid("b")}.csv`, `Base/Projets ${nid("b")}_all.csv`, `Base/Projets ${nid("b")}.html`, `Base/${folder}/Alpha ${nid("c")}.html`, `Base/${folder}/Alpha/Cahier ${nid("d")}.html`),
     );
-    assert.deepEqual([notion.pages, notion.databases, notion.records, notion.folders], [2, 1, 1, 0]);
+    assert.deepEqual([notion.pages, notion.databases, notion.records], [2, 1, 1]);
   }
 });
 

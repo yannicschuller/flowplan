@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { WifiSlash } from "@phosphor-icons/react";
 import { calmOffline } from "@/lib/calm-offline";
 import { useT } from "./i18n";
+import { useBackLayer } from "./use-back-layer";
 
 // `onBack`: online again after the icon showed (lib/back-online.ts).
 export function OfflineStatus({ online, onBack }: { online: boolean; onBack?: () => void }) {
@@ -53,6 +54,7 @@ export function OfflineStatus({ online, onBack }: { online: boolean; onBack?: ()
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
+  useBackLayer(open, () => setOpen(false));
   // The live region stays in place (an empty one while online), so the
   // word "Offline" arriving in it is announced once; going back online
   // only empties it, without an announcement.

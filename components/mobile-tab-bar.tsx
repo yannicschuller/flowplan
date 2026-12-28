@@ -416,8 +416,8 @@ export function MobileTabBar({
             ? t("Navigation schließen", "Close navigation")
             : [
                 t("Navigation öffnen", "Open navigation"),
-                newTasks > 0 ? t(`${newTasks} neue Aufgaben`, `${newTasks} new tasks`) : "",
-                mailUnread > 0 ? t(`${mailUnread} ungelesene Mails`, `${mailUnread} unread mails`) : "",
+                newTasks > 0 ? newTasks === 1 ? t("1 neue Aufgabe", "1 new task") : t(`${newTasks} neue Aufgaben`, `${newTasks} new tasks`) : "",
+                mailUnread > 0 ? mailUnread === 1 ? t("1 ungelesene Mail", "1 unread mail") : t(`${mailUnread} ungelesene Mails`, `${mailUnread} unread mails`) : "",
               ]
                 .filter(Boolean)
                 .join(", ")

@@ -10,7 +10,7 @@
 // keys stay Radix's. The sheet is a dialog with the menu in it: a title and
 // a close button are no entries of a menu (screen readers count those).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { forwardRef, lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useState, type ComponentPropsWithoutRef } from "react";
 import { useMedia } from "./use-media";
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
@@ -20,6 +20,18 @@ import { phoneChunk } from "@/lib/phone-chunk";
 // bundles (the document budget, scripts/quality).
 const loadChrome = phoneChunk(() => import("./menu-sheet-chrome"), SHEET_MEDIA, { MenuSheetChrome: (() => null) as never });
 const MenuSheetChrome = lazy(() => loadChrome().then((m) => ({ default: m.MenuSheetChrome })));
+
+// A menu opens as its button is pressed, and Radix takes any release over an
+// entry as choosing it (press, drag, release). When what the button sits in
+// moves in that moment – a dialog that grows while its content loads – the
+// menu comes to lie under the resting pointer, and the release of a plain
+// click ran whatever entry was there ("Drucken / PDF" in a record's "⋯"). The
+// same with a phone's sheet, which rises under the mouse of a right click.
+// Such a release counts only after the pointer was moved to the entry.
+let press: { x: number; y: number; inMenu: boolean } | null = null;
+if (typeof window !== "undefined")
+  window.addEventListener("pointerdown", (e) => (press = { x: e.clientX, y: e.clientY, inMenu: e.target instanceof Element && !!e.target.closest("[role=menu]") }), true);
+const openingPress = (e: PointerEvent) => !!press && !press.inMenu && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8;
 
 /** The class a menu presented as a sheet carries (app/mobile-ux.css). */
 export const MENU_SHEET = "menu-sheet";
@@ -48,10 +60,6 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
   useEffect(() => {
     if (phone) void loadChrome();
   }, [phone]);
-  // A mouse in a narrow window opens the menu with the button still held:
-  // the sheet comes up under the pointer, and letting go would choose the
-  // entry there (Radix chooses on pointerup). Only a press on the sheet itself counts.
-  const pressed = useRef(false);
   // The menu inside the sheet has the sheet's name (Radix: its button's).
   const nameItems = useCallback((node: HTMLDivElement | null) => {
     const name = node?.parentElement?.getAttribute("aria-labelledby");
@@ -62,13 +70,9 @@ export const MenuContent = forwardRef<HTMLDivElement, ContentProps>(function Men
       {...props}
       {...(phone ? { role: "dialog", "aria-orientation": undefined, side: "bottom" as const, align: "center" as const, avoidCollisions: false, sideOffset: 0 } : {})}
       ref={setRef}
-      onPointerDownCapture={(event) => {
-        pressed.current = true;
-        props.onPointerDownCapture?.(event);
-      }}
-      onPointerUpCapture={(event) => {
-        if (phone && !pressed.current) event.stopPropagation();
-        props.onPointerUpCapture?.(event);
+      onPointerUpCapture={(e) => {
+        props.onPointerUpCapture?.(e);
+        if (openingPress(e.nativeEvent)) e.stopPropagation();
       }}
       className={phone ? `${className ?? ""} ${MENU_SHEET}`.trim() : className}
     >

@@ -224,6 +224,9 @@ export const Columns = Node.create({
   group: "block",
   content: "column{2,3}",
   defining: true,
+  // ⌫ in the text after it selects the whole block, like after a table;
+  // without this the text became a further column.
+  isolating: true,
   parseHTML: () => [{ tag: "div[data-columns]" }],
   renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-columns": "true", class: "editor-columns" }), 0],
   addNodeView() {

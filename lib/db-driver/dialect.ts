@@ -252,3 +252,9 @@ export function sqliteOnly(sql: string): string | null {
   for (const [pattern, hint] of SQLITE_ONLY) if (pattern.test(code)) return hint;
   return null;
 }
+// SQLite's write lock was held for longer than the busy timeout (another
+// process, Litestream): the same step can work a moment later.
+export function isLocked(error: unknown) {
+  const e = error as { errcode?: number; message?: string } | null;
+  return !!e && ((typeof e.errcode === "number" && [5, 6].includes(e.errcode & 0xff)) || (typeof e.message === "string" && /database (table )?is locked/.test(e.message)));
+}

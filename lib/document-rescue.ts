@@ -5,7 +5,7 @@
 // (components/editor.tsx). They merge into the current document when they
 // fit onto it (lib/document-lineage.ts); otherwise the device's document is
 // kept as a version of its own, "Nicht gesendete Änderungen von …", and the
-// person is told. Nothing of it is lost silently, nothing is overwritten.
+// person is told. A whiteboard's changes always become a version. Nothing of it is lost silently, nothing is overwritten.
 import * as Y from "yjs";
 import { z } from "zod";
 import { all, id, nowText, one, run, sql } from "./db";
@@ -16,6 +16,8 @@ import { requireDocumentSize } from "./document-size";
 import { mergeUnsent } from "./document-lineage";
 import { syncDocTasks } from "./doc-tasks";
 import { ensureRowDocument, requireRow } from "./row-documents";
+import { whiteboardItems, whiteboardSummary } from "./whiteboard";
+import { withoutPrivateChanges } from "./whiteboard-private-guard";
 import type { Identity, Page } from "./types";
 
 const input = z.object({
@@ -36,6 +38,7 @@ const unsentTitle = (device: string | undefined) => {
 
 // A page's document (the page checked for writing by the caller).
 export async function rescuePageDocument(user: Identity, page: Page, body: Record<string, unknown>): Promise<Rescued> {
+  if (page.kind === "whiteboard") return await rescueWhiteboard(user, page, body);
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
   const b = input.parse(body);
   const existing = await one<{ state: Uint8Array | null; html: string; generation: string }>(
@@ -69,6 +72,42 @@ export async function rescuePageDocument(user: Identity, page: Page, body: Recor
     user.id,
   );
   return { outcome: "kept", generation: existing.generation };
+}
+
+// A whiteboard's changes of an older generation: only what the server did
+// not have, on top of the version they were made on (kept when the board was
+// restored, lib/whiteboard.ts) as a version of its own.
+async function rescueWhiteboard(user: Identity, page: Page, body: Record<string, unknown>): Promise<Rescued> {
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
+  const b = input.parse(body);
+  const board = await one<{ state: Uint8Array; generation: string }>(`SELECT state,generation FROM whiteboards WHERE page_id=?${sql.forUpdate()}`, page.id);
+  if (!board) throw new HttpError(404, "Seite nicht gefunden.");
+  const { generation } = board;
+  const update = await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64"));
+  const versions = await all<{ state: Uint8Array | null }>("SELECT state FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT ?", page.id, RECENT_VERSIONS);
+  const states = versions.flatMap((v) => (v.state ? [v.state] : []));
+  // Sent before the board was replaced, or kept already.
+  let kept: Uint8Array | null = null;
+  for (const state of [board.state, ...states]) {
+    const found = await withDoc(state, async (doc) => {
+      let changed = false;
+      doc.on("update", () => (changed = true));
+      try {
+        Y.applyUpdate(doc, update);
+      } catch {
+        throw new HttpError(400, "Ungültige Änderung.");
+      }
+      if (doc.store.pendingStructs || doc.store.pendingDs) return null;
+      return changed ? Y.encodeStateAsUpdate(doc) : "known";
+    });
+    if (found === "known") return { outcome: "none", generation };
+    // The newest version they fit on, never the board they were replaced by.
+    if (found && state !== board.state) kept ??= found;
+  }
+  if (!kept) throw new HttpError(409, "Eine neue Version des Whiteboards ist verfügbar. Es wird neu geladen.");
+  const html = await withDoc(kept, async (doc) => whiteboardSummary(whiteboardItems(doc)));
+  await run("INSERT INTO snapshots(id,page_id,state,html,title,created_by,kind) VALUES(?,?,?,?,?,?,'unsent')", id(), page.id, kept, html, unsentTitle(b.device), user.id);
+  return { outcome: "kept", generation };
 }
 
 // A record's document.

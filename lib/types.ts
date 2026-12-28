@@ -43,6 +43,9 @@ export type Identity = User & {
   // Which one (its id, never the token): an upload link ends with it
   // (#1751, lib/mcp-upload-links.ts).
   apiTokenId?: string;
+  // The request came from an app that connected by signing in (#1862,
+  // lib/oauth.ts) – at /api/mcp only; apiScope and apiTokenId are its own.
+  connectedApp?: true;
   // The token carries the "KI und Transkription" permission (#199,
   // lib/api-tokens.ts); whether it counts also depends on the
   // administration (lib/ai/token-access.ts).

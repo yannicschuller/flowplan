@@ -97,10 +97,11 @@ type Translate = (de: string, en: string) => string;
 // A request of these pages: the server's message on a refusal, and a
 // readable one when the request does not get through – offline, or the
 // server not answering (#733). Throws; the caller shows the message.
+// path: below /api/auth/, or a whole one ("/api/oauth/consent").
 export async function authRequest<T extends object>(t: Translate, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/auth/${path}`, {
+    response = await fetch(path.startsWith("/") ? path : `/api/auth/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),

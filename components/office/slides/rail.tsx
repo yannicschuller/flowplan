@@ -30,7 +30,7 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
   const t = useT();
   const list = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
-  const press = useRef<{ id: string; at: number; moved: boolean } | null>(null);
+  const press = useRef<{ id: string; at: number; moved: boolean; to: number } | null>(null);
   const { slides } = deck,
     width = phone ? 104 : 148;
   useEffect(() => {
@@ -52,8 +52,11 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
     onMove(slides[i].id, { after: rest[to - 1]?.id ?? null });
   };
   const drop = () => {
-    const from = drag ? slides.findIndex((s) => s.id === drag.id) : -1;
-    if (drag && from >= 0) moveBy(from, (drag.to > from ? drag.to - 1 : drag.to) - from);
+    // The gesture's own: let go right after a move, the last drawing does not
+    // have it yet.
+    const p = press.current;
+    const from = p?.moved ? slides.findIndex((s) => s.id === p.id) : -1;
+    if (p && from >= 0) moveBy(from, (p.to > from ? p.to - 1 : p.to) - from);
     setDrag(null);
     press.current = null;
   };
@@ -74,7 +77,7 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
                 }}
                 onPointerDown={(event) => {
                   if (readOnly || event.button || event.pointerType === "touch") return;
-                  press.current = { id: slide.id, at: phone ? event.clientX : event.clientY, moved: false };
+                  press.current = { id: slide.id, at: phone ? event.clientX : event.clientY, moved: false, to: 0 };
                 }}
                 onPointerMove={(event) => {
                   const p = press.current;
@@ -82,7 +85,8 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
                   if (!p.moved && Math.abs((phone ? event.clientX : event.clientY) - p.at) < 6) return;
                   if (!p.moved) event.currentTarget.setPointerCapture(event.pointerId);
                   p.moved = true;
-                  setDrag({ id: p.id, to: target(event) });
+                  p.to = target(event);
+                  setDrag({ id: p.id, to: p.to });
                 }}
                 onPointerUp={() => setTimeout(drop)}
                 onPointerCancel={() => {

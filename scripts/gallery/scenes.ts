@@ -5776,6 +5776,52 @@ const databaseScenes: Scene[] = [
       await page.getByText("The records' current values become options").waitFor();
     },
   },
+  // People turned into text: the names stay, the link goes – said before.
+  {
+    id: "database-person-to-text",
+    group: "Databases",
+    title: "Property settings – a person property becomes text",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx", "components/confirm-dialog.tsx", "lib/type-conversion.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Handover" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Task", type: "text" },
+          { id: "owner", name: "Owner", type: "person" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Owner" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("combobox", { name: "Property type" }).selectOption("text");
+      await dialog(page, "Edit property").getByRole("button", { name: "Save" }).click();
+      await page.getByRole("alertdialog").waitFor();
+    },
+  },
+  // Somebody else changed the value while it was typed: which one counts.
+  {
+    id: "database-which-value",
+    group: "Databases",
+    title: "Which value counts? (changed by somebody else meanwhile)",
+    covers: ["components/confirm-dialog.tsx", "app/confirm-dialog.css", "components/cell-input.tsx", "lib/row-patch.ts"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { id: rowId } = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Paper" } });
+      const read = async () => (await (await ctx.api.get(`/api/pages/${db}`)).json()).rows[0] as { version: number };
+      await ctx.open(`#page=${db}&row=${rowId}&full=1`);
+      const title = page.getByRole("textbox", { name: "Record title" });
+      await title.fill("Paper, 500 sheets");
+      await ctx.command({ action: "row.update", pageId: db, rowId, version: (await read()).version, cells: { title: "Paper A4" } });
+      await title.blur();
+      await page.getByRole("alertdialog").waitFor();
+    },
+  },
   // A number typed with a decimal comma in a public form (#1411) and one
   // that is no number: marked, with its message.
   {
@@ -9290,6 +9336,31 @@ const dialogScenes: Scene[] = [
       },
     }),
   ),
+  // Apps connected by signing in (#1862), with fixed times: a website's and
+  // a program on the person's device.
+  {
+    id: "settings-connected-apps",
+    group: "Settings",
+    title: "API: connected apps",
+    covers: ["components/connected-apps.tsx", "components/integration-settings.tsx"],
+    steps: async (page, ctx) => {
+      const at = (day: number, hour: number) => Date.UTC(2026, 9, day, hour, 12);
+      await page.route("**/api/oauth/apps", (route) =>
+        route.fulfill({
+          json: {
+            available: "yes",
+            address: `${ctx.origin}/api/mcp`,
+            apps: [
+              { id: "a1", name: "ChatGPT", scope: "read", host: "chat.example.com", createdAt: at(2, 8), lastUsedAt: at(15, 7) },
+              { id: "a2", name: "Code editor", scope: "write", host: null, createdAt: at(12, 14), lastUsedAt: null },
+            ],
+          },
+        }),
+      );
+      await ctx.open("#settings/api/connected-apps");
+      await page.getByRole("heading", { name: "Connected apps" }).scrollIntoViewIfNeeded();
+    },
+  },
   // A copy button right after its click (#1844): green, with the check mark.
   // It goes back after two seconds, so that timer never fires here.
   {
@@ -9350,7 +9421,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   // without the AI when it is off; the API section; the feature assistant.
   "settings-appearance": ["components/settings/user/appearance.tsx"],
   "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
-  "settings-api": ["components/integration-settings.tsx"],
+  "settings-api": ["components/integration-settings.tsx", "components/connected-apps.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
@@ -10104,6 +10175,29 @@ const authScenes: Scene[] = [
       await page.locator("input[name=email]").waitFor();
     },
   },
+  // An app asks to be connected (#1862): the consent for a website and for a
+  // program on the person's device, and a request that leads nowhere.
+  ...(
+    [
+      ["connect-app", "Connect an app – consent", "ChatGPT", "https://chat.example.com/connector/callback"],
+      ["connect-app-device", "Connect an app – program on this device", "Code editor", "http://127.0.0.1/callback"],
+    ] as const
+  ).map(
+    ([id, title, name, uri]): Scene => ({
+      id,
+      group: "Auth",
+      title,
+      fullPage: true,
+      covers: ["components/connect-app.tsx", "app/oauth/authorize/page.tsx"],
+      steps: async (page, ctx) => {
+        const { client_id } = await (await ctx.api.post("/api/oauth/register", { data: { client_name: name, redirect_uris: [uri] } })).json();
+        await ctx.open(`/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id, redirect_uri: uri, code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", code_challenge_method: "S256", state: "gallery" })}`);
+        await button(page, "Allow access").waitFor();
+      },
+    }),
+  ),
+  { id: "connect-app-problem", group: "Auth", title: "Connect an app – unknown app", path: "/oauth/authorize?client_id=app_unknown", covers: ["components/connect-app.tsx"] },
+  { id: "connect-app-sign-in", group: "Auth", title: "Connect an app – sign in first", path: "/oauth/authorize?client_id=app_unknown", signedOut: true, covers: ["components/login.tsx"] },
   { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
   { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
   // The links of a change of the e-mail address (#405): nothing happens before the button.

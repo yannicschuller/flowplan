@@ -120,7 +120,7 @@ test("a changed type takes the values it can hold and leaves the others", () => 
   assert.equal(to("ja", { type: "text" }, { type: "checkbox" }), true);
   assert.equal(to("offen", { type: "text" }, { type: "checkbox" }), "offen");
   assert.equal(to(12.5, { type: "number" }, { type: "text" }), "12,5");
-  assert.equal(to(["*A*", "B"], { type: "multiselect" }, { type: "text" }), "\\*A\\*, B");
+  assert.equal(to(["*A*", "B"], { type: "multiselect" }, { type: "text" }), "*A*, B", "plain: the escaping is lib/formatted-text.ts");
   assert.deepEqual(to("Offen", { type: "select" }, { type: "multiselect" }), ["Offen"]);
   assert.equal(to(["A"], { type: "multiselect" }, { type: "select" }), "A");
   assert.deepEqual(to(["A", "B"], { type: "multiselect" }, { type: "select" }), ["A", "B"]);
