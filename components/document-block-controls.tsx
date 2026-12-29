@@ -80,7 +80,7 @@ import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedba
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/lib/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/lib/tabs-commands";
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/lib/block-colors";
-import { getTextBetween, getTextSerializersFromSchema, type Editor } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { windowRange } from "@/lib/block-window";
@@ -105,6 +105,7 @@ import {
   mapBlockSelection,
 } from "@/lib/block-bookmarks";
 import { applyBlockChange } from "@/lib/block-shortcuts";
+import { chosenBlocksText } from "@/lib/block-plain-text";
 import { blockEscapeKey, escapeChoosesBlock, writeAt, writesText, writingPlace } from "@/lib/block-escape";
 import { nestBlocks } from "@/lib/toggle-nesting";
 import { canShiftBlocks, followBlocks, pressTab, textSelectionOver } from "@/lib/block-indent";
@@ -1397,6 +1398,9 @@ export function DocumentBlockControls({
   }
   function endSelection(caret: boolean) {
     const first = selected.current.length ? Math.min(...selected.current) : null;
+    // The end of the text, as typing on does; blocks without text (a
+    // picture, a divider, a closed toggle) keep the place at their start.
+    const end = caret && editor && !editor.isDestroyed && first !== null ? writingPlace(editor.state, selected.current, (pos) => !inClosedToggle(editor, pos)) : null;
     menuChose.current = false;
     selectingRef.current = false;
     setSelecting(false);
@@ -1404,6 +1408,7 @@ export function DocumentBlockControls({
     select([]);
     if (caret && editor && !editor.isDestroyed && first !== null && first <= editor.state.doc.content.size) {
       try {
+        if (end !== null) return writeAt(editor.view, end);
         // The text takes the focus now, not a frame later (TipTap's focus
         // command waits for one): keys typed right after Enter belong there,
         // not to the focus target the choice had.
@@ -1505,7 +1510,9 @@ export function DocumentBlockControls({
     const { dom } = editor.view.serializeForClipboard(slice);
     // Tiptap's plain text is that of the caret's selection, not of the slice.
     const { doc } = editor.state;
-    const text = getTextBetween(doc, blockRange(doc, selected.current), { textSerializers: getTextSerializersFromSchema(editor.schema) });
+    const range = blockRange(doc, selected.current);
+    const $at = doc.resolve(range.from);
+    const text = chosenBlocksText(range.blocks.map((block) => block.node), $at.parent, $at.index());
     return { html: dom.innerHTML, text };
   }
   // "Kopieren" and "Ausschneiden" in the block menu and the bar of the

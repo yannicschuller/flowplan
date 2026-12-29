@@ -18893,19 +18893,27 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   white-space: nowrap;
 }
 /* ---------- References vs. links ----------
-   Links to the web are underlined with an outward arrow; references to
-   Flowplan pages are chips with a page symbol; people keep their @ chip. */
+   Links in the text are thinly underlined, so that not only their colour
+   tells them (the line itself has 3:1 on the page), stronger under the
+   mouse: web links, with an outward arrow, and the others (mail, phone,
+   addresses inside this instance). References to Flowplan pages are chips
+   with a page symbol; people keep their @ chip. */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"] {
+  a[href^="http"],
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
+  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]) {
   color: var(--blue);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--blue) 60%, transparent);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"]:hover {
+  a[href^="http"]:hover,
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
+  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
   text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
   a[href^="http"]::after {
