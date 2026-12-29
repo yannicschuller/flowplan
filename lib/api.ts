@@ -3491,6 +3491,7 @@ async function runCommand(
             html: string;
             html_gzip: Uint8Array | null;
             title: string;
+            kind: string | null;
             appearance: string | null;
           }>(
             "SELECT * FROM snapshots WHERE id=? AND page_id=?",
@@ -3704,7 +3705,8 @@ async function runCommand(
         }
         await run(
           "UPDATE pages SET title=?,updated_at=? WHERE id=?",
-          s.title, nowText(),
+          // A version of unsent changes is named after the device, not the page.
+          s.kind === "unsent" ? p.title : s.title, nowText(),
           p.id,
         );
         break;

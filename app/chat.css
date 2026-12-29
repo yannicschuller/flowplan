@@ -467,6 +467,8 @@
   border: 1px solid var(--border);
 }
 .chat-file {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
   text-decoration: none;
 }

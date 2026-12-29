@@ -6,7 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
-import { showNotice } from "./ui";
+import { showToast } from "./toast";
 import { usePhoneNewAction } from "./phone-new-action";
 import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
@@ -382,7 +382,7 @@ export function MobileTabBar({
         type="button"
         className="mobile-tab mobile-tab-new"
         // Without the right to create, a tap says why.
-        onClick={record ? record.run : (onNew ?? (() => showNotice(noNew)))}
+        onClick={record ? record.run : (onNew ?? (() => showToast({ text: noNew, tone: "note" })))}
         aria-disabled={(!record && !onNew) || undefined}
         // Only the round "+" shows (#297), so the name is given here.
         aria-label={record ? t("Neuer Eintrag", "New record") : t("Neue Seite", "New page")}

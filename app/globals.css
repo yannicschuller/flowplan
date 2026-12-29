@@ -371,6 +371,9 @@ textarea:focus,
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+input[type="radio"] {
+  accent-color: var(--blue);
+}
 input[type="checkbox"] {
   accent-color: var(--blue);
   width: 16px;
@@ -40258,6 +40261,19 @@ tr:hover .row-open-mark,
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
+}
+/* Phones: beside its button a longer message would be a narrow column. */
+@media (max-width: 640px) {
+  .toast:has(> .toast-text):has(> .toast-action) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: calc(100% - 32px);
+  }
+  .toast:has(> .toast-text) > .toast-action {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 .toast .toast-action:hover {
   background: var(--light-14);

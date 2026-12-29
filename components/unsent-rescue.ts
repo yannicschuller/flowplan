@@ -82,8 +82,8 @@ export function announceRescue(outcome: RescueOutcome) {
     showToast({
       text: tr("Nicht gesendete Änderungen als Version gesichert", "Unsent changes saved as a version"),
       detail: tr(
-        "Sie passten nicht mehr in den aktuellen Stand. Du findest sie unter Versionen.",
-        "They no longer fit into the current version. You find them under Versions.",
+        "Sie passten nicht mehr in den aktuellen Stand. Du findest sie im Versionsverlauf.",
+        "They no longer fit into the current version. You find them in the version history.",
       ),
       duration: 12000,
     });

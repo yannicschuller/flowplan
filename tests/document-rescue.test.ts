@@ -116,6 +116,13 @@ test("unsent changes that do not fit are kept as a version of their own", async 
   assert.equal((await stored(pageId)).html, "<p>Neu</p>", "the document is not touched");
   const [copy] = await versions(pageId);
   assert.equal(copy.kind, "unsent");
+  // Restored, the page keeps its own name.
+  const copied = (await one<{ id: string }>("SELECT id FROM snapshots WHERE page_id=? AND kind='unsent'", pageId))!;
+  const named = (await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pageId))!.title;
+  const now = await stored(pageId);
+  await act({ action: "snapshot.restore", pageId, snapshotId: copied.id });
+  assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", pageId))!.title, named);
+  assert.notEqual((await stored(pageId)).html, now.html);
   assert.equal(copy.html, "<p>Alt</p><p>Offline geschrieben</p>");
   assert.match(copy.title, /Firefox · Linux/);
   // Sent again, or a document that is only what a version holds already: nothing new.

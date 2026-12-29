@@ -168,7 +168,9 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
       continue;
     }
     const parsed = s.config.safeParse(n.config);
-    if (!parsed.success)
+    // A new node without its database yet: said in words.
+    if (!parsed.success && parsed.error.issues.every((i) => i.path[0] === "database") && !(n.config as { database?: unknown })?.database) err("no_database", { nodeId: n.id });
+    else if (!parsed.success)
       err("invalid_config", { nodeId: n.id, params: { detail: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 300) } });
     if (n.disabled && (isTrigger(n.type) || s.ports(n.config).filter((p) => p !== "out").length)) err("disabled_branch", { nodeId: n.id });
   }
@@ -295,6 +297,7 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   duplicate_label: ["Die Bezeichnung „{label}“ kommt doppelt vor.", "The label “{label}” occurs twice."],
   unknown_type: ["Unbekannter Knotentyp {type}.", "Unknown node type {type}."],
   invalid_config: ["Ungültige Einstellungen: {detail}", "Invalid settings: {detail}"],
+  no_database: ["Wähle eine Datenbank.", "Choose a database."],
   disabled_branch: ["Auslöser und Verzweigungen lassen sich nicht abschalten.", "Triggers and branches cannot be switched off."],
   no_trigger: ["Der Workflow braucht einen Auslöser.", "The workflow needs a trigger."],
   too_many_triggers: ["Höchstens 10 Auslöser.", "At most 10 triggers."],
