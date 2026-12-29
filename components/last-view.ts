@@ -72,6 +72,7 @@ export function useRememberView(databaseId: string, viewId: string, on: boolean)
   useEffect(() => {
     if (!on || last.current === viewId) return;
     last.current = viewId;
-    keepView(databaseId, viewId);
+    // Kept already when a tab was clicked.
+    if (opened.get(databaseId) !== viewId) keepView(databaseId, viewId);
   }, [databaseId, viewId, on]);
 }

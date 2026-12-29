@@ -1239,6 +1239,14 @@ function DatabaseViewBody({
     frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
     visibleFields = frozenFirst(shownFields, frozenColumns);
   useRememberView(page.id, view.id, rememberView);
+  // A tab or chip was chosen. Remembered at once: a reload can come before the
+  // transition is drawn.
+  const switchView = (id: string) => {
+    if (rememberView) keepView(page.id, id);
+    // A transition lets <ViewTransition> cross-fade the views.
+    if (prefersReducedMotion()) setViewId(id);
+    else startTransition(() => setViewId(id));
+  };
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its
@@ -5843,8 +5851,7 @@ function DatabaseViewBody({
         onViewMenu={viewEditable ? (id) => openViewMenu(id, { x: 0, y: 0 }) : undefined}
         onView={(id) => {
           if (id === view.id) return;
-          if (prefersReducedMotion()) setViewId(id);
-          else startTransition(() => setViewId(id));
+          switchView(id);
         }}
         onAddView={
           viewEditable
@@ -6064,9 +6071,7 @@ function DatabaseViewBody({
                 className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
                 onClick={() => {
                   if (pressTab.swallowed() || v.id === view.id) return;
-                  // A transition lets <ViewTransition> cross-fade the views.
-                  if (prefersReducedMotion()) setViewId(v.id);
-                  else startTransition(() => setViewId(v.id));
+                  switchView(v.id);
                 }}
                 onDoubleClick={() => viewEditable && setRenamingView(v.id)}
                 // A right-click, or a finger held on the tab (touch screens
@@ -6110,8 +6115,7 @@ function DatabaseViewBody({
                         key={v.id}
                         className="dropdown-item"
                         onSelect={() => {
-                          if (prefersReducedMotion()) setViewId(v.id);
-                          else startTransition(() => setViewId(v.id));
+                          switchView(v.id);
                         }}
                       >
                         <Icon />
