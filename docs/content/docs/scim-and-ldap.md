@@ -30,6 +30,16 @@ Mit SCIM 2.0 legt der Identitätsanbieter Konten in Flowplan an, hält Name und 
 
 Nicht unterstützt: Bulk, Sortierung, `/Me` und Passwortänderungen (Flowplan speichert für SCIM-Konten kein Passwort).
 
+### Bestätigte E-Mail-Adresse abfragen {since=0.17.1}
+
+Ein Dienst, der sich auf die Adresse eines Kontos verlässt, sieht an jedem Benutzer, ob sie bestätigt ist:
+
+    "urn:ietf:params:scim:schemas:extension:flowplan:2.0:User": { "emailVerified": true }
+
+- `true` heißt: Die Person hat den Link aus der Bestätigungsmail geöffnet, ein Admin hat die Adresse bestätigt, oder der SSO-Anbieter oder Anmelde-Proxy bürgt für sie. Auch die Adresse des Einrichtungskontos zählt. Eine Adresse, die nur eingetragen wurde oder nur aus SCIM oder LDAP kommt, ist `false`, ebenso eine angenommene Einladung allein und ein Konto ohne Adresse.
+- Das Feld ist nur lesbar. Sendet ein Client es mit, wird es ignoriert. Ändert sich die Adresse per SCIM, steht es wieder auf `false`.
+- `filter`, `attributes` und `excludedAttributes` kennen es unter dem vollen Namen, z. B. `filter=urn:ietf:params:scim:schemas:extension:flowplan:2.0:User:emailVerified eq true`. Beschrieben ist es unter `/Schemas`. Ältere Server senden es nicht: Fehlt es, ist nichts über die Adresse bekannt.
+
 ### SCIM bei verbreiteten Anbietern
 
 - **Okta**: App-Integration (SAML oder OIDC) → **Provisioning** → „SCIM connector base URL“ = `<APP_URL>/api/scim/v2`, „Unique identifier field for users“ = `userName`, Authentication Mode **HTTP Header** mit dem Token. Unter „To App“ *Create Users*, *Update User Attributes* und *Deactivate Users* einschalten; Gruppen unter **Push Groups** hinzufügen.

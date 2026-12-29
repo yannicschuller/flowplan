@@ -18202,6 +18202,19 @@
   {
    "slug": "scim-and-ldap",
    "page": "Benutzer aus dem Verzeichnis: SCIM und LDAP",
+   "heading": "Bestätigte E-Mail-Adresse abfragen",
+   "anchor": "bestaetigte-e-mail-adresse-abfragen",
+   "paragraphs": [
+    "Ein Dienst, der sich auf die Adresse eines Kontos verlässt, sieht an jedem Benutzer, ob sie bestätigt ist:",
+    "\"urn:ietf:params:scim:schemas:extension:flowplan:2.0:User\": { \"emailVerified\": true }",
+    "– true heißt: Die Person hat den Link aus der Bestätigungsmail geöffnet, ein Admin hat die Adresse bestätigt, oder der SSO-Anbieter oder Anmelde-Proxy bürgt für sie. Auch die Adresse des Einrichtungskontos zählt. Eine Adresse, die nur eingetragen wurde oder nur aus SCIM oder LDAP kommt, ist false, ebenso eine angenommene Einladung allein und ein Konto ohne Adresse.",
+    "– Das Feld ist nur lesbar. Sendet ein Client es mit, wird es ignoriert. Ändert sich die Adresse per SCIM, steht es wieder auf false.",
+    "– filter, attributes und excludedAttributes kennen es unter dem vollen Namen, z. B. filter=urn:ietf:params:scim:schemas:extension:flowplan:2.0:User:emailVerified eq true. Beschrieben ist es unter /Schemas. Ältere Server senden es nicht: Fehlt es, ist nichts über die Adresse bekannt."
+   ]
+  },
+  {
+   "slug": "scim-and-ldap",
+   "page": "Benutzer aus dem Verzeichnis: SCIM und LDAP",
    "heading": "SCIM bei verbreiteten Anbietern",
    "anchor": "scim-bei-verbreiteten-anbietern",
    "paragraphs": [
@@ -40885,6 +40898,19 @@
     "– Accounts with e-mail and password can be linked and deactivated, but mappings do not change their memberships.",
     "– The last SCIM requests with their status are listed under Settings → Instance → Sign-in & SSO → SCIM tokens – useful when the provider reports errors.",
     "Not supported: bulk, sorting, /Me and password changes (Flowplan stores no password for SCIM accounts)."
+   ]
+  },
+  {
+   "slug": "scim-and-ldap",
+   "page": "Users from a directory: SCIM and LDAP",
+   "heading": "Read whether an address is confirmed",
+   "anchor": "read-whether-an-address-is-confirmed",
+   "paragraphs": [
+    "A service that relies on an account's address sees on every user whether it is confirmed:",
+    "\"urn:ietf:params:scim:schemas:extension:flowplan:2.0:User\": { \"emailVerified\": true }",
+    "– true means: the person opened the link in the confirmation e-mail, an admin confirmed the address, or the SSO provider or sign-in proxy vouches for it. The address of the setup account counts too. An address that was only typed in or only comes from SCIM or LDAP is false, and so are an accepted invitation on its own and an account without an address.",
+    "– The field is read-only. If a client sends it, it is ignored. When the address changes over SCIM, it goes back to false.",
+    "– filter, attributes and excludedAttributes know it by its full name, e.g. filter=urn:ietf:params:scim:schemas:extension:flowplan:2.0:User:emailVerified eq true. /Schemas describes it. Older servers do not send it: without the field, nothing is known about the address."
    ]
   },
   {
