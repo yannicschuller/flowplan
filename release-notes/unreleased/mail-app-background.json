@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail: Die nächste App-Version für iPhone, iPad und Android prüft auf Wunsch je Konto im Hintergrund auf neue Mails. Die Zugangsdaten bleiben auf dem Gerät. Wie oft geprüft wird, entscheidet das System; auf dem iPhone oft selten.",
+  "en": "Mail: the next app version for iPhone, iPad and Android can check each account for new mail in the background. The sign-in stays on the device. The system decides how often it checks; on the iPhone often rarely.",
+  "fr": "Mail : la prochaine version de l’app pour iPhone, iPad et Android peut vérifier les nouveaux e-mails en arrière-plan, compte par compte. Les identifiants restent sur l’appareil. Le système décide de la fréquence ; sur iPhone, c’est souvent rare.",
+  "zh": "邮件：下一版 iPhone、iPad 和 Android 应用可按帐户在后台检查新邮件。登录信息只保存在设备上。检查频率由系统决定，iPhone 上通常较少。",
+  "issues": [1428]
+}

@@ -27,6 +27,18 @@ Die Mailkonten einer Person stehen in ihrem **Mail-Tresor**: verschlüsselt im B
 > [!IMPORTANT]
 > Wie bei [verschlüsselten Bereichen](/encrypted-spaces) gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten.
 
+## Neue Mails im Hintergrund auf Handy und Tablet
+
+In der App für iPhone, iPad und Android (neuer als 1.6.2) schaltest du in den Mail-Einstellungen je Konto **Neue Mails im Hintergrund prüfen (nur auf diesem Gerät)** ein. Die App fragt dann selbst beim Mailserver nach, auch wenn Flowplan zu oder Mail gesperrt ist, und meldet neue Mails mit Absender und Betreff, nie den Inhalt. Ein Tipp öffnet die Mail, und das App-Symbol zählt die ungelesenen mit. Bei **Nicht stören** bleibt sie still.
+
+**Wie oft geprüft wird, entscheidet das System.** Android prüft etwa alle 15 Minuten, im Energiesparmodus seltener. Auf iPhone und iPad bestimmt iOS den Zeitpunkt: oft vergehen Stunden, und wenn du die App in der App-Übersicht nach oben wegwischst, prüft sie erst wieder, nachdem du sie geöffnet hast. Für eilige Mails eignet sich das nicht.
+
+- **Was die App bekommt:** die Anmeldung dieses einen Kontos, direkt aus dem entsperrten Mail-Tresor. Der Server sieht sie nie.
+- **Wo sie liegt:** nur auf diesem Gerät, im Schlüsselbund bzw. Schlüsselspeicher des Systems. Sie ist vom Gerät geschützt, aber nicht von deiner Mail-Passphrase oder Face ID.
+- **Wann sie verschwindet:** wenn du den Haken wegnimmst, das Konto entfernst, den Tresor löschst, dich abmeldest oder das Profil entfernst.
+- **Neues Passwort oder Microsoft:** Die App bekommt die neue Anmeldung, wenn du Mail öffnest und entsperrst. Eine Microsoft-Anmeldung gilt nur etwa einen Tag; danach ruht die Prüfung bis dahin.
+- **Nicht möglich** sind Mailserver mit privater Adresse und mehr als 10 Postfächer pro Gerät.
+
 ## Website-Symbole neben Mails {since=0.17.1}
 
 In den Mail-Einstellungen schaltest du je Mailkonto **Website-Symbole neben den Mails zeigen** ein (Standard: aus). Vor jeder Zeile stehen dann die Initialen und, sobald es da ist, das Symbol der Website: im Posteingang die des Absenders, in **Gesendet** die des ersten Empfängers.

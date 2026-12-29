@@ -13,6 +13,7 @@ import { senderName } from "@/lib/mail-app/inbox";
 import { tr } from "@/lib/locale-tag";
 import type { MailRuntime } from "./runtime";
 import { installDesktopWatch } from "./desktop-watch";
+import { installAppWatchSync } from "./app-watch-sync";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -50,6 +51,8 @@ export function installMailBackground(runtime: MailRuntime) {
   installed.add(runtime);
   // The desktop app's watch while Flowplan is closed (only in the app).
   installDesktopWatch(runtime);
+  // The app's own background check (iPhone, iPad, Android) follows the vault.
+  installAppWatchSync(runtime);
 
   // ---- Auto-lock ----
   let last = Date.now();
