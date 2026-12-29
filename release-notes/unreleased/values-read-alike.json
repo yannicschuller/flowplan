@@ -1,9 +1,9 @@
 {
   "section": "fixes",
-  "de": "Zahlen wie „1.234,56“ oder „1,234.56“ werden überall gleich gelesen: beim Kopieren in eine andere Datenbank, aus Markdown-Dateien, in Umfragen, Lernkarten und Filtern. Wechselt eine Eigenschaft den Typ, werden ihre Werte mitgenommen, statt als Text stehen zu bleiben.",
-  "en": "Numbers such as “1.234,56” or “1,234.56” are read the same everywhere: when copying to another database, from Markdown files, in surveys, study cards and filters. When a property changes its type, its values are converted instead of staying text.",
-  "fr": "Les nombres comme « 1.234,56 » ou « 1,234.56 » sont lus de la même façon partout : copie vers une autre base, fichiers Markdown, sondages, cartes d’étude et filtres. Quand une propriété change de type, ses valeurs sont converties au lieu de rester du texte.",
-  "zh": "“1.234,56”或“1,234.56”这样的数字在各处的读取方式一致：复制到其他数据库、Markdown 文件、问卷、学习卡片和筛选条件。属性更改类型时，其值会随之转换，而不是保留为文本。",
+  "de": "Zahlen wie „1.234,56“ oder „1,234.56“ werden überall gleich gelesen: beim Kopieren, aus Markdown-Dateien, in Umfragen, Lernkarten und Filtern. Ändert sich ein Typ, werden die Werte umgewandelt. Was beim Verschieben oder Kopieren im Ziel nicht passt, steht jetzt im Text des Eintrags.",
+  "en": "Numbers such as “1.234,56” or “1,234.56” are read the same everywhere: when copying, from Markdown files, in surveys, study cards and filters. When a type changes, the values are converted. What does not fit after moving or copying records is now in the record's text.",
+  "fr": "Les nombres comme « 1.234,56 » ou « 1,234.56 » sont lus de la même façon partout : copie, fichiers Markdown, sondages, cartes d’étude et filtres. Si un type change, les valeurs sont converties. Ce qui ne convient pas après un déplacement ou une copie passe dans le texte de l’enregistrement.",
+  "zh": "“1.234,56”或“1,234.56”这样的数字在各处的读取方式一致：复制到其他数据库、Markdown 文件、问卷、学习卡片和筛选条件。属性更改类型时，其值会随之转换，而不是保留为文本。移动和复制时，不合适的值会写入记录正文。",
   "issues": [
     1410,
     1411

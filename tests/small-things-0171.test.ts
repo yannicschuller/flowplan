@@ -161,7 +161,7 @@ test("a record named after a linked one: its title only to those who may read it
   assert.ok(!texts.get(ben.id)!.includes("GEHEIM"));
 });
 
-test("copying records into a number property says how many texts were no number", async () => {
+test("records moved or copied into a number property keep texts that are no number", async () => {
   const make = async (type: "text" | "number") => {
     const pageId = await createPage(wid, team, owner.id, `Menge ${type}`, "database");
     await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text" }, { id: "x", name: "Menge", type }]), pageId);
@@ -171,12 +171,37 @@ test("copying records into a number property says how many texts were no number"
     target = await make("number");
   const rowIds: string[] = [];
   for (const x of ["viel", "12,5", "", " ", "wenig"]) rowIds.push(((await command(owner, { action: "row.create", pageId: source, cells: { title: `„${x}“`, x } })) as { id: string }).id);
-  const send = async (ids: string[]) => (await command(owner, { action: "rows.transfer", pageId: source, rowIds: ids, targetPageId: target, mode: "copy" })) as { count: number; unread: number };
-  assert.deepEqual([(await send(rowIds)).unread, (await send([rowIds[1]])).unread], [2, 0]);
-  const { unreadNumbers } = await import("../lib/unread-numbers");
+  const send = async (ids: string[]) => (await command(owner, { action: "rows.transfer", pageId: source, rowIds: ids, targetPageId: target, mode: "copy" })) as { ids: string[]; unread: number; kept: number };
+  const copied = await send(rowIds);
+  assert.deepEqual([copied.kept, copied.unread, (await send([rowIds[1]])).kept], [2, 0, 0]);
+  const text = async (id: string) => (await one<{ content: string }>("SELECT content FROM rows WHERE id=?", id))!.content;
+  assert.equal(await text(copied.ids[0]), "<p><strong>Menge:</strong> viel</p>");
+  assert.equal(await text(copied.ids[1]), "");
+
+  // A move keeps the text there is, and the one before as a version.
+  const { replaceRowDocument } = await import("../lib/row-documents");
+  await replaceRowDocument(rowIds[4], "<p>Notiz</p>", owner.id);
+  const move = { action: "rows.transfer", pageId: source, targetPageId: target, mode: "move" };
+  await command(owner, { ...move, rowIds: [rowIds[4]] });
+  assert.equal(await text(rowIds[4]), "<p>Notiz</p><p><strong>Menge:</strong> wenig</p>");
+  assert.equal((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowIds[4]))!.html, await text(rowIds[4]));
+  assert.deepEqual((await all<{ html: string }>("SELECT html FROM row_snapshots WHERE row_id=?", rowIds[4])).map((s) => s.html), ["<p>Notiz</p>"]);
+
+  // Values of a property not everyone may read never reach the text.
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text" }, { id: "x", name: "Menge", type: "number", access: { read: "owners" } }]), target);
+  const hidden = await send([rowIds[0]]);
+  assert.deepEqual([hidden.kept, hidden.unread, (await text(hidden.ids[0])).includes("viel")], [0, 1, false]);
+
+  // Several choices moved into a single one: the others stay readable.
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text" }, { id: "x", name: "Art", type: "multiselect", options: ["a", "b", "<c>"] }]), source);
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text" }, { id: "x", name: "Art", type: "select", options: ["a"] }]), target);
+  const several = ((await command(owner, { action: "row.create", pageId: source, cells: { title: "Mehrere", x: ["a", "b", "<c>"] } })) as { id: string }).id;
+  assert.equal(await text((await send([several])).ids[0]), "<p><strong>Art:</strong> b, &lt;c&gt;</p>");
+  const { leftOverMessage } = await import("../lib/transfer-left-over");
   const de = (text: string) => text;
-  assert.match(unreadNumbers(1, de), /^1 Wert war keine Zahl/);
-  assert.match(unreadNumbers(2, de), /^2 Werte waren keine Zahlen/);
+  assert.match(leftOverMessage({ kept: 1 }, de), /^1 Wert passt .* im Text des Eintrags\.$/);
+  assert.match(leftOverMessage({ kept: 2, unread: 1 }, de), /^2 Werte passen .* 1 Wert einer eingeschränkten/);
+  assert.equal(leftOverMessage({}, de), "");
 });
 
 test("an almost level stroke sticks a strip of tape, a tap does not", async () => {

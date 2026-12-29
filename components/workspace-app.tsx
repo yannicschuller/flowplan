@@ -168,7 +168,7 @@ import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { startTransition, useState, useEffect, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
-import { unreadNumbers } from "@/lib/unread-numbers";
+import { leftOverMessage } from "@/lib/transfer-left-over";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -5493,9 +5493,8 @@ export default function WorkspaceApp({
     const mode = from.copy ? "copy" : "move";
     void act({ action: "rows.transfer", pageId: from.pageId, rowIds: [from.rowId], targetPageId: target.id, mode }).then((result) => {
       if (!result) return;
-      const done = mode === "move" ? t(`Eintrag nach „${target.title}“ verschoben.`, `Record moved to “${target.title}”.`) : t(`Eintrag nach „${target.title}“ kopiert.`, `Record copied to “${target.title}”.`),
-        unread = Number((result as { unread?: number }).unread) || 0;
-      notify(unread ? `${done} ${unreadNumbers(unread, t)}` : done);
+      const done = mode === "move" ? t(`Eintrag nach „${target.title}“ verschoben.`, `Record moved to “${target.title}”.`) : t(`Eintrag nach „${target.title}“ kopiert.`, `Record copied to “${target.title}”.`);
+      notify(`${done} ${leftOverMessage(result as { unread?: number; kept?: number }, t)}`.trim());
     });
   };
   useEffect(() => {

@@ -100,10 +100,10 @@ A **right-click** on a record opens its menu in every view: **Open**, **Duplicat
 
 In the dialog you choose the target database in the same workspace:
 
-- **Copy** creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; references to other files keep those files' permissions.
+- **Copy** creates new records – with properties, content, icon and cover. Files and images of the source database that you may see are copied too, except from the trash; references to other files keep their permissions.
 - **Move** takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).
 - Properties are matched **by name**, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. **Create missing properties in the target** adds the rest.
-- Text that is no number is missing in a number property of the target; the message gives the count. {since=0.17.1}
+- Text in a number property and further options of a single select end up below the record's text; read-restricted values are missing. {since=0.17.1}
 - Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.
 
 Dragging is quicker: **drag records by their handle (with the mouse also by the card) onto a database in the sidebar** to move them there; with <kbd>Alt</kbd> held they are copied. Flowplan saves a state of the source beforehand.
