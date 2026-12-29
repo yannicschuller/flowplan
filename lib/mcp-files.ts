@@ -37,6 +37,7 @@ import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
 import { uploadAnswer, uploadPage, type Stored } from "./mcp-upload-answer";
+import { READ_FILE_DESCRIPTION, readFileContent, readFileInput } from "./mcp-read-file";
 import { createUploadLink, UPLOAD_LINK_DESCRIPTION, uploadLinkInput } from "./mcp-upload-links";
 
 // The body limit of the MCP endpoint (app/api/mcp/handler.ts).
@@ -274,7 +275,7 @@ export async function uploadFileVersion(user: Identity, args: z.infer<typeof upl
   return { id: stored.id, url: stored.url, name: stored.name, mime: stored.mime, size: stored.size, version: stored.version, ...(stored.unchanged ? { unchanged: true, note: "The file already has this content." } : {}) };
 }
 
-export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; destructive?: boolean; run: (user: Identity, args: never) => unknown };
+export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; destructive?: boolean; thirdParty?: boolean; run: (user: Identity, args: never) => unknown };
 export const fileTools: FileTool[] = [
   {
     name: "upload_file",
@@ -294,6 +295,16 @@ export const fileTools: FileTool[] = [
     input: uploadLinkInput,
     write: true,
     run: (async (user: Identity, args: z.infer<typeof uploadLinkInput>) => await createUploadLink(user, args)) as FileTool["run"],
+  },
+  // What is in a file (#1932, lib/mcp-read-file.ts).
+  {
+    name: "read_file",
+    title: "Read a file",
+    description: READ_FILE_DESCRIPTION,
+    input: readFileInput,
+    write: false,
+    thirdParty: true,
+    run: (async (user: Identity, args: z.infer<typeof readFileInput>) => await readFileContent(user, args)) as FileTool["run"],
   },
   // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
   {

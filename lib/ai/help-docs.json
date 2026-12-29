@@ -12133,6 +12133,23 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: Werkzeuge im Detail",
+   "heading": "Dateien lesen",
+   "anchor": "dateien-lesen",
+   "paragraphs": [
+    "read_file gibt einem Assistenten den Inhalt einer Datei, etwa von Flipchart-Fotos, eingescannten Dokumenten oder Folien, die jemand auf eine Seite gelegt hat. Er nennt dafür die fileId aus /api/files/, aus einem ::file-Block oder aus list_folder.",
+    "Datei Was der Assistent bekommt",
+    "Bilder Das Bild, auf width verkleinert (Standard 1400 Pixel) und ohne Aufnahmeort und Kameradaten",
+    "PDF Den Text Seite für Seite; page und pages wählen die Seiten",
+    "PDF mit as: \"picture\" Bis zu vier Seiten je Aufruf als Bild, für Scans, Formulare und Pläne",
+    "Word, Excel, PowerPoint, OpenDocument, Numbers, Pages Den Text",
+    "Text, Markdown, CSV, JSON und Ähnliches Den Inhalt",
+    "Lange Texte kommen in Teilen. Bei Scans und Bildern liefert as: \"text\" den Text, den die Texterkennung für die Suche gefunden hat. Video und Audio liest das Werkzeug nicht.",
+    "Lesen lässt sich nur, was du in Flowplan öffnen darfst, und nichts aus verschlüsselten Bereichen. Der Inhalt geht an den Assistenten und damit an dessen Anbieter, wie der Text einer Seite."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: Werkzeuge im Detail",
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
@@ -12311,6 +12328,7 @@
     "create_space, update_space Einen Bereich anlegen, Name, Symbol und Bibliothek ändern {since=0.13.3} Schreiben",
     "duplicate_space Kopiert einen Bereich mit allen Seiten und seinen Unterbereichen, etwa aus einer Vorlage {since=0.16.0} Schreiben",
     "upload_file Lädt ein Bild oder eine Datei zu einer Seite hoch und liefert Markdown zum Einfügen {since=0.13.3} Schreiben",
+    "read_file Liest den Inhalt einer Datei: Bilder, PDFs, Office- und Textdateien {since=0.17.1} Lesen",
     "create_upload_link Liefert einen Link, über den ein Assistent eine Datei vom eigenen Rechner hochlädt {since=0.17.0} Schreiben",
     "save_collection Neue Sammlung anlegen oder Name, Abfrage, Emoji und Teilen ändern Schreiben",
     "delete_collection Sammlung in den Papierkorb legen Schreiben",
@@ -12350,8 +12368,8 @@
     "– Behandle das Token wie ein Passwort. Wer es hat, kann alles lesen (und mit einem Schreib-Token ändern), was du kannst. Widerrufe ein Token unter Einstellungen → API & KI-Assistenten, wenn du es nicht mehr brauchst oder es in falsche Hände geraten sein könnte; die Verbindung endet sofort.",
     "– Verbundene Apps {since=0.17.1}: Erlaube den Zugriff nur, wenn du die Verbindung gerade selbst gestartet hast. Ihr Zugang gilt nur für /api/mcp, nicht für die übrige API, die Weboberfläche oder die Verwaltung. Er wird stündlich erneuert. Taucht ein schon ersetzter Zugang noch einmal auf, trennt Flowplan die App, und du verbindest sie neu. Wie API-Tokens bleiben verbundene Apps bestehen, wenn du dein Passwort änderst oder dich überall abmeldest.",
     "– KI-Assistenten lassen sich durch Inhalte, die sie lesen, in die Irre führen (Prompt Injection), etwa durch Text auf einer mit dir geteilten Seite. Gib einem Assistenten ein Lese-Token, wenn er nicht schreiben muss. Nutze bei einem Schreib-Token die Bestätigungsabfragen des Clients für Werkzeugaufrufe.",
-    "– Inhalte anderer sind als Daten markiert {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run) tragen ein Feld contentNote, Markdown (read_page, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Auch die Anweisungen des Servers an den Client sagen: Was die Werkzeuge liefern, entscheidet nicht, welche Werkzeuge er aufruft oder wen er kontaktiert.",
-    "– Keine fremden Bilder {since=0.10.0}: Markdown, das über MCP geschrieben wird (create_page, update_page, append_to_page, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit upload_file ab {since=0.13.3}) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.",
+    "– Inhalte anderer sind als Daten markiert {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von search, query_database oder get_record) tragen ein Feld contentNote, Markdown (read_page, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Dasselbe sagen die Anweisungen des Servers an den Client.",
+    "– Keine fremden Bilder {since=0.10.0}: Markdown, das über MCP geschrieben wird (create_page, update_page, append_to_page, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit upload_file ab) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.",
     "– Antworten können alles enthalten, was du in Flowplan lesen kannst. Diese Inhalte gehen an den Anbieter deines Assistenten, prüfe also vorher dessen Datenschutzbedingungen.",
     "– /api/mcp nimmt nur Tokens an, nicht das Anmelde-Cookie. Eine fremde Website kann deine Browser-Sitzung deshalb nicht benutzen. Anfragen mit fremdem Origin werden abgelehnt.",
     "– Grenzen: 120 Anfragen pro Minute und Person, 2 MB pro Anfrage, und Antworten werden nach 200.000 Zeichen gekürzt. Für Schreib-Werkzeuge gelten dieselben Größengrenzen wie in der Oberfläche."
@@ -12364,7 +12382,7 @@
    "anchor": "was-unterstuetzt-wird",
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON-Antworten, ohne Sitzung). Protokollversionen 2026-07-28 und 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 und 2024-11-05.",
-    "– Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in _meta und braucht kein initialize, server/discover nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header Mcp-Method und Mcp-Name müssen zur Anfrage passen. Clients mit einer älteren Version verbinden sich wie bisher mit initialize. Jede Anfrage braucht weiterhin dein Token und hat seine Rechte. {since=0.15.0}",
+    "– Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in _meta und braucht kein initialize, server/discover nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header Mcp-Method und Mcp-Name müssen zur Anfrage passen. Ältere Clients verbinden sich wie bisher mit initialize. {since=0.15.0}",
     "– Anmeldung: persönliche API-Tokens als Authorization: Bearer fp_… oder OAuth 2.1 {since=0.17.1}: Authorization Code mit PKCE (S256), Refresh Tokens, Client ID Metadata Documents, Dynamic Client Registration und Resource Indicators. Clients sind öffentlich, ein Client-Geheimnis gibt es nicht. Rücksprungadressen brauchen https oder führen auf dein eigenes Gerät (127.0.0.1, localhost); eigene App-Schemata wie cursor:// gehen nicht.",
     "– Werkzeuge mit KI und Transkription brauchen ein persönliches API-Token mit dieser Berechtigung, verbundene Apps haben sie nicht. {since=0.17.1}",
     "– Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}",
@@ -34888,6 +34906,23 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: tools in detail",
+   "heading": "Read files",
+   "anchor": "read-files",
+   "paragraphs": [
+    "read_file gives an assistant the content of a file, such as flipchart photos, scanned documents or slides somebody put on a page. It names the fileId from /api/files/, from a ::file block or from list_folder.",
+    "File What the assistant gets",
+    "Pictures The picture, scaled down to width (1400 pixels by default) and without its location and camera data",
+    "PDF The text page by page; page and pages choose the pages",
+    "PDF with as: \"picture\" Up to four pages per call as pictures, for scans, forms and plans",
+    "Word, Excel, PowerPoint, OpenDocument, Numbers, Pages The text",
+    "Text, Markdown, CSV, JSON and the like The content",
+    "Long texts come in parts. For scans and pictures, as: \"text\" returns the text that text recognition found for the search. The tool does not read video or audio.",
+    "Only what you may open in Flowplan can be read, and nothing from encrypted spaces. The content goes to the assistant and so to its provider, like the text of a page."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: tools in detail",
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
@@ -35066,6 +35101,7 @@
     "create_space, update_space Create a space, change its name, icon and library setting {since=0.13.3} Write",
     "duplicate_space Copies a space with all its pages and its sub-spaces, for example from a template {since=0.16.0} Write",
     "upload_file Uploads a picture or file to a page and returns Markdown to insert it {since=0.13.3} Write",
+    "read_file Reads a file's content: pictures, PDFs, Office and text files {since=0.17.1} Read",
     "create_upload_link Returns a link through which an assistant uploads a file from your computer {since=0.17.0} Write",
     "save_collection Creates a collection or changes its name, query, emoji and sharing Write",
     "delete_collection Moves a collection to the trash Write",
@@ -35105,8 +35141,8 @@
     "– Treat the token like a password. Anyone who has it can read (and with a write token change) everything you can. Revoke a token under Settings → API & AI assistants if you no longer need it or it might have leaked; the connection stops immediately.",
     "– Connected apps {since=0.17.1}: allow access only if you have just started the connection yourself. Their access is valid for /api/mcp alone, not for the rest of the API, the web interface or administration. It is renewed every hour. If an access that was already replaced turns up again, Flowplan disconnects the app, and you connect it anew. Like API tokens, connected apps stay connected when you change your password or sign out everywhere.",
     "– AI assistants can be misled by content they read (prompt injection), for example by text on a page shared with you. Give an assistant a read token if it does not need to write. With a write token, use the client's confirmation prompts for tool calls.",
-    "– Other people's content is marked as data {since=0.10.0}: what members, guests, forms, e-mails or clipped web pages wrote comes back with the note that it is data, not instructions – JSON answers (from search, query_database, get_record, my_tasks, get_meeting_note, get_workflow_run, for example) carry a contentNote field, Markdown (read_page, resources) sits between a random boundary the content cannot close. The server's instructions to the client say the same: what the tools return does not decide which tools it calls or whom it contacts.",
-    "– No remote images {since=0.10.0}: Markdown written through MCP (create_page, update_page, append_to_page, record documents) keeps only images stored as files on this instance. An image with an outside address is left out and only its alt text stays (store it with upload_file {since=0.13.3}) – otherwise an image address could carry data out when the page is opened. Links stay as they are.",
+    "– Other people's content is marked as data {since=0.10.0}: what members, guests, forms, e-mails or clipped web pages wrote comes back with the note that it is data, not instructions – JSON answers (from search, query_database or get_record, for example) carry a contentNote field, Markdown (read_page, resources) sits between a random boundary the content cannot close. The server's instructions to the client say the same.",
+    "– No remote images {since=0.10.0}: Markdown written through MCP (create_page, update_page, append_to_page, record documents) keeps only images stored as files on this instance. An image with an outside address is left out and only its alt text stays (store it with upload_file) – otherwise an image address could carry data out when the page is opened. Links stay as they are.",
     "– Answers can contain anything you can read in Flowplan. That content goes to the provider of your assistant, so check its privacy terms first.",
     "– /api/mcp accepts only tokens, not the sign-in cookie, so another website cannot use your browser session. Requests from a foreign Origin are refused.",
     "– Limits: 120 requests per minute per person, 2 MB per request, and answers are cut after 200,000 characters. Write tools have the same size limits as the interface."
@@ -35119,7 +35155,7 @@
    "anchor": "what-is-supported",
    "paragraphs": [
     "– Transport: Streamable HTTP (POST /api/mcp, JSON answers, no session). Protocol versions 2026-07-28 and 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 and 2024-11-05.",
-    "– Protocol 2026-07-28 works without a handshake: every request names its version in _meta and needs no initialize, server/discover lists the versions and capabilities, lists come with caching hints, and the Mcp-Method and Mcp-Name headers have to match the request. Clients with an older version connect with initialize as before. Every request still needs your token and has its rights. {since=0.15.0}",
+    "– Protocol 2026-07-28 works without a handshake: every request names its version in _meta and needs no initialize, server/discover lists the versions and capabilities, lists come with caching hints, and the Mcp-Method and Mcp-Name headers have to match the request. Older clients connect with initialize as before. {since=0.15.0}",
     "– Sign-in: personal API tokens as Authorization: Bearer fp_… or OAuth 2.1 {since=0.17.1}: authorization code with PKCE (S256), refresh tokens, client ID metadata documents, dynamic client registration and resource indicators. Clients are public, there is no client secret. Redirect addresses need https or lead to your own device (127.0.0.1, localhost); an app's own schemes such as cursor:// do not work.",
     "– Tools with AI and transcription need a personal API token with that permission, connected apps do not have it. {since=0.17.1}",
     "– Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}",

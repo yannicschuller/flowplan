@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "KI-Assistenten können über MCP den Inhalt von Dateien lesen: Bilder und Fotos, PDFs als Text oder als Bild der Seite, Office- und Textdateien. Es gelten dieselben Rechte wie beim Öffnen der Datei.",
+  "en": "AI assistants can read the content of files through MCP: pictures and photos, PDFs as text or as a picture of the page, Office and text files. The same rights apply as for opening the file.",
+  "fr": "Les assistants IA peuvent lire le contenu des fichiers via MCP : images et photos, PDF en texte ou en image de la page, documents Office et fichiers texte. Les mêmes droits s’appliquent que pour ouvrir le fichier.",
+  "zh": "AI 助手可以通过 MCP 读取文件内容：图片和照片、PDF（文本或页面图像）、Office 文件和文本文件。权限与打开文件时相同。",
+  "issues": [
+    1932
+  ]
+}
