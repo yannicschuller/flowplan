@@ -180,3 +180,25 @@ test("relation cells show record icons and open related records on top of the ta
   expect(errors).toEqual([]);
   for (const id of [tasks, customers]) await command({ action: "page.delete", pageId: id });
 });
+
+test("in an opened record the name opens the linked record, the rest of the row edits (#1942)", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const { command, customers, tasks, task } = await setup(page, `namen${testInfo.project.name}${Date.now()}`);
+  await page.goto(`/#page=${tasks}&row=${task}`);
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  const value = page.locator(".record-value-wrap", { has: page.locator("a.relation-chip") }).first();
+  await expect(value.getByRole("link")).toHaveCount(3);
+  await value.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
+  await expect(page.locator(".relation-picker")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".relation-picker")).toHaveCount(0);
+  await value.getByRole("link", { name: "Ohne Symbol", exact: true }).click();
+  const entry = page.getByRole("dialog", { name: /^Eintrag „Ohne Symbol/ });
+  await expect(entry.getByRole("heading", { name: "Ohne Symbol", exact: true })).toBeVisible();
+  await expect(page.locator(".relation-picker")).toHaveCount(0);
+  await page.goBack();
+  await expect(entry).toBeHidden();
+  await expect(value).toBeVisible();
+  for (const id of [tasks, customers]) await command({ action: "page.delete", pageId: id });
+});

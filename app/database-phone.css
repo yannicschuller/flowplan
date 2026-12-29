@@ -956,6 +956,15 @@
   padding-left: 0;
   text-align: left;
 }
+/* Linked records open on a tap: as high as a finger needs, with the gap. */
+.record-dialog-phone .record-value-wrap.with-links > .record-value-links:has(> a.relation-chip) {
+  gap: 8px;
+  padding-left: 0;
+}
+.record-dialog-phone a.relation-chip {
+  min-height: 36px;
+  padding: 0 10px;
+}
 /* The date with its reminder as a second, quieter line. */
 .phone-date-value {
   display: inline-flex;

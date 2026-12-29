@@ -4060,17 +4060,7 @@ function DatabaseViewBody({
                 // The record's own icon in front of its title (#190).
                 // On cards one without an icon gets a small dot (#1014).
                 className={target.icon || place === "button" ? "relation-with-icon" : undefined}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  // A plain click stays in this view (#192): a record of
-                  // another database opens on top of it; Ctrl/⌘- and
-                  // middle clicks keep the link.
-                  const how = relationClick(e, f.relationPage!, page.id);
-                  if (how === "native") return;
-                  e.preventDefault();
-                  if (how === "here") setRowId(rid);
-                  else relatedRecord.open({ pageId: f.relationPage!, rowId: rid }, e.currentTarget);
-                }}
+                onClick={(e) => openRelated(e, f.relationPage!, rid)}
               >
                 {target.icon ? (
                   <PageIcon name={target.icon} size={place === "button" ? 13 : 15} className="relation-icon" />
@@ -4177,20 +4167,31 @@ function DatabaseViewBody({
       </span>
     );
   }
+  // A plain click stays in this view (#192): a record of another database
+  // opens on top of it; Ctrl/⌘- and middle clicks keep the link.
+  function openRelated(e: React.MouseEvent<HTMLAnchorElement>, pageId: string, rowId: string) {
+    e.stopPropagation();
+    const how = relationClick(e, pageId, page.id);
+    if (how === "native") return;
+    e.preventDefault();
+    if (how === "here") setRowId(rowId);
+    else relatedRecord.open({ pageId, rowId }, e.currentTarget);
+  }
   function recordValueDisplay(r: Row, f: Field) {
     const v = r.cells[f.id];
     if (isFormattedText(f, fields)) return <span className="record-value-text"><InlineText value={cellText(v)} links={false} /></span>;
     if (f.type === "date") return typeof v === "string" ? formatFieldDate(v, f) : null;
     if (f.type === "relation")
       return (
-        <span className="tags">
+        <span className="record-value-links">
           {(Array.isArray(v) ? (v as string[]) : []).map((rid) => {
             const target = related[f.relationPage || ""]?.find((x) => x.id === rid);
             return target ? (
-              <span key={rid} className="relation-chip">
+              // Opens the linked record, as in the table (#1942); beside it the row edits.
+              <a key={rid} className="relation-chip" href={pageLocationHash({ pageId: f.relationPage!, rowId: rid })} onClick={(e) => openRelated(e, f.relationPage!, rid)}>
                 {target.icon && <PageIcon name={target.icon} size={14} className="relation-icon" />}
                 {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
-              </span>
+              </a>
             ) : (
               <span key={rid} className="relation-chip muted">
                 {t("Nicht verfügbar", "Not available")}
@@ -4319,7 +4320,7 @@ function DatabaseViewBody({
         name={f.name}
         text={recordValueText(r, f)}
         display={recordValueDisplay(r, f)}
-        links={isLinkField(f.type) ? <LinkValue type={f.type as LinkFieldType} value={cellText(v)} icon={showsLinkIcon(f)} /> : f.type === "files" ? recordFileLinks(v) : undefined}
+        links={isLinkField(f.type) ? <LinkValue type={f.type as LinkFieldType} value={cellText(v)} icon={showsLinkIcon(f)} /> : f.type === "files" ? recordFileLinks(v) : f.type === "relation" ? recordValueDisplay(r, f) : undefined}
         wide={f.type === "relation" || f.type === "files" || isFormattedText(f, fields)}
         editor={(done, leave) => (
           <>
@@ -5346,8 +5347,8 @@ function DatabaseViewBody({
                   value={r.cells[f.id]}
                   members={members}
                   related={related}
-                  // A multi-select's search stays open for more (#423), several people too (#535).
-                  onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f))}
+                  // A multi-select's search stays open for more (#423), several people (#535) and linked records (#1941) too.
+                  onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
                   keepRequired
                   upload={editable ? uploadFile : undefined}
                   files={data.files}

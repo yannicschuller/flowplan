@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Geöffneter Eintrag: Ein Klick auf einen verknüpften Eintrag öffnet ihn, wie in der Tabelle. Der Rest der Zeile ändert die Auswahl.",
+  "en": "Opened record: a click on a linked record opens it, as in the table. The rest of the row changes the selection.",
+  "issues": [
+    1942
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Tabellen: Beim Verknüpfen von Einträgen bleibt die Liste offen, bis du daneben klickst oder Esc drückst. So wählst du mehrere nacheinander.",
+  "en": "Tables: linking records keeps the list open until you click elsewhere or press Esc, so you can pick several in a row.",
+  "issues": [
+    1941
+  ]
+}

@@ -734,17 +734,21 @@ function RelationPicker({
     <label className="checkbox-label" key={r.id}>
       <input
         type="checkbox"
-        disabled={disabled || pending || creating}
+        disabled={disabled}
+        // Not disabled while it saves: the box would lose the focus, and a
+        // table cell's editor hears Escape and clicks elsewhere through it.
+        aria-disabled={pending || creating || undefined}
         checked={selection.includes(r.id)}
-        onChange={(e) =>
-          change(
+        onChange={(e) => {
+          if (pending || creating) return;
+          void change(
             e.target.checked
               ? single
                 ? [r.id]
                 : [...selection, r.id]
               : selection.filter((v) => v !== r.id),
-          )
-        }
+          );
+        }}
       />
       {/* The record's own icon, as in the relation cell (#190). */}
       {r.icon && <PageIcon name={r.icon} size={15} className="relation-icon" />}
@@ -871,9 +875,15 @@ function RelationPicker({
         <button
           className="button"
           type="button"
-          disabled={disabled || pending || creating || !rows}
+          disabled={disabled || !rows}
+          aria-disabled={pending || creating || undefined}
           // The second click of a double click on "+ Create", which stood here.
-          onClick={(e) => (e.detail > 1 ? undefined : void change([]))}
+          // The button goes away with the last link: the search takes the focus.
+          onClick={(e) => {
+            if (e.detail > 1 || pending || creating) return;
+            search.current?.focus({ preventScroll: true });
+            void change([]);
+          }}
         >
           {t("Auswahl leeren", "Clear selection")}
         </button>
