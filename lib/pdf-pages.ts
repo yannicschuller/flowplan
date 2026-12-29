@@ -6,7 +6,7 @@
 // the path of the file and none of the server's environment (tokens and
 // passwords are there). Two at a time, a few more wait, beyond that the
 // server is busy (503).
-import { fork } from "node:child_process";
+import { fork, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HttpError } from "./auth";
@@ -63,12 +63,21 @@ async function inChild<T>(job: Job, timeoutMs: number): Promise<T> {
   return await inSlot(
     () =>
       new Promise<T>((resolve, reject) => {
-        const child = fork(script, [], {
-          serialization: "advanced",
-          execArgv: ["--max-old-space-size=512"],
-          env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH },
-          stdio: ["ignore", "ignore", "ignore", "ipc"],
-        });
+        // Guarded like in lib/typst-pdf.ts: Turbopack fails the build on a
+        // fork() of a computed path otherwise.
+        let child: ChildProcess;
+        try {
+          child = fork(/* turbopackIgnore: true */ script, [], {
+            serialization: "advanced",
+            execArgv: ["--max-old-space-size=512"],
+            env: { NODE_ENV: process.env.NODE_ENV, PATH: process.env.PATH },
+            stdio: ["ignore", "ignore", "ignore", "ipc"],
+          });
+        } catch (error) {
+          console.error("PDF pages: no child process:", (error as Error)?.message);
+          reject(failure("canvas"));
+          return;
+        }
         let over = false;
         const end = (done: () => void) => {
           if (over) return;
