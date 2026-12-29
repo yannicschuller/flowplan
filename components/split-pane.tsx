@@ -426,6 +426,7 @@ export function SplitPane({
         <OfflinePending count={waiting} syncing={offlineQueue.syncing} />
         <DatabaseView
           key={data.page.id}
+          rememberView
           page={data.page}
           userId={userId}
           onRefresh={reload}

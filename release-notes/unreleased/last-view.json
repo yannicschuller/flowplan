@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Eine Datenbank öffnet sich in der Ansicht, die du zuletzt offen hattest, auf jedem Gerät. Ein Link auf eine bestimmte Ansicht geht vor.",
+  "en": "A database opens in the view you had open last, on every device. A link to a certain view comes first.",
+  "fr": "Une base de données s’ouvre dans la dernière vue que vous aviez ouverte, sur chaque appareil. Un lien vers une vue précise reste prioritaire.",
+  "zh": "数据库会以你上次打开的视图打开，在每台设备上都一样。指向特定视图的链接优先。"
+}

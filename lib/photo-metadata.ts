@@ -1,5 +1,6 @@
 // The place a photo was taken at in WebP, HEIC/HEIF and AVIF (for JPEG and
-// PNG see lib/upload-safety.ts, which calls this). Nothing is encoded again:
+// PNG see lib/upload-safety.ts, which calls this, for TIFF, DNG and films
+// lib/media-location.ts). Nothing is encoded again:
 // the EXIF data stays, with its orientation, only its GPS directory is
 // emptied.
 //
@@ -19,7 +20,9 @@
 // The file: in memory or on disk. `read` gives less at its end.
 export type PhotoSource = { size: number; read(at: number, length: number): Buffer };
 // What the new file is made of: ranges of the old one and changed bytes.
-export type PhotoPlan = { ranges: ([number, number] | Buffer)[] };
+// `patches`: the same when every byte keeps its place – only these are
+// written into the file, whatever its size.
+export type PhotoPlan = { ranges: ([number, number] | Buffer)[]; patches?: { at: number; data: Buffer }[] };
 
 const LIMITS = { boxes: 20_000, chunks: 100_000, meta: 32 * 1024 * 1024, item: 16 * 1024 * 1024, items: 64 * 1024 * 1024, extents: 4_096 };
 const text = (data: Buffer, at: number, length: number) => data.subarray(at, at + length).toString("latin1");
@@ -132,7 +135,7 @@ function webpPlan(file: PhotoSource): PhotoPlan | null {
   return planOf(file.size, changes);
 }
 
-function planOf(size: number, changes: { at: number; end: number; data: Buffer | null }[]): PhotoPlan {
+export function planOf(size: number, changes: { at: number; end: number; data: Buffer | null }[]): PhotoPlan {
   const ranges: PhotoPlan["ranges"] = [];
   let pos = 0;
   for (const change of [...changes].sort((a, b) => a.at - b.at)) {
@@ -141,12 +144,14 @@ function planOf(size: number, changes: { at: number; end: number; data: Buffer |
     pos = change.end;
   }
   if (pos < size) ranges.push([pos, size]);
-  return { ranges };
+  const patches = changes.flatMap(({ at, end, data }) => (data?.length === end - at ? [{ at, data }] : []));
+  return patches.length === changes.length ? { ranges, patches } : { ranges };
 }
 
 // ---- HEIC, HEIF, AVIF ----
 
-type Box = { type: string; start: number; end: number };
+// `start`: of its content, behind its header at `head`.
+export type Box = { type: string; head: number; start: number; end: number };
 // The box at `at` in a list ending at `end`; null when it does not fit.
 function boxAt(read: (at: number, length: number) => Buffer, at: number, end: number): Box | null {
   const top = read(at, 16);
@@ -159,11 +164,11 @@ function boxAt(read: (at: number, length: number) => Buffer, at: number, end: nu
     header = 16;
   } else if (size === 0) size = end - at;
   if (size < header || at + size > end) return null;
-  return { type: text(top, 4, 4), start: at + header, end: at + size };
+  return { type: text(top, 4, 4), head: at, start: at + header, end: at + size };
 }
-function boxesIn(read: (at: number, length: number) => Buffer, start: number, end: number): Box[] {
+export function boxesIn(read: (at: number, length: number) => Buffer, start: number, end: number, budget = { boxes: LIMITS.boxes }): Box[] {
   const boxes: Box[] = [];
-  for (let at = start; at + 8 <= end && boxes.length < LIMITS.boxes; ) {
+  for (let at = start; at + 8 <= end && budget.boxes-- > 0; ) {
     const box = boxAt(read, at, end);
     if (!box) break;
     boxes.push(box);

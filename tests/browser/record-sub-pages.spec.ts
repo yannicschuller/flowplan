@@ -220,3 +220,24 @@ test("a drawing imported in a record lies below the record", async ({ page }) =>
   const board = (await (await page.request.get(`/api/pages/${pageId || id}`)).json()).page;
   expect(board.parent_row_id).toBe(record.id);
 });
+
+test("“Umwandeln in → Seite” in a record's text puts the page below the record", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The block menu with a mouse; phones have the same entry.");
+  const { boot, command } = await setup(page);
+  const tag = `${Date.now()}`;
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Umwandeln ${tag}`, kind: "database", databaseKind: "empty" });
+  const record = await command({ action: "row.create", pageId: db.id, cells: { title: `Eintrag ${tag}` } });
+  await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
+  const text = openRecord(page).locator(".ProseMirror").first();
+  await text.click();
+  await page.keyboard.type(`Eigene Seite ${tag}`);
+  await text.getByText(`Eigene Seite ${tag}`).hover();
+  await openRecord(page).getByRole("button", { name: `Blockaktionen: Absatz · Eigene Seite ${tag}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Umwandeln in …" }).hover();
+  await page.getByRole("menu", { name: "Umwandeln in …" }).getByRole("menuitem", { name: "Seite", exact: true }).click();
+  const link = text.getByRole("link", { name: `Eigene Seite ${tag}` });
+  await expect(link).toBeVisible();
+  const id = (await link.getAttribute("href"))!.match(/#page=([0-9a-f-]{36})$/)![1];
+  const stored = (await (await page.request.get(`/api/pages/${id}`)).json()).page;
+  expect([stored.title, stored.parent_id, stored.parent_row_id]).toEqual([`Eigene Seite ${tag}`, db.id, record.id]);
+});

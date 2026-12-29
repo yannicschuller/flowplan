@@ -1,11 +1,12 @@
 // Checks for everything that is uploaded (members, guests, forms): sizes the
 // server can rely on, file names without path or control characters, a
-// type that matches the content, and photos without their location.
-import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, renameSync, rmSync } from "node:fs";
+// type that matches the content, and photos and films without their location.
+import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, renameSync, rmSync, writeSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "./auth";
 import { modelUploadMime } from "./model-formats";
-import { clearGps, photoFormat, photoPlan, type PhotoPlan } from "./photo-metadata";
+import { isMovieHead, isTiffHead, moviePlan, tiffPlan } from "./media-location";
+import { clearGps, photoFormat, photoPlan, type PhotoPlan, type PhotoSource } from "./photo-metadata";
 
 // Uploads must say how large they are; a body without Content-Length
 // (chunked) would be read into memory before any limit applies.
@@ -61,22 +62,35 @@ export function recordingMime(claimed: string, head: Buffer): RecordingMime | nu
   return verifiedMime(base, head) === base ? (base as RecordingMime) : null;
 }
 
-/* ---------- Location in photos ---------- */
+/* ---------- Location in photos and films ---------- */
 
-// Whether a file is a photo whose position can be removed, by its type and
-// first bytes. WebP, HEIC and AVIF are recognised by their content alone:
-// many browsers send a .heic without a type.
-export const losesLocation = (mime: string, head: Buffer) => /^image\/(jpeg|png)$/.test(mime) || (otherPhoto(mime) && !!photoFormat(head));
-const otherPhoto = (mime: string) => !mime || mime === "application/octet-stream" || mime.startsWith("image/");
+const PNG_HEAD = Buffer.from("89504e470d0a1a0a", "hex");
+type LocatedKind = "jpeg" | "png" | "photo" | "tiff" | "movie";
+// What of a file can hold a position, by its first bytes: many browsers send
+// a .heic or .dng without a type. A type saying something else (a PDF, a
+// text) is believed.
+function locatedKind(mime: string, head: Buffer): LocatedKind | null {
+  const untyped = !mime || mime === "application/octet-stream";
+  if (untyped || mime.startsWith("image/")) {
+    if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "jpeg";
+    if (head.subarray(0, 8).equals(PNG_HEAD)) return "png";
+    if (photoFormat(head)) return "photo";
+    if (isTiffHead(head)) return "tiff";
+  }
+  return (untyped || /^(video|audio)\//.test(mime)) && !photoFormat(head) && isMovieHead(head) ? "movie" : null;
+}
+const metadataPlan = (kind: LocatedKind, file: PhotoSource) => (kind === "photo" ? photoPlan(file) : kind === "tiff" ? tiffPlan(file) : kind === "movie" ? moviePlan(file) : null);
 
 // Removes the GPS position from JPEG (EXIF GPS data and XMP), PNG (eXIf
-// chunk), WebP, HEIC/HEIF and AVIF (lib/photo-metadata.ts), without
-// re-encoding: orientation and colours stay.
+// chunk), WebP, HEIC/HEIF and AVIF (lib/photo-metadata.ts), TIFF, DNG, MP4
+// and MOV (lib/media-location.ts), without re-encoding: orientation and
+// colours stay.
 export function stripLocation(data: Buffer, mime: string): Buffer {
   try {
-    if (mime === "image/jpeg") return stripJpeg(data);
-    if (mime === "image/png") return stripPng(data);
-    const plan = otherPhoto(mime) ? photoPlan({ size: data.length, read: (at, length) => data.subarray(at, at + length) }) : null;
+    const kind = locatedKind(mime, data.subarray(0, 256));
+    if (kind === "jpeg") return stripJpeg(data);
+    if (kind === "png") return stripPng(data);
+    const plan = kind && metadataPlan(kind, { size: data.length, read: (at, length) => data.subarray(at, at + length) });
     if (plan) return Buffer.concat(plan.ranges.map((range) => (Buffer.isBuffer(range) ? range : data.subarray(...range))));
   } catch {
     // An unusual file stays as it is rather than failing the upload.
@@ -84,29 +98,39 @@ export function stripLocation(data: Buffer, mime: string): Buffer {
   return data;
 }
 
-// The same for a file on disk of any size (large uploads, lib/multipart-
-// stream.ts): only the metadata is read (JPEG segments before the image
-// data, the headers of PNG chunks, the lists of the other formats), and the file is rewritten – copied range
-// by range, never held in memory – only when there is a location to remove.
-// Gives the same bytes as stripLocation; true when the file changed.
-export async function stripLocationFile(path: string, mime: string): Promise<boolean> {
-  let plan: PhotoPlan | null = null;
+function filePlan(path: string, mime: string): PhotoPlan | null {
   const fd = openSync(path, "r");
   try {
-    if (mime === "image/jpeg") plan = jpegPlan(fd);
-    else if (mime === "image/png") plan = pngPlan(fd);
-    else if (otherPhoto(mime)) plan = photoPlan({ size: fstatSync(fd).size, read: (at, length) => readAt(fd, at, length) });
+    const kind = locatedKind(mime, readAt(fd, 0, 256));
+    if (!kind) return null;
+    if (kind === "jpeg") return jpegPlan(fd);
+    if (kind === "png") return pngPlan(fd);
+    return metadataPlan(kind, { size: fstatSync(fd).size, read: (at, length) => readAt(fd, at, length) });
   } catch {
-    plan = null;
+    return null;
   } finally {
     closeSync(fd);
   }
+}
+// Whether stripLocationFile will change the file.
+export const hasLocation = (path: string, mime: string) => filePlan(path, mime) !== null;
+
+// The same for a file on disk of any size (large uploads, lib/multipart-
+// stream.ts; the files of an import): only the metadata is read (JPEG
+// segments before the image data, the headers of PNG chunks, the lists of
+// the other formats). Where every byte keeps its place, only the changed
+// ones are written; otherwise the file is rewritten – copied range by range,
+// never held in memory – only when there is a location to remove. Gives the
+// same bytes as stripLocation; true when the file changed.
+export async function stripLocationFile(path: string, mime: string): Promise<boolean> {
+  const plan = filePlan(path, mime);
   if (!plan) return false;
+  if (plan.patches) return patchFile(path, plan.patches);
   const temporary = `${path}.strip`;
   try {
     const out = createWriteStream(temporary, { flags: "wx" });
     await pipeline(async function* () {
-      for (const range of plan!.ranges) {
+      for (const range of plan.ranges) {
         if (Buffer.isBuffer(range)) yield range;
         else if (range[1] > range[0]) yield* createReadStream(path, { start: range[0], end: range[1] - 1, highWaterMark: 1024 * 1024 });
       }
@@ -118,6 +142,22 @@ export async function stripLocationFile(path: string, mime: string): Promise<boo
     rmSync(temporary, { force: true });
     return false;
   }
+}
+function patchFile(path: string, patches: NonNullable<PhotoPlan["patches"]>): boolean {
+  let fd: number;
+  try {
+    fd = openSync(path, "r+");
+  } catch {
+    return false;
+  }
+  try {
+    for (const { at, data } of patches) writeSync(fd, data, 0, data.length, at);
+  } catch {
+    // Written in part: each piece leaves a file that can be read.
+  } finally {
+    closeSync(fd);
+  }
+  return true;
 }
 const readAt = (fd: number, at: number, length: number) => {
   const buffer = Buffer.alloc(length);

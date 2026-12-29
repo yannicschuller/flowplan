@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { losesLocation, stripLocation, stripLocationFile, uploadMime } from "../lib/upload-safety";
+import { stripLocation, stripLocationFile, uploadMime } from "../lib/upload-safety";
 import { clearGps } from "../lib/photo-metadata";
 import { box, heif, LATITUDE, tiff, webp, XMP } from "./helpers/located-photos";
 
@@ -86,13 +86,12 @@ test("the format is seen by its content: a .heic the browser sent without a type
   for (const type of ["", "application/octet-stream"]) {
     const mime = uploadMime(type, "IMG_0001.heic", data);
     assert.equal(mime, "application/octet-stream");
-    assert.equal(losesLocation(mime, data.subarray(0, 512)), true);
     await cleaned(data, mime);
   }
   // A main brand of its own with a known one behind it.
   await cleaned(heif({ brand: "abcd" }), "application/octet-stream");
   // Films and other files are none.
-  assert.equal(losesLocation("application/octet-stream", box("ftyp", Buffer.from("isom\0\0\0\0isommp42"))), false);
+  await untouched(box("ftyp", Buffer.from("isom\0\0\0\0isommp42")), "application/octet-stream");
   await untouched(data, "video/mp4");
 });
 

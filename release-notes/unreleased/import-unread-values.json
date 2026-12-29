@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "CSV- und Excel-Import: Passen Werte nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft, nennt Flowplan sie mit Zeile und Eigenschaft und fragt, ob es ohne sie importieren soll. Vorher wurde der ganze Import abgelehnt.",
+  "en": "CSV and Excel import: when values do not fit a number, date or checkbox property, Flowplan names them with their row and property and asks whether to import without them. Before, the whole import was refused.",
+  "fr": "Import CSV et Excel : si des valeurs ne conviennent pas à une propriété nombre, date ou case à cocher, Flowplan les indique avec leur ligne et propose d’importer sans elles. Auparavant, tout l’import était refusé.",
+  "zh": "CSV 和 Excel 导入：如果有值不符合数字、日期或复选框属性，Flowplan 会列出其所在行和属性，并询问是否不带这些值导入。以前整个导入都会被拒绝。",
+  "issues": []
+}

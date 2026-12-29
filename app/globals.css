@@ -2100,6 +2100,28 @@ a.icon-button {
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+.read-only-note > svg {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .topbar .read-only-note {
+    display: flex;
+    align-items: center;
+    margin-right: 0;
+    padding: 0 var(--space-1);
+    border: 0;
+  }
+  .topbar .read-only-note > svg {
+    display: block;
+  }
+  .topbar .read-only-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 /* The second frame has no top bar of its own. */
 .split-read-only {
   display: flex;
@@ -8333,7 +8355,7 @@ mark[data-color],
   position: fixed;
   bottom: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, calc(-1 * var(--toast-lift, 0px)));
   z-index: var(--z-toast);
   display: flex;
   align-items: center;
@@ -18871,19 +18893,27 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   white-space: nowrap;
 }
 /* ---------- References vs. links ----------
-   Links to the web are underlined with an outward arrow; references to
-   Flowplan pages are chips with a page symbol; people keep their @ chip. */
+   Links in the text are thinly underlined, so that not only their colour
+   tells them (the line itself has 3:1 on the page), stronger under the
+   mouse: web links, with an outward arrow, and the others (mail, phone,
+   addresses inside this instance). References to Flowplan pages are chips
+   with a page symbol; people keep their @ chip. */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"] {
+  a[href^="http"],
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
+  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]) {
   color: var(--blue);
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--blue) 60%, transparent);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  a[href^="http"]:hover {
+  a[href^="http"]:hover,
+:is(.document-editor, .shared-rich-editor, .inline-comment-panel)
+  :is(p, h1, h2, h3, h4) > a[href]:not([class], [data-page-link], [href*="#page="], [href^="/share/"]):hover {
   text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
   a[href^="http"]::after {
@@ -19669,6 +19699,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   right: calc(8px + var(--wb-inset-right));
 }
 .whiteboard.wb-layout-dock .wb-present-start {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   top: calc(8px + var(--wb-inset-top));
   right: calc(56px + var(--wb-inset-right));
 }
@@ -30599,6 +30633,22 @@ h3 .block-reactions {
 .workflow-settings legend + * {
   clear: both;
 }
+.automation-editor .automation-value {
+  gap: var(--space-1);
+  margin-bottom: 0;
+}
+/* Always whole at the dialog's foot (phones: app/mobile-ux.css), not cut by
+   its edge while the rule is longer than the window. */
+@media (min-width: 768px) {
+  .modal > .automation-editor > .modal-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--modal-pad-bottom));
+    z-index: 2;
+    margin: 0 0 calc(-1 * var(--modal-pad-bottom));
+    padding: var(--space-3) 0 var(--modal-pad-bottom);
+    background: var(--modal-bg);
+  }
+}
 .automation-row {
   display: flex;
   flex-wrap: wrap;
@@ -33322,6 +33372,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding: 0;
   overflow-y: auto;
   list-style: none;
+}
+/* Values their property cannot hold: where each is, and what it says. */
+.import-unread li {
+  display: grid;
+  min-width: 0;
+}
+.import-unread strong,
+.import-unread span {
+  overflow-wrap: anywhere;
 }
 .import-mapping-row {
   display: grid;
@@ -40600,7 +40659,7 @@ tr:hover .row-open-mark,
   html.keyboard-docked .toast {
     top: calc(var(--keyboard-visible-end) - 53px - 12px);
     bottom: auto;
-    transform: translate(-50%, -100%);
+    transform: translate(-50%, calc(-100% - var(--toast-lift, 0px)));
   }
 }
 /* A row right above the keyboard ends before the button: it lay on what

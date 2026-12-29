@@ -9,7 +9,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
-import { parseSettingsHash, settingsHash, settingsWithoutDisplays, settingsWithoutDrive, type GroupMeta, type Text } from "@/lib/settings-sections";
+import { parseSettingsHash, settingsHash, settingsWithConnectedApps, settingsWithoutDisplays, settingsWithoutDrive, type GroupMeta, type Text } from "@/lib/settings-sections";
 import { sectionVisible } from "@/lib/settings-level";
 import { settingsWithoutAi } from "@/lib/settings-ai";
 import { useModuleShown } from "@/lib/feature-modules-client";
@@ -156,8 +156,9 @@ function SettingsScreen(props: UserSettingsProps) {
   const user = useMemo(() => {
     const drive = webdav ? USER : settingsWithoutDrive(USER);
     const own = ownDisplays ? drive : settingsWithoutDisplays(drive);
-    return aiShown ? own : settingsWithoutAi(own);
-  }, [aiShown, ownDisplays, webdav]);
+    const apps = boot.connectedApps ? settingsWithConnectedApps(own) : own;
+    return aiShown ? apps : settingsWithoutAi(apps);
+  }, [aiShown, boot.connectedApps, ownDisplays, webdav]);
   const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : user).find((s) => s.id === route.section) || null : null;
   const onHome = !found;
   const { summary, load: loadSummary } = useAdminSummary(admin, boot.user.id, onHome, props.onError);

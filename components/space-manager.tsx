@@ -24,6 +24,7 @@ export function SpaceManager({
   space,
   purge = false,
   remove = false,
+  protection = false,
   counts,
   manageAccess = false,
   parentName,
@@ -42,6 +43,8 @@ export function SpaceManager({
   purge?: boolean;
   // Opens straight at deleting (a sub-space's "Löschen" in the sidebar, #909).
   remove?: boolean;
+  // Opens at the protection password ("Mit Passwort schützen" without one).
+  protection?: boolean;
   // Pages and journal days of the space (bootstrap pageCounts).
   counts?: { pages: number; days: number };
   onClose: () => void;
@@ -67,7 +70,7 @@ export function SpaceManager({
     [pagesTo, setPagesTo] = useState<"trash" | "parent">("parent"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [section, setSection] = useState<ManageSection>("general");
+    [section, setSection] = useState<ManageSection>(protection ? "access" : "general");
   const formId = useId();
   const sub = !!space.parent_id;
   // The choice of who sees the space: a sub-space's two cards, a space's select.
@@ -392,7 +395,7 @@ export function SpaceManager({
               )}
               <SettingsGroup className="sd-embed">
                 <SettingsBlock>
-                  <SpaceProtection spaceId={space.id} onError={setError} />
+                  <SpaceProtection spaceId={space.id} start={protection} onError={setError} />
                 </SettingsBlock>
               </SettingsGroup>
               <SettingsGroup className="sd-embed">

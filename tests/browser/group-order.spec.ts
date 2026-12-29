@@ -209,8 +209,8 @@ test("board and table groups reorder, collapse and reset with persistence", asyn
   await expect
     .poll(tableLabels)
     .toEqual(["Gruppe Doing", "Gruppe Open", "Gruppe Done"]);
+  // The database opens in the view left last: the table is there already.
   await page.reload();
-  await page.getByRole("button", { name: "Tabelle", exact: true }).click();
   await expect
     .poll(tableLabels)
     .toEqual(["Gruppe Doing", "Gruppe Open", "Gruppe Done"]);

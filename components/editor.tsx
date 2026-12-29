@@ -793,7 +793,7 @@ function DocumentEditor({
     setBoardPicker(false);
   }
   // "Umwandeln in → Seite" (#238): the chosen blocks become a sub-page of
-  // this page – a single text block its title, a toggle its title and
+  // this page (of a record: below the record, #231) – a single text block its title, a toggle its title and
   // content, other blocks its content – and a link to the new page takes
   // their place, in one step (undo brings the blocks back; the page stays).
   const turnIntoPage = useRef(async (_positions: number[]) => {});
@@ -813,6 +813,8 @@ function DocumentEditor({
       content = first.content.content as PMNode[];
     } else title = first.textContent.replace(/\s+/g, " ").trim();
     title = title.slice(0, 200) || t("Unbenannt", "Untitled");
+    // A record just made has to be on the server before a page goes below it.
+    if (rowId && !(await ensureCreated())) return;
     const created = await api<{ id: string }>("/api/command", {
       action: "page.create",
       workspaceId: host.workspace_id,
@@ -4685,7 +4687,7 @@ function DocumentEditor({
             <DocumentBlockControls
               editor={editor}
               onCopyLink={(pos) => void copyBlockLink.current(pos)}
-              onTurnIntoPage={editable && canCreatePages && !rowId ? (positions) => turnIntoPage.current(positions) : undefined}
+              onTurnIntoPage={editable && canCreatePages && !(rowId && templateDraft) ? (positions) => turnIntoPage.current(positions) : undefined}
               onSheetToTable={
                 editable && canCreatePages && !rowId && !draft
                   ? (pos) => {
@@ -5160,23 +5162,25 @@ function DocumentEditor({
             />
           </label>
           <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                if (editor && !editor.isDestroyed) {
-                  const state = editor.state;
-                  const now = linkEditNow(state);
-                  const tr = now ? removeLink(state, now) : null;
-                  if (tr) editor.view.dispatch(tr);
-                  else editor.chain().focus().extendMarkRange("link").unsetLink().run();
-                  editor.commands.focus();
-                }
-                setLink(false);
-              }}
-            >
-              {t("Link entfernen", "Remove link")}
-            </button>
+            {linkEdit?.href && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  if (editor && !editor.isDestroyed) {
+                    const state = editor.state;
+                    const now = linkEditNow(state);
+                    const tr = now ? removeLink(state, now) : null;
+                    if (tr) editor.view.dispatch(tr);
+                    else editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                    editor.commands.focus();
+                  }
+                  setLink(false);
+                }}
+              >
+                {t("Link entfernen", "Remove link")}
+              </button>
+            )}
             <button className="button primary">{linkEdit?.href ? t("Speichern", "Save") : t("Einfügen", "Insert")}</button>
           </div>
         </form>

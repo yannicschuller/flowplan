@@ -136,7 +136,8 @@ function typeLabel(field: Field, value: unknown, ctx: CellLabelContext, t: (de: 
         .filter((id): id is string => typeof id === "string" && !!id)
         .map((id) => {
           const target = ctx.related?.[field.relationPage || ""]?.find((r) => r.id === id);
-          return target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
+          // Named by the first property of its database, whatever its id.
+          return target ? cellText(target.cells[ctx.schemas?.[field.relationPage || ""]?.[0]?.id ?? "title"] ?? target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available");
         })
         .join(", ");
     case "sprint":

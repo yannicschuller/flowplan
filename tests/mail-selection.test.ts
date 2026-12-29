@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { emptyContents, normalizeContents } from "../lib/mail-app/accounts";
 import { envelopeKey, threadRows, type ListedEnvelope } from "../lib/mail-app/inbox";
-import { chooseRange, chosenRows, mailGroups, NOTHING, pruneChosen, rowChosen, toggleRow } from "../lib/mail-app/selection";
+import { chooseRange, chosenRows, mailGroups, moveChoice, NOTHING, pruneChosen, rowChosen, toggleRow } from "../lib/mail-app/selection";
 import { initialsOf, rowDomain, rowPerson, SiteIcons } from "../lib/mail-app/site-icons";
 
 const mail = (uid: number, more: Partial<ListedEnvelope> = {}): ListedEnvelope => ({ uid, account: "one", folder: "INBOX", subject: `Mail ${uid}`, messageId: `<${uid}@x.test>`, from: [{ name: "", address: "a@example.com" }], to: [], date: 1_000_000 - uid, flags: [], ...more });
@@ -42,6 +42,18 @@ test("what leaves the list leaves the choice; accounts and folders apart", () =>
     { account: "two", folder: "INBOX", uids: [4] },
     { account: "one", folder: "Archive", uids: [1] },
   ]);
+});
+
+test("where a choice can move: the folders of its one account, without its own", () => {
+  const box = (path: string, selectable = true) => ({ path, selectable });
+  const folders = { one: [box("INBOX"), box("Archive"), box("Groups", false)], two: [box("INBOX")] };
+  const paths = (messages: ListedEnvelope[]) => moveChoice(messages, folders)?.folders.map((f) => f.path);
+  assert.deepEqual(moveChoice([mail(1), mail(3)], folders), { account: "one", folders: [folders.one[1]] });
+  // Hits from several folders: each of them is a target for the others.
+  assert.deepEqual(paths([mail(1), mail(1, { folder: "Archive" })]), ["INBOX", "Archive"]);
+  assert.equal(moveChoice(talk, folders), null, "several accounts");
+  assert.equal(moveChoice([], folders), null);
+  assert.deepEqual(paths([mail(1, { account: "three" })]), [], "folders not known yet");
 });
 
 test("whose icon: the sender's, in Sent the first recipient's, never in spam", () => {

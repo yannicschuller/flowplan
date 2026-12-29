@@ -17,7 +17,7 @@ const WAYS: Record<string, [number, string]> = {
   "components/ink/ink-layer.tsx": [1, "no menu, only keeps the browser's away"],
   "components/item-menu.ts": [1, PRESS],
   "components/long-press.ts": [1, PRESS],
-  "components/mail/mail-view.tsx": [1, PRESS],
+  "components/mail/mail-view.tsx": [1, `${PRESS}; on phones it selects the row, "Mehr" of the selection's bar has the menu`],
   "components/my-records.tsx": [1, "a tap does the same"],
   "components/my-task-menu.tsx": [2, PRESS],
   "components/my-tasks.tsx": [1, "a tap does the same"],

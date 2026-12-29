@@ -24,6 +24,7 @@ import { colorOptions } from "./option-colors";
 import { clearedRequired, requiredMessage } from "./field-required";
 import type { Identity, Field, Page, Row } from "./types";
 import { IMPORT_NEW_OPTIONS_LIMIT } from "./import-batches";
+import { emptyImported, importedValueFits } from "./import-unread";
 const computed = [
   "formula",
   "rollup",
@@ -155,26 +156,17 @@ export function importNewFields(fields: Field[], input: unknown): Field[] {
 // missing from a select property are added first (addImportedOptions).
 // Dates with a time for a property without time keep only their day (in
 // `zone`, the importing person's time zone).
-export function validateImportedCells(fields: Field[], cells: Record<string, unknown>, zone?: string) {
+export function validateImportedCells(fields: Field[], cells: Record<string, unknown>, zone?: string, skip?: (field: Field, value: unknown) => void) {
   for (const f of fields) {
     const value = cells[f.id];
     if (value === undefined) continue;
-    const fits =
-      f.type === "number"
-        ? value === null || (() => {
-            try {
-              numberCell(f, value);
-              return true;
-            } catch {
-              return false;
-            }
-          })()
-        : f.type === "checkbox"
-          ? typeof value === "boolean"
-          : f.type === "date"
-            ? value === null || value === "" || validDateValue(value)
-            : true;
-    if (!fits) {
+    if (!importedValueFits(f, value)) {
+      // Left out instead of refused (rows.import `skipUnreadable`).
+      if (skip) {
+        skip(f, value);
+        cells[f.id] = emptyImported(f);
+        continue;
+      }
       const shown = typeof value === "string" ? value : JSON.stringify(value);
       throw new HttpError(400, `„${String(shown).slice(0, 80)}“ passt nicht in die Eigenschaft „${f.name}“.`);
     }

@@ -77,13 +77,15 @@ export default function Rail({ deck, current, frame, readOnly, phone, peers, onO
                 }}
                 onPointerDown={(event) => {
                   if (readOnly || event.button || event.pointerType === "touch") return;
+                  // Captured at once: a quick drag's only move may already be
+                  // outside every slide (above the first).
+                  event.currentTarget.setPointerCapture(event.pointerId);
                   press.current = { id: slide.id, at: phone ? event.clientX : event.clientY, moved: false, to: 0 };
                 }}
                 onPointerMove={(event) => {
                   const p = press.current;
                   if (!p || !event.buttons) return;
                   if (!p.moved && Math.abs((phone ? event.clientX : event.clientY) - p.at) < 6) return;
-                  if (!p.moved) event.currentTarget.setPointerCapture(event.pointerId);
                   p.moved = true;
                   p.to = target(event);
                   setDrag({ id: p.id, to: p.to });

@@ -40,3 +40,39 @@ test("turn a line into another block type from the text menu", async ({ page }, 
     .toMatch(/<h2( data-block-id="[^"]+")?>Wichtiger Abschnitt<\/h2>/);
   expect(errors).toEqual([]);
 });
+
+// "- [ ] " as in Markdown: the bullet "- " made becomes a task.
+test("typing “- [ ] ” makes a task, undo brings the typed text back", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A keyboard.");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aufgabe tippen ${Date.now()}`, kind: "document" },
+  });
+  await page.goto(`/#page=${(await created.json()).id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  const tasks = editor.locator('ul[data-type="taskList"] > li');
+  await page.keyboard.type("- [ ] ");
+  await expect(tasks).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(tasks).toHaveCount(0);
+  await expect(editor.locator("ul > li")).toHaveText(/^\[ \]\s*$/);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(tasks).toHaveCount(1);
+  await page.keyboard.type("Milch");
+  // Without the checkbox's hidden label.
+  const texts = tasks.locator(":scope > div > p");
+  await expect(texts).toHaveText("Milch");
+  await expect(tasks.getByRole("checkbox")).not.toBeChecked();
+  // Two Enters leave the list.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Dazwischen");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- [x] Brot");
+  await expect(texts).toHaveText(["Milch", "Brot"]);
+  await expect(tasks.nth(1).getByRole("checkbox")).toBeChecked();
+});

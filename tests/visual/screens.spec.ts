@@ -15,6 +15,14 @@ test.use({ storageState: STORAGE_FILE });
 
 const shot = (page: Page, name: string) => expect(page).toHaveScreenshot(`${name}.png`);
 
+// The account keeps the view a database was left in: back to the table, for
+// the tests after this one.
+async function backToTable(page: Page) {
+  const kept = page.waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes("database.lastView"));
+  await page.getByRole("button", { name: "Tabelle", exact: true }).click();
+  await kept;
+}
+
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 
 test.describe("before any page is opened", () => {
@@ -123,6 +131,7 @@ test.describe("pages", () => {
     await expect(page.locator(".board")).toContainText("Release vorbereiten");
     await settle(page);
     await shot(page, "database-board");
+    await backToTable(page);
   });
 
   test("database board, dark", async ({ page }) => {
@@ -132,6 +141,7 @@ test.describe("pages", () => {
     await expect(page.locator(".board")).toContainText("Release vorbereiten");
     await settle(page);
     await shot(page, "database-board-dark");
+    await backToTable(page);
   });
 
   test.describe("English", () => {

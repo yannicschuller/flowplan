@@ -12,7 +12,7 @@ Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch
 
 ### Mind maps with levels {since=0.16.0}
 
-**Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, **Shortcuts** at the bottom right every key.
+**Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic – or a long press with a finger {since=0.17.1} – shows every action, such as **Delete only this topic**, **Shortcuts** at the bottom right every key.
 
 #### Drag branches to another place {since=0.17.0}
 

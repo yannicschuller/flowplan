@@ -33,7 +33,7 @@ import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
 import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
-import type { MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
+import type { AskUnread, MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -119,6 +119,7 @@ import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/lib/database-timeli
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
+import { firstView, keepView, shownView, useSendPendingView } from "./last-view";
 import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
 import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
@@ -482,6 +483,8 @@ export type DatabaseData = {
   personalFilters?: Record<string, FilterGroup>;
   // The records this person folded in the feed views (#981, per view).
   feedFolds?: FeedFolds;
+  // The view this person had open last (lib/page-view-prefs.ts).
+  lastView?: string | null;
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (lib/this-record.ts).
   thisRecord?: ThisRecord;
@@ -696,6 +699,7 @@ function DatabaseViewBody({
   compact = false,
   searchRequest = 0,
   routeNavigation = false,
+  rememberView = false,
   personalTarget,
   mutate,
   onError,
@@ -755,6 +759,9 @@ function DatabaseViewBody({
   compact?: boolean;
   searchRequest?: number;
   routeNavigation?: boolean;
+  // The database as a page of its own: it opens in the view the person had
+  // open last (components/last-view.ts). Embedded ones keep their own way.
+  rememberView?: boolean;
   // Where this person's own filters are kept (#1347,
   // lib/personal-filters-server.ts): the database, or the host of a linked
   // database. Without it none can be added.
@@ -819,7 +826,7 @@ function DatabaseViewBody({
   useEffect(() => {
     if (searchRequest) setCompactSearch(true);
   }, [searchRequest]);
-  const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
+  const [viewId, setShownView] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
     [query, setQuery] = useState(""),
     // The one column the search looks in (#1171); "" every column.
     [searchIn, setSearchIn] = useState(""),
@@ -963,6 +970,13 @@ function DatabaseViewBody({
       setNewField(true);
     } else setConfig(true);
   };
+  // Every change of the view goes through here. It is remembered at once, not
+  // after drawing: a reload can come before a transition is drawn.
+  const setViewId = (id: string) => {
+    if (rememberView) keepView(page.id, id);
+    setShownView(id);
+  };
+  useSendPendingView(page.id, viewId, rememberView);
   useEffect(() => {
     if (!routeNavigation) return;
     const navigate = () => {
@@ -1231,6 +1245,12 @@ function DatabaseViewBody({
     // A table's frozen columns (#1172, lib/frozen-columns.ts): first, in order.
     frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
     visibleFields = frozenFirst(shownFields, frozenColumns);
+  // A tab or chip was chosen.
+  const switchView = (id: string) => {
+    // A transition lets <ViewTransition> cross-fade the views.
+    if (prefersReducedMotion()) setViewId(id);
+    else startTransition(() => setViewId(id));
+  };
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its
@@ -2408,8 +2428,10 @@ function DatabaseViewBody({
   // empty cells are left out, so the records keep those values.
   async function importCsvRows(
     result: MappedImport,
-    progress?: (p: ImportProgress) => void,
-    signal?: AbortSignal,
+    progress: (p: ImportProgress) => void,
+    signal: AbortSignal,
+    // Asks about values that cannot be read; null: do not import.
+    askUnread: AskUnread,
   ) {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
@@ -2452,6 +2474,10 @@ function DatabaseViewBody({
           `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
         ),
       );
+    // Values their property cannot hold: asked about the whole file, before
+    // anything is sent.
+    const skip = await askUnread(all, records, (i) => (file ? file.unique[i] : i));
+    if (skip === null) return false;
     const timeZone = browserZone();
     const outcome = await importInBatches({
       records,
@@ -2468,6 +2494,7 @@ function DatabaseViewBody({
             ...(ticket ? { ticketFloor: ticket.floor } : {}),
             ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
             ...(relationMatch ? { relationMatch } : {}),
+            ...(skip ? { skipUnreadable: true } : {}),
           },
           (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
         )) as BatchAnswer,
@@ -2970,9 +2997,10 @@ function DatabaseViewBody({
     if (await updateSchema(fields, [...views.slice(0, at), copy, ...views.slice(at)])) setViewId(copy.id);
   }
   // One view per database opens first; choosing it again goes back to the first tab.
-  function setDefaultView(id: string) {
+  async function setDefaultView(id: string) {
     const on = !views.find((v) => v.id === id)?.default;
-    return updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })));
+    // Who sets the default view expects to see it next time as well.
+    if ((await updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })))) && on && rememberView) keepView(page.id, id);
   }
   async function deleteView(id: string) {
     if (views.length < 2) return;
@@ -5827,8 +5855,7 @@ function DatabaseViewBody({
         onViewMenu={viewEditable ? (id) => openViewMenu(id, { x: 0, y: 0 }) : undefined}
         onView={(id) => {
           if (id === view.id) return;
-          if (prefersReducedMotion()) setViewId(id);
-          else startTransition(() => setViewId(id));
+          switchView(id);
         }}
         onAddView={
           viewEditable
@@ -6048,9 +6075,7 @@ function DatabaseViewBody({
                 className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
                 onClick={() => {
                   if (pressTab.swallowed() || v.id === view.id) return;
-                  // A transition lets <ViewTransition> cross-fade the views.
-                  if (prefersReducedMotion()) setViewId(v.id);
-                  else startTransition(() => setViewId(v.id));
+                  switchView(v.id);
                 }}
                 onDoubleClick={() => viewEditable && setRenamingView(v.id)}
                 // A right-click, or a finger held on the tab (touch screens
@@ -6094,8 +6119,7 @@ function DatabaseViewBody({
                         key={v.id}
                         className="dropdown-item"
                         onSelect={() => {
-                          if (prefersReducedMotion()) setViewId(v.id);
-                          else startTransition(() => setViewId(v.id));
+                          switchView(v.id);
                         }}
                       >
                         <Icon />
@@ -7468,8 +7492,8 @@ function DatabaseViewBody({
             relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
-            onImport={async (mapped, progress, signal) => {
-              await importCsvRows(mapped, progress, signal);
+            onImport={async (mapped, progress, signal, askUnread) => {
+              if ((await importCsvRows(mapped, progress, signal, askUnread)) === false) return;
               const max = IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG);
               if (importing.truncated)
                 showToast({

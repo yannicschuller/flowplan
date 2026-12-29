@@ -5763,6 +5763,36 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },
   },
+  // Values a number, date or checkbox property cannot hold: named before
+  // anything is imported.
+  {
+    id: "database-import-unread-values",
+    group: "Databases",
+    title: "Import: values that can't be read",
+    covers: ["components/import-mapping.tsx", "lib/import-unread.ts"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "database", title: "Expenses" });
+      const { database } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: id,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Item", type: "text" },
+          { id: "amount", name: "Amount", type: "number" },
+          { id: "paid", name: "Paid on", type: "date" },
+        ],
+        views: database.views,
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Expenses.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Item,Amount,Paid on\nRent,950,2026-11-02\nPower,on request,2026-11-05\nWater,38,2026-02-30\nInternet,see invoice,2026-11-09\n"),
+      });
+      await dialog(page, "Values that can't be read").getByRole("button", { name: "Import without these values" }).waitFor({ timeout: 15_000 });
+    },
+  },
   // Into a database with records (#1175): update existing ones by a key
   // column, with the preview of what is updated, added and skipped.
   {
@@ -5883,6 +5913,31 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${db}`);
       await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
       await page.getByLabel("Filter value: fixed or moving", { exact: true }).first().waitFor();
+    },
+  },
+  {
+    // What is no number is said below the field.
+    id: "database-filter-not-a-number",
+    group: "Databases",
+    title: "Filter: not a number",
+    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Quotes" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Quote", type: "text" },
+          { id: "price", name: "Price", type: "number" },
+        ],
+        views: [{ id: "table", name: "All", type: "table", filters: [], sorts: [], default: true, filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "price", op: "gt", value: "100" }] } }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByLabel("Filter value", { exact: true }).first().fill("a lot");
+      await page.locator(".field-error").first().waitFor();
     },
   },
   {
@@ -8882,7 +8937,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Manage a space",
     path: "#home",
-    covers: ["components/space-manager.tsx"],
+    covers: ["components/space-manager.tsx", "components/space-protection.tsx"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
       await button(page, "Manage space Teamspace").click();
@@ -11685,8 +11740,32 @@ const mailScenes: Scene[] = [
       await page.getByText("External images were blocked").waitFor();
     },
   },
-  // A right-click (a long press on phones) on a row: the reader's actions
-  // for it without opening it – a sheet on phones.
+  // Selecting on a phone (#1902): a long press on one row, a tap on another;
+  // the bar of the selection above the tab bar.
+  {
+    id: "mail-select-phone",
+    instanceSettings: MAIL_ON,
+    group: "Mobile-only",
+    title: "Mail: several messages selected on a phone",
+    devices: ["phone"],
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-select-bar.tsx", "lib/mail-app/selection.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const rows = page.locator(".mail-list .mail-row > a");
+      // The finger that stays: the row takes the check while it is held.
+      const at = { pointerType: "touch", isPrimary: true, clientX: 160, clientY: 300 };
+      await rows.nth(0).dispatchEvent("pointerdown", at);
+      const bar = page.getByRole("toolbar", { name: "Selected mail" });
+      await bar.waitFor();
+      await rows.nth(0).dispatchEvent("pointercancel", at);
+      await rows.nth(1).click();
+      await bar.getByText("2 selected").waitFor();
+    },
+  },
+  // A right-click on a row (on phones "More" of a selected one): the
+  // reader's actions for it without opening it – a sheet on phones.
   {
     id: "mail-context-menu",
     instanceSettings: MAIL_ON,
@@ -12127,6 +12206,33 @@ const mailScenes: Scene[] = [
       await add.getByLabel("Contacts database").selectOption(clients);
       await add.getByRole("button", { name: "Add as contact" }).waitFor();
       await add.getByRole("checkbox", { name: /Lena Hoffmann/ }).waitFor();
+    },
+  },
+  // In the iPhone/Android app: "Neue Mails im Hintergrund prüfen
+  // (nur auf diesem Gerät)" with one inbox watched (lib/mail-app/app-watch.ts).
+  // The app's bridge is a stand-in, put in after the page has loaded so
+  // nothing else of the page takes it for the app.
+  {
+    id: "mail-app-watch",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: settings in the app (background check)",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/app-watch.tsx", "components/mail/app-watch-sync.ts", "lib/mail-app/app-watch.ts", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      // As text: tsx wraps arrow functions in `__name(…)`, which the page lacks.
+      await page.evaluate(`(() => {
+        const ok = async () => ({ ok: true });
+        const status = async () => ({ ok: true, available: true, permission: "granted", accounts: [{ accountId: "gallery1", revision: "gallery", checkedAt: Date.UTC(2026, 0, 15, 9, 12), error: null }] });
+        window.FlowplanApp = { mailWatch: { version: 1, status, watch: ok, unwatch: ok, unwatchAll: ok, quiet: ok } };
+      })()`);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await waitDialog(page, "Mail settings");
+      const section = page.getByTestId("mail-app-watch");
+      await section.getByText("Last checked").waitFor();
+      await section.scrollIntoViewIfNeeded();
     },
   },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's

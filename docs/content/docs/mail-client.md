@@ -50,7 +50,7 @@ Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skript
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
 
 | Taste | |
 | --- | --- |
@@ -63,7 +63,11 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 
 ### Mehrere Mails auswählen {since=0.17.1}
 
-`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
+
+Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
+
+Siehe auch: [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
 
 ## Unterhaltungen {since=0.16.0}
 
@@ -145,6 +149,8 @@ In der [Desktop-App](/desktop-app) (ab 1.6.0) meldet Flowplan neue Mails auch, w
 
 Still bleibt sie bei **Nicht stören** im Chat, in der App oder im Fokus des Systems, und solange Flowplan offen und Mail entsperrt ist. Beim Ausschalten, **Abmelden**, **Tresor löschen** und wenn du das Profil in der App entfernst, löscht die App die gespeicherte Anmeldung. Ohne Schlüsselspeicher (etwa Linux ohne Secret Service) lässt sie sich nicht einschalten.
 
+Auf Handys und Tablets: [Prüfung im Hintergrund](/mail-privacy#neue-mails-im-hintergrund-auf-handy-und-tablet).
+
 ## KI im Mail-Client {since=0.16.0}
 
 Haben die Admins **KI für Mail** eingeschaltet, stehen über einer geöffneten Mail **Zusammenfassen**, **Aufgaben vorschlagen** (du hakst an, welche erstellt werden) und **Antwort entwerfen** (freundlich, kurz oder förmlich); beim Schreiben hilft **Mit KI schreiben oder verbessern**. Vor der ersten Aktion zu einer Mail erscheint: „Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.“ Mit **Nicht mehr fragen** schaltest du den Hinweis ab. Gezählt werden nur die Tokens für das [KI-Kontingent](/ai).
@@ -158,7 +164,7 @@ Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bl
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
 - IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Nie unverschlüsselt.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
-- Mail funktioniert nur, solange Flowplan offen ist, ohne Abruf im Hintergrund und Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe [Benachrichtigungen](#benachrichtigungen)).
+- Mail funktioniert nur, solange Flowplan offen ist. Nur die Apps können neue Mails auch bei geschlossenem Flowplan melden (siehe [Benachrichtigungen](#benachrichtigungen)).
 
 ## Datenschutz und Relay {since=0.16.0}
 

@@ -2,6 +2,7 @@
   "mail-desktop.flowplan.test": { "993": 24931, "465": 24932 },
   "mail-mobile.flowplan.test": { "993": 24941, "465": 24942 },
   "mail-select.flowplan.test": { "993": 25121, "465": 25122 },
+  "mail-select-phone.flowplan.test": { "993": 25151, "465": 25152 },
   "mail-icons.flowplan.test": { "993": 25131, "465": 25132 },
   "mail-collapse.flowplan.test": { "993": 25141, "465": 25142 },
   "mail-gallery.flowplan.test": { "993": 24951, "465": 24952 },

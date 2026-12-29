@@ -8,7 +8,7 @@ import { colorOptions } from "../option-colors";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, id, one, run, nowText } from "../db";
-import { writeZipData } from "../zip-file";
+import { writeImportedFile } from "../zip-file";
 import { BATCH_MS, importRun } from "./batches";
 import { HttpError } from "../auth";
 import { isGuest, memberRole, pageRole, requireMember, spaceRole } from "../permissions";
@@ -26,7 +26,7 @@ import { preparedDocument } from "../document-import";
 import { withToggleIds } from "../block-ids";
 import { enforceQuota } from "../instance-ops";
 import { enforceUserStorage } from "../user-limits";
-import { sanitizeFileName, verifiedMime } from "../upload-safety";
+import { sanitizeFileName, stripLocation, verifiedMime } from "../upload-safety";
 import { storedAliases } from "../aliases";
 import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName } from "../page-properties-server";
 import type { PropertyHints } from "../frontmatter-types";
@@ -616,7 +616,7 @@ export async function writeImport(
           const name = known?.name ?? sanitizeFileName(file.name, "datei");
           const mime = known?.mime ?? verifiedMime(file.mime, importFileHead(file));
           written.push(fid);
-          const size = await writeZipData("data" in file ? file.data : file, resolve(dir, fid));
+          const size = await writeImportedFile("data" in file ? file.data : file, resolve(dir, fid), mime);
           fileRows.push([fid, databaseId || pageIds.get(pageKey)!, name, mime, size, user.id]);
           fileUrls.set(key, { url: `/api/files/${fid}`, name, mime });
         } while (at < usedFiles.length && performance.now() - start < BATCH_MS);
@@ -837,7 +837,8 @@ export async function writeImport(
             continue;
           }
           const data = importFileData(file);
-          const entry = { original: id(), name: sanitizeFileName(file.name, "datei"), mime: verifiedMime(file.mime, data), data };
+          const mime = verifiedMime(file.mime, data);
+          const entry = { original: id(), name: sanitizeFileName(file.name, "datei"), mime, data: stripLocation(data, mime) };
           stored.push(entry);
           own.set(key, { url: `/api/files/${entry.original}`, name: entry.name, mime: entry.mime });
         }

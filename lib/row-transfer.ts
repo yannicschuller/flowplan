@@ -201,6 +201,8 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   // person's storage: with the command, lib/api.ts).
   const quota = b.mode === "copy" ? await quotaCheckpoint(target.workspace_id) : null;
   const results: string[] = [];
+  // Texts a number property could not take ("viel"): left empty, and said.
+  let unread = 0;
   await lockFor(`row-positions:${target.id}`);
   let position = ((await one<{ p: number }>("SELECT COALESCE(MAX(position),0) p FROM rows WHERE page_id=?", target.id))?.p || 0) + 1;
   let hiddenFiles: Set<string> | undefined;
@@ -211,6 +213,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
       const from = sourceFields.find((f) => f.id === fid)!;
       const value = convert(old[fid], from, to, addOption, { from: isFormattedText(from, sourceFields), to: isFormattedText(to, targetFields) });
       if (value !== undefined) cells[to.id] = value;
+      else if (to.type === "number" && from.type !== "number" && cellText(old[fid]).trim()) unread++;
     }
     // Tag-backed properties: missing tags created where allowed (#79).
     cells = await tagCells(user, target, targetFields, cells, false);
@@ -280,7 +283,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   await maintainRowOrders(target.id);
   if (b.mode === "move") await maintainRowOrders(source.id);
   for (const rid of results) await rowCreated(user, target, rid);
-  return { ids: results, created, target: target.id, count: results.length };
+  return { ids: results, created, target: target.id, count: results.length, unread };
 }
 
 // Databases a person can move or copy records into (same workspace).
