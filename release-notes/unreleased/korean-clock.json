@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Uhrzeiten mit 12 Stunden stehen auf Koreanisch und Chinesisch jetzt überall in der eigenen Schreibweise (오후 9:00, 下午9:00) statt mit AM und PM, auch in Kalendern und Datenbanken.",
+  "en": "12-hour times in Korean and Chinese now follow each language's own style everywhere (오후 9:00, 下午9:00) instead of AM and PM, also in calendars and databases.",
+  "issues": [
+    1919
+  ]
+}

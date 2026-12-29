@@ -88,7 +88,7 @@ export function dateText(value: unknown, field: Pick<Field, "format" | "timeForm
             : shortDay(day, f);
   if (!isTimed(value)) return date;
   const clock = field?.timeFormat === "12" ? 12 : field?.timeFormat === "24" ? 24 : f.hour12 ? 12 : 24;
-  return `${date}, ${clockText(Number(local.slice(11, 13)), local.slice(14, 16), clock)}`;
+  return `${date}, ${clockText(Number(local.slice(11, 13)), local.slice(14, 16), clock, localeTag(f.lang))}`;
 }
 export function numberText(value: number, field: Field | undefined, f: Format, digits = 2): string {
   return calculatedNumberText(value, field, localeTag(f.lang), digits);

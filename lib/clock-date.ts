@@ -1,7 +1,7 @@
 import { currentClockHours } from "./clock";
 import { languageHours, withClock, type ClockHours } from "./clock-pref";
 import { translate } from "./i18n";
-import { LOCALE_TAG, PAGE_LOCALE } from "./locale-tag";
+import { LOCALE_TAG, PAGE_LOCALE, twelveHours } from "./locale-tag";
 import { meetingDay, meetingWhen } from "./scheduling/when-text";
 
 // The clock of a date property's times (#327, #1276): "24" or "12" where
@@ -17,10 +17,10 @@ export function propertyClock(time?: string, hours?: ClockHours): 24 | 12 {
   if (time === "12") return 12;
   return hours ?? currentClockHours() ?? languageHours(LOCALE_TAG) ?? 24;
 }
-// "14:30" or "2:30 PM".
-export function clockText(hour: number, minutes: number | string, clock: 24 | 12) {
+// "14:30" or "2:30 PM", in the words of the language `tag`.
+export function clockText(hour: number, minutes: number | string, clock: 24 | 12, tag: string = LOCALE_TAG) {
   const mm = String(minutes).padStart(2, "0");
-  return clock === 12 ? `${hour % 12 || 12}:${mm} ${hour < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:${mm}`;
+  return clock === 12 ? twelveHours(hour, mm, tag) : `${String(hour).padStart(2, "0")}:${mm}`;
 }
 
 // A date value (a date reminder's, #1157) in the page's language and the
