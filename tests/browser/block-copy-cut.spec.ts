@@ -84,7 +84,8 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   await page.keyboard.press("ControlOrMeta+a");
   await expect(page.locator(".document-block-marked")).toHaveCount(5);
   await page.keyboard.press("ControlOrMeta+c");
-  await expect.poll(async () => (await clipboard(page)).text.split(/\n+/).filter(Boolean)).toEqual(["Titel", "Alpha", "Eins", "Zwei", "Bravo", "Ende"]);
+  // One line per list item with its marker, one empty line between blocks.
+  await expect.poll(async () => (await clipboard(page)).text.replace(/\r/g, "")).toBe("Titel\n\nAlpha\n\n- Eins\n- Zwei\n\nBravo\n\nEnde");
   // The rest pastes the three from before.
   await editor.getByText("Titel").click();
   await page.keyboard.press("Escape");

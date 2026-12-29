@@ -26,6 +26,7 @@ import { devicePrefs, setDevicePrefs } from "./background";
 import { setAccountWatch, useDesktopWatch } from "./desktop-watch";
 import { desktopKind, desktopMailWatch, type MailWatchState } from "@/lib/mail-desktop-watch";
 import { accountLabel, type MailAccount, type MailSettings } from "@/lib/mail-app/accounts";
+import { AppWatchSettings } from "./app-watch";
 
 const SnippetsEditor = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor }))));
 const ContactsSetting = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting }))));
@@ -135,6 +136,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         </label>
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
         {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
+        <AppWatchSettings />
         <SiteIconsSection accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void change("icons", { iconAccounts })} />
         {settings.remoteSenders.length > 0 && (
           <p>

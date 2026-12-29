@@ -49,6 +49,7 @@ export const pageCases: Area = {
     { name: "below a record", as: EDITORS, body: (c) => ({ pageId: c.child, targetId: c.db, parentRowId: c.row, placement: "inside" }) },
   ],
   "page.moveCheck": { as: EDITORS, body: (c) => ({ pageId: c.child, targetId: c.shared, placement: "inside" }) },
+  "page.movePlaces": { as: EDITORS, body: (c) => ({ pageId: c.child }) },
   "page.delete": [
     { as: EDITORS, body: (c) => ({ pageId: c.doc }) },
     refusedToGuest((c) => ({ pageId: c.shared })),

@@ -15,7 +15,7 @@ Beim Tippen wandelt der Editor um:
 | `#`, `##`, `###` + Leerzeichen | Überschrift 1–3 |
 | `-` oder `*` + Leerzeichen | Aufzählung |
 | `1.` + Leerzeichen | Nummerierte Liste |
-| `[]` + Leerzeichen | Aufgabe |
+| `[]` + Leerzeichen, auch `- [ ]` und `- [x]` {since=0.17.1} | Aufgabe |
 | `>` + Leerzeichen | [Aufklappbarer Block](/documents#aufklappbare-bloecke) (oder Zitat, siehe unten) |
 | `"` + Leerzeichen | Zitat (auch mit „ “ ”) |
 | ` ``` ` | Codeblock |

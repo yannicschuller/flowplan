@@ -309,6 +309,7 @@ export function ChatComposer({
   const dragged = (e: React.DragEvent) => takesFiles && e.dataTransfer.types.includes("Files");
   return (
     <div
+      data-toast-above
       className={`chat-composer${disabled ? " disabled" : ""}${tools === "all" ? "" : " compact"}`}
       data-dropping={dropping ? "" : undefined}
       onDragOver={(e) => {

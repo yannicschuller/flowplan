@@ -32,6 +32,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { haptic } from "@/lib/haptics";
 import { BlockMenu, type BlockMenuItem } from "../block-menu";
 import { showUndo } from "../toast";
 import { WhiteboardShape } from "./render";
@@ -89,6 +90,10 @@ const DOCK_HEIGHT_LOW = 124;
 // a press is a drag, and how near an edge the board pans along.
 const DRAG_START = 5;
 const DRAG_EDGE = 36;
+// A finger resting this long on a topic opens its menu; further than this it
+// moves the board.
+const HOLD_MS = 500,
+  HOLD_SLOP = 10;
 // How long the map takes to make room (app/whiteboard-board.css .wb-mind-glide).
 const GLIDE_MS = 160;
 const OPPOSITE: Record<MindKey, MindKey> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft", ArrowUp: "ArrowDown", ArrowDown: "ArrowUp" };
@@ -707,6 +712,7 @@ export function useMindMap(api: MindMapApi) {
   }
   // Let go (`drop`) or given up: Escape, a cancelled pointer, a second finger.
   function endDrag(drop: boolean) {
+    endHold();
     const p = press.current;
     press.current = null;
     if (!p?.on) return;
@@ -971,12 +977,48 @@ export function useMindMap(api: MindMapApi) {
       e.preventDefault();
       return openMenu({ anchor: topicRect(byId.get(topic)!), topic });
     }
+    endHold();
     // Everything else (other elements, the empty canvas) keeps the
     // browser's menu, as before.
     if (!item || !isMindTopic(item)) return;
     e.preventDefault();
     ref.current.setSelection(new Set([item.id]));
     openMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), topic: item.id });
+  }
+  // A finger resting on a topic opens the same menu, a sheet on phones.
+  const held = useRef<{ x: number; y: number; pointer: number; timer: number } | null>(null);
+  function endHold() {
+    if (held.current) window.clearTimeout(held.current.timer);
+    held.current = null;
+  }
+  useEffect(() => endHold, []);
+  function holdTopic(e: React.PointerEvent, item: WhiteboardItem, opened: () => void) {
+    const second = !!held.current;
+    endHold();
+    if (second || e.pointerType !== "touch" || !isMindTopic(item) || ref.current.editing === item.id) return;
+    const { clientX: x, clientY: y, pointerId: pointer } = e;
+    const timer = window.setTimeout(() => {
+      held.current = null;
+      // Android sends its own menu event as well.
+      menuByKey.current = Date.now();
+      haptic("light");
+      opened();
+      // Lifting the finger is no tap on the sheet that is now under it.
+      const lift = (up: TouchEvent) => {
+        window.removeEventListener("touchend", lift, true);
+        window.removeEventListener("touchcancel", lift, true);
+        if (up.type === "touchend" && up.cancelable) up.preventDefault();
+      };
+      window.addEventListener("touchend", lift, { capture: true, passive: false });
+      window.addEventListener("touchcancel", lift, true);
+      ref.current.setSelection(new Set([item.id]));
+      openMenu({ anchor: new DOMRect(x, y, 0, 0), topic: item.id });
+    }, HOLD_MS);
+    held.current = { x, y, pointer, timer };
+  }
+  function moveHold(e: React.PointerEvent) {
+    const h = held.current;
+    if (h && h.pointer === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) > HOLD_SLOP) endHold();
   }
   const keysOf = (id: string) => {
     const tree = treeOf(id);
@@ -1443,6 +1485,9 @@ export function useMindMap(api: MindMapApi) {
     pressTopic,
     dragTo,
     endDrag,
+    holdTopic,
+    moveHold,
+    endHold,
     itemClass,
     onKeyDown,
     onKeyUp,

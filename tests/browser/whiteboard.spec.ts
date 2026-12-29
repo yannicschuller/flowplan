@@ -189,6 +189,7 @@ test("whiteboards are embedded in documents and open from there", async ({
   await page.keyboard.type("/");
   await page.locator(".slash-menu").getByRole("option", { name: /^Whiteboard/ }).first().click();
   const picker = page.getByRole("dialog", { name: "Whiteboard einbetten" });
+  await expect(picker.getByLabel("Whiteboard suchen")).toBeFocused();
   await picker.getByLabel("Whiteboard suchen").fill(`Eingebettet ${tag}`);
   await picker.getByRole("button", { name: `Eingebettet ${tag}` }).click();
   const embed = content.locator(".whiteboard-embed");

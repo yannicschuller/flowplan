@@ -12,7 +12,8 @@
 // _desktop; the default: lib/record-properties.ts isRecordFolded). And
 // whether "Verwandte Seiten" below a record's properties is folded
 // (related_collapsed; one choice for all records of the database; NULL:
-// never chosen, folded).
+// never chosen, folded). And which of its views the person had open last
+// (last_view): the database opens there next time.
 // Looking is not changing: anyone who may open the page may choose, and the
 // choice is nobody else's business (no notification, no version, no event).
 import { z } from "zod";
@@ -86,7 +87,7 @@ export async function setRecordPropertiesCollapsed(user: Identity, body: unknown
   if (value === null)
     await run(
       `DELETE FROM page_view_prefs WHERE user_id=? AND page_id=? AND properties_collapsed IS NULL AND completed_mine IS NULL
-       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL`,
+       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL AND last_view IS NULL`,
       user.id,
       page.id,
     );
@@ -126,9 +127,35 @@ export async function setRecordRelatedCollapsed(user: Identity, body: unknown): 
   if (value === null)
     await run(
       `DELETE FROM page_view_prefs WHERE user_id=? AND page_id=? AND properties_collapsed IS NULL AND completed_mine IS NULL
-       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL`,
+       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL AND last_view IS NULL`,
       user.id,
       page.id,
     );
   return { collapsed: b.collapsed };
+}
+
+// The view of the database the person had open last (null: none yet). It may
+// be gone by now: the browser then opens the first view.
+export async function lastView(user: Pick<Identity, "id">, databaseId: string): Promise<string | null> {
+  return (await one<{ last_view: string | null }>("SELECT last_view FROM page_view_prefs WHERE user_id=? AND page_id=?", user.id, databaseId))?.last_view ?? null;
+}
+
+const viewInput = z.object({ pageId: z.string().uuid(), viewId: z.string().min(1).max(100) });
+
+// The command `database.lastView`: { pageId (the database), viewId }.
+export async function setLastView(user: Identity, body: unknown): Promise<{ viewId: string }> {
+  const b = viewInput.parse(body);
+  const page = await requirePage(user, b.pageId);
+  const database = await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", page.id);
+  if (!database) throw new HttpError(400, "Keine Datenbank.");
+  if (!(JSON.parse(database.views) as { id: string }[]).some((v) => v.id === b.viewId)) throw new HttpError(404, "Ansicht nicht gefunden.");
+  await run(
+    `INSERT INTO page_view_prefs(user_id,page_id,last_view,updated_at) VALUES(?,?,?,?)
+     ON CONFLICT(user_id,page_id) DO UPDATE SET last_view=excluded.last_view,updated_at=excluded.updated_at`,
+    user.id,
+    page.id,
+    b.viewId,
+    Date.now(),
+  );
+  return { viewId: b.viewId };
 }

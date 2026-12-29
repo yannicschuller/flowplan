@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Erinnerungen an Seiten in einem Journal mit PIN zeigen den Titel erst nach dem Entsperren.",
-  "en": "Reminders of pages in a journal with a PIN show the title only once it is unlocked.",
-  "fr": "Les rappels de pages d’un journal protégé par un code PIN n’affichent le titre qu’après le déverrouillage.",
-  "zh": "带 PIN 日记中页面的提醒，只有在解锁后才显示标题。"
+  "de": "Erinnerungen an Seiten in einem Journal mit PIN zeigen den Titel erst nach dem Entsperren. Heißt ein Eintrag wie ein verknüpfter, nennen Benachrichtigungen dessen Titel statt „Ohne Titel“, sofern du ihn lesen darfst.",
+  "en": "Reminders of pages in a journal with a PIN show the title only once it is unlocked. When a record is named after a linked one, notifications say its title instead of “Untitled”, provided you may read it.",
+  "fr": "Les rappels de pages d’un journal protégé par un code PIN n’affichent le titre qu’après le déverrouillage. Si une entrée porte le nom d’une entrée liée, les notifications indiquent son titre au lieu de « Sans titre », si vous pouvez la lire.",
+  "zh": "带 PIN 日记中页面的提醒，只有在解锁后才显示标题。条目以关联条目命名时，如果你有权阅读，通知会显示其标题而非“未命名”。"
 }

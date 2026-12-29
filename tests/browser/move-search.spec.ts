@@ -20,6 +20,9 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   const spaceId = boot.spaces[0].id as string;
   const shelf = await command({ action: "page.create", spaceId, title: `Ablage ${tag}`, kind: "document" });
   const target = await command({ action: "page.create", spaceId, parentId: shelf.id, title: `Übergabe ${tag}`, kind: "document" });
+  // Read-only: the server takes no page below it, so it is not offered.
+  const closed = await command({ action: "page.create", spaceId, title: `Überholt ${tag}`, kind: "document" });
+  await command({ action: "page.update", pageId: closed.id, patch: { locked: true } });
   const first = await command({ action: "page.create", spaceId, title: `Notiz eins ${tag}`, kind: "document" });
   const second = await command({ action: "page.create", spaceId, title: `Notiz zwei ${tag}`, kind: "document" });
   const parentOf = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id;
@@ -39,6 +42,8 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   else await expect(search).not.toBeFocused();
   // Nothing moved yet: no "Zuletzt benutzt".
   await expect(dialog.getByRole("group", { name: "Zuletzt benutzt" })).toHaveCount(0);
+  await search.fill(`uberholt ${tag}`);
+  await expect(dialog.getByRole("listbox", { name: "Ziele" }).getByRole("option")).toHaveCount(0);
   // Without the accent, lower case.
   await search.fill(`uber ${tag}`);
   const results = dialog.getByRole("listbox", { name: "Ziele" }).getByRole("option");

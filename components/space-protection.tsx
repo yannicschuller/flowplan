@@ -5,7 +5,7 @@
 // protected with "Mit Passwort schützen" in their page menu. A lock against glances on the
 // server – not encryption: for that there are encrypted spaces.
 // Loaded with the dialog (components/space-manager.tsx).
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { LockKey } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
@@ -14,7 +14,7 @@ import { PasswordInput } from "./password-input";
 
 type Status = { set: boolean; setBy: string | null; setAt: number | null; pages: number; manage: boolean; reset: boolean; unlockedUntil: number | null };
 
-export default function SpaceProtection({ spaceId, onError }: { spaceId: string; onError: (message: string) => void }) {
+export default function SpaceProtection({ spaceId, start = false, onError }: { spaceId: string; start?: boolean; onError: (message: string) => void }) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null),
     [current, setCurrent] = useState(""),
@@ -30,6 +30,14 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
     [spaceId, onError],
   );
   useEffect(() => void load(), [load]);
+  // Opened for it: in view, the caret in its first field.
+  const box = useRef<HTMLFieldSetElement>(null);
+  const shown = !!status?.manage;
+  useEffect(() => {
+    if (!start || !shown) return;
+    box.current?.scrollIntoView({ block: "center" });
+    box.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [start, shown]);
   if (!status?.manage) return null;
   const save = async (remove: boolean) => {
     if (!remove && next !== repeat) return onError(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));
@@ -75,7 +83,7 @@ export default function SpaceProtection({ spaceId, onError }: { spaceId: string;
     if (next && next === repeat && (!status.set || current)) void save(false);
   };
   return (
-    <fieldset className="space-protection">
+    <fieldset className="space-protection" ref={box}>
       <legend>
         <LockKey size={16} aria-hidden /> {t("Schutzpasswort", "Protection password")}
       </legend>

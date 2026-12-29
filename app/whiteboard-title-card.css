@@ -235,6 +235,10 @@
   max-width: calc(100% - 16px - 112px);
   max-height: min(60%, 420px);
 }
+/* … and of "Präsentieren" beside them, once there is a frame. */
+.page-content.board-full:has(> .whiteboard.wb-layout-dock > .wb-present-start) > .wb-title-card {
+  max-width: calc(100% - 16px - 148px);
+}
 .whiteboard.wb-layout-dock .wb-corner-start {
   top: calc(8px + var(--wb-inset-top) + var(--wb-head-h, 0px));
 }

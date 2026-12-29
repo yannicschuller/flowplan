@@ -132,7 +132,7 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 
 ## Move page {since=0.13.3}
 
-The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside ("uber" finds "Über"); each match shows its path. Without a search, **Recently used** lists your last five destinations (this browser, per workspace).
+The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside ("uber" finds "Über"), with its path. {since=0.17.1} Only allowed places appear. Without a search, **Recently used** lists your last five destinations (this browser).
 
 | Shortcut | Effect |
 | --- | --- |

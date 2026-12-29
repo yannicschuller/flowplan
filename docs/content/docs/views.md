@@ -4,7 +4,7 @@ keywords: Gruppieren nach, Gruppierung, Swimlanes, Spalten, Ansicht, Kanban, Boa
 
 # Ansichten
 
-Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.
+Eine Datenbank hat beliebig viele Ansichten. Jede zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.
 
 {since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.
 
@@ -16,7 +16,7 @@ Neue Ansicht: **+** neben den Ansichtsreitern, dann eine der {{facts.views|word}
 
 Ein **Rechtsklick auf einen Ansichtsreiter** öffnet sein Menü: **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch **per Ziehen neu anordnen**, ein Doppelklick benennt sie um. {since=0.17.0} **Einstellungen … → Darstellung** macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.
 
-**Standardansicht:** Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint; ohne Einstellung die erste. Ein kleiner Stern im Reiter markiert sie; auch in den Einstellungen der Ansicht wählbar.
+**Standardansicht:** Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor.
 
 ## Einträge per Ziehen ordnen
 

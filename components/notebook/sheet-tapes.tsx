@@ -13,7 +13,7 @@ import { useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import type { PageSize } from "@/lib/ink/coords";
-import { MIN_TAPE, tapeId, type NotebookTape, type TapeColor } from "@/lib/notebook-organize-model";
+import { tapeBox, tapeId, type NotebookTape, type TapeColor } from "@/lib/notebook-organize-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -85,9 +85,9 @@ export function SheetTapes({
   const up = (event: React.PointerEvent) => {
     const draft = draftNow.current;
     if (!draft || draft.pointer !== event.pointerId) return;
-    const box = draft.box;
+    const box = draft.box && tapeBox(draft.box, size);
     setDraft(null);
-    if (!box || box.w < MIN_TAPE || box.h < MIN_TAPE || !onChange) return;
+    if (!box || !onChange) return;
     const tape: NotebookTape = { id: tapeId(), ...box, ...(color !== "blue" ? { color } : {}) };
     onChange([...tapes, tape]);
   };
@@ -136,7 +136,7 @@ export function SheetTapes({
           </span>
         );
       })}
-      {draft?.box && <span className={`notebook-tape-slot is-draft`} ref={(el) => place(el, draft.box!, size)}><span className={`notebook-tape tape-${color}`} /></span>}
+      {draft?.box && <span className={`notebook-tape-slot is-draft`} ref={(el) => place(el, tapeBox(draft.box!, size) ?? draft.box!, size)}><span className={`notebook-tape tape-${color}`} /></span>}
     </div>
   );
 }

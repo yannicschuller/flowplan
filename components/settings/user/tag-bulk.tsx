@@ -7,8 +7,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
-import { Modal, api } from "../../ui";
-import { showToast } from "../../toast";
+import { Modal, SHEET_MEDIA, api } from "../../ui";
+import { currentToast, dismissToast, showToast } from "../../toast";
 import { TagChip } from "../../page-properties";
 import { ScopeBadge } from "../../meta-scope";
 import { foldName, type PageTag } from "@/lib/page-properties";
@@ -50,6 +50,11 @@ export default function TagBulkDialog({
     [query, setQuery] = useState("");
   // As when the dialog opened: the list behind it may change meanwhile.
   const [sources] = useState(chosen);
+  // On phones the last one's "3 Tags gelöscht" lay over this one's warning.
+  useEffect(() => {
+    const said = currentToast();
+    if (said && !said.stays && window.matchMedia(SHEET_MEDIA).matches) dismissToast(said.id);
+  }, []);
   useEffect(() => {
     let live = true;
     void api<{ tags: Usage[] }>("/api/command", { action: "tag.usage", workspaceId, ...(mode === "unused" ? {} : { tagIds: sources.map((x) => x.id) }) })

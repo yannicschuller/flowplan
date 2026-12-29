@@ -126,6 +126,30 @@ export function moveTargets({
   return out;
 }
 
+// Only what page.move accepts (`places` from page.movePlaces,
+// lib/move-places.ts): a refused destination goes, or stays without being
+// choosable while an allowed one lies below it (the tree keeps its shape).
+export function allowedTargets(options: readonly MoveTarget[], places: { spaces: readonly string[]; refused: readonly string[] } | null): MoveTarget[] {
+  if (!places) return [...options];
+  const spaces = new Set(places.spaces),
+    refused = new Set(places.refused);
+  const allowed = (o: MoveTarget) => {
+    const [kind, id] = o.value.split(":");
+    return kind === "space" ? spaces.has(id) : !refused.has(id);
+  };
+  const out: MoveTarget[] = [];
+  // From the end: the level of the nearest kept option below decides.
+  let below = 0;
+  for (let i = options.length - 1; i >= 0; i--) {
+    const o = options[i],
+      ok = !o.disabled && allowed(o);
+    if (!ok && below <= o.level) continue;
+    out.push(ok || o.disabled ? o : { ...o, disabled: true });
+    below = o.level;
+  }
+  return out.reverse();
+}
+
 // The words of a search, folded: case, accents and extra spaces aside.
 export const queryWords = (query: string): string[] => foldOption(query).split(" ").filter(Boolean);
 

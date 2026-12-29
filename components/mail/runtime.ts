@@ -49,6 +49,7 @@ import { fetchAttachment, fetchForReading } from "@/lib/mail/partial";
 import { deriveCacheKeys, IndexedDbBackend, MailCache, MemoryBackend, type CacheBackend, type CacheKeys, type CachedEnvelope } from "@/lib/mail/cache";
 import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oauth";
 import { desktopMailWatch, forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
+import { appMailWatch } from "@/lib/mail-app/app-watch";
 import { RelayError } from "@/lib/mail/transport";
 import { setMailUnread } from "@/lib/mail-unread";
 import {
@@ -547,6 +548,7 @@ export class MailRuntime {
     if (!response.ok) throw await vaultError(response);
     // The desktop app forgets the sign-ins it watched (docs/specs/mail.md "Desktop watch").
     await forgetDesktopMailWatch();
+    void appMailWatch()?.unwatchAll().catch(() => undefined);
     await this.clearDeviceCache();
     this.lock();
     this.body = null;
@@ -1010,6 +1012,8 @@ export class MailRuntime {
         settings: { ...c.settings, iconAccounts: c.settings.iconAccounts.filter((a) => a !== id), collapsedFolders: withChosenFolders(c.settings.collapsedFolders, id, null) },
       }));
     await desktopMailWatch()?.disable(id).catch(() => undefined);
+    // Not awaited: an app that does not answer must not hold this up.
+    void appMailWatch()?.unwatch(id).catch(() => undefined);
     await this.forgetAccount(id);
   }
   // The account's connection, device cache and folders go.

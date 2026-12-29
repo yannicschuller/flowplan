@@ -114,6 +114,7 @@ import type { Identity, Page, Field, Space } from "./types";
 import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { publishUpload, uploadSource } from "./storage";
+import { stripLocation, stripLocationFile } from "./upload-safety";
 import { withOptionColors } from "./option-colors";
 import { FORMER_NAMES_MAX, formerNames } from "./file-live-names";
 import { labelsFor } from "./link-labels-server";
@@ -1456,6 +1457,18 @@ async function importEntries(
   }
   const importedBytes =
     data.files.reduce((sum, f) => sum + f.size, 0) + data.templates.reduce((sum, t) => sum + t.files.reduce((n, f) => n + f.size, 0), 0) + (data.look?.fonts ?? []).reduce((sum, f) => sum + (f.size <= FONT_LIMITS.bytes ? f.size : 0), 0);
+  // Photos and films lose their location, as in every upload: files of
+  // before that, or added to the archive by another program.
+  const strip = async (key: string, f: { mime: string; size: number }) => {
+    const entry = entries.get(key)!;
+    if (Buffer.isBuffer(entry)) {
+      const data = stripLocation(entry, f.mime);
+      entries.set(key, data);
+      f.size = data.length;
+    } else if (await stripLocationFile(entry.path, f.mime)) f.size = entry.size = statSync(entry.path).size;
+  };
+  for (const f of data.files) await strip(`files/${f.id}`, f);
+  for (const f of data.templates.flatMap((template) => template.files)) await strip(`template-files/${f.id}`, f);
   try {
     return await transaction(async () => {
       await requireMember(user, wid, "editor");

@@ -5,12 +5,13 @@
 // the stated size and checksum. An entry's place in the ZIP is plain data,
 // so a file crosses the worker thread (lib/importers/parse-transfer.ts)
 // without its bytes.
-import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { constants as zlibConstants, crc32, createInflateRaw, inflateRawSync } from "node:zlib";
 import { HttpError } from "./auth";
 import { ZIP_DAMAGED, zipEntryCut, zipEntryInflate, zipEntryMismatch, zipEntryMoved, zipError } from "./zip-errors";
+import { stripLocationFile } from "./upload-safety";
 
 // Where an entry lies: its local header, sizes, method (0 stored,
 // 8 deflated) and CRC-32, as the central directory states them; its name
@@ -133,4 +134,11 @@ export async function writeZipData(data: Buffer | LazyZipEntry | { read: () => B
   const bytes = Buffer.isBuffer(data) ? data : data.read();
   writeFileSync(target, bytes);
   return bytes.length;
+}
+// The same for a file kept in the uploads: without the place a photo or film
+// was taken at, as an upload (lib/upload-safety.ts). Returns the size it has
+// then.
+export async function writeImportedFile(data: Parameters<typeof writeZipData>[0], target: string, mime: string): Promise<number> {
+  const size = await writeZipData(data, target);
+  return (await stripLocationFile(target, mime)) ? statSync(target).size : size;
 }

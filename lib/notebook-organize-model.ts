@@ -96,6 +96,17 @@ export type NotebookTape = { id: string; x: number; y: number; w: number; h: num
 export const MAX_TAPES = 200;
 // The smallest side of a strip in points (a tap is no tape).
 export const MIN_TAPE = 6;
+// A stroke that is level (or upright) but for a few points still means a
+// strip: it gets this side, around the stroke and on the sheet.
+export const STRIP_SIDE = 18;
+export function tapeBox(box: { x: number; y: number; w: number; h: number }, size: { width: number; height: number }) {
+  if (Math.max(box.w, box.h) < STRIP_SIDE && Math.min(box.w, box.h) < MIN_TAPE) return null;
+  const side = (at: number, length: number, room: number): [number, number] =>
+    length >= MIN_TAPE ? [at, length] : [Math.max(0, Math.min(room - STRIP_SIDE, at + length / 2 - STRIP_SIDE / 2)), STRIP_SIDE];
+  const [x, w] = side(box.x, box.w, size.width),
+    [y, h] = side(box.y, box.h, size.height);
+  return { x, y, w, h };
+}
 const TAPE_ID = /^[A-Za-z0-9-]{1,36}$/;
 const tapeSchema = z.object({
   id: z.string().regex(TAPE_ID),

@@ -72,6 +72,7 @@ import { Footnote } from "./footnotes";
 import { BlockDirectionExtension } from "./text-direction";
 import { BlockColorAttribute } from "./block-colors";
 import { ListTidy, TabStaysInText } from "./list-tidy";
+import { bulletTaskRule } from "./task-shortcut";
 import { LISTS, MAX_INDENT, NO_INDENT_IN, indentableList, shiftList } from "./list-indent";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { blockFigcaption, captionAttribute, captionText } from "./block-captions";
@@ -497,6 +498,10 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
       translate: (_de: string, en: string) => en.split("||")[0],
       readOnlyHint: null,
     };
+  },
+  // "[ ] " in a paragraph, and in the bullet "- " made of the line.
+  addInputRules() {
+    return [...(this.parent?.() || []), bulletTaskRule()];
   },
   // Ticking a task off ticks off its subtasks (lib/task-subtasks.ts); a
   // state that no longer fits the box goes (lib/task-status-commands.ts).

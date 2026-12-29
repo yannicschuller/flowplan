@@ -15,7 +15,7 @@ While you type, the editor converts:
 | `#`, `##`, `###` + space | Heading 1–3 |
 | `-` or `*` + space | Bulleted list |
 | `1.` + space | Numbered list |
-| `[]` + space | Task |
+| `[]` + space, also `- [ ]` and `- [x]` {since=0.17.1} | Task |
 | `>` + space | [Toggle](/documents#toggles) (or quote, see below) |
 | `"` + space | Quote (also with „ “ ”) |
 | ` ``` ` | Code block |

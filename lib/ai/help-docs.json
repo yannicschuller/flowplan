@@ -1855,7 +1855,7 @@
    "anchor": "blockmenue",
    "paragraphs": [
     "Ein Klick auf den Griff wählt den Block aus und öffnet das Blockmenü (am Handy von unten). Esc schließt das Menü, der Block bleibt ausgewählt. {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist. Oben steht ein Suchfeld: Tippen filtert alle Aktionen und Blocktypen, Enter führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.",
-    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen) oder 2 bzw. 3 Spalten; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
+    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2 bzw. 3 Spalten; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
     "– Farbe – Text- oder Hintergrundfarbe für den ganzen Block (siehe Blockfarben)",
     "– Block darunter einfügen und Block darüber einfügen – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}",
     "– Kopieren (⌘ C), Ausschneiden (⌘ X) {since=0.9.6}, Duplizieren (⌘ D), Verschieben (nach oben, nach unten oder mit Verschieben nach … an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0}), Kommentieren, KI fragen, Link zum Block kopieren und Löschen",
@@ -1892,7 +1892,7 @@
    "heading": "Mehrere Blöcke auswählen",
    "anchor": "mehrere-bloecke-auswaehlen",
    "paragraphs": [
-    "Mit der Maus ziehst du aus dem Rand oder einer freien Stelle ein Rechteck auf: Jeder Block, den es berührt, wird ausgewählt und hellblau hinterlegt. Esc in einem Block oder ein Klick auf seinen Griff wählt ihn aus (nach dem Klick schließt Esc zuerst das Blockmenü, die Auswahl bleibt). ↑/↓ wählen den Block davor oder danach, ⇧ ↑/⇧ ↓ oder ⇧-Klick auf einen Griff erweitern die Auswahl, ⌘ A (Strg A) wählt alle Blöcke. Im Text wählt das erste ⌘ A den Text des Blocks, das zweite alle Blöcke. {since=0.9.6} Für die Auswahl gelten Entf, ⌘ D (duplizieren), ⌘ ⇧ ↑/↓ (verschieben), Tab/⇧ Tab (einrücken), ⌘ C/⌘ X/⌘ V (Blöcke kopieren, ausschneiden, dahinter einfügen) und / (Blockmenü für alle); Ziehen an einem ihrer Griffe verschiebt alle. Kopierte oder ausgeschnittene Blöcke kommen beim Einfügen wieder als Blöcke an, auch in einer anderen Seite; andere Apps erhalten den Text. Ein Klick in den Text oder Esc beendet die Auswahl; Tippen beendet sie auch und schreibt am Ende des Textes weiter. {since=0.17.1}",
+    "Mit der Maus ziehst du aus dem Rand oder einer freien Stelle ein Rechteck auf: Jeder Block, den es berührt, wird ausgewählt und hellblau hinterlegt. Esc in einem Block oder ein Klick auf seinen Griff wählt ihn aus (nach dem Klick schließt Esc zuerst das Blockmenü, die Auswahl bleibt). ↑/↓ wählen den Block davor oder danach, ⇧ ↑/⇧ ↓ oder ⇧-Klick auf einen Griff erweitern die Auswahl, ⌘ A (Strg A) wählt alle Blöcke. Im Text wählt das erste ⌘ A den Text des Blocks, das zweite alle Blöcke. {since=0.9.6} Für die Auswahl gelten Entf, ⌘ D (duplizieren), ⌘ ⇧ ↑/↓ (verschieben), Tab/⇧ Tab (einrücken), ⌘ C/⌘ X/⌘ V (Blöcke kopieren, ausschneiden, dahinter einfügen) und / (Blockmenü für alle); Ziehen an einem ihrer Griffe verschiebt alle. Kopierte oder ausgeschnittene Blöcke kommen beim Einfügen wieder als Blöcke an, auch in einer anderen Seite; andere Apps erhalten den Text, Listen mit einer Zeile je Punkt (-, 1., [ ]). Ein Klick in den Text oder Esc beendet die Auswahl; Tippen beendet sie auch und schreibt am Ende des Textes weiter, Enter setzt den Cursor dorthin. {since=0.17.1}",
     "Auf Touch-Geräten startet Mehrere auswählen im Blockmenü den Auswahlmodus: Kreise stehen statt der Griffe, ein Tipp wählt einen Block aus, ein weiterer erweitert die Auswahl bis dorthin; sind alle Punkte einer Liste gewählt, gilt die ganze Liste. Die Leiste unten verschiebt, kopiert, dupliziert, verschiebt an eine andere Stelle oder löscht die Auswahl, ⋯ hat den Rest des Blockmenüs, darunter Ausschneiden. {since=0.9.6} Fertig oder Esc beendet den Modus."
    ]
   },
@@ -5259,13 +5259,14 @@
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
     "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
-    "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.",
+    "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
     "– Verschieben nimmt den Eintrag selbst mit: Inhalt, Kommentare, Versionsverlauf, erfasste Zeiten und Git-Verknüpfungen bleiben erhalten. In der neuen Datenbank bekommt er die nächste Nummer (Ticket-ID).",
     "– Eigenschaften werden nach Namen zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. Fehlende Eigenschaften im Ziel erstellen erstellt Eigenschaften, die das Ziel noch nicht hat.",
+    "– Text, der keine Zahl ist, fehlt in einer Zahlenspalte des Ziels; die Meldung nennt die Anzahl. {since=0.17.1}",
     "– Berechnete Werte (Formeln, Rollups, Fortschritt, Erstellt/Geändert) entstehen im Ziel neu.",
-    "Schneller geht es per Ziehen: Einträge am Griff (mit der Maus auch an der Karte) in eine Datenbank der Seitenleiste ziehen verschiebt sie dorthin – die Zieldatenbank wird hervorgehoben –, mit gedrückter Alt-Taste beim Loslassen werden sie kopiert. Vorher sichert Flowplan einen Stand der Quelle."
+    "Schneller geht es per Ziehen: Einträge am Griff (mit der Maus auch an der Karte) in eine Datenbank der Seitenleiste ziehen verschiebt sie dorthin, mit gedrückter Alt-Taste beim Loslassen werden sie kopiert. Vorher sichert Flowplan einen Stand der Quelle."
    ]
   },
   {
@@ -6317,6 +6318,7 @@
    "paragraphs": [
     "Ein Ordner im verschlüsselten Bereich sieht aus wie jeder andere. Dein Gerät verschlüsselt Dateien, Namen, Typen und Vorschaubilder vor dem Hochladen; auch Sortieren, Suchen, Vorschau und das ZIP entstehen auf dem Gerät.",
     "– Was geht: Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, Versionen, Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.",
+    "– Aufnahmeort: Fotos und Videos behalten ihn hier, weil der Server nicht hineinsehen kann. {since=0.17.1}",
     "– Grenzen: 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.",
     "– In einen normalen Bereich verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.",
     "– Aus einem normalen Bereich hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst Original sofort endgültig löschen. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im Aktivitätsprotokoll der Instanz.",
@@ -6370,7 +6372,7 @@
    "heading": "Schutzpasswort festlegen",
    "anchor": "schutzpasswort-festlegen",
    "paragraphs": [
-    "Unter Bereich verwalten → Schutzpasswort legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen."
+    "Unter Bereich verwalten → Schutzpasswort legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen. Fehlt es noch, wenn du eine Seite schützen willst, öffnet Schutzpasswort festlegen in der Meldung diese Stelle. {since=0.17.1}"
    ]
   },
   {
@@ -9359,18 +9361,19 @@
     "– Jira oder Trello: Jira oder Trello – siehe Projekte, Tickets und Sprints.",
     "– {since=0.10.0} Anki: ein Stapel (.apkg) oder die Sammlung (.colpkg) wird zu Lernkarten-Datenbanken – siehe Lernkarten importieren.",
     "– CSV: in einer Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine CSV-Datei nehmen; die Zeilen werden zu Einträgen. Eine aus Flowplan exportierte CSV kommt unverändert zurück: Text, der wie eine Formel aussieht (=…, +…, @…), bekommt beim Export einen schützenden Apostroph, den der Import wieder entfernt; Tags mit Komma (etwa „Nacht, Wochenende“) bleiben ein Tag, wenn es ihn unter den Optionen der Spalte gibt. Personen, verknüpfte Einträge, Dateien und Sprints verknüpft der Import über ihren eindeutigen Namen (Personen auch über die E-Mail-Adresse); heißen zwei Einträge „Meeting“, bleibt die Zelle leer. Spalten, die in der Datei fehlen, lässt der Import aus, statt sie zu leeren.",
-    "– {since=0.12.4} Excel und Numbers: in einer Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine .xlsx- oder Apple-Numbers-Datei (.numbers) nehmen. Bei mehreren Blättern fragt Flowplan, welches. Weiter wie bei CSV: Die erste Zeile nennt die Spalten (wo immer die Tabelle beginnt), Zahlen, Datumswerte (auch mit Uhrzeit) und Wahrheitswerte werden gelesen; von Formeln zählt das in der Datei gespeicherte Ergebnis. Bis 100.000 Zeilen und 200 Spalten aus Dateien bis 20 MB. Eine neue Datenbank daraus: Als Datenbank in der Tabellenvorschau oder gleich beim Hochladen über Neue Seite.",
+    "– {since=0.12.4} Excel und Numbers: in einer Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine .xlsx- oder Apple-Numbers-Datei (.numbers) nehmen. Bei mehreren Blättern fragt Flowplan, welches. Weiter wie bei CSV; von Formeln zählt das gespeicherte Ergebnis. Bis 100.000 Zeilen und 200 Spalten aus Dateien bis 20 MB. Eine neue Datenbank daraus: Als Datenbank in der Tabellenvorschau oder gleich beim Hochladen über Neue Seite.",
     "– {since=0.12.4} Spalten zuordnen: Passen nicht alle Spalten einer CSV- oder Excel-Datei zu den Eigenschaften der Datenbank, zeigt Flowplan vor dem Import jede Spalte mit ihrem Ziel: die Eigenschaft gleichen Namens (Groß- und Kleinschreibung und Leerzeichen zählen nicht), eine neue Eigenschaft mit dem Typ, den die Werte nahelegen (Zahl, Datum, Checkbox, URL, sonst Text), oder Nicht übernehmen. Jede Spalte kannst du auf eine andere Eigenschaft umstellen. Heißt keine Spalte wie der Titel, füllt die erste Spalte ohne passende Eigenschaft den Titel. Neue Eigenschaften legt nur an, wer die Eigenschaften der Datenbank ändern darf (nicht in einer eingebetteten Ansicht oder einem Dashboard). Passen alle Spalten, etwa bei einer aus Flowplan exportierten CSV, importiert Flowplan in eine leere Datenbank ohne Rückfrage; hat sie Einträge, kannst du sie auch nach Schlüsselspalte aktualisieren. {since=0.15.0}",
     "– {since=0.14.3} Ticketnummern: Eine Spalte kann in die Ticketnummer der Datenbank (oder eine neue) gehen; Werte wie PRJ-17 werden die Nummern der Einträge, mit Vorschau und den alten Werten in „Spalte (alt)“. Nummern, die ein Eintrag schon hat, gelten als doppelt.",
     "– {since=0.14.3} Inhalt der Einträge: Eine Spalte kann in den Inhalt des Eintrags gehen („Inhalt“ von selbst); Markdown wird umgewandelt, sonst wird jede Zeile ein Absatz.",
     "– {since=0.16.0} Relationen über eine Eigenschaft: Bei Verknüpfen über findet eine Relationsspalte ihre Einträge über eine andere Eigenschaft der verknüpften Datenbank statt über den Titel – verglichen wie bei einer Schlüsselspalte; bei E-Mail-Adressen zählt die Groß- und Kleinschreibung nicht. Werte ohne oder mit mehreren Treffern bleiben leer; die Vorschau nennt sie.",
     "– Werte lesen: Leere Zahlenzellen bleiben leer (nicht 0). Zahlen dürfen ein Dezimalkomma und Tausenderpunkte haben („1,5“, „1.234,56“), Checkboxen stehen auch als Ja/Nein, x oder ✓ da, Datumswerte auch als 05.11.2026. {since=0.17.1} „1,234“ und „03/04/2026“ liest Flowplan nach der ganzen Spalte; ein unklares Datum bleibt Text. Einspaltige Dateien, kurze Zeilen und Kommas am Zeilenende gehen; nur ein kaputtes Anführungszeichen macht eine Datei unlesbar.",
-    "– Passt ein Wert nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft (etwa „2026-02-30“), stoppt Flowplan den Import dort und nennt die Eigenschaft, statt den Wert wegzulassen.",
-    "– Neue Optionen: Werte, die eine Auswahl oder Mehrfachauswahl noch nicht als Option hat, legt der Import als neue Optionen an; bei anderer Groß- und Kleinschreibung nimmt er die vorhandene Option. Höchstens 100 neue Optionen je Import, also keine Tausende aus einer Freitext-Spalte. Ein Hinweis nennt, welche Optionen in welcher Eigenschaft dazugekommen sind.",
+    "– Passt ein Wert nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft (etwa „2026-02-30“), nennt Flowplan vor dem Import Zeile (Kopfzeile = 1), Eigenschaft und Wert: Ohne diese Werte importieren lässt sie weg, Abbrechen ändert nichts. {since=0.17.1}",
+    "– Neue Optionen: Werte, die eine Auswahl oder Mehrfachauswahl noch nicht als Option hat, legt der Import als neue Optionen an; bei anderer Groß- und Kleinschreibung nimmt er die vorhandene Option. Höchstens 100 neue Optionen je Import. Ein Hinweis nennt sie.",
     "– {since=0.14.1} Große Dateien: CSV-, Excel- und Numbers-Dateien mit bis zu 100.000 Zeilen (CSV bis 50 MB, auch im ZIP) gehen in Schritten zu je 5.000, mit Fortschritt und Abbrechen. Scheitert ein Schritt, nennt die Meldung, was übernommen ist und welche Zeilen fehlen. Kein Rückgängig: Den Stand davor findest du im Versionsverlauf.",
     "– Markdown mit Frontmatter in eine Datenbank (etwa Notizen aus Obsidian): in der Datenbank Importieren → CSV, Excel, Numbers oder Markdown wählen und eine oder mehrere .md-Dateien oder ein ZIP nehmen – siehe unten.",
     "– {since=0.13.3} Dateien als Einträge: in einer Datenbank macht Importieren → Dateien (je ein Eintrag) aus jeder gewählten Datei (PDF, Bild …) einen Eintrag – siehe Dateien auf eine Datenbank ziehen.",
     "– Inhaltsarchiv (siehe unten).",
+    "{since=0.17.1} Fotos und Videos verlieren ihren Aufnahmeort, wie beim Hochladen.",
     "Je Konto laufen oder warten höchstens zwei Exporte und Importe gleichzeitig – auch über API-Tokens. Ein weiterer wird mit „Bei dir laufen schon mehrere Exporte oder Importe …“ abgelehnt (HTTP 429); starte ihn wieder, sobald einer fertig ist. {since=0.11.5}"
    ]
   },
@@ -10277,7 +10280,7 @@
    "heading": "Seite verschieben",
    "anchor": "seite-verschieben",
    "paragraphs": [
-    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast – nur in diesem Browser gespeichert, je Arbeitsbereich.",
+    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen den Zielen bewegen",
     "Enter Die Seite dorthin verschieben – bei einer Datenbank erst den Eintrag wählen (oder keinen)",
@@ -10923,7 +10926,7 @@
     "Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter Verlinkt von (Seiten) bzw. Verknüpft von (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.",
     "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Offen ist der Standard; deine Wahl gilt für alle Seiten und bleibt in deinem Konto, auch nach dem Neuladen und auf anderen Geräten. {since=0.15.0}",
     "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt auch im Lesemodus, in Kommentaren, auf veröffentlichten Seiten, in der Vorschau beim Darüberfahren, in der @-Liste, unter Verlinkt von, bei Verwandte Seiten und in der Suche. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
-    "Links ins Web sind unterstrichen und tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt für dein Konto auf allen Geräten. Veröffentlichst du eine Seite, übernimmt die Veröffentlichung deine Einstellung; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
+    "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt für dein Konto auf allen Geräten. Veröffentlichst du eine Seite, übernimmt die Veröffentlichung deine Einstellung; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
    ]
   },
   {
@@ -11127,7 +11130,7 @@
     "Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab Mail und auf dem Handy am Menü. Ältere laden holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.",
     "Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. Externe Bilder sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit Einmal laden oder Immer für diesen Absender lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten.",
     "Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.",
-    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen.",
+    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann Mehr; mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen.",
     "Taste",
     "J / K Nächste / vorige Mail",
     "R / A / F Antworten / allen antworten / weiterleiten",
@@ -11143,7 +11146,9 @@
    "heading": "Mehrere Mails auswählen",
    "anchor": "mehrere-mails-auswaehlen",
    "paragraphs": [
-    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe Website-Symbole."
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
+    "Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
+    "Siehe auch: Website-Symbole."
    ]
   },
   {
@@ -11261,7 +11266,8 @@
    "paragraphs": [
     "Schalte in den Mail-Einstellungen Neue Mails melden ein, und erlaube dem Browser Benachrichtigungen. Solange Flowplan offen und Mail entsperrt ist, meldet der Browser neue Mails mit Absender und Betreff – zusammengestellt im Browser, nichts davon geht an den Server. Mit Nicht stören im Chat bleiben die Meldungen aus.",
     "In der Desktop-App (ab 1.6.0) meldet Flowplan neue Mails auch, wenn das Fenster geschlossen oder Mail gesperrt ist: Schalte dafür je Konto in den Mail-Einstellungen Neue Mails auch melden, wenn Flowplan geschlossen ist (nur auf diesem Mac/PC) ein. Die Seite gibt dann die Anmeldung dieses einen Kontos (IMAP-Server, Benutzername und Passwort, bei Microsoft das Anmeldetoken) direkt an die App auf diesem Computer, nie an den Server. Die App bewahrt sie verschlüsselt im Schlüsselspeicher des Systems auf und verbindet sich selbst mit dem Mailserver. Solange sie läuft, auch nur in der Menüleiste oder im Infobereich, meldet sie neue Mails mit Absender und Betreff; ein Klick öffnet die Mail, und das App-Symbol zählt die ungelesenen dieser Posteingänge mit. Den Inhalt einer Mail lädt sie nie.",
-    "Still bleibt sie bei Nicht stören im Chat, in der App oder im Fokus des Systems, und solange Flowplan offen und Mail entsperrt ist. Beim Ausschalten, Abmelden, Tresor löschen und wenn du das Profil in der App entfernst, löscht die App die gespeicherte Anmeldung. Ohne Schlüsselspeicher (etwa Linux ohne Secret Service) lässt sie sich nicht einschalten."
+    "Still bleibt sie bei Nicht stören im Chat, in der App oder im Fokus des Systems, und solange Flowplan offen und Mail entsperrt ist. Beim Ausschalten, Abmelden, Tresor löschen und wenn du das Profil in der App entfernst, löscht die App die gespeicherte Anmeldung. Ohne Schlüsselspeicher (etwa Linux ohne Secret Service) lässt sie sich nicht einschalten.",
+    "Auf Handys und Tablets: Prüfung im Hintergrund."
    ]
   },
   {
@@ -11291,7 +11297,7 @@
     "– Der Mailserver muss TLS 1.3 können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.",
     "– IMAP nur über Port 993 (TLS), SMTP über 465 (TLS) oder 587 (STARTTLS). Nie unverschlüsselt.",
     "– Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.",
-    "– Mail funktioniert nur, solange Flowplan offen ist, ohne Abruf im Hintergrund und Push-Mitteilungen über den Server. Nur die Desktop-App kann neue Mails auch bei geschlossenem Fenster melden (siehe Benachrichtigungen)."
+    "– Mail funktioniert nur, solange Flowplan offen ist. Nur die Apps können neue Mails auch bei geschlossenem Flowplan melden (siehe Benachrichtigungen)."
    ]
   },
   {
@@ -11330,6 +11336,21 @@
     "Domains der angezeigten Mails (example.com) nur mit eingeschalteten Website-Symbolen",
     "Die Mailkonten einer Person stehen in ihrem Mail-Tresor: verschlüsselt im Browser mit einer eigenen Mail-Passphrase, die der Server nie erfährt – nicht das Anmeldepasswort, so dass auch ein Admin, der das Passwort zurücksetzt, nichts öffnen kann. Beim Einrichten zeigt Flowplan einmal einen Wiederherstellungsschlüssel; ein Passkey kann den Tresor ebenfalls öffnen. Wer Passphrase und Wiederherstellungsschlüssel verliert, setzt den Tresor zurück und verbindet die Konten neu – die Mails selbst bleiben beim Mailanbieter. Zwischengespeicherte Mails liegen nur auf dem Gerät, ebenfalls verschlüsselt.",
     "> Wie bei verschlüsselten Bereichen gilt: Eine Web-App führt den Code aus, den der Server ausliefert. Gegen eine Instanz, die absichtlich veränderten Code verteilt, schützt die Verschlüsselung nicht. Sie schützt gegen das Mitlesen auf dem Server, in Logs und in Sicherungen. Wer dem Betreiber einer Instanz gar nicht vertraut, verbindet dort keine Mailkonten."
+   ]
+  },
+  {
+   "slug": "mail-privacy",
+   "page": "Mail: Datenschutz und Relay",
+   "heading": "Neue Mails im Hintergrund auf Handy und Tablet",
+   "anchor": "neue-mails-im-hintergrund-auf-handy-und-tablet",
+   "paragraphs": [
+    "In der App für iPhone, iPad und Android (neuer als 1.6.2) schaltest du in den Mail-Einstellungen je Konto Neue Mails im Hintergrund prüfen (nur auf diesem Gerät) ein. Die App fragt dann selbst beim Mailserver nach, auch wenn Flowplan zu oder Mail gesperrt ist, und meldet neue Mails mit Absender und Betreff, nie den Inhalt. Ein Tipp öffnet die Mail, und das App-Symbol zählt die ungelesenen mit. Bei Nicht stören bleibt sie still.",
+    "Wie oft geprüft wird, entscheidet das System. Android prüft etwa alle 15 Minuten, im Energiesparmodus seltener. Auf iPhone und iPad bestimmt iOS den Zeitpunkt: oft vergehen Stunden, und wenn du die App in der App-Übersicht nach oben wegwischst, prüft sie erst wieder, nachdem du sie geöffnet hast. Für eilige Mails eignet sich das nicht.",
+    "– Was die App bekommt: die Anmeldung dieses einen Kontos, direkt aus dem entsperrten Mail-Tresor. Der Server sieht sie nie.",
+    "– Wo sie liegt: nur auf diesem Gerät, im Schlüsselbund bzw. Schlüsselspeicher des Systems. Sie ist vom Gerät geschützt, aber nicht von deiner Mail-Passphrase oder Face ID.",
+    "– Wann sie verschwindet: wenn du den Haken wegnimmst, das Konto entfernst, den Tresor löschst, dich abmeldest oder das Profil entfernst.",
+    "– Neues Passwort oder Microsoft: Die App bekommt die neue Anmeldung, wenn du Mail öffnest und entsperrst. Eine Microsoft-Anmeldung gilt nur etwa einen Tag; danach ruht die Prüfung bis dahin.",
+    "– Nicht möglich sind Mailserver mit privater Adresse und mehr als 10 Postfächer pro Gerät."
    ]
   },
   {
@@ -11420,7 +11441,7 @@
     "#, ##, ### + Leerzeichen Überschrift 1–3",
     "- oder * + Leerzeichen Aufzählung",
     "1. + Leerzeichen Nummerierte Liste",
-    "[] + Leerzeichen Aufgabe",
+    "[] + Leerzeichen, auch - [ ] und - [x] {since=0.17.1} Aufgabe",
     "> + Leerzeichen Aufklappbarer Block (oder Zitat, siehe unten)",
     "\" + Leerzeichen Zitat (auch mit „ “ ”)",
     "` Codeblock",
@@ -12147,7 +12168,7 @@
     "– Flowplan fragt, ob die App zugreifen darf. Prüfe die Adresse, zu der es danach zurückgeht. Den Namen hat die App selbst angegeben.",
     "– Wähle Nur lesen oder Lesen und schreiben und klicke auf Zugriff erlauben.",
     "Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle Lesen und schreiben.",
-    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
+    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps (sichtbar in jeder Stufe, sobald eine App verbunden ist): mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
     "Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet."
    ]
   },
@@ -12353,7 +12374,7 @@
    "paragraphs": [
     "– Einfügen aus der Zwischenablage (⌘ V) oder Hineinziehen lädt Bilder und Dateien hoch. Bilder lassen sich an den Rändern in der Größe ändern.",
     "– Bildleiste: Zeigst du auf ein Bild (auf dem Handy: antippen), erscheint oben rechts eine kleine Leiste: Kommentieren, Beschriftung, Bild ersetzen (Platz, Breite, Beschriftung und Ausrichtung bleiben), Zuschneiden, Drehen, Herunterladen, Bild vergrößern und … mit Ausrichtung (links, Mitte, rechts), Bild markieren, Bild kopieren, Link zum Block kopieren und Löschen.",
-    "– Fotos werden vor dem Hochladen verkleinert: höchstens 2560 px an der längeren Seite, gespeichert als WebP. Die Kameradrehung bleibt erhalten, Metadaten wie der Aufnahmeort werden entfernt. GIFs, SVGs und Dateien, die kaum kleiner würden, bleiben unverändert. Anhänge in Dateien-Eigenschaften und Formularen werden im Original gespeichert.",
+    "– Fotos werden vor dem Hochladen verkleinert: höchstens 2560 px an der längeren Seite, gespeichert als WebP. Die Kameradrehung bleibt erhalten, Metadaten wie der Aufnahmeort werden entfernt. {since=0.17.1} Auch Importe, TIFF, DNG, MP4 und MOV verlieren den Aufnahmeort, eine laufend aufgezeichnete Strecke (Action-Cam, Drohne) nicht. GIFs, SVGs und Dateien, die kaum kleiner würden, bleiben unverändert. Anhänge in Dateien-Eigenschaften und Formularen werden im Original gespeichert.",
     "– Während des Hochladens steht an der Stelle, an der die Datei landet, ein Platzhalter mit Name, Fortschritt (Prozent und MB) und × zum Abbrechen – eine Zeile je Datei. Du kannst währenddessen weiterschreiben; die Datei kommt trotzdem an ihre Stelle. {since=0.12.0}",
     "– PDFs stehen über die ganze Breite im Dokument: Name und Größe, darunter die aktuelle Seite mit 3 von 12 zum Blättern. {since=0.14.0} Kompakt im Blockmenü macht daraus wieder die kleine Karte; früher eingefügte PDFs bleiben Karten. Ein Klick auf die Seite öffnet den PDF-Viewer mit allen Seiten, Zoom und Herunterladen. Mit zwei Fingern zoomst und verschiebst du die Seiten – wie in Notizbüchern, auch beim bloßen Lesen; auf dem Trackpad mit der Pinch-Geste oder Strg + Scrollen. Die Knöpfe und ⌘ +/− ändern den Zoom in Schritten von 25 %. Esc schließt den Viewer. Dasselbe gilt für PDFs in den Medien, in Dateien-Eigenschaften von Datenbanken und auf veröffentlichten Seiten. In bearbeitbarem Text öffnet ein Link auf ein PDF den Viewer mit ⌘-Klick. Im Viewer lässt sich auf dem PDF schreiben – siehe PDFs anmerken.",
     "– Bilder markieren: Doppelklick auf ein Bild (oder den Stift in der Werkzeugleiste, solange das Bild ausgewählt ist, oder … → Bild markieren in der Bildleiste) öffnet es zum Bearbeiten – mit Stift, Textmarker, Pfeil, Rechteck, Kreis und Text, sieben Farben und drei Strichstärken, Rückgängig mit ⌘ Z. Speichern legt ein neues Bild an; Original und Markierungen bleiben daran, sodass sie sich später ändern oder entfernen lassen. Zwei Finger zoomen und verschieben (bis 8×), am Computer ⌘/Strg + Mausrad; Einpassen zeigt wieder das ganze Bild. {since=0.11.0}",
@@ -15857,6 +15878,7 @@
     "– Eigentümer (für Tags und Eigenschaften eines Bereichs auch dessen Eigentümer): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. Neue Tags (tag.save ohne tagId) mit spaceId dürfen auch Mitglieder anlegen, die in dem Bereich schreiben dürfen; ohne spaceId (oder null) gilt ein neuer Tag bzw. eine neue Eigenschaft im ganzen Arbeitsbereich (nur Eigentümer).",
     "– Mehrere Tags auf einmal {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) zählt, wo Tags benutzt werden, die du verwaltest (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; ohne used: true bleiben benutzte Tags) und tag.scopeMany (bis zu 200 Tags, sonst wie tag.scope) antworten mit einem Ergebnis je Tag.",
     "– Geltungsbereiche (mehr): Tags und Eigenschaften in GET /api/tags tragen spaceId (null: ganzer Arbeitsbereich); GET /api/tags/?sameName=1 nimmt gleichnamige Tags anderer Bereiche dazu. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, nur Eigentümer) ändern den Geltungsbereich, meta.usage ({ workspaceId, kind, id, spaceId }) zeigt vorher die Verwendung außerhalb des Ziels.",
+    "– Ziele: page.movePlaces (pageId oder pageIds, dazu toWorkspaceId) nennt vorab, was page.move annimmt: spaces (Bereiche, deren oberste Ebene geht) und refused (lesbare Seiten, unter die es nicht geht). database.lastView merkt sich die zuletzt geöffnete Ansicht einer Datenbank. {since=0.17.1}",
     "– Verschieben: page.moveCheck (wie page.move) listet die Tags und Eigenschaften des bisherigen Bereichs, die das Ziel nicht hat (foreign, mit sameName und candidates). page.move und pages.bulk nehmen dafür meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } oder kurz \"auto\" (gleichnamige zuordnen, sonst kopieren), \"copy\", \"remove\". Fehlt die Wahl, antwortet page.move mit 409 statt Werte zu verwerfen.",
     "– Vorlagen: template.save gehört ohne spaceId zum Bereich der Seite, mit spaceId: null zum ganzen Arbeitsbereich (Eigentümer; Tags des Bereichs: 409 oder spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) listet, was eine Vorlage eines anderen Bereichs mitbringt (Schlüssel tag:, property:); page.create, template.apply und template.copy ({ workspaceId, templateId, spaceId, meta? }) nehmen die Wahl als meta, template.update ändert mit spaceId den Geltungsbereich einer Vorlage. GET /api/templates liefert space_id und space_name.",
     "– Text-Eigenschaften (außer dem Titel) enthalten Inline-Markdown – in row.create, row.update, rows.bulk, rows.import, beim Lesen und in Webhooks: fett, _kursiv_, ~~durchgestrichen~~, ` Code , Text (nur http, https, mailto), \\n für einen Zeilenumbruch. Reiner Text wird maskiert gesendet: ein Backslash vor \\ * _ ~ [ ] ``. Siehe Formatierter Text.",
@@ -15870,7 +15892,7 @@
    "heading": "Werte von Datensätzen prüfen",
    "anchor": "werte-von-datensaetzen-pruefen",
    "paragraphs": [
-    "Mit einem API-Token lehnen row.create und rows.import ungültige Werte und unbekannte Eigenschaften mit 400 ab, wie row.update, rows.bulk und die MCP-Werkzeuge; vorher speicherte row.create sie. Die Meldung nennt die Eigenschaft, z. B. Betrag: … oder Unbekannte Eigenschaft: foo, und es wird nichts angelegt. Abgelehnt werden etwa Text in Zahlen, der 31. Februar, eine Auswahl, die es nicht gibt (rows.import legt sie an), und berechnete Eigenschaften.",
+    "Mit einem API-Token lehnen row.create und rows.import ungültige Werte und unbekannte Eigenschaften mit 400 ab, wie row.update, rows.bulk und die MCP-Werkzeuge; vorher speicherte row.create sie. Die Meldung nennt die Eigenschaft, z. B. Betrag: … oder Unbekannte Eigenschaft: foo, und es wird nichts angelegt. Abgelehnt werden etwa Text in Zahlen, der 31. Februar, eine Auswahl, die es nicht gibt (rows.import legt sie an), und berechnete Eigenschaften. {since=0.17.1} Mit skipUnreadable: true importiert rows.import ohne Werte, die nicht in eine Zahl, ein Datum oder eine Checkbox passen, und nennt sie in unreadable.",
     "Gleichwertige Schreibweisen gehen weiter: \"12.5\" für eine Zahl, ein einzelner Name für eine Mehrfachauswahl, null oder \"\" für leer. Schlüssel in cells sind Eigenschafts-IDs."
    ]
   },
@@ -18198,6 +18220,19 @@
     "– Konten mit E-Mail und Passwort können verknüpft und deaktiviert werden; Zuordnungen ändern ihre Mitgliedschaften aber nicht.",
     "– Die letzten SCIM-Anfragen mit Status stehen unter Einstellungen → Instanz → Anmeldung & SSO → SCIM-Token – hilfreich, wenn der Anbieter Fehler meldet.",
     "Nicht unterstützt: Bulk, Sortierung, /Me und Passwortänderungen (Flowplan speichert für SCIM-Konten kein Passwort)."
+   ]
+  },
+  {
+   "slug": "scim-and-ldap",
+   "page": "Benutzer aus dem Verzeichnis: SCIM und LDAP",
+   "heading": "Bestätigte E-Mail-Adresse abfragen",
+   "anchor": "bestaetigte-e-mail-adresse-abfragen",
+   "paragraphs": [
+    "Ein Dienst, der sich auf die Adresse eines Kontos verlässt, sieht an jedem Benutzer, ob sie bestätigt ist:",
+    "\"urn:ietf:params:scim:schemas:extension:flowplan:2.0:User\": { \"emailVerified\": true }",
+    "– true heißt: Die Person hat den Link aus der Bestätigungsmail geöffnet, ein Admin hat die Adresse bestätigt, oder der SSO-Anbieter oder Anmelde-Proxy bürgt für sie. Auch die Adresse des Einrichtungskontos zählt. Eine Adresse, die nur eingetragen wurde oder nur aus SCIM oder LDAP kommt, ist false, ebenso eine angenommene Einladung allein und ein Konto ohne Adresse.",
+    "– Das Feld ist nur lesbar. Sendet ein Client es mit, wird es ignoriert. Ändert sich die Adresse per SCIM, steht es wieder auf false.",
+    "– filter, attributes und excludedAttributes kennen es unter dem vollen Namen, z. B. filter=urn:ietf:params:scim:schemas:extension:flowplan:2.0:User:emailVerified eq true. Beschrieben ist es unter /Schemas. Ältere Server senden es nicht: Fehlt es, ist nichts über die Adresse bekannt."
    ]
   },
   {
@@ -20886,12 +20921,12 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.",
+    "Eine Datenbank hat beliebig viele Ansichten. Jede zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.",
     "{since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.",
     "{since=0.14.3} Auswahl und Mehrfachauswahl sortieren nach der Reihenfolge der Optionen wie die Board-Spalten. Ältere Sortierungen bleiben alphabetisch; im Sortiermenü umstellbar.",
     "Neue Ansicht: + neben den Ansichtsreitern, dann eine der 13 Darstellungen wählen. Ansicht und Eigenschaften steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.",
     "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
-    "Standardansicht: Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint; ohne Einstellung die erste. Ein kleiner Stern im Reiter markiert sie; auch in den Einstellungen der Ansicht wählbar."
+    "Standardansicht: Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor."
    ]
   },
   {
@@ -21585,7 +21620,7 @@
    "heading": "Mindmap mit Ebenen",
    "anchor": "mindmap-mit-ebenen",
    "paragraphs": [
-    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema – oder langes Drücken mit dem Finger {since=0.17.1} – zeigt alle Aktionen, etwa Nur dieses Thema löschen, Tastenkürzel unten rechts alle Tasten.",
     "Zweige an eine andere Stelle ziehen",
     "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
     "Taste Wirkung",
@@ -21604,7 +21639,7 @@
    "heading": "Mindmap mit Ebenen",
    "anchor": "mindmap-mit-ebenen",
    "paragraphs": [
-    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema – oder langes Drücken mit dem Finger {since=0.17.1} – zeigt alle Aktionen, etwa Nur dieses Thema löschen, Tastenkürzel unten rechts alle Tasten.",
     "Zweige an eine andere Stelle ziehen",
     "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
     "Taste Wirkung",
@@ -24534,9 +24569,9 @@
    "paragraphs": [
     "+ and a handle (⋮⋮) appear to the left of a block – to keep the page calm, only at the block under the mouse pointer (anywhere on its row, the margin to its left included); while you type, they stay hidden until you move the mouse again. The handle sits where the block's text starts, so an indented paragraph has it next to its text. Blocks inside toggles, callouts and quotes have a handle of their own; the box keeps its handle too. In callouts and quotes the box's handle also stands for its first line; further paragraphs inside have their own. {since=0.9.6} A meeting block has one handle at its title row for the whole block; the blocks in its summary keep theirs. Blocks inside a closed toggle have no handle until it is opened. You can still reach the handles by keyboard (Tab outside the text); a handle with keyboard focus always shows, with a ring. On touch devices every block has a faint handle, large enough to tap; the one of the block with the cursor is stronger (on a phone). {since=0.16.0} Empty paragraphs have no handle unless the cursor is in them. To see every handle, turn on Settings → Appearance & language → Editor → Always show block handles (on this device). Reading mode and locked pages have no handles.",
     "– + adds an empty block below and opens the block menu with / right away; hold ⌥/Alt to add it above. This works below any block, including tables, images, embeds and columns. Blocks inside columns have no + of their own – Enter and / work there. {since=0.9.6}",
-    "– Dragging the handle shows an insertion line – also into callouts, quotes or columns. How far left or right you drag picks the level: to the right over a list item the block becomes its sub-item (the line indents), to the left it lands one level up – that's how you nest lists and move blocks into or out of toggles. The block that will receive the drop – a list item, list, toggle, callout, quote or column – is lightly tinted while you drag. At the left or right edge of a block you get columns. Hold ⌥/Alt when you let go to drop a copy; the original stays.",
+    "– Dragging the handle shows an insertion line – also into callouts, quotes or columns. How far left or right you drag picks the level: to the right over a list item the block becomes its sub-item (the line indents), to the left it lands one level up. The block that will receive the drop – a list item, list, toggle, callout, quote or column – is lightly tinted while you drag. At the left or right edge of a block you get columns. Hold ⌥/Alt when you let go to drop a copy; the original stays.",
     "List items and tasks stay what they are when moved: outside their list they form a list of the same kind of their own, and a numbered item keeps its number. Right next to a matching list they become part of it; in another kind of list they adapt. Dropped into a list, blocks land at the level of the drop line without empty items: paragraphs become items, other blocks such as tables become part of the item before them.",
-    "⌘ ⇧ ↑/↓ moves the current block past its neighbour. {since=0.11.5} List items and tasks move with their sub-items: at the start or end of their list they leave it and pass the next block – a paragraph, a heading or another list – and join a list of the same kind. That way you move a task from \"Backlog\" up into the section above, for example. A sub-item at the edge of its list moves into the sub-items of the previous or next item; you change its level with Tab/⇧ Tab. State, due date and comments are kept. Every block action can be undone on its own.",
+    "⌘ ⇧ ↑/↓ moves the current block past its neighbour. {since=0.11.5} List items and tasks move with their sub-items: at the start or end of their list they leave it and pass the next block – a paragraph, a heading or another list – and join a list of the same kind. A sub-item at the edge of its list moves into the sub-items of the previous or next item; you change its level with Tab/⇧ Tab. State, due date and comments are kept. Every block action can be undone on its own.",
     "Between two blocks without text (such as a table and an image), click into the gap or on the edge. With the keyboard, use the arrow keys until the blinking line appears, then type or press Enter. Enter on a selected image adds a paragraph below it. The + in the toolbar above the text inserts the chosen block below the current one – only in an empty paragraph does it replace it. To convert a block, use Turn into … in the block menu. {since=0.9.6}"
    ]
   },
@@ -24547,7 +24582,7 @@
    "anchor": "block-menu",
    "paragraphs": [
     "A click on the handle selects the block and opens the block menu (from the bottom on phones). Esc closes the menu and keeps the block selected. {since=0.9.6} With a mouse it opens to the left of the handle, so the block stays visible; only without room on the left does it open to the right. Its heading names the kind of block. At its top is a search field: typing filters every action and block type, Enter runs the first hit. With a mouse, submenus open to the side – further left, or over the menu when there is no room, never over the block; on phones in place. Entries show their keyboard shortcuts.",
-    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, a link to it stays) or 2 or 3 columns; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
+    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2 or 3 columns; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
     "– Colour – text or background colour for the whole block (see block colours)",
     "– Add block below and Add block above – an empty block with the block menu with /, also on touch devices {since=0.9.6}",
     "– Copy (⌘ C), Cut (⌘ X) {since=0.9.6}, Duplicate (⌘ D), Move (up, down, or with Move to … to the top, below any block of the page or to the end {since=0.16.0}), Comment, Ask AI, Copy link to block and Delete",
@@ -24584,7 +24619,7 @@
    "heading": "Selecting several blocks",
    "anchor": "selecting-several-blocks",
    "paragraphs": [
-    "With a mouse, drag a rectangle from the margin or an empty spot: every block it touches is selected and tinted light blue. Esc in a block or a click on its handle selects it (after the click, Esc first closes the block menu and the selection stays). ↑/↓ select the block before or after, ⇧ ↑/⇧ ↓ or ⇧-click on a handle extend the selection, ⌘ A (Ctrl A) selects all blocks. In text, the first ⌘ A selects the block's text, the second all blocks. {since=0.9.6} On the selection, Delete, ⌘ D (duplicate), ⌘ ⇧ ↑/↓ (move), Tab/⇧ Tab (indent), ⌘ C/⌘ X/⌘ V (copy, cut, paste blocks after it) and / (block menu for all) work; dragging any of their handles moves all. Copied or cut blocks are pasted back as blocks, also in another page; other apps get the text. A click into the text or Esc ends the selection; typing ends it too and goes on at the end of the text. {since=0.17.1}",
+    "With a mouse, drag a rectangle from the margin or an empty spot: every block it touches is selected and tinted light blue. Esc in a block or a click on its handle selects it (after the click, Esc first closes the block menu and the selection stays). ↑/↓ select the block before or after, ⇧ ↑/⇧ ↓ or ⇧-click on a handle extend the selection, ⌘ A (Ctrl A) selects all blocks. In text, the first ⌘ A selects the block's text, the second all blocks. {since=0.9.6} On the selection, Delete, ⌘ D (duplicate), ⌘ ⇧ ↑/↓ (move), Tab/⇧ Tab (indent), ⌘ C/⌘ X/⌘ V (copy, cut, paste blocks after it) and / (block menu for all) work; dragging any of their handles moves all. Copied or cut blocks are pasted back as blocks, also in another page; other apps get the text, one line per list item. A click into the text or Esc ends the selection; typing goes on at the end of the text, Enter puts the caret there. {since=0.17.1}",
     "On touch devices Select several in the block menu starts the selection mode: circles take the place of the handles, a tap selects a block, another one extends the selection up to it; when all items of a list are chosen, the whole list is. The bar at the bottom moves, copies, duplicates, moves it elsewhere or deletes the selection, ⋯ holds the rest of the block menu, Cut included. {since=0.9.6} Done or Esc ends the mode."
    ]
   },
@@ -27953,11 +27988,12 @@
     "A right-click on a record opens its menu in every view: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
     "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
     "In the dialog you choose the target database in the same workspace:",
-    "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; a reference to any other file stays a reference and keeps that file's permissions.",
+    "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; references to other files keep those files' permissions.",
     "– Move takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).",
-    "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added to the target. Create missing properties in the target adds properties the target does not have yet.",
+    "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. Create missing properties in the target adds the rest.",
+    "– Text that is no number is missing in a number property of the target; the message gives the count. {since=0.17.1}",
     "– Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.",
-    "Dragging is quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them there – the target database is highlighted; hold Alt when you let go to copy them instead. Flowplan saves a state of the source beforehand."
+    "Dragging is quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them there; with Alt held they are copied. Flowplan saves a state of the source beforehand."
    ]
   },
   {
@@ -29009,6 +29045,7 @@
    "paragraphs": [
     "A folder in an encrypted space looks like any other. Your device encrypts files, names, types and thumbnails before uploading; sorting, searching, previews and the ZIP are made on the device too.",
     "– What works: upload files and whole folders, rename, move, copy, versions, trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.",
+    "– Location: photos and videos keep the place they were taken at here, because the server cannot look into them. {since=0.17.1}",
     "– Limits: 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.",
     "– Moving or copying to a normal space: your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.",
     "– From a normal space into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose Delete the original for good right away. In older backups it can stay longer, and its file name stays in the instance's activity log.",
@@ -29062,7 +29099,7 @@
    "heading": "Set a protection password",
    "anchor": "set-a-protection-password",
    "paragraphs": [
-    "Under Manage space → Protection password, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again."
+    "Under Manage space → Protection password, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again. If there is none yet when you want to protect a page, Set protection password in the message opens this place. {since=0.17.1}"
    ]
   },
   {
@@ -32051,18 +32088,19 @@
     "– Jira or Trello: Jira or Trello – see Projects, tickets and sprints.",
     "– {since=0.10.0} Anki: a deck (.apkg) or the collection (.colpkg) becomes flashcard databases – see Import and export flashcards.",
     "– CSV: in a database, choose Import → CSV, Excel, Numbers or Markdown and pick a CSV file; the rows become records. A CSV exported from Flowplan comes back as it was: text that looks like a formula (=…, +…, @…) gets an apostrophe on export, which the import removes; a tag with a comma (“Night, Weekend”) stays one tag if it is among the column's options. People, related records, files and sprints are linked again by their unique name (people also by e-mail address); with two records called “Meeting”, the cell stays empty. Columns missing from the file are left alone.",
-    "– {since=0.12.4} Excel and Numbers: in a database, choose Import → CSV, Excel, Numbers or Markdown and pick an .xlsx or Apple Numbers (.numbers) file. With several sheets, Flowplan asks which one. Then as with CSV: the first row (wherever the table starts) names the columns, and numbers, dates and true/false values are read; for formulas, the result saved in the file counts. Up to 100,000 rows and 200 columns from files up to 20 MB. A new database from it: As database in the spreadsheet preview or straight away when uploading through New page.",
+    "– {since=0.12.4} Excel and Numbers: in a database, choose Import → CSV, Excel, Numbers or Markdown and pick an .xlsx or Apple Numbers (.numbers) file. With several sheets, Flowplan asks which one. Then as with CSV; for formulas, the saved result counts. Up to 100,000 rows and 200 columns from files up to 20 MB. A new database from it: As database in the spreadsheet preview or straight away when uploading through New page.",
     "– {since=0.12.4} Matching the columns: if not every column of a CSV or Excel file matches a property, Flowplan first shows where each column goes: the property of the same name (letter case and spaces aside), a new property of the type its values suggest (number, date, checkbox, URL, otherwise text), or Skip – you can point any column elsewhere. Without a column named like the title, the first column without a matching property fills it. New properties only for people who may change the properties (not in an embedded view or a dashboard). When every column matches, as with a CSV exported from Flowplan, an import into an empty database runs without asking; when it has records, you can also update them by a key column. {since=0.15.0}",
     "– {since=0.14.3} Ticket numbers: a column can go into the database's ticket number (or a new one); values like PRJ-17 become the records' numbers, previewed first, the old values kept in “Column (old)”. Numbers records already have count as duplicates.",
     "– {since=0.14.3} Record content: a column can go into the Record content (“Content” by itself); Markdown is converted, otherwise each line becomes a paragraph.",
     "– {since=0.16.0} Relations by a property: Link by under a relation column finds records by a property of the related database, like a key column; e-mail addresses ignore letter case. Values matching no record or several stay empty; the preview lists them.",
     "– Reading values: empty number cells stay empty (not 0). Numbers may use a decimal comma and thousands separators (\"1,5\", \"1.234,56\"), checkboxes may read Yes/No, x or ✓, dates 05.11.2026. {since=0.17.1} Flowplan reads \"1,234\" and \"03/04/2026\" by the whole column; an unclear date stays text. Single-column files, short rows and trailing commas work; only a broken quote makes a file unreadable.",
-    "– If a value does not fit a number, date or checkbox property (such as \"2026-02-30\"), Flowplan stops the import there and names the property rather than dropping the value.",
-    "– New options: values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import, so a free-text column never makes thousands. A notice says which options were added to which property.",
+    "– If a value does not fit a number, date or checkbox property (such as \"2026-02-30\"), Flowplan names its row (the header is 1), property and value before importing: Import without these values leaves them out, Cancel changes nothing. {since=0.17.1}",
+    "– New options: values that a select or multi-select property does not have as options yet are added as new options; a different letter case uses the existing option. At most 100 new options per import. A notice names them.",
     "– {since=0.14.1} Large files: CSV, Excel and Numbers files with up to 100,000 rows (CSV up to 50 MB, also in a ZIP) go in steps of 5,000, with progress and Cancel. If a step fails, the notice names what came in and which rows failed. No Undo: the state before is in the version history.",
     "– Markdown with frontmatter into a database (such as notes from Obsidian): in the database, choose Import → CSV, Excel, Numbers or Markdown and pick one or more .md files or a ZIP – see below.",
     "– {since=0.13.3} Files as records: in a database, Import → Files (one record each) turns each picked file (PDF, picture …) into a record – see Drop files onto a database.",
     "– Content archive (see below).",
+    "{since=0.17.1} Photos and videos lose their location, as when uploading.",
     "Each account runs or queues at most two exports and imports at a time (API tokens too); another one is refused with HTTP 429. {since=0.11.5}"
    ]
   },
@@ -32966,7 +33004,7 @@
    "heading": "Move page",
    "anchor": "move-page",
    "paragraphs": [
-    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"); each match shows its path. Without a search, Recently used lists your last five destinations (this browser, per workspace).",
+    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"), with its path. {since=0.17.1} Only allowed places appear. Without a search, Recently used lists your last five destinations (this browser).",
     "Shortcut Effect",
     "↑ / ↓ Move between the destinations",
     "Enter Move the page there – for a database, choose the record (or none) first",
@@ -33612,7 +33650,7 @@
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
     "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions. Your choice applies to all pages and stays in your account. {since=0.15.0}",
     "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the @ list, Linked from, Related pages and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
-    "Links to the web are underlined and carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
+    "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
   {
@@ -33813,10 +33851,10 @@
    "heading": "Reading mail",
    "anchor": "reading-mail",
    "paragraphs": [
-    "The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the Mail tab (phones: the menu). Load older fetches more. New mail comes in by itself while unlocked.",
-    "Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. External images are blocked at first: senders could see when you open it. Load once or Always for this sender allows them. Attachments download one by one; pictures show a preview. For mails over 1 MB Flowplan first fetches only text and embedded pictures; bigger attachments come on download or forwarding.",
+    "The list shows the newest mail first, grouped into conversations, with sender, subject, start of the text, date, flag and paper clip for attachments. Unread mail is bold; the count shows at the folder and the Mail tab (phones: the menu). Load older fetches more. New mail arrives by itself while unlocked.",
+    "Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. External images are blocked at first: senders could see when you open it. Load once or Always for this sender allows them. Attachments download singly; pictures show a preview. For mails over 1 MB Flowplan first fetches text and embedded pictures; bigger attachments come on download or forwarding.",
     "The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.",
-    "Right-clicking a mail in the list (long press on phones, context menu key or Shift+F10) opens the same actions as a menu without opening the mail, plus Mark as read, As a task …, As a page … and Download as .eml.",
+    "Right-clicking a mail in the list (on phones long press, then More; context menu key or Shift+F10) opens the same actions as a menu, plus Mark as read, As a task …, As a page … and Download as .eml.",
     "Key",
     "J / K Next / previous mail",
     "R / A / F Reply / reply all / forward",
@@ -33832,7 +33870,9 @@
    "heading": "Selecting several mails",
    "anchor": "selecting-several-mails",
    "paragraphs": [
-    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; by keyboard X and Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good. See also: Website icons."
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good.",
+    "On phones, long-press a mail, then tap others. Below: Move, More, Delete. Back ends the selection.",
+    "See also: Website icons."
    ]
   },
   {
@@ -33950,7 +33990,8 @@
    "paragraphs": [
     "Switch on Announce new mail in the mail settings and allow notifications in the browser. While Flowplan is open and mail is unlocked, the browser announces new mail with sender and subject – put together in the browser, not on the server. With Do not disturb in the chat the notifications stay quiet.",
     "In the desktop app (1.6.0 and later) Flowplan also announces new mail while its window is closed or mail is locked: switch on Announce new mail also when Flowplan is closed (only on this Mac/PC) per account in the mail settings. The page then hands this one account's sign-in (IMAP server, user name and password, for Microsoft the sign-in token) straight to the app on this computer, never to the server. The app keeps it encrypted in the system's key store and connects to the mail server itself. While it runs, also only in the menu bar or notification area, it announces new mail with sender and subject; a click opens the mail, and the app icon counts these inboxes' unread mail too. It never loads a mail's content.",
-    "It stays quiet during Do not disturb in the chat, the app or the system's Focus, and while Flowplan is open with mail unlocked. Switching it off, Sign out, Delete vault and removing the profile in the app delete the stored sign-in. Without a key store (for example Linux without the Secret Service) it can't be switched on."
+    "It stays quiet during Do not disturb in the chat, the app or the system's Focus, and while Flowplan is open with mail unlocked. Switching it off, Sign out, Delete vault and removing the profile in the app delete the stored sign-in. Without a key store (for example Linux without the Secret Service) it can't be switched on.",
+    "On phones and tablets: background check."
    ]
   },
   {
@@ -33980,7 +34021,7 @@
     "– The mail server must support TLS 1.3; servers with only TLS 1.2 can't be connected.",
     "– IMAP only on port 993 (TLS), SMTP on 465 (TLS) or 587 (STARTTLS), never unencrypted.",
     "– You write mail as plain text; HTML mail you read, but answer as text.",
-    "– Mail only works while Flowplan is open, without push notifications through the server; only the desktop app announces new mail with its window closed (Notifications)."
+    "– Mail only works while Flowplan is open; only the apps announce mail when it is closed (Notifications)."
    ]
   },
   {
@@ -34019,6 +34060,21 @@
     "Domains of the messages shown (example.com) only with website icons switched on",
     "A person's mail accounts are kept in their mail vault: encrypted in the browser with a separate mail passphrase the server never learns – not the sign-in password, so even an admin who resets the password cannot open anything. When setting up, Flowplan shows a recovery key once; a passkey can open the vault as well. Who loses both passphrase and recovery key resets the vault and connects the accounts again – the mails themselves stay with the mail provider. Cached mails are kept only on the device, encrypted as well.",
     "> As with encrypted spaces: a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there."
+   ]
+  },
+  {
+   "slug": "mail-privacy",
+   "page": "Mail: privacy and the relay",
+   "heading": "New mail in the background on phone and tablet",
+   "anchor": "new-mail-in-the-background-on-phone-and-tablet",
+   "paragraphs": [
+    "In the app for iPhone, iPad and Android (newer than 1.6.2) you switch on Check for new mail in the background (this device only) per account in the mail settings. The app then asks the mail server itself, also while Flowplan is closed or mail is locked, and announces new mail with sender and subject, never the content. A tap opens the mail, and the app icon counts the unread ones too. During Do not disturb it stays quiet.",
+    "How often it checks is up to the system. Android checks about every 15 minutes, less often in battery saver. On iPhone and iPad, iOS picks the time: hours often pass, and after you swipe the app away in the app switcher it only checks again once you have opened it. It is not suited to urgent mail.",
+    "– What the app gets: the sign-in of this one account, straight from the unlocked mail vault. The server never sees it.",
+    "– Where it is kept: on this device only, in the system's keychain or key store. The device protects it, but your mail passphrase and Face ID do not.",
+    "– When it is deleted: when you untick the setting, remove the account, delete the vault, sign out or remove the profile.",
+    "– New password or Microsoft: the app gets the new sign-in when you open and unlock Mail. A Microsoft sign-in lasts only about a day; after that the check pauses until then.",
+    "– Not possible: mail servers with a private address, and more than 10 inboxes per device."
    ]
   },
   {
@@ -34109,7 +34165,7 @@
     "#, ##, ### + space Heading 1–3",
     "- or * + space Bulleted list",
     "1. + space Numbered list",
-    "[] + space Task",
+    "[] + space, also - [ ] and - [x] {since=0.17.1} Task",
     "> + space Toggle (or quote, see below)",
     "\" + space Quote (also with „ “ ”)",
     "` Code block",
@@ -34836,7 +34892,7 @@
     "– Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.",
     "– Choose Read only or Read and write and click Allow access.",
     "Read only is preselected. If the app needs more later, connect it again and choose Read and write.",
-    "All apps are listed under Settings → API & AI assistants → Connected apps: with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
+    "All apps are listed under Settings → API & AI assistants → Connected apps (at every level): with name, permissions, since when they are connected and when they last used it. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
     "Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet."
    ]
   },
@@ -35042,7 +35098,7 @@
    "paragraphs": [
     "– Pasting from the clipboard (⌘ V) or dragging in uploads images and files. Images can be resized at their edges.",
     "– Image toolbar: point at an image (on a phone: tap it) and a small bar appears at its top right: Comment, Caption, Replace image (place, width, caption and alignment stay), Crop, Rotate, Download, Expand image and … with alignment (left, centre, right), Mark up image, Copy image, Copy link to block and Delete.",
-    "– Photos are scaled down before uploading: at most 2560 px on the longer side, stored as WebP. The camera rotation is kept, metadata such as the location is removed. GIFs, SVGs and files that would hardly get smaller stay unchanged. Attachments in file properties and forms are stored as they are.",
+    "– Photos are scaled down before uploading: at most 2560 px on the longer side, stored as WebP. The camera rotation is kept, metadata such as the location is removed. {since=0.17.1} Imports, TIFF, DNG, MP4 and MOV lose it too, except a track recorded along the way (drone). GIFs, SVGs and already small files stay unchanged. Attachments in file properties and forms are stored as they are.",
     "– While a file uploads, a placeholder with its name, progress (percent and MB) and × to cancel shows where it will land, one line per file; keep writing meanwhile, the file still lands there. {since=0.12.0}",
     "– PDFs span the document's full width: name and size, then the current page with 3 of 12 to page through. {since=0.14.0} Compact in the block menu brings back the small card; PDFs added earlier stay cards. A click on the page opens the PDF viewer with all pages, zoom and Download. Two fingers zoom and move the pages – as in notebooks, also while just reading; on a trackpad use the pinch gesture or Ctrl + scroll. The buttons and ⌘ +/− change the zoom in steps of 25 %. Esc closes the viewer. The same goes for PDFs in the media library, file properties and on published pages. In editable text, ⌘-click a link to a PDF to open the viewer. In the viewer you can write on the PDF – see Annotate PDFs.",
     "– Mark up images: double-click an image (or the pen in the toolbar while the image is selected, or … → Mark up image in the image toolbar) to open it for editing – with pen, highlighter, arrow, rectangle, circle and text, seven colours and three line widths, undo with ⌘ Z. Save creates a new image; the original and the markings stay with it, so you can change or remove them later. Two fingers zoom and pan (up to 8×), on a computer ⌘/Ctrl + wheel; Fit shows the whole image again. {since=0.11.0}",
@@ -38547,6 +38603,7 @@
     "– Owners (for a space's tags and properties also that space's owners): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. New tags (tag.save without tagId) with spaceId may also be created by members who may write in that space; without spaceId (or null) a new tag or property applies to the whole workspace (owners only).",
     "– Several tags at once {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) counts where tags you manage are used (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; without used: true, tags in use stay) and tag.scopeMany (up to 200 tags, else like tag.scope) answer with one result per tag.",
     "– Scopes (more): tags and properties in GET /api/tags carry spaceId (null: the whole workspace); GET /api/tags/?sameName=1 adds same-named tags of other spaces. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, owners only) change the scope, meta.usage ({ workspaceId, kind, id, spaceId }) shows the use outside the target first.",
+    "– Places: page.movePlaces (pageId or pageIds, and toWorkspaceId) tells beforehand what page.move takes: spaces (those whose top level works) and refused (readable pages that take nothing). database.lastView remembers the view of a database opened last. {since=0.17.1}",
     "– Moving: page.moveCheck (like page.move) lists the tags and properties of the current space the destination lacks (foreign, with sameName and candidates). page.move and pages.bulk take the choice as meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } or short \"auto\" (map to the same-named ones, else copy), \"copy\", \"remove\". Without a choice, page.move answers 409 instead of dropping values.",
     "– Templates: template.save without spaceId belongs to the page's space, with spaceId: null to the whole workspace (owners; a space's tags: 409 or spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) lists what a template of another space brings (keys tag:, property:); page.create, template.apply and template.copy ({ workspaceId, templateId, spaceId, meta? }) take the choice as meta, template.update changes a template's scope with spaceId. GET /api/templates returns space_id and space_name.",
     "– Text properties (except the title) hold inline Markdown – in row.create, row.update, rows.bulk, rows.import, when reading and in webhooks: bold, _italic_, ~~strikethrough~~, ` code , label (http, https, mailto only), \\n for a line break. Send plain text escaped: a backslash before \\ * _ ~ [ ] ``. See Formatted text.",
@@ -38560,7 +38617,7 @@
    "heading": "Checking record values",
    "anchor": "checking-record-values",
    "paragraphs": [
-    "With an API token, row.create and rows.import refuse invalid values and unknown properties with 400, as row.update, rows.bulk and the MCP tools do; before, row.create stored them. The message names the property, e.g. Amount: … or Unknown property: foo, and nothing is created. Refused are for example text in numbers, 31 February, an option that does not exist (rows.import adds it) and computed properties.",
+    "With an API token, row.create and rows.import refuse invalid values and unknown properties with 400, as row.update, rows.bulk and the MCP tools do; before, row.create stored them. The message names the property, e.g. Amount: … or Unknown property: foo, and nothing is created. Refused are for example text in numbers, 31 February, an option that does not exist (rows.import adds it) and computed properties. {since=0.17.1} With skipUnreadable: true, rows.import imports without the values that do not fit a number, a date or a checkbox and names them in unreadable.",
     "Equivalent spellings keep working: \"12.5\" for a number, a single name for a multi-select, null or \"\" for empty. The keys in cells are property IDs."
    ]
   },
@@ -40887,6 +40944,19 @@
     "– Accounts with e-mail and password can be linked and deactivated, but mappings do not change their memberships.",
     "– The last SCIM requests with their status are listed under Settings → Instance → Sign-in & SSO → SCIM tokens – useful when the provider reports errors.",
     "Not supported: bulk, sorting, /Me and password changes (Flowplan stores no password for SCIM accounts)."
+   ]
+  },
+  {
+   "slug": "scim-and-ldap",
+   "page": "Users from a directory: SCIM and LDAP",
+   "heading": "Read whether an address is confirmed",
+   "anchor": "read-whether-an-address-is-confirmed",
+   "paragraphs": [
+    "A service that relies on an account's address sees on every user whether it is confirmed:",
+    "\"urn:ietf:params:scim:schemas:extension:flowplan:2.0:User\": { \"emailVerified\": true }",
+    "– true means: the person opened the link in the confirmation e-mail, an admin confirmed the address, or the SSO provider or sign-in proxy vouches for it. The address of the setup account counts too. An address that was only typed in or only comes from SCIM or LDAP is false, and so are an accepted invitation on its own and an account without an address.",
+    "– The field is read-only. If a client sends it, it is ignored. When the address changes over SCIM, it goes back to false.",
+    "– filter, attributes and excludedAttributes know it by its full name, e.g. filter=urn:ietf:params:scim:schemas:extension:flowplan:2.0:User:emailVerified eq true. /Schemas describes it. Older servers do not send it: without the field, nothing is known about the address."
    ]
   },
   {
@@ -43579,8 +43649,8 @@
     "{since=0.12.0} Records without a value sort last, even descending.",
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties controls which properties are visible and in which order.",
-    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
-    "Default view: the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings."
+    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
+    "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, the view you had open last opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too."
    ]
   },
   {
@@ -43589,10 +43659,10 @@
    "heading": "Reordering records by dragging",
    "anchor": "reordering-records-by-dragging",
    "paragraphs": [
-    "In tables, lists, feeds, boards and galleries, records can be dragged by their handle (⋮⋮); cards also by the whole card with the mouse.",
+    "In tables, lists, feeds, boards and galleries, records can be dragged by their handle (⋮⋮); cards also anywhere with the mouse.",
     "– Mouse: a simple click still opens the record, or on the handle the Move record dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).",
-    "– Scrolling at the edges: near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.",
-    "– Cancel: Esc during the drag puts everything back; nothing is changed.",
+    "– Scrolling at the edges: near an edge the view scrolls along, in every direction.",
+    "– Cancel: Esc during the drag puts everything back.",
     "– Touch screens: hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens Move record. On boards the card handle and the column handle drag right away.",
     "– Keyboard: focus the handle, Space lifts the record, ↑/↓ move it (on boards ←/→ to the next column, Home/End to the start or end), Space or Enter drops it, Esc cancels. Screen readers announce every position. Alt ↑/↓ still moves it by one place at once.",
     "– A record can also be dragged onto a database in the sidebar this way (see Copy and move records)."
@@ -44274,7 +44344,7 @@
    "heading": "Mind maps with levels",
    "anchor": "mind-maps-with-levels",
    "paragraphs": [
-    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic – or a long press with a finger {since=0.17.1} – shows every action, such as Delete only this topic, Shortcuts at the bottom right every key.",
     "Drag branches to another place",
     "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
     "Key Effect",
@@ -44293,7 +44363,7 @@
    "heading": "Mind maps with levels",
    "anchor": "mind-maps-with-levels",
    "paragraphs": [
-    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic – or a long press with a finger {since=0.17.1} – shows every action, such as Delete only this topic, Shortcuts at the bottom right every key.",
     "Drag branches to another place",
     "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
     "Key Effect",

@@ -57,6 +57,7 @@ export const databases: Area = {
   "database.collapseRecordProperties": { as: READERS, body: (c) => ({ pageId: c.db, device: "desktop", collapsed: true }) },
   "database.collapseRelated": { as: READERS, body: (c) => ({ pageId: c.db, collapsed: false }) },
   "database.feedFolds": { as: READERS, body: (c) => ({ pageId: c.db, viewId: "table", folds: { all: false, rows: [c.row] } }), noMixed: "the ids of folded records are kept as sent, for the person alone, and never looked up" },
+  "database.lastView": { as: READERS, body: async (c) => ({ pageId: c.db, viewId: (await database(c.db)).views[0].id }) },
   "database.flowlet": oneEditor(
     (c) => ({ pageId: c.db, viewId: "flow", data: '{"x":1}' }),
     async (c) => await as(owner, { action: "database.update", pageId: c.db, version: await version(c.db), fields: (await database(c.db)).fields, views: [...(await database(c.db)).views, { id: "flow", name: "Flow", type: "flowlet", filters: [], sorts: [], flowlet: plugin }] }),

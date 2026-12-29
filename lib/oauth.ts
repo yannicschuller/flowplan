@@ -330,6 +330,12 @@ export const connectionWorks = async (resource: string) => resource === mcpResou
 
 // ---- The settings ----
 
+// Whether the person has one (the bootstrap): Settings then shows where to
+// disconnect it at every settings level (lib/settings-sections.ts).
+export const hasConnectedApps = async (user: Identity, now = Date.now()) =>
+  !user.apiScope &&
+  !!(await one("SELECT 1 FROM api_tokens t JOIN oauth_connections c ON c.token_id=t.id WHERE t.user_id=? AND (t.expires_at IS NULL OR t.expires_at>?) LIMIT 1", user.id, now));
+
 export async function connectedApps(user: Identity, now = Date.now()) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");
   await run("DELETE FROM api_tokens WHERE user_id=? AND expires_at<=? AND id IN (SELECT token_id FROM oauth_connections)", user.id, now);

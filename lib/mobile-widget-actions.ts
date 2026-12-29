@@ -166,7 +166,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
     throw new HttpError(400, input.type === "photo" ? ct("Bitte ein Foto senden.", "Please send a photo.") : ct("Bitte eine Sprachnotiz senden.", "Please send a voice memo."));
   await enforceQuota(page.workspace_id, file.bytes.length);
   await enforceUserStorage(user, file.bytes.length);
-  const content = input.type === "photo" ? stripLocation(file.bytes, mime) : file.bytes;
+  const content = stripLocation(file.bytes, mime);
   const name = sanitizeFileName(file.name || (input.type === "photo" ? "foto.jpg" : "sprachnotiz.m4a"));
   // Voice memos become text where the instance has a transcription service;
   // without one (or when it fails) the recording is kept on its own.

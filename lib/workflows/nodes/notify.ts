@@ -73,11 +73,19 @@ export const notifyPerson: NodeImpl = async (ctx) => {
   let markup: string | null = hasNotifyMarkup(trimmed) ? notifyMarkup(trimmed) : null;
   // The rules' wording (lib/automations.ts notify()).
   let body: string;
-  if (automation) {
-    const title = (await recordTitle(inline.fields, cells)) || "Ohne Titel";
-    body = message ? `${message} – „${title}“` : `${c.ruleName || "Automation"}: „${title}“ in „${inline.databasePage.title}“`;
-    if (markup) markup = `${markup} – „${notifyEscape(title)}“`;
-  } else {
+  // Per person: a record named after a linked one shows its title only to
+  // those who may read it.
+  const automationText = async (reader?: Identity) => {
+    const title = (await recordTitle(inline!.fields, cells, undefined, { reader })) || "Ohne Titel";
+    const own = hasNotifyMarkup(trimmed) ? `${notifyMarkup(trimmed)} – „${notifyEscape(title)}“` : null;
+    return {
+      body: message ? `${message} – „${title}“` : `${c.ruleName || "Automation"}: „${title}“ in „${inline!.databasePage.title}“`,
+      markup: own && own.length > MAX_NOTIFY_MARKUP ? null : own,
+    };
+  };
+  const linked = automation && inline.fields[0]?.type === "relation";
+  if (automation) ({ body, markup } = await automationText());
+  else {
     const title = renderText(c.title || "", ctx.scope).trim();
     body = [title, message].filter(Boolean).join(" – ") || ctx.workflowPage?.title || "Workflow";
     if (markup && title) markup = `${notifyEscape(title)} – ${markup}`;
@@ -120,13 +128,14 @@ export const notifyPerson: NodeImpl = async (ctx) => {
       if (c.kind === "automation") continue;
       linkPage = linkRow = null;
     }
+    const text = linked ? await automationText(who) : { body, markup };
     const nid = id();
     const inserted = await run(
       "INSERT INTO notifications(id,user_id,body,markup,page_id,row_id,kind) VALUES(?,?,?,?,?,?,?)",
       nid,
       uid,
-      body.slice(0, 500),
-      markup,
+      text.body.slice(0, 500),
+      text.markup,
       linkPage,
       linkRow,
       c.kind === "automation" ? "automation" : "workflow",
