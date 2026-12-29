@@ -1291,6 +1291,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "page.update",
     summary: "Change title, icon, cover or settings of a page",
+    description: "On a read-only page (`locked`) everything but `locked` itself is refused with 409, unless the same patch sets `locked` to false.",
     input: z.object({
       action: z.literal("page.update"),
       pageId: uuid,
@@ -1723,6 +1724,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "page.delete",
     summary: "Move a page and its sub-pages to the trash",
+    description: "409 when the page is read-only (`locked`): switch that off with page.update first. Read-only sub-pages go along.",
     input: z.object({ action: z.literal("page.delete"), pageId: uuid }),
     result: okResult,
   },
@@ -1730,7 +1732,7 @@ export const commandActions: ActionDoc[] = [
     action: "page.archive",
     summary: "Archive a page and its sub-pages",
     description:
-      "Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already.",
+      "Needs editor rights on the page and every sub-page (as moving or deleting it). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already or read-only (`locked`).",
     input: z.object({ action: z.literal("page.archive"), pageId: uuid }),
     result: z.object({ ok: z.literal(true), archived: z.array(uuid), archivedAt: z.string() }),
   },

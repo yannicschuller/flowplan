@@ -8,7 +8,7 @@ Pages nobody needs any more go to the archive instead of the trash; content upke
 
 ## Archiving pages {since=0.13.0}
 
-A page that is no longer current but should stay on record – a finished project, an old policy – is archived with **… → Archive** (in the page menu at the top or by right-clicking it in the sidebar). Its sub-pages go along. Several pages at once: select them in the sidebar and choose **Archive** under **⋯** in the selection bar.
+A page that is no longer current but should stay on record – a finished project, an old policy – is archived with **… → Archive** (in the page menu at the top or by right-clicking it in the sidebar). Its sub-pages go along. For a [read-only](/workspaces-and-permissions#locking-and-protecting-pages) page, switch that off first. Several pages at once: select them in the sidebar and choose **Archive** under **⋯** in the selection bar.
 
 Archived pages
 

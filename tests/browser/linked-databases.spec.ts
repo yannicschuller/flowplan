@@ -341,6 +341,7 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   } finally {
     await context.close();
   }
+  await f.command({ action: "page.update", pageId: f.source.id, patch: { locked: false } });
   await f.command({ action: "page.delete", pageId: f.source.id });
   await expect(embed.locator(".title-cell")).toHaveCount(0, { timeout: 12000 });
   await expect(embed.locator(".linked-database-error, .load-failed")).toContainText(

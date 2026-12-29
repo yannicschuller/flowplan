@@ -3247,7 +3247,7 @@ export type CommandBlockIdsResult = {
   blockId: string;
 };
 
-/** Change title, icon, cover or settings of a page */
+/** Change title, icon, cover or settings of a page. On a read-only page (`locked`) everything but `locked` itself is refused with 409, unless the same patch sets `locked` to false. */
 export type CommandPageUpdate = {
   action: "page.update";
   pageId: string;
@@ -4020,7 +4020,7 @@ export type CommandPageMoveResult = {
   ok: true;
 };
 
-/** Move a page and its sub-pages to the trash */
+/** Move a page and its sub-pages to the trash. 409 when the page is read-only (`locked`): switch that off with page.update first. Read-only sub-pages go along. */
 export type CommandPageDelete = {
   action: "page.delete";
   pageId: string;
@@ -4030,7 +4030,7 @@ export type CommandPageDeleteResult = {
   ok: true;
 };
 
-/** Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already. */
+/** Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already or read-only (`locked`). */
 export type CommandPageArchive = {
   action: "page.archive";
   pageId: string;

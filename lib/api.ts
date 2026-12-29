@@ -1399,10 +1399,8 @@ async function runCommand(
     // Changing a protected page counts as activity: its space stays
     // unlocked for another 15 minutes (#950).
     await renewWhileEditing(user, p);
-    if (
-      p.locked &&
-      !["page.update", "page.delete", "page.snapshot"].includes(action)
-    )
+    // page.update checks itself: taking the write protection off goes through.
+    if (p.locked && !["page.update", "page.snapshot"].includes(action))
       throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     // A page whose kind is switched off for the instance (#386) is kept
     // read-only: renaming, moving, deleting and versions stay.
@@ -2547,10 +2545,12 @@ async function runCommand(
             icon_size: iconSizeSchema.optional(),
           })
           .parse(b.patch);
+        // A read-only page changes in nothing but that switch, its title, icon
+        // and appearance included (#1934).
+        if (p.locked && data.locked !== false && Object.keys(data).some((key) => key !== "locked"))
+          throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
         if (data.full_width_below && p.kind !== "folder") throw new HttpError(400, NOT_A_FOLDER);
         if (data.cover !== undefined || data.cover_position !== undefined) {
-          if (p.locked && data.locked !== false)
-            throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
           if (
             b.coverBase &&
             JSON.stringify(appearanceSchema.parse(b.coverBase)) !==
@@ -2698,6 +2698,9 @@ async function runCommand(
           for (const child of await descendants(p.id))
             if (child !== p.id) covered.add(child);
         const roots = pages.filter((p) => !covered.has(p.id));
+        // Which one is read-only the single command's answer does not say (#1934).
+        if ((operation === "delete" || operation === "move") && roots.some((p) => p.locked))
+          throw new HttpError(409, "Die Auswahl enthält schreibgeschützte Seiten. Hebe zuerst ihren Schreibschutz auf.");
         const created: string[] = [];
         let previous: string | undefined;
         const each = async () => {
@@ -3234,7 +3237,7 @@ async function runCommand(
         await restoreTrashedPage(user, b);
         break;
       // Archive (#806, lib/page-archive.ts): rights as for moving or
-      // deleting the page, a locked page too.
+      // deleting the page.
       case "page.archive":
         result = await archivePageTree(user, b);
         break;

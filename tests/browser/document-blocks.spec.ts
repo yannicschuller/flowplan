@@ -205,6 +205,7 @@ test("block handles drag with mouse or touch, bulk actions preserve content and 
   ).toHaveCount(0);
   expect(errors).toEqual([]);
   await page.goto("/#home");
+  await f.command({ action: "page.update", pageId: f.host.id, patch: { locked: false } });
   await f.command({ action: "page.delete", pageId: f.host.id });
 });
 test("record and guest editors reorder blocks while guest duplication preserves private embed boundaries", async ({

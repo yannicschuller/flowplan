@@ -132,12 +132,13 @@ Both are in a page's `…` menu and in its right-click menu in the sidebar: {sin
 - **Read-only** (padlock) prevents accidental changes. Everyone can still read the page. Up to 0.16 this was **Lock page**.
 - **Protect with password** (key) hides the content until someone enters the space's protection password ([Protected pages](/encrypted-spaces#protected-pages)). Up to 0.16 this was **Protect page**.
 
-**Read-only** is a safeguard, not a permission: the switch in the menu (a tick up to 0.17.0) shows whether it is on, and anyone who may edit the page can switch it off there. It covers only the page itself, not its sub-pages. For several selected pages it is called **Make read-only**.
+**Read-only** is a safeguard, not a permission: anyone who may edit the page switches it off in the same menu. It does not cover sub-pages. For several selected pages it is called **Make read-only**.
 
 While a page is read-only:
 
-- its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover; the editor says "The page is read-only",
-- it cannot be moved, published or its publication changed; the **Web** tab under **Share** says "The page is read-only. Switch that off in the page menu to publish it.",
+- its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover,
+- neither can its title, icon, appearance and aliases, and it cannot be duplicated, archived or deleted (greyed out in the menu); it still goes along with its parent, {since=0.17.1}
+- it cannot be moved, published or its publication changed; the **Web** tab under **Share** says so,
 - editing through [links](/sharing#links-with-their-own-permissions) stops; reading through links and an existing publication keep working,
 - PDFs on it cannot be annotated and meetings not recorded, and the [MCP server](/mcp), workflows, quick capture and the web clipper do not write into it.
 

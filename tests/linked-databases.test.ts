@@ -252,6 +252,7 @@ test("source and host permissions, locks, private spaces, deletion and workspace
   await run("DELETE FROM grants WHERE resource_id=?", source);
   await run("UPDATE pages SET space_id=? WHERE id=?", privateSpace, source);
   await assert.rejects(async () => await linkedDatabaseData(editor, host, a), /Berechtigung/);
+  await act({ action: "page.update", pageId: source, patch: { locked: false } });
   await act({ action: "page.delete", pageId: source });
   await assert.rejects(async () => await linkedDatabaseData(owner, host, a), /nicht gefunden/);
   const other = await createWorkspace(owner.id, "Other");

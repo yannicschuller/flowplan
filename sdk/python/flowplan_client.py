@@ -2040,7 +2040,7 @@ CommandBlockIdsResult = TypedDict("CommandBlockIdsResult", {
     "blockId": Required[str],
 }, total=False)
 
-# Change title, icon, cover or settings of a page
+# Change title, icon, cover or settings of a page. On a read-only page (`locked`) everything but `locked` itself is refused with 409, unless the same patch sets `locked` to false.
 CommandPageUpdate = TypedDict("CommandPageUpdate", {
     "action": Required[Literal["page.update"]],
     "pageId": Required[str],
@@ -2479,7 +2479,7 @@ CommandPageMoveResult = TypedDict("CommandPageMoveResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Move a page and its sub-pages to the trash
+# Move a page and its sub-pages to the trash. 409 when the page is read-only (`locked`): switch that off with page.update first. Read-only sub-pages go along.
 CommandPageDelete = TypedDict("CommandPageDelete", {
     "action": Required[Literal["page.delete"]],
     "pageId": Required[str],
@@ -2489,7 +2489,7 @@ CommandPageDeleteResult = TypedDict("CommandPageDeleteResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already.
+# Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already or read-only (`locked`).
 CommandPageArchive = TypedDict("CommandPageArchive", {
     "action": Required[Literal["page.archive"]],
     "pageId": Required[str],

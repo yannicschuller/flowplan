@@ -13,7 +13,8 @@ async function command(page: Page, data: Record<string, unknown>) {
 }
 
 test.afterEach(async ({ page }) => {
-  for (const pageId of created.splice(0)) await page.request.post("/api/command", { headers: { origin }, data: { action: "page.delete", pageId } });
+  for (const pageId of created.splice(0))
+    for (const data of [{ action: "page.update", pageId, patch: { locked: false } }, { action: "page.delete", pageId }]) await page.request.post("/api/command", { headers: { origin }, data });
   if (workspaceId)
     for (let i = 0; i < 2; i++) await page.request.post("/api/command", { headers: { origin }, data: { action: "home.reset", workspaceId, scope: "personal" } });
 });

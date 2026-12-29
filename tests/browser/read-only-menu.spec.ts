@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+// The menu of a read-only page (#1934): what it keeps from working is
+// disabled and says so, in the page and in the page tree; the switch for it
+// stays, and with it off everything works again.
+test("a read-only page greys out what does not work until it is switched off", async ({ page }) => {
+  await page.goto("/#home");
+  const origin = new URL(page.url()).origin;
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return await response.json();
+  };
+  const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Mietvertrag ${Date.now()}` });
+  await command({ action: "page.update", pageId: id, patch: { locked: true } });
+  await page.goto(`/#page=${id}`);
+  await expect(page.locator(".locked-notice")).toBeVisible();
+  const open = async () => {
+    await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /^In den Papierkorb/ })).toBeVisible();
+  };
+  const more = page.getByRole("menuitem", { name: "Mehr …", exact: true });
+  await open();
+  for (const name of [/^Verschieben/, /^Duplizieren/, /^Darstellung/, /^In den Papierkorb/]) {
+    const entry = page.getByRole("menuitem", { name }).first();
+    await expect(entry).toBeDisabled();
+    await expect(entry).toContainText("Schreibgeschützt");
+  }
+  if (await more.isVisible()) await more.click();
+  await expect(page.getByRole("menuitem", { name: /^Archivieren/ })).toBeDisabled();
+  await page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: true }).click();
+  await expect(page.locator(".locked-notice")).toHaveCount(0);
+  await open();
+  await expect(page.getByRole("menuitem", { name: "Verschieben", exact: true })).toBeEnabled();
+  await page.getByRole("menuitem", { name: "In den Papierkorb", exact: true }).click();
+  await expect.poll(async () => (await page.request.get(`/api/pages/${id}`)).status()).toBe(404);
+});

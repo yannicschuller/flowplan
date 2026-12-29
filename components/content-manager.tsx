@@ -137,7 +137,11 @@ export default function ContentManager({
             : operation === "owner"
               ? t(`Besitzer für ${pagesLabel(count)} festgelegt.`, `Owner set for ${pagesLabel(count)}.`)
               : t(`Prüfdatum für ${pagesLabel(count)} festgelegt.`, `Review date set for ${pagesLabel(count)}.`);
-      setStatus(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
+      const left =
+        operation === "archive"
+          ? t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)
+          : t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`);
+      setStatus(skipped ? `${done} ${left}` : done);
       setSelected(new Set());
       await load(0);
     } finally {

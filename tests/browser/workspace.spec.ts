@@ -1317,6 +1317,7 @@ test("independent guest links provide read, comment and edit access with revocat
     ).toBe(true);
   } finally {
     await guestContext.close();
+    await command({ action: "page.update", pageId: created.id, patch: { locked: false } });
     await command({ action: "page.delete", pageId: created.id });
   }
 });

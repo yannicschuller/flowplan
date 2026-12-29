@@ -5312,7 +5312,7 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
+        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
@@ -7445,6 +7445,9 @@ export default function WorkspaceApp({
       </>
     ) : null;
   // "Auch in Unterordnern" (#1899) below a folder's "Volle Breite".
+  // Beside the entries a read-only page keeps from working (#1934); the
+  // switch for it is in the same menu.
+  const readOnlyHint = (p: Page) => !!p.locked && <small className="dropdown-hint">{t("Schreibgeschützt", "Read-only")}</small>;
   const subfoldersWide = (folder: Page) => (
     <PageMenu.CheckboxItem
       className="dropdown-item"
@@ -8633,14 +8636,17 @@ export default function WorkspaceApp({
                       )}
                       <PageMenu.Item
                         className="dropdown-item"
+                        disabled={!!data.page.locked}
                         onSelect={() => setMove(true)}
                       >
                         <ArrowRight />
                         {t("Verschieben", "Move")}
+                        {readOnlyHint(data.page)}
                       </PageMenu.Item>
                       {!data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
+                          disabled={!!data.page.locked}
                           onSelect={async () => {
                             const r = await act({
                               action: "page.duplicate",
@@ -8651,6 +8657,7 @@ export default function WorkspaceApp({
                         >
                           <Copy />
                           {t("Duplizieren", "Duplicate")}
+                          {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
                       {phone && !data.encrypted && commentsShown && (
@@ -8669,7 +8676,7 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                       )}
                     </PageMenu.First>
-                    <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
+                    <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(data.page)}>
                       {/* Icon and cover not while reading (#1836). */}
                       {!reading && (
                       <PageMenu.Item
@@ -8849,10 +8856,12 @@ export default function WorkspaceApp({
                       {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
+                          disabled={!!data.page.locked}
                           onSelect={() => setToRecord({ pageId: data.page.id })}
                         >
                           <Table />
                           {t("In Datenbank verschieben …", "Move into database …")}
+                          {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
                       {data.page.kind === "document" && editable && !data.locked && !data.encrypted && !data.draft && !data.offlineNew && (
@@ -8861,10 +8870,12 @@ export default function WorkspaceApp({
                       {!data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
+                          disabled={!!data.page.locked}
                           onSelect={() => setTemplateName(true)}
                         >
                           <SquaresFour />
                           {t("Als Vorlage speichern", "Save as template")}
+                          {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
                       {data.page.kind === "document" && !data.locked && !data.encrypted && (
@@ -9115,10 +9126,12 @@ export default function WorkspaceApp({
                         page stays open with its banner. */}
                     <PageMenu.Item
                       className="dropdown-item"
+                      disabled={!!data.page.locked && !data.page.archived_at}
                       onSelect={() => void act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id })}
                     >
                       <Archive />
                       {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
+                      {!data.page.archived_at && readOnlyHint(data.page)}
                     </PageMenu.Item>
                     </PageMenu.More>
                     <PageMenu.First>
@@ -9127,6 +9140,7 @@ export default function WorkspaceApp({
                       {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
                     <PageMenu.Item
                       className="dropdown-item danger"
+                      disabled={!!data.page.locked}
                       onSelect={async () => {
                         // Gone at once; a refusal opens the page again.
                         const deleted = pageId;
@@ -9137,6 +9151,7 @@ export default function WorkspaceApp({
                     >
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
+                      {readOnlyHint(data.page)}
                     </PageMenu.Item>
                       </>)}
                     </PageMenu.First>
@@ -11283,13 +11298,16 @@ export default function WorkspaceApp({
                           )}
                           <Dropdown.Item
                             className="dropdown-item"
+                            disabled={!!target.locked}
                             onSelect={() => openThen(() => setMove(true))}
                           >
                             <ArrowRight />
                             {t("Verschieben", "Move")}
+                            {readOnlyHint(target)}
                           </Dropdown.Item>
                           <Dropdown.Item
                             className="dropdown-item"
+                            disabled={!!target.locked}
                             onSelect={async () => {
                               const r = await act({ action: "page.duplicate", pageId: target.id });
                               if (r?.id) void openPage(String(r.id));
@@ -11297,6 +11315,7 @@ export default function WorkspaceApp({
                           >
                             <Copy />
                             {t("Duplizieren", "Duplicate")}
+                            {readOnlyHint(target)}
                           </Dropdown.Item>
                         </>
                       )}
@@ -11318,7 +11337,7 @@ export default function WorkspaceApp({
                       {!sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                     </PageMenu.First>
                     {canCreate && sheetMenus && (
-                      <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
+                      <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(target)}>
                         <Dropdown.Item
                           className="dropdown-item"
                           onSelect={() => openThen(() => setIconPicker(true))}
@@ -11452,16 +11471,19 @@ export default function WorkspaceApp({
                           {!sheetMenus && (
                             <Dropdown.Item
                               className="dropdown-item"
+                              disabled={!!target.locked}
                               onSelect={() => openThen(() => setIconPicker(true))}
                             >
                               <Flag />
                               {t("Icon ändern", "Change icon")}
+                              {readOnlyHint(target)}
                             </Dropdown.Item>
                           )}
                           <Dropdown.Separator className="dropdown-separator" />
-                          <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
+                          <Dropdown.Item className="dropdown-item" disabled={!!target.locked} onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
                             <Archive />
                             {t("Archivieren", "Archive")}
+                            {readOnlyHint(target)}
                           </Dropdown.Item>
                         </>
                       )}
@@ -11471,6 +11493,7 @@ export default function WorkspaceApp({
                         {sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                         <Dropdown.Item
                           className="dropdown-item danger"
+                          disabled={!!target.locked}
                           onSelect={async () => {
                             const open = screen === "page" && pageId === target.id;
                             const pending = act({ action: "page.delete", pageId: target.id });
@@ -11480,6 +11503,7 @@ export default function WorkspaceApp({
                         >
                           <Trash />
                           {t("In den Papierkorb", "Move to trash")}
+                          {readOnlyHint(target)}
                         </Dropdown.Item>
                       </PageMenu.First>
                     )}
