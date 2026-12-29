@@ -194,7 +194,7 @@ async function existingFronts(user: Identity, deck: Deck) {
 
 // ---- the prompt ----
 
-const LANGUAGE_NAMES: Record<TextLanguage, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
+const LANGUAGE_NAMES: Record<TextLanguage, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
 export const FLASHCARDS_SYSTEM = `You write flashcards for spaced repetition from a source text. Answer only with one JSON object {"cards": [ … ]}, no other text.
 Each card: {"type": "basic" | "cloze" | "typed" | "choice", "front": "…", "back": "…", "hint": "…" (optional, short), "choices": ["wrong 1", "wrong 2", "wrong 3"] (choice only), "tags": ["…"] (optional, at most 3), "source": "the heading or passage of the source the card is based on"}.
 Rules:

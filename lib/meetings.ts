@@ -711,7 +711,8 @@ export async function retryMeeting(user: Identity, meetingId: string, language?:
   launchProcessing(user, row.id, meetingLanguage(language || languageOfLocale()));
   return await meetingStatus(user, row.id);
 }
-const languageOfLocale = (): MeetingLanguage => meetingLanguage(contentLocale());
+// Without its region or script: "pt-BR" speaks "pt", "en-US" "en".
+const languageOfLocale = (): MeetingLanguage => meetingLanguage(contentLocale().split("-")[0]);
 
 // ---- Processing ----
 

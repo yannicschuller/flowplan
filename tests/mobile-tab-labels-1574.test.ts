@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 const read = (file: string) => readFileSync(file, "utf8");
 
 test("the inbox tab has a short word in every language, part of its full name", () => {
-  for (const locale of ["en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant", "reference/de"]) {
+  for (const locale of ["en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant", "reference/de"]) {
     const catalogue = JSON.parse(read(`locales/${locale}.json`)) as Record<string, string>;
     const short = catalogue["Inbox||tab bar"];
     // A tab is about 70 px wide: one word of at most 11 letters at 11 px.

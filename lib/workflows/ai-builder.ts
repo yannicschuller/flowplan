@@ -31,14 +31,14 @@ import { databaseFields } from "./nodes/data";
 import { visibleFields } from "../field-access";
 
 export const AI_BUILDER_LIMITS = { prompt: 1000, nodes: 30, pages: 300, databases: 40 } as const;
-type Locale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi";
-const LANGUAGE: Record<Locale, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
+type Locale = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi";
+const LANGUAGE: Record<Locale, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "European Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 export const aiDraftInput = z.object({
   pageId: z.uuid(),
   prompt: z.string().trim().min(3).max(AI_BUILDER_LIMITS.prompt),
-  locale: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi"]).default("de"),
+  locale: z.enum(["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi"]).default("de"),
 });
 
 // What the model answers: lenient ids, the rest checked afterwards.

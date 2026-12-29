@@ -10,11 +10,12 @@ import fr from "./texts/fr.json";
 import hi from "./texts/hi.json";
 import pl from "./texts/pl.json";
 import pt from "./texts/pt.json";
+import ptBR from "./texts/pt-BR.json";
 import ru from "./texts/ru.json";
 import zh from "./texts/zh.json";
 import zhHant from "./texts/zh-Hant.json";
 
-export const OFFICE_START_TEXTS: Record<Exclude<TextLocale, "de" | "en">, Record<string, string>> = { es, fr, hi, pl, pt, ru, zh, "zh-Hant": zhHant };
+export const OFFICE_START_TEXTS: Record<Exclude<TextLocale, "de" | "en">, Record<string, string>> = { es, fr, hi, pl, pt, "pt-BR": ptBR, ru, zh, "zh-Hant": zhHant };
 // Where the American text is another one, not only spelled differently.
 const AMERICAN: Record<string, string> = { "[Town, postcode]": "[City, state, ZIP code]" };
 
@@ -32,6 +33,7 @@ const WAYS: Record<TextLocale, Way> = {
   hi: { date: DAY_FIRST, money: `"₹"${PLAIN}`, complex: "Nirmala UI" },
   pl: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "zł"` },
   pt: { date: DAY_FIRST, money: PLAIN },
+  "pt-BR": { date: DAY_FIRST, money: `"R$"\\ ${PLAIN}` },
   ru: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "₽"` },
   zh: { date: "yyyy/mm/dd", money: `"¥"${PLAIN}`, asian: "Microsoft YaHei" },
   "zh-Hant": { date: "yyyy/mm/dd", money: PLAIN, asian: "Microsoft JhengHei" },

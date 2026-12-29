@@ -23,6 +23,7 @@ const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
   hi: () => import("../locales/hi.json", { with: { type: "json" } }),
   pl: () => import("../locales/pl.json", { with: { type: "json" } }),
   pt: () => import("../locales/pt.json", { with: { type: "json" } }),
+  "pt-BR": () => import("../locales/pt-BR.json", { with: { type: "json" } }),
   zh: () => import("../locales/zh.json", { with: { type: "json" } }),
   ru: () => import("../locales/ru.json", { with: { type: "json" } }),
   "zh-Hant": () => import("../locales/zh-Hant.json", { with: { type: "json" } }),
@@ -50,8 +51,8 @@ const loadShortTexts = () =>
 const holder = globalThis as unknown as { flowplanCatalogLoads?: { loading: Map<string, Promise<Catalog | null>>; warned: Set<string> } };
 const state = (holder.flowplanCatalogLoads ??= { loading: new Map(), warned: new Set() });
 
-// The catalogue of a language ("fr", or "fr-FR" for its texts; "zh-Hant" is
-// a language of its own, "en-US" the American spellings), loaded and
+// The catalogue of a language ("fr", or "fr-FR" for its texts; "zh-Hant" and
+// "pt-BR" are languages of their own, "en-US" the American spellings), loaded and
 // registered once; null for German, British English and unknown languages.
 export function ensureCatalog(locale: string): Promise<Catalog | null> {
   const lang = Object.hasOwn(loaders, locale) ? locale : textLanguage(locale);

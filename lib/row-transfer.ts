@@ -21,7 +21,8 @@ import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { assertRowAccess } from "./row-access";
 import { requireUnlocked } from "./journal-extras";
-import { replaceRowDocument } from "./row-documents";
+import { ensureRowDocument, replaceRowDocument, snapshotRow } from "./row-documents";
+import { escaped } from "./document-server";
 import { hiddenFileIds } from "./row-files";
 import { maintainRowOrders } from "./row-order-server";
 import { ROWS_BULK_MAX } from "./bulk-limits";
@@ -103,6 +104,19 @@ function convert(value: unknown, from: Field, to: Field, addOption: (f: Field, o
       return value;
   }
 }
+
+// What a property of the target cannot hold: text in a number property, the
+// further choices of a multi-select in a single one.
+function leftOver(value: unknown, from: Field, to: Field, converted: unknown, formatted: boolean) {
+  if (to.type === "number" && from.type !== "number" && converted === undefined)
+    return cellText(formatted && typeof value === "string" ? toPlain(value) : value).trim();
+  if (to.type === "select" && Array.isArray(value)) return cellText(value.slice(1)).trim();
+  return "";
+}
+// An empty text gives way to them.
+const withRest = (html: string, rest: string) => (rest && /^(<p>(<br\s*\/?>)?<\/p>)*$/.test(html.trim()) ? rest : html + rest);
+// Properties not everyone may read: their values never go into the text.
+const restricted = (f: Field) => !!f.access?.read && f.access.read !== "all";
 
 async function nextNumber(pageId: string) {
   await run(
@@ -201,23 +215,36 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   // person's storage: with the command, lib/api.ts).
   const quota = b.mode === "copy" ? await quotaCheckpoint(target.workspace_id) : null;
   const results: string[] = [];
-  // Texts a number property could not take ("viel"): left empty, and said.
+  // Values a property of the target cannot hold ("viel" in a number): kept
+  // at the end of the record's text (`kept`). Those of a restricted property
+  // are left out, and said (`unread`).
   let unread = 0;
+  let kept = 0;
   await lockFor(`row-positions:${target.id}`);
   let position = ((await one<{ p: number }>("SELECT COALESCE(MAX(position),0) p FROM rows WHERE page_id=?", target.id))?.p || 0) + 1;
   let hiddenFiles: Set<string> | undefined;
   for (const row of rows) {
     let cells: Record<string, unknown> = {};
+    let rest = "";
     const old = JSON.parse(row.cells as unknown as string) as Record<string, unknown>;
     for (const [fid, to] of mapping) {
       const from = sourceFields.find((f) => f.id === fid)!;
-      const value = convert(old[fid], from, to, addOption, { from: isFormattedText(from, sourceFields), to: isFormattedText(to, targetFields) });
+      const formatted = isFormattedText(from, sourceFields);
+      const value = convert(old[fid], from, to, addOption, { from: formatted, to: isFormattedText(to, targetFields) });
       if (value !== undefined) cells[to.id] = value;
-      else if (to.type === "number" && from.type !== "number" && cellText(old[fid]).trim()) unread++;
+      const left = leftOver(old[fid], from, to, value, formatted);
+      if (!left) continue;
+      if (restricted(from) || restricted(to)) unread++;
+      else {
+        kept++;
+        rest += `<p><strong>${escaped(from.name)}:</strong> ${escaped(left).replaceAll("\n", "<br>")}</p>`;
+      }
     }
     // Tag-backed properties: missing tags created where allowed (#79).
     cells = await tagCells(user, target, targetFields, cells, false);
-    const html = String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "");
+    const html = rest
+      ? (await ensureRowDocument(row)).html
+      : String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "");
     const fileIds = new Set([...JSON.stringify(cells).matchAll(FILE_URL), ...html.matchAll(FILE_URL)].map((m) => m[1].toLowerCase()));
     if (b.mode === "copy") {
       // New files for the copy, and the references changed accordingly.
@@ -244,7 +271,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
         rid,
         row.id,
       );
-      if (html) await replaceRowDocument(rid, rewrite(html), user.id);
+      if (html || rest) await replaceRowDocument(rid, withRest(rewrite(html), rest), user.id);
       results.push(rid);
     } else {
       // Links and the publication of the record end with the move (#231).
@@ -258,6 +285,11 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
         user.id, nowText(),
         row.id,
       );
+      if (rest) {
+        // The text without them stays a version.
+        await snapshotRow(user, target.id, row.id);
+        await replaceRowDocument(row.id, withRest(html, rest), user.id);
+      }
       // Its sub-pages (#231) stay below it, in the target database.
       await moveRecordSubPages(user, source, target, row.id);
       // Everything that belongs to the record moves along.
@@ -283,7 +315,7 @@ export async function transferRows(user: Identity, sourcePageId: string, raw: un
   await maintainRowOrders(target.id);
   if (b.mode === "move") await maintainRowOrders(source.id);
   for (const rid of results) await rowCreated(user, target, rid);
-  return { ids: results, created, target: target.id, count: results.length, unread };
+  return { ids: results, created, target: target.id, count: results.length, unread, kept };
 }
 
 // Databases a person can move or copy records into (same workspace).
