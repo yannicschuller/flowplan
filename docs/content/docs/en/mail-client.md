@@ -164,7 +164,7 @@ Mail needs a connection to the Flowplan server. Lists and opened mails stay cach
 - The mail server must support **TLS 1.3**; servers with only TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS), never unencrypted.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open, without push notifications through the server; only the apps announce mail when closed ([Notifications](#notifications)).
+- Mail only works while Flowplan is open; only the apps announce mail when it is closed ([Notifications](#notifications)).
 
 ## Privacy and the relay {since=0.16.0}
 
