@@ -3898,7 +3898,7 @@ html {
 /* The groups of a property's settings (Standardwert, Pflichtfeld,
    Sichtbarkeit; components/settings-dialog.tsx): a little room above
    each, selects of one width. */
-:is(.field-access, .field-default, .field-required).sd-group {
+:is(.field-access, .field-default, .field-required, .field-search).sd-group {
   margin-top: 8px;
 }
 :is(.field-access, .field-default).sd-group .sd-row:not(.wide) > .sd-row-control > .fp-select {
@@ -9159,7 +9159,7 @@ button.record-value:focus-visible {
    row (a pencil at its end) opens the editor. */
 .record-value-wrap.with-links > :is(.cell-link, .cell-link-text, .record-value-links) {
   min-width: 0;
-  padding: 4px 0 4px 8px;
+  padding: 4px 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
