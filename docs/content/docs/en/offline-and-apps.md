@@ -102,13 +102,13 @@ The preview asks whether to save **as a page**, **as a record** in a database or
 
 ### Web clipper in the browser
 
-Under **Settings → Web clipper** you find the button **Save to Flowplan**. Dragged into the bookmarks bar, it opens a window on any web page with title, address and selected text – the same preview as when sharing. It closes after saving.
+Under **Settings → Web clipper** you find the button **Save to Flowplan**. Dragged into the bookmarks bar, it opens a window on any web page with title, address and selected text – the same preview as when sharing.
 
 ### Capture into a database
 
-For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. The record is saved in the chosen database, or waits on the device until you are online.
+For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. The record lands in the chosen database; without a connection it waits on the device.
 
-**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** puts the preview into the fields; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
+**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** takes the preview; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
 
 **Template** picks one of the database's [record templates](/templates#record-templates). **+ Property** sets the new record's properties, as in the [desktop app](/desktop-capture#setting-any-property). {since=0.17.1}
 

@@ -32,11 +32,12 @@ test("quick capture: properties of the new record", async ({ page }) => {
   const { rowId: sample } = await command({ action: "capture.record", pageId: people, title: "Muster", fields: { kind: "Held", age: 7 } });
   const templated = await page.request.post("/api/command", { headers: { origin }, data: { action: "row.template.save", pageId: people, rowId: sample, name: "Heldin" } });
   expect(templated.ok(), await templated.text()).toBe(true);
-  await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: people });
 
   await page.goto("/#capture");
   const sheet = page.getByRole("dialog", { name: "Erfassen" });
   await sheet.getByLabel("Titel", { exact: true }).fill("Mira");
+  // Chosen here: the default is the shared demo account's, other specs set it.
+  await sheet.getByLabel("Datenbank", { exact: true }).selectOption(people);
   await sheet.getByLabel("Vorlage", { exact: true }).selectOption({ label: "Heldin" });
   const add = async (name: string) => {
     await sheet.getByRole("button", { name: "Eigenschaft", exact: true }).click();
