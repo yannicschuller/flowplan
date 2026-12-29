@@ -33,13 +33,15 @@ import { captureImprovable, captureImproveChanged, captureImproveSource, lostCap
 import { useLocale, useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./ai-context";
-import { CaptureEntryChosen, CaptureEntrySearch, type CaptureEntryHit } from "./capture-entry";
+import type { CaptureEntryHit } from "./capture-entry";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
 import { loadView } from "./load-view";
 
-// Loaded once the sheet is open: its selects and date fields would otherwise
-// come with every page.
-const CaptureProperties = dynamic(() => loadView(() => import("./capture-properties").then((m) => m.CaptureProperties)), { ssr: false });
+// Loaded once they show, not with every page. Both ask the server: without a
+// connection the sheet does without the properties, and says nothing.
+const CaptureProperties = dynamic(() => loadView(() => import("./capture-properties").then((m) => m.CaptureProperties), { quiet: true }), { ssr: false });
+const CaptureEntrySearch = dynamic(() => loadView(() => import("./capture-entry").then((m) => m.CaptureEntrySearch)), { ssr: false });
+const CaptureEntryChosen = dynamic(() => loadView(() => import("./capture-entry").then((m) => m.CaptureEntryChosen)), { ssr: false });
 
 type Improve = {
   phase: "running" | "done" | "error";
