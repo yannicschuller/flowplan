@@ -35,6 +35,7 @@ Oben rechts steht, wohin gespeichert wird. Zur Wahl stehen:
 | eine **Datenbank** | ein neuer Eintrag; ihre Standardvorlage gilt, Kürzel füllen ihre Eigenschaften |
 | ein **Journal** | angehängt an den **heutigen Eintrag** – fehlt der Tag noch, legt Flowplan ihn an |
 | eine **Seite** | unten an die Seite angehängt, als neuer Absatz oder als Aufgabe – in die Aufgabenliste, mit der sie endet {since=0.14.3} |
+| ein vorhandener **Eintrag** | dasselbe im Text des Eintrags, gefunden am Titel (Server 0.17.1, nächste Desktop-Version) |
 
 Die Liste zeigt nur, wo du schreiben darfst. Zuletzt benutzte Ziele stehen oben; die App startet je Profil mit dem zuletzt gewählten.
 
