@@ -68,7 +68,7 @@ Das kopierte Original behält sein Kästchen (leer oder halb gefüllt) mit einem
 - **Ort**: frei eintragen; **Standort** speichert zusätzlich die Koordinaten des Geräts mit einem Link zur Karte.
 - **Termine**: Einträge aller Datenbanken mit Datum, die du sehen darfst, samt Wiederholungen. Unter **Journal einrichten → Tagesleiste** lässt sich zusätzlich ein Kalender per iCal-Link einbinden (Google, Apple, Outlook, Nextcloud …).
 
-Den iCal-Link fügst du auch über **Kalender verbinden** ein (Einstellungen → Kalender & Issues oder die Schnellsuche): Link einfügen, **Verbinden** – Flowplan prüft ihn und zeigt, wie viele Termine er hat. {since=0.14.1}
+Den iCal-Link fügst du auch über **Kalender verbinden** ein (Einstellungen → Kalender & Issues oder die Schnellsuche): Link einfügen, **Weiter einrichten**, unter **Wo** das Journal wählen. Seine Termine stehen auch in [Alle Kalender](/device-calendars#kalender-per-ical-link). {since=0.17.1}
 
 **Termine aus** {since=0.13.0} (ebenda): ein Häkchen je Datenbank mit Datum, die du sehen darfst (samt Bereich), und für den iCal-Kalender. Voreingestellt ist alles an, auch neue Datenbanken. Bei mehreren Datumseigenschaften wählst du, welche zählt.
 

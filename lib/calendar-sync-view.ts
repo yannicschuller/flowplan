@@ -33,7 +33,11 @@ export type CalendarSyncStatus = {
   providers: { id: CalendarSyncProvider; configured: boolean }[];
   connections: { id: string; provider: CalendarSyncProvider; account: string; lastError: string | null; createdAt: number; sync?: boolean }[];
   mappings: CalendarSyncMapping[];
+  // The person's calendars by iCal link (#1924, lib/ical-calendars.ts), in
+  // the settings and the wizard; never the link itself, only its host.
+  subscriptions?: IcalSubscriptionView[];
 };
+export type IcalSubscriptionView = { id: string; name: string; color: string | null; host: string; workspaceId: string; workspace: string; state: "ok" | "pending" | "failed" };
 
 // Views that have a date: their own date property or the first one.
 export const datedViews = (fields: Field[], views: View[]) =>

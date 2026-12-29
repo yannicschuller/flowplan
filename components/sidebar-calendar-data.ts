@@ -6,10 +6,15 @@
 import { api } from "./ui";
 import { localDay, localZone } from "./home/format";
 import { prefetchedOr, tabPrefetch } from "@/lib/tab-prefetch";
+import type { AgendaEvent } from "@/lib/sidebar-month";
 import type { MeetingListItem } from "./scheduling/meeting-format";
 
-export type DayEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string };
-export type WidgetAnswer = { widgets: { id: string; ok: boolean; data?: { items?: DayEvent[]; calendars?: number; total?: number } }[] };
+export type DayEvent = AgendaEvent;
+export type WidgetAnswer = { widgets: { id: string; ok: boolean; data?: { items?: DayEvent[]; calendars?: number; total?: number; stale?: string[]; pending?: boolean } }[] };
+
+// The person's dated tasks from documents among the events (#1924); records
+// are there through their calendars. More than the widget lists.
+export const AGENDA_CONFIG = { tasks: "documents", max: 40 } as const;
 
 const DAY_MS = 86_400_000;
 // The agenda's days (today and the six after it): events and meetings.
@@ -21,7 +26,7 @@ function agendaEventsAsk(workspaceId: string) {
     workspaceId,
     today: localDay(),
     zone: localZone(),
-    widgets: [{ id: "sidebar-agenda", kind: "calendar", config: { range: "week", tasks: false, max: 10 } }],
+    widgets: [{ id: "sidebar-agenda", kind: "calendar", config: { range: "week", ...AGENDA_CONFIG } }],
   };
   return { key: `sidebar-calendar:${JSON.stringify(body)}`, load: () => api<WidgetAnswer>("/api/home/data", body) };
 }

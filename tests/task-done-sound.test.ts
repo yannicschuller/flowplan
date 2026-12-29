@@ -77,6 +77,7 @@ test("the surfaces chime on ticking off only, documents and databases do not", (
   assert.match(myTasks, /if \(applied\.checked === true && !task\.checked\) taskTicked\(true\);/);
   assert.match(myTasks, /if \(checked && !record\.done\) taskTicked\(true\);/);
   assert.match(read("components/home/widgets.tsx"), /taskTicked\(true\);\s*setDone\(/);
+  assert.match(read("components/calendar-tick.tsx"), /taskTicked\(true\);/);
   for (const file of ["components/editor.tsx", "components/query-block-view.tsx"]) assert.doesNotMatch(read(file), /taskTicked|task-done-sound/, file);
   // The chime is drawn with Web Audio: no audio file, no host for the CSP.
   assert.doesNotMatch(read("lib/task-done-sound-client.ts"), /new Audio\(|\.mp3|\.ogg|\.wav|fetch\(/);
@@ -84,12 +85,12 @@ test("the surfaces chime on ticking off only, documents and databases do not", (
 
 test("the stylesheet pops the ticked box only with full motion", () => {
   const css = read("app/globals.css");
-  const at = css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  :root:not([data-motion]) :is(.my-tasks-group li, .my-task-card, .home-tasks li) input[type=\"checkbox\"][data-ticked]");
+  const at = css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  :root:not([data-motion]) :is(.my-tasks-group li, .my-task-card, .home-tasks li, .calendar-tick) input[type=\"checkbox\"][data-ticked]");
   assert.ok(at > 0, "the animation is guarded by reduced motion and the motion setting");
   assert.match(css.slice(at, at + 400), /animation: task-tick \d+ms/);
   assert.match(css, /@keyframes task-tick \{/);
   assert.equal(sound.TASK_TICKED_ATTR, "data-ticked");
-  for (const place of [".my-tasks-group li", ".my-task-card", ".home-tasks li"]) assert.ok(sound.TASK_TICK_SURFACES.includes(place), place);
+  for (const place of [".my-tasks-group li", ".my-task-card", ".home-tasks li", ".calendar-tick"]) assert.ok(sound.TASK_TICK_SURFACES.includes(place), place);
   assert.match(read("lib/motion.ts"), /box\.closest\(TASK_TICK_SURFACES\)/);
 });
 

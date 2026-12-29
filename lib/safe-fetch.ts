@@ -85,6 +85,8 @@ type Options = {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  // Ends the whole exchange, redirects included (`timeout` is per pause).
+  signal?: AbortSignal;
 };
 // Why an address is not asked at all; safeFetch turns it into its messages,
 // safeStatus's callers (the link check) read the reason.
@@ -402,6 +404,7 @@ export async function safeFetch(
     method,
     headers,
     body,
+    signal,
   }: Options = {},
 ): Promise<Fetched> {
   let url: URL;
@@ -418,7 +421,7 @@ export async function safeFetch(
     }
     let result;
     try {
-      result = await once(url, maxBytes, timeout, accept, allowPrivate, { method, headers, body });
+      result = await once(url, maxBytes, timeout, accept, allowPrivate, { method, headers, body, signal });
     } catch (error) {
       throw new HttpError(502, `Die Seite konnte nicht geladen werden: ${(error as Error).message}`, { service: "web", host: url });
     }

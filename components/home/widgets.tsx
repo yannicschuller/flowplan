@@ -50,12 +50,15 @@ import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { notificationUrl, parsePageLocation, type PageLocation } from "@/lib/page-location";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { dueLabel, dueState } from "@/lib/task-due";
+import { TickBox, canTick, useTicks, type TickTask } from "../calendar-tick";
 import { useCaptureTargets } from "../capture-target";
+import { useExternalEvent, type ExternalEventItem } from "../external-event-open";
 import { Select } from "../select";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import { MAX_FLOWLET_WIDGET_DATA, RECENT_MAX, type ActivityPeriod, type HomeWidget, type WidgetConfig } from "@/lib/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
+import { calendarSwatch } from "@/lib/calendar-color";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
 import { FlowletMenu } from "../flowlet-menu";
@@ -1160,22 +1163,31 @@ function JournalWidget({ widget, config, data }: DataProps<"journal">) {
 }
 
 type AgendaItem = Record<string, any>;
-// One entry of the agenda, opened as the list opens it: its record, or the
-// task's page (and record).
-function AgendaEntry({ item: i }: { item: AgendaItem }) {
+// One entry of the agenda, opened as the list opens it: its record, the
+// task's page (and record), or an iCal event's details (#1924). A task has a
+// box to tick it off.
+function AgendaEntry({ item: i, ticks, onExternal }: { item: AgendaItem; ticks: ReturnType<typeof useTicks>; onExternal: (item: ExternalEventItem) => void }) {
   const t = useT();
   const env = useEnv();
   const open = useOpen();
+  const task: TickTask | null = i.type === "task" && i.pageId ? { pageId: i.pageId, rowId: i.rowId, title: i.title || t("Ohne Text", "No text"), tick: i.tick, tickRecord: i.tickRecord } : null;
+  const done = !!task && ticks.isTicked(task);
+  const show = () => {
+    if (i.external) onExternal({ ...i.external, day: i.day, title: i.title, start: i.start, end: i.end, timed: i.timed, name: i.calendar, swatch: calendarSwatch({ name: i.calendar, color: i.color }) });
+    else if (i.url) open(i.url);
+    else if (i.pageId) env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) });
+  };
   // An entry over midnight shows its end on the day it ends, as in the
   // sidebar's calendar.
   const at = i.timed ? entryTime({ start: Date.parse(i.start), end: Date.parse(i.end || i.start) }, String(i.day)) : null;
   const clock = at && clockTime(new Date(at.ms).toISOString());
   const time = !i.timed ? t("Ganztägig", "All day") : !at ? "…" : at.at === "end" ? t(`bis ${clock}`, `until ${clock}||time`) : clock;
   return (
-    <li>
-      <button type="button" onClick={() => (i.url ? open(i.url) : i.pageId && env.openPage(i.pageId, { pageId: i.pageId, ...(i.rowId ? { rowId: i.rowId } : {}) }))}>
-        {i.type === "task" ? <CheckSquare size={16} aria-hidden /> : <span className="home-agenda-time">{time}</span>}
-        <span>{i.title}</span>
+    <li className={task ? `home-agenda-task${done ? " checked" : ""}` : undefined}>
+      {task && <TickBox title={task.title} checked={done} disabled={!canTick(task)} onTick={() => void ticks.tick(task)} />}
+      <button type="button" onClick={show}>
+        {!task && <span className="home-agenda-time">{time}</span>}
+        <span>{task ? task.title : i.title}</span>
         {/* A device calendar's own colour (#1737) as a dot by its name. */}
         <small className={i.color ? "home-agenda-calendar" : undefined} style={i.color ? ({ "--swatch": i.color } as CSSProperties) : undefined}>
           {i.calendar}
@@ -1184,6 +1196,29 @@ function AgendaEntry({ item: i }: { item: AgendaItem }) {
     </li>
   );
 }
+// Calendars by iCal link that do not answer: said quietly below the entries.
+function StaleCalendars({ names }: { names?: string[] }) {
+  const t = useT();
+  if (!names?.length) return null;
+  return <p className="home-agenda-stale">{t(`Antwortet gerade nicht: ${names.join(", ")}`, `Not answering right now: ${names.join(", ")}`)}</p>;
+}
+// Links that were never read load in the background: asked again a few times.
+function usePendingCalendars(pending: boolean, data: unknown) {
+  const { reload } = useEnv();
+  const tries = useRef(0);
+  useEffect(() => {
+    if (!pending) {
+      tries.current = 0;
+      return;
+    }
+    if (tries.current >= 4) return;
+    const timer = window.setTimeout(() => {
+      tries.current++;
+      reload();
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [pending, data, reload]);
+}
 function noCalendarHint(t: (de: string, en: string) => string) {
   return t("Noch kein Kalender: eine Datenbank mit Kalenderansicht oder ein verbundener Kalender erscheint hier.", "No calendar yet: a database with a calendar view or a connected calendar shows up here.");
 }
@@ -1191,6 +1226,9 @@ function noCalendarHint(t: (de: string, en: string) => string) {
 function CalendarWidget({ widget, config, data }: DataProps<"calendar">) {
   const t = useT();
   const env = useEnv();
+  usePendingCalendars(!!data.pending, data);
+  const ticks = useTicks(env.notifyError);
+  const external = useExternalEvent(env.boot.workspace.id);
   if (config.display === "month") return <CalendarMonth widget={widget} config={config} data={data} />;
   const items = (data.items || []) as AgendaItem[];
   const days = [...new Set(items.map((i) => String(i.day)))];
@@ -1205,11 +1243,13 @@ function CalendarWidget({ widget, config, data }: DataProps<"calendar">) {
             {items
               .filter((i) => i.day === day)
               .map((i, n) => (
-                <AgendaEntry key={`${i.title}:${n}`} item={i} />
+                <AgendaEntry key={`${i.title}:${n}`} item={i} ticks={ticks} onExternal={external.open} />
               ))}
           </ul>
         </div>
       ))}
+      <StaleCalendars names={data.stale} />
+      {external.dialog}
     </>
   );
 }
@@ -1224,10 +1264,12 @@ function CalendarWidget({ widget, config, data }: DataProps<"calendar">) {
 // brings the month of today; another month, and a day whose entries did
 // not all fit in the answer (lib/home-month.ts), the widget asks for
 // itself – the same request, the same sources and permissions.
-type MonthAnswer = { month?: string; calendars?: number; total?: number; items?: AgendaItem[]; counts?: Record<string, number> };
+type MonthAnswer = { stale?: string[]; month?: string; calendars?: number; total?: number; items?: AgendaItem[]; counts?: Record<string, number> };
 function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
   const t = useT();
   const env = useEnv();
+  const ticks = useTicks(env.notifyError);
+  const external = useExternalEvent(env.boot.workspace.id);
   const home = monthOfDay(env.today);
   const [month, setMonth] = useState(home);
   const [picked, setPicked] = useState<string | null>(null);
@@ -1283,7 +1325,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
   useEffect(() => {
     if (!fetchDay) return;
     let current = true;
-    own({ display: "list", range: "today", max: 10, month: undefined }, fetchDay).then(
+    own({ display: "list", range: "today", max: 40, month: undefined }, fetchDay).then(
       (found) => current && remember((c) => ({ days: { ...c.days, [fetchDay]: ((found.items ?? []) as AgendaItem[]).filter((i) => i.day === fetchDay) } })),
       () => current && remember((c) => ({ days: { ...c.days, [fetchDay]: "failed" } })),
     );
@@ -1407,12 +1449,14 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
           ) : (
             <ul className="home-list">
               {dayItems.map((i, n) => (
-                <AgendaEntry key={`${i.title}:${n}`} item={i} />
+                <AgendaEntry key={`${i.title}:${n}`} item={i} ticks={ticks} onExternal={external.open} />
               ))}
             </ul>
           )}
         </div>
       )}
+      <StaleCalendars names={loaded?.stale} />
+      {external.dialog}
     </>
   );
 }

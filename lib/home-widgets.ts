@@ -32,7 +32,9 @@ import { myActivity as myActivityData } from "./my-activity";
 import { shownPageIcon } from "./page-link-icons";
 import { pagePreview } from "./page-preview";
 import { pageRole, requireMember, requirePage } from "./permissions";
+import { datedTasks, editableIn, tickOf } from "./calendar-tasks";
 import { deviceCalendarColors } from "./device-calendar-records";
+import { icalEvents, icalSources, type IcalSource } from "./ical-calendars";
 import { hiddenRowIds } from "./row-access";
 import { htmlText } from "./search-index";
 import { dueMinutes, sortTasks, type OrderedTask } from "./task-order";
@@ -50,6 +52,7 @@ import {
   widgetData,
   widgetOptions,
   writerOf,
+  zonedDay,
   type Context,
   type WidgetTask,
 } from "./mobile-widgets";
@@ -112,18 +115,6 @@ function scopeOf(user: Identity, workspaceId: string): Scope {
   };
   return { user, workspaceId, inside, need, taskLists };
 }
-// Whether the person can tick off tasks in a page.
-function editableIn(user: Identity) {
-  const cache = new Map<string, boolean>();
-  return async (pageId: string) => {
-    if (!cache.has(pageId)) {
-      const access = await pageAccess(user, pageId);
-      cache.set(pageId, !!access && rank[access.role] >= 2 && !access.page.locked && !access.locked && !access.encrypted);
-    }
-    return cache.get(pageId)!;
-  };
-}
-
 // ---- Builders ----
 
 type Builder<K extends ServerWidgetKind> = (ctx: Context, scope: Scope, config: WidgetConfig<K>) => Record<string, unknown> | Promise<Record<string, unknown>>;
@@ -200,54 +191,16 @@ const tasks: Builder<"tasks"> = async (ctx, scope, config) => {
   };
 };
 
-const calendar: Builder<"calendar"> = async (context, scope, config) => {
-  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), (s) => scope.inside(s.pageId)))
-    .slice(0, 10)
-    .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
-  // Entries of a device calendar in its colour (#1737).
-  const ctx: Context = { ...context, colors: await deviceCalendarColors(sources.map((s) => s.pageId)) };
-  if (config.display === "month") return await calendarMonth(ctx, scope, config, sources);
-  const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
-  const last = Temporal.PlainDate.from(ctx.today).add({ days: length - 1 }).toString();
-  // No calendar here: an empty source list would mean "all workspaces".
-  const data = sources.length
-    ? (await widgetData(ctx, "calendar", { sources, range: config.range, tasks: false, max: 10 }, HOME_WIDGET_BYTES))
-    : { from: ctx.today, to: last, items: [] as Record<string, unknown>[], total: 0 };
-  const items = [...((data.items as Record<string, unknown>[]) || [])];
-  // My tasks of these days, as My tasks lists them (#1019): the tasks from
-  // documents and the records of task databases given to the person.
-  if (config.tasks) {
-    const lists = await scope.taskLists("dated", ctx.today, ctx.zone);
-    const inside = (due: string | null): due is string => !!due && due >= ctx.today && due <= last;
-    for (const t of lists.tasks)
-      if (inside(t.due))
-        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
-    // A record a chosen calendar already shows on that day stays an event
-    // (the default task database has a calendar view).
-    const shown = new Set(items.map((i) => `${i.url}:${i.day}`));
-    for (const r of await shownRecords(lists.records))
-      if (inside(r.due) && !shown.has(`${recordUrl(r.pageId, r.rowId)}:${r.due}`))
-        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
-  }
-  items.sort((a, b) => String(a.day).localeCompare(String(b.day)) || Number(b.type === "event") - Number(a.type === "event") || String(a.start).localeCompare(String(b.start)));
-  return { from: ctx.today, to: last, calendars: sources.length, total: items.length, items: items.slice(0, config.max) };
-};
-
-// The "Month" display (#1495): the entries of one month – the month of
-// today, or the one the widget pages to –, from the same sources, with the
-// same permissions and the same tasks as the list. Every day's number of
-// entries (the grid's marks), and the entries themselves while they fit;
-// a day left out is asked for on its own (display "list", range "today").
-export const MONTH_BYTES = 40_000;
-export const MONTH_ITEMS = 400;
-async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"calendar">, sources: { pageId: string; viewId?: string }[]) {
-  const month = config.month ?? monthOfDay(ctx.today);
-  const days = monthDays(month);
+type CalendarSource = { pageId: string; viewId?: string };
+// The entries of the calendars on these days, each once, on its first day:
+// databases, iCal links (#1924) and My tasks. `stale`: calendars whose link
+// does not answer, `pending`: links that are still loading (the browser asks
+// again).
+async function agendaItems(ctx: Context, scope: Scope, config: WidgetConfig<"calendar">, sources: CalendarSource[], links: IcalSource[], days: string[]) {
   const first = days[0],
     last = days[days.length - 1];
-  const events = await flatMapAsync(sources, async (s) => await sourceEvents(ctx.user, s, days, ctx.zone));
   const seen = new Set<string>();
-  const items: Record<string, unknown>[] = events
+  const items: Record<string, unknown>[] = (await flatMapAsync(sources, async (s) => await sourceEvents(ctx.user, s, days, ctx.zone)))
     .filter((e) => {
       const key = `${e.rowId}:${e.day}:${e.start}`;
       if (seen.has(key)) return false;
@@ -255,16 +208,28 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
       return true;
     })
     .map((e) => ({ type: "event", title: e.title, day: e.day, start: e.start, end: e.end, timed: e.timed, calendar: e.calendar, url: e.url, ...colorOf(ctx, e.pageId) }));
+  const external = await icalEvents(links, first, last, ctx.zone);
+  const link = new Map(external.calendars.map((c) => [c.id, c]));
+  for (const e of external.items) {
+    const day = e.timed ? zonedDay(Date.parse(e.start), ctx.zone) : e.start;
+    const { name, color } = link.get(e.calendar)!;
+    items.push({ type: "event", title: clip(e.title, 120), day: day < first ? first : day, start: e.start, end: e.end, timed: e.timed, calendar: name, ...(color ? { color } : {}), external: { calendar: e.calendar, key: e.key } });
+  }
+  // My tasks of these days, as My tasks lists them (#1019): the tasks from
+  // documents and the records of task databases given to the person.
   if (config.tasks) {
-    const lists = await scope.taskLists("dated", ctx.today, ctx.zone);
     const inside = (due: string | null): due is string => !!due && due >= first && due <= last;
+    const canEdit = editableIn(ctx.user);
+    const lists = config.tasks === "documents" ? { tasks: await datedTasks(ctx.user, scope.workspaceId, ctx.today), records: [] } : await scope.taskLists("dated", ctx.today, ctx.zone);
     for (const t of lists.tasks)
       if (inside(t.due))
-        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId });
+        items.push({ type: "task", title: clip(t.text, 120), day: t.due, start: t.due, end: t.due, timed: false, calendar: clip(t.title || untitled(), 40), pageId: t.pageId, rowId: t.rowId, tick: tickOf(t, await canEdit(t.pageId)) });
+    // A record a chosen calendar already shows on that day stays an event
+    // (the default task database has a calendar view).
     const shown = new Set(items.map((i) => `${i.url}:${i.day}`));
     for (const r of await shownRecords(lists.records))
       if (inside(r.due) && !shown.has(`${recordUrl(r.pageId, r.rowId)}:${r.due}`))
-        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId });
+        items.push({ type: "task", title: clip(r.title || untitled(), 120), day: r.due, start: r.due, end: r.due, timed: false, calendar: clip(r.database || untitled(), 40), pageId: r.pageId, rowId: r.rowId, ...(r.doneEditable ? { tickRecord: true } : {}) });
   }
   items.sort(
     (a, b) =>
@@ -274,7 +239,40 @@ async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"c
       String(a.start).localeCompare(String(b.start)) ||
       String(a.title).localeCompare(String(b.title)),
   );
-  return { display: "month", month, from: first, to: last, calendars: sources.length, ...fitMonth(items, MONTH_BYTES, MONTH_ITEMS) };
+  const stale = external.calendars.filter((c) => c.state === "failed").map((c) => c.name);
+  return { items, calendars: sources.length + links.length, ...(stale.length ? { stale } : {}), ...(external.calendars.some((c) => c.state === "pending") ? { pending: true } : {}) };
+}
+
+const calendar: Builder<"calendar"> = async (context, scope, config) => {
+  // The iCal calendars among the chosen ones (nothing chosen: all).
+  const chosen = new Set(config.sources.map((s) => s.pageId));
+  const links = (await icalSources(context.user, scope.workspaceId)).filter((s) => !chosen.size || chosen.has(s.id));
+  const link = new Set(links.map((s) => s.id));
+  const sources = (await filterAsync(config.sources.length ? config.sources : await calendarSourceList(context.user, 60), async (s) => !link.has(s.pageId) && (await scope.inside(s.pageId))))
+    .slice(0, 10)
+    .map((s) => ({ pageId: s.pageId, ...(s.viewId ? { viewId: s.viewId } : {}) }));
+  // Entries of a device calendar in its colour (#1737).
+  const ctx: Context = { ...context, colors: await deviceCalendarColors(sources.map((s) => s.pageId)) };
+  if (config.display === "month") return await calendarMonth(ctx, scope, config, sources, links);
+  const length = config.range === "today" ? 1 : config.range === "3days" ? 3 : 7;
+  const days = Array.from({ length }, (_, i) => Temporal.PlainDate.from(ctx.today).add({ days: i }).toString());
+  const { items, ...rest } = await agendaItems(ctx, scope, config, sources, links, days);
+  return { from: days[0], to: days[days.length - 1], ...rest, total: items.length, items: fitMonth(items, LIST_BYTES, config.max).items };
+};
+
+// The "Month" display (#1495): the entries of one month – the month of
+// today, or the one the widget pages to –, from the same sources, with the
+// same permissions and the same tasks as the list. Every day's number of
+// entries (the grid's marks), and the entries themselves while they fit;
+// a day left out is asked for on its own (display "list", range "today").
+export const MONTH_BYTES = 40_000;
+export const MONTH_ITEMS = 400;
+const LIST_BYTES = 30_000;
+async function calendarMonth(ctx: Context, scope: Scope, config: WidgetConfig<"calendar">, sources: CalendarSource[], links: IcalSource[]) {
+  const month = config.month ?? monthOfDay(ctx.today);
+  const days = monthDays(month);
+  const { items, ...rest } = await agendaItems(ctx, scope, config, sources, links, days);
+  return { display: "month", month, from: days[0], to: days[days.length - 1], ...rest, ...fitMonth(items, MONTH_BYTES, MONTH_ITEMS) };
 }
 
 // The person's journal in this workspace: their own first.
@@ -584,7 +582,13 @@ export async function homeOptions(user: Identity, query: { workspaceId: string |
   const scope = scopeOf(user, workspaceId);
   switch (query.kind) {
     case "calendar":
-      return { calendars: await filterAsync(await calendarSourceList(user, 60), (c) => scope.inside(c.pageId)) };
+      // `kind` "ical": an iCal link (#1924), chosen by its id like a page.
+      return {
+        calendars: [
+          ...(await filterAsync(await calendarSourceList(user, 60), (c) => scope.inside(c.pageId))),
+          ...(await icalSources(user, workspaceId)).map((s) => ({ pageId: s.id, name: "", database: s.name, synced: null, kind: "ical" as const })),
+        ],
+      };
     case "habits":
       return { habits: await filterAsync(await habitDatabases(user), (d) => scope.inside(d.id)) };
     case "study": {

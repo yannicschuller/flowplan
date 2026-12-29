@@ -1,5 +1,5 @@
 ---
-keywords: Alle Kalender, gemeinsamer Kalender, Kalender ausblenden, Gerätekalender, Kalender, Farbe, Kalenderfarbe, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
+keywords: iCal, iCal-Link abonnieren, ICS, webcal, Proton, Feiertage, Aufgaben im Kalender, Alle Kalender, gemeinsamer Kalender, Kalender ausblenden, Gerätekalender, Kalender, Farbe, Kalenderfarbe, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
 ---
 
 # Gerätekalender
@@ -38,6 +38,21 @@ Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in de
 
 In der Liste daneben (auf dem Handy darüber, unter **Kalender**) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die gewählte Ansicht auf diesem Gerät. Ein Klick öffnet den Termin; verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin.
 
+### Kalender per iCal-Link {since=0.17.1}
+
+Kalender, die einen iCal-Link anbieten (Proton, Google, Outlook, Nextcloud, Feiertage, Müllabfuhr …), abonnierst du unter **Einstellungen → Kalender & Issues → Kalender verbinden**: Link einfügen, **Verbinden**. Mit **Weiter einrichten** wählst du vorher Name und Farbe. Die Termine stehen dann in **Alle Kalender**, in der Agenda der [Startseite](/home-widgets) und im Tab **Kalender** der Seitenleiste.
+
+- **Nur für dich:** Niemand sonst sieht deine iCal-Kalender. Sie gelten in dem Arbeitsbereich, in dem du sie hinzufügst; bis zu 20 je Person. Der Link wird verschlüsselt gespeichert und nirgends wieder angezeigt.
+- **Nur lesend:** Ein Klick auf einen Termin zeigt Zeit, Ort und Beschreibung. Ändern kannst du ihn dort, wo er herkommt.
+- **Aktualität:** Flowplan holt einen Kalender höchstens alle zehn Minuten neu, wenn du eine der Ansichten öffnest. Antwortet er nicht, bleiben die zuletzt geladenen Termine stehen, und neben dem Namen steht **Antwortet gerade nicht**. Abgesagte Termine erscheinen nicht.
+- **Umbenennen, Farbe, Entfernen:** unter **Einstellungen → Kalender & Issues → Verbundene Kalender**.
+
+Der iCal-Link eines [Journals](/journal) erscheint hier ebenfalls, für alle, die das Journal bearbeiten dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da.
+
+### Meine Aufgaben {since=0.17.1}
+
+Der Eintrag **Meine Aufgaben** in der Liste zeigt deine offenen Aufgaben mit Datum aus Dokumenten an ihrem Tag, dieselben wie in [Meine Aufgaben](/tasks-in-documents#aufgaben-mit-person-und-datum). Ein Häkchen erledigt die Aufgabe, **Rückgängig** nimmt es zurück; ein Klick auf den Text öffnet ihre Stelle. Eine wiederkehrende Aufgabe steht an ihrem nächsten Tag. Einträge aus Datenbanken stehen in ihrem eigenen Kalender.
+
 ### Ein Meeting vom Kalender aus planen {since=0.17.1}
 
 Sind [geplante Meetings](/scheduled-meetings) eingeschaltet und darfst du im Arbeitsbereich bearbeiten, planst du sie hier direkt:
@@ -64,6 +79,6 @@ Danach bringt ein Gerät die Termine, und das andere ändert nichts. Hat das ers
 
 ## Übersicht und Trennen {since=0.16.0}
 
-**Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
+**Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben iCal-Links, Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
 
 Für Admins: Der Gerätekalender gehört zum Kalender-Abgleich; ist der für die Instanz ausgeschaltet, nimmt der Server keine Gerätekalender an. Die Schnittstelle der Apps steht in der [OpenAPI-Beschreibung](/openapi) (`/api/device-calendars`).

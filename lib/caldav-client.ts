@@ -634,7 +634,9 @@ export type IcsExpansion = { occurrences: IcsOccurrence[]; series: boolean; unsu
 export const icsOccurrences = (ics: string, zone: string, window: IcsWindow, max = 500): IcsExpansion | null => occurrencesIn(readCalendar(ics), zone, window, max);
 // A whole calendar in one text (an ICS feed): each event on its own – a
 // series with its overrides by their UID. null: one that cannot be read.
-export function feedOccurrences(ics: string, zone: string, window: IcsWindow, max = 500): (IcsExpansion | null)[] {
+// `near`: single events clearly outside the window are left out unread.
+// `stop`: asked before each event; true ends the reading there.
+export function feedOccurrences(ics: string, zone: string, window: IcsWindow, max = 500, { near = false, stop }: { near?: boolean; stop?: () => boolean } = {}): (IcsExpansion | null)[] {
   const cal = readCalendar(ics);
   const groups: Property[][][] = [];
   const overrides = new Map<string, Property[][]>();
@@ -656,7 +658,25 @@ export function feedOccurrences(ics: string, zone: string, window: IcsWindow, ma
     if (group) group.push(...events);
     else groups.push(events);
   }
-  return groups.map((events) => occurrencesIn({ events, locations: cal.locations }, zone, window, max));
+  const from = plainDay(window.from.subtract({ hours: 48 })),
+    to = plainDay(window.to.add({ hours: 48 }));
+  const out: (IcsExpansion | null)[] = [];
+  for (const events of groups) {
+    if (near && events.length === 1 && farFrom(events[0], from, to)) continue;
+    if (stop?.()) break;
+    out.push(occurrencesIn({ events, locations: cal.locations }, zone, window, max));
+  }
+  return out;
+}
+const plainDay = (instant: Temporal.Instant) => instant.toString().slice(0, 10).replace(/-/g, "");
+// A single event whose days, as written, lie outside [from, to].
+function farFrom(event: Property[], from: string, to: string) {
+  if (event.some((p) => ["RRULE", "RDATE", "RECURRENCE-ID", "DURATION"].includes(p.name))) return false;
+  const dayOf = (name: string) => /^\d{8}/.exec(event.find((p) => p.name === name)?.value.trim() || "")?.[0];
+  const start = dayOf("DTSTART");
+  if (!start) return false;
+  const end = dayOf("DTEND") ?? start;
+  return start > to || (end > start ? end : start) < from;
 }
 function occurrencesIn(cal: Calendar, zone: string, window: IcsWindow, max: number): IcsExpansion | null {
   if (!cal.events.length) return null;

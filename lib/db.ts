@@ -2324,11 +2324,21 @@ function migrate(d: DatabaseSync) {
   // ignores the column and opens the first view, so no new number.
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "last_view"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN last_view TEXT");
+  // Calendars by iCal link of a person (#1924, lib/ical-calendars.ts):
+  // ical_subscriptions. An older version ignores the table; its rows go with
+  // the account and the workspace. No new number.
+  migrateIcalSubscriptions(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
+}
+// `secret`: the link, sealed (whoever has it reads the calendar); `host` is
+// what the settings show of it.
+function migrateIcalSubscriptions(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS ical_subscriptions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,secret TEXT NOT NULL,name TEXT NOT NULL,color TEXT,host TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS ical_subscriptions_user ON ical_subscriptions(user_id,workspace_id);`);
 }
 // Schema 141 – error_digest_state (lib/error-digest.ts): per error
 // signature ("fp-err-v1-…", computed from error_groups when reading) when it

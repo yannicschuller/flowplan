@@ -81,6 +81,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A calendar by iCal link that does not answer or still loads (#1924). */
+.all-calendars-name small {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
 /* All seven days of the week beside the list, from a window of about
    1350 px on (the phone's width of app/globals.css); below, it scrolls. */
 .all-calendars .calendar-hours-scroll.week .calendar-hours {

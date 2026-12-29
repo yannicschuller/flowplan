@@ -160,6 +160,15 @@ function periodStart(rule: Rule, anchor: Temporal.PlainDate, k: number) {
   return anchor.with({ month: 1, day: 1 }).add({ years: step });
 }
 
+// How many whole periods lie before `from`, with room to spare on both sides.
+function periodsBefore(rule: Rule, anchor: Temporal.PlainDate, from: Temporal.Instant) {
+  const date = from.toZonedDateTimeISO("UTC").toPlainDate().subtract({ days: 2 });
+  if (Temporal.PlainDate.compare(date, anchor) <= 0) return 0;
+  const days = anchor.until(date, { largestUnit: "days" }).days;
+  const passed = rule.freq === "DAILY" ? days : rule.freq === "WEEKLY" ? days / 7 : rule.freq === "MONTHLY" ? days / 31 : days / 366;
+  return Math.max(0, Math.floor(passed / rule.interval) - 2);
+}
+
 const toInstant = (start: Extract<RuleStart, { allDay: false }>, date: Temporal.PlainDate) =>
   date.toPlainDateTime(start.dateTime.toPlainTime()).toZonedDateTime(start.zone).toInstant();
 
@@ -188,7 +197,10 @@ export function expandRule(text: string, start: RuleStart, from: Occurrence, to:
   const first = occurrence(anchor);
   let count = 1;
   if (!after(from, first) && !after(first, to)) starts.push(first);
-  for (let k = 0; k < MAX_PERIODS; k++) {
+  // Without COUNT nothing before `from` matters: a series of many years
+  // starts at the period before it instead of walking through all of them.
+  const skipped = rule.count === null ? periodsBefore(rule, anchor, instantOf(from)) : 0;
+  for (let k = skipped; k < skipped + MAX_PERIODS; k++) {
     const period = periodStart(rule, anchor, k);
     // Every candidate of a period is on or after its start.
     if (after(occurrence(period), to)) return { starts, complete: true, unsupported: null };

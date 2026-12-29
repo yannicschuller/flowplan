@@ -331,6 +331,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Device calendars (lib/device-calendars.ts): the links move along; where
   // both synced the same calendar of the same device, the target's stays.
   "device_calendar_links.user_id": "move",
+  // Calendars by iCal link (#1924, lib/ical-calendars.ts).
+  "ical_subscriptions.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",

@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Kalender: Proton-, Google- oder Feiertagskalender per iCal-Link stehen jetzt in „Alle Kalender“, in der Agenda und in der Seitenleiste, nur für dich sichtbar. Dazu kommen deine Aufgaben mit Datum aus Dokumenten, zum Abhaken direkt im Kalender.",
+  "en": "Calendars: Proton, Google or public holiday calendars by iCal link are now in “All calendars”, the agenda and the sidebar, visible only to you. Your tasks with a date from documents are there too, to tick off right in the calendar.",
+  "fr": "Calendriers : les agendas Proton, Google ou de jours fériés ajoutés par lien iCal apparaissent dans « Tous les calendriers », l’agenda et la barre latérale, visibles par vous seul. Vos tâches datées issues de documents s’y trouvent aussi, à cocher sur place.",
+  "zh": "日历：通过 iCal 链接订阅的 Proton、Google 或节假日日历现在会显示在“所有日历”、日程和侧边栏中，仅您可见。文档中带日期的任务也会显示，可直接在日历中勾选完成。",
+  "issues": [
+    1924
+  ]
+}

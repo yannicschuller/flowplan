@@ -3484,7 +3484,7 @@
     "GOOGLE_CALENDAR_CLIENT_ID / GOOGLE_CALENDAR_CLIENT_SECRET leer OAuth-Client (Typ „Webanwendung“) aus der Google Cloud Console, mit aktivierter Google Calendar API und den Bereichen, die ihr nutzt. Weiterleitungs-URI: /api/calendar-sync/callback/google.",
     "MS_CALENDAR_CLIENT_ID / MS_CALENDAR_CLIENT_SECRET leer App-Registrierung in Microsoft Entra ID (Web-Plattform) mit den delegierten Berechtigungen, die ihr nutzt, und offline_access. Weiterleitungs-URI: /api/calendar-sync/callback/microsoft.",
     "FLOWPLAN_CALDAV_SYNC an off blendet den Kalender-Sync mit CalDAV-Servern aus (er braucht keine App-Registrierung). {since=0.11.5}",
-    "FLOWPLAN_CALDAV_ALLOW_PRIVATE leer true erlaubt CalDAV-Server (ab 0.16.0 auch iCal-Links von Räumen) im eigenen Netz und dorthin auch http://; leer folgt FLOWPLAN_WEBHOOK_ALLOW_PRIVATE. {since=0.11.5}",
+    "FLOWPLAN_CALDAV_ALLOW_PRIVATE leer true erlaubt CalDAV-Server (ab 0.16.0 auch iCal-Links von Räumen, ab 0.17.1 abonnierte) im eigenen Netz und dorthin auch http://; leer folgt FLOWPLAN_WEBHOOK_ALLOW_PRIVATE. {since=0.11.5}",
     "FLOWPLAN_CALDAV_ALLOWED_HOSTS leer Nur diese CalDAV-Server dürfen verbunden werden, mit Komma getrennt; .example.org erlaubt alle Unteradressen (für iCloud .icloud.com). Leer: jeder öffentliche Server. Gilt auch für bestehende Verbindungen. {since=0.11.5}",
     "MS_CALENDAR_TENANT common common (Geschäfts- und private Konten), organizations oder die ID eines Mandanten.",
     "Die Aktualisierungs-Tokens der Personen liegen versiegelt in der Datenbank (wie alle gespeicherten Geheimnisse)."
@@ -5737,6 +5737,29 @@
   {
    "slug": "device-calendars",
    "page": "Gerätekalender",
+   "heading": "Kalender per iCal-Link",
+   "anchor": "kalender-per-ical-link",
+   "paragraphs": [
+    "Kalender, die einen iCal-Link anbieten (Proton, Google, Outlook, Nextcloud, Feiertage, Müllabfuhr …), abonnierst du unter Einstellungen → Kalender & Issues → Kalender verbinden: Link einfügen, Verbinden. Mit Weiter einrichten wählst du vorher Name und Farbe. Die Termine stehen dann in Alle Kalender, in der Agenda der Startseite und im Tab Kalender der Seitenleiste.",
+    "– Nur für dich: Niemand sonst sieht deine iCal-Kalender. Sie gelten in dem Arbeitsbereich, in dem du sie hinzufügst; bis zu 20 je Person. Der Link wird verschlüsselt gespeichert und nirgends wieder angezeigt.",
+    "– Nur lesend: Ein Klick auf einen Termin zeigt Zeit, Ort und Beschreibung. Ändern kannst du ihn dort, wo er herkommt.",
+    "– Aktualität: Flowplan holt einen Kalender höchstens alle zehn Minuten neu, wenn du eine der Ansichten öffnest. Antwortet er nicht, bleiben die zuletzt geladenen Termine stehen, und neben dem Namen steht Antwortet gerade nicht. Abgesagte Termine erscheinen nicht.",
+    "– Umbenennen, Farbe, Entfernen: unter Einstellungen → Kalender & Issues → Verbundene Kalender.",
+    "Der iCal-Link eines Journals erscheint hier ebenfalls, für alle, die das Journal bearbeiten dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Meine Aufgaben",
+   "anchor": "meine-aufgaben",
+   "paragraphs": [
+    "Der Eintrag Meine Aufgaben in der Liste zeigt deine offenen Aufgaben mit Datum aus Dokumenten an ihrem Tag, dieselben wie in Meine Aufgaben. Ein Häkchen erledigt die Aufgabe, Rückgängig nimmt es zurück; ein Klick auf den Text öffnet ihre Stelle. Eine wiederkehrende Aufgabe steht an ihrem nächsten Tag. Einträge aus Datenbanken stehen in ihrem eigenen Kalender."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
    "heading": "Ein Meeting vom Kalender aus planen",
    "anchor": "ein-meeting-vom-kalender-aus-planen",
    "paragraphs": [
@@ -5774,7 +5797,7 @@
    "heading": "Übersicht und Trennen",
    "anchor": "uebersicht-und-trennen",
    "paragraphs": [
-    "Einstellungen → Kalender & Issues → Verbundene Kalender listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. Trennen im Menü ⋯ beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.",
+    "Einstellungen → Kalender & Issues → Verbundene Kalender listet deine übernommenen Kalender neben iCal-Links, Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. Trennen im Menü ⋯ beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.",
     "Für Admins: Der Gerätekalender gehört zum Kalender-Abgleich; ist der für die Instanz ausgeschaltet, nimmt der Server keine Gerätekalender an. Die Schnittstelle der Apps steht in der OpenAPI-Beschreibung (/api/device-calendars)."
    ]
   },
@@ -9200,6 +9223,7 @@
    "paragraphs": [
     "Zwei Widgets haben im Zahnrad unter Darstellung eine weitere Wahl. Bestehende Startseiten bleiben, wie sie sind.",
     "– Termine als Monat: ein Monatsraster, die Woche beginnt wie in den anderen Kalendern deiner Sprache. Heute ist hervorgehoben, ein Punkt markiert Tage mit Terminen. Mit den Pfeilen blätterst du einen Monat vor oder zurück, Heute springt zurück. Ein Klick auf einen Tag zeigt seine Termine unter dem Raster; ein Termin öffnet sich wie in der Liste. Mit der Tastatur bewegen die Pfeiltasten den Tag, Bild auf/ab den Monat und Enter wählt ihn. Es erscheinen dieselben Kalender und Aufgaben wie in der Liste und nur, was du sehen darfst.",
+    "– Termine aus iCal-Links und Dokumenten {since=0.17.1}: Auch deine iCal-Kalender erscheinen, solange im Zahnrad keine einzelnen Kalender gewählt sind; sonst hakst du sie dort an. Ein Klick zeigt Zeit, Ort und Beschreibung. Fällige Aufgaben mit anzeigen nimmt deine Aufgaben aus Dokumenten dazu, die du gleich hier abhakst.",
     "– Zuletzt bearbeitet (oder Zuletzt angesehen) als Zeile: die Karten in einer Reihe, die seitlich scrollt – mit Wischen, dem Trackpad oder den Pfeilen am Rand, die nur erscheinen, wenn es in ihrer Richtung weitergeht. Eine Zeile zeigt bis zu 24 Seiten, Karten und Liste bis zu 12."
    ]
   },
@@ -10008,7 +10032,7 @@
     "– Tracker: Stimmung (😞 bis 😄), Skalen von 1 bis 5, Zahlen mit Einheit (z. B. Schlaf in Stunden) oder Ja/Nein (z. B. Sport). Welche es gibt, legst du unter Journal einrichten → Tracker fest.",
     "– Ort: frei eintragen; Standort speichert zusätzlich die Koordinaten des Geräts mit einem Link zur Karte.",
     "– Termine: Einträge aller Datenbanken mit Datum, die du sehen darfst, samt Wiederholungen. Unter Journal einrichten → Tagesleiste lässt sich zusätzlich ein Kalender per iCal-Link einbinden (Google, Apple, Outlook, Nextcloud …).",
-    "Den iCal-Link fügst du auch über Kalender verbinden ein (Einstellungen → Kalender & Issues oder die Schnellsuche): Link einfügen, Verbinden – Flowplan prüft ihn und zeigt, wie viele Termine er hat. {since=0.14.1}",
+    "Den iCal-Link fügst du auch über Kalender verbinden ein (Einstellungen → Kalender & Issues oder die Schnellsuche): Link einfügen, Weiter einrichten, unter Wo das Journal wählen. Seine Termine stehen auch in Alle Kalender. {since=0.17.1}",
     "Termine aus {since=0.13.0} (ebenda): ein Häkchen je Datenbank mit Datum, die du sehen darfst (samt Bereich), und für den iCal-Kalender. Voreingestellt ist alles an, auch neue Datenbanken. Bei mehreren Datumseigenschaften wählst du, welche zählt."
    ]
   },
@@ -26212,7 +26236,7 @@
     "GOOGLE_CALENDAR_CLIENT_ID / GOOGLE_CALENDAR_CLIENT_SECRET empty OAuth client (type “Web application”) from the Google Cloud Console, with the Google Calendar API enabled and the scopes you use. Redirect URI: /api/calendar-sync/callback/google.",
     "MS_CALENDAR_CLIENT_ID / MS_CALENDAR_CLIENT_SECRET empty App registration in Microsoft Entra ID (web platform) with the delegated permissions you use and offline_access. Redirect URI: /api/calendar-sync/callback/microsoft.",
     "FLOWPLAN_CALDAV_SYNC on off hides calendar sync with CalDAV servers (it needs no app registration). {since=0.11.5}",
-    "FLOWPLAN_CALDAV_ALLOW_PRIVATE empty true allows CalDAV servers (from 0.16.0 also iCal links of rooms) in your own network, and http:// to them; empty follows FLOWPLAN_WEBHOOK_ALLOW_PRIVATE. {since=0.11.5}",
+    "FLOWPLAN_CALDAV_ALLOW_PRIVATE empty true allows CalDAV servers (from 0.16.0 also iCal links of rooms, from 0.17.1 subscribed ones) in your own network, and http:// to them; empty follows FLOWPLAN_WEBHOOK_ALLOW_PRIVATE. {since=0.11.5}",
     "FLOWPLAN_CALDAV_ALLOWED_HOSTS empty Only these CalDAV servers may be connected, comma-separated; .example.org allows all subdomains (for iCloud .icloud.com). Empty: every public server. Applies to existing connections too. {since=0.11.5}",
     "MS_CALENDAR_TENANT common common (work and personal accounts), organizations or a tenant ID.",
     "People's refresh tokens are stored sealed in the database (like all stored secrets)."
@@ -28465,6 +28489,29 @@
   {
    "slug": "device-calendars",
    "page": "Device calendars",
+   "heading": "Calendars by iCal link",
+   "anchor": "calendars-by-ical-link",
+   "paragraphs": [
+    "Calendars that offer an iCal link (Proton, Google, Outlook, Nextcloud, public holidays, bin collection …) are subscribed to under Settings → Calendars & issues → Connect a calendar: paste the link, Connect. Continue setting up lets you choose a name and a colour first. The events are then in All calendars, in the start page's agenda and in the sidebar's Calendar tab.",
+    "– Only for you: nobody else sees your iCal calendars. They belong to the workspace you add them in; up to 20 per person. The link is stored encrypted and never shown again.",
+    "– Read-only: a click on an event shows its time, place and description. Change it where it comes from.",
+    "– How current: Flowplan fetches a calendar again at most every ten minutes, when you open one of the views. When it does not answer, the events loaded last stay, and Not answering right now is shown next to the name. Cancelled events are left out.",
+    "– Rename, colour, remove: under Settings → Calendars & issues → Connected calendars.",
+    "The iCal link of a journal shows here as well, for everyone who may edit the journal. It is missing while the PIN lock is closed, and in encrypted spaces. If you subscribed to the same link yourself, it is there only once."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "My tasks",
+   "anchor": "my-tasks",
+   "paragraphs": [
+    "The entry My tasks in the list shows your open tasks with a date from documents on their day, the same ones as in My tasks. Ticking the box completes the task, Undo takes it back; a click on the text opens the place it is in. A recurring task is on its next day. Records from databases are in their own calendar."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
    "heading": "Planning a meeting from the calendar",
    "anchor": "planning-a-meeting-from-the-calendar",
    "paragraphs": [
@@ -28502,7 +28549,7 @@
    "heading": "Overview and disconnecting",
    "anchor": "overview-and-disconnecting",
    "paragraphs": [
-    "Settings → Calendars & issues → Connected calendars lists your calendars next to Google, Outlook and CalDAV, with device, database, last sync and number of events. Disconnect in the ⋯ menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.",
+    "Settings → Calendars & issues → Connected calendars lists your calendars next to iCal links, Google, Outlook and CalDAV, with device, database, last sync and number of events. Disconnect in the ⋯ menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.",
     "For admins: device calendars belong to calendar sync; when it is switched off for the instance, the server accepts no device calendars. The apps' interface is in the OpenAPI description (/api/device-calendars)."
    ]
   },
@@ -31928,6 +31975,7 @@
    "paragraphs": [
     "Two widgets have another choice under Display in their gear menu. Existing start pages stay as they are.",
     "– Agenda as Month: a month grid whose week starts as the other calendars in your language do. Today is highlighted, a dot marks days with events. The arrows go a month forward or back, Today goes back. A click on a day shows its events below the grid; an event opens as in the list. With the keyboard, the arrow keys move the day, Page Up/Down the month, and Enter picks it. It shows the same calendars and tasks as the list, and only what you may see.",
+    "– Agenda with iCal links and documents {since=0.17.1}: your iCal calendars show too, as long as no single calendars are chosen in the gear; otherwise tick them there. A click shows time, place and description. Show due tasks too adds your tasks from documents, which you tick off right here.",
     "– Recently edited (or Recently viewed) as Row: the cards in one line that scrolls sideways – by swiping, with the trackpad or with the arrows at its edges, which appear only when there is more in their direction. A row shows up to 24 pages, cards and the list up to 12."
    ]
   },
@@ -32735,7 +32783,7 @@
     "– Place: enter freely; Location also stores the device's coordinates with a link to the map.",
     "– Appointments: records of all databases with a date that you may see, including recurrences. Under Set up journal → Day bar you can also add a calendar via an iCal link (Google, Apple, Outlook, Nextcloud …).",
     "Under Day bar, place and appointments can be switched off for the whole journal.",
-    "You can also add the iCal link through Connect a calendar (Settings → Calendars & issues or the quick search): paste the link, Connect – Flowplan checks it and shows how many events it holds. {since=0.14.1}",
+    "You can also add the iCal link through Connect a calendar (Settings → Calendars & issues or the quick search): paste the link, Continue setting up, choose the journal under Where. Its events are in All calendars as well. {since=0.17.1}",
     "Appointments from {since=0.13.0} (below): a checkbox per database with a date you may see (with its space) and for the iCal calendar. All on by default, new databases too. With several date properties, pick which counts."
    ]
   },

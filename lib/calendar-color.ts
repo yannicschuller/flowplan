@@ -3,6 +3,7 @@
 // that colour are a tint of it with a bar beside the normal text colour
 // (.calendar-tinted in app/globals.css), never text on the colour itself –
 // readable in light and dark whatever the colour. Pure: server and browser.
+import { TASKS_CALENDAR } from "./calendar-tick";
 import { sourceTone } from "./sidebar-month";
 
 export const CALENDAR_COLOR = /^#[0-9a-f]{6}$/i;
@@ -24,7 +25,7 @@ export type AllCalendarsPrefs = { mode: "month" | "week" | "overview"; hidden: s
 export function parseAllCalendarsPrefs(raw: string | null): AllCalendarsPrefs {
   try {
     const stored = JSON.parse(raw || "{}") as { mode?: unknown; hidden?: unknown; weekNumbers?: unknown };
-    const hidden = Array.isArray(stored.hidden) ? stored.hidden.filter((id): id is string => typeof id === "string" && (id === MEETINGS_CALENDAR || /^[0-9a-f-]{36}$/i.test(id))) : [];
+    const hidden = Array.isArray(stored.hidden) ? stored.hidden.filter((id): id is string => typeof id === "string" && (id === MEETINGS_CALENDAR || id === TASKS_CALENDAR || /^[0-9a-f-]{36}$/i.test(id))) : [];
     return { mode: stored.mode === "week" || stored.mode === "overview" ? stored.mode : "month", hidden: [...new Set(hidden)].slice(-500), ...(stored.weekNumbers === true ? { weekNumbers: true as const } : {}) };
   } catch {
     return { mode: "month", hidden: [] };

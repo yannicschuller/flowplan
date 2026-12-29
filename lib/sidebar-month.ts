@@ -2,6 +2,7 @@
 // components/sidebar-calendar.tsx): the weeks of a month as rows of seven
 // days (YYYY-MM-DD, null outside the month), starting on Monday or Sunday
 // as the language does (lib/i18n.ts weekStart).
+import type { CalendarTick } from "./calendar-tick";
 import { monthWeeks, type WeekStart } from "./date-grid";
 
 export type MonthGrid = { year: number; month: number; weeks: (string | null)[][] };
@@ -39,9 +40,12 @@ export const meetingListed = (m: ListedMeeting, now: number) => m.status === "sc
 // The agenda of the Calendar tab: the events of the calendars and the
 // scheduled meetings of the next days in one list per day, all-day entries
 // first, then by their start. A meeting whose call runs on (#1126) stays
-// on today. `tone` picks the colour bar: the meetings' own, or one of the
+// on today. `external` and the task's fields (#1924) go through as they are.
+// `tone` picks the colour bar: the meetings' own, or one of the
 // chart colours by the calendar's name (the same calendar, the same colour).
-export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string };
+// An event of an iCal link (its calendar and key), or one of My tasks.
+export type AgendaExtras = { type?: "event" | "task"; external?: { calendar: string; key: string }; pageId?: string; rowId?: string | null; tick?: CalendarTick };
+export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string } & AgendaExtras;
 export type AgendaMeeting = ListedMeeting & { id: string; title: string };
 export type AgendaEntry = {
   key: string;
@@ -55,6 +59,8 @@ export type AgendaEntry = {
   color?: string;
   url?: string;
   meeting?: AgendaMeeting;
+  // An event as the calendars answered it (#1924).
+  event?: AgendaEvent;
 };
 // The time a timed entry shows on `day`, as on the page "Alle Kalender"
 // (components/database-calendar.tsx): its start on the day it starts, its
@@ -92,6 +98,7 @@ export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meeti
       tone: sourceTone(e.calendar ?? ""),
       ...(e.color ? { color: e.color } : {}),
       url: e.url,
+      event: e,
     });
   });
   for (const m of meetings) {

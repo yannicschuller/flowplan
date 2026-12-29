@@ -199,7 +199,7 @@ export const commandActionNames = [
   "calendar.feed", "calendar.feed.revoke", "calendar.caldav", "calendar.caldav.revoke",
   "webhook.delete", "inbound.save", "inbound.rotate", "inbound.review", "inbound.delete",
   "issueSync.connect", "issueSync.disconnect", "issueSync.map", "issueSync.unmap",
-  "calendarSync.map", "calendarSync.unmap", "calendarSync.disconnect", "meeting.note",
+  "calendarSync.map", "calendarSync.unmap", "calendarSync.disconnect", "icalCalendar.add", "icalCalendar.update", "icalCalendar.remove", "meeting.note",
   "e2ee.identity.setup", "e2ee.identity.update", "e2ee.identity.reset", "e2ee.member.add", "e2ee.member.remove", "e2ee.rotate",
   "e2ee.append", "e2ee.compact", "e2ee.title", "e2ee.file.meta", "e2ee.file.move",
   // Workflows (#168, lib/workflows/commands.ts).
@@ -2997,6 +2997,28 @@ export const commandActions: ActionDoc[] = [
     summary: "Remove a calendar connection of the caller",
     description: "Ends all syncs of the connection and forgets its tokens. Access can also be revoked in the Google or Microsoft account.",
     input: z.object({ action: z.literal("calendarSync.disconnect"), connectionId: uuid }),
+    result: okResult,
+  },
+  {
+    action: "icalCalendar.add",
+    summary: "Add a calendar by iCal link",
+    description:
+      "Since 0.17.1. Browser sessions only. Shows the calendar of an https or webcal link in “All calendars”, the start page's agenda and the sidebar's Calendar tab of one workspace, for the caller alone and read only. The link is loaded once and refused when it is no calendar; it is stored encrypted and never answered again. At most 20 per person. `name` defaults to the calendar's own.",
+    input: z.object({ action: z.literal("icalCalendar.add"), workspaceId: uuid, url: z.string().min(1).max(1000), name: z.string().max(80).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional().describe("As #rrggbb; without one a colour from the name") }),
+    result: z.object({ id: uuid, name: z.string(), events: z.number().int().describe("Events in the calendar, a series counted once") }),
+  },
+  {
+    action: "icalCalendar.update",
+    summary: "Rename or colour a calendar added by iCal link",
+    description: "Since 0.17.1. Browser sessions only; one's own.",
+    input: z.object({ action: z.literal("icalCalendar.update"), id: uuid, name: z.string().min(1).max(80).optional(), color: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().optional().describe("null: a colour from the name") }),
+    result: idResult,
+  },
+  {
+    action: "icalCalendar.remove",
+    summary: "Remove a calendar added by iCal link",
+    description: "Since 0.17.1. Browser sessions only; one's own. The calendar itself stays as it is.",
+    input: z.object({ action: z.literal("icalCalendar.remove"), id: uuid }),
     result: okResult,
   },
   {

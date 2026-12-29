@@ -6,8 +6,11 @@ import type { CalendarSyncProvider, CalendarSyncStatus } from "./calendar-sync-v
 // the choice. Pure, no server imports: the tests check it, the wizard uses
 // it. Two ways in exist and stay as they were:
 //
-//   iCal link   read only, into a journal's day bar (journal.settings
-//               icsUrl, lib/journal-extras.ts; tested first with
+//   iCal link   read only: one of the person's own calendars, shown in
+//               "Alle Kalender", the start page's agenda and the sidebar
+//               (icalCalendar.add, lib/ical-calendars.ts, #1924), or into a
+//               journal's day bar (journal.settings icsUrl,
+//               lib/journal-extras.ts; tested first with
 //               POST /api/calendar-sync/ics-test)
 //   accounts    Google, Microsoft 365 (OAuth: signing in leaves the
 //               page) and CalDAV (server, username, app password:
@@ -19,7 +22,11 @@ export type CalendarKind = "ics" | CalendarSyncProvider | "account" | "device";
 export type CalendarDraft = {
   kind: CalendarKind;
   icsUrl: string;
+  // The journal, or "" for one of the person's own calendars, which has a
+  // name (empty: the calendar's) and a colour.
   journalId: string;
+  icalName: string;
+  icalColor: string;
   server: string;
   username: string;
   // Only in the open wizard's memory: sent once to the server, never into
@@ -41,14 +48,22 @@ export const newDatabaseTitle = (draft: CalendarDraft) => (draft.newTitle ?? dra
 
 // How often each way fetches (lib/journal-extras.ts icsCache,
 // lib/calendar-sync.ts SYNC_INTERVAL_MS) – shown, not chosen.
+// lib/ical-feed.ts, lib/journal-extras.ts icsCache …
+export const ICAL_REFRESH_MIN = 10;
 export const ICS_REFRESH_MIN = 30;
 export const SYNC_INTERVAL_MIN = 10;
+
+// The colours new iCal calendars start with, one after the other.
+export const ICAL_COLORS = ["#4c6ef5", "#12b886", "#fd7e14", "#e64980", "#7950f2", "#15aabf", "#fab005", "#fa5252"];
+export const nextIcalColor = (used: number) => ICAL_COLORS[used % ICAL_COLORS.length];
 
 export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string; pageId?: string; viewId?: string; newSpaceId?: string } = {}): CalendarDraft {
   return {
     kind: o.kind ?? "ics",
     icsUrl: "",
     journalId: o.journalId ?? "",
+    icalName: "",
+    icalColor: "",
     server: "",
     username: "",
     password: "",
@@ -64,11 +79,12 @@ export function emptyCalendarDraft(o: { kind?: CalendarKind; journalId?: string;
 
 export type AddressProblem = "empty" | "scheme" | "invalid";
 // An iCal link as the journal stores it: https (webcal becomes https), no
-// credentials in it.
-export function icsAddress(raw: string): { url: string; problem: AddressProblem | null } {
+// credentials in it. `http`: one's own calendar may also be on a server in
+// the own network, where the instance allows that (the server decides).
+export function icsAddress(raw: string, http = false): { url: string; problem: AddressProblem | null } {
   const value = raw.trim();
   if (!value) return { url: "", problem: "empty" };
-  if (!/^(https|webcal):\/\//i.test(value)) return { url: value, problem: "scheme" };
+  if (!/^(https|webcal):\/\//i.test(value) && !(http && /^http:\/\//i.test(value))) return { url: value, problem: "scheme" };
   const url = value.replace(/^webcal:/i, "https:");
   try {
     const parsed = new URL(url);
@@ -78,6 +94,9 @@ export function icsAddress(raw: string): { url: string; problem: AddressProblem 
   }
   return { url, problem: null };
 }
+// Whose calendar it becomes: the person's own, or a journal's.
+export const ownIcal = (draft: CalendarDraft) => draft.kind === "ics" && !draft.journalId;
+export const draftAddress = (draft: CalendarDraft) => icsAddress(draft.icsUrl, ownIcal(draft));
 // A CalDAV server as connectCalDav takes it: "cloud.example.org" means
 // https://cloud.example.org; no query.
 export function caldavAddress(raw: string): { url: string; problem: AddressProblem | null } {
@@ -94,13 +113,13 @@ export function caldavAddress(raw: string): { url: string; problem: AddressProbl
   return { url, problem: null };
 }
 
-// The tiles of the first step: an iCal link always (it needs a journal),
+// The tiles of the first step: an iCal link always,
 // the providers the instance has set up, and the accounts already
 // connected (to sync another calendar of one); in the phone app also the
 // device's own calendars (#1756), which are chosen in the app's settings.
 export type KindTile = { kind: CalendarKind; connectionId?: string; provider?: CalendarSyncProvider; account?: string; disabled?: boolean };
-export function kindTiles(status: CalendarSyncStatus | null, o: { journals: number; demo: boolean; device?: boolean }): KindTile[] {
-  const tiles: KindTile[] = [{ kind: "ics", disabled: o.journals === 0 || o.demo }];
+export function kindTiles(status: CalendarSyncStatus | null, o: { demo: boolean; device?: boolean }): KindTile[] {
+  const tiles: KindTile[] = [{ kind: "ics", disabled: o.demo }];
   if (o.device && !o.demo) tiles.push({ kind: "device" });
   if (!status || o.demo) return tiles;
   for (const p of ["caldav", "google", "microsoft"] as const) if (status.providers.some((x) => x.id === p && x.configured)) tiles.push({ kind: p });
@@ -117,14 +136,13 @@ export function calendarSteps(kind: CalendarKind): CalendarStep[] {
   return ["kind", "address", "sync", "place", "summary"];
 }
 
-export type CalendarProblem = "url" | "journal" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view" | "title" | "space";
+export type CalendarProblem = "url" | "server" | "username" | "password" | "connect" | "calendar" | "database" | "view" | "title" | "space";
 // What is still missing before a step can be left (the address step of
 // CalDAV also needs the connection made with "Verbinden und prüfen").
 export function stepProblems(draft: CalendarDraft, step: CalendarStep): CalendarProblem[] {
   const out: CalendarProblem[] = [];
   if (draft.kind === "ics") {
-    if ((step === "kind" || step === "address") && icsAddress(draft.icsUrl).problem) out.push("url");
-    if (step === "place" && !draft.journalId) out.push("journal");
+    if ((step === "kind" || step === "address") && draftAddress(draft).problem) out.push("url");
     return out;
   }
   if (step === "address" && draft.kind === "caldav") {
@@ -149,13 +167,17 @@ export function stepProblems(draft: CalendarDraft, step: CalendarStep): Calendar
 // Everything missing before saving.
 export const calendarProblems = (draft: CalendarDraft) => calendarSteps(draft.kind).flatMap((s) => stepProblems(draft, s).map((problem) => ({ problem, step: s })));
 
-// The quick path: an iCal link pasted on the first step, into the journal
-// chosen (by default the one it was opened from, else the first).
-export const quickReady = (draft: CalendarDraft) => draft.kind === "ics" && !icsAddress(draft.icsUrl).problem && !!draft.journalId;
+// The quick path: an iCal link pasted on the first step, as one's own
+// calendar or into the journal it was opened from.
+export const quickReady = (draft: CalendarDraft) => draft.kind === "ics" && !draftAddress(draft).problem;
 
 // The commands that save the choice.
 export function icsPayload(draft: CalendarDraft) {
   return { action: "journal.settings", pageId: draft.journalId, icsUrl: icsAddress(draft.icsUrl).url };
+}
+export function icalPayload(draft: CalendarDraft, workspaceId: string) {
+  const name = draft.icalName.trim();
+  return { action: "icalCalendar.add", workspaceId, url: draftAddress(draft).url, ...(name ? { name } : {}), ...(draft.icalColor ? { color: draft.icalColor } : {}) };
 }
 export function mappingPayload(draft: CalendarDraft, o: { move?: boolean } = {}) {
   return {
