@@ -76,6 +76,22 @@ Für **Dateien von deinem Rechner** gibt es `create_upload_link` (`pageId`, `nam
 
 `list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `create_folders` viele mit ihren Unterordnern auf einmal, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
 
+## Dateien lesen {since=0.17.1}
+
+`read_file` gibt einem Assistenten den Inhalt einer Datei, etwa von Flipchart-Fotos, eingescannten Dokumenten oder Folien, die jemand auf eine Seite gelegt hat. Er nennt dafür die `fileId` aus `/api/files/<ID>`, aus einem [`::file`-Block](/mcp-blocks) oder aus `list_folder`.
+
+| Datei | Was der Assistent bekommt |
+| --- | --- |
+| Bilder | Das Bild, auf `width` verkleinert (Standard 1400 Pixel) und ohne Aufnahmeort und Kameradaten |
+| PDF | Den Text Seite für Seite; `page` und `pages` wählen die Seiten |
+| PDF mit `as: "picture"` | Bis zu vier Seiten je Aufruf als Bild, für Scans, Formulare und Pläne |
+| Word, Excel, PowerPoint, OpenDocument, Numbers, Pages | Den Text |
+| Text, Markdown, CSV, JSON und Ähnliches | Den Inhalt |
+
+Lange Texte kommen in Teilen. Bei Scans und Bildern liefert `as: "text"` den Text, den die Texterkennung für die Suche gefunden hat. Video und Audio liest das Werkzeug nicht.
+
+Lesen lässt sich nur, was du in Flowplan öffnen darfst, und nichts aus [verschlüsselten Bereichen](/encrypted-spaces). Der Inhalt geht an den Assistenten und damit an dessen Anbieter, wie der Text einer Seite.
+
 ## Workflows
 
 Für [Workflows](/workflows) gibt es `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (lesen) und mit einem Schreib-Token `save_workflow_draft` (Graph-JSON in den Entwurf, auch als neue Workflow-Seite – mit Prüfergebnis), `test_workflow` (immer ein Probelauf {since=0.10.0}) und `run_workflow` (nur Workflows mit manuellem Auslöser). **Aktivieren und Freigaben entscheiden gibt es über MCP nicht** – das sind Entscheidungen einer Person über Rechte. Ein Assistent baut also Entwürfe, du prüfst und aktivierst sie in Flowplan.

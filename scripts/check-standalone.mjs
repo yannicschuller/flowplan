@@ -2,7 +2,7 @@
 // Runs the production standalone build like the container does and checks
 // health, security defaults, persistence across restarts and a restore from a
 // file-level backup. Usage: npm run build && npm run check:standalone
-import { spawn } from "node:child_process";
+import { fork, spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   cpSync,
@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -232,6 +233,18 @@ try {
     if (!pdfFound) await new Promise((r) => setTimeout(r, 500));
   }
   check("PDF-Volltext durchsuchbar", pdfFound);
+  // A page of a PDF drawn as a picture (read_file, #1932): pdf.js with its
+  // fonts and the canvas of this CPU are in the build.
+  const drawnFrom = join(work, "draw.pdf");
+  writeFileSync(drawnFrom, samplePdf(["Seite als Bild"]));
+  const drawn = await new Promise((done) => {
+    const child = fork(join(app, "lib/workers/pdf-pages-child.mjs"), [], { cwd: app, serialization: "advanced" });
+    const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
+    child.on("message", (answer) => done(answer));
+    child.on("exit", () => (clearTimeout(timer), done({ error: "ended" })));
+    child.send({ path: drawnFrom, kind: "pictures", from: 1, count: 1, width: 600 });
+  });
+  check(`PDF-Seite als Bild (${drawn.error ?? "ok"})`, drawn.value?.pages[0]?.bytes.length > 1000);
   // Scanned PDFs are recognised by OCR in the background.
   const scanForm = new FormData();
   scanForm.set("pageId", created.id);
