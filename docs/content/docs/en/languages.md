@@ -54,7 +54,7 @@ This covers the interface, e-mails, push notifications, messages from the server
 
 ## Help translate
 
-At **[translate.flowplan.org](https://translate.flowplan.org)** the community translates Flowplan right in the browser – no Git, no tools of your own, no need to touch the catalogues. It covers the texts of the web app, the app for iPhone, iPad and Android (with widgets, Siri commands and the app store texts) and the desktop app. Today that means **French**, **Simplified Chinese**, **Russian**, **Polish**, **Portuguese** (European) and, for the web app, **Traditional Chinese** {since=0.14.2}; German and English are the originals and are only shown there. The tool is free, without tracking and open source ([flowplan-translate on GitHub](https://github.com/yannicschuller/flowplan-translate)).
+At **[translate.flowplan.org](https://translate.flowplan.org)** the community translates Flowplan right in the browser – no Git, no tools of your own, no need to touch the catalogues. It covers the texts of the web app, the app for iPhone, iPad and Android (with widgets, Siri commands and the app store texts) and the desktop app. Today that means **French**, **Simplified Chinese**, **Russian**, **Polish**, **Portuguese** (Portugal and Brazil), **Spanish**, **Hindi**, **Traditional Chinese** and, for the web app, **Korean** {since=0.17.1}; German and English are the originals and are only shown there. The tool is free, without tracking and open source ([flowplan-translate on GitHub](https://github.com/yannicschuller/flowplan-translate)).
 
 ::: steps
 
