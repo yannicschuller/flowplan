@@ -19,6 +19,7 @@
 // #1936: "+ Eigenschaft" sets properties of the new record
 // (components/capture-properties.tsx); another database drops the values.
 import { useEffect, useId, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ArrowClockwise, Check, Minus, Plus, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { captureTextShown, captureTextToggle, readCaptureTextOpen, writeCaptureTextOpen } from "@/lib/capture-text-field";
@@ -27,13 +28,18 @@ import { aiLocale } from "@/lib/i18n";
 import { streamAiFrom } from "@/lib/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/lib/ai/device";
 import { deviceWriteFits, deviceWritePrompt } from "@/lib/ai/device-prompts";
+import { capturePropertyFields, type CaptureProperty, type CaptureTemplate } from "@/lib/capture-property-values";
 import { captureImprovable, captureImproveChanged, captureImproveSource, lostCaptureTokens, parseCaptureImprove, type CaptureText } from "@/lib/capture-improve";
 import { useLocale, useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./ai-context";
 import { CaptureEntryChosen, CaptureEntrySearch, type CaptureEntryHit } from "./capture-entry";
-import { CaptureProperties, capturePropertyFields, type CaptureProperty, type CaptureTemplate } from "./capture-properties";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
+import { loadView } from "./load-view";
+
+// Loaded once the sheet is open: its selects and date fields would otherwise
+// come with every page.
+const CaptureProperties = dynamic(() => loadView(() => import("./capture-properties").then((m) => m.CaptureProperties)), { ssr: false });
 
 type Improve = {
   phase: "running" | "done" | "error";

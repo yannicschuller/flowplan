@@ -15,39 +15,11 @@ import { api, friendlyError } from "./ui";
 import DateInput from "./date-input";
 import { MenuContent } from "./menu-sheet";
 import { Select } from "./select";
+import type { CaptureField, CaptureProperty, CapturePropertyValue, CaptureTemplate } from "@/lib/capture-property-values";
 
-type CaptureField = {
-  id: string;
-  name: string;
-  type: string;
-  options?: string[];
-  multiple?: boolean;
-  noTime?: boolean;
-  unit?: string;
-  relation?: { title: string };
-};
 type Named = { id: string; title: string };
 type Template = { id: string; name: string; default: boolean };
-// The chosen template: undefined the database's default, null none.
-export type CaptureTemplate = string | null | undefined;
-export type CapturePropertyValue = string | boolean | string[];
-// `titles`: a relation's chosen records, by id.
-export type CaptureProperty = { field: CaptureField; value: CapturePropertyValue; titles?: Record<string, string> };
-
 const list = (value: CapturePropertyValue) => (Array.isArray(value) ? value : typeof value === "string" && value ? [value] : []);
-
-// What goes with the save: values by property id, none for a line left empty.
-export function capturePropertyFields(properties: CaptureProperty[]) {
-  const out: Record<string, unknown> = {};
-  for (const { field, value } of properties) {
-    if (value === "" || (Array.isArray(value) && !value.length)) continue;
-    if (field.type === "number") {
-      const number = Number(String(value).replace(",", "."));
-      if (Number.isFinite(number)) out[field.id] = number;
-    } else out[field.id] = value;
-  }
-  return out;
-}
 
 export function CaptureProperties({
   database,
