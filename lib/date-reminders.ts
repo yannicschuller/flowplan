@@ -308,7 +308,7 @@ export async function processDateReminders(
       hiddenFor.set(hiddenKey, await hiddenFieldsFor(person, page, fields.get(reminder.page_id)!, role));
     if (hiddenFor.get(hiddenKey)!.has(field.id)) continue;
     const cells = JSON.parse(reminder.cells) as Record<string, unknown>;
-    const title = (await recordTitle(fields.get(reminder.page_id)!, cells)).slice(0, 200) || "Ohne Titel";
+    const title = (await recordTitle(fields.get(reminder.page_id)!, cells, undefined, { reader: person })).slice(0, 200) || "Ohne Titel";
     await transaction(async () => {
       if (
         !(await run(

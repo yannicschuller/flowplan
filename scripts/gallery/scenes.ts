@@ -5886,6 +5886,31 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // What is no number is said below the field.
+    id: "database-filter-not-a-number",
+    group: "Databases",
+    title: "Filter: not a number",
+    covers: ["components/number-text-input.tsx", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Quotes" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Quote", type: "text" },
+          { id: "price", name: "Price", type: "number" },
+        ],
+        views: [{ id: "table", name: "All", type: "table", filters: [], sorts: [], default: true, filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "price", op: "gt", value: "100" }] } }],
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByLabel("Filter value", { exact: true }).first().fill("a lot");
+      await page.locator(".field-error").first().waitFor();
+    },
+  },
+  {
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",
@@ -8882,7 +8907,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Manage a space",
     path: "#home",
-    covers: ["components/space-manager.tsx"],
+    covers: ["components/space-manager.tsx", "components/space-protection.tsx"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
       await button(page, "Manage space Teamspace").click();

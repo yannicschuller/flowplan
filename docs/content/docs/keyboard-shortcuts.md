@@ -132,7 +132,7 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 
 ## Seite verschieben {since=0.13.3}
 
-Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. Ohne Suche stehen oben unter **Zuletzt benutzt** die bis zu fünf Ziele, in die du zuletzt verschoben hast – nur in diesem Browser gespeichert, je Arbeitsbereich.
+Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter **Zuletzt benutzt** die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).
 
 | Kürzel | Wirkung |
 | --- | --- |

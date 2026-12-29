@@ -16,7 +16,7 @@
 // Pure and client-safe: no React, no DOM, no database (the server part is
 // lib/ui-themes-server.ts).
 import { z } from "zod";
-import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, FONT_SLOTS, WORKSPACE_FONT, customFontId, type FontSlot } from "./theme-fonts";
+import { BUNDLED_FONT_IDS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, WORKSPACE_FONT, customFontId, type FontSlot } from "./theme-fonts";
 import { type ThemeSwitches } from "./ui-theme-switches";
 import { MIN_CONTRAST, contrast, luminance, oklchToHex, type Mode, type WorkspaceTheme } from "./workspace-theme";
 
@@ -238,6 +238,14 @@ export function withWorkspaceFonts(theme: ThemeFile, look: WorkspaceTheme | null
   return mapFonts(theme, (ref, slot) => (ref === WORKSPACE_FONT ? look?.fonts?.[slot] : ref));
 }
 export const usesWorkspaceFonts = (theme: ThemeFile | null | undefined) => FONT_SLOTS.some((slot) => theme?.tokens.fonts?.[slot] === WORKSPACE_FONT);
+// How far a theme as it shows (withWorkspaceFonts done) leaves the
+// workspace's typefaces: all of them, some the workspace chose, or none.
+export function keptFonts(theme: ThemeFile, look: WorkspaceTheme | null | undefined): "all" | "some" | "none" {
+  const face = (fonts: ThemeTokens["fonts"], slot: FontSlot) => fonts?.[slot] ?? DEFAULT_FONTS[slot];
+  const kept = FONT_SLOTS.filter((slot) => face(theme.tokens.fonts, slot) === face(look?.fonts, slot));
+  if (kept.length === FONT_SLOTS.length) return "all";
+  return kept.some((slot) => face(look?.fonts, slot) !== DEFAULT_FONTS[slot]) ? "some" : "none";
+}
 // The file "Exportieren" writes; `readThemeFile` is its way back.
 export const serializeTheme = (theme: ThemeFile) => `${JSON.stringify(portableTheme(theme), null, 2)}\n`;
 export const readThemeFile = (text: string) => validateTheme(text);

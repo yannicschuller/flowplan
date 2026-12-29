@@ -39,7 +39,7 @@ Nimm für jeden Assistenten ein eigenes Token. So siehst du, wann welcher zuletz
 
 Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle **Lesen und schreiben**.
 
-Alle Apps stehen unter **Einstellungen → API & KI-Assistenten → Verbundene Apps**: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. **Trennen** beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.
+Alle Apps stehen unter **Einstellungen → API & KI-Assistenten → Verbundene Apps** (sichtbar in jeder Stufe, sobald eine App verbunden ist): mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. **Trennen** beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.
 
 Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet.
 

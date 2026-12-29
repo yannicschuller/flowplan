@@ -2100,6 +2100,28 @@ a.icon-button {
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+.read-only-note > svg {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .topbar .read-only-note {
+    display: flex;
+    align-items: center;
+    margin-right: 0;
+    padding: 0 var(--space-1);
+    border: 0;
+  }
+  .topbar .read-only-note > svg {
+    display: block;
+  }
+  .topbar .read-only-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 /* The second frame has no top bar of its own. */
 .split-read-only {
   display: flex;
@@ -8333,7 +8355,7 @@ mark[data-color],
   position: fixed;
   bottom: 24px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, calc(-1 * var(--toast-lift, 0px)));
   z-index: var(--z-toast);
   display: flex;
   align-items: center;
@@ -19669,6 +19691,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   right: calc(8px + var(--wb-inset-right));
 }
 .whiteboard.wb-layout-dock .wb-present-start {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   top: calc(8px + var(--wb-inset-top));
   right: calc(56px + var(--wb-inset-right));
 }
@@ -30599,6 +30625,22 @@ h3 .block-reactions {
 .workflow-settings legend + * {
   clear: both;
 }
+.automation-editor .automation-value {
+  gap: var(--space-1);
+  margin-bottom: 0;
+}
+/* Always whole at the dialog's foot (phones: app/mobile-ux.css), not cut by
+   its edge while the rule is longer than the window. */
+@media (min-width: 768px) {
+  .modal > .automation-editor > .modal-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--modal-pad-bottom));
+    z-index: 2;
+    margin: 0 0 calc(-1 * var(--modal-pad-bottom));
+    padding: var(--space-3) 0 var(--modal-pad-bottom);
+    background: var(--modal-bg);
+  }
+}
 .automation-row {
   display: flex;
   flex-wrap: wrap;
@@ -40600,7 +40642,7 @@ tr:hover .row-open-mark,
   html.keyboard-docked .toast {
     top: calc(var(--keyboard-visible-end) - 53px - 12px);
     bottom: auto;
-    transform: translate(-50%, -100%);
+    transform: translate(-50%, calc(-100% - var(--toast-lift, 0px)));
   }
 }
 /* A row right above the keyboard ends before the button: it lay on what

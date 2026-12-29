@@ -1,8 +1,8 @@
 {
   "section": "fixes",
-  "de": "Schnelle Mausbewegungen gehen nicht mehr verloren: Masken auf Bildern, Klebeband, Links und Bilder im Notizbuch, die Reihenfolge von Rahmen und Folien und das Auswählen auf Folien folgen jetzt immer bis zum Loslassen.",
-  "en": "Quick drags are no longer lost: masks on pictures, tape, links and pictures in notebooks, the order of frames and slides and selecting on slides now always follow the pointer until you let go.",
-  "fr": "Les gestes rapides ne se perdent plus : masques sur les images, ruban, liens et images des carnets, ordre des cadres et des diapositives et sélection sur les diapositives suivent désormais le pointeur jusqu’au relâchement.",
-  "zh": "快速拖动不再丢失：图片遮罩、笔记本中的胶带、链接和图片、框架与幻灯片的顺序，以及幻灯片上的框选，现在都会一直跟随指针直到松开。",
+  "de": "Schnelle Mausbewegungen gehen nicht mehr verloren: Masken auf Bildern, Klebeband, Links und Bilder im Notizbuch, die Reihenfolge von Rahmen und Folien und das Auswählen auf Folien folgen jetzt immer bis zum Loslassen. Auch ein fast waagerechter Strich klebt jetzt Klebeband auf.",
+  "en": "Quick drags are no longer lost: masks on pictures, tape, links and pictures in notebooks, the order of frames and slides and selecting on slides now always follow the pointer until you let go. An almost level stroke now sticks tape too.",
+  "fr": "Les gestes rapides ne se perdent plus : masques sur les images, ruban, liens et images des carnets, ordre des cadres et des diapositives et sélection sur les diapositives suivent désormais le pointeur jusqu’au relâchement. Un trait presque horizontal colle aussi du ruban.",
+  "zh": "快速拖动不再丢失：图片遮罩、笔记本中的胶带、链接和图片、框架与幻灯片的顺序，以及幻灯片上的框选，现在都会一直跟随指针直到松开。几乎水平的一笔也能贴上胶带。",
   "issues": []
 }

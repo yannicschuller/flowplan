@@ -3,7 +3,7 @@
 // counts whatever the browser's language ("25000,50" is 25000.5; a number
 // input in English dropped the comma). What cannot be read is marked
 // invalid and not passed on. Rules: lib/number-input.ts.
-import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from "react";
 import { LANGUAGES } from "@/lib/i18n";
 import { decimalSeparator, numberDraft, parseNumberInput, type DecimalSeparator } from "@/lib/number-input";
 import { useLocale, useT } from "./i18n";
@@ -33,6 +33,7 @@ export function NumberTextInput({
   value,
   onValue,
   onUnreadable,
+  explain = false,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "defaultValue"> & {
   value: unknown;
@@ -40,6 +41,8 @@ export function NumberTextInput({
   onValue: (value: number | null) => void;
   // That text, where the form itself refuses it (surveys).
   onUnreadable?: (text: string) => void;
+  // Says below the field what is wrong, where no form does (filters).
+  explain?: boolean;
 }) {
   const decimal = useDecimalSeparator();
   const message = useNotANumber();
@@ -55,7 +58,8 @@ export function NumberTextInput({
   useEffect(() => {
     input.current?.setCustomValidity(invalid ? message : "");
   }, [invalid, message]);
-  return (
+  const hint = useId();
+  const field = (
     <input
       {...props}
       ref={input}
@@ -63,6 +67,7 @@ export function NumberTextInput({
       inputMode="decimal"
       autoComplete="off"
       aria-invalid={invalid || undefined}
+      aria-describedby={explain && invalid ? hint : props["aria-describedby"]}
       title={invalid ? message : props.title}
       value={draft}
       onChange={(e) => {
@@ -74,5 +79,16 @@ export function NumberTextInput({
         else onUnreadable?.(text);
       }}
     />
+  );
+  if (!explain) return field;
+  return (
+    <>
+      {field}
+      {invalid && (
+        <small id={hint} className="field-error" role="alert">
+          {message}
+        </small>
+      )}
+    </>
   );
 }

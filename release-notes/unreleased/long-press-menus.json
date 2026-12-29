@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Tablet und Handy: Langes Drücken öffnet das Menü eines Tabs oder einer Tab-Gruppe und „In der Mitte öffnen“, „Daneben öffnen“ und „Ganz öffnen“ in Übersichten. Bisher ging das nur per Rechtsklick.",
-  "en": "Tablets and phones: a long press opens the menu of a tab or tab group, and “Open centred”, “Open beside” and “Open full” in overviews. Until now this needed a right-click.",
-  "fr": "Tablette et téléphone : un appui long ouvre le menu d’un onglet ou d’un groupe d’onglets, ainsi que les façons d’ouvrir une page dans les aperçus. Il fallait jusqu’ici un clic droit.",
-  "zh": "平板和手机：长按可打开标签页或标签组的菜单，以及概览中页面的打开方式。此前只能用右键。"
+  "de": "Tablet und Handy: Langes Drücken öffnet das Menü eines Tabs oder einer Tab-Gruppe und „In der Mitte öffnen“, „Daneben öffnen“ und „Ganz öffnen“ in Übersichten. Bisher ging das nur per Rechtsklick. Auch Themen einer Mindmap haben es, mit „Nur dieses Thema löschen“.",
+  "en": "Tablets and phones: a long press opens the menu of a tab or tab group, and “Open centred”, “Open beside” and “Open full” in overviews. Until now this needed a right-click. Topics of a mind map have one too, with “Delete only this topic”.",
+  "fr": "Tablette et téléphone : un appui long ouvre le menu d’un onglet ou d’un groupe d’onglets, ainsi que les façons d’ouvrir une page dans les aperçus. Il fallait jusqu’ici un clic droit. Les sujets d’une carte mentale en ont un aussi, avec « Supprimer uniquement ce sujet ».",
+  "zh": "平板和手机：长按可打开标签页或标签组的菜单，以及概览中页面的打开方式。此前只能用右键。思维导图的主题也有该菜单，可“仅删除此主题”。"
 }
