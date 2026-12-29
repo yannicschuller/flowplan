@@ -1,7 +1,7 @@
 {
   "section": "improvements",
-  "de": "Kleine Tippflächen sind größer, zum Beispiel in Meine Aufgaben, im Kalender, in der Seitenleiste und in Tabellen.",
-  "en": "Small tap targets are larger, for example in My tasks, the calendar, the sidebar and tables.",
-  "fr": "Les petites zones tactiles sont plus grandes, par exemple dans Mes tâches, le calendrier, la barre latérale et les tableaux.",
-  "zh": "较小的点按区域已放大，例如“我的任务”、日历、侧边栏和表格中的区域。"
+  "de": "Kleine Tippflächen sind größer, zum Beispiel in Meine Aufgaben, in der Seitenleiste und in Tabellen.",
+  "en": "Small tap targets are larger, for example in My tasks, the sidebar and tables.",
+  "fr": "Les petites zones tactiles sont plus grandes, par exemple dans Mes tâches, la barre latérale et les tableaux.",
+  "zh": "较小的点按区域已放大，例如“我的任务”、侧边栏和表格中的区域。"
 }

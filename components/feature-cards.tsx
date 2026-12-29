@@ -52,7 +52,7 @@ import {
   TreeStructure,
   type Icon,
 } from "@phosphor-icons/react";
-import { FEATURE_GROUPS, GROUP_TEXTS, blocksOfGroup, featureBlock, switchBlock, type BlockId, type FeatureBlock } from "@/lib/feature-blocks";
+import { FEATURE_GROUPS, GROUP_TEXTS, blocksOfGroup, featureAnchor, featureBlock, switchBlock, type BlockId, type FeatureBlock } from "@/lib/feature-blocks";
 import { blockLabel, blockText } from "@/lib/feature-block-texts";
 import { cardState, type FeatureLevel, type ResolvedLevels } from "@/lib/feature-levels";
 import { featureMedia, featureStill, featureVideo, mediaLocaleOf } from "@/lib/feature-media";
@@ -356,6 +356,7 @@ function FeatureCard({
   return (
     <li
       className={`feature-card${on ? "" : " off"}${state.lockedBy ? " locked" : ""}${state.fixed ? " fixed" : ""}${open ? " open" : ""}`}
+      id={level === "person" ? undefined : featureAnchor(block.id)}
       data-block={block.id}
       onPointerEnter={(e) => e.pointerType !== "touch" && setHovered(true)}
       onPointerLeave={(e) => e.pointerType !== "touch" && setHovered(false)}

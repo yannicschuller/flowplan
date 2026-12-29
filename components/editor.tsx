@@ -700,6 +700,7 @@ function DocumentEditor({
   // The key of the last keydown: Android's on-screen keyboards report
   // "Unidentified", so "@" and "/" open their menus from the text (#207).
   const lastKey = useRef("");
+  const boardSearchField = useRef<HTMLInputElement>(null);
   const [boardPicker, setBoardPicker] = useState(false),
     [boardSearch, setBoardSearch] = useState("");
   const creatingBoard = useOnce();
@@ -1375,6 +1376,17 @@ function DocumentEditor({
         handlePaste: (_view, event, slice) => {
           const data = event.clipboardData;
           const files = [...(data?.files || [])];
+          // A picture or another block that is still selected stays: what is
+          // pasted goes into a new line below it (as lib/insert-below.ts).
+          const chosen = _view.state.selection;
+          if (editable && !files.length && chosen instanceof NodeSelection && chosen.node.isBlock && chosen.node.isAtom && data?.types.length) {
+            const line = _view.state.schema.nodes.paragraph.create();
+            const parent = chosen.$from.parent;
+            if (parent.canReplaceWith(chosen.$from.index() + 1, chosen.$from.index() + 1, line.type)) {
+              const tr = _view.state.tr.insert(chosen.to, line);
+              _view.dispatch(tr.setSelection(TextSelection.create(tr.doc, chosen.to + 1)));
+            }
+          }
           // Answers copied from ChatGPT & co. as text: formulas, lists and
           // tables formatted (rich HTML from a page goes the usual way).
           const plain = data?.getData("text/plain") || "";
@@ -4917,14 +4929,18 @@ function DocumentEditor({
         open={boardPicker}
         title={t("Whiteboard einbetten", "Embed whiteboard")}
         onClose={() => setBoardPicker(false)}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          boardSearchField.current?.focus();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           editor?.commands.focus();
         }}
       >
         <input
+          ref={boardSearchField}
           aria-label={t("Whiteboard suchen", "Search whiteboard")}
-          autoFocus
           value={boardSearch}
           onChange={(event) => setBoardSearch(event.target.value)}
           placeholder={t("Whiteboard suchen …", "Search whiteboards …")}

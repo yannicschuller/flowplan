@@ -78,6 +78,8 @@ test("owners turn members into guests who only see shared pages", async ({
   await page
     .getByRole("button", { name: `Gast ${tag} zum Gast machen` })
     .click();
+  // It says first that the person's spaces change hands.
+  await page.getByRole("button", { name: "Zum Gast machen", exact: true }).click();
   await expect(
     page
       .locator(".ws-member")

@@ -6,7 +6,7 @@
 import { PuzzlePiece } from "@phosphor-icons/react";
 import { settingsHash } from "@/lib/settings-sections";
 import { blockLabel } from "@/lib/feature-block-texts";
-import { switchBlock } from "@/lib/feature-block-graph";
+import { featureAnchor, switchBlock } from "@/lib/feature-block-graph";
 import { resolveLevels } from "@/lib/feature-levels";
 import type { FeatureModule } from "@/lib/feature-modules";
 import { saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
@@ -47,7 +47,7 @@ export default function FeatureOff({ module, guest, owner, admin }: { module: Fe
         }
         action={
           may && (
-            <Button variant="primary" onClick={() => (location.hash = settingsHash(byInstance ? { area: "admin", section: "general", anchor: "modules-off" } : { area: "settings", section: "workspacefeatures" }))}>
+            <Button variant="primary" onClick={() => (location.hash = settingsHash(byInstance ? { area: "admin", section: "general", anchor: featureAnchor(module) } : { area: "settings", section: "workspacefeatures", anchor: featureAnchor(module) }))}>
               {t("In den Einstellungen einschalten", "Switch on in the settings")}
             </Button>
           )

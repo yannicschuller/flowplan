@@ -4119,7 +4119,7 @@ function DatabaseViewBody({
     const formulaNumber = formulaNumberText(f, v);
     if (formulaNumber !== null) return formulaNumber;
     // A yes/no result in words.
-    if (typeof v === "boolean") return cellLabel(f, v, labelContext);
+    if (typeof v === "boolean") return place === "button" ? `${f.name}: ${cellLabel(f, v, labelContext)}` : cellLabel(f, v, labelContext);
     return cellText(v) || <span className="muted">—</span>;
   }
   // A record's property, compact (#519): the value as text or chips on a

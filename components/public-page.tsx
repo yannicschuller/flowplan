@@ -123,7 +123,8 @@ function cardValue(f: Field, row: Pick<Row, "cells">, fields: Field[], reader: P
   const value = row.cells[f.id];
   if (f.type === "checkbox")
     return <CardCheck name={f.name} checked={value === true} state={value === true ? reader.t("Abgehakt", "Checked") : reader.t("Nicht abgehakt", "Not checked")} />;
-  return publicValue(f, value, fields, { links: false, reader });
+  const text = publicValue(f, value, fields, { links: false, reader });
+  return typeof value === "boolean" ? <>{f.name}: {text}</> : text;
 }
 
 type PublishedPageProps = {

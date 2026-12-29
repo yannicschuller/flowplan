@@ -371,6 +371,9 @@ textarea:focus,
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+input[type="radio"] {
+  accent-color: var(--blue);
+}
 input[type="checkbox"] {
   accent-color: var(--blue);
   width: 16px;
@@ -3898,7 +3901,7 @@ html {
 /* The groups of a property's settings (Standardwert, Pflichtfeld,
    Sichtbarkeit; components/settings-dialog.tsx): a little room above
    each, selects of one width. */
-:is(.field-access, .field-default, .field-required).sd-group {
+:is(.field-access, .field-default, .field-required, .field-search).sd-group {
   margin-top: 8px;
 }
 :is(.field-access, .field-default).sd-group .sd-row:not(.wide) > .sd-row-control > .fp-select {
@@ -4912,6 +4915,8 @@ tr:hover .row-open,
 }
 .calendar-agenda {
   display: grid;
+  /* A long title is cut, not wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-top: 14px;
 }
@@ -5020,7 +5025,7 @@ tr:hover .row-open,
   grid-template-columns: 34px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
 }
 .calendar-grid.compact.with-weeks {
-  grid-template-columns: 24px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
+  grid-template-columns: 28px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
 }
 .calendar-week-number {
   padding: 8px 0;
@@ -6170,6 +6175,8 @@ tr:hover .row-open,
 .modal-actions,
 .dialog-actions {
   display: flex;
+  /* Three buttons can be wider than a phone. */
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: 24px;
@@ -8780,6 +8787,20 @@ mark[data-color],
   color: var(--secondary);
   font-size: var(--text-md);
 }
+/* The message above its buttons: side by side they are wider than a phone. */
+@media (max-width: 640px) {
+  .save-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-left: 12px;
+  }
+  .save-bar > span {
+    flex-basis: 100%;
+  }
+  .save-bar > span:empty {
+    display: none;
+  }
+}
 @keyframes save-bar-in {
   from {
     opacity: 0;
@@ -9159,7 +9180,7 @@ button.record-value:focus-visible {
    row (a pencil at its end) opens the editor. */
 .record-value-wrap.with-links > :is(.cell-link, .cell-link-text, .record-value-links) {
   min-width: 0;
-  padding: 4px 0 4px 8px;
+  padding: 4px 8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -34758,6 +34779,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   color: var(--secondary);
   font-size: var(--text-sm);
 }
+/* The description keeps room to read beside these wide controls. */
+@container main (min-width: 701px) {
+  .setting-row:has(> .setting-control > :is(.ai-test, .ai-model-field)) {
+    grid-template-columns: minmax(min(200px, 45%), 1fr) auto;
+  }
+}
 .ai-model-field {
   display: grid;
   justify-items: end;
@@ -40234,6 +40261,19 @@ tr:hover .row-open-mark,
   font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
+}
+/* Phones: beside its button a longer message would be a narrow column. */
+@media (max-width: 640px) {
+  .toast:has(> .toast-text):has(> .toast-action) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: calc(100% - 32px);
+  }
+  .toast:has(> .toast-text) > .toast-action {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 .toast .toast-action:hover {
   background: var(--light-14);

@@ -104,7 +104,10 @@ export default function AllCalendarsScreen({ workspaceId, userId, meetings, canP
       entries.set(id, entry);
       rows.push({ id, version: 0, cells: { title, start, end } } as unknown as Row);
     };
-    for (const e of data?.events ?? []) add(e.id, { calendar: e.pageId, hash: pageLocationHash({ pageId: e.pageId, rowId: e.rowId }) }, e.title, e.start, e.end);
+    // A meeting planned from a database's calendar is a record there as well:
+    // once is enough, as the meeting – unless the meetings are hidden.
+    const twice = new Set(hidden.has(MEETINGS_CALENDAR) ? [] : planned.flatMap((m) => (m.status === "scheduled" && m.calendar ? [`${m.calendar.pageId}/${m.calendar.rowId}`] : [])));
+    for (const e of data?.events ?? []) if (!twice.has(`${e.pageId}/${e.rowId}`)) add(e.id, { calendar: e.pageId, hash: pageLocationHash({ pageId: e.pageId, rowId: e.rowId }) }, e.title, e.start, e.end);
     for (const m of planned)
       // A whole-day meeting is on its day wherever one is.
       if (m.status === "scheduled" && m.day) add(`${m.id}:${m.start}`, { calendar: MEETINGS_CALENDAR, hash: meetingHash(m.id) }, m.title, m.day, m.day);

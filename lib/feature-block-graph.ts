@@ -243,6 +243,9 @@ export function withRequirements(on: readonly FeatureModule[]): FeatureModule[] 
   for (const m of on) for (const r of requirementsOf(m)) all.add(r);
   return FEATURE_MODULES.filter((m) => all.has(m));
 }
+// A block's card in the settings, for a link straight to its switch.
+export const featureAnchor = (id: BlockId) => `feature-${id}`;
+
 // Switching one block in a list of switched-off ones: off takes what needs
 // it along, on brings what it needs back. `also`: the blocks that change
 // with it – what the card names before switching ("Kalender-Abgleich

@@ -224,6 +224,19 @@ test("the toolbar's “+” adds a block below; an empty paragraph it fills (#26
   await expect.poll(() => outline(page)).toEqual(["p:Erster Absatz", "h1:Neue Überschrift", "p:Zweiter Absatz", "blockquote:Zitiert"]);
 });
 
+test("text pasted while a picture is selected goes below it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Pasted with the keyboard.");
+  const host = await fixture(page, `Einfügen ${Date.now()}`, `<p>Start</p><img src="{IMG}" alt="Bild"><p>Ende</p>`);
+  await page.goto(`/#page=${host.id}`);
+  await page.locator(".ProseMirror img").first().click();
+  await page.locator(".ProseMirror").evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Eingefügt");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect.poll(() => outline(page)).toEqual(["p:Start", "image", "p:Eingefügt", "p:Ende"]);
+});
+
 test("touch: the block menu adds a block below an image (#261)", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch only: no “+” beside the handle there.");
   const host = await fixture(page, `Dazwischen touch ${Date.now()}`, `<p>Start</p><img src="{IMG}" alt="Bild">${TABLE}<p>Ende</p>`);

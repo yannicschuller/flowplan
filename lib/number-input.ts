@@ -23,7 +23,8 @@ const EXPONENT = /^-?(?:\d+(?:\.\d*)?|\.\d+)e[+-]?\d+$/i;
 
 // The number a person typed, or null when it is none (empty included).
 export function parseNumberInput(raw: string, decimal: DecimalSeparator): number | null {
-  const value = raw.trim().replace(/^−/, "-");
+  // An amount copied as the table shows it: "1.234,56 €", "$1,234.56".
+  const value = raw.trim().replace(/^([-−]?)\s*\p{Sc}\s*|\s*\p{Sc}$/gu, "$1").replace(/^−/, "-");
   const ambiguous = AMBIGUOUS.exec(value);
   if (ambiguous && ambiguous[2] !== decimal) return Number(ambiguous[1] + ambiguous[3]);
   const n = parseNumber(value);

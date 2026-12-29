@@ -30,7 +30,7 @@ import { aiReasonText } from "@/lib/ai/client";
 import { DEVICE_MODEL_NAME, deviceModel, deviceReason, deviceReasonText } from "@/lib/ai/device";
 import type { DeviceAiMode } from "@/lib/ai/features";
 import { useDeviceAi } from "./ai-context";
-import { AiModelSelect } from "./ai-model-choice";
+import { AiModelSelect, announceAiChange } from "./ai-model-choice";
 import { blankProvider, ProviderFields, type KeyChange, type KeyInfo, type Provider } from "./ai-provider-fields";
 import { NameRow, useSavedProviders, type ProvidersView } from "./ai-saved-providers";
 import type { Bootstrap } from "@/lib/types";
@@ -301,6 +301,8 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
     },
     onSaved: async () => {
       await load();
+      // An open "KI fragen" names the new model.
+      announceAiChange();
       onChange?.();
     },
     onError,

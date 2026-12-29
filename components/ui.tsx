@@ -567,6 +567,9 @@ export class ApiError extends Error {
     readonly transient = false,
     // The error's JSON beyond the message (a call's device choice, #956).
     readonly data: Record<string, unknown> | null = null,
+    // A 502/503/504 Flowplan itself explains (an AI provider or a mail
+    // server that does not answer), not a gateway in front of it.
+    readonly explained = false,
   ) {
     super(message);
   }
@@ -714,9 +717,10 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
       r.status,
       transient,
       data && typeof data === "object" ? (data as Record<string, unknown>) : null,
+      transient && typeof data?.error === "string" && r.headers.has("X-Request-Id"),
     );
     // onError props receive only the message; its status stays findable.
-    rememberError(error.message, error.status, error.transient);
+    rememberError(error.message, error.status, error.transient, error.explained);
     // Locked (a protection or a journal PIN, #950): an open page it is
     // about shows its lock screen (components/unlock-watch.ts).
     if (r.status === 423) noteLocked(url, body);

@@ -1038,7 +1038,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         columns={[
           { key: "name", header: t("Token", "Token"), primary: true, render: (r) => (r.app ? t(`${r.name} (verbundene App, ${r.host || "localhost"})`, `${r.name} (connected app, ${r.host || "localhost"})`) : `${r.name} (${r.prefix}…)`) },
           { key: "owner", header: t("Person", "Person"), render: (r) => r.owner || r.email },
-          { key: "scope", header: t("Recht", "Scope"), render: (r) => (r.scope === "write" ? <StatusBadge tone="warn">{t("schreiben", "write")}</StatusBadge> : r.scope) },
+          { key: "scope", header: t("Recht", "Scope"), render: (r) => (r.scope === "write" ? <StatusBadge tone="warn">{t("schreiben", "write")}</StatusBadge> : r.scope === "read" ? t("lesen", "read") : r.scope) },
           { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (r) => (r.lastUsedAt ? ago(r.lastUsedAt, t) : t("nie", "never")) },
           {
             key: "action",

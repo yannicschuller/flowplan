@@ -10,7 +10,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Bootstrap } from "@/lib/types";
 import { ConfirmButton, CopyButton } from "../../confirm-button";
 import { useT } from "../../i18n";
-import { confirmDanger } from "../../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal } from "../../ui";
 import { showToast } from "../../toast";
 import { Select } from "../../select";
@@ -110,7 +110,21 @@ function MemberItem({ member: m }: { member: Member }) {
               className="button"
               disabled={status.state === "saving"}
               aria-label={m.guest ? t(`${m.name} zum Mitglied machen`, `Make ${m.name} a member`) : t(`${m.name} zum Gast machen`, `Make ${m.name} a guest`)}
-              onClick={() => void save({ action: "member.guest", userId: m.id, guest: !m.guest })}
+              onClick={async () => {
+                // Their open spaces change hands for good: said before.
+                if (
+                  !m.guest &&
+                  !(await confirmAsk(
+                    t(
+                      `${m.name} zum Gast machen? Gäste sehen nur, was mit ihnen geteilt ist. Die Bereiche der Person gehen an dich über und bleiben bei dir, auch wenn sie wieder Mitglied wird. Private Bereiche behält sie.`,
+                      `Make ${m.name} a guest? Guests only see what is shared with them. Their spaces go to you and stay with you, even if they become a member again. They keep their private spaces.`,
+                    ),
+                    t("Zum Gast machen", "Make guest"),
+                  ))
+                )
+                  return;
+                void save({ action: "member.guest", userId: m.id, guest: !m.guest });
+              }}
             >
               {m.guest ? t("Zum Mitglied machen", "Make member") : t("Zum Gast machen", "Make guest")}
             </button>

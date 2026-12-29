@@ -832,8 +832,18 @@ export default function Whiteboard({
   openText.current = editing;
   useEffect(
     () => {
+      let wait: ReturnType<typeof setTimeout> | undefined;
       const watch = watchTexts(itemsMap, {
         lost: tellOverwritten,
+        // Both write in it: each keeps their own words in the open field, for
+        // foreign ones under the caret would mix with them. A moment after
+        // the last key, or on leaving, it is clear whose text stayed.
+        contested: (element) => {
+          if (openText.current !== element) return false;
+          clearTimeout(wait);
+          wait = setTimeout(() => watch.settle(element), 1500);
+          return true;
+        },
         replaced: (element, text) => {
           const field = openText.current === element ? container.current?.querySelector<HTMLTextAreaElement>("textarea.wb-editor") : null;
           if (!field || field.value === text) return;
@@ -844,12 +854,16 @@ export default function Whiteboard({
       });
       texts.current = watch;
       return () => {
+        clearTimeout(wait);
         watch.stop();
         texts.current = null;
       };
     },
     [itemsMap],
   );
+  useEffect(() => {
+    if (editing) return () => texts.current?.settle(editing);
+  }, [editing]);
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
     try {

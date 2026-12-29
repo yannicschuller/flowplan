@@ -17,7 +17,7 @@
 //   (--z-toast); into the element shown full screen while there is one.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowCounterClockwise, Check, Copy, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Check, Copy, Info, WarningCircle, X } from "@phosphor-icons/react";
 import { CopyByHand } from "./clipboard-fallback";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -25,7 +25,8 @@ import { eventMatches } from "@/lib/keymap";
 import { tr } from "@/lib/locale-tag";
 import { isUndoSink } from "@/lib/system-undo";
 
-export type ToastTone = "info" | "error" | "undo";
+// "note": something to know that is no success (no tick).
+export type ToastTone = "info" | "note" | "error" | "undo";
 export type ToastInput = {
   text: string;
   detail?: string;
@@ -159,6 +160,8 @@ export function Toaster() {
         <ArrowCounterClockwise size={18} aria-hidden="true" />
       ) : toast.copy !== undefined ? (
         <Copy size={18} aria-hidden="true" />
+      ) : toast.tone === "note" ? (
+        <Info size={18} aria-hidden="true" />
       ) : (
         <Check size={18} aria-hidden="true" />
       )}

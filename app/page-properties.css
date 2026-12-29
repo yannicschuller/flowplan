@@ -843,7 +843,7 @@ button.page-tag:focus-visible,
     max-width: none;
   }
   .tag-settings-add .fp-select {
-    flex: 1 1 0;
+    flex: 1 1 130px;
     min-width: 0;
   }
   .tag-settings-add .button {
@@ -859,7 +859,7 @@ button.page-tag:focus-visible,
     max-width: none;
   }
   .tag-settings-add .fp-select {
-    flex: 1 1 0;
+    flex: 1 1 130px;
     min-width: 0;
   }
   .tag-settings-add .button {
