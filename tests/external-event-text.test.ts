@@ -8,6 +8,8 @@ test("a description in HTML becomes lines of text, plain text stays as it is", (
   assert.equal(plainDescription("Noten <b>mitbringen</b><br>Raum&nbsp;3 &amp; 4<ul><li>Heft</li><li>Stift</li></ul>"), "Noten mitbringen\nRaum 3 & 4\n• Heft\n• Stift");
   assert.equal(plainDescription("a < b und c > d\n\nZeile 2 "), "a < b und c > d\n\nZeile 2");
   assert.equal(plainDescription("<p>x</p><script>alert(1)</script>"), "x\nalert(1)");
+  // A tag put together by removing another one goes too.
+  assert.equal(plainDescription("<p>x <scr<b>ipt>y</p>"), "x y");
   // Escaped twice stays text once.
   assert.equal(plainDescription("<p>&amp;lt;b&gt;</p>"), "&lt;b>");
 });

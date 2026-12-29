@@ -4,11 +4,16 @@
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 export function plainDescription(text: string): string {
   if (!/<(br|p|div|a|b|i|u|ul|ol|li|span|html)\b[^>]*>/i.test(text)) return text.trim();
-  return text
+  let plain = text
     .replace(/\r?\n/g, " ")
     .replace(/<li\b[^>]*>/gi, "\n• ")
-    .replace(/<(br|\/p|\/div|\/ul|\/ol)\b[^>]*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
+    .replace(/<(br|\/p|\/div|\/ul|\/ol)\b[^>]*>/gi, "\n");
+  // Until none is left: removing one tag can put another together.
+  for (let before = ""; before !== plain; ) {
+    before = plain;
+    plain = plain.replace(/<[^<>]*>/g, "");
+  }
+  return plain
     .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (_, name: string) => ENTITIES[name.toLowerCase()] ?? "'")
     .replace(/[ \t]+/g, " ")
     .replace(/ *\n */g, "\n")
