@@ -42,7 +42,7 @@ export type NewFieldType = (typeof NEW_FIELD_TYPES)[number];
 export type ColumnTarget = { kind: "field"; fieldId: string } | { kind: "new"; type: NewFieldType } | { kind: "ticket" } | { kind: "content" } | { kind: "skip" };
 // The names of the content column of Flowplan's CSV export in its
 // languages (lib/row-window.ts, ct("Inhalt", "Content")), folded.
-const CONTENT_COLUMNS = new Set(["inhalt", "content", "contenu", "treść", "conteúdo", "содержимое", "内容", "內容"]);
+const CONTENT_COLUMNS = new Set(["inhalt", "content", "contenu", "treść", "conteúdo", "содержимое", "内容", "內容", "콘텐츠", "내용"]);
 export type ColumnMapping = {
   column: string;
   // The type of the column's values, for a new property.

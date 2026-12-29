@@ -810,7 +810,9 @@
           "子页面",
           "新页面",
           "страница",
-          "подстраница"
+          "подстраница",
+          "하위 페이지",
+          "새 페이지"
         ],
         "description": [
           "Neue Unterseite erstellen und hier verlinken",
@@ -1024,7 +1026,8 @@
           "aufnahme",
           "notes",
           "réunion",
-          "会议"
+          "会议",
+          "회의"
         ],
         "description": [
           "Aufnehmen, transkribieren und automatisch zusammenfassen",

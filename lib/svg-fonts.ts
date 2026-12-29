@@ -2,7 +2,7 @@
 // image has no system fonts: without these every letter would be an empty
 // box. Flowplan ships fonts for its PDF files (lib/workers/typst-child.mjs):
 // Liberation Sans (Helvetica, Arial), Libertinus Serif, DejaVu Sans Mono
-// and, in the image, Noto Sans for Chinese and Devanagari. A fontconfig
+// and, in the image, Noto Sans for Chinese, Korean and Devanagari. A fontconfig
 // file of our own names their folders; fonts of the system, where there are
 // any, stay as a fallback. Read once, when the first text is drawn, so it is
 // set up before sharp is loaded (lib/sharp-module.ts). An own
@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const FALLBACK = ["Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari", "DejaVu Sans Mono"];
+const FALLBACK = ["Noto Sans SC", "Noto Sans TC", "Noto Sans KR", "Noto Sans Devanagari", "DejaVu Sans Mono"];
 const ALIASES: Record<string, string> = {
   "sans-serif": "Liberation Sans",
   "system-ui": "Liberation Sans",

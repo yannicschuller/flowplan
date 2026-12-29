@@ -23,6 +23,8 @@ test("FLOWPLAN_OCR_LANGS chooses the bundled languages", () => {
   assert.deepEqual(ocrLanguages("chi_sim,eng"), ["chi_sim", "eng"]);
   assert.deepEqual(ocrLanguages("deu+CHI_SIM"), ["deu", "chi_sim"]);
   assert.deepEqual(ocrLanguages("chi_sim"), ["chi_sim"]);
+  // So is Korean.
+  assert.deepEqual(ocrLanguages("kor,eng"), ["kor", "eng"]);
   // Only the bundled Simplified Chinese: Traditional has no data here.
   assert.deepEqual(ocrLanguages("chi_tra,chi"), ["deu", "eng"]);
 });

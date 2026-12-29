@@ -302,18 +302,29 @@ test("the messages are in English too", () => {
     assert.notEqual(englishMessage(message), message, message);
 });
 
-test("CJK fonts (#1207): the preamble names Noto Sans SC/TC after the Latin fonts (TC first for zh-Hant); without the files the PDF still compiles", async () => {
+test("CJK fonts (#1207): the preamble names Noto Sans SC/TC/KR after the Latin fonts (TC first for zh-Hant, KR for ko); without the files the PDF still compiles", async () => {
   const { withContentLocale } = await import("../lib/content-locale");
   const de = typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A");
-  assert.match(de, /set text\(font: \("Libertinus Serif", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari", "DejaVu Sans Mono"\)/);
-  assert.match(de, /show heading: set text\(font: \("Liberation Sans", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari"\)\)/);
+  assert.match(de, /set text\(font: \("Libertinus Serif", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans KR", "Noto Sans Devanagari", "DejaVu Sans Mono"\)/);
+  assert.match(de, /show heading: set text\(font: \("Liberation Sans", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "Noto Sans KR", "Noto Sans Devanagari"\)\)/);
   const hant = withContentLocale("zh-Hant", () => typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A"));
-  assert.match(hant, /"Noto Sans TC", "Noto Sans SC", "Noto Sans Devanagari"/);
+  assert.match(hant, /"Noto Sans TC", "Noto Sans SC", "Noto Sans KR", "Noto Sans Devanagari"/);
   assert.match(hant, /region: "TW"/);
+  const ko = withContentLocale("ko", () => typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A"));
+  assert.match(ko, /"Liberation Sans", "Noto Sans KR", "Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari", "DejaVu Sans Mono"\), size: 11pt, lang: "ko"/);
   // In the tests the fonts are not there (vendor/fonts/noto-cjk is the
   // image's): the names are skipped, Chinese text does not fail the PDF.
   const compiled = await compileTypst({ main: `${de}\n\n${typstText("会议纪要 會議紀要")}`, files: [] });
   assert.ok(compiled.pages >= 1);
+  // #1919: with the Korean fonts (FLOWPLAN_CJK_FONT_DIR) Hangul is set in them.
+  const korean = await compileTypst({ main: `${ko}\n\n= ${typstText("회의록")}\n\n${typstText("다음 회의는 금요일입니다.")}`, files: [] });
+  assert.ok(korean.pages >= 1);
+  const dir = process.env.FLOWPLAN_CJK_FONT_DIR;
+  if (dir && existsSync(join(dir, "NotoSansKR-Regular.otf"))) {
+    const pdf = Buffer.from(korean.pdf).toString("latin1");
+    assert.match(pdf, /NotoSansKR-Regular/);
+    assert.match(pdf, /NotoSansKR-Bold/);
+  }
 });
 
 test("Devanagari font (#1251): the preamble names Noto Sans Devanagari for text and headings in Hindi too; without the files the PDF still compiles, with them Hindi is set in it", async () => {

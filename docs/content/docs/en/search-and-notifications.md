@@ -21,7 +21,7 @@ It searches:
 - comments,
 - file names,
 - the text of PDF attachments (up to 50 MB, the first 100,000 characters),
-- scanned PDFs and images with text recognition (German and English, French or Chinese (Simplified) on request via `FLOWPLAN_OCR_LANGS`),
+- scanned PDFs and images with text recognition (German and English, French, Chinese (Simplified) or Korean {since=0.17.1} on request via `FLOWPLAN_OCR_LANGS`),
 - Word, Excel, PowerPoint and OpenDocument files, {since=0.12.4} Apple Numbers files.
 
 Hits can be filtered by type and space. [Journal days](/journal#days-in-lists-search-graph-and-export) come after all other hits; **Without journal days** leaves them out completely and stays on for the next search. File text is indexed in the background and can be found after a few seconds. The search only shows what you may read. <kbd>Enter</kbd> opens the first hit.

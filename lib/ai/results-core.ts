@@ -171,14 +171,14 @@ export function guessFieldMap(fields: FieldLite[], group: "tasks" | "decisions")
   if (group === "tasks")
     return {
       ...(title ? { title: title.id } : {}),
-      ...withId("assignee", pick(fields, "person", /(zuständig|verantwortlich|assignee|owner|person|wer)/i)),
-      ...withId("due", pick(fields, "date", /(fällig|due|deadline|frist|termin|bis)/i)),
+      ...withId("assignee", pick(fields, "person", /(zuständig|verantwortlich|assignee|owner|person|wer|담당)/i)),
+      ...withId("due", pick(fields, "date", /(fällig|due|deadline|frist|termin|bis|마감|기한)/i)),
     };
-  const reason = fields.find((f) => f.type === "text" && f.id !== title?.id && /(grund|begründung|reason|why|rationale|kontext|context|warum)/i.test(f.name));
+  const reason = fields.find((f) => f.type === "text" && f.id !== title?.id && /(grund|begründung|reason|why|rationale|kontext|context|warum|이유|사유|근거)/i.test(f.name));
   return {
     ...(title ? { title: title.id } : {}),
     ...withId("reason", reason),
-    ...withId("date", pick(fields, "date", /(datum|date|entschieden|decided|wann|when)/i)),
+    ...withId("date", pick(fields, "date", /(datum|date|entschieden|decided|wann|when|날짜|결정일|일자)/i)),
   };
 }
 const withId = (key: keyof ResultFieldMap, field: FieldLite | undefined) => (field ? { [key]: field.id } : {});

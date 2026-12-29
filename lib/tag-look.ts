@@ -26,23 +26,23 @@ export function foldColorName(name: string): string {
     .trim();
 }
 
-// The colour words of the interface languages (de, en, fr, pl, pt, ru, zh).
+// The colour words of the interface languages (de, en, fr, pl, pt, ru, zh, ko).
 // Brown has no colour of its own in the palette: it takes orange, the
 // nearest.
 const WORDS: Record<PageTagColor, string[]> = {
-  blue: ["blue", "blau", "bleu", "bleue", "niebieski", "niebieska", "niebieskie", "azul", "синий", "синяя", "синее", "голубой", "голубая", "蓝", "蓝色", "藍", "藍色"],
-  red: ["red", "rot", "rouge", "czerwony", "czerwona", "czerwone", "vermelho", "vermelha", "красный", "красная", "красное", "红", "红色", "紅", "紅色"],
-  green: ["green", "grün", "gruen", "vert", "verte", "zielony", "zielona", "zielone", "verde", "зелёный", "зелёная", "зелёное", "绿", "绿色", "綠", "綠色"],
-  yellow: ["yellow", "gelb", "jaune", "żółty", "żółta", "żółte", "amarelo", "amarela", "жёлтый", "жёлтая", "жёлтое", "黄", "黄色", "黃", "黃色"],
+  blue: ["blue", "blau", "bleu", "bleue", "niebieski", "niebieska", "niebieskie", "azul", "синий", "синяя", "синее", "голубой", "голубая", "蓝", "蓝色", "藍", "藍色", "파란색", "파랑", "블루"],
+  red: ["red", "rot", "rouge", "czerwony", "czerwona", "czerwone", "vermelho", "vermelha", "красный", "красная", "красное", "红", "红色", "紅", "紅色", "빨간색", "빨강", "레드"],
+  green: ["green", "grün", "gruen", "vert", "verte", "zielony", "zielona", "zielone", "verde", "зелёный", "зелёная", "зелёное", "绿", "绿色", "綠", "綠色", "초록색", "초록", "녹색", "그린"],
+  yellow: ["yellow", "gelb", "jaune", "żółty", "żółta", "żółte", "amarelo", "amarela", "жёлтый", "жёлтая", "жёлтое", "黄", "黄色", "黃", "黃色", "노란색", "노랑", "옐로"],
   orange: [
-    "orange", "pomarańczowy", "pomarańczowa", "pomarańczowe", "laranja", "оранжевый", "оранжевая", "оранжевое", "橙", "橙色", "橘色",
+    "orange", "pomarańczowy", "pomarańczowa", "pomarańczowe", "laranja", "оранжевый", "оранжевая", "оранжевое", "橙", "橙色", "橘色", "주황색", "주황", "오렌지색",
     // brown
-    "brown", "braun", "marron", "brun", "brune", "brązowy", "brązowa", "brązowe", "marrom", "castanho", "castanha", "коричневый", "коричневая", "коричневое", "棕", "棕色", "褐色", "咖啡色",
+    "brown", "braun", "marron", "brun", "brune", "brązowy", "brązowa", "brązowe", "marrom", "castanho", "castanha", "коричневый", "коричневая", "коричневое", "棕", "棕色", "褐色", "咖啡色", "갈색",
   ],
-  purple: ["purple", "violet", "lila", "violett", "violette", "fioletowy", "fioletowa", "fioletowe", "roxo", "roxa", "фиолетовый", "фиолетовая", "фиолетовое", "紫", "紫色"],
-  pink: ["pink", "rosa", "rose", "różowy", "różowa", "różowe", "розовый", "розовая", "розовое", "粉", "粉色", "粉红", "粉红色", "粉紅", "粉紅色"],
-  gray: ["gray", "grey", "grau", "gris", "grise", "szary", "szara", "szare", "cinza", "cinzento", "cinzenta", "серый", "серая", "серое", "灰", "灰色"],
-  teal: ["teal", "türkis", "tuerkis", "turquoise", "cyan", "turkusowy", "turkusowa", "turkusowe", "turquesa", "бирюзовый", "бирюзовая", "бирюзовое", "青色", "青绿", "青绿色", "蓝绿色"],
+  purple: ["purple", "violet", "lila", "violett", "violette", "fioletowy", "fioletowa", "fioletowe", "roxo", "roxa", "фиолетовый", "фиолетовая", "фиолетовое", "紫", "紫色", "보라색", "보라", "퍼플"],
+  pink: ["pink", "rosa", "rose", "różowy", "różowa", "różowe", "розовый", "розовая", "розовое", "粉", "粉色", "粉红", "粉红色", "粉紅", "粉紅色", "분홍색", "분홍", "핑크"],
+  gray: ["gray", "grey", "grau", "gris", "grise", "szary", "szara", "szare", "cinza", "cinzento", "cinzenta", "серый", "серая", "серое", "灰", "灰色", "회색", "그레이"],
+  teal: ["teal", "türkis", "tuerkis", "turquoise", "cyan", "turkusowy", "turkusowa", "turkusowe", "turquesa", "бирюзовый", "бирюзовая", "бирюзовое", "青色", "青绿", "青绿色", "蓝绿色", "청록색", "청록"],
 };
 const BY_WORD = new Map<string, PageTagColor>(
   (Object.entries(WORDS) as [PageTagColor, string[]][]).flatMap(([color, words]) => words.map((word) => [foldColorName(word), color] as const)),

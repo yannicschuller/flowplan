@@ -86,7 +86,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
         enabled: true,
         trigger: { type: "changed", field: status.field.id, to: status.values[0] },
         conditions: [],
-        actions: [{ type: "set", field: (dates.find((f) => /erledigt|abgeschlossen|done|closed|fertig/i.test(f.name)) || dates[0]).id, value: "@today" }],
+        actions: [{ type: "set", field: (dates.find((f) => /erledigt|abgeschlossen|done|closed|fertig|완료/i.test(f.name)) || dates[0]).id, value: "@today" }],
       }),
     });
   // The status (or another choice) property, e.g. "Status → Genehmigt".

@@ -21,6 +21,7 @@ const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
   es: () => import("../locales/es.json", { with: { type: "json" } }),
   fr: () => import("../locales/fr.json", { with: { type: "json" } }),
   hi: () => import("../locales/hi.json", { with: { type: "json" } }),
+  ko: () => import("../locales/ko.json", { with: { type: "json" } }),
   pl: () => import("../locales/pl.json", { with: { type: "json" } }),
   pt: () => import("../locales/pt.json", { with: { type: "json" } }),
   "pt-BR": () => import("../locales/pt-BR.json", { with: { type: "json" } }),

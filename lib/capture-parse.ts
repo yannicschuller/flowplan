@@ -765,7 +765,7 @@ export function allDayRange(properties: CaptureProperty[], cells: Record<string,
 }
 function personProperty(properties: CaptureProperty[]) {
   const people = properties.filter((f) => f.type === "person");
-  return people.find((f) => /zuständig|zustaendig|verantwortlich|assignee|assigned|owner|responsable|assigné|assigne/i.test(f.name)) || people[0];
+  return people.find((f) => /zuständig|zustaendig|verantwortlich|assignee|assigned|owner|responsable|assigné|assigne|담당/i.test(f.name)) || people[0];
 }
 // A tag: the multi-select (then select) property with that option, the one
 // named like tags first.

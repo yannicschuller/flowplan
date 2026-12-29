@@ -3142,7 +3142,7 @@ function DocumentEditor({
       id: "meet",
       group: "media",
       name: t("Besprechung", "Meeting"),
-      keywords: ["meet", "besprechung", "meeting", "protokoll", "minutes", "transkript", "transcript", "aufnahme", "notes", "réunion", "会议"],
+      keywords: ["meet", "besprechung", "meeting", "protokoll", "minutes", "transkript", "transcript", "aufnahme", "notes", "réunion", "会议", "회의"],
       description: t("Aufnehmen, transkribieren und automatisch zusammenfassen", "Record, transcribe and summarise automatically"),
       icon: UsersThree,
       run: () =>

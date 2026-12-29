@@ -144,8 +144,8 @@ export function applyPrintOptions(copy: Element, options: PrintOptions) {
   copy.classList.add("print-options");
 }
 
-const SERIF = `Georgia, "Iowan Old Style", "Times New Roman", "Songti SC", "Noto Serif SC", serif`;
-const SANS = `Helvetica, Arial, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
+const SERIF = `Georgia, "Iowan Old Style", "Times New Roman", "Songti SC", "Noto Serif SC", "AppleMyungjo", "Noto Serif KR", serif`;
+const SANS = `Helvetica, Arial, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif`;
 const PAGE_SIZE: Record<Exclude<PaperSize, "auto">, string> = { a4: "A4", letter: "letter" };
 const TITLE_SCALE: Record<TitleSize, number> = { small: 0.8, normal: 1, large: 1.25 };
 // The stacks of the workspace's typefaces, for "workspace" (the server's

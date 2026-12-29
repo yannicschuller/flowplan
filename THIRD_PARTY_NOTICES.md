@@ -14,7 +14,7 @@ draw.io bundles further open-source components under their own licences, whose n
 
 ## Noto Sans CJK (PDF files)
 
-The Docker image ships four fonts of Noto Sans CJK for the PDF files the server makes (#1207, `lib/workers/typst-child.mjs`): NotoSansSC-Regular, NotoSansSC-Bold, NotoSansTC-Regular and NotoSansTC-Bold, the region-specific subset OTFs of the release `Sans2.004`. They are not part of this repository: the Dockerfile (stage `cjkfonts`) downloads `18_NotoSansSC.zip` and `19_NotoSansTC.zip` from <https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004>, checks the archives and the four fonts by their SHA-256 and puts them, unchanged, with their licence into `vendor/fonts/noto-cjk`.
+The Docker image ships six fonts of Noto Sans CJK for the PDF files the server makes (#1207, #1919, `lib/workers/typst-child.mjs`): NotoSansSC-Regular, NotoSansSC-Bold, NotoSansTC-Regular, NotoSansTC-Bold, NotoSansKR-Regular and NotoSansKR-Bold, the region-specific subset OTFs of the release `Sans2.004`. They are not part of this repository: the Dockerfile (stage `cjkfonts`) downloads `17_NotoSansKR.zip`, `18_NotoSansSC.zip` and `19_NotoSansTC.zip` from <https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004>, checks the archives and the six fonts by their SHA-256 and puts them, unchanged, with their licence into `vendor/fonts/noto-cjk`.
 
 - Project: Noto CJK, <https://github.com/notofonts/noto-cjk>
 - Copyright 2014-2021 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.

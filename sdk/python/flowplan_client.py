@@ -5203,7 +5203,7 @@ CreateMeetingForm = TypedDict("CreateMeetingForm", {
     "others": FormFile,
     "transcript": str,
     "consent": bool,
-    "language": Literal["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "it", "nl", "cs", "tr", "ja", "hi"],
+    "language": Literal["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "it", "nl", "cs", "tr", "ja", "hi", "ko"],
 }, total=False)
 
 GetMeetingQuery = TypedDict("GetMeetingQuery", {

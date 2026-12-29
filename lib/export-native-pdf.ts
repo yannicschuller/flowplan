@@ -45,14 +45,17 @@ export type NativePdfSource = { main: string; plain: string | null; files: [stri
 export const TYPST_SERIF = "Libertinus Serif",
   TYPST_SANS = "Liberation Sans",
   TYPST_MONO = "DejaVu Sans Mono";
-// Chinese and Japanese kana (#1207): Noto Sans CJK SC/TC, shipped in the
-// Docker image (lib/workers/typst-child.mjs); Traditional first for zh-Hant.
+// Chinese and Japanese kana (#1207) and Korean (#1919): Noto Sans CJK
+// SC/TC/KR, shipped in the Docker image (lib/workers/typst-child.mjs);
+// Traditional first for zh-Hant, Korean first for ko (characters all three
+// have, such as Hanja and the punctuation, look different in each).
 // Without the files (local development) Typst skips the names.
-export const TYPST_CJK = ["Noto Sans SC", "Noto Sans TC"];
+export const TYPST_CJK = ["Noto Sans SC", "Noto Sans TC", "Noto Sans KR"];
 // Hindi and the other languages in Devanagari (#1251): Noto Sans
 // Devanagari, shipped and skipped the same way, after the CJK fonts.
 export const TYPST_DEVANAGARI = "Noto Sans Devanagari";
-const cjkFamilies = (locale: string) => [...(locale === "zh-Hant" ? [...TYPST_CJK].reverse() : TYPST_CJK), TYPST_DEVANAGARI].map(typstString);
+const FIRST_CJK: Record<string, string> = { "zh-Hant": "Noto Sans TC", ko: "Noto Sans KR" };
+const cjkFamilies = (locale: string) => [...new Set([FIRST_CJK[locale] ?? TYPST_CJK[0], ...TYPST_CJK, TYPST_DEVANAGARI])].map(typstString);
 // Default: the look of the combined print view, a serif text with sans
 // headings. The workspace's typefaces are web fonts the compiler cannot
 // read: they print as the default.
@@ -60,7 +63,7 @@ const family = (font: PrintFont, slot: "body" | "heading") => (font === "sans" |
 const TITLE_SCALE = { small: 0.8, normal: 1, large: 1.25 } as const;
 // Typst knows these languages' hyphenation and quotes (Hindi: its shaping
 // only – no hyphenation; the font is TYPST_DEVANAGARI).
-const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh", "es", "hi"]);
+const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh", "es", "hi", "ko"]);
 // Pictures the compiler draws.
 const TYPST_IMAGES = new Set(["png", "jpg", "gif", "webp", "svg"]);
 

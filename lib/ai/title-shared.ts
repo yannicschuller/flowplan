@@ -31,7 +31,7 @@ export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): stri
     .trim();
   text = text
     .replace(/^(?:[-*•]\s+|\d{1,2}[.)]\s+|#{1,6}\s+)/, "")
-    .replace(/^(?:titel|title|titre|tytuł|título|заголовок|标题)\s*\d?\s*[:：]\s*/i, "")
+    .replace(/^(?:titel|title|titre|tytuł|título|заголовок|标题|제목)\s*\d?\s*[:：]\s*/i, "")
     .replace(/[*_`]{1,3}([^*_`]+)[*_`]{1,3}/g, "$1")
     .replace(/["“”„‟«»‹›]/g, "")
     .replace(/^['‘’‚]+|['‘’‚]+$/g, "")

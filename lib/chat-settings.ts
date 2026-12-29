@@ -109,7 +109,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const stamp = (ms: number) => iso(ms).slice(0, 16).replace("T", " ") + " UTC";
 // A file name of the channel's name: letters, digits and dashes.
 export const exportFileName = (title: string, format: "md" | "json", now = Date.now()) =>
-  `${(title.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "chat").toLowerCase()}-${iso(now).slice(0, 10)}.${format}`;
+  `${(title.normalize("NFKD").replace(/\p{M}/gu, "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "chat").toLowerCase()}-${iso(now).slice(0, 10)}.${format}`;
 
 // The history as this reader may see it: deleted messages left out,
 // references resolved for them (a page's title only when they may read it),

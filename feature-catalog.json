@@ -13,6 +13,7 @@
     "ru",
     "es",
     "hi",
+    "ko",
     "zh-Hant"
   ],
   "levels": [
@@ -34,6 +35,7 @@
         "ru": "Письмо",
         "es": "Escritura",
         "hi": "लेखन",
+        "ko": "Writing",
         "zh-Hant": "書寫"
       },
       "description": {
@@ -47,6 +49,7 @@
         "ru": "Страницы, рукописный ввод, PDF и рисунки.",
         "es": "Páginas, escritura a mano, PDF y dibujos.",
         "hi": "पेज, हस्तलेखन, PDF और ड्रॉइंग।",
+        "ko": "Pages, handwriting, PDFs and drawings.",
         "zh-Hant": "頁面、手寫、PDF 和繪圖。"
       }
     },
@@ -63,6 +66,7 @@
         "ru": "Упорядочивание",
         "es": "Organizar",
         "hi": "व्यवस्थित करना",
+        "ko": "Organising",
         "zh-Hant": "整理"
       },
       "description": {
@@ -76,6 +80,7 @@
         "ru": "Базы данных, их представления и то, что из них вырастает.",
         "es": "Las bases de datos, sus vistas y lo que surge de ellas.",
         "hi": "डेटाबेस, उनके व्यू और उनसे जो बनता है।",
+        "ko": "Databases, their views and what grows from them.",
         "zh-Hant": "資料庫、它們的檢視以及由此衍生的內容。"
       }
     },
@@ -92,6 +97,7 @@
         "ru": "Планирование и команда",
         "es": "Planificación y equipo",
         "hi": "योजना और टीम",
+        "ko": "Planning & team",
         "zh-Hant": "規劃與團隊"
       },
       "description": {
@@ -105,6 +111,7 @@
         "ru": "Задачи, даты, встречи и совместная работа.",
         "es": "Tareas, citas, reuniones y trabajo en equipo.",
         "hi": "टास्क, तारीखें, मीटिंग और साथ मिलकर काम।",
+        "ko": "Tasks, dates, meetings and working together.",
         "zh-Hant": "任務、日程、會議與協作。"
       }
     },
@@ -121,6 +128,7 @@
         "ru": "Обучение",
         "es": "Aprendizaje",
         "hi": "सीखना",
+        "ko": "Learning",
         "zh-Hant": "學習"
       },
       "description": {
@@ -134,6 +142,7 @@
         "ru": "Повторение с карточками.",
         "es": "Repasar con tarjetas de memoria.",
         "hi": "फ़्लैशकार्ड से दोहराना।",
+        "ko": "Revising with flashcards.",
         "zh-Hant": "用抽認卡複習。"
       }
     },
@@ -150,6 +159,7 @@
         "ru": "Публикация и расширение",
         "es": "Compartir y ampliar",
         "hi": "साझा करना और विस्तार करना",
+        "ko": "Sharing & extending",
         "zh-Hant": "分享與擴充功能"
       },
       "description": {
@@ -163,6 +173,7 @@
         "ru": "Публикация, автоматизация, расширения и ИИ.",
         "es": "Publicar, automatizar, ampliar e IA.",
         "hi": "प्रकाशन, ऑटोमेशन, विस्तार और AI।",
+        "ko": "Publishing, automating, extending and AI.",
         "zh-Hant": "發佈、自動化、擴充功能和 AI。"
       }
     }
@@ -185,6 +196,7 @@
         "ru": "Документы",
         "es": "Documentos",
         "hi": "दस्तावेज़",
+        "ko": "Documents",
         "zh-Hant": "文件"
       },
       "description": {
@@ -198,6 +210,7 @@
         "ru": "Страницы с текстом, списками, таблицами, изображениями и файлами – всегда доступны.",
         "es": "Páginas con texto, listas, tablas, imágenes y archivos – siempre disponibles.",
         "hi": "टेक्स्ट, सूचियों, तालिकाओं, चित्रों और फ़ाइलों वाले पेज – हमेशा उपलब्ध।",
+        "ko": "Pages with text, lists, tables, images and files – always there.",
         "zh-Hant": "包含文字、清單、表格、圖片和檔案的頁面 – 始終可用。"
       },
       "media": {
@@ -238,6 +251,7 @@
         "ru": "Блокноты и рукописный ввод",
         "es": "Cuadernos y escritura a mano",
         "hi": "नोटबुक और लिखावट",
+        "ko": "Notebooks & handwriting",
         "zh-Hant": "筆記本與手寫"
       },
       "description": {
@@ -251,6 +265,7 @@
         "ru": "Пишите стилусом на шаблонах бумаги, упорядочивайте листы и распознавайте почерк.",
         "es": "Escribe con un lápiz en plantillas de papel, ordena las hojas y reconoce la escritura a mano.",
         "hi": "कागज़ के टेम्पलेट पर पेन से लिखें, शीट व्यवस्थित करें और हस्तलिपि पहचानें।",
+        "ko": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
         "zh-Hant": "用筆在紙張範本上書寫、整理頁面並識別手寫。"
       },
       "content": {
@@ -265,6 +280,7 @@
           "ru": "блокнот",
           "es": "cuaderno",
           "hi": "नोटबुक",
+          "ko": "notebook",
           "zh-Hant": "個筆記本"
         },
         "other": {
@@ -278,6 +294,7 @@
           "ru": "блокнотов",
           "es": "cuadernos",
           "hi": "नोटबुक",
+          "ko": "notebooks",
           "zh-Hant": "個筆記本"
         }
       },
@@ -319,6 +336,7 @@
         "ru": "Пометки в PDF",
         "es": "Anotaciones de PDF",
         "hi": "PDF एनोटेशन",
+        "ko": "PDF annotation",
         "zh-Hant": "PDF 批註"
       },
       "description": {
@@ -332,6 +350,7 @@
         "ru": "Рисуйте, выделяйте и пишите заметки в PDF; сам PDF не меняется.",
         "es": "Dibujar, resaltar y escribir notas en PDF; el PDF en sí no cambia.",
         "hi": "PDF पर ड्रॉ करें, हाइलाइट करें और नोट्स लिखें; PDF स्वयं नहीं बदलती।",
+        "ko": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
         "zh-Hant": "在 PDF 上繪畫、標記和寫筆記；PDF 本身保持不變。"
       },
       "content": {
@@ -346,6 +365,7 @@
           "ru": "PDF с пометками",
           "es": "PDF anotado",
           "hi": "एनोटेट की गई PDF",
+          "ko": "annotated PDF",
           "zh-Hant": "帶批註的 PDF"
         },
         "other": {
@@ -359,6 +379,7 @@
           "ru": "PDF с пометками",
           "es": "PDF anotados",
           "hi": "एनोटेट की गई PDF",
+          "ko": "annotated PDFs",
           "zh-Hant": "帶批註的 PDF"
         }
       },
@@ -400,6 +421,7 @@
         "ru": "Интерактивные доски",
         "es": "Pizarras",
         "hi": "व्हाइटबोर्ड",
+        "ko": "Whiteboards",
         "zh-Hant": "白板"
       },
       "description": {
@@ -413,6 +435,7 @@
         "ru": "Бесконечный холст для стикеров, фигур, стрелок и воркшопов.",
         "es": "Un lienzo infinito para notas adhesivas, formas, flechas y talleres.",
         "hi": "स्टिकी नोट्स, आकृतियों, तीरों और वर्कशॉप के लिए एक अंतहीन कैनवस।",
+        "ko": "An endless canvas for sticky notes, shapes, arrows and workshops.",
         "zh-Hant": "一區塊無限畫布，用於便利貼、形狀、箭頭和工作坊。"
       },
       "content": {
@@ -427,6 +450,7 @@
           "ru": "доска",
           "es": "pizarra",
           "hi": "व्हाइटबोर्ड",
+          "ko": "whiteboard",
           "zh-Hant": "個白板"
         },
         "other": {
@@ -440,6 +464,7 @@
           "ru": "досок",
           "es": "pizarras",
           "hi": "व्हाइटबोर्ड",
+          "ko": "whiteboards",
           "zh-Hant": "個白板"
         }
       },
@@ -481,6 +506,7 @@
         "ru": "Диаграммы draw.io",
         "es": "Diagramas de draw.io",
         "hi": "draw.io आरेख",
+        "ko": "draw.io diagrams",
         "zh-Hant": "draw.io 圖表"
       },
       "description": {
@@ -494,6 +520,7 @@
         "ru": "Блок-схемы и сетевые диаграммы с draw.io прямо на странице.",
         "es": "Diagramas de flujo y de red con draw.io directamente en la página.",
         "hi": "draw.io से फ़्लोचार्ट और नेटवर्क आरेख सीधे पेज में।",
+        "ko": "Flowcharts and network diagrams with draw.io right in the page.",
         "zh-Hant": "在頁面中直接用 draw.io 繪製流程圖和網路圖。"
       },
       "media": {
@@ -534,6 +561,7 @@
         "ru": "Базы данных",
         "es": "Bases de datos",
         "hi": "डेटाबेस",
+        "ko": "Databases",
         "zh-Hant": "資料庫"
       },
       "description": {
@@ -547,6 +575,7 @@
         "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны.",
         "es": "Registros con propiedades como tabla o lista, siempre disponible.",
         "hi": "प्रॉपर्टी वाले रिकॉर्ड टेबल या सूची के रूप में – हमेशा उपलब्ध।",
+        "ko": "Records with properties as a table or list – always there.",
         "zh-Hant": "帶屬性的記錄，以表格或清單顯示 – 始終可用。"
       },
       "media": {
@@ -589,6 +618,7 @@
         "ru": "Другие представления",
         "es": "Más vistas",
         "hi": "और व्यू",
+        "ko": "More views",
         "zh-Hant": "更多檢視"
       },
       "description": {
@@ -602,6 +632,7 @@
         "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента, контрольный список и спринты для баз данных.",
         "es": "Tablero, calendario, cronología, galería, gráfico, feed, lista de comprobación y sprints para bases de datos.",
         "hi": "डेटाबेस के लिए बोर्ड, कैलेंडर, टाइमलाइन, गैलरी, चार्ट, फ़ीड, चेकलिस्ट और स्प्रिंट।",
+        "ko": "Board, calendar, timeline, gallery, chart, feed, checklist and sprints for databases.",
         "zh-Hant": "資料庫的看板、行事曆、時間軸、圖庫、圖表、動態、清單和衝刺檢視。"
       },
       "content": {
@@ -616,6 +647,7 @@
           "ru": "база данных с дополнительными представлениями",
           "es": "base de datos con más vistas",
           "hi": "और व्यू वाला डेटाबेस",
+          "ko": "database with more views",
           "zh-Hant": "個帶更多檢視的資料庫"
         },
         "other": {
@@ -629,6 +661,7 @@
           "ru": "баз данных с дополнительными представлениями",
           "es": "bases de datos con más vistas",
           "hi": "और व्यू वाले डेटाबेस",
+          "ko": "databases with more views",
           "zh-Hant": "個帶更多檢視的資料庫"
         }
       },
@@ -672,6 +705,7 @@
         "ru": "Формы и опросы",
         "es": "Formularios y encuestas",
         "hi": "फ़ॉर्म और सर्वे",
+        "ko": "Forms & surveys",
         "zh-Hant": "表單與調查"
       },
       "description": {
@@ -685,6 +719,7 @@
         "ru": "Собирайте записи через форму, в том числе от людей без учётной записи.",
         "es": "Recopilar registros mediante un formulario, también de personas sin cuenta.",
         "hi": "फ़ॉर्म के ज़रिए रिकॉर्ड इकट्ठा करें, उन लोगों से भी जिनका खाता नहीं है।",
+        "ko": "Collect records through a form, also from people without an account.",
         "zh-Hant": "透過表單收集記錄，也可來自沒有帳號的人。"
       },
       "content": {
@@ -699,6 +734,7 @@
           "ru": "форма",
           "es": "formulario",
           "hi": "फ़ॉर्म",
+          "ko": "form",
           "zh-Hant": "個表單"
         },
         "other": {
@@ -712,6 +748,7 @@
           "ru": "форм",
           "es": "formularios",
           "hi": "फ़ॉर्म",
+          "ko": "forms",
           "zh-Hant": "個表單"
         }
       },
@@ -755,6 +792,7 @@
         "ru": "Панели мониторинга",
         "es": "Paneles",
         "hi": "डैशबोर्ड",
+        "ko": "Dashboards",
         "zh-Hant": "儀表板"
       },
       "description": {
@@ -768,6 +806,7 @@
         "ru": "Показатели, диаграммы и списки из баз данных на одной странице.",
         "es": "Cifras, gráficos y listas de bases de datos en una página.",
         "hi": "डेटाबेस से आँकड़े, चार्ट और सूचियाँ एक पेज पर।",
+        "ko": "Figures, charts and lists from databases on one page.",
         "zh-Hant": "將資料庫中的數字、圖表和清單匯於一頁。"
       },
       "content": {
@@ -782,6 +821,7 @@
           "ru": "дашборд",
           "es": "panel",
           "hi": "डैशबोर्ड",
+          "ko": "dashboard",
           "zh-Hant": "個儀表板"
         },
         "other": {
@@ -795,6 +835,7 @@
           "ru": "дашбордов",
           "es": "paneles",
           "hi": "डैशबोर्ड",
+          "ko": "dashboards",
           "zh-Hant": "個儀表板"
         }
       },
@@ -836,6 +877,7 @@
         "ru": "Папки",
         "es": "Carpetas",
         "hi": "फ़ोल्डर",
+        "ko": "Folders",
         "zh-Hant": "資料夾"
       },
       "description": {
@@ -849,6 +891,7 @@
         "ru": "Храните файлы в дереве страниц, сортируйте и перемещайте их и делитесь ими, как любой страницей.",
         "es": "Guarda archivos en el árbol de páginas, ordénalos, muévelos y compártelos como cualquier página.",
         "hi": "फ़ाइलें पेज ट्री में रखें, उन्हें क्रम में लगाएँ, ले जाएँ और किसी भी पेज की तरह साझा करें।",
+        "ko": "Keep files in the page tree, sort and move them, and share them like any page.",
         "zh-Hant": "在頁面樹中存放檔案，對其排序和移動，並像任何頁面一樣分享。"
       },
       "content": {
@@ -863,6 +906,7 @@
           "ru": "папка",
           "es": "carpeta",
           "hi": "फ़ोल्डर",
+          "ko": "folder",
           "zh-Hant": "資料夾"
         },
         "other": {
@@ -876,6 +920,7 @@
           "ru": "папки",
           "es": "carpetas",
           "hi": "फ़ोल्डर",
+          "ko": "folders",
           "zh-Hant": "資料夾"
         }
       },
@@ -917,6 +962,7 @@
         "ru": "Дневник",
         "es": "Diario",
         "hi": "जर्नल",
+        "ko": "Journal",
         "zh-Hant": "日記"
       },
       "description": {
@@ -930,6 +976,7 @@
         "ru": "Одна страница в день с шаблоном, обзором и «Журнал: сегодня».",
         "es": "Una página por día con una plantilla, una retrospectiva y “Diario: Hoy”.",
         "hi": "टेम्पलेट, पिछली झलक और “जर्नल: आज” के साथ प्रति दिन एक पेज।",
+        "ko": "One page per day with a template, a look back and “Journal: Today”.",
         "zh-Hant": "每天一頁，帶範本、回顧和「日記：今天」。"
       },
       "content": {
@@ -944,6 +991,7 @@
           "ru": "журнал",
           "es": "diario",
           "hi": "जर्नल",
+          "ko": "journal",
           "zh-Hant": "個日記"
         },
         "other": {
@@ -957,6 +1005,7 @@
           "ru": "журналов",
           "es": "diarios",
           "hi": "जर्नल",
+          "ko": "journals",
           "zh-Hant": "個日記"
         }
       },
@@ -998,6 +1047,7 @@
         "ru": "Задачи и напоминания",
         "es": "Tareas y recordatorios",
         "hi": "टास्क और रिमाइंडर",
+        "ko": "Tasks & reminders",
         "zh-Hant": "任務與提醒"
       },
       "description": {
@@ -1011,6 +1061,7 @@
         "ru": "Задачи со сроками на страницах и в базах данных, «Мои задачи» и напоминания – всегда доступны.",
         "es": "Tareas con fecha de vencimiento en páginas y bases de datos, “Mis tareas” y recordatorios, siempre disponibles.",
         "hi": "पेज और डेटाबेस में नियत तिथि वाले टास्क, “मेरे टास्क” और रिमाइंडर – हमेशा उपलब्ध।",
+        "ko": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
         "zh-Hant": "頁面和資料庫中帶截止日期的任務、「我的任務」和提醒 – 始終可用。"
       },
       "media": {
@@ -1051,6 +1102,7 @@
         "ru": "Встречи и расшифровка",
         "es": "Reuniones y transcripción",
         "hi": "मीटिंग और ट्रांसक्रिप्शन",
+        "ko": "Meetings & transcription",
         "zh-Hant": "會議與轉寫"
       },
       "description": {
@@ -1064,6 +1116,7 @@
         "ru": "Записывайте встречи, получайте расшифровку и забирайте из неё задачи.",
         "es": "Graba reuniones, haz que se transcriban y saca de ellas las tareas.",
         "hi": "मीटिंग रिकॉर्ड करें, उनका ट्रांसक्रिप्ट बनवाएँ और उनसे टास्क लें।",
+        "ko": "Record meetings, have them transcribed and take the tasks from them.",
         "zh-Hant": "錄製會議、轉寫並從中提取任務。"
       },
       "content": {
@@ -1078,6 +1131,7 @@
           "ru": "встреча",
           "es": "reunión",
           "hi": "मीटिंग",
+          "ko": "meeting",
           "zh-Hant": "個會議"
         },
         "other": {
@@ -1091,6 +1145,7 @@
           "ru": "встреч",
           "es": "reuniones",
           "hi": "मीटिंग",
+          "ko": "meetings",
           "zh-Hant": "個會議"
         }
       },
@@ -1132,6 +1187,7 @@
         "ru": "Комментарии",
         "es": "Comentarios",
         "hi": "टिप्पणियाँ",
+        "ko": "Comments",
         "zh-Hant": "留言"
       },
       "description": {
@@ -1145,6 +1201,7 @@
         "ru": "Комментируйте страницы, фрагменты и записи и отвечайте.",
         "es": "Comenta páginas, pasajes y registros, y responde.",
         "hi": "पेज, अंशों और रिकॉर्ड पर टिप्पणी करें और जवाब दें।",
+        "ko": "Comment on pages, passages and records, and reply.",
         "zh-Hant": "留言頁面、段落和記錄，並回復。"
       },
       "content": {
@@ -1159,6 +1216,7 @@
           "ru": "комментарий",
           "es": "comentario",
           "hi": "टिप्पणी",
+          "ko": "comment",
           "zh-Hant": "則留言"
         },
         "other": {
@@ -1172,6 +1230,7 @@
           "ru": "комментариев",
           "es": "comentarios",
           "hi": "टिप्पणियाँ",
+          "ko": "comments",
           "zh-Hant": "則留言"
         }
       },
@@ -1215,6 +1274,7 @@
         "ru": "Синхронизация календаря",
         "es": "Sincronización de calendarios",
         "hi": "कैलेंडर सिंक",
+        "ko": "Calendar sync",
         "zh-Hant": "行事曆同步"
       },
       "description": {
@@ -1228,6 +1288,7 @@
         "ru": "Синхронизируйте представления календаря с Google, Microsoft 365 или CalDAV и подписывайтесь на них по ссылке iCal.",
         "es": "Sincroniza vistas de calendario con Google, Microsoft 365 o CalDAV y suscríbete a ellas como enlace iCal.",
         "hi": "कैलेंडर व्यू को Google, Microsoft 365 या CalDAV के साथ सिंक करें और उन्हें iCal लिंक के रूप में सब्सक्राइब करें।",
+        "ko": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
         "zh-Hant": "將行事曆檢視與 Google、Microsoft 365 或 CalDAV 同步，並以 iCal 連結訂閱。"
       },
       "content": {
@@ -1242,6 +1303,7 @@
           "ru": "подключение календаря",
           "es": "conexión de calendario",
           "hi": "कैलेंडर कनेक्शन",
+          "ko": "calendar connection",
           "zh-Hant": "行事曆連線"
         },
         "other": {
@@ -1255,6 +1317,7 @@
           "ru": "подключения календаря",
           "es": "conexiones de calendario",
           "hi": "कैलेंडर कनेक्शन",
+          "ko": "calendar connections",
           "zh-Hant": "行事曆連線"
         }
       },
@@ -1298,6 +1361,7 @@
         "ru": "Учёт времени",
         "es": "Registro de tiempo",
         "hi": "टाइम ट्रैकिंग",
+        "ko": "Time tracking",
         "zh-Hant": "時間追蹤"
       },
       "description": {
@@ -1311,6 +1375,7 @@
         "ru": "Учитывайте секундомером или вручную, сколько времени ушло на записи.",
         "es": "Registra con un cronómetro o a mano cuánto tiempo se dedicó a los registros.",
         "hi": "स्टॉपवॉच से या हाथ से ट्रैक करें कि रिकॉर्ड पर कितना समय लगा।",
+        "ko": "Track with a stopwatch or by hand how long was spent on records.",
         "zh-Hant": "用秒錶或手動記錄在各筆記錄上花費的時間。"
       },
       "content": {
@@ -1325,6 +1390,7 @@
           "ru": "запись времени",
           "es": "entrada de tiempo",
           "hi": "समय प्रविष्टि",
+          "ko": "time entry",
           "zh-Hant": "條時間記錄"
         },
         "other": {
@@ -1338,6 +1404,7 @@
           "ru": "записей времени",
           "es": "entradas de tiempo",
           "hi": "समय प्रविष्टियाँ",
+          "ko": "time entries",
           "zh-Hant": "條時間記錄"
         }
       },
@@ -1379,6 +1446,7 @@
         "ru": "Чат",
         "es": "Chat",
         "hi": "चैट",
+        "ko": "Chat",
         "zh-Hant": "聊天"
       },
       "description": {
@@ -1392,6 +1460,7 @@
         "ru": "Каналы в разделах, личные сообщения и ветки – с правами раздела.",
         "es": "Canales en espacios, mensajes directos e hilos – con los permisos del espacio.",
         "hi": "स्पेस में चैनल, डायरेक्ट मैसेज और थ्रेड – स्पेस की अनुमतियों के साथ।",
+        "ko": "Channels in spaces, direct messages and threads – with the space's permissions.",
         "zh-Hant": "空間中的頻道、私人訊息和話題——沿用空間的權限。"
       },
       "content": {
@@ -1406,6 +1475,7 @@
           "ru": "сообщение чата",
           "es": "mensaje de chat",
           "hi": "चैट संदेश",
+          "ko": "chat message",
           "zh-Hant": "條聊天訊息"
         },
         "other": {
@@ -1419,6 +1489,7 @@
           "ru": "сообщений чата",
           "es": "mensajes de chat",
           "hi": "चैट संदेश",
+          "ko": "chat messages",
           "zh-Hant": "條聊天訊息"
         }
       },
@@ -1461,6 +1532,7 @@
         "ru": "Звонки",
         "es": "Llamadas",
         "hi": "कॉल",
+        "ko": "Calls",
         "zh-Hant": "通話"
       },
       "description": {
@@ -1474,6 +1546,7 @@
         "ru": "Разговаривайте со звуком, видео и показом экрана прямо на страницах и досках – напрямую, без медиасервера.",
         "es": "Habla con audio, video y pantalla compartida directamente en páginas y pizarras, de igual a igual, sin servidor multimedia.",
         "hi": "पेज और व्हाइटबोर्ड पर ही ऑडियो, वीडियो और स्क्रीन शेयरिंग के साथ बात करें – पीयर टू पीयर, बिना मीडिया सर्वर के।",
+        "ko": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
         "zh-Hant": "直接在頁面和白板上進行音訊、影片和螢幕分享通話 – 點對點，無需媒體伺服器。"
       },
       "optIn": true,
@@ -1515,6 +1588,7 @@
         "ru": "Запланированные встречи",
         "es": "Reuniones programadas",
         "hi": "निर्धारित मीटिंग",
+        "ko": "Scheduled meetings",
         "zh-Hant": "已安排的會議"
       },
       "description": {
@@ -1528,6 +1602,7 @@
         "ru": "Встречи с приглашением, повесткой, страницей протокола и ссылкой для входа – в том числе серией.",
         "es": "Reuniones con invitación, orden del día, página de acta y enlace para unirse, también como serie.",
         "hi": "आमंत्रण, एजेंडा, कार्यवृत्त पेज और जुड़ने के लिंक के साथ मीटिंग – सीरीज़ के रूप में भी।",
+        "ko": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
         "zh-Hant": "帶邀請、議程、紀要頁面和加入連結的會議——也可以是系列會議。"
       },
       "content": {
@@ -1542,6 +1617,7 @@
           "ru": "встреча",
           "es": "reunión",
           "hi": "मीटिंग",
+          "ko": "meeting",
           "zh-Hant": "個會議"
         },
         "other": {
@@ -1555,6 +1631,7 @@
           "ru": "встреч",
           "es": "reuniones",
           "hi": "मीटिंग",
+          "ko": "meetings",
           "zh-Hant": "個會議"
         }
       },
@@ -1600,6 +1677,7 @@
         "ru": "Гостевые ссылки",
         "es": "Enlaces de invitado",
         "hi": "अतिथि लिंक",
+        "ko": "Guest links",
         "zh-Hant": "訪客連結"
       },
       "description": {
@@ -1613,6 +1691,7 @@
         "ru": "Люди без учётной записи присоединяются к звонку встречи или к идущему звонку по ссылке через зал ожидания.",
         "es": "Las personas sin cuenta se unen a la llamada de una reunión o a una llamada en curso a través de un enlace y una sala de espera.",
         "hi": "बिना खाते वाले लोग लिंक और प्रतीक्षा कक्ष के ज़रिए किसी मीटिंग की कॉल या चल रही कॉल में शामिल होते हैं।",
+        "ko": "People without an account join a meeting's call or a running call through a link and a waiting room.",
         "zh-Hant": "沒有帳號的人可透過連結和等候室加入會議通話或正在進行的通話。"
       },
       "optIn": true,
@@ -1656,6 +1735,7 @@
         "ru": "Запись на встречу",
         "es": "Citas",
         "hi": "अपॉइंटमेंट बुकिंग",
+        "ko": "Appointments",
         "zh-Hant": "預約"
       },
       "description": {
@@ -1669,6 +1749,7 @@
         "ru": "Собственные страницы записи: другие выбирают свободное время в вашем календаре – без учётной записи и без переписки.",
         "es": "Páginas de reservas propias: otros eligen una hora libre en tu calendario, sin cuenta y sin cruzar correos.",
         "hi": "अपने बुकिंग पेज: दूसरे आपके कैलेंडर में खाली समय चुनते हैं, बिना खाते और बिना बार-बार ईमेल किए।",
+        "ko": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
         "zh-Hant": "自己的預約頁面：別人可以在你的日曆中選擇空閒時間，無需帳號，也不用來回傳送郵件。"
       },
       "optIn": true,
@@ -1710,6 +1791,7 @@
         "ru": "E-mail",
         "es": "Correo electrónico",
         "hi": "ईमेल",
+        "ko": "Email",
         "zh-Hant": "電子郵件"
       },
       "description": {
@@ -1723,6 +1805,7 @@
         "ru": "Читайте свои почтовые ящики по IMAP и отвечайте на письма – с шифрованием в браузере – и превращайте письма в задачи.",
         "es": "Lee y responde tus propios buzones por IMAP, cifrados en el navegador, y convierte correos en tareas.",
         "hi": "IMAP से अपने मेलबॉक्स पढ़ें और जवाब दें, ब्राउज़र में एन्क्रिप्टेड, और मेल को कार्य बनाएँ।",
+        "ko": "Read and answer your own mailboxes over IMAP, encrypted in the browser, and turn mails into tasks.",
         "zh-Hant": "透過 IMAP 閱讀和回覆你自己的信箱，在瀏覽器中加密，並把郵件變成任務。"
       },
       "adminOptIn": true,
@@ -1766,6 +1849,7 @@
         "ru": "Карточки",
         "es": "Tarjetas de memoria",
         "hi": "फ़्लैशकार्ड",
+        "ko": "Flashcards",
         "zh-Hant": "抽認卡"
       },
       "description": {
@@ -1779,6 +1863,7 @@
         "ru": "Карточки с интервальным повторением, пропуски в тексте и статистика обучения.",
         "es": "Tarjetas con repetición espaciada, clozes en el texto y estadísticas de estudio.",
         "hi": "स्पेस्ड रिपीटिशन वाले कार्ड, टेक्स्ट में क्लोज़ और अध्ययन आँकड़े।",
+        "ko": "Cards with spaced repetition, clozes in text and study statistics.",
         "zh-Hant": "間隔重複卡片、文字填空和學習統計。"
       },
       "content": {
@@ -1793,6 +1878,7 @@
           "ru": "колода",
           "es": "mazo",
           "hi": "डेक",
+          "ko": "deck",
           "zh-Hant": "個卡組"
         },
         "other": {
@@ -1806,6 +1892,7 @@
           "ru": "колод",
           "es": "mazos",
           "hi": "डेक",
+          "ko": "decks",
           "zh-Hant": "個卡組"
         }
       },
@@ -1847,6 +1934,7 @@
         "ru": "Публикация и публичные ссылки",
         "es": "Publicación y enlaces públicos",
         "hi": "प्रकाशन और सार्वजनिक लिंक",
+        "ko": "Publishing & public links",
         "zh-Hant": "發佈與公開連結"
       },
       "description": {
@@ -1860,6 +1948,7 @@
         "ru": "Публикуйте в интернете страницы и целые разделы – с боковой панелью и поиском – и делитесь ссылками с людьми без учётной записи.",
         "es": "Publica páginas y espacios completos en la web, con barra lateral y búsqueda, y comparte enlaces con personas sin cuenta.",
         "hi": "पेज और पूरे स्पेस वेब पर प्रकाशित करें, साइड बार और खोज के साथ, और बिना खाते वाले लोगों के साथ लिंक साझा करें।",
+        "ko": "Publish pages and whole spaces on the web, with a side bar and search, and share links with people without an account.",
         "zh-Hant": "在網上發佈頁面和整個空間，附側邊欄和搜尋，並與沒有帳戶的人分享連結。"
       },
       "content": {
@@ -1874,6 +1963,7 @@
           "ru": "публичная ссылка",
           "es": "enlace público",
           "hi": "सार्वजनिक लिंक",
+          "ko": "public link",
           "zh-Hant": "個公開連結"
         },
         "other": {
@@ -1887,6 +1977,7 @@
           "ru": "публичных ссылок",
           "es": "enlaces públicos",
           "hi": "सार्वजनिक लिंक",
+          "ko": "public links",
           "zh-Hant": "個公開連結"
         }
       },
@@ -1928,6 +2019,7 @@
         "ru": "Рабочие процессы",
         "es": "Flujos de trabajo",
         "hi": "वर्कफ़्लो",
+        "ko": "Workflows",
         "zh-Hant": "工作流程"
       },
       "description": {
@@ -1941,6 +2033,7 @@
         "ru": "Автоматизируйте шаги: по событиям, по расписанию или по нажатию кнопки.",
         "es": "Automatiza pasos: ante eventos, según una programación o al pulsar un botón.",
         "hi": "चरणों को स्वचालित करें: इवेंट पर, शेड्यूल पर या एक बटन दबाने पर।",
+        "ko": "Automate steps: on events, on a schedule or at the press of a button.",
         "zh-Hant": "自動化步驟：按事件、按計畫或一鍵觸發。"
       },
       "content": {
@@ -1955,6 +2048,7 @@
           "ru": "рабочий процесс",
           "es": "flujo de trabajo",
           "hi": "वर्कफ़्लो",
+          "ko": "workflow",
           "zh-Hant": "個工作流程"
         },
         "other": {
@@ -1968,6 +2062,7 @@
           "ru": "рабочих процессов",
           "es": "flujos de trabajo",
           "hi": "वर्कफ़्लो",
+          "ko": "workflows",
           "zh-Hant": "個工作流程"
         }
       },
@@ -2009,6 +2104,7 @@
         "ru": "Маркетплейс и расширения",
         "es": "Marketplace y complementos",
         "hi": "मार्केटप्लेस और प्लगइन",
+        "ko": "Marketplace & plugins",
         "zh-Hant": "市集與擴充功能"
       },
       "description": {
@@ -2022,6 +2118,7 @@
         "ru": "Берите шаблоны из маркетплейса и добавляйте собственные типы блоков.",
         "es": "Toma plantillas del Marketplace y añade tus propios tipos de bloque.",
         "hi": "मार्केटप्लेस से टेम्पलेट लें और अपने ब्लॉक प्रकार जोड़ें।",
+        "ko": "Take templates from the marketplace and add own block types.",
         "zh-Hant": "從市集取得範本，並新增自己的區塊類型。"
       },
       "content": {
@@ -2036,6 +2133,7 @@
           "ru": "расширение блоков",
           "es": "extensión de bloque",
           "hi": "प्लगइन",
+          "ko": "plugin",
           "zh-Hant": "個區塊擴充功能"
         },
         "other": {
@@ -2049,6 +2147,7 @@
           "ru": "расширений блоков",
           "es": "extensiones de bloque",
           "hi": "प्लगइन",
+          "ko": "plugins",
           "zh-Hant": "個區塊擴充功能"
         }
       },
@@ -2090,6 +2189,7 @@
         "ru": "ИИ",
         "es": "IA",
         "hi": "AI",
+        "ko": "AI",
         "zh-Hant": "AI"
       },
       "description": {
@@ -2103,6 +2203,7 @@
         "ru": "Ассистент, «Спросить ИИ», сводки и создание с ИИ – с функциями ИИ администрации.",
         "es": "Asistente, “Preguntar a la IA”, resúmenes y crear con IA – con las funciones de IA de la administración.",
         "hi": "असिस्टेंट, “AI से पूछें”, सारांश और AI से बनाएँ – एडमिनिस्ट्रेशन की AI सुविधाओं के साथ।",
+        "ko": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
         "zh-Hant": "助手、「詢問 AI」、摘要和用 AI 建立 – 使用管理員提供的 AI 功能。"
       },
       "media": {
@@ -2143,6 +2244,7 @@
         "ru": "Для чего вы используете Flowplan?",
         "es": "¿Para qué usas Flowplan?",
         "hi": "आप Flowplan का इस्तेमाल किसलिए करते हैं?",
+        "ko": "What do you use Flowplan for?",
         "zh-Hant": "你用 Flowplan 做什麼？"
       },
       "answers": [
@@ -2159,6 +2261,7 @@
             "ru": "Личное",
             "es": "Cosas personales",
             "hi": "व्यक्तिगत चीज़ें",
+            "ko": "Personal things",
             "zh-Hant": "個人事務"
           }
         },
@@ -2175,6 +2278,7 @@
             "ru": "Работа и проекты",
             "es": "Trabajo y proyectos",
             "hi": "काम और प्रोजेक्ट",
+            "ko": "Work & projects",
             "zh-Hant": "工作與專案"
           }
         },
@@ -2191,6 +2295,7 @@
             "ru": "Обучение",
             "es": "Aprendizaje",
             "hi": "सीखना",
+            "ko": "Learning",
             "zh-Hant": "學習"
           }
         },
@@ -2207,6 +2312,7 @@
             "ru": "Клуб и сообщество",
             "es": "Club y comunidad",
             "hi": "क्लब और समुदाय",
+            "ko": "Club & community",
             "zh-Hant": "社團與社群"
           }
         }
@@ -2227,6 +2333,7 @@
         "ru": "Один или в команде?",
         "es": "¿Por tu cuenta o en equipo?",
         "hi": "अकेले या टीम के रूप में?",
+        "ko": "On your own or as a team?",
         "zh-Hant": "獨自還是團隊？"
       },
       "answers": [
@@ -2243,6 +2350,7 @@
             "ru": "Один",
             "es": "Por mi cuenta",
             "hi": "अकेले",
+            "ko": "On my own",
             "zh-Hant": "獨自使用"
           }
         },
@@ -2259,6 +2367,7 @@
             "ru": "С несколькими людьми",
             "es": "Con unas pocas personas",
             "hi": "कुछ लोगों के साथ",
+            "ko": "With a few people",
             "zh-Hant": "與少數人一起"
           }
         },
@@ -2275,6 +2384,7 @@
             "ru": "В команде",
             "es": "Como equipo",
             "hi": "टीम के रूप में",
+            "ko": "As a team",
             "zh-Hant": "團隊協作"
           }
         }
@@ -2295,6 +2405,7 @@
         "ru": "Как общается ваша команда?",
         "es": "¿Cómo se comunica tu equipo?",
         "hi": "आपकी टीम कैसे संपर्क में रहती है?",
+        "ko": "How does your team keep in touch?",
         "zh-Hant": "你們團隊如何溝通？"
       },
       "answers": [
@@ -2311,6 +2422,7 @@
             "ru": "В чате Flowplan",
             "es": "En el chat de Flowplan",
             "hi": "Flowplan की चैट में",
+            "ko": "In Flowplan's chat",
             "zh-Hant": "在 Flowplan 的聊天中"
           }
         },
@@ -2327,6 +2439,7 @@
             "ru": "Через другой инструмент, например Slack или Teams",
             "es": "Con otra herramienta como Slack o Teams",
             "hi": "किसी अन्य टूल के साथ, जैसे Slack या Teams",
+            "ko": "With another tool such as Slack or Teams",
             "zh-Hant": "用 Slack 或 Teams 等其他工具"
           }
         },
@@ -2343,6 +2456,7 @@
             "ru": "Никак – чат не нужен",
             "es": "Nada – no hace falta chat",
             "hi": "बिल्कुल नहीं – चैट की ज़रूरत नहीं",
+            "ko": "Not at all – no chat needed",
             "zh-Hant": "完全不用 – 不需要聊天"
           }
         }
@@ -2369,6 +2483,7 @@
         "ru": "Вы созваниваетесь или встречаетесь по видео?",
         "es": "¿Hablas por llamada o te reúnes por vídeo?",
         "hi": "क्या आप कॉल पर बात करते हैं या वीडियो से मिलते हैं?",
+        "ko": "Do you talk on calls or meet by video?",
         "zh-Hant": "你們會打電話或開視訊會議嗎？"
       },
       "answers": [
@@ -2385,6 +2500,7 @@
             "ru": "Часто",
             "es": "A menudo",
             "hi": "अक्सर",
+            "ko": "Often",
             "zh-Hant": "經常"
           }
         },
@@ -2401,6 +2517,7 @@
             "ru": "Иногда",
             "es": "A veces",
             "hi": "कभी-कभी",
+            "ko": "Sometimes",
             "zh-Hant": "有時"
           }
         },
@@ -2417,6 +2534,7 @@
             "ru": "Никогда",
             "es": "Nunca",
             "hi": "कभी नहीं",
+            "ko": "Never",
             "zh-Hant": "從不"
           }
         }
@@ -2443,6 +2561,7 @@
         "ru": "Приглашаете ли вы внешних участников на встречи?",
         "es": "¿Invitas a personas externas a las reuniones?",
         "hi": "क्या आप बाहर के लोगों को मीटिंग में आमंत्रित करते हैं?",
+        "ko": "Do you invite people from outside to meetings?",
         "zh-Hant": "你們會邀請外部人員參加會議嗎？"
       },
       "answers": [
@@ -2459,6 +2578,7 @@
             "ru": "Да",
             "es": "Sí",
             "hi": "हाँ",
+            "ko": "Yes",
             "zh-Hant": "是"
           }
         },
@@ -2475,6 +2595,7 @@
             "ru": "Нет",
             "es": "No",
             "hi": "नहीं",
+            "ko": "No",
             "zh-Hant": "否"
           }
         }
@@ -2501,6 +2622,7 @@
         "ru": "Как вы пишете?",
         "es": "¿Cómo escribes?",
         "hi": "आप कैसे लिखते हैं?",
+        "ko": "How do you write?",
         "zh-Hant": "你如何書寫？"
       },
       "answers": [
@@ -2517,6 +2639,7 @@
             "ru": "На клавиатуре",
             "es": "Escribiendo",
             "hi": "टाइप कर रहे हैं",
+            "ko": "Typing",
             "zh-Hant": "打字"
           }
         },
@@ -2533,6 +2656,7 @@
             "ru": "Стилусом",
             "es": "Con un lápiz",
             "hi": "पेन से",
+            "ko": "With a pen",
             "zh-Hant": "用筆"
           }
         },
@@ -2549,6 +2673,7 @@
             "ru": "Диаграммы и наброски",
             "es": "Diagramas y bocetos",
             "hi": "डायग्राम और स्केच",
+            "ko": "Diagrams & sketches",
             "zh-Hant": "圖表與草圖"
           }
         },
@@ -2565,6 +2690,7 @@
             "ru": "Читать и размечать PDF",
             "es": "Leer y anotar PDF",
             "hi": "PDF पढ़ना और उन पर निशान लगाना",
+            "ko": "Reading and marking up PDFs",
             "zh-Hant": "閱讀和批註 PDF"
           }
         }
@@ -2585,6 +2711,7 @@
         "ru": "Что вы планируете?",
         "es": "¿Qué planificas?",
         "hi": "आप क्या योजना बना रहे हैं?",
+        "ko": "What do you plan?",
         "zh-Hant": "你要規劃什麼？"
       },
       "answers": [
@@ -2601,6 +2728,7 @@
             "ru": "Немного",
             "es": "No mucho",
             "hi": "ज़्यादा नहीं",
+            "ko": "Not much",
             "zh-Hant": "不多"
           }
         },
@@ -2617,6 +2745,7 @@
             "ru": "Задачи",
             "es": "Tareas",
             "hi": "टास्क",
+            "ko": "Tasks",
             "zh-Hant": "任務"
           }
         },
@@ -2633,6 +2762,7 @@
             "ru": "Проекты",
             "es": "Proyectos",
             "hi": "प्रोजेक्ट",
+            "ko": "Projects",
             "zh-Hant": "專案"
           }
         },
@@ -2649,6 +2779,7 @@
             "ru": "Даты и события",
             "es": "Citas y eventos",
             "hi": "तारीखें और इवेंट",
+            "ko": "Dates and events",
             "zh-Hant": "日程與活動"
           }
         },
@@ -2665,6 +2796,7 @@
             "ru": "Рабочее время",
             "es": "Horario laboral",
             "hi": "कार्य समय",
+            "ko": "Working hours",
             "zh-Hant": "工作時間"
           }
         }
@@ -2685,6 +2817,7 @@
         "ru": "Хотите читать почту во Flowplan?",
         "es": "¿Quieres leer tu correo en Flowplan?",
         "hi": "क्या आप Flowplan में अपना ईमेल पढ़ना चाहते हैं?",
+        "ko": "Do you want to read your email in Flowplan?",
         "zh-Hant": "你想在 Flowplan 中閱讀郵件嗎？"
       },
       "answers": [
@@ -2701,6 +2834,7 @@
             "ru": "Да, мои почтовые ящики здесь",
             "es": "Sí, mis buzones aquí",
             "hi": "हाँ, मेरे मेलबॉक्स यहाँ",
+            "ko": "Yes, my mailboxes here",
             "zh-Hant": "是的，在這裡使用我的信箱"
           }
         },
@@ -2717,6 +2851,7 @@
             "ru": "Нет",
             "es": "No",
             "hi": "नहीं",
+            "ko": "No",
             "zh-Hant": "否"
           }
         }
@@ -2737,6 +2872,7 @@
         "ru": "Должен ли Flowplan выполнять процессы за вас?",
         "es": "¿Quieres que Flowplan haga rutinas por ti?",
         "hi": "क्या Flowplan आपके लिए रूटीन चलाए?",
+        "ko": "Should Flowplan run routines for you?",
         "zh-Hant": "要讓 Flowplan 為你執行流程嗎？"
       },
       "answers": [
@@ -2753,6 +2889,7 @@
             "ru": "Нет",
             "es": "No",
             "hi": "नहीं",
+            "ko": "No",
             "zh-Hant": "否"
           }
         },
@@ -2769,6 +2906,7 @@
             "ru": "Несколько",
             "es": "Algunas",
             "hi": "कुछ",
+            "ko": "A few",
             "zh-Hant": "一些"
           }
         },
@@ -2785,6 +2923,7 @@
             "ru": "Как можно больше",
             "es": "Tantos como sea posible",
             "hi": "जितने संभव हों",
+            "ko": "As many as possible",
             "zh-Hant": "越多越好"
           }
         }
@@ -2805,6 +2944,7 @@
         "ru": "Хотите использовать ИИ?",
         "es": "¿Quieres usar IA?",
         "hi": "क्या आप AI का उपयोग करना चाहते हैं?",
+        "ko": "Do you want to use AI?",
         "zh-Hant": "你想使用 AI 嗎？"
       },
       "answers": [
@@ -2821,6 +2961,7 @@
             "ru": "Да",
             "es": "Sí",
             "hi": "हाँ",
+            "ko": "Yes",
             "zh-Hant": "是"
           }
         },
@@ -2837,6 +2978,7 @@
             "ru": "Нет",
             "es": "No",
             "hi": "नहीं",
+            "ko": "No",
             "zh-Hant": "否"
           }
         }
@@ -2857,6 +2999,7 @@
         "ru": "Кто может зарегистрироваться на вашем экземпляре?",
         "es": "¿Quién puede registrarse en tu instancia?",
         "hi": "आपके इंस्टेंस पर कौन साइन अप कर सकता है?",
+        "ko": "Who can sign up on your instance?",
         "zh-Hant": "誰可以在你的實例上註冊？"
       },
       "answers": [
@@ -2873,6 +3016,7 @@
             "ru": "Только приглашённые",
             "es": "Solo personas invitadas",
             "hi": "केवल आमंत्रित लोग",
+            "ko": "Invited people only",
             "zh-Hant": "僅限受邀者"
           }
         },
@@ -2889,6 +3033,7 @@
             "ru": "Кто угодно",
             "es": "Cualquiera",
             "hi": "कोई भी",
+            "ko": "Anyone",
             "zh-Hant": "任何人"
           }
         }
@@ -2909,6 +3054,7 @@
         "ru": "Примерно сколько человек будет им пользоваться?",
         "es": "¿Cuántas personas lo usarán aproximadamente?",
         "hi": "लगभग कितने लोग इसका उपयोग करेंगे?",
+        "ko": "Roughly how many people will use it?",
         "zh-Hant": "大約有多少人會使用？"
       },
       "answers": [
@@ -2925,6 +3071,7 @@
             "ru": "До 10",
             "es": "Hasta 10",
             "hi": "अधिकतम 10",
+            "ko": "Up to 10",
             "zh-Hant": "最多 10"
           }
         },
@@ -2941,6 +3088,7 @@
             "ru": "До 100",
             "es": "Hasta 100",
             "hi": "अधिकतम 100",
+            "ko": "Up to 100",
             "zh-Hant": "最多 100"
           }
         },
@@ -2957,6 +3105,7 @@
             "ru": "Больше 100",
             "es": "Más de 100",
             "hi": "100 से अधिक",
+            "ko": "More than 100",
             "zh-Hant": "超過 100"
           }
         }
@@ -3247,6 +3396,7 @@
       "ru": "{0}: всегда включено",
       "es": "{0}: siempre activado",
       "hi": "{0}: हमेशा चालू",
+      "ko": "{0}: always on",
       "zh-Hant": "{0}：始終開啟"
     },
     "all": {
@@ -3260,6 +3410,7 @@
       "ru": "Нет ответа – {0} остаётся включённым",
       "es": "Sin respuesta al respecto – {0} sigue activado",
       "hi": "इस बारे में कोई जवाब नहीं – {0} चालू रहता है",
+      "ko": "No answer about it – {0} stays on",
       "zh-Hant": "未作回答 – {0} 保持開啟"
     },
     "chosenOn": {
@@ -3273,6 +3424,7 @@
       "ru": "Потому что вы выбрали «{0}»: {1} включено",
       "es": "Porque elegiste “{0}”: {1} activado",
       "hi": "क्योंकि आपने “{0}” चुना: {1} चालू",
+      "ko": "Because you chose “{0}”: {1} on",
       "zh-Hant": "因為你選擇了「{0}」：{1} 開啟"
     },
     "chosenOff": {
@@ -3286,6 +3438,7 @@
       "ru": "Потому что вы выбрали «{0}»: {1} выключено",
       "es": "Porque elegiste “{0}”: {1} desactivado",
       "hi": "क्योंकि आपने “{0}” चुना: {1} बंद",
+      "ko": "Because you chose “{0}”: {1} off",
       "zh-Hant": "因為你選擇了「{0}」：{1} 關閉"
     },
     "needed": {
@@ -3299,6 +3452,7 @@
       "ru": "{0} включено, потому что это нужно для {1}",
       "es": "{0} activado porque {1} lo necesita",
       "hi": "{0} चालू, क्योंकि {1} को इसकी ज़रूरत है",
+      "ko": "{0} on, because {1} needs it",
       "zh-Hant": "{0} 已開啟，因為 {1} 需要它"
     },
     "unused": {
@@ -3312,6 +3466,7 @@
       "ru": "{0}: пока выключено – можно включить в любой момент",
       "es": "{0}: desactivado por ahora; puedes activarlo cuando quieras",
       "hi": "{0}: फ़िलहाल बंद – आप इसे कभी भी चालू कर सकते हैं",
+      "ko": "{0}: off for now – you can switch it on any time",
       "zh-Hant": "{0}：暫時關閉 – 可隨時開啟"
     }
   },

@@ -9,7 +9,7 @@
 // Placeholders in the interface languages, with an optional counter
 // ("Untitled 2", "Document (3)", "Neue Seite 4").
 const PLACEHOLDER =
-  /^(?:untitled|ohne titel|unbenannt|neue seite|new page|sans titre|nouvelle page|bez tytułu|nowa strona|sem título|nova página|без названия|новая страница|无标题|未命名|新页面|document|dokument|documento|page|seite|file|datei|scan|copy|kopie|new document|neues dokument)(?:\s*[(\[]?\d{1,4}[)\]]?)?$/i;
+  /^(?:untitled|ohne titel|unbenannt|neue seite|new page|sans titre|nouvelle page|bez tytułu|nowa strona|sem título|nova página|без названия|новая страница|无标题|未命名|新页面|제목 없음|새 페이지|새 문서|문서|페이지|document|dokument|documento|page|seite|file|datei|scan|copy|kopie|new document|neues dokument)(?:\s*[(\[]?\d{1,4}[)\]]?)?$/i;
 // What cameras, scanners, phones and screenshots call their files.
 const DEVICE_NAME = /^(?:img|dsc|dscn|dcim|pxl|mvimg|vid|scan|screenshot|screen ?shot|bildschirmfoto|whatsapp image|photo|foto|image|document|doc|file)[\s_-]*[\d_.\s:-]{3,}/i;
 const EXTENSION = /\.(?:pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|md|csv|json|xml|html?|jpe?g|png|gif|heic|heif|webp|tiff?|bmp|svg|eml|msg|zip|mp[34]|m4a|wav|mov)$/i;

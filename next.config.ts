@@ -173,6 +173,7 @@ const config: NextConfig = {
       "./node_modules/@tesseract.js-data/eng/4.0.0/*",
       "./node_modules/@tesseract.js-data/fra/4.0.0/*",
       "./node_modules/@tesseract.js-data/chi_sim/4.0.0/*",
+      "./node_modules/@tesseract.js-data/kor/4.0.0/*",
       // zlibjs and idb-keyval are only for tesseract.js's browser worker;
       // in Node.js it unpacks with zlib and caches in files.
       "./node_modules/bmp-js/**/*",

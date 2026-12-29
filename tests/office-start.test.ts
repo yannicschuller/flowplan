@@ -46,8 +46,8 @@ test("the hints in the spreadsheets call the fields by their names", () => {
 });
 
 test("the files name their language and fonts that have its letters", async () => {
-  const tags = { de: "de-DE", en: "en-GB", "en-US": "en-US", es: "es-ES", fr: "fr-FR", hi: "hi-IN", pl: "pl-PL", pt: "pt-PT", "pt-BR": "pt-BR", ru: "ru-RU", zh: "zh-CN", "zh-Hant": "zh-TW" };
-  const fonts: Record<string, string> = { hi: "Nirmala UI", zh: "Microsoft YaHei", "zh-Hant": "Microsoft JhengHei" };
+  const tags = { de: "de-DE", en: "en-GB", "en-US": "en-US", es: "es-ES", fr: "fr-FR", hi: "hi-IN", ko: "ko-KR", pl: "pl-PL", pt: "pt-PT", "pt-BR": "pt-BR", ru: "ru-RU", zh: "zh-CN", "zh-Hant": "zh-TW" };
+  const fonts: Record<string, string> = { hi: "Nirmala UI", ko: "Malgun Gothic", zh: "Microsoft YaHei", "zh-Hant": "Microsoft JhengHei" };
   for (const locale of LOCALES) {
     const part = async (id: (typeof OFFICE_START_IDS)[number], name: string) => (await Zip.read(new Uint8Array(startedOfficeFile(id, locale, DAY))).text(name))!;
     const styles = await part("letter", "word/styles.xml"),

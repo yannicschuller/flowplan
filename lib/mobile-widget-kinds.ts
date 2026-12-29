@@ -67,7 +67,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 // Join links of video meetings: lib/meeting-links.ts.
 export { joinUrl, meetingHosts };
-const LOCATION = /^(ort|location|lieu|place|venue|raum|room|adresse|address|地点|地址|会议室)$/i;
+const LOCATION = /^(ort|location|lieu|place|venue|raum|room|adresse|address|地点|地址|会议室|장소|위치|주소|회의실)$/i;
 
 // The location and join link of one appointment: from its visible
 // properties (a property named like a location, links, texts) and its

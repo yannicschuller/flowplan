@@ -674,8 +674,8 @@ export function headingLevel(styles: readonly { name: string; ident: string }[])
   return 0;
 }
 const NO_LIST = /^(?:none|ohne|aucun|aucune|ninguno|ninguna|nessuno|brak|нет|无|無|なし|없음)$/i;
-const BULLETS = /bullet|dash|aufzählung|punkt|strich|puce|tiret|viñeta|guion|punto|elenco|punktor|маркер|项目符号|項目符號|箇条書き/i;
-const NUMBERS = /number|numbered|harvard|legal|lettered|nummer|numerier|buchstab|numér|numer|lettre|número|numerad|numerat|нумер|编号|編號|番号/i;
+const BULLETS = /bullet|dash|aufzählung|punkt|strich|puce|tiret|viñeta|guion|punto|elenco|punktor|маркер|项目符号|項目符號|箇条書き|글머리/i;
+const NUMBERS = /number|numbered|harvard|legal|lettered|nummer|numerier|buchstab|numér|numer|lettre|número|numerad|numerat|нумер|编号|編號|番号|번호/i;
 export function listKind(styles: readonly Style[], level: number): "bullet" | "number" | undefined {
   for (const style of styles) {
     if (!style.labels.length) continue;

@@ -98,11 +98,12 @@
   --caption-text: 11px;
   --font-ui: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", sans-serif;
+    "Noto Sans SC", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+    sans-serif;
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, "Songti SC",
-    "Noto Serif SC", serif;
+    "Noto Serif SC", "AppleMyungjo", "Noto Serif KR", serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "PingFang SC",
-    monospace;
+    "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
   /* The display face's weight: Flowplan's serif speaks at 400; a theme
@@ -21640,6 +21641,17 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   .mon-events time {
     grid-column: 2;
   }
+}
+
+/* Korean puts spaces between its words, so running text breaks there, not
+   inside a word; a word longer than its line still breaks. Labels, chips and
+   cells keep the browser's breaks between syllables, which fit any width.
+   Without weight: any rule of its own (codes, addresses) wins. */
+:where(:root:lang(ko)) {
+  overflow-wrap: break-word;
+}
+:where(:root:lang(ko)) :where(p, dd, blockquote, figcaption, h1, h2, h3) {
+  word-break: keep-all;
 }
 
 /* ---------- Brand type ---------- */

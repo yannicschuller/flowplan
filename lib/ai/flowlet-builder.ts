@@ -36,8 +36,8 @@ import { aiJson } from "./json";
 import { AI_LIMITS, requireAi } from "./run";
 
 export const FLOWLET_AI_LIMITS = { prompt: 2000, sourceChars: 60_000, fields: 60, files: 20, fileChars: 60_000, explanation: 800 } as const;
-const LOCALES = ["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi"] as const;
-const LANGUAGE: Record<(typeof LOCALES)[number], string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "European Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
+const LOCALES = ["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi", "ko"] as const;
+const LANGUAGE: Record<(typeof LOCALES)[number], string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "European Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi", ko: "Korean" };
 // What the model may write.
 const AI_FILE = /\.(html|js|mjs|css|json|svg|md|txt)$/;
 
