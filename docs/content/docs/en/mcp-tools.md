@@ -76,6 +76,22 @@ For **files on your computer** there is `create_upload_link` (`pageId`, `name`):
 
 `list_folder` lists the files of a [folder](/folders) and the pages below it, sorted, filtered and in parts. `create_page` with `kind: "folder"` creates a folder, `create_folders` many with their subfolders at once, `upload_file` uploads into it. `move_files` moves files between folders of the same workspace – all or none, with edit rights in both –, and `copy_files` copies files you may read into a folder. {since=0.17.0}
 
+## Read files {since=0.17.1}
+
+`read_file` gives an assistant the content of a file, such as flipchart photos, scanned documents or slides somebody put on a page. It names the `fileId` from `/api/files/<ID>`, from a [`::file` block](/mcp-blocks) or from `list_folder`.
+
+| File | What the assistant gets |
+| --- | --- |
+| Pictures | The picture, scaled down to `width` (1400 pixels by default) and without its location and camera data |
+| PDF | The text page by page; `page` and `pages` choose the pages |
+| PDF with `as: "picture"` | Up to four pages per call as pictures, for scans, forms and plans |
+| Word, Excel, PowerPoint, OpenDocument, Numbers, Pages | The text |
+| Text, Markdown, CSV, JSON and the like | The content |
+
+Long texts come in parts. For scans and pictures, `as: "text"` returns the text that text recognition found for the search. The tool does not read video or audio.
+
+Only what you may open in Flowplan can be read, and nothing from [encrypted spaces](/encrypted-spaces). The content goes to the assistant and so to its provider, like the text of a page.
+
 ## Workflows
 
 For [workflows](/workflows) there are `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (reading) and, with a write token, `save_workflow_draft` (graph JSON into the draft, also as a new workflow page – with the check), `test_workflow` (always a dry run {since=0.10.0}) and `run_workflow` (only workflows with a manual trigger). **Activating and deciding approvals are not available over MCP** – those are a person's decisions about rights. So an assistant builds drafts, and you check and activate them in Flowplan.

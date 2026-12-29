@@ -159,6 +159,9 @@ const config: NextConfig = {
       "./node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs",
       // Its worker thread (lib/pdf-text.ts), plain JavaScript run as it is.
       "./lib/workers/*.mjs",
+      // Drawing PDF pages (lib/workers/pdf-pages-child.mjs, #1932).
+      "./node_modules/@napi-rs/canvas/**/*",
+      "./node_modules/@napi-rs/canvas-linux-*-gnu/**/*",
       // OCR: worker script, WebAssembly core and bundled language data.
       "./node_modules/tesseract.js/src/**/*",
       // Only the LSTM cores (OEM 1, loaded by lib/workers/tesseract-worker.mjs;
@@ -234,6 +237,7 @@ const config: NextConfig = {
       "./tests/**/*",
       "./docs/**/*",
       "./data/**/*",
+      "./node_modules/@napi-rs/canvas-*-musl/**/*",
       "./node_modules/@img/sharp-linuxmusl-*/**/*",
       "./node_modules/@img/sharp-libvips-linuxmusl-*/**/*",
       "./node_modules/@img/sharp-wasm32/**/*",
