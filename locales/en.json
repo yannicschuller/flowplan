@@ -20296,6 +20296,7 @@
   "The selection ({0} elements)": "The selection ({0} elements)",
   "The selection as a picture": "The selection as a picture",
   "The selection contains records you may only read.": "The selection contains records you may only read.",
+  "The selection has mail from several accounts. Moving works only within one account.": "The selection has mail from several accounts. Moving works only within one account.",
   "The selection is empty.": "The selection is empty.",
   "The selection is too large for a sticker.": "The selection is too large for a sticker.",
   "The selection is too large to recognise.": "The selection is too large to recognise.",

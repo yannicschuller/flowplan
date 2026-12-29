@@ -20296,6 +20296,7 @@
   "The selection ({0} elements)": "选择（{0} 个元素）",
   "The selection as a picture": "所选内容的图片",
   "The selection contains records you may only read.": "所选内容包含你只能读取的记录。",
+  "The selection has mail from several accounts. Moving works only within one account.": "所选邮件来自多个账户。只能在同一账户内移动。",
   "The selection is empty.": "选区为空。",
   "The selection is too large for a sticker.": "选区太大，无法作为贴纸。",
   "The selection is too large to recognise.": "所选内容过大，无法识别。",

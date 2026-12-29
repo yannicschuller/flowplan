@@ -442,7 +442,69 @@
   font-size: var(--text-md);
   font-weight: 600;
 }
+/* Selecting on a phone (#1902, components/mail/mail-select-bar.tsx): a check
+   before every row, in the initials' place, and the bar of the selection.
+   It ends the list, above the tab bar; without that (the keyboard is open)
+   it keeps the home indicator's room itself. */
+.mail-row-check {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 3px;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius-full);
+  color: var(--on-accent);
+}
+.mail-row-check[data-checked] {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.mail-select-bar {
+  flex: none;
+  padding: var(--space-1) var(--space-2) calc(var(--space-1) + max(0px, var(--safe-bottom, 0px) - var(--tab-bar-space, 0px)));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.mail-select-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.mail-select-head .icon-button {
+  width: var(--control-touch);
+  height: var(--control-touch);
+}
+.mail-select-actions {
+  display: flex;
+}
+.mail-select-actions button {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: var(--space-1) 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-xs);
+}
+.mail-select-actions button.danger {
+  color: var(--danger);
+}
+.mail-select-actions button:disabled {
+  opacity: 0.45;
+}
 /* The initials or the website's icon before a row (#1903). */
+.mail-row a:has(> .mail-row-check),
 .mail-row a:has(> .mail-row-avatar) {
   position: relative;
   padding-left: calc(var(--space-3) + var(--control-sm) + var(--space-2));

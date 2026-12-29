@@ -6,12 +6,13 @@
 // after the other – the editor, search (cache at once, then the server),
 // and the keyboard shortcuts j/k, r, a, f, e, #, Delete, s, u, c, / and
 // Enter (a draft: back into the editor, flowplan#1409). Several rows are
-// chosen with Ctrl/Cmd-click, Shift-click or x and Shift+x (#1902). Loaded on
+// chosen with Ctrl/Cmd-click, Shift-click or x and Shift+x, on phones with a
+// long press and taps (#1902). Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "../load-view";
-import { ArrowClockwise, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, Trash, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, Trash, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
@@ -32,6 +33,8 @@ import { MailCardDialog, MailLinkDialog, type MailLinkAction } from "./mail-acti
 import { pendingMailCardOpen, pendingMailCompose, subscribeMailKnown, takeMailCardOpen, takeMailCompose } from "@/lib/mail-known";
 import { MailReader, type ReplyKind } from "./mail-reader";
 import { MailRowMenu } from "./mail-row-menu";
+import { MailSelectBar } from "./mail-select-bar";
+import { useBackLayer } from "../use-back-layer";
 import { confirmRemoval } from "./confirm-removal";
 import { RowAvatar } from "./row-avatar";
 import { haptic } from "@/lib/haptics";
@@ -126,13 +129,15 @@ function useDateFormat() {
   }, [locale]);
 }
 
-// A finger held still this long on a row opens its menu.
+// A finger held still this long on a row opens its menu, on phones selects it.
 const LONG_PRESS_MS = 480;
 
 function MessageRow({
   row,
   selected,
   chosen,
+  phone,
+  selecting,
   avatar,
   unified,
   accounts,
@@ -145,6 +150,10 @@ function MessageRow({
   selected: boolean;
   // One of several rows chosen at once (#1902).
   chosen: boolean;
+  // On a phone a long press selects the row; while rows are selected, a tap
+  // does (the bar's "Mehr" has the menu, ./mail-select-bar.tsx).
+  phone: boolean;
+  selecting: boolean;
   // Website icons are on for an account of this list (#1903).
   avatar: boolean;
   unified: boolean;
@@ -161,6 +170,15 @@ function MessageRow({
   // that ends it, and Android's contextmenu after it, do nothing more.
   const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout>; opened: boolean } | null>(null);
   useEffect(() => () => clearTimeout(press.current?.timer), []);
+  const lastPointer = useRef("mouse");
+  const held = (x: number, y: number, target: HTMLElement) => {
+    if (!press.current || press.current.opened) return;
+    clearTimeout(press.current.timer);
+    press.current.opened = true;
+    haptic("light");
+    if (phone) onChoose(row, false);
+    else onMenu(row, x, y, target);
+  };
   const e = row.latest;
   const unread = row.unread > 0;
   const account = unified && accounts.length > 1 ? accounts.find((a) => a.id === e.account) : null;
@@ -170,7 +188,9 @@ function MessageRow({
       <a
         href={href}
         aria-current={selected ? "true" : undefined}
-        aria-haspopup="menu"
+        role={selecting ? "checkbox" : undefined}
+        aria-checked={selecting ? chosen : undefined}
+        aria-haspopup={phone ? undefined : "menu"}
         data-click-chooses=""
         onClick={(event) => {
           if (press.current?.opened) {
@@ -189,7 +209,8 @@ function MessageRow({
           }
           if (event.metaKey || event.ctrlKey) return;
           event.preventDefault();
-          onOpen(e);
+          if (selecting) onChoose(row, false);
+          else onOpen(e);
         }}
         // Shift+click would select the page's text up to here.
         onMouseDown={(event) => {
@@ -198,9 +219,16 @@ function MessageRow({
         onContextMenu={(event) => {
           event.preventDefault();
           if (press.current?.opened) return;
+          // Android's own long press; one that became a scroll is none.
+          if (phone && lastPointer.current !== "mouse") return held(event.clientX, event.clientY, event.currentTarget);
           onMenu(row, event.clientX, event.clientY, event.currentTarget);
         }}
         onKeyDown={(event) => {
+          if (selecting && event.key === " ") {
+            event.preventDefault();
+            onChoose(row, false);
+            return;
+          }
           if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
           event.preventDefault();
           const box = event.currentTarget.getBoundingClientRect();
@@ -209,18 +237,14 @@ function MessageRow({
         onPointerDown={(event) => {
           clearTimeout(press.current?.timer);
           press.current = null;
+          lastPointer.current = event.pointerType;
           if (event.pointerType === "mouse" || !event.isPrimary) return;
           const target = event.currentTarget;
           const at = { x: event.clientX, y: event.clientY };
           press.current = {
             ...at,
             opened: false,
-            timer: setTimeout(() => {
-              if (!press.current) return;
-              press.current.opened = true;
-              haptic("light");
-              onMenu(row, at.x, at.y, target);
-            }, LONG_PRESS_MS),
+            timer: setTimeout(() => held(at.x, at.y, target), LONG_PRESS_MS),
           };
         }}
         onPointerMove={(event) => {
@@ -241,7 +265,13 @@ function MessageRow({
           press.current = null;
         }}
       >
-        {avatar && <RowAvatar envelope={e} />}
+        {selecting ? (
+          <span className="mail-row-check" data-checked={chosen ? "" : undefined} aria-hidden="true">
+            {chosen && <Check size={14} weight="bold" />}
+          </span>
+        ) : (
+          avatar && <RowAvatar envelope={e} />
+        )}
         <span className="mail-row-top">
           <span className="mail-row-from">
             {unread && <span className="mail-row-dot" aria-hidden="true" />}
@@ -270,7 +300,7 @@ function MessageRow({
           </span>
         )}
         {unread && <span className="sr-only">{t(", ungelesen", ", unread")}</span>}
-        {chosen && <span className="sr-only">{t(", ausgewählt", ", selected")}</span>}
+        {chosen && !selecting && <span className="sr-only">{t(", ausgewählt", ", selected")}</span>}
       </a>
     </li>
   );
@@ -298,7 +328,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const [snoozing, setSnoozing] = useState<ListedEnvelope[] | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
   // A row's context menu, and the row link to focus again when it closes.
-  const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement } | null>(null);
+  // `ofChoice`: opened from the phone's selection, which its actions end.
+  const [rowMenu, setRowMenu] = useState<{ row: ThreadRow; x: number; y: number; from: HTMLElement; ofChoice?: boolean } | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const accounts = snapshot.accounts;
@@ -436,6 +467,13 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   useEffect(clearChosen, [clearChosen, place.account, place.folder, results?.query, teamView]);
   useEffect(() => setChosen((c) => pruneChosen(listRows, c)), [listRows]);
   const picked = useMemo(() => chosenRows(listRows, chosen), [listRows, chosen]);
+  // On a phone (#1902): taps select, and back ends the selection first.
+  const selecting = ctx.phone && !place.uid && picked.length > 0;
+  useBackLayer(selecting, clearChosen);
+  // The bar takes room at the end of the list: the row just held stays in sight.
+  useEffect(() => {
+    if (selecting) listRef.current?.querySelector(".mail-row[data-chosen]")?.scrollIntoView({ block: "nearest" });
+  }, [selecting]);
   // "Dir zugewiesen": said once per unlock for each shared mailbox.
   const announced = useRef(new Set<string>());
   useEffect(() => {
@@ -592,6 +630,14 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     } finally {
       removing.current = false;
     }
+  };
+  // The phone's "Verschieben": the chosen rows into one folder of their account.
+  const movePicked = (folder: string) => {
+    const index = listRows.indexOf(picked[0]);
+    const groups = mailGroups(picked.flatMap((r) => r.messages));
+    clearChosen();
+    void Promise.all(groups.map((g) => runtime.move(g.account, g.folder, g.uids, folder))).catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
+    focusList(Math.max(0, index));
   };
   // The bar's button says what it does (once the folders are known).
   const pickedFinal =
@@ -852,6 +898,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                   }
                   selected={!!selectedRow && row.key === selectedRow.key}
                   chosen={rowChosen(row, chosen)}
+                  phone={ctx.phone}
+                  selecting={selecting}
                   avatar={avatars}
                   onOpen={(m) => {
                     clearChosen();
@@ -879,7 +927,19 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           <p className="sr-only" role="status">
             {picked.length > 0 && t(`${picked.length} ausgewählt`, `${picked.length} selected`)}
           </p>
-          {picked.length > 0 && (
+          {selecting ? (
+            <MailSelectBar
+              rows={picked}
+              final={pickedFinal}
+              onClear={dropChosen}
+              onRemove={() => {
+                haptic("warning");
+                void removeMails();
+              }}
+              onMove={movePicked}
+              onRowMenu={(row, at) => setRowMenu({ row, ...at, ofChoice: true })}
+            />
+          ) : picked.length > 0 && (
             <div className="mail-chosen" role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
               <span className="mail-chosen-count">{t(`${picked.length} ausgewählt`, `${picked.length} selected`)}</span>
               <Button size="sm" variant="ghost" onClick={dropChosen}>
@@ -951,6 +1011,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onReply={replyTo}
           onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
           onLeaves={() => closeRow(rowMenu.row)}
+          onDone={rowMenu.ofChoice ? clearChosen : undefined}
           onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />
       )}

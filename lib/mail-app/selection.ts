@@ -51,3 +51,12 @@ export function mailGroups(messages: ListedEnvelope[]) {
   }
   return [...by.values()];
 }
+
+// Where the chosen mails can move together: the folders of their one
+// account, without the one they all are in. Null: from several accounts.
+export function moveChoice<F extends { path: string; selectable: boolean }>(messages: ListedEnvelope[], folders: Record<string, F[]>): { account: string; folders: F[] } | null {
+  const groups = mailGroups(messages);
+  if (!groups.length || groups.some((g) => g.account !== groups[0].account)) return null;
+  const { account, folder } = groups[0];
+  return { account, folders: (folders[account] ?? []).filter((f) => f.selectable && !(groups.length === 1 && f.path === folder)) };
+}

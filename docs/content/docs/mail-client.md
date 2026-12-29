@@ -50,7 +50,7 @@ Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skript
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
 
 | Taste | |
 | --- | --- |
@@ -63,7 +63,11 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit d
 
 ### Mehrere Mails auswählen {since=0.17.1}
 
-`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
+
+Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
+
+Siehe auch: [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
 
 ## Unterhaltungen {since=0.16.0}
 

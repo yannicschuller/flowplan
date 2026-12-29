@@ -1,7 +1,8 @@
 "use client";
 // The context menu of a row in the message list (right-click, a long press,
 // the context menu key or Shift+F10): the reader's actions for that row
-// without opening it first – a sheet on phones (components/context-menu.tsx).
+// without opening it first – a sheet on phones (components/context-menu.tsx),
+// where a long press selects and "Mehr" of the selection's bar opens it.
 // Read, flag, archive, delete and move apply to the whole row (a
 // conversation's mails); open, reply, forward, handing to Flowplan and the
 // .eml download to its newest mail, the one a click opens.
@@ -45,7 +46,10 @@ export function MailRowMenu({
   onLink,
   onLeaves,
   onSnooze,
+  onDone,
 }: {
+  // An action ran that does not take the row away (the phone's selection ends).
+  onDone?: () => void;
   // "Zurückstellen …" for the whole row (components/mail/organise-ui.tsx).
   onSnooze?: (messages: ListedEnvelope[]) => void;
   row: ThreadRow;
@@ -131,5 +135,18 @@ export function MailRowMenu({
         }),
     },
   ];
-  return <ContextMenu key="main" x={x} y={y} label={label} items={items} onClose={onClose} />;
+  const shown = onDone
+    ? items.map((item) =>
+        item === "separator" || item.keepOpen || item.danger
+          ? item
+          : {
+              ...item,
+              run: () => {
+                onDone();
+                item.run();
+              },
+            },
+      )
+    : items;
+  return <ContextMenu key="main" x={x} y={y} label={label} items={shown} onClose={onClose} />;
 }

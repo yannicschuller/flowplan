@@ -11126,7 +11126,7 @@
     "Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab Mail und auf dem Handy am Menü. Ältere laden holt weitere. Solange Mail entsperrt ist, kommen neue Mails von selbst dazu.",
     "Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. Externe Bilder sind zunächst blockiert, weil Absender damit sehen könnten, wann du die Mail öffnest. Mit Einmal laden oder Immer für diesen Absender lässt du sie zu. Anhänge lädst du einzeln herunter, Bilder zeigt Flowplan als Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten.",
     "Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. Ob eine geöffnete Mail als gelesen gilt, stellst du in den Mail-Einstellungen ein.",
-    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy langes Drücken, mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, ohne die Mail zu öffnen – dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen.",
+    "Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann Mehr; mit der Tastatur die Kontextmenü-Taste oder Umschalt+F10) öffnet dieselben Aktionen als Menü, dazu Als gelesen markieren, Als Aufgabe …, Als Seite … und Als .eml herunterladen.",
     "Taste",
     "J / K Nächste / vorige Mail",
     "R / A / F Antworten / allen antworten / weiterleiten",
@@ -11142,7 +11142,9 @@
    "heading": "Mehrere Mails auswählen",
    "anchor": "mehrere-mails-auswaehlen",
    "paragraphs": [
-    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage. Symbole neben den Mails: siehe Website-Symbole."
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
+    "Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
+    "Siehe auch: Website-Symbole."
    ]
   },
   {
@@ -33811,10 +33813,10 @@
    "heading": "Reading mail",
    "anchor": "reading-mail",
    "paragraphs": [
-    "The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the Mail tab (phones: the menu). Load older fetches more. New mail comes in by itself while unlocked.",
-    "Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. External images are blocked at first: senders could see when you open it. Load once or Always for this sender allows them. Attachments download one by one; pictures show a preview. For mails over 1 MB Flowplan first fetches only text and embedded pictures; bigger attachments come on download or forwarding.",
+    "The list shows the newest mail first, grouped into conversations, with sender, subject, start of the text, date, flag and paper clip for attachments. Unread mail is bold; the count shows at the folder and the Mail tab (phones: the menu). Load older fetches more. New mail arrives by itself while unlocked.",
+    "Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. External images are blocked at first: senders could see when you open it. Load once or Always for this sender allows them. Attachments download singly; pictures show a preview. For mails over 1 MB Flowplan first fetches text and embedded pictures; bigger attachments come on download or forwarding.",
     "The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.",
-    "Right-clicking a mail in the list (long press on phones, context menu key or Shift+F10) opens the same actions as a menu without opening the mail, plus Mark as read, As a task …, As a page … and Download as .eml.",
+    "Right-clicking a mail in the list (on phones long press, then More; context menu key or Shift+F10) opens the same actions as a menu, plus Mark as read, As a task …, As a page … and Download as .eml.",
     "Key",
     "J / K Next / previous mail",
     "R / A / F Reply / reply all / forward",
@@ -33830,7 +33832,9 @@
    "heading": "Selecting several mails",
    "anchor": "selecting-several-mails",
    "paragraphs": [
-    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; by keyboard X and Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good. See also: Website icons."
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good.",
+    "On phones, long-press a mail, then tap others. Below: Move, More, Delete. Back ends the selection.",
+    "See also: Website icons."
    ]
   },
   {

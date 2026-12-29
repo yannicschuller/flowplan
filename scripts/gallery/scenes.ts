@@ -11685,8 +11685,32 @@ const mailScenes: Scene[] = [
       await page.getByText("External images were blocked").waitFor();
     },
   },
-  // A right-click (a long press on phones) on a row: the reader's actions
-  // for it without opening it – a sheet on phones.
+  // Selecting on a phone (#1902): a long press on one row, a tap on another;
+  // the bar of the selection above the tab bar.
+  {
+    id: "mail-select-phone",
+    instanceSettings: MAIL_ON,
+    group: "Mobile-only",
+    title: "Mail: several messages selected on a phone",
+    devices: ["phone"],
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-select-bar.tsx", "lib/mail-app/selection.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const rows = page.locator(".mail-list .mail-row > a");
+      // The finger that stays: the row takes the check while it is held.
+      const at = { pointerType: "touch", isPrimary: true, clientX: 160, clientY: 300 };
+      await rows.nth(0).dispatchEvent("pointerdown", at);
+      const bar = page.getByRole("toolbar", { name: "Selected mail" });
+      await bar.waitFor();
+      await rows.nth(0).dispatchEvent("pointercancel", at);
+      await rows.nth(1).click();
+      await bar.getByText("2 selected").waitFor();
+    },
+  },
+  // A right-click on a row (on phones "More" of a selected one): the
+  // reader's actions for it without opening it – a sheet on phones.
   {
     id: "mail-context-menu",
     instanceSettings: MAIL_ON,
