@@ -54,6 +54,8 @@ export type QueuedChange = { key?: string } & (
       text: string;
       at: number;
     }
+  // A page's new title the server did not take yet. One per page.
+  | OfflineTitleChange
   // A page made offline (#370, lib/offline-create.ts): created with this
   // id once online, then its content (the editor's, the board's or the
   // notebook's, kept on the device) is sent.
@@ -62,6 +64,17 @@ export type QueuedChange = { key?: string } & (
   // (components/offline-uploads.ts) and is uploaded with this id.
   | OfflineUploadChange
 );
+export type OfflineTitleChange = {
+  id: string;
+  kind: "title";
+  pageId: string;
+  title: string;
+  // The page's title before, and the titles typed on the way: one of them
+  // may have reached the server although its answer never came.
+  before: string[];
+  at: number;
+  key?: string;
+};
 export type OfflinePageKind = "document" | "database" | "whiteboard" | "notebook";
 export type OfflinePageChange = {
   id: string;
@@ -174,7 +187,7 @@ export function applyQueue(
       ];
     } else if (change.kind === "delete")
       result = result.filter((r) => r.id !== change.rowId);
-    else if (change.kind === "capture" || change.kind === "page" || change.kind === "upload") continue;
+    else if (change.kind === "capture" || change.kind === "title" || change.kind === "page" || change.kind === "upload") continue;
     else
       result = result.map((r) =>
         r.id === change.rowId
@@ -245,7 +258,7 @@ export const alreadyApplied = (code: unknown) => code === IDEMPOTENCY_CODES.mism
 export const withoutConflict = (list: Conflict[], resolved: Conflict) =>
   list.filter((c) => c.change.id !== resolved.change.id);
 // A command of queueableActions as it waits on the device.
-export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number, key: string): Exclude<QueuedChange, { kind: "page" | "upload" }> {
+export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number, key: string): Exclude<QueuedChange, { kind: "title" | "page" | "upload" }> {
   const pageId = String(b.pageId),
     // One of the browser's ids, or a new one.
     rowId = typeof b.rowId === "string" ? b.rowId : crypto.randomUUID(),
@@ -270,6 +283,24 @@ export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number
     ...(row ? { snapshot: { ...row.cells } } : {}),
   };
 }
+// The new title alone, as components/title-save.ts sends it.
+export function onlyTitle(b: Record<string, unknown>): string | null {
+  const patch = b.patch as Record<string, unknown> | undefined;
+  if (b.action !== "page.update" || typeof b.pageId !== "string" || !patch || typeof patch !== "object") return null;
+  return Object.keys(patch).length === 1 && typeof patch.title === "string" && patch.title.trim() ? patch.title : null;
+}
+// The queue with a page's new title, in place of one that waits already.
+export function withTitle(queue: QueuedChange[], pageId: string, title: string, before: string, at: number, key: string): QueuedChange[] {
+  const old = queue.find((c): c is OfflineTitleChange => c.kind === "title" && c.pageId === pageId);
+  const next: OfflineTitleChange = { id: key, kind: "title", pageId, title, before: old ? [...new Set([...old.before, old.title])] : [before], at, key };
+  return [...queue.filter((c) => c !== old), next];
+}
+// The title that waits for a page, if any.
+export const waitingTitle = (queue: QueuedChange[], pageId: string) => queue.find((c): c is OfflineTitleChange => c.kind === "title" && c.pageId === pageId)?.title;
+// What becomes of a waiting title, given the page's title now: somebody
+// else's newer one stays.
+export const titleOutcome = (change: OfflineTitleChange, current: string): "send" | "done" | "changed" =>
+  current === change.title ? "done" : change.before.includes(current) ? "send" : "changed";
 // Changes still on their way when a window went (lib/row-queue.ts unsent):
 // an entry per window, taken over by the next one that opens.
 export const sendingKey = (userId: string, windowId = "") => `${queueKey(userId)}:sending:${windowId}`;

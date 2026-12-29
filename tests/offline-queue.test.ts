@@ -9,11 +9,15 @@ import {
   answerKind,
   applyQueue,
   mergeChange,
+  onlyTitle,
   queuedChange,
   recreatedCells,
   retryLater,
   takeOver,
+  titleOutcome,
+  waitingTitle,
   withoutConflict,
+  withTitle,
   type Conflict,
   type QueuedChange,
 } from "../lib/offline-queue";
@@ -234,4 +238,24 @@ test("a change the server is still working on waits; it is neither a conflict no
 
 test("a key the server knows means the change was applied", () => {
   assert.deepEqual(["idempotency_key_reused", "idempotency_already_applied", "idempotency_in_progress", undefined].map(alreadyApplied), [true, true, false, false]);
+});
+
+test("a page's title the server did not take waits: one per page, sent unless somebody renamed the page", () => {
+  assert.equal(onlyTitle({ action: "page.update", pageId: "p", patch: { title: "Neu" } }), "Neu");
+  assert.equal(onlyTitle({ action: "page.update", pageId: "p", patch: { title: "Neu", icon: "x" } }), null);
+  assert.equal(onlyTitle({ action: "row.update", pageId: "p", patch: { title: "Neu" } }), null);
+  let queue = withTitle([], "p", "Ne", "Alt", 1, "k1");
+  queue = withTitle(queue, "q", "Andere", "Q", 2, "k2");
+  queue = withTitle(queue, "p", "Neu", "Ne", 3, "k3");
+  assert.equal(queue.length, 2);
+  assert.equal(waitingTitle(queue, "p"), "Neu");
+  assert.equal(waitingTitle(queue, "r"), undefined);
+  const change = queue.find((c) => c.pageId === "p");
+  assert.ok(change?.kind === "title");
+  assert.equal(titleOutcome(change, "Alt"), "send");
+  assert.equal(titleOutcome(change, "Ne"), "send", "an own earlier title whose answer never came");
+  assert.equal(titleOutcome(change, "Neu"), "done");
+  assert.equal(titleOutcome(change, "Von Bea"), "changed");
+  const rows = [row("r1", { title: "A" })];
+  assert.equal(applyQueue(rows, queue, "p"), rows);
 });

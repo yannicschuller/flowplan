@@ -8286,6 +8286,9 @@ mark[data-color],
   gap: 6px;
   margin-top: 14px;
 }
+.template-categories + .saved-templates {
+  margin-top: var(--space-4);
+}
 .template-categories button {
   padding: 5px 11px;
   border: 1px solid var(--border);
@@ -8521,6 +8524,13 @@ mark[data-color],
 .setting-row.wide .setting-control > :is(div, form, fieldset) {
   flex: 1 1 auto;
   min-width: 0;
+}
+/* What stands beside a breakdown goes below it. */
+.setting-row.wide .setting-control:has(> .storage-breakdown) {
+  flex-wrap: wrap;
+}
+.setting-row.wide .setting-control > .storage-breakdown {
+  flex-basis: 100%;
 }
 .setting-control > input:not([type="checkbox"]) {
   width: min(320px, 100%);
@@ -40249,6 +40259,7 @@ tr:hover .row-open-mark,
 }
 .toast-text span {
   opacity: 0.9;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .toast .toast-action {
