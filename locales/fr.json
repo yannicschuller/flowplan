@@ -20305,6 +20305,7 @@
   "The selection ({0} elements)": "La sélection ({0} éléments)",
   "The selection as a picture": "La sélection sous forme d’image",
   "The selection contains records you may only read.": "La sélection contient des enregistrements que vous pouvez seulement lire.",
+  "The selection has mail from several accounts. Moving works only within one account.": "La sélection contient des messages de plusieurs comptes. Le déplacement n’est possible qu’au sein d’un même compte.",
   "The selection is empty.": "La sélection est vide.",
   "The selection is too large for a sticker.": "La sélection est trop grande pour un autocollant.",
   "The selection is too large to recognise.": "La sélection est trop grande pour être reconnue.",

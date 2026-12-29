@@ -300,6 +300,15 @@ where that is for good (`removesForGood`: in the trash, or without one),
 in a list, where `aria-selected` has no meaning: a chosen row says ",
 ausgewählt" in its name, and a status region announces the count.
 
+On phones (`components/mail/mail-select-bar.tsx`) a long press selects the
+row instead of opening its menu, as with the cards of a database, and further
+taps toggle rows (then `role="checkbox"`). The bar above the tab bar has
+**Move** (the folders as a sheet; `moveChoice`: only within one account),
+**More** and **Delete** (`removeMails`, the same question). With one row
+selected **More** is that row's whole menu, so nothing of it is lost; with
+several it marks them read or unread. An action ends the selection, and so
+does back (`useBackLayer`). Wider touch screens keep the menu on a long press.
+
 ## Collapsed accounts
 
 Maintainer's decision for #1911. Code: `lib/mail-app/sidebar-folders.ts`

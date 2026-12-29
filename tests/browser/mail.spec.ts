@@ -851,6 +851,125 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
   }
 });
 
+test("mail on a phone: a long press selects, taps add, the bar moves and deletes, back ends the selection first (#1902)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "mobile", "By touch; the desktop has its own test above.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-select-phone.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await page.setViewportSize({ width: 320, height: 700 });
+    const rows = page.locator(".mail-list .mail-row");
+    const links = rows.locator("> a");
+    await expect(rows).toHaveCount(3, { timeout: 60_000 });
+    const bar = page.getByRole("toolbar", { name: "Ausgewählte Mails" });
+    const count = (path: string) => fake.mailboxes.get(path)!.messages.length;
+    const cdp = await page.context().newCDPSession(page);
+    // A finger on a row, moved down by `dy`, lifted after more than a long press.
+    const hold = async (index: number, dy = 0) => {
+      const box = (await links.nth(index).boundingBox())!;
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+      for (let i = 1; dy && i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...at, y: at.y + (dy * i) / 5 }] });
+      await page.waitForTimeout(800);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(200);
+    };
+
+    // Scrolling is no long press.
+    await hold(1, 60);
+    await expect(bar).toHaveCount(0);
+
+    // Held: selected, no menu, not opened. A tap adds a row, one more lets it go.
+    await hold(0);
+    await expect(bar).toContainText("1 ausgewählt");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+    await expect(links.nth(0)).toHaveAttribute("aria-checked", "true");
+    await expect(rows.nth(0).locator(".mail-row-check svg")).toBeVisible();
+    await links.nth(1).tap();
+    await expect(bar).toContainText("2 ausgewählt");
+    await links.nth(1).tap();
+    await expect(bar).toContainText("1 ausgewählt");
+    await expect(links.nth(1)).toHaveAttribute("aria-checked", "false");
+
+    // The bar: large targets, nothing beyond the narrow screen, above the tab bar.
+    const boxes = await bar.getByRole("button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((b) => ({ width: b.width, height: b.height, right: b.right, bottom: b.bottom })));
+    expect(boxes).toHaveLength(4);
+    const tabs = (await page.locator(".mobile-tab-bar").boundingBox())!;
+    for (const b of boxes) {
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.right).toBeLessThanOrEqual(320);
+      expect(b.bottom).toBeLessThanOrEqual(tabs.y + 1);
+    }
+
+    // One row: "Mehr" has its whole menu. Back closes the sheet, then the
+    // selection, and the list is still there.
+    await bar.getByRole("button", { name: "Mehr" }).tap();
+    await expect(page.getByRole("menuitem", { name: "Als Aufgabe …" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(bar).toContainText("1 ausgewählt");
+    await page.goBack();
+    await expect(bar).toHaveCount(0);
+    await expect(rows).toHaveCount(3);
+
+    // Several: read and unread for all, which ends the selection.
+    await hold(0);
+    await links.nth(1).tap();
+    await links.nth(2).tap();
+    await bar.getByRole("button", { name: "Mehr" }).tap();
+    await page.getByRole("menuitem", { name: "Als gelesen markieren" }).tap();
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator(".mail-row[data-unread]")).toHaveCount(0);
+
+    // Moved into a folder chosen in the sheet.
+    const archived = count("Archive");
+    await hold(2);
+    await bar.getByRole("button", { name: "Verschieben" }).tap();
+    const folders = page.getByRole("menu", { name: "Verschieben nach …" });
+    await expect(folders.getByRole("menuitem", { name: "Posteingang" })).toHaveCount(0);
+    await folders.getByRole("menuitem", { name: "Archiv" }).tap();
+    await expect(rows).toHaveCount(2);
+    await expect(bar).toHaveCount(0);
+    await expect.poll(() => count("Archive")).toBeGreaterThan(archived);
+
+    // Into the trash without a question; there for good only after one.
+    await hold(0);
+    await links.nth(1).tap();
+    await bar.getByRole("button", { name: "Löschen", exact: true }).tap();
+    await expect(rows).toHaveCount(0);
+    await expect.poll(() => count("INBOX")).toBe(0);
+    const trashed = count("Trash");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).tap();
+    await page.getByRole("tab", { name: "Mail" }).tap();
+    await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Papierkorb" }).getByRole("button").tap();
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await hold(0);
+    await bar.getByRole("button", { name: "Endgültig löschen" }).tap();
+    const question = page.getByRole("alertdialog").filter({ hasText: "endgültig löschen?" });
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Abbrechen" }).tap();
+    await expect(question).toBeHidden();
+    expect(count("Trash")).toBe(trashed);
+    await expect(bar).toContainText("1 ausgewählt");
+    await bar.getByRole("button", { name: "Endgültig löschen" }).tap();
+    await question.getByRole("button", { name: "Endgültig löschen" }).tap();
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Trash")).toBeLessThan(trashed);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
 test("mail: website icons – off by default, the initials at once, the icon from the own server, nothing asked for spam (#1903)", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The same list on phones.");

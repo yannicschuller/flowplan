@@ -44,13 +44,13 @@ A click on an account's heading in the **Mail** tab collapses it: only the inbox
 
 ## Reading mail {since=0.16.0}
 
-The list shows the newest mail first, replies grouped into conversations, with sender, subject, start of the text, date, flag and a paper clip for attachments. Unread mail is bold; the count shows at the folder and the **Mail** tab (phones: the menu). **Load older** fetches more. New mail comes in by itself while unlocked.
+The list shows the newest mail first, grouped into conversations, with sender, subject, start of the text, date, flag and paper clip for attachments. Unread mail is bold; the count shows at the folder and the **Mail** tab (phones: the menu). **Load older** fetches more. New mail arrives by itself while unlocked.
 
-Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: senders could see when you open it. **Load once** or **Always for this sender** allows them. Attachments download one by one; pictures show a preview. For mails over 1 MB Flowplan first fetches only text and embedded pictures; bigger attachments come on download or forwarding.
+Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: senders could see when you open it. **Load once** or **Always for this sender** allows them. Attachments download singly; pictures show a preview. For mails over 1 MB Flowplan first fetches text and embedded pictures; bigger attachments come on download or forwarding.
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.
 
-Right-clicking a mail in the list (long press on phones, context menu key or `Shift`+`F10`) opens the same actions as a menu without opening the mail, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**.
+Right-clicking a mail in the list (on phones long press, then **More**; context menu key or `Shift`+`F10`) opens the same actions as a menu, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**.
 
 | Key | |
 | --- | --- |
@@ -63,7 +63,11 @@ Right-clicking a mail in the list (long press on phones, context menu key or `Sh
 
 ### Selecting several mails {since=0.17.1}
 
-`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; by keyboard `X` and `Shift`+`X`. `Delete` or `#` deletes the selection, else the open mail; `Esc` clears it. Flowplan asks before deleting for good. See also: [Website icons](/mail-privacy#website-icons-beside-messages).
+`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, else the open mail; `Esc` clears it. Flowplan asks before deleting for good.
+
+On phones, long-press a mail, then tap others. Below: **Move**, **More**, **Delete**. Back ends the selection.
+
+See also: [Website icons](/mail-privacy#website-icons-beside-messages).
 
 ## Conversations {since=0.16.0}
 

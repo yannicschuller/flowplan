@@ -20305,6 +20305,7 @@
   "The selection ({0} elements)": "Zaznaczenie ({0} elementów)",
   "The selection as a picture": "Zaznaczenie jako obraz",
   "The selection contains records you may only read.": "Zaznaczenie zawiera rekordy, które możesz tylko czytać.",
+  "The selection has mail from several accounts. Moving works only within one account.": "Zaznaczenie zawiera wiadomości z kilku kont. Przenosić można tylko w obrębie jednego konta.",
   "The selection is empty.": "Zaznaczenie jest puste.",
   "The selection is too large for a sticker.": "Wybór jest zbyt duży na naklejkę.",
   "The selection is too large to recognise.": "Wybór jest zbyt duży, aby go rozpoznać.",
