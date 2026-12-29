@@ -119,7 +119,7 @@ import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/lib/database-timeli
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
-import { firstView, keepView, shownView, useRememberView } from "./last-view";
+import { firstView, keepView, shownView, useSendPendingView } from "./last-view";
 import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
 import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
@@ -826,7 +826,7 @@ function DatabaseViewBody({
   useEffect(() => {
     if (searchRequest) setCompactSearch(true);
   }, [searchRequest]);
-  const [viewId, setViewId] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
+  const [viewId, setShownView] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
     [query, setQuery] = useState(""),
     // The one column the search looks in (#1171); "" every column.
     [searchIn, setSearchIn] = useState(""),
@@ -970,6 +970,13 @@ function DatabaseViewBody({
       setNewField(true);
     } else setConfig(true);
   };
+  // Every change of the view goes through here. It is remembered at once, not
+  // after drawing: a reload can come before a transition is drawn.
+  const setViewId = (id: string) => {
+    if (rememberView) keepView(page.id, id);
+    setShownView(id);
+  };
+  useSendPendingView(page.id, viewId, rememberView);
   useEffect(() => {
     if (!routeNavigation) return;
     const navigate = () => {
@@ -1238,11 +1245,8 @@ function DatabaseViewBody({
     // A table's frozen columns (#1172, lib/frozen-columns.ts): first, in order.
     frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
     visibleFields = frozenFirst(shownFields, frozenColumns);
-  useRememberView(page.id, view.id, rememberView);
-  // A tab or chip was chosen. Remembered at once: a reload can come before the
-  // transition is drawn.
+  // A tab or chip was chosen.
   const switchView = (id: string) => {
-    if (rememberView) keepView(page.id, id);
     // A transition lets <ViewTransition> cross-fade the views.
     if (prefersReducedMotion()) setViewId(id);
     else startTransition(() => setViewId(id));

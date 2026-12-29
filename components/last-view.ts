@@ -3,7 +3,7 @@
 // kept in the account like the folded records of a feed (feed-folds.ts), so
 // the database opens there next time on every device. A failure (offline)
 // keeps it for this tab.
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { api } from "./ui";
 import { appCache, pageKey } from "@/lib/swr-cache";
 
@@ -49,6 +49,7 @@ export const firstView = <V extends { id: string; default?: boolean }>(views: re
 
 // The database opens in this view next time.
 export function keepView(databaseId: string, viewId: string) {
+  if (opened.get(databaseId) === viewId) return;
   opened.set(databaseId, viewId);
   const cache = appCache();
   const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
@@ -57,22 +58,12 @@ export function keepView(databaseId: string, viewId: string) {
   send(databaseId, viewId);
 }
 
-// `viewId`: the view shown now. The one the database opened with is not
-// stored: only a change is.
-export function useRememberView(databaseId: string, viewId: string, on: boolean) {
-  const last = useRef(viewId);
+// A view this tab could not send before a reload is sent again, once the
+// database opened in it.
+export function useSendPendingView(databaseId: string, viewId: string, on: boolean) {
   useEffect(() => {
-    if (on && !opened.has(databaseId) && pending.get(databaseId) === viewId) {
-      opened.set(databaseId, viewId);
-      send(databaseId, viewId);
-    }
-    // Only for the view the database opened with.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [databaseId, on]);
-  useEffect(() => {
-    if (!on || last.current === viewId) return;
-    last.current = viewId;
-    // Kept already when a tab was clicked.
-    if (opened.get(databaseId) !== viewId) keepView(databaseId, viewId);
+    if (!on || opened.has(databaseId) || pending.get(databaseId) !== viewId) return;
+    opened.set(databaseId, viewId);
+    send(databaseId, viewId);
   }, [databaseId, viewId, on]);
 }
