@@ -3,14 +3,15 @@ import { expect, test } from "@playwright/test";
 // disabled and says so, in the page and in the page tree; the switch for it
 // stays, and with it off everything works again.
 test("a read-only page greys out what does not work until it is switched off", async ({ page }) => {
-  await page.goto("/#home");
-  const origin = new URL(page.url()).origin;
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json();
   };
+  await command({ action: "profile.onboarded" });
   const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Mietvertrag ${Date.now()}` });
   await command({ action: "page.update", pageId: id, patch: { locked: true } });
   await page.goto(`/#page=${id}`);
