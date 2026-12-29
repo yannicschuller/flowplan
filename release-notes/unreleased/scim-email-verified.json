@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "SCIM: Die Antwort zu einem Benutzer sagt jetzt, ob seine E-Mail-Adresse bestätigt ist. Verbundene Dienste können das lesen, aber nicht ändern.",
+  "en": "SCIM: the answer for a user now says whether their e-mail address is confirmed. Connected services can read this but not change it.",
+  "fr": "SCIM : la réponse pour un utilisateur indique désormais si son adresse e-mail est confirmée. Les services connectés peuvent lire cette information, mais pas la modifier.",
+  "zh": "SCIM：用户信息现在会说明其邮箱地址是否已确认。已连接的服务可以读取，但不能更改。"
+}
