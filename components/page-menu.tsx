@@ -292,10 +292,19 @@ function Level({ label, icon, children }: { label: string; icon: ReactNode; chil
 }
 
 // A submenu ("Darstellung"): opens beside the dropdown (hover, click or
-// the right arrow); a level of its own in the sheet.
-export function Sub({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+// the right arrow); a level of its own in the sheet. With `blocked`, why
+// none of its entries applies now, it stays as a disabled entry.
+export function Sub({ label, icon, blocked, children }: { label: string; icon: ReactNode; blocked?: ReactNode; children: ReactNode }) {
   const levels = useContext(Levels);
   if (!Children.toArray(children).length) return null;
+  if (blocked)
+    return levels && levels.level !== null ? null : (
+      <Item className="dropdown-item" disabled>
+        {icon}
+        {label}
+        {blocked}
+      </Item>
+    );
   if (levels)
     return (
       <Level label={label} icon={icon}>

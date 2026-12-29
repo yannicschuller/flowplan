@@ -8,7 +8,7 @@ Seiten, die niemand mehr braucht, wandern ins Archiv statt in den Papierkorb; di
 
 ## Seiten archivieren {since=0.13.0}
 
-Eine Seite, die nicht mehr aktuell ist, aber nachlesbar bleiben soll – ein abgeschlossenes Projekt, eine alte Richtlinie –, archivierst du über **… → Archivieren** (im Seitenmenü oben oder per Rechtsklick in der Seitenleiste). Ihre Unterseiten gehen mit. Mehrere Seiten auf einmal: in der Seitenleiste auswählen und unter **⋯** in der Auswahlleiste **Archivieren** wählen.
+Eine Seite, die nicht mehr aktuell ist, aber nachlesbar bleiben soll – ein abgeschlossenes Projekt, eine alte Richtlinie –, archivierst du über **… → Archivieren** (im Seitenmenü oben oder per Rechtsklick in der Seitenleiste). Ihre Unterseiten gehen mit. Bei einer [schreibgeschützten](/workspaces-and-permissions#seiten-sperren-und-schuetzen) Seite hebst du zuerst den Schreibschutz auf. Mehrere Seiten auf einmal: in der Seitenleiste auswählen und unter **⋯** in der Auswahlleiste **Archivieren** wählen.
 
 Archivierte Seiten
 

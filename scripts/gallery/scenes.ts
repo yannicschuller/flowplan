@@ -5272,6 +5272,21 @@ const editorScenes: Scene[] = [
       await menu(page).waitFor();
     },
   },
+  // A read-only page (#1934): what it keeps from working is greyed out.
+  {
+    id: "page-menu-read-only",
+    group: "Documents & editor",
+    title: "Page actions menu of a read-only page",
+    covers: ["components/page-menu.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Rental agreement", html: "<p>Signed on both sides.</p>" });
+      await ctx.command({ action: "page.update", pageId: id, patch: { locked: true } });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".locked-notice").waitFor();
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: /^Move to trash/ }).waitFor();
+    },
+  },
   // Results from a transcript (#1317, components/ai-results.tsx): tasks
   // with their target database and its properties, decisions, a record, a
   // follow-up meeting and a page – the proposal mocked, nothing written.

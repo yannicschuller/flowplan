@@ -131,12 +131,13 @@ Beides steht im `…`-Menü einer Seite und in ihrem Rechtsklick-Menü in der Se
 - **Schreibgeschützt** (Schloss) verhindert versehentliche Änderungen. Alle können die Seite weiter lesen. Bis 0.16 hieß das **Seite sperren**.
 - **Mit Passwort schützen** (Schlüssel) verbirgt den Inhalt, bis jemand das Schutzpasswort des Bereichs eingibt ([Geschützte Seiten](/encrypted-spaces#geschuetzte-seiten)). Bis 0.16 hieß das **Seite schützen**.
 
-**Schreibgeschützt** ist eine Absicherung, kein Recht: Der Schalter im Menü (bis 0.17.0 ein Häkchen) zeigt, ob es an ist, und wer die Seite bearbeiten darf, schaltet es dort wieder aus. Es gilt nur für die Seite selbst, nicht für ihre Unterseiten. Für mehrere ausgewählte Seiten heißt es **Schreibschützen**.
+**Schreibgeschützt** ist eine Absicherung, kein Recht: Wer die Seite bearbeiten darf, schaltet es im selben Menü wieder aus. Es gilt nicht für Unterseiten. Für mehrere ausgewählte Seiten heißt es **Schreibschützen**.
 
 Solange eine Seite schreibgeschützt ist:
 
-- lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover; der Editor sagt „Die Seite ist schreibgeschützt“,
-- lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter **Web** unter **Teilen** sagt „Die Seite ist schreibgeschützt. Hebe den Schreibschutz im Seitenmenü auf, um sie zu veröffentlichen.“,
+- lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover,
+- auch Titel, Icon, Darstellung und Aliasse nicht; sie lässt sich weder duplizieren noch archivieren oder löschen (im Menü ausgegraut), geht aber mit ihrer Oberseite mit, {since=0.17.1}
+- lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter **Web** unter **Teilen** weist darauf hin,
 - endet das Bearbeiten über [Links](/sharing#links-mit-eigenen-berechtigungen); Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,
 - lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und [MCP-Server](/mcp), Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.
 

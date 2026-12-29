@@ -177,6 +177,7 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
   await expect(viewer).toHaveCount(0);
   expect(errors).toEqual([]);
   await page.goto("/#home");
+  await f.command({ action: "page.update", pageId: f.host.id, patch: { locked: false } });
   await f.command({ action: "page.delete", pageId: f.host.id });
 });
 test("record diagrams render in feeds and public pages and can be edited by authorized guests", async ({

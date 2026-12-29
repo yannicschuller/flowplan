@@ -38,6 +38,8 @@ async function liveSubtree(pageId: string) {
 export async function archivePageTree(user: Identity, input: Record<string, unknown>, archivedAt = nowText()) {
   const page = await requirePage(user, uuid.parse(input.pageId), true);
   if (page.archived_at) throw new HttpError(409, "Die Seite ist schon archiviert.");
+  // Sub-pages that are read-only go along, as when moving or deleting (#1934).
+  if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
   if (page.template_draft) throw new HttpError(400, "Entwürfe von Vorlagen lassen sich nicht archivieren.");
   const tree = (await liveSubtree(page.id)).filter((p) => !p.synced);
   // Every page that goes along: editable and behind no journal PIN the
