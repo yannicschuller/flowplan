@@ -8168,6 +8168,7 @@ export default function WorkspaceApp({
                   closeNav();
                   location.hash = hash;
                 }}
+                onError={notifyError}
               />
             </SidebarPanel>
           )}
@@ -9863,6 +9864,7 @@ export default function WorkspaceApp({
                 navigate={(hash) => {
                   location.hash = hash;
                 }}
+                onError={notifyError}
               />
             ) : (
               <FeatureOff module="calendar" {...featureOffFor} />
@@ -10045,6 +10047,7 @@ export default function WorkspaceApp({
       )}
       {connectingCalendar && !boot.user.demo && (
         <CalendarWizard
+          workspaceId={boot.workspace.id}
           journals={calendarTargets.journals}
           databases={calendarTargets.databases}
           spaces={calendarTargets.spaces}

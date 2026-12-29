@@ -1,0 +1,51 @@
+/* An event of an iCal calendar, read only (#1924,
+   components/external-event.tsx). Loaded with the dialog. */
+.external-event dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: var(--text-base);
+}
+.external-event dt {
+  color: var(--secondary);
+}
+.external-event dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.external-event-calendar::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--swatch);
+}
+/* Without color-mix() (Android WebView before 111) the colour itself. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .external-event-calendar::before {
+    background: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  }
+}
+.external-event-text {
+  max-height: 45vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.external-event-note {
+  margin: var(--space-4) 0 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+@media (max-width: 600px) {
+  .external-event dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .external-event dd {
+    margin-bottom: var(--space-3);
+  }
+}

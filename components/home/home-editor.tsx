@@ -1068,9 +1068,12 @@ function Count({ label, value, min, max, onChange }: { label: string; value: num
 
 function CalendarFields({ workspaceId, config, set }: { workspaceId: string; config: Record<string, any>; set: (patch: Record<string, unknown>) => void }) {
   const t = useT();
-  const { value } = useOptions<{ calendars: { pageId: string; viewId: string; name: string; database: string; synced: string | null }[] }>(workspaceId, "calendar");
+  const { value } = useOptions<{ calendars: { pageId: string; viewId?: string; name: string; database: string; synced: string | null; kind?: "ical" }[] }>(workspaceId, "calendar");
   const chosen = (config.sources || []) as { pageId: string; viewId?: string }[];
-  const has = (c: { pageId: string; viewId: string }) => chosen.some((s) => s.pageId === c.pageId && (s.viewId || "") === c.viewId);
+  const same = (s: { pageId: string; viewId?: string }, c: { pageId: string; viewId?: string }) => s.pageId === c.pageId && (s.viewId || "") === (c.viewId || "");
+  const has = (c: { pageId: string; viewId?: string }) => chosen.some((s) => same(s, c));
+  // At most ten views of databases; iCal calendars (#1924) beside them.
+  const views = chosen.filter((s) => !value?.calendars.some((c) => c.kind === "ical" && same(s, c))).length;
   return (
     <>
       <Choice legend={t("Darstellung", "Display")} value={config.display} options={[["list", t("Liste", "List")], ["month", t("Monat", "Month")]]} onChange={(v) => set({ display: v })} />
@@ -1084,12 +1087,16 @@ function CalendarFields({ workspaceId, config, set }: { workspaceId: string; con
         {value && value.calendars.length > 0 && <p className="muted">{t("Keine Auswahl: alle Kalender dieses Arbeitsbereichs.", "Nothing chosen: all calendars of this workspace.")}</p>}
         {value?.calendars.map((cal) => (
           <Toggle
-            key={`${cal.pageId}:${cal.viewId}`}
-            label={`${cal.synced || cal.database} · ${cal.name}`}
+            key={`${cal.pageId}:${cal.viewId || ""}`}
+            label={cal.kind === "ical" ? cal.database : `${cal.synced || cal.database} · ${cal.name}`}
             checked={has(cal)}
             onChange={(on) =>
               set({
-                sources: on ? [...chosen, { pageId: cal.pageId, viewId: cal.viewId }].slice(0, 10) : chosen.filter((s) => !(s.pageId === cal.pageId && (s.viewId || "") === cal.viewId)),
+                sources: !on
+                  ? chosen.filter((s) => !same(s, cal))
+                  : cal.kind !== "ical" && views >= 10
+                    ? chosen
+                    : [...chosen, { pageId: cal.pageId, ...(cal.viewId ? { viewId: cal.viewId } : {}) }].slice(0, 30),
               })
             }
           />

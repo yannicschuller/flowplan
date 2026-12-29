@@ -172,6 +172,7 @@ import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
 import { personalTasks } from "@/lib/personal-tasks";
 import { myTaskTarget, taskTargetDatabases, taskTargetJournals } from "@/lib/my-task-target";
 import { allCalendars } from "@/lib/all-calendars";
+import { icalEvent } from "@/lib/ical-calendars";
 import { homeAction, homeData, homeOptions } from "@/lib/home-widgets";
 import { localAccountInfo, localLoginEnabled } from "@/lib/local-auth";
 import { unconfirmedOverview } from "@/lib/unconfirmed-deletion";
@@ -2061,6 +2062,10 @@ async function handlePOST(
     // "Alle Kalender" (#1738, lib/all-calendars.ts): reads as well.
     if (path.length === 2 && path[0] === "home" && path[1] === "calendars")
       return NextResponse.json(await allCalendars(user, await readJsonLimited(req, 50_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
+    // One event of an iCal calendar there, with its place and description
+    // (#1924, lib/ical-calendars.ts).
+    if (path.length === 3 && path[0] === "home" && path[1] === "calendars" && path[2] === "event")
+      return NextResponse.json(await icalEvent(user, await readJsonLimited(req, 5_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The filter of the relation picker (#1694, lib/relation-matching.ts):
     // reads, with the conditions in the body.
     if (path.length === 3 && path[0] === "pages" && path[2] === "matching")

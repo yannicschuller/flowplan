@@ -11,12 +11,24 @@
 // month's grid, and hidden calendars not at all; `capped` says that some
 // entries were left out. The scheduled meetings come from their own list
 // (GET /api/scheduling/meetings).
+//
+// Beside them (#1924), in lists of their own that older clients ignore:
+// `external`, the events of the person's iCal links and of the journals'
+// (lib/ical-calendars.ts) – `state` of such a calendar says that its link is
+// still loading or did not answer –, and `tasks`, the person's dated tasks
+// from documents as My tasks lists them (lib/calendar-tasks.ts), hidden by
+// the fixed id "tasks" (the browser lists it). One event's place and description come when it
+// is opened: POST /api/home/calendars/event.
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { HttpError } from "./auth";
 import { allow } from "./action-limits";
+import { TASKS_CALENDAR, type CalendarTick } from "./calendar-tick";
+import { datedTasks, editableIn, tickOf } from "./calendar-tasks";
 import { ct } from "./content-locale";
 import { deviceCalendarColors } from "./device-calendar-records";
+import { icalEvents, icalSources, type IcalItem } from "./ical-calendars";
+import type { FeedState } from "./ical-feed";
 import { calendarSourceList, sourceEvents, widgetContext } from "./mobile-widgets";
 import { requireMember } from "./permissions";
 import type { Identity } from "./types";
@@ -27,6 +39,7 @@ export const ALL_CALENDARS_DAYS = 42;
 export const ALL_CALENDARS_SOURCES = 60;
 export const ALL_CALENDARS_PER_SOURCE = 400;
 export const ALL_CALENDARS_EVENTS = 1500;
+export const ALL_CALENDARS_TASKS = 500;
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const allCalendarsInput = z.object({
@@ -34,16 +47,20 @@ export const allCalendarsInput = z.object({
   from: day,
   to: day,
   zone: z.string().max(100).optional(),
-  hidden: z.array(z.uuid()).max(500).default([]),
+  hidden: z.array(z.union([z.uuid(), z.literal(TASKS_CALENDAR)])).max(500).default([]),
 });
 
 export type AllCalendarsEvent = { id: string; title: string; start: string; end: string; timed: boolean; pageId: string; rowId: string };
+export type AllCalendarsTask = CalendarTick & { id: string; day: string; page: string; pageId: string; rowId: string | null };
 export type AllCalendars = {
   from: string;
   to: string;
   // `color`: a device calendar's own (#1737).
-  calendars: { id: string; name: string; color?: string }[];
+  // `kind` "ical": a calendar by iCal link; none: a database.
+  calendars: { id: string; name: string; color?: string; kind?: "ical"; state?: Exclude<FeedState, "ok"> }[];
   events: AllCalendarsEvent[];
+  external: IcalItem[];
+  tasks: AllCalendarsTask[];
   capped: boolean;
 };
 
@@ -106,5 +123,36 @@ export async function allCalendars(user: Identity, raw: unknown): Promise<AllCal
       events.set(id, { id, title: e.title, start: e.start, end: e.end, timed: e.timed, pageId: e.pageId, rowId: e.rowId });
     }
   }
-  return { from: input.from, to: input.to, calendars: [...calendars.values()], events: [...events.values()], capped };
+  // The iCal links, hidden ones not read at all.
+  const links = await icalSources(user, input.workspaceId);
+  const shown = await icalEvents(links.filter((s) => !hidden.has(s.id)), input.from, input.to, zone);
+  if (shown.capped) capped = true;
+  const states = new Map(shown.calendars.map((c) => [c.id, c.state]));
+  const tasks: AllCalendarsTask[] = [];
+  if (!hidden.has(TASKS_CALENDAR)) {
+    const canEdit = editableIn(user);
+    for (const t of await datedTasks(user, input.workspaceId, widgetContext(user, undefined, zone).today)) {
+      if (t.due < input.from || t.due > input.to) continue;
+      if (tasks.length >= ALL_CALENDARS_TASKS) {
+        capped = true;
+        break;
+      }
+      tasks.push({ id: `${t.pageId}:${t.rowId ?? ""}:${t.index}`, day: t.due, page: t.title || ct("Ohne Titel", "Untitled"), pageId: t.pageId, rowId: t.rowId, ...tickOf(t, await canEdit(t.pageId)) });
+    }
+  }
+  return {
+    from: input.from,
+    to: input.to,
+    calendars: [
+      ...calendars.values(),
+      ...links.map((s) => {
+        const state = states.get(s.id);
+        return { id: s.id, name: s.name, ...(s.color ? { color: s.color } : {}), kind: "ical" as const, ...(state && state !== "ok" ? { state } : {}) };
+      }),
+    ],
+    events: [...events.values()],
+    external: shown.items,
+    tasks,
+    capped,
+  };
 }

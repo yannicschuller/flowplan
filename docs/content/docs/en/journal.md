@@ -69,7 +69,7 @@ Above every day there is a bar:
 
 Under **Day bar**, place and appointments can be switched off for the whole journal.
 
-You can also add the iCal link through **Connect a calendar** (Settings → Calendars & issues or the quick search): paste the link, **Connect** – Flowplan checks it and shows how many events it holds. {since=0.14.1}
+You can also add the iCal link through **Connect a calendar** (Settings → Calendars & issues or the quick search): paste the link, **Continue setting up**, choose the journal under **Where**. Its events are in [All calendars](/device-calendars#calendars-by-ical-link) as well. {since=0.17.1}
 
 **Appointments from** {since=0.13.0} (below): a checkbox per database with a date you may see (with its space) and for the iCal calendar. All on by default, new databases too. With several date properties, pick which counts.
 

@@ -37,7 +37,7 @@ const platformName = (platform: string) => (platform === "ios" ? "iPhone / iPad"
 
 // The colour of a calendar: the picker reports every step of a drag, so the
 // choice is kept once it rests or the field is left.
-function ColorField({ label, value, onChoose }: { label: string; value: string; onChoose: (color: string) => Promise<boolean> }) {
+export function ColorField({ label, value, onChoose }: { label: string; value: string; onChoose: (color: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef(0);
   const save = () => {

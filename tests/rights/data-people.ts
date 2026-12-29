@@ -131,7 +131,27 @@ const mapped = (whose?: Identity): Case["before"] => async (c, me) => {
   await run("INSERT INTO calendar_sync_mappings(id,connection_id,user_id,page_id,view_id,calendar_id,calendar_name,created_at) VALUES(?,?,?,?,'days','primary','',1)", mapping, connection, (whose ?? me).id, c.plan);
 };
 const days = (c: Content) => ({ pageId: c.plan, viewId: "days" });
+// Calendars by iCal link (#1924): one's own, whoever is in the workspace.
+const FEED = "https://calendar.example.test/rights.ics";
+const feed: Case["before"] = async () => {
+  (await import("../../lib/ical-feed")).keepFeed({ url: FEED, allowPrivate: false }, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n");
+};
+let link = "";
+const linked = (whose?: Identity): Case["before"] => async (_c, me) => {
+  link = id();
+  await run("INSERT INTO ical_subscriptions(id,user_id,workspace_id,secret,name,host,created_at) VALUES(?,?,?,'-','Work','calendar.example.test',1)", link, (whose ?? me).id, workspace);
+};
 const calendars: Area = {
+  "icalCalendar.add": { as: MEMBERS, before: feed, body: () => ({ workspaceId: workspace, url: FEED }) },
+  "icalCalendar.update": [
+    { name: "one's own", as: EVERYONE, before: linked(), body: () => ({ id: link, name: "New", color: "#123456" }) },
+    { name: "somebody's", as: OWNER, before: linked(owner), body: () => ({ id: link, name: "New" }) },
+  ],
+  "icalCalendar.remove": [
+    { name: "one's own", as: EVERYONE, before: linked(), body: () => ({ id: link }) },
+    { name: "somebody's", as: OWNER, before: linked(owner), body: () => ({ id: link }) },
+  ],
+
   "calendar.feed": { as: READERS, body: days },
   "calendar.caldav": { as: READERS, body: days },
   // Takes back the person's own address, if there is one – also of a

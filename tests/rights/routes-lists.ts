@@ -99,5 +99,6 @@ export const listRoutes: Routes = {
   "GET issue-sync": members({ list: EVERYONE, ownerSeesNothingPrivate: "no connection is set up" }),
   "GET rooms": members({ list: READERS, ownerSeesNothingPrivate: "rooms belong to the instance" }),
   "POST home/calendars": everyone({ list: MEMBERS, body: { workspaceId: "[workspace]", from: today, to: today, zone: "UTC" } }),
+  "POST home/calendars/event": everyone({ list: [], body: { workspaceId: "[workspace]", calendar: "[journal]", key: "x", day: today }, ownerSeesNothingPrivate: "no iCal calendar holds the event" }),
   "POST home/data": everyone({ list: MEMBERS, body: { workspaceId: "[workspace]", widgets: WIDGETS } }),
 };

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { api } from "../ui";
+import { CALENDAR_CHANGED_EVENT } from "../calendar-wizard-event";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { PageLocation } from "@/lib/page-location";
 import type { HomeState } from "@/lib/home-layout";
@@ -96,6 +97,11 @@ export default function HomeScreen(props: HomeProps) {
     };
   }, [request, workspaceId, today, version, editing]);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // A calendar connected or changed, a task ticked off in the agenda (#1924).
+  useEffect(() => {
+    window.addEventListener(CALENDAR_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, reload);
+  }, [reload]);
   // Back on the start page or the tab: fresh data, at most every 20 s.
   useEffect(() => {
     if (Date.now() - lastLoad.current > 20_000) reload();
