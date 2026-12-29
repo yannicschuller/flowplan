@@ -123,7 +123,7 @@ export async function prepareCaptureFiles(user: Identity, files: UploadFile[], o
     // Recordings: the browser's own type (MediaRecorder), checked by its start.
     if (options.audio && AUDIO.test(claimed) && audioLooksRight(file.bytes)) {
       const fileId = id();
-      return { id: fileId, name: sanitizeFileName(file.name || "sprachnotiz.webm"), mime: claimed, content: file.bytes, url: `/api/files/${fileId}`, pdf: false, audio: true };
+      return { id: fileId, name: sanitizeFileName(file.name || "sprachnotiz.webm"), mime: claimed, content: stripLocation(file.bytes, claimed), url: `/api/files/${fileId}`, pdf: false, audio: true };
     }
     const mime = verifiedMime(file.type, file.bytes);
     const pdf = mime === "application/pdf";
@@ -315,7 +315,7 @@ async function saveFilePages(writer: Identity, input: z.infer<typeof captureSave
     if (file.bytes.length > maxMb * 1024 * 1024) throw new HttpError(413, ct(`Maximal ${maxMb} MB pro Datei.`, `At most ${maxMb} MB per file.`));
     const name = sanitizeFileName(file.name || `datei-${index + 1}`);
     const mime = uploadMime(file.type, name, file.bytes);
-    return { id: id(), name, mime, content: IMAGE.test(mime) ? stripLocation(file.bytes, mime) : file.bytes };
+    return { id: id(), name, mime, content: stripLocation(file.bytes, mime) };
   });
   const size = prepared.reduce((sum, f) => sum + f.content.length, 0);
   await enforceQuota(place.workspaceId, size);

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Der Aufnahmeort verschwindet jetzt auch aus importierten Fotos und Videos und beim Hochladen aus TIFF, DNG, MP4 und MOV. Alles andere in der Datei bleibt.",
+  "en": "The place a photo or video was taken at is now also removed from imported files, and on upload from TIFF, DNG, MP4 and MOV. Everything else in the file stays.",
+  "fr": "Le lieu de prise de vue est désormais aussi supprimé des photos et vidéos importées et, à l’envoi, des fichiers TIFF, DNG, MP4 et MOV. Tout le reste du fichier est conservé.",
+  "zh": "拍摄地点现在也会从导入的照片和视频中移除，上传 TIFF、DNG、MP4 和 MOV 文件时同样如此。文件中的其他内容保持不变。",
+  "issues": []
+}
