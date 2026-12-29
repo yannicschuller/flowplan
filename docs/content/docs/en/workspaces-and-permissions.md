@@ -137,7 +137,7 @@ Both are in a page's `…` menu and in its right-click menu in the sidebar: {sin
 While a page is read-only:
 
 - its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover,
-- neither can its title, icon, appearance and aliases, and it cannot be duplicated, archived or deleted (greyed out in the menu); it still goes along with its parent, {since=0.17.1}
+- neither can its title, icon, appearance and aliases, and it cannot be archived or deleted (greyed out in the menu); it still goes along with its parent. A **duplicate** can be edited, {since=0.17.1}
 - it cannot be moved, published or its publication changed; the **Web** tab under **Share** says so,
 - editing through [links](/sharing#links-with-their-own-permissions) stops; reading through links and an existing publication keep working,
 - PDFs on it cannot be annotated and meetings not recorded, and the [MCP server](/mcp), workflows, quick capture and the web clipper do not write into it.

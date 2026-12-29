@@ -14,7 +14,7 @@ Wie die [MCP-Werkzeuge](/mcp#werkzeuge) Seiten, Datenbanken, Bereiche, Dateien, 
 
 `move_page` folgt denselben Regeln wie das Verschieben in der Seitenleiste: Schreibrechte an beiden Enden und nie unter die Seite selbst oder eine ihrer Unterseiten. `trash_page` und `trash_record` legen nur in den [Papierkorb](/pages-and-spaces#papierkorb) – dort holst du es unter **Papierkorb → Wiederherstellen** zurück, und die Antwort nennt, wie lange der Papierkorb es aufbewahrt. **Endgültig löschen gibt es über MCP nicht.**
 
-`duplicate_page` wirkt wie **Duplizieren** im Seitenmenü: Die Seite kommt samt Unterseiten, Datensätzen und Anhängen als Kopie direkt hinter das Original, mit „(Kopie)“ im Titel. Nötig sind Schreibrechte an der Seite und Lesezugriff auf alles darunter; gesperrte Seiten und [verschlüsselte Bereiche](/encrypted-spaces) werden abgelehnt. {since=0.16.0}
+`duplicate_page` wirkt wie **Duplizieren** im Seitenmenü: Die Seite kommt samt Unterseiten, Datensätzen und Anhängen als Kopie direkt hinter das Original, mit „(Kopie)“ im Titel. Nötig sind Schreibrechte an der Seite und Lesezugriff auf alles darunter; [verschlüsselte Bereiche](/encrypted-spaces) werden abgelehnt. {since=0.16.0}
 
 `set_task` ändert eine Aufgabe, ohne den Text zu ersetzen: abhaken oder wieder aufhaken, Status, Fälligkeit oder zugewiesene Person setzen (per E-Mail-Adresse oder Name; die Person wird benachrichtigt). `read_page`, `get_record` und `my_tasks` nennen jede Aufgabe mit `index` und `key`; mit beiden lehnt `set_task` ab, wenn sich die Aufgabe inzwischen geändert hat. Der Text der Aufgabe allein geht auch, solange er eindeutig ist.
 

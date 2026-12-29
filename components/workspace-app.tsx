@@ -8646,7 +8646,6 @@ export default function WorkspaceApp({
                       {!data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          disabled={!!data.page.locked}
                           onSelect={async () => {
                             const r = await act({
                               action: "page.duplicate",
@@ -8657,7 +8656,6 @@ export default function WorkspaceApp({
                         >
                           <Copy />
                           {t("Duplizieren", "Duplicate")}
-                          {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
                       {phone && !data.encrypted && commentsShown && (
@@ -11307,7 +11305,6 @@ export default function WorkspaceApp({
                           </Dropdown.Item>
                           <Dropdown.Item
                             className="dropdown-item"
-                            disabled={!!target.locked}
                             onSelect={async () => {
                               const r = await act({ action: "page.duplicate", pageId: target.id });
                               if (r?.id) void openPage(String(r.id));
@@ -11315,7 +11312,6 @@ export default function WorkspaceApp({
                           >
                             <Copy />
                             {t("Duplizieren", "Duplicate")}
-                            {readOnlyHint(target)}
                           </Dropdown.Item>
                         </>
                       )}
