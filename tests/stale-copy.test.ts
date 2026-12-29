@@ -41,6 +41,7 @@ type Element = {
   href?: string;
   listeners: Map<string, (() => void)[]>;
   getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
   setAttribute(name: string, value: string): void;
   appendChild(child: Element): Element;
   addEventListener(type: string, listener: () => void): void;
@@ -56,6 +57,7 @@ function element(localName: string, attrs: Record<string, string> = {}): Element
     isConnected: true,
     listeners: new Map(),
     getAttribute: (name) => el.attrs.get(name) ?? null,
+    hasAttribute: (name) => el.attrs.has(name),
     setAttribute: (name, value) => void el.attrs.set(name, value),
     appendChild: (child) => (el.children.push(child), child),
     addEventListener: (type, listener) => void el.listeners.set(type, [...(el.listeners.get(type) || []), listener]),
@@ -279,8 +281,8 @@ test("the message about the connection goes by itself: back online the page load
   assert.equal(p.replaced.length, 1, "no loop");
 });
 
-// The connection dropped while the workspace's own files were still loading:
-// the page has its styles and its scripts run, lib/page-code.ts tries again.
+// The connection dropped while the running app loaded a part of its own accord
+// (a script the bundler's runtime added): lib/page-code.ts tries again.
 test("offline a part that did not load covers no working page; an update is still noticed later", async () => {
   const p = page({ server: null });
   p.fire("error", { target: element("script", { src: "/_next/static/chunks/part.js" }) });
@@ -300,6 +302,17 @@ test("offline a part that did not load covers no working page; an update is stil
   old.fire("online");
   await old.flush();
   assert.equal(old.replaced.length, 1);
+});
+
+test("offline one of the page's own scripts is missing: the message, and the page again once back online", async () => {
+  const p = page({ server: null });
+  p.fire("error", { target: element("script", { src: "/_next/static/chunks/own.js", async: "" }) });
+  await p.flush();
+  assert.ok(p.message(), "nobody else asks for it again");
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1);
 });
 
 test("a working page asks nobody and drops the reload's mark from its address", async () => {

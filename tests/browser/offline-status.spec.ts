@@ -57,34 +57,44 @@ test("offline is a small icon in the top bar with the explanation on a tap", asy
   await expect(page.locator(".toast")).toContainText("Wieder online, alles übertragen.", { timeout: 15_000 });
 });
 
-// lib/page-code.ts: the workspace's HTML is there before its code. A connection
-// that dropped right then used to replace everything with the error page.
-test("a connection that drops while the workspace loads does not take it away", async ({ page, context }) => {
-  await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
-  await page.request.post("/api/command", { headers: { origin: origin() }, data: { action: "profile.onboarded" } });
-  // The page's own scripts load; the workspace's, loaded on demand, are held.
-  const html = await (await page.request.get("/")).text();
-  const own = new Set([...html.matchAll(/<script[^>]+src="([^"?]+)/g)].map((m) => m[1]));
-  let gone = false,
-    held = 0;
-  await context.route("**/_next/static/chunks/*.js*", async (route) => {
-    if (gone || own.has(new URL(route.request().url()).pathname)) return route.continue();
-    held++;
-    await expect.poll(() => gone, { timeout: 30_000 }).toBe(true);
-    await route.abort("internetdisconnected");
+// The workspace's HTML is there before its code. A connection that dropped
+// right then used to replace everything with a message for good (lib/page-code.ts,
+// lib/stale-copy.ts).
+for (const lost of ["the workspace's code", "the page's own scripts"])
+  test(`a connection that drops while loading ${lost} leaves a working workspace`, async ({ page, context }) => {
+    await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
+    await page.request.post("/api/command", { headers: { origin: origin() }, data: { action: "profile.onboarded" } });
+    const html = await (await page.request.get("/")).text();
+    const own = [...new Set([...html.matchAll(/<script[^>]+src="([^"?]+)/g)].map((m) => m[1]))];
+    expect(own.length).toBeGreaterThan(0);
+    // lib/page-code.ts: what the page loads on demand; the others are named in its HTML.
+    const onDemand = lost === "the workspace's code";
+    let gone = false,
+      held = 0;
+    await context.route("**/_next/static/chunks/*.js*", async (route) => {
+      if (gone || (onDemand && own.includes(new URL(route.request().url()).pathname))) return route.continue();
+      held++;
+      await expect.poll(() => gone, { timeout: 30_000 }).toBe(true);
+      await route.abort("internetdisconnected");
+    });
+    await page.goto("/", { waitUntil: "commit" });
+    await expect(page.locator(".topbar")).toBeVisible({ timeout: 30_000 });
+    // Asked for by a running script, not only preloaded.
+    if (onDemand)
+      await page.waitForFunction((own) => [...document.scripts].some((s) => s.src.includes("/_next/static/chunks/") && !own.includes(new URL(s.src).pathname)), own, { timeout: 30_000 });
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await context.setOffline(true);
+    gone = true;
+    await page.waitForTimeout(1500);
+    if (onDemand) {
+      await expect(page.locator(".app-error, #flowplan-stale")).toHaveCount(0);
+      await expect(page.locator(".topbar")).toBeVisible();
+    }
+    await context.setOffline(false);
+    // Its code came, without a tap: the search opens.
+    await expect(async () => {
+      await page.keyboard.press("Control+k");
+      await expect(page.getByRole("dialog").first()).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(page.locator(".app-error, #flowplan-stale")).toHaveCount(0);
   });
-  await page.goto("/", { waitUntil: "commit" });
-  await expect(page.locator(".topbar")).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => held).toBeGreaterThan(0);
-  await context.setOffline(true);
-  gone = true;
-  await page.waitForTimeout(1500);
-  await expect(page.locator(".topbar")).toBeVisible();
-  await expect(page.locator(".app-error, #flowplan-stale")).toHaveCount(0);
-  await context.setOffline(false);
-  // Its code came: the search opens.
-  await expect(async () => {
-    await page.keyboard.press("Control+k");
-    await expect(page.getByRole("dialog").first()).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 30_000 });
-});
