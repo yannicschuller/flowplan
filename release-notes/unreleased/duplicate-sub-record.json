@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Einträge lassen sich als Untereintrag duplizieren: Die Kopie übernimmt Eigenschaften und Text, steht unter dem Original und öffnet sich gleich. Rechtsklick auf den Eintrag, in Datenbanken mit übergeordnetem Eintrag.",
+  "en": "Duplicate a record as its sub-record: the copy takes over properties and text, sits below the original and opens right away. Right-click the record, in databases with a parent record.",
+  "issues": [
+    1939
+  ]
+}

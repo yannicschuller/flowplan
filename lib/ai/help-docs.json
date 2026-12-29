@@ -17095,7 +17095,8 @@
    "anchor": "unteraufgaben-und-epics",
    "paragraphs": [
     "Der Typ Übergeordneter Eintrag (Unteraufgaben) lässt Einträge unter einem anderen Eintrag derselben Datenbank stehen – etwa Epic → Story → Aufgabe. Schleifen lehnt Flowplan ab.",
-    "– Im Eintrag listet der Abschnitt Unteraufgaben alle darunterliegenden Einträge mit ihrem Stand; neue legst du dort direkt an.",
+    "– Im Eintrag listet Unteraufgaben alles Darunterliegende mit Stand; neue legst du dort an.",
+    "– Rechtsklick → Als Untereintrag duplizieren (Handy: ⋯) legt eine Kopie mit Eigenschaften und Text unter das Original und öffnet sie. {since=0.17.1}",
     "– In Tabellen zeigt Ansicht → Unteraufgaben als Baum zeigen die Einträge eingerückt und auf- und zuklappbar.",
     "– Fortschritt der Unteraufgaben ist eine eigene Eigenschaft: Sie zeigt den erledigten Anteil über alle Ebenen als Balken.",
     "– Auf Boards entstehen Epic-Swimlanes mit Swimlanes nach und der Eigenschaft für den übergeordneten Eintrag."
@@ -17251,11 +17252,11 @@
    "paragraphs": [
     "Eine Eigenschaft vom Typ Zeiterfassung summiert die Zeit, die an einem Eintrag gearbeitet wurde. Optional zeigt sie daneben eine Schätzung aus einer Zahl-Eigenschaft in Stunden.",
     "– Im Eintrag: Start und Stopp – ein laufender Timer pro Person, ein neuer stoppt den alten.",
-    "– In der Ansicht: Ansicht konfigurieren → Zeiterfassung-Knopf zeigen (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Den Knopf sieht nur, wer an diesem Eintrag Zeit erfassen darf. {since=0.14.0}",
+    "– In der Ansicht: Ansicht konfigurieren → Zeiterfassung-Knopf zeigen (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Nur wer dort Zeit erfassen darf, sieht den Knopf. {since=0.14.0}",
     "– Nachtragen: Dauer als 45m, 1h 30m oder 1,5h, mit Datum und Notiz. Verantwortliche wählen auch andere Mitglieder; es zählt als deren Zeit. {since=0.17.0}",
     "– Korrigieren: Du löschst eigene Einträge, Verantwortliche alle.",
-    "– … → Zeiten auswerten: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe Zeitberichte und Abrechnung). Den über alle Datenbanken gibt es auch unter Einstellungen → Zeiten.",
-    "Timer am falschen Eintrag gestartet? Rückgängig im kurzen Hinweis Timer gestartet: … (oder ⌘Z / Strg+Z) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}"
+    "– … → Zeiten auswerten: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (Zeitberichte und Abrechnung); diesen auch unter Einstellungen → Zeiten.",
+    "Falscher Eintrag? Rückgängig im Hinweis Timer gestartet: … (oder ⌘Z / Strg+Z) löscht den Zeiteintrag und lässt den vorigen Timer weiterlaufen. {since=0.14.2}"
    ]
   },
   {
@@ -17269,7 +17270,7 @@
     "– Filter: Person, Datenbank (im Arbeitsbereich), Projekt, Abrechnungsstatus und abrechenbar ja/nein. Projekt ist der Eintrag, auf den die erste Relation eines Eintrags zeigt (nicht die Eltern-Relation von Unteraufgaben). Einträge ohne Relation stehen unter Ohne Projekt.",
     "– Gruppieren nach Person, Projekt, Eintrag, Datenbank, Tag oder Woche. Oben stehen die Summen (gesamt, offen, abgerechnet, nicht abrechenbar und – mit Stundensätzen – der Betrag), darunter ein Balkendiagramm und eine Tabelle je Gruppe. Ein Klick auf einen Balken filtert danach.",
     "– Zeiteinträge: die einzelnen Einträge mit Datum, Person, Eintrag, Projekt, Notiz, Dauer und Abrechnungsstatus (die ersten 1000; der Export enthält alle).",
-    "– Export: CSV (Komma, Dezimalpunkt), CSV für Excel mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Zellen, die eine Tabellenkalkulation als Formel ausführen würde, beginnen mit einem Apostroph.",
+    "– Export: CSV (Komma, Dezimalpunkt), CSV für Excel mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Formelartige Zellen beginnen mit einem Apostroph.",
     "– Drucken gibt Summen, Diagramm und Tabelle aus (auch als PDF); aufgeklappte Zeiteinträge kommen mit.",
     "Wer was sieht: Jede Person sieht ihre eigenen Zeiteinträge und die Einträge anderer an Datensätzen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft für jemanden verborgen, sieht er dort nur seine eigenen Zeiten. Eigene Zeiten an einem Datensatz, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.",
     "Abrechnungsstatus: Jeder Zeiteintrag ist offen, abgerechnet oder nicht abrechenbar. Den Status ändert, wer den Datensatz und die Zeiterfassungs-Eigenschaft bearbeiten darf – einzeln in der Liste der Zeiteinträge oder mit Als abgerechnet markieren für alle offenen Einträge der aktuellen Auswahl. Nicht abrechenbare Einträge und laufende Timer bleiben. Jede Änderung steht im Aktivitätsprotokoll (time.billing).",
@@ -39871,9 +39872,10 @@
    "anchor": "subtasks-and-epics",
    "paragraphs": [
     "The type Parent record (subtasks) lets records sit below another record of the same database – for example epic → story → task. Flowplan refuses loops.",
-    "– In the record, the Subtasks section lists everything below it with its state; you add new subtasks right there.",
+    "– In the record, Subtasks lists everything below it with its state; add new ones there.",
+    "– Right-click → Duplicate as sub-record (phones: ⋯) puts a full copy below the original and opens it. {since=0.17.1}",
     "– In tables, View → Show subtasks as a tree indents records and lets you fold them.",
-    "– Subtask progress is a property of its own: it shows the share of done work across all levels as a bar.",
+    "– Subtask progress, its own property, shows the share done across all levels as a bar.",
     "– On boards, Swimlanes by with the parent property gives epic swimlanes."
    ]
   },
@@ -40030,8 +40032,8 @@
     "– In the view: Configure view → Show time tracking button (table, list, board, gallery; off by default) puts ▶️ on every record to start your timer; the running one shows ⏹️ and the time. {since=0.14.0}",
     "– Add time: a duration as 45m, 1h 30m or 1.5h, with a date and a note. Owners can also add another member's time. {since=0.17.0}",
     "– Correcting: you delete your own entries, owners everyone's.",
-    "– … → Time report: the time report of this database, switchable to the whole workspace (see Time reports and billing). All databases: Settings → Time.",
-    "Wrong record? Undo in the Timer started: … notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}"
+    "– … → Time report: this database's time report, switchable to the whole workspace. All databases: Settings → Time.",
+    "Wrong record? Undo in the Timer started: … notice (or ⌘Z / Ctrl+Z) deletes the entry and resumes the previous timer. {since=0.14.2}"
    ]
   },
   {
@@ -40045,7 +40047,7 @@
     "– Filters: person, database (in the workspace), project, billing status and billable yes/no. Project is the record a record's first relation points to (not the parent of subtasks). Records without a relation are listed under No project.",
     "– Group by person, project, record, database, day or week. The totals come first (total, open, billed, not billable and – with hourly rates – the amount), then a bar chart and a table per group. Clicking a bar filters by it.",
     "– Time entries: the single entries with date, person, record, project, note, duration and billing status (the first 1000; the export contains all).",
-    "– Export: CSV (commas, decimal points), CSV for Excel with semicolons, decimal commas and a BOM for a German Excel. Cells a spreadsheet would run as a formula start with an apostrophe.",
+    "– Export: CSV (commas, decimal points), CSV for Excel with semicolons, decimal commas and a BOM for a German Excel. Formula-like cells start with an apostrophe.",
     "– Print outputs totals, chart and table (also as PDF); expanded time entries come along.",
     "Who sees what: everyone sees their own time entries and the entries of others on records they may read. If the property's visibility hides the time property from someone, they only see their own time there. Own time on a record made private since shows as “Record without access”.",
     "Billing status: every time entry is open, billed or not billable. Whoever may edit the record and the time property changes the status – one by one in the list of time entries, or with Mark as billed for all open entries of the current selection. Not billable entries and running timers stay as they are. Every change is in the activity log (time.billing).",

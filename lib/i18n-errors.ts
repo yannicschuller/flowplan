@@ -1370,6 +1370,7 @@ const exact: Record<string, string> = {
   "Ein Eintrag kann nicht unter sich selbst oder seinen Unteraufgaben stehen.": "A record cannot sit below itself or its subtasks.",
   "Eine Datenbank hat höchstens eine Eigenschaft für übergeordnete Einträge.": "A database has at most one parent record property.",
   "Fortschritt braucht zuerst eine Eigenschaft „Übergeordneter Eintrag“.": "Progress needs a “Parent record” property first.",
+  "Diese Datenbank hat keine Eigenschaft „Übergeordneter Eintrag“.": "This database has no “Parent record” property.",
   "Eine Regel setzt einen Wert, der nicht zur Eigenschaft passt.": "A rule sets a value that does not fit the property.",
   "Einstellung verweist auf eine unbekannte Eigenschaft.": "A setting refers to an unknown property.",
   "Eine Datenbank hat höchstens eine ID-Eigenschaft.": "A database has at most one ID property.",

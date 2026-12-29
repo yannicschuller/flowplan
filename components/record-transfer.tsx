@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
@@ -28,6 +28,7 @@ export function RecordMenu({
   changeable = editable,
   onOpen,
   onDuplicate,
+  onDuplicateBelow,
   onTransfer,
   onToPage,
   onApplyTemplate,
@@ -47,6 +48,9 @@ export function RecordMenu({
   changeable?: boolean;
   onOpen?: (mode: PageOpenPref) => void;
   onDuplicate: () => void;
+  // "Als Untereintrag duplizieren" (#1939): a copy with this record as its
+  // parent, in databases with a parent property.
+  onDuplicateBelow?: () => void;
   onTransfer: (mode: "copy" | "move") => void;
   onToPage?: () => void;
   // "Vorlage anwenden …" (components/apply-template.tsx).
@@ -68,6 +72,7 @@ export function RecordMenu({
   // On a phone a record opens one way, across the screen.
   if (onOpen && !many) items.push(...(phone ? [{ icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => onOpen("center") }] : openAsItems(t, { beside: true }, onOpen)), "separator");
   if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });
+  if (onDuplicateBelow && editable && !many) items.push({ icon: <TreeStructure />, label: t("Als Untereintrag duplizieren", "Duplicate as sub-record"), run: onDuplicateBelow });
   items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
   if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
   if (onRemind && !many) items.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });

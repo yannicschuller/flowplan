@@ -323,7 +323,7 @@ import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
-import { cellLabel, numberField } from "@/lib/cell-label";
+import { cellLabel, listedDatabase, numberField } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
 import {
   parseRecurrence,
@@ -1486,6 +1486,14 @@ function DatabaseViewBody({
               : t(`${list.length} Einträge dupliziert.`, `${list.length} records duplicated.`),
         });
     }
+  }
+  // "Als Untereintrag duplizieren" (#1939): the copy sits below its original
+  // and opens right away, to change what differs.
+  async function duplicateBelow(rowId: string) {
+    const row = data.rows.find((r) => r.id === rowId);
+    if (!row) return;
+    const result = (await act({ action: "rows.bulk", operation: "duplicate", asSubRecord: true, rows: [{ id: row.id, version: row.version }] })) as { ids?: string[] } | null;
+    if (result?.ids?.[0]) setRowId(result.ids[0]);
   }
   async function bulkAction(operation: "update" | "duplicate" | "delete") {
     if (tooManyRows) return onError(t(`Höchstens ${ROWS_BULK_MAX} Einträge auf einmal.`, `At most ${ROWS_BULK_MAX} records at a time.`));
@@ -3952,7 +3960,9 @@ function DatabaseViewBody({
         )
       );
     }
-    if (f.type === "rollup") return <RollupValue field={f} value={v} names={labelContext} />;
+    // Records a rollup lists are links like those of a relation (#1945).
+    const linkedPage = listedDatabase(f, labelContext);
+    if (f.type === "rollup" && !(linkedPage && Array.isArray(v) && v.length)) return <RollupValue field={f} value={v} names={labelContext} />;
     // A checklist by its ticked items, as calendars say it: "1/3".
     if (f.type === "checklist") return cellLabel(f, v, labelContext) || <span className="muted">—</span>;
     // Web, mail and phone links open (issue #67).
@@ -4040,27 +4050,27 @@ function DatabaseViewBody({
           {!!v && <Check size={12} weight="bold" />}
         </span>
       );
-    if (f.type === "relation") {
+    if (f.type === "relation" || f.type === "rollup") {
       const ids = Array.isArray(v) ? (v as string[]) : [];
       const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
         <span className="relation-links">
           {ids.slice(0, most).map((rid) => {
-            const target = related[f.relationPage || ""]?.find(
+            const target = related[linkedPage || ""]?.find(
               (x) => x.id === rid,
             );
-            return target && f.relationPage ? (
+            return target && linkedPage ? (
               <a
                 key={rid}
                 href={pageLocationHash({
-                  pageId: f.relationPage,
+                  pageId: linkedPage,
                   rowId: rid,
                 })}
                 // The record's own icon in front of its title (#190).
                 // On cards one without an icon gets a small dot (#1014).
                 className={target.icon || place === "button" ? "relation-with-icon" : undefined}
-                onClick={(e) => openRelated(e, f.relationPage!, rid)}
+                onClick={(e) => openRelated(e, linkedPage, rid)}
               >
                 {target.icon ? (
                   <PageIcon name={target.icon} size={place === "button" ? 13 : 15} className="relation-icon" />
@@ -4075,7 +4085,7 @@ function DatabaseViewBody({
               </span>
             );
           })}
-          <MoreValues names={ids.slice(most).map((rid) => nameOf(related[f.relationPage || ""]?.find((x) => x.id === rid)))} />
+          <MoreValues names={ids.slice(most).map((rid) => nameOf(related[linkedPage || ""]?.find((x) => x.id === rid)))} />
         </span>
       );
     }
@@ -4181,14 +4191,15 @@ function DatabaseViewBody({
     const v = r.cells[f.id];
     if (isFormattedText(f, fields)) return <span className="record-value-text"><InlineText value={cellText(v)} links={false} /></span>;
     if (f.type === "date") return typeof v === "string" ? formatFieldDate(v, f) : null;
-    if (f.type === "relation")
+    const linkedPage = listedDatabase(f, labelContext);
+    if (f.type === "relation" || (f.type === "rollup" && linkedPage && Array.isArray(v) && v.length))
       return (
         <span className="record-value-links">
           {(Array.isArray(v) ? (v as string[]) : []).map((rid) => {
-            const target = related[f.relationPage || ""]?.find((x) => x.id === rid);
+            const target = related[linkedPage || ""]?.find((x) => x.id === rid);
             return target ? (
               // Opens the linked record, as in the table (#1942); beside it the row edits.
-              <a key={rid} className="relation-chip" href={pageLocationHash({ pageId: f.relationPage!, rowId: rid })} onClick={(e) => openRelated(e, f.relationPage!, rid)}>
+              <a key={rid} className="relation-chip" href={pageLocationHash({ pageId: linkedPage!, rowId: rid })} onClick={(e) => openRelated(e, linkedPage!, rid)}>
                 {target.icon && <PageIcon name={target.icon} size={14} className="relation-icon" />}
                 {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
               </a>
@@ -5549,6 +5560,7 @@ function DatabaseViewBody({
         actions={cardActions(t, {
           move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
           duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,
+          duplicateBelow: editable && !phoneLocked && subtaskParent && !lockedFields.has(subtaskParent.id) ? () => void duplicateBelow(r.id) : undefined,
           remove: canChange ? () => void act({ action: "row.delete", rowId: r.id }) : undefined,
         })}
         onOpen={() => setRowId(r.id)}
@@ -10083,16 +10095,9 @@ function DatabaseViewBody({
                         {computedTypes.includes(f.type) ? (
                           // Computed: shown, never edited.
                           <span className="record-value readonly">
-                            {display(
-                              {
-                                ...selected,
-                                cells: computedCells(
-                                  selected,
-                                  fields,
-                                  related,
-                                  data.relatedSchemas,
-                                ),
-                              },
+                            {/* Listed records as the chips a relation has (#1945). */}
+                            {(f.type === "rollup" && listedDatabase(f, labelContext) ? recordValueDisplay : display)(
+                              { ...selected, cells: computedCells(selected, fields, related, data.relatedSchemas) },
                               f,
                             )}
                           </span>
@@ -10496,6 +10501,7 @@ function DatabaseViewBody({
           changeable={writableIds(recordMenu.rowIds)}
           onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
           onDuplicate={() => void recordsAction(recordMenu.rowIds, "duplicate")}
+          onDuplicateBelow={subtaskParent && !lockedFields.has(subtaskParent.id) ? () => void duplicateBelow(recordMenu.rowIds[0]) : undefined}
           onDelete={() => void recordsAction(recordMenu.rowIds, "delete")}
           onTransfer={(mode) => setTransfer({ rowIds: recordMenu.rowIds, mode })}
           onToPage={

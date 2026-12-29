@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Rollups über eine Relation zeigen die Namen der verknüpften Einträge statt ihrer internen Kennung. Ein Klick darauf öffnet den Eintrag.",
+  "en": "Rollups of a relation show the names of the linked records instead of their internal IDs. A click on a name opens that record.",
+  "issues": [
+    1945
+  ]
+}
