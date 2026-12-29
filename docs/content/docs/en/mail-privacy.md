@@ -27,6 +27,18 @@ A person's mail accounts are kept in their **mail vault**: encrypted in the brow
 > [!IMPORTANT]
 > As with [encrypted spaces](/encrypted-spaces): a web app runs the code the server delivers. The encryption does not protect against an instance that deliberately ships modified code. It protects against reading along on the server, in logs and in backups. If you do not trust an instance's operator at all, do not connect mail accounts there.
 
+## New mail in the background on phone and tablet
+
+In the app for iPhone, iPad and Android (newer than 1.6.2) you switch on **Check for new mail in the background (this device only)** per account in the mail settings. The app then asks the mail server itself, also while Flowplan is closed or mail is locked, and announces new mail with sender and subject, never the content. A tap opens the mail, and the app icon counts the unread ones too. During **Do not disturb** it stays quiet.
+
+**How often it checks is up to the system.** Android checks about every 15 minutes, less often in battery saver. On iPhone and iPad, iOS picks the time: hours often pass, and after you swipe the app away in the app switcher it only checks again once you have opened it. It is not suited to urgent mail.
+
+- **What the app gets:** the sign-in of this one account, straight from the unlocked mail vault. The server never sees it.
+- **Where it is kept:** on this device only, in the system's keychain or key store. The device protects it, but your mail passphrase and Face ID do not.
+- **When it is deleted:** when you untick the setting, remove the account, delete the vault, sign out or remove the profile.
+- **New password or Microsoft:** the app gets the new sign-in when you open and unlock Mail. A Microsoft sign-in lasts only about a day; after that the check pauses until then.
+- **Not possible:** mail servers with a private address, and more than 10 inboxes per device.
+
 ## Website icons beside messages {since=0.17.1}
 
 In the mail settings you switch on **Show website icons beside messages** per mail account (default: off). Each row then starts with the initials and, as soon as it is there, the website's icon: the sender's in the inbox, the first recipient's in **Sent**.

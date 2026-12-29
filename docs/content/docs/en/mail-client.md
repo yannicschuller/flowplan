@@ -149,6 +149,8 @@ In the [desktop app](/desktop-app) (1.6.0 and later) Flowplan also announces new
 
 It stays quiet during **Do not disturb** in the chat, the app or the system's Focus, and while Flowplan is open with mail unlocked. Switching it off, **Sign out**, **Delete vault** and removing the profile in the app delete the stored sign-in. Without a key store (for example Linux without the Secret Service) it can't be switched on.
 
+On phones and tablets: [background check](/mail-privacy#new-mail-in-the-background-on-phone-and-tablet).
+
 ## AI in the mail client {since=0.16.0}
 
 When the admins have switched on **AI for mail**, an open mail offers **Summarise**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
@@ -162,7 +164,7 @@ Mail needs a connection to the Flowplan server. Lists and opened mails stay cach
 - The mail server must support **TLS 1.3**; servers with only TLS 1.2 can't be connected.
 - IMAP only on port **993** (TLS), SMTP on **465** (TLS) or **587** (STARTTLS), never unencrypted.
 - You write mail as plain text; HTML mail you read, but answer as text.
-- Mail only works while Flowplan is open, without push notifications through the server; only the desktop app announces new mail with its window closed ([Notifications](#notifications)).
+- Mail only works while Flowplan is open, without push notifications through the server; only the apps announce mail when closed ([Notifications](#notifications)).
 
 ## Privacy and the relay {since=0.16.0}
 

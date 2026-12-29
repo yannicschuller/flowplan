@@ -4259,6 +4259,12 @@ export default function WorkspaceApp({
     setMailAvailable(mailShown);
     setMailClient(mailShown && mailBoot ? { boot: mailBoot, userId: boot.user.id } : null);
   }, [mailShown, mailBoot, boot.user.id]);
+  // The instance no longer offers the mail client: its settings are out of
+  // reach, so the phone app drops the inboxes it checks (lib/mail-app/app-watch.ts).
+  const mailOff = !!boot.instance && !mailBoot;
+  useEffect(() => {
+    if (mailOff) void (window as { FlowplanApp?: { mailWatch?: { unwatchAll?(): Promise<unknown> } } }).FlowplanApp?.mailWatch?.unwatchAll?.();
+  }, [mailOff]);
   // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);

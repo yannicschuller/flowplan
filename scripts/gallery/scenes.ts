@@ -12208,6 +12208,33 @@ const mailScenes: Scene[] = [
       await add.getByRole("checkbox", { name: /Lena Hoffmann/ }).waitFor();
     },
   },
+  // In the iPhone/Android app: "Neue Mails im Hintergrund prüfen
+  // (nur auf diesem Gerät)" with one inbox watched (lib/mail-app/app-watch.ts).
+  // The app's bridge is a stand-in, put in after the page has loaded so
+  // nothing else of the page takes it for the app.
+  {
+    id: "mail-app-watch",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: settings in the app (background check)",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/app-watch.tsx", "components/mail/app-watch-sync.ts", "lib/mail-app/app-watch.ts", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      // As text: tsx wraps arrow functions in `__name(…)`, which the page lacks.
+      await page.evaluate(`(() => {
+        const ok = async () => ({ ok: true });
+        const status = async () => ({ ok: true, available: true, permission: "granted", accounts: [{ accountId: "gallery1", revision: "gallery", checkedAt: Date.UTC(2026, 0, 15, 9, 12), error: null }] });
+        window.FlowplanApp = { mailWatch: { version: 1, status, watch: ok, unwatch: ok, unwatchAll: ok, quiet: ok } };
+      })()`);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await waitDialog(page, "Mail settings");
+      const section = page.getByTestId("mail-app-watch");
+      await section.getByText("Last checked").waitFor();
+      await section.scrollIntoViewIfNeeded();
+    },
+  },
   // Shared mailboxes (docs/specs/mail.md "Shared mailboxes"): the owner's
   // dialog with people and a workspace to choose, and a mailbox shared
   // with the gallery account under its own heading in the Mail tab.
