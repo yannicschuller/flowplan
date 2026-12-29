@@ -298,6 +298,17 @@
   color: var(--ok);
   font-weight: 600;
 }
+/* A task with its box (#1924): the box where the times of the others are. */
+.sidebar-task {
+  display: flex;
+  align-items: center;
+  padding-left: var(--space-3);
+}
+.sidebar-task > .sidebar-event {
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--space-1);
+}
 .sidebar-meeting-join {
   display: flex;
   margin: 2px 12px 6px 22px;

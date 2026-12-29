@@ -68,6 +68,7 @@ const SAMPLES: Record<MeetingLanguage, string[]> = {
     "हमने अगली तिमाही के बजट पर चर्चा की और अन्ना ग्राहक के लिए प्रस्तुति तैयार करेंगी।",
     "मुझे लगता है कि अगर टीम को शुक्रवार तक जवाब नहीं मिला तो हम समय सीमा पूरी नहीं कर पाएँगे।",
   ],
+  ko: ["다음 분기 예산을 논의했고, 안나가 고객 발표 자료를 준비하기로 했습니다.", "금요일까지 팀이 답변을 받지 못하면 마감일을 지키기 어려울 것 같습니다."],
 };
 
 test("every meeting language has every label, a name and a prompt name", () => {
@@ -86,7 +87,7 @@ test("every meeting language has every label, a name and a prompt name", () => {
   assert.deepEqual([MEETING_TEXT.hi.summary, MEETING_TEXT.hi.decisions, MEETING_TEXT.hi.questions], ["सारांश", "निर्णय", "खुले प्रश्न"]);
   assert.deepEqual([MEETING_TEXT.ja.summary, MEETING_TEXT.ja.decisions, MEETING_TEXT.ja.actions, MEETING_TEXT.ja.questions], ["要約", "決定事項", "アクションアイテム", "未解決の質問"]);
   // The API enums are this list.
-  for (const language of ["es", "it", "nl", "cs", "tr", "ja", "hi"]) assert.equal(meetingLanguageSchema.parse(language), language);
+  for (const language of ["es", "it", "nl", "cs", "tr", "ja", "hi", "ko"]) assert.equal(meetingLanguageSchema.parse(language), language);
   assert.throws(() => meetingLanguageSchema.parse("xx"));
 });
 

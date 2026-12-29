@@ -159,9 +159,11 @@ export const widgetConfigs = {
     range: z.enum(["today", "3days", "week"]).default("week"),
     // Calendar and timeline views (also those synced with CalDAV, Google or
     // Microsoft 365); none: all of this workspace.
-    sources: z.array(z.object({ pageId: uuid, viewId: viewId.optional() })).max(10).default([]),
-    tasks: z.boolean().default(true),
-    max: count(1, 10, 8),
+    // An iCal link (#1924) by its id as `pageId`.
+    sources: z.array(z.object({ pageId: uuid, viewId: viewId.optional() })).max(30).default([]),
+    // "documents": without the records of databases (the sidebar's agenda).
+    tasks: z.union([z.boolean(), z.literal("documents")]).default(true),
+    max: count(1, 40, 8),
     // "month" (#1495): a month grid with marks on days with events; `range`
     // and `max` are the list's. `month` (YYYY-MM) is only asked for by the
     // widget itself when paging, never saved: none is the month of today.

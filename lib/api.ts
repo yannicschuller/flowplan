@@ -55,6 +55,7 @@ import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
 import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, userFeatureModules } from "./user-feature-modules";
+import { addIcal, readNewIcal, removeIcal, updateIcal } from "./ical-calendars";
 import { addedOffFields, addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
 import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceModules, storedWorkspaceModules, workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
 import { featureContentCounts } from "./feature-content";
@@ -1387,6 +1388,9 @@ async function runCommand(
   // Who could take over a team's booking (#1656): their calendars are asked
   // before the transaction, never inside it.
   const freeForBooking = action === "appointments.host" && !withinTransaction ? await askHandover(user, b) : undefined;
+  // A calendar by iCal link (#1924): the other server is asked before the
+  // transaction, never inside it.
+  const newIcal = action === "icalCalendar.add" && !withinTransaction ? await readNewIcal(user, b) : undefined;
   const pid = () => uuid.parse(b.pageId);
   const wid = () => uuid.parse(b.workspaceId);
   const write = async () => {
@@ -6044,6 +6048,16 @@ async function runCommand(
         break;
       case "calendarSync.disconnect":
         await disconnectCalendar(user, b);
+        break;
+      // A person's calendars by iCal link (#1924, lib/ical-calendars.ts).
+      case "icalCalendar.add":
+        result = await addIcal(user, b, newIcal);
+        break;
+      case "icalCalendar.update":
+        result = await updateIcal(user, b);
+        break;
+      case "icalCalendar.remove":
+        await removeIcal(user, b);
         break;
       // A meeting note for an appointment of a journal day (lib/meeting-notes.ts).
       case "meeting.note":

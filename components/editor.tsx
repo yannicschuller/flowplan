@@ -1375,13 +1375,16 @@ function DocumentEditor({
         },
         // Images and files from the clipboard or dropped on the page are
         // uploaded and inserted where the caret is.
+        // The handlers below ask the view whether one may write, never the
+        // component: the editor keeps the functions it was made with, and a
+        // page opened for reading or locked is written in later (#1928).
         handlePaste: (_view, event, slice) => {
           const data = event.clipboardData;
           const files = [...(data?.files || [])];
           // A picture or another block that is still selected stays: what is
           // pasted goes into a new line below it (as lib/insert-below.ts).
           const chosen = _view.state.selection;
-          if (editable && !files.length && chosen instanceof NodeSelection && chosen.node.isBlock && chosen.node.isAtom && data?.types.length) {
+          if (_view.editable && !files.length && chosen instanceof NodeSelection && chosen.node.isBlock && chosen.node.isAtom && data?.types.length) {
             const line = _view.state.schema.nodes.paragraph.create();
             const parent = chosen.$from.parent;
             if (parent.canReplaceWith(chosen.$from.index() + 1, chosen.$from.index() + 1, line.type)) {
@@ -1394,7 +1397,7 @@ function DocumentEditor({
           const plain = data?.getData("text/plain") || "";
           const rich = data?.getData("text/html") || "";
           // A block link of this Flowplan: a link with "Page › text" (#88).
-          const blockLink = editable && !files.length ? parseBlockLink(plain, location.origin) : null;
+          const blockLink = _view.editable && !files.length ? parseBlockLink(plain, location.origin) : null;
           if (blockLink && _view.state.selection.$from.parent.type.name !== "codeBlock") {
             event.preventDefault();
             void pasteBlockLink.current(blockLink);
@@ -1402,7 +1405,7 @@ function DocumentEditor({
           }
           // A Nextcloud share link (#1274) of a listed server, pasted alone
           // into an empty paragraph: its embed card.
-          const cloudShare = editable && !files.length && /^\S+$/.test(plain.trim()) ? nextcloudShareOf(plain, nextcloudConsentState().servers ?? []) : null;
+          const cloudShare = _view.editable && !files.length && /^\S+$/.test(plain.trim()) ? nextcloudShareOf(plain, nextcloudConsentState().servers ?? []) : null;
           const pasteParent = _view.state.selection.$from.parent;
           if (cloudShare && pasteParent.type.name === "paragraph" && pasteParent.content.size === 0 && _view.state.selection.empty) {
             event.preventDefault();
@@ -1411,7 +1414,7 @@ function DocumentEditor({
             return true;
           }
           if (
-            editable &&
+            _view.editable &&
             !files.length &&
             plain &&
             (!/<(p|li|table|h[1-6]|div|br)[\s>]|katex|<math/i.test(rich) || plainLines(rich)) &&
@@ -1424,13 +1427,13 @@ function DocumentEditor({
           }
           // Copied or cut blocks: above, in place of or below the text
           // (lib/block-paste.ts).
-          const blocks = editable && !files.length ? blockPaste(_view.state, slice) : null;
+          const blocks = _view.editable && !files.length ? blockPaste(_view.state, slice) : null;
           if (blocks) {
             event.preventDefault();
             _view.dispatch(blocks.setMeta("paste", true).setMeta("uiEvent", "paste"));
             return true;
           }
-          if (!editable || !files.length) return false;
+          if (!_view.editable || !files.length) return false;
           // Copied web content brings text along; then paste it as usual.
           if (data?.getData("text/plain").trim()) return false;
           event.preventDefault();
@@ -1441,7 +1444,7 @@ function DocumentEditor({
           // Folders apart (#799): a Pages package goes up zipped.
           const dropped = takeDropped(event.dataTransfer);
           // A region of a PDF from the side panel (#392, lib/pdf-clip.ts).
-          const clip = editable && !moved ? getClip(event.dataTransfer?.getData(CLIP_TYPE) || "") : null;
+          const clip = view.editable && !moved ? getClip(event.dataTransfer?.getData(CLIP_TYPE) || "") : null;
           if (clip) {
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
             if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
@@ -1449,7 +1452,7 @@ function DocumentEditor({
             void insertClip.current(clip);
             return true;
           }
-          if (!editable || moved || !dropped.length) return false;
+          if (!view.editable || moved || !dropped.length) return false;
           event.preventDefault();
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (at)
@@ -1468,7 +1471,7 @@ function DocumentEditor({
         // keyboard has put it there) and comes out again once the
         // composition is over, as if the dialog had caught the key.
         handleTextInput: (view, from, to, text) => {
-          const menu = editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
+          const menu = view.editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
           lastKey.current = "";
           if (menu === "slash") {
             setSlash({ from, mode: "inline", query: "" });
@@ -1495,7 +1498,7 @@ function DocumentEditor({
         // `nodePos`, not the clicked position: they differ when the click
         // lands on the image's far side (seen without the editor's focus).
         handleDoubleClickOn: (_view, _pos, node, nodePos) => {
-          if (!editable || node.type.name !== "image") return false;
+          if (!_view.editable || node.type.name !== "image") return false;
           setAnnotate({ image: holdNode(_view.state, nodePos), src: node.attrs.src, original: node.attrs.original, annotations: node.attrs.annotations });
           return true;
         },
@@ -1522,7 +1525,7 @@ function DocumentEditor({
             !event.altKey &&
             !event.shiftKey &&
             shortcutLetter(event) === "j" &&
-            editable &&
+            _view.editable &&
             aiWriteRef.current !== "hidden"
           ) {
             event.preventDefault();
@@ -1554,7 +1557,7 @@ function DocumentEditor({
           // "@" opens the mention dialog only where a mention can start
           // (lib/mention-trigger.ts) – inside a word, as in an e-mail
           // address, it is typed.
-          if (event.key === "@" && editable && atOpensMention(_view.state)) {
+          if (event.key === "@" && _view.editable && atOpensMention(_view.state)) {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(_view.state));
             setReferences(true);
@@ -1590,7 +1593,7 @@ function DocumentEditor({
             }
           }
           // The "/" stays in the text; what follows filters the menu.
-          if (event.key === "/" && editable && _view.state.selection.empty) {
+          if (event.key === "/" && _view.editable && _view.state.selection.empty) {
             setSlash({ from: _view.state.selection.from, mode: "inline", query: "" });
             setSlashActive(0);
           }
@@ -2267,8 +2270,12 @@ function DocumentEditor({
       void sync();
     };
   }, [sync, persistOnLeave]);
+  // The block handles read the editor's own state: rendered again once it
+  // changed (#1928).
   useEffect(() => {
-    editor?.setEditable(editable);
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(editable);
+    tickSoon.current();
   }, [editable, editor]);
   // A draft day counts as written only after the person did something:
   // typing, pasting, dropping, ticking a task or a toolbar button.
@@ -3142,7 +3149,7 @@ function DocumentEditor({
       id: "meet",
       group: "media",
       name: t("Besprechung", "Meeting"),
-      keywords: ["meet", "besprechung", "meeting", "protokoll", "minutes", "transkript", "transcript", "aufnahme", "notes", "réunion", "会议"],
+      keywords: ["meet", "besprechung", "meeting", "protokoll", "minutes", "transkript", "transcript", "aufnahme", "notes", "réunion", "会议", "회의"],
       description: t("Aufnehmen, transkribieren und automatisch zusammenfassen", "Record, transcribe and summarise automatically"),
       icon: UsersThree,
       run: () =>

@@ -98,11 +98,12 @@
   --caption-text: 11px;
   --font-ui: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", sans-serif;
+    "Noto Sans SC", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+    sans-serif;
   --font-display: "Instrument Serif", "Iowan Old Style", Georgia, "Songti SC",
-    "Noto Serif SC", serif;
+    "Noto Serif SC", "AppleMyungjo", "Noto Serif KR", serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, "PingFang SC",
-    monospace;
+    "Apple SD Gothic Neo", "Malgun Gothic", monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
   /* The display face's weight: Flowplan's serif speaks at 400; a theme
@@ -4581,6 +4582,58 @@ tr:hover .row-open,
   flex: 1;
   min-width: 0;
   margin: 0;
+}
+/* A task in a calendar with a box to tick it off (#1924,
+   components/calendar-tick.tsx). Done ones leave with the next answer. */
+.calendar-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin: 0;
+  padding: 0 0 0 var(--space-1);
+  cursor: pointer;
+}
+.calendar-tick input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.calendar-tick:has(input:disabled) {
+  cursor: default;
+}
+.calendar-agenda-item .calendar-tick,
+.sidebar-task .calendar-tick,
+.home-agenda-task .calendar-tick {
+  min-width: 28px;
+  padding: 0;
+}
+.checkable.checked :is(.calendar-event, .calendar-agenda-event),
+:is(.sidebar-task, .home-agenda-task).checked > button > span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+/* By touch: a full target in the lists; in the narrow columns of a month or
+   week as much as leaves room for the name. */
+@media (pointer: coarse) {
+  .calendar-tick {
+    min-width: 28px;
+    padding: 0;
+  }
+  .calendar-tick input {
+    width: 18px;
+    height: 18px;
+  }
+  :is(.calendar-agenda-item, .calendar-overview .calendar-chip, .sidebar-task, .home-agenda-task) .calendar-tick {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 767.98px) {
+  :is(.calendar-agenda-item, .calendar-overview .calendar-chip, .sidebar-task, .home-agenda-task) .calendar-tick {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 .calendar-edit {
   flex-shrink: 0;
@@ -17597,7 +17650,7 @@ textarea {
    Only with full motion: not with "Animationen: Reduziert / Aus"
    (data-motion) or the system's "reduce motion". */
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion]) :is(.my-tasks-group li, .my-task-card, .home-tasks li) input[type="checkbox"][data-ticked] {
+  :root:not([data-motion]) :is(.my-tasks-group li, .my-task-card, .home-tasks li, .calendar-tick) input[type="checkbox"][data-ticked] {
     animation: task-tick 260ms var(--ease-out);
   }
 }
@@ -21640,6 +21693,17 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   .mon-events time {
     grid-column: 2;
   }
+}
+
+/* Korean puts spaces between its words, so running text breaks there, not
+   inside a word; a word longer than its line still breaks. Labels, chips and
+   cells keep the browser's breaks between syllables, which fit any width.
+   Without weight: any rule of its own (codes, addresses) wins. */
+:where(:root:lang(ko)) {
+  overflow-wrap: break-word;
+}
+:where(:root:lang(ko)) :where(p, dd, blockquote, figcaption, h1, h2, h3) {
+  word-break: keep-all;
 }
 
 /* ---------- Brand type ---------- */
@@ -45677,6 +45741,24 @@ svg.page-mark {
   flex-shrink: 0;
   margin-left: 0;
   vertical-align: 0;
+}
+.home-list li.home-agenda-task > .calendar-tick {
+  width: auto;
+  display: grid;
+}
+.home-list li.home-agenda-task {
+  display: flex;
+  align-items: center;
+}
+.home-list li.home-agenda-task > button {
+  flex: 1;
+  width: auto;
+  padding-left: var(--space-1);
+}
+.home-agenda-stale {
+  margin: var(--space-2) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 .home-agenda-day + .home-agenda-day {
   margin-top: 10px;

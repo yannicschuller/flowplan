@@ -127,6 +127,7 @@ test("other languages find them through their catalogues", () => {
     pl: [["tryb ciemny", "appearance/color-theme", 1], ["język", "appearance/ui-language", 1]],
     ru: [["тёмная тема", "appearance/color-theme", 1], ["язык", "appearance/ui-language", 1]],
     hi: [["डार्क मोड", "appearance/color-theme", 1], ["भाषा", "appearance/ui-language", 1]],
+    ko: [["다크 모드", "appearance/color-theme", 1], ["언어", "appearance/ui-language", 1]],
     zh: [["深色模式", "appearance/color-theme", 1], ["忘记密码", "account/password"], ["语言", "appearance/ui-language", 1]],
     "zh-Hant": [["深色模式", "appearance/color-theme", 1], ["語言", "appearance/ui-language", 1]],
   };

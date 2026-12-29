@@ -34,7 +34,16 @@ export type SlashCommand = {
 
 export type SlashSection<T extends SlashCommand> = { group: SlashGroup; items: T[] };
 
-const normalize = (value: string) =>
+// Hangul is searched letter by letter: while "제목" is typed, its second
+// syllable's first letter stands for a moment at the end of the first
+// ("젬"), and a single letter is a character of its own ("ㅈ"). Final
+// letters become the initial ones they turn into (#1919).
+const FINALS = "ㄱ ㄲ ㄱㅅ ㄴ ㄴㅈ ㄴㅎ ㄷ ㄹ ㄹㄱ ㄹㅁ ㄹㅂ ㄹㅅ ㄹㅌ ㄹㅍ ㄹㅎ ㅁ ㅂ ㅂㅅ ㅅ ㅆ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ".normalize("NFKD").split(" ");
+const hangulLetters = (value: string) =>
+  value.replace(/[ㄱ-ㅣ]/g, (letter) => letter.normalize("NFKD")).replace(/[\u11a8-\u11c2]/g, (final) => FINALS[final.charCodeAt(0) - 0x11a8]);
+
+const normalize = (value: string) => hangulLetters(foldLatin(value));
+const foldLatin = (value: string) =>
   value
     .toLowerCase()
     .replaceAll("ä", "ae")
@@ -113,4 +122,4 @@ export function slashSections<T extends SlashCommand>(
 // "/Seite" (#444): a new sub-page of this page (of a record: below the
 // record), linked where the cursor is. Found by these words as well; it
 // comes before "Seitenumbruch", whose words start the same.
-export const SUB_PAGE_KEYWORDS = ["page", "seite", "newpage", "neueseite", "neue seite", "subpage", "unterseite", "sub-page", "new page", "nouvellepage", "sous-page", "子页面", "新页面", "страница", "подстраница"];
+export const SUB_PAGE_KEYWORDS = ["page", "seite", "newpage", "neueseite", "neue seite", "subpage", "unterseite", "sub-page", "new page", "nouvellepage", "sous-page", "子页面", "新页面", "страница", "подстраница", "하위 페이지", "새 페이지"];

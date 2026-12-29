@@ -2234,6 +2234,18 @@ async function planMeetings(ctx: SceneContext): Promise<string[]> {
   return meetings.filter((m) => titles.includes(m.title)).map((m) => m.id);
 }
 
+// Calendars by iCal link and a dated task from a document (#1924), as the
+// calendars get them; one of the links does not answer.
+const ICAL_CALENDAR = { id: "00000000-0000-4000-8000-00000000ca05", name: "Proton", color: "#7950f2" };
+const ICAL_BROKEN = { id: "00000000-0000-4000-8000-00000000ca06", name: "Bin collection", color: "#12b886", state: "failed" };
+const icalEntry = (key: string, title: string, start: string, end: string) => ({ calendar: ICAL_CALENDAR.id, key, title, start, end, timed: start.includes("T") });
+const DATED_TASK = { index: 0, text: "Book the venue for the offsite", canEdit: true, pageId: "00000000-0000-4000-8000-00000000da01", rowId: null };
+const agendaIcal = (key: string, title: string, day: string, from: string, to: string) => ({ type: "event", title, day, start: `${day}T${from}:00Z`, end: `${day}T${to}:00Z`, timed: true, calendar: ICAL_CALENDAR.name, color: ICAL_CALENDAR.color, external: { calendar: ICAL_CALENDAR.id, key } });
+const agendaTask = (day: string) => {
+  const { pageId, rowId, ...tick } = DATED_TASK;
+  return { type: "task", title: tick.text, day, start: day, end: day, timed: false, calendar: "Offsite 2027", pageId, rowId, tick };
+};
+
 // The Calendar tab's two requests answered with a few days around the
 // gallery's fixed day (2026-10-15, 09:30 in Berlin = 07:30 UTC): events of
 // three calendars and meetings, one of them running now.
@@ -2253,6 +2265,8 @@ async function routeSidebarAgenda(page: Page) {
   const items = [
     event("Company holiday planning", "2026-10-15", null, null, "Team calendar"),
     event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
+    agendaIcal("piano", "Piano lesson", "2026-10-15", "16:00", "17:00"),
+    agendaTask("2026-10-15"),
     event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
     event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
     event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
@@ -2262,7 +2276,7 @@ async function routeSidebarAgenda(page: Page) {
     const body = route.request().postDataJSON() as { widgets?: { id: string }[] } | null;
     const widget = body?.widgets?.find((w) => w.id === "sidebar-agenda" || w.id === "sidebar-day");
     if (!widget) return route.continue();
-    return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 3, total: items.length } }] } });
+    return route.fulfill({ json: { widgets: [{ id: widget.id, ok: true, data: { items: widget.id === "sidebar-agenda" ? items : [], calendars: 5, total: items.length, stale: [ICAL_BROKEN.name] } }] } });
   });
   const at = (iso: string) => Date.parse(iso);
   const meeting = (id: string, title: string, start: string, minutes: number, extra: Record<string, unknown> = {}) => ({
@@ -2311,6 +2325,8 @@ async function routeHomeMonth(page: Page) {
     event("Dentist", "2026-10-15", "14:00", "15:00", "Private"),
     event("Release 2.4", "2026-10-16", null, null, "Roadmap"),
     event("Lunch with Sam", "2026-10-16", "10:30", "11:30", "Private"),
+    agendaIcal("piano", "Piano lesson", "2026-10-16", "16:00", "17:00"),
+    agendaTask("2026-10-16"),
     { type: "task", title: "Send the release notes", day: "2026-10-16", start: "2026-10-16", end: "2026-10-16", timed: false, calendar: "Tasks", url: "#home" },
     event("Customer workshop", "2026-10-19", "08:00", "11:00", "Team calendar"),
     event("Board meeting", "2026-10-21", "13:00", "14:30", "Team calendar"),
@@ -2327,7 +2343,7 @@ async function routeHomeMonth(page: Page) {
     const others = (body?.widgets ?? []).filter((w) => w !== widget);
     const rest = others.length ? ((await (await route.fetch({ postData: JSON.stringify({ ...body, widgets: others }) })).json()) as { widgets: unknown[] }).widgets : [];
     return route.fulfill({
-      json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
+      json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 5, total: shown.length, items: shown, counts, stale: [ICAL_BROKEN.name] } }, ...rest] },
     });
   });
 }
@@ -3378,7 +3394,7 @@ const pages: Scene[] = [
     id: month ? "sidebar-tab-calendar-month" : "sidebar-tab-calendar",
     group: "Pages" as const,
     title: month ? "Sidebar – Calendar tab with the month open" : "Sidebar – Calendar tab: week strip and agenda",
-    covers: ["components/sidebar-calendar.tsx", "components/sidebar-calendar-data.ts", "app/sidebar-calendar.css", "lib/sidebar-month.ts"],
+    covers: ["components/calendar-tick.tsx", "components/sidebar-calendar.tsx", "components/sidebar-calendar-data.ts", "app/sidebar-calendar.css", "lib/sidebar-month.ts"],
     steps: async (page: Page, ctx: SceneContext) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
       await routeSidebarAgenda(page);
@@ -3416,7 +3432,7 @@ const pages: Scene[] = [
     id: `all-calendars-${mode}`,
     group: "Pages" as const,
     title: `All calendars – ${mode}`,
-    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx", "app/calendar-overview.css", "lib/calendar-week.ts"] : [])],
+    covers: ["components/all-calendars.tsx", "components/calendar-tick.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts", ...(mode === "overview" ? ["components/calendar-overview.tsx", "app/calendar-overview.css", "lib/calendar-week.ts"] : [])],
     steps: async (page: Page, ctx: SceneContext) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
       await routeSidebarAgenda(page);
@@ -3445,9 +3461,14 @@ const pages: Scene[] = [
         event(7, 2, "Release 2.4", "2026-10-13", "2026-10-13"),
         event(8, 3, "Grandma's birthday", "2026-10-17", "2026-10-17"),
       ];
+      const external = [
+        icalEntry("piano", "Piano lesson", "2026-10-15T16:00:00Z", "2026-10-15T17:00:00Z"),
+        icalEntry("holiday", "School holidays", "2026-10-26", "2026-10-30"),
+      ];
+      const tasks = [{ id: "task-1", day: "2026-10-15", page: "Offsite 2027", ...DATED_TASK }];
       await page.route("**/api/home/calendars", (route) => {
         const asked = route.request().postDataJSON() as { from: string; to: string; hidden: string[] };
-        return route.fulfill({ json: { from: asked.from, to: asked.to, calendars, events: events.filter((e) => !asked.hidden.includes(e.pageId)), capped: false } });
+        return route.fulfill({ json: { from: asked.from, to: asked.to, calendars: [...calendars, ICAL_CALENDAR, ICAL_BROKEN], events: events.filter((e) => !asked.hidden.includes(e.pageId)), external: external.filter((e) => !asked.hidden.includes(e.calendar)), tasks: asked.hidden.includes("tasks") ? [] : tasks, capped: false } });
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
@@ -3472,6 +3493,25 @@ const pages: Scene[] = [
       }
     },
   })),
+  // An event of an iCal calendar opened, read only (#1924).
+  {
+    id: "external-event",
+    group: "Dialogs",
+    title: "An event of an iCal calendar",
+    covers: ["components/external-event.tsx", "components/external-event-open.tsx", "app/external-event.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/home/calendars", (route) => {
+        const asked = route.request().postDataJSON() as { from: string; to: string };
+        return route.fulfill({ json: { from: asked.from, to: asked.to, calendars: [ICAL_CALENDAR], events: [], external: [icalEntry("piano", "Piano lesson", "2026-10-15T16:00:00Z", "2026-10-15T17:00:00Z")], tasks: [], capped: false } });
+      });
+      await page.route("**/api/home/calendars/event", (route) =>
+        route.fulfill({ json: { title: "Piano lesson", start: "2026-10-15T16:00:00Z", end: "2026-10-15T17:00:00Z", timed: true, calendar: "Proton", location: "Music school, Harbour Street 12", description: "Bring the notes of the last lesson.\nCancel 24 hours ahead: https://music.example.org/cancel" } }),
+      );
+      await ctx.open("#calendars");
+      await page.locator(".all-calendars").getByRole("button", { name: /Piano lesson/ }).first().click();
+      await page.getByRole("dialog").getByText("Harbour Street 12").waitFor();
+    },
+  },
   // Planning from "All calendars" (#1901): the "+" of a day opens the
   // meeting's steps with that day, all day.
   {
@@ -6529,7 +6569,7 @@ const databaseScenes: Scene[] = [
     id: "settings-connections-calendars",
     group: "Settings",
     title: "Calendars & issues – connected calendars and the iPhone picker",
-    covers: ["components/calendar-connections.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
+    covers: ["components/calendar-connections.tsx", "components/ical-calendars-settings.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
     steps: async (page, ctx) => {
       const hour = 3_600_000,
         now = Date.now();
@@ -6569,6 +6609,10 @@ const databaseScenes: Scene[] = [
               mapping("m1", "c-google", "Team calendar", "Month", "Work"),
               mapping("m2", "c-google", "Roadmap", "Releases", "Releases"),
               mapping("m3", "c-caldav", "Private", "Calendar", "Personal", { lastError: "The server refused the sign-in (401).", failures: 3, nextAt: now + hour }),
+            ],
+            subscriptions: [
+              { id: "i1", name: "Proton", color: "#7950f2", host: "calendar.proton.me", workspaceId: "w1", workspace: "Acme", state: "ok" },
+              { id: "i2", name: "Bin collection", color: "#12b886", host: "city.example.org", workspaceId: "w1", workspace: "Acme", state: "failed" },
             ],
           },
         }),
@@ -6622,6 +6666,23 @@ const databaseScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Connect a calendar").first().click();
       await page.getByRole("dialog", { name: "Connect a calendar" }).waitFor();
+    },
+  },
+  // Where an iCal link goes: one's own calendars with name and colour (#1924).
+  {
+    id: "calendar-connect-ical-place",
+    group: "Dialogs",
+    title: "Connect a calendar: where an iCal link shows",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "app/scheduling-wizards.css"],
+    steps: async (page) => {
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.getByLabel("iCal link", { exact: true }).fill("https://calendar.example.org/anna.ics");
+      await wizard.getByRole("button", { name: "Continue setting up" }).click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Show in", exact: true }).waitFor();
     },
   },
   {

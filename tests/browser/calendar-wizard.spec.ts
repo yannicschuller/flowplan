@@ -71,8 +71,8 @@ test("the quick path: an iCal link on the first step, refused in words when the 
       await expect.poll(async () => Math.round((await wizard.boundingBox())!.width)).toBe(390);
       expect(await wizard.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
-    await wizard.getByLabel("iCal-Link", { exact: true }).fill("http://127.0.0.1:9/kalender.ics");
-    // Not https: said in words before anything is asked.
+    await wizard.getByLabel("iCal-Link", { exact: true }).fill("ftp://127.0.0.1:9/kalender.ics");
+    // No web address: said in words before anything is asked.
     await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
     await expect(wizard.getByRole("alert")).toContainText("https://");
     // A webcal link of an address the server may not load: the server's reason, nothing saved.
@@ -82,7 +82,48 @@ test("the quick path: an iCal link on the first step, refused in words when the 
     await expect(wizard).toBeVisible();
     const settings = await (await api.get(`${origin}/api/pages/${journal.id}`)).json();
     expect(settings.journal.settings.icsUrl).toBe("");
+    const status = await (await api.get(`${origin}/api/calendar-sync/status`)).json();
+    expect(status.subscriptions).toEqual([]);
     expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("an iCal link as one's own calendar: name and colour, and the confirmation (#1924)", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const { context, boot } = await account(browser, info.project.name === "mobile");
+  try {
+    const page = await context.newPage();
+    // The other server is played here: nothing leaves the machine.
+    await page.route("**/api/calendar-sync/ical-test", (route) => route.fulfill({ json: { url: "https://cal.example.org/a.ics", name: "Proton", events: 12 } }));
+    const added: Record<string, unknown>[] = [];
+    await page.route("**/api/command", (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      if (body.action !== "icalCalendar.add") return route.continue();
+      added.push(body);
+      return route.fulfill({ json: { id: randomUUID(), name: body.name, events: 12 } });
+    });
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
+    const wizard = page.getByRole("dialog", { name: "Kalender verbinden" });
+    // Without a journal the tile can be chosen too.
+    await expect(wizard.getByRole("radio", { name: /iCal-Link abonnieren/ })).toBeChecked();
+    await wizard.getByLabel("iCal-Link", { exact: true }).fill("webcal://cal.example.org/a.ics");
+    await wizard.getByRole("button", { name: "Weiter einrichten" }).click();
+    await wizard.getByRole("button", { name: "Verbindung testen" }).click();
+    await expect(wizard.getByRole("status").filter({ hasText: "12 Termine gefunden" })).toBeVisible();
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    await expect(currentStep(wizard)).toContainText("Wo");
+    await expect(wizard.getByLabel("Anzeigen in", { exact: true })).toHaveValue("");
+    await expect(wizard.getByLabel("Name", { exact: true })).toHaveAttribute("placeholder", "Proton");
+    await wizard.getByLabel("Name", { exact: true }).fill("Privat");
+    await wizard.getByLabel("Farbe", { exact: true }).fill("#12b886");
+    await wizard.getByRole("button", { name: "Weiter", exact: true }).click();
+    await wizard.getByRole("button", { name: "Verbinden", exact: true }).click();
+    await expect(wizard.getByText(/„Privat“ steht jetzt in „Alle Kalender“/)).toBeVisible();
+    expect(added).toEqual([expect.objectContaining({ workspaceId: boot.workspace.id, url: "https://cal.example.org/a.ics", name: "Privat", color: "#12b886" })]);
   } finally {
     await context.close();
   }

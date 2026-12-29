@@ -1572,12 +1572,12 @@ export async function askMeeting(user: Identity, meetingId: string, input: unkno
 // ---- Record properties (a meeting inside a record of a database) ----
 
 const NAMES = {
-  date: /^(datum|date|termin|when|wann)$/i,
-  attendees: /(teilnehm|attendee|participant|personen|people)/i,
-  duration: /(dauer|duration|länge|length|minuten|minutes)/i,
-  status: /^status$/i,
+  date: /^(datum|date|termin|when|wann|날짜|일시)$/i,
+  attendees: /(teilnehm|attendee|participant|personen|people|참석자|참가자)/i,
+  duration: /(dauer|duration|länge|length|minuten|minutes|소요 시간)/i,
+  status: /^(status|상태)$/i,
 };
-const DONE = /^(erledigt|done|abgeschlossen|completed|fertig|protokolliert|transkribiert)$/i;
+const DONE = /^(erledigt|done|abgeschlossen|completed|fertig|protokolliert|transkribiert|완료|완료됨)$/i;
 // Date, attendees (person), duration (minutes) and status of the record,
 // when the database has such properties the person may change.
 export async function fillRecordProperties(actor: Identity, row: MeetingRow) {

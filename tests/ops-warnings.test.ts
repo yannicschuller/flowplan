@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ZodError } from "zod";
+import type { Check } from "../lib/cluster/health";
 import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-warnings-"));
@@ -254,6 +255,23 @@ test("S3 not reachable: critical after three minutes, all-clear with how long it
   for (const minute of [20, 21, 22]) assert.deepEqual(await w.checkWarnings(at(minute), { bucket }), []);
   assert.equal((await w.checkWarnings(at(23), { bucket }))[0].state, "end");
   assert.match(received.at(-1)!.detail, /etwa 20 Minuten/);
+});
+
+test("S3 not reachable: the warning names the reason, the log the error, also of a short disruption", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {}),
+    logged = t.mock.method(console, "error", () => {});
+  const lines = (m: typeof warned) => m.mock.calls.map((c) => String(c.arguments[0])).filter((l) => l.startsWith("S3"));
+  let check: Check = { ok: false, ms: 1, error: "HTTP 503 SlowDown", cause: "http", status: 503 };
+  const bucket = async () => check;
+  await w.checkWarnings(at(0), { bucket });
+  assert.deepEqual([lines(warned), lines(logged)], [["S3 storage check failed: HTTP 503 SlowDown"], []]);
+  for (const minute of [1, 2, 3]) await w.checkWarnings(at(minute), { bucket });
+  assert.deepEqual([lines(warned).length, lines(logged)], [1, ["S3 storage not reachable for 3 min: HTTP 503 SlowDown"]]);
+  assert.match(received.at(-1)!.detail, /Der Speicher hat mit HTTP 503 geantwortet\./);
+  check = { ok: true, ms: 1 };
+  for (const minute of [4, 5, 6, 7]) await w.checkWarnings(at(minute), { bucket });
+  assert.equal(lines(warned).at(-1), "S3 storage reachable again.");
+  assert.doesNotMatch(received.at(-1)!.detail, /HTTP/);
 });
 
 test("the database away: webhook from memory, nothing stored; afterwards one notification", async (t) => {

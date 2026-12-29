@@ -49,7 +49,7 @@ Flowplan meldet sich bei allen Administratoren, bevor der Server in Schwierigkei
 | Warteschlangen | bei E-Mail, Push, Webhooks oder KI-Feldern kommt 30 Minuten nichts durch | – |
 | Dienste | – | S3-Speicher oder Datenbank 3 Minuten nicht erreichbar |
 
-**Wann eine Nachricht kommt:** eine zu Beginn, eine weitere nur, wenn es kritisch wird, nach 24 Stunden eine Erinnerung, falls es noch anhält, und am Ende eine kurze Entwarnung. Sie kommt erst, wenn die Werte einige Zeit deutlich unter der Schwelle liegen. Jede Nachricht nennt nur Zahlen, sagt, was du tun kannst, und führt zur [Überwachung](/monitoring); im Cluster steht dabei, welche Instanz es betrifft.
+**Wann eine Nachricht kommt:** eine zu Beginn, eine weitere nur, wenn es kritisch wird, nach 24 Stunden eine Erinnerung, falls es noch anhält, und am Ende eine kurze Entwarnung. Sie kommt erst, wenn die Werte einige Zeit deutlich unter der Schwelle liegen. Jede Nachricht nennt nur Zahlen und bei S3 den Grund (etwa keine Antwort in 3 Sekunden oder HTTP 503), sagt, was du tun kannst, und führt zur [Überwachung](/monitoring); im Cluster steht dabei, welche Instanz es betrifft. Der genaue Fehler von S3 steht im Log, auch bei kürzeren Störungen. {since=0.17.1}
 
 **Wohin:** Posteingang und Push bei jeder Warnung, E-Mail nur bei kritischen, dazu verbundene Chat-Apps. Jeder Administrator ändert das für sich unter **Einstellungen → Benachrichtigungen** in den Zeilen **Warnungen zum Server** und **Kritische Warnungen zum Server**. Der [Webhook](/monitoring#warnungen-per-webhook) bekommt sie als `ops.server_warning`.
 

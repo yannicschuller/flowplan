@@ -494,11 +494,11 @@ export async function addressTokenForAnswer(mail: Pick<InboundMail, "to" | "inRe
 // "-----Original Message-----" / "From: … Sent: …", a line of underscores),
 // a closing block of "> " lines, or the signature separator "-- ".
 const SEPARATORS = [
-  /^-{2,}\s*(original message|ursprüngliche nachricht|message d'origine|originalnachricht|mensaje original|messaggio originale|原始邮件)\s*-{2,}$/i,
+  /^-{2,}\s*(original message|ursprüngliche nachricht|message d'origine|originalnachricht|mensaje original|messaggio originale|原始邮件|원본 메시지|원본 메일)\s*-{2,}$/i,
   /^_{10,}$/,
   /^(on|am|le|el|il|op|w dniu|em)\s.{4,300}(wrote|schrieb|a écrit|escribió|ha scritto|schreef|napisał|escreveu)(\s.{0,200})?:\s*$/i,
-  /^.{0,200}(wrote|schrieb|a écrit|escribió|ha scritto|schreef|napisał|escreveu|написал\(а\)|写道)\s*:$/i,
-  /^(from|von|de|van|od|от|发件人)\s*:\s.+$/i,
+  /^.{0,200}(wrote|schrieb|a écrit|escribió|ha scritto|schreef|napisał|escreveu|написал\(а\)|写道|님이 작성|님이 씀)\s*:$/i,
+  /^(from|von|de|van|od|от|发件人|보낸 사람|보낸사람)\s*:\s.+$/i,
   /^-- ?$/,
 ];
 export function stripQuoted(text: string): { reply: string; quoted: boolean } {
@@ -509,7 +509,7 @@ export function stripQuoted(text: string): { reply: string; quoted: boolean } {
     const two = `${line} ${(lines[i + 1] || "").trim()}`.trim();
     const header = SEPARATORS.some((p) => p.test(line)) || (/^(on|am|le|el)\s/i.test(line) && SEPARATORS[2].test(two));
     // "From:" only counts as Outlook's header when "Sent:"/"Gesendet:" or "Date:" follows.
-    if (header && /^(from|von|de|van|od|от|发件人)\s*:/i.test(line) && !/^(sent|gesendet|envoyé|date|datum|enviado|inviato|verzonden|wysłano|отправлено|发送时间)\s*:/i.test((lines[i + 1] || "").trim())) continue;
+    if (header && /^(from|von|de|van|od|от|发件人|보낸 사람|보낸사람)\s*:/i.test(line) && !/^(sent|gesendet|envoyé|date|datum|enviado|inviato|verzonden|wysłano|отправлено|发送时间|보낸 날짜|보낸날짜|날짜)\s*:/i.test((lines[i + 1] || "").trim())) continue;
     if (header) {
       cut = i;
       break;

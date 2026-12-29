@@ -25,7 +25,7 @@ import type { Identity } from "./types";
 export const MAIL_AI_LIMITS = { text: 40_000, instructions: 2_000, tasks: 12, task: 300 } as const;
 
 const tone = z.enum(["friendly", "short", "formal"]).default("friendly");
-const locale = z.enum(["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi", "zh-Hant"]).catch("en");
+const locale = z.enum(["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi", "ko", "zh-Hant"]).catch("en");
 const text = z.string().max(MAIL_AI_LIMITS.text);
 export const mailAiInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("summarize"), text, locale }),
@@ -36,7 +36,7 @@ export const mailAiInput = z.discriminatedUnion("action", [
 ]);
 export type MailAiInput = z.infer<typeof mailAiInput>;
 
-const LANGUAGES: Record<string, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "European Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Simplified Chinese", "zh-Hant": "Traditional Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
+const LANGUAGES: Record<string, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "European Portuguese", "pt-BR": "Brazilian Portuguese", zh: "Simplified Chinese", "zh-Hant": "Traditional Chinese", ru: "Russian", es: "Spanish", hi: "Hindi", ko: "Korean" };
 const TONES: Record<string, string> = {
   friendly: "friendly and warm, but not gushing",
   short: "short and to the point, a few sentences at most",

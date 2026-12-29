@@ -114,6 +114,7 @@ import { ROUTE_PENDING_SCRIPT } from "@/lib/route-pending";
 import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { KeepHtmlAttributes } from "@/components/html-attributes";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
+import { ComposingEnter } from "@/components/composing-enter";
 import { TouchFeedback } from "@/components/touch-feedback";
 import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
 import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-text-scale";
@@ -246,6 +247,8 @@ export default async function RootLayout({
           <NativeAppZoomLock />
           {/* Press feedback under a finger and ticks in the app (#777). */}
           <TouchFeedback />
+          {/* Enter while an input method composes is no Enter (#1919). */}
+          <ComposingEnter />
           {children}
           <PdfViewerHost />
           {/* Images of a Files property (#928). */}

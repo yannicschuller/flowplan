@@ -12,6 +12,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
 import {
   CalendarBlank,
@@ -105,6 +106,7 @@ export default function DatabaseCalendar({
   titleText,
   readOnlyFields,
   colorOf,
+  check,
   overview,
 }: {
   // "Alle Kalender" (#1738, components/all-calendars.tsx): no single day,
@@ -115,6 +117,9 @@ export default function DatabaseCalendar({
   overview?: { day?: string; onShow: (first: string, last: string, day: string) => void; onPlan?: (day: string, start?: number) => void };
   // An entry's own colour (a device calendar's, #1737); else the usual look.
   colorOf?: (row: Row) => string | undefined;
+  // A box to tick an entry off with, in front of its name (#1924: tasks in
+  // "Alle Kalender"); not in a phone's narrow month cell, whose day has a list.
+  check?: (row: Row) => { done: boolean; box: ReactNode } | undefined;
   // The title as text (a person or date title by name or formatted, #529).
   titleText?: (row: Row) => string;
   // Properties this person may not change (field-level permissions, #488).
@@ -593,12 +598,14 @@ export default function DatabaseCalendar({
   ) {
     const range = ranges.get(row.id),
       tools = variant !== "mini" && movable(row);
+    const task = variant === "mini" ? undefined : check?.(row);
     return (
       <div
-        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${variant === "cell" ? (range?.timed ? " timed" : " whole-day") : ""}${tinted(row)}`}
+        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${variant === "cell" ? (range?.timed ? " timed" : " whole-day") : ""}${task ? ` checkable${task.done ? " checked" : ""}` : ""}${tinted(row)}`}
         style={tint(row)}
         key={row.id}
       >
+        {task?.box}
         <button
           className={
             variant === "agenda" ? "calendar-agenda-event" : "calendar-event"

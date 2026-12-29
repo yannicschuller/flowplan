@@ -36,7 +36,7 @@ export function fieldToken(field: Field, fields: Field[]): string | null {
 export function builtinToken(key: Builtin, fields: Field[], lang: BuiltinLang): string | null {
   const entry = BUILTINS.find((b) => b.key === key);
   if (!entry) return null;
-  for (const name of new Set([entry.token[lang], entry.token.de, entry.token.en, entry.token.fr, entry.token.ru])) {
+  for (const name of new Set([entry.token[lang], entry.token.de, entry.token.en, entry.token.fr, entry.token.ru, entry.token.ko])) {
     const target = resolvesTo(name, fields);
     if (target && "builtin" in target && target.builtin === key) return `{{${name}}}`;
   }
@@ -64,8 +64,8 @@ export function rulePlaceholders(fields: Field[], options: { scheduled: boolean;
 }
 
 // The picker's language for the built-ins (Chinese and others: English).
-export type BuiltinLang = "de" | "en" | "fr" | "ru";
-export const builtinLang = (locale: string): BuiltinLang => (locale.startsWith("de") ? "de" : locale.startsWith("fr") ? "fr" : locale.startsWith("ru") ? "ru" : "en");
+export type BuiltinLang = "de" | "en" | "fr" | "ru" | "ko";
+export const builtinLang = (locale: string): BuiltinLang => (locale.startsWith("de") ? "de" : locale.startsWith("fr") ? "fr" : locale.startsWith("ru") ? "ru" : locale.startsWith("ko") ? "ko" : "en");
 
 // Typing "{{" opens the picker (not a third brace).
 export function opensPicker(before: string, after: string, caret: number) {

@@ -5,12 +5,12 @@ import { drawImageView, turnedJpeg } from "./image-view-render";
 import { workerDir } from "./pdf-text";
 
 // Text recognition for scanned PDFs and images. The language data ships
-// with the app and is never downloaded at runtime: German, English, French
-// and Simplified Chinese. FLOWPLAN_OCR_LANGS chooses the languages that are
+// with the app and is never downloaded at runtime: German, English, French,
+// Simplified Chinese and Korean. FLOWPLAN_OCR_LANGS chooses the languages that are
 // loaded, e.g. "fra,eng" or "chi_sim,eng"; the first one is the main
 // language. Every extra language costs memory and time per page (Chinese
 // most: about 100 MB more), so the default stays German and English.
-export const OCR_LANGUAGES = ["deu", "eng", "fra", "chi_sim"] as const;
+export const OCR_LANGUAGES = ["deu", "eng", "fra", "chi_sim", "kor"] as const;
 type Language = (typeof OCR_LANGUAGES)[number];
 const DEFAULT_LANGUAGES: Language[] = ["deu", "eng"];
 const isLanguage = (value: string): value is Language =>
@@ -82,10 +82,11 @@ async function worker() {
       errorHandler: () => undefined,
     });
     // Tesseract treats every Chinese character as a word and puts a space
-    // between them ("发 票 编 号"); with this setting spaces only stand where
+    // between them ("发 票 编 号"), and splits Korean words ("서 울 특별시",
+    // "2026 년"); with this setting spaces only stand where
     // the page has a gap. Latin text is unchanged (ocrImage collapses runs
     // of spaces), but the default languages keep Tesseract's own behaviour.
-    if (languages.includes("chi_sim"))
+    if (languages.includes("chi_sim") || languages.includes("kor"))
       await ocr.setParameters({ preserve_interword_spaces: "1" });
     return ocr;
   })();

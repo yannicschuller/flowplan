@@ -23,10 +23,10 @@ const COMMON = new Set(
       // Russian
       "для без под над при про через перед после между или как что это этот эта эти его еще все всех весь вся всей наш наша наши мой моя мои новый новая новое новые название они она оно был была были есть нет " +
       // Hindi
-      "और का के की को में से पर है हैं था थे थी यह वह ये वे एक इस उस इन उन नहीं लिए साथ तक भी या हो कर नया नई नए सभी शीर्षक बिना",
+      "और का के की को में से पर है हैं था थे थी यह वह ये वे एक इस उस इन उन नहीं लिए साथ तक भी या हो कर नया नई नए सभी शीर्षक बिना ",
   ).split(" "),
 );
-const SEGMENTED_COMMON = new Set("无标题 無標題 标题 標題 新建 新 页面 頁面".split(" "));
+const SEGMENTED_COMMON = new Set("无标题 無標題 标题 標題 新建 新 页面 頁面 제목 없음 새로운 페이지 위한 대한 관한".split(" "));
 
 // The words of a title that carry its topic, folded, at most twelve.
 export const titleWords = (title: string) => questionTerms(title).filter((w) => !COMMON.has(w) && !SEGMENTED_COMMON.has(w));

@@ -178,6 +178,8 @@ const PERSONAL = [
   "mail_share_people",
   // Device calendars (lib/device-calendars.ts): the databases stay.
   "device_calendar_links",
+  // Calendars by iCal link (#1924).
+  "ical_subscriptions",
   "app_devices",
   "app_unlock_keys",
   // The Apple Watch (#1471): tokens, pins, action log, voice notes in flight.

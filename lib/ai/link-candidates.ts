@@ -49,8 +49,8 @@ const NONE: LinkCandidates = { prompt: [], targets: [], index: [] };
 
 // Asks for a list or overview of pages: "Liste alle Docker-Compose-Seiten
 // mit Links", "all pages about …", "Übersicht der Seiten zu …".
-const LIST_WORDS = /(?:^|[^\p{L}])(?:alle[nmrs]?|s[äa]mtliche[nmrs]?|jede[nmrs]?|liste|listet?|auflisten|übersicht|verzeichnis|all|every|list|overview|index|tou(?:te)?s|toutes|liste[rz])(?![\p{L}])|所有|全部|列出/iu;
-const PAGE_WORDS = /seiten?|pages?|links?|verlink|verknüpf|einträge|dokumente|notizen|页面|链接/iu;
+const LIST_WORDS = /(?:^|[^\p{L}])(?:alle[nmrs]?|s[äa]mtliche[nmrs]?|jede[nmrs]?|liste|listet?|auflisten|übersicht|verzeichnis|all|every|list|overview|index|tou(?:te)?s|toutes|liste[rz])(?![\p{L}])|所有|全部|列出|모든|전체|목록/iu;
+const PAGE_WORDS = /seiten?|pages?|links?|verlink|verknüpf|einträge|dokumente|notizen|页面|链接|페이지|링크|문서|노트/iu;
 export const asksForPageList = (text: string) => LIST_WORDS.test(text) && PAGE_WORDS.test(text);
 // Words of such a request that are no search terms themselves.
 const LIST_TERMS = new Set(

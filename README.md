@@ -54,7 +54,7 @@
 - **Private by design** – no tracking, permissions down to a single record, two-factor sign-in, encryption of files and backups with your own key.
 - **Your data stays portable** – Markdown with frontmatter, CSV and ZIP, scheduled exports to S3 or Git, import from Notion, Confluence, AFFiNE, AppFlowy, Obsidian, Jira and Trello.
 
-The interface is available in German, English, Spanish, French, Hindi, Polish, European and Brazilian Portuguese, Russian, Simplified and Traditional Chinese – further languages can be added as JSON catalogues ([help translate](#help-translate)); the documentation is in English and German.
+The interface is available in German, English, Spanish, French, Hindi, Korean, Polish, European and Brazilian Portuguese, Russian, Simplified and Traditional Chinese – further languages can be added as JSON catalogues ([help translate](#help-translate)); the documentation is in English and German.
 
 ## Quick start
 

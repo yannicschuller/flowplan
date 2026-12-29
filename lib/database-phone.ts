@@ -49,7 +49,7 @@ function kindOf(field: Field): Kind | null {
 // before other multi-selects.
 function rank(field: Field, statusId?: string) {
   if (field.id === statusId) return 0;
-  if (field.type === "select" && /status|stand|zustand|phase|état|statut|状态/i.test(field.name)) return 1;
+  if (field.type === "select" && /status|stand|zustand|phase|état|statut|状态|상태/i.test(field.name)) return 1;
   if (isTagField(field)) return 1;
   return 2;
 }

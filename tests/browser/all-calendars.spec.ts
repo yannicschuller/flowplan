@@ -126,7 +126,7 @@ test("all calendars on a phone: the month with the chosen day's events, more tha
   await expect(list.getByRole("button", { name: /Kick-off/ })).toBeVisible();
   await expect(screen.getByRole("checkbox", { name: "Zuhause" })).toBeHidden();
   await expect(screen.getByText(/Es gibt mehr Termine, als hier Platz haben/)).toBeVisible();
-  await screen.getByText(/3 von 3/).click();
+  await screen.getByText(/4 von 4/).click();
   await screen.getByRole("checkbox", { name: "Team" }).uncheck();
   await expect(list.getByRole("button", { name: /Kick-off/ })).toHaveCount(0);
   await expect(list.getByRole("button", { name: /Zahnarzt/ })).toBeVisible();
@@ -237,4 +237,84 @@ test("without scheduled meetings there is nothing to plan with", async ({ page }
     // The state `start` left; afterEach restores the workspace's own.
     await modules({ turnOn: ["scheduling"] });
   }
+});
+
+// Calendars by iCal link and "Meine Aufgaben" (#1924).
+test("all calendars: an iCal event opens read only, a task is ticked off and brought back", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const phone = info.project.name === "mobile";
+  const ICAL = "00000000-0000-4000-8000-00000000ca05",
+    BROKEN = "00000000-0000-4000-8000-00000000ca06",
+    DOC = "00000000-0000-4000-8000-00000000da01";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  await page.clock.setFixedTime(new Date("2031-03-12T10:00:00+01:00"));
+  let done = false;
+  await page.route("**/api/home/calendars", (route) => {
+    const body = route.request().postDataJSON() as Asked;
+    return route.fulfill({
+      json: {
+        from: body.from,
+        to: body.to,
+        calendars: [
+          { id: ICAL, name: "Proton", color: "#7950f2", kind: "ical" },
+          { id: BROKEN, name: "Abfuhr", kind: "ical", state: "failed" },
+        ],
+        events: [],
+        external: [{ calendar: ICAL, key: "k1", title: "Klavierstunde", start: "2031-03-12T15:00:00Z", end: "2031-03-12T16:00:00Z", timed: true }],
+        tasks: done || body.hidden.includes("tasks") ? [] : [{ id: "t1", day: "2031-03-12", page: "Offsite", pageId: DOC, rowId: null, index: 0, text: "Raum buchen", canEdit: true }],
+        capped: false,
+      },
+    });
+  });
+  const opened: Record<string, unknown>[] = [];
+  await page.route("**/api/home/calendars/event", (route) => {
+    opened.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({
+      json: { title: "Klavierstunde", start: "2031-03-12T15:00:00Z", end: "2031-03-12T16:00:00Z", timed: true, calendar: "Proton", location: "Musikschule", description: "Noten <b>mitbringen</b><br>https://musik.example.org/absage" },
+    });
+  });
+  const commands: Record<string, unknown>[] = [];
+  await page.route("**/api/command", (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (body.action !== "task.update" && body.action !== "tasks.batch.undo") return route.continue();
+    commands.push(body);
+    done = body.action === "task.update";
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/#calendars");
+  const screen = page.locator(".all-calendars");
+  const entries = phone ? screen.getByRole("region", { name: /Einträge am Mittwoch, 12\. März/ }) : screen.locator('.calendar-day[data-day="2031-03-12"]');
+
+  await entries.getByRole("button", { name: /Klavierstunde/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Klavierstunde" });
+  await expect(dialog.getByText("Musikschule")).toBeVisible();
+  // Text, never HTML; its link can be followed.
+  await expect(dialog.getByText("Noten mitbringen")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "https://musik.example.org/absage" })).toHaveAttribute("rel", /noopener/);
+  expect(opened[0]).toMatchObject({ calendar: ICAL, key: "k1", day: "2031-03-12", zone: "Europe/Berlin" });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // The calendar that does not answer says so in the list.
+  if (phone) await screen.getByText(/3 von 3/).click();
+  await expect(screen.getByText("Antwortet gerade nicht")).toBeVisible();
+  await expect(screen.getByRole("checkbox", { name: "Meine Aufgaben" })).toBeChecked();
+  if (phone) await screen.getByText(/3 von 3/).click();
+
+  const box = entries.getByRole("checkbox", { name: "Raum buchen erledigt" });
+  if (phone) expect((await entries.locator(".calendar-tick").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await box.check();
+  await expect(entries.getByRole("button", { name: "Raum buchen" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(box).not.toBeChecked();
+  const where = { pageId: DOC, rowId: null, index: 0, text: "Raum buchen" };
+  expect(commands).toEqual([
+    { action: "task.update", ...where, checked: true },
+    { action: "tasks.batch.undo", undo: [{ kind: "task.update", ...where, status: "open" }] },
+  ]);
+
+  // Its text opens the document.
+  await entries.getByRole("button", { name: "Raum buchen" }).click();
+  await expect.poll(() => page.url()).toContain(`page=${DOC}`);
 });

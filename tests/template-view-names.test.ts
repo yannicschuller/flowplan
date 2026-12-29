@@ -25,7 +25,7 @@ test("German templates name a view's type as the view picker does", () => {
 });
 
 test("a new database's views carry the picker's names in every language", () => {
-  for (const locale of ["de", "en", "es", "fr", "pl", "pt", "pt-BR", "ru", "hi", "zh"] as Locale[]) {
+  for (const locale of ["de", "en", "es", "fr", "pl", "pt", "pt-BR", "ru", "hi", "ko", "zh"] as Locale[]) {
     const catalog = locale === "de" || locale === "en" ? {} : (JSON.parse(readFileSync(new URL(`../locales/${locale}.json`, import.meta.url), "utf8")) as Record<string, string>);
     const t = (de: string, en: string) => (locale === "de" ? de : catalog[en] || en.split("||")[0]);
     for (const kind of databaseKinds)

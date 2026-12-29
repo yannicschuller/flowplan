@@ -84,6 +84,32 @@ test("a space that opens for reading; switching a page keeps the choice", async 
   expect(errors).toEqual([]);
 });
 
+// The editor stays the same when reading ends: "/", "@" and the handles
+// worked only after the page was opened again (#1928).
+test("a page opened for reading has the / menu and the block handles once one edits it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keys and handles under the mouse are for a computer.");
+  const { boot, command } = await setup(page);
+  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Lesen ${Date.now()}`, kind: "document" })).id as string;
+  await command({ action: "profile.pageMode", pageMode: "read" });
+  await page.goto(`/#page=${id}`);
+  await expect(content(page)).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
+  await toggleReadingMode(page, "Bearbeiten");
+  await expect(content(page)).toHaveAttribute("contenteditable", "true");
+  await content(page).locator("p").first().hover();
+  await expect(page.locator(".document-block-handle").first()).toBeVisible();
+  await content(page).locator("p").first().click();
+  await page.keyboard.type("/");
+  await expect(page.locator(".slash-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Backspace");
+  // Esc in a block chooses it.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".document-block-marked")).toHaveCount(1);
+  await content(page).locator("p").first().click();
+  await page.keyboard.type("@");
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
 test("records follow their database's space; a switch beats it", async ({ page }, info) => {
   test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "The record dialog is the same on phones; once is enough.");

@@ -10,10 +10,10 @@
 import type { PromptLink } from "./links";
 import type { AiRunInput } from "./run";
 
-export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi";
+export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi" | "ko";
 // Languages the answers are written in (a superset of the interface's: any
 // WRITE_LANGUAGES entry may be the language of the text being worked on).
-export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi";
+export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi" | "ko";
 
 // i18n-table: 2 4 – [id, German, English, German hint, English hint]
 export const WRITE_ACTIONS = [
@@ -63,6 +63,7 @@ export const WRITE_LANGUAGES = [
   ["tr", "Türkisch", "Turkish"],
   ["uk", "Ukrainisch", "Ukrainian"],
   ["ja", "Japanisch", "Japanese"],
+  ["ko", "Koreanisch", "Korean"],
   ["zh", "Chinesisch", "Chinese"],
 ] as const;
 export type WriteLanguage = (typeof WRITE_LANGUAGES)[number][0];
@@ -78,14 +79,17 @@ const STOPWORDS: Record<"de" | "en" | "fr" | "pl" | "pt" | "es", Set<string>> = 
   en: new Set("the and is are not a an with for on i we you it to of in this that be will can or but as at by from have has was were if what which our your there".split(" ")),
   fr: new Set("le la les et est pas un une des du de avec pour sur je nous vous il elle ce cette qui que dans au aux sont être ou mais comme par plus se".split(" ")),
 };
-// "de", "en", "fr", "pl", "pt", "es", "zh", "ru" or "hi" when the text clearly is in that language, else
+// "de", "en", "fr", "pl", "pt", "es", "zh", "ru", "hi" or "ko" when the text clearly is in that language, else
 // null (too short, mixed or another language: the model then keeps the text's
 // language by itself).
 export function guessLanguage(text: string): TextLanguage | null {
   const words = text.toLowerCase().match(/[\p{L}']+/gu) || [];
   if (words.length < 3) return null;
+  // Mostly Hangul, with a few Chinese characters (Hanja) or Latin words in it.
+  const hangul = (text.match(/[\uac00-\ud7a3]/g) || []).length;
   const cjk = (text.match(/[㐀-鿿]/g) || []).length;
   const letters = (text.match(/\p{L}/gu) || []).length;
+  if (hangul >= 10 && hangul / letters > 0.5) return "ko";
   if (cjk >= 10 && cjk / letters > 0.2) return "zh";
   // Mostly Cyrillic and none of the letters only Ukrainian has (і ї є ґ).
   const cyrillic = (text.match(/[\u0400-\u04ff]/g) || []).length;
@@ -115,6 +119,7 @@ export function defaultTranslateTarget(text: string, locale: AiLocale): WriteLan
   if (locale === "pt" || locale === "pt-BR") return lang.startsWith("pt") ? "en" : locale;
   if (locale === "es") return lang === "es" ? "en" : "es";
   if (locale === "hi") return lang === "hi" ? "en" : "hi";
+  if (locale === "ko") return lang === "ko" ? "en" : "ko";
   return lang === "de" ? "en" : "de";
 }
 
@@ -304,6 +309,7 @@ export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: s
   ru: { summary: "Краткое содержание", points: "Ключевые моменты", tasks: "Открытые задачи", none: "Нет" },
   es: { summary: "Resumen", points: "Puntos clave", tasks: "Tareas pendientes", none: "Ninguna" },
   hi: { summary: "सारांश", points: "मुख्य बिंदु", tasks: "खुले कार्य", none: "कोई नहीं" },
+  ko: { summary: "요약", points: "핵심 사항", tasks: "남은 작업", none: "없음" },
 };
 
 const KIND_TEXT: Record<SummaryKind, string> = {
@@ -394,6 +400,7 @@ export const JOURNAL_SUMMARY_HEADINGS: Record<TextLanguage, { highlights: string
   ru: { highlights: "Главное и достижения", overview: "Хронологический обзор", open: "Открытые вопросы и дальнейшие шаги", none: "Нет" },
   es: { highlights: "Momentos destacados y logros", overview: "Resumen cronológico", open: "Puntos abiertos y próximos pasos", none: "Ninguno" },
   hi: { highlights: "मुख्य अंश और उपलब्धियाँ", overview: "समयानुसार अवलोकन", open: "खुले मुद्दे और आगे के कदम", none: "कोई नहीं" },
+  ko: { highlights: "주요 내용과 성과", overview: "시간순 개요", open: "남은 사항과 다음 단계", none: "없음" },
 };
 
 export function journalSummaryPrompt(request: { content: string; title?: string; period: string; language: TextLanguage; partial?: boolean; note?: string }): AiRunInput {

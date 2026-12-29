@@ -77,7 +77,7 @@ export function fillTitlePattern(parts: PatternPart[], values: { field: (name: s
 // a counter ("Neuer Eintrag 2") – next to what title-hint.ts counts as a
 // file name or placeholder ("Ohne Titel", "Untitled", "IMG_1234",
 // "Scan 2026-12-02.pdf", only a date).
-const RECORD_PLACEHOLDER = /^(?:eintrag|neuer eintrag|record|new record|entry|new entry|nouvel enregistrement|enregistrement|nowy wpis|wpis|novo registro|registro|новая запись|запись|新记录|记录)(?:\s*[(\[]?\d{1,4}[)\]]?)?$/i;
+const RECORD_PLACEHOLDER = /^(?:eintrag|neuer eintrag|record|new record|entry|new entry|nouvel enregistrement|enregistrement|nowy wpis|wpis|novo registro|registro|новая запись|запись|新记录|记录|새 레코드|레코드|새 항목)(?:\s*[(\[]?\d{1,4}[)\]]?)?$/i;
 const counted = (name: string) => new RegExp(`^${name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*[(\\[]?\\d{1,4}[)\\]]?)?$`, "i");
 
 // Whether a title is a default one, which "only if empty or a default

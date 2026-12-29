@@ -134,6 +134,7 @@ const CREATE_COMMANDS: Record<string, FeatureModule> = {
   "calendar.feed": "calendar",
   "calendar.caldav": "calendar",
   "calendarSync.map": "calendar",
+  "icalCalendar.add": "calendar",
 };
 export const createCommandModule = (action: string): FeatureModule | undefined => CREATE_COMMANDS[action];
 // The workspace a command acts in: its workspaceId, else its page's.

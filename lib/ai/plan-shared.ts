@@ -157,11 +157,15 @@ export function effectiveSelection(steps: Pick<PlanPreview, "index" | "needs" | 
 // may answer that the input is a question after all).
 const QUESTION_START =
   /^(wer|wen|wem|wessen|was|wie|wo|wann|warum|weshalb|wieso|welche[rsmn]?|gibt es|who|whom|whose|what|how|where|when|why|which|is there|are there|qui|que|quoi|comment|où|quand|pourquoi|quel(le)?s?|кто|что|как|где|когда|почему|какой|谁|什么|怎么|哪里|为什么)(?=[\s,?？]|$)/iu;
+// Korean puts the verb last and particles after its question words: a
+// question word anywhere, or the end of a question or of a request to tell.
+const KOREAN_QUESTION = /(^|\s)(누가|누구|무엇|뭐|뭘|어떻게|어디|언제|왜|어느|어떤|몇)|(나요|까요|가요|니까|요약해|설명해|번역해|비교해|검색해|알려|보여|찾아)(\s?(줘|줘요|주세요|주십시오))?[.!]?$/u;
 const ACTION_WORDS = [
   // German and French stems (any ending), English and French words as a whole.
   /(^|[^\p{L}])(erstell|leg\p{L}*\s.*\san\b|stell\p{L}*\s.*\sum\b|umstell|anleg|verschieb|umbenenn|benenn\p{L}*\s.*\sum\b|verlink|verknüpf|tagg|änder|überarbeit|schreib\p{L}*\s.*\sum\b|umschreib|kürz|hinzu|sortier|ordne|organisier|erzeug|crée|ajout|déplac|renomm|modifi|réécri)/iu,
   /\b(create|add|make|move|rename|link|tag|set|change|rewrite|shorten|edit|organi[sz]e|sort|put|insert|update|lie|relie)\b/i,
   /(создай|добавь|перемести|переименуй|измени|свяжи|创建|添加|移动|重命名|链接|修改|整理)/u,
+  /(만들|작성해|추가해|옮겨|이동해|바꿔|바꾸|변경해|수정해|고쳐|연결해|정리해|정렬해|삽입해|업데이트해|줄여)/u,
 ];
 // Asking for an answer, not for a change.
 const ANSWER_START =
@@ -170,5 +174,5 @@ export function plainQuestion(text: string): boolean {
   const t = text.trim();
   if (!t) return true;
   if (ACTION_WORDS.some((words) => words.test(t))) return false;
-  return /[?？]$/.test(t) || QUESTION_START.test(t) || ANSWER_START.test(t);
+  return /[?？]$/.test(t) || QUESTION_START.test(t) || ANSWER_START.test(t) || KOREAN_QUESTION.test(t);
 }

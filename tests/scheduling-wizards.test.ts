@@ -170,7 +170,7 @@ test("calendar: the tiles – iCal needs a journal, providers as set up, the acc
     mappings: [],
   };
   assert.deepEqual(
-    connect.kindTiles(status, { journals: 1, demo: false }).map((t) => [t.kind, t.connectionId ?? "", !!t.disabled]),
+    connect.kindTiles(status, { demo: false }).map((t) => [t.kind, t.connectionId ?? "", !!t.disabled]),
     [
       ["ics", "", false],
       ["caldav", "", false],
@@ -178,12 +178,13 @@ test("calendar: the tiles – iCal needs a journal, providers as set up, the acc
       ["account", "c1", false],
     ],
   );
-  assert.equal(connect.kindTiles(status, { journals: 0, demo: false })[0].disabled, true);
-  assert.deepEqual(connect.kindTiles(status, { journals: 2, demo: true }).map((t) => t.kind), ["ics"]);
-  assert.deepEqual(connect.kindTiles(null, { journals: 2, demo: false }).map((t) => t.kind), ["ics"]);
+  // An iCal link needs no journal any more (#1924).
+  assert.equal(connect.kindTiles(status, { demo: false })[0].disabled, false);
+  assert.deepEqual(connect.kindTiles(status, { demo: true }).map((t) => t.kind), ["ics"]);
+  assert.deepEqual(connect.kindTiles(null, { demo: false }).map((t) => t.kind), ["ics"]);
   // In the phone app also the device's own calendars (#1756).
-  assert.deepEqual(connect.kindTiles(status, { journals: 1, demo: false, device: true }).map((t) => t.kind), ["ics", "device", "caldav", "microsoft", "account"]);
-  assert.deepEqual(connect.kindTiles(status, { journals: 1, demo: true, device: true }).map((t) => t.kind), ["ics"]);
+  assert.deepEqual(connect.kindTiles(status, { demo: false, device: true }).map((t) => t.kind), ["ics", "device", "caldav", "microsoft", "account"]);
+  assert.deepEqual(connect.kindTiles(status, { demo: true, device: true }).map((t) => t.kind), ["ics"]);
   assert.deepEqual(connect.calendarSteps("device"), ["kind"]);
 });
 
@@ -194,7 +195,15 @@ test("calendar: the steps per kind, what is missing, the quick path and the comm
   assert.deepEqual(connect.calendarSteps("account"), ["kind", "sync", "place", "summary"]);
   const ics = { ...connect.emptyCalendarDraft({ journalId: "j1" }), icsUrl: "webcal://cal.example.org/a.ics" };
   assert.equal(connect.quickReady(ics), true);
-  assert.equal(connect.quickReady({ ...ics, journalId: "" }), false);
+  // One's own calendar (#1924): a name and a colour when given.
+  const own = { ...ics, journalId: "" };
+  assert.equal(connect.quickReady(own), true);
+  assert.deepEqual(connect.calendarProblems(own), []);
+  assert.deepEqual(connect.icalPayload(own, "w1"), { action: "icalCalendar.add", workspaceId: "w1", url: "https://cal.example.org/a.ics" });
+  assert.deepEqual(connect.icalPayload({ ...own, icalName: " Proton ", icalColor: "#12b886" }, "w1"), { action: "icalCalendar.add", workspaceId: "w1", url: "https://cal.example.org/a.ics", name: "Proton", color: "#12b886" });
+  // Plain http is the server's to decide there, never for a journal.
+  assert.equal(connect.quickReady({ ...own, icsUrl: "http://nas.local/a.ics" }), true);
+  assert.equal(connect.quickReady({ ...ics, icsUrl: "http://nas.local/a.ics" }), false);
   assert.deepEqual(connect.calendarProblems(ics), []);
   assert.deepEqual(connect.icsPayload(ics), { action: "journal.settings", pageId: "j1", icsUrl: "https://cal.example.org/a.ics" });
   assert.deepEqual(connect.calendarProblems({ ...ics, icsUrl: "ftp://x" }).map((p) => p.problem), ["url", "url"]);

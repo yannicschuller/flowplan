@@ -5,6 +5,6 @@
 // the old one stays: files with it exist.
 
 // The heading above the list of a page's sub-pages.
-export const SUBPAGE_WORDS = ["Unterseiten", "Sub-pages", "Subpáginas", "Sous-pages", "सबपेज", "Podstrony", "Подстраницы", "子页面", "子頁面"];
+export const SUBPAGE_WORDS = ["Unterseiten", "Sub-pages", "Subpáginas", "Sous-pages", "सबपेज", "하위 페이지", "Podstrony", "Подстраницы", "子页面", "子頁面"];
 // A record without a title.
-export const RECORD_WORDS = ["Eintrag", "Record", "Registro", "Enregistrement", "रिकॉर्ड", "रिकॉर्ड करें", "Rekord", "Nagraj", "Registo", "Запись", "记录", "記錄"];
+export const RECORD_WORDS = ["Eintrag", "Record", "Registro", "Enregistrement", "रिकॉर्ड", "रिकॉर्ड करें", "레코드", "Rekord", "Nagraj", "Registo", "Запись", "记录", "記錄"];

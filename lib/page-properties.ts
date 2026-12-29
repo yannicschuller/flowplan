@@ -115,14 +115,14 @@ export const cleanName = (name: string, max: number) => name.replace(/[\u0000-\u
 // A page's "+ Eigenschaft" offers the page property types above; formulas,
 // relations and rollups belong to databases. The type search shows a hint
 // for them instead of an empty list. The words in the languages of the
-// interface (folded: lower case, without accents).
+// interface (folded: lower case, without accents, Hangul in its letters).
 export const DATABASE_ONLY_TYPE_WORDS = [
   // formula
-  "formula", "formulas", "formel", "formeln", "formule", "formules", "formuła", "formuły", "формула", "формулы", "公式",
+  "formula", "formulas", "formel", "formeln", "formule", "formules", "formuła", "formuły", "формула", "формулы", "公式", "수식".normalize("NFKD"),
   // relation
-  "relation", "relations", "relationen", "beziehung", "verknupfung", "relacja", "relacje", "relacao", "relacoes", "связь", "связи", "关系", "关联",
+  "relation", "relations", "relationen", "beziehung", "verknupfung", "relacja", "relacje", "relacao", "relacoes", "связь", "связи", "关系", "关联", "관계".normalize("NFKD"),
   // rollup
-  "rollup", "rollups", "roll-up", "roll-ups", "cumul", "cumuls", "agregacao", "aggregation", "podsumowanie", "сводка", "汇总",
+  "rollup", "rollups", "roll-up", "roll-ups", "cumul", "cumuls", "agregacao", "aggregation", "podsumowanie", "сводка", "汇总", "롤업".normalize("NFKD"),
 ] as const;
 export const foldTypeQuery = (text: string) =>
   text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();

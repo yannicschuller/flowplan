@@ -8,6 +8,7 @@ import { decimalComma, localeTag, textLocale, type Locale, type TextLocale } fro
 import es from "./texts/es.json";
 import fr from "./texts/fr.json";
 import hi from "./texts/hi.json";
+import ko from "./texts/ko.json";
 import pl from "./texts/pl.json";
 import pt from "./texts/pt.json";
 import ptBR from "./texts/pt-BR.json";
@@ -15,7 +16,7 @@ import ru from "./texts/ru.json";
 import zh from "./texts/zh.json";
 import zhHant from "./texts/zh-Hant.json";
 
-export const OFFICE_START_TEXTS: Record<Exclude<TextLocale, "de" | "en">, Record<string, string>> = { es, fr, hi, pl, pt, "pt-BR": ptBR, ru, zh, "zh-Hant": zhHant };
+export const OFFICE_START_TEXTS: Record<Exclude<TextLocale, "de" | "en">, Record<string, string>> = { es, fr, hi, ko, pl, pt, "pt-BR": ptBR, ru, zh, "zh-Hant": zhHant };
 // Where the American text is another one, not only spelled differently.
 const AMERICAN: Record<string, string> = { "[Town, postcode]": "[City, state, ZIP code]" };
 
@@ -31,6 +32,7 @@ const WAYS: Record<TextLocale, Way> = {
   es: { date: DAY_FIRST, money: PLAIN },
   fr: { date: DAY_FIRST, money: `${PLAIN}\\ "€"` },
   hi: { date: DAY_FIRST, money: `"₹"${PLAIN}`, complex: "Nirmala UI" },
+  ko: { date: "yyyy-mm-dd", money: `"₩"#,##0`, asian: "Malgun Gothic" },
   pl: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "zł"` },
   pt: { date: DAY_FIRST, money: PLAIN },
   "pt-BR": { date: DAY_FIRST, money: `"R$"\\ ${PLAIN}` },

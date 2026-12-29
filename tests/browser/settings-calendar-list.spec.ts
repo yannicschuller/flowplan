@@ -66,6 +66,16 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
       synced.push((route.request().postDataJSON() as { id: string }).id);
       await route.fulfill({ json: { ok: true } });
     });
+    // A calendar by iCal link (#1924): renamed and removed here.
+    let ical: string | null = "Proton";
+    const changed: Record<string, unknown>[] = [];
+    await page.route("**/api/command", (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      if (!String(body.action).startsWith("icalCalendar.")) return route.continue();
+      changed.push(body);
+      ical = body.action === "icalCalendar.remove" ? null : String(body.name ?? ical);
+      return route.fulfill({ json: { ok: true } });
+    });
     await page.route("**/api/calendar-sync/status", (route) =>
       route.fulfill({
         json: {
@@ -82,6 +92,7 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
             mapping("m-google", "c-google", "Teamkalender", "Arbeit"),
             mapping("m-caldav", "c-caldav", "Privat", "Persönlich", { lastError: "Anmeldung abgelehnt (401).", failures: 2, nextAt: Date.now() + hour }),
           ],
+          subscriptions: ical ? [{ id: "i1", name: ical, color: "#7950f2", host: "calendar.proton.me", workspaceId: "w1", workspace: "Firma", state: "failed" }] : [],
         },
       }),
     );
@@ -119,6 +130,24 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     await expect(list.getByText("anna@example.com")).toBeVisible();
     await expect(list.getByText("Anmeldung abgelehnt (401).").first()).toBeVisible();
     await expect(page.getByRole("list", { name: "Gerätekalender" }).getByText("Zuhause", { exact: true })).toBeVisible();
+
+    // The iCal calendar: its server, that it does not answer, rename, remove.
+    const icals = page.getByRole("list", { name: "iCal-Kalender" });
+    await expect(icals.getByText("calendar.proton.me")).toBeVisible();
+    await expect(icals.getByText(/Antwortet gerade nicht/)).toBeVisible();
+    await icals.getByRole("button", { name: "Aktionen für Proton" }).click();
+    await page.getByRole("menuitem", { name: "Umbenennen" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("Privat (Proton)");
+    await page.getByRole("dialog").getByRole("button", { name: "Speichern" }).click();
+    await expect(icals.getByText("Privat (Proton)")).toBeVisible();
+    await icals.getByRole("button", { name: "Aktionen für Privat (Proton)" }).click();
+    await page.getByRole("menuitem", { name: "Entfernen" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Entfernen" }).click();
+    await expect(icals).toHaveCount(0);
+    expect(changed).toEqual([
+      { action: "icalCalendar.update", id: "i1", name: "Privat (Proton)" },
+      { action: "icalCalendar.remove", id: "i1" },
+    ]);
 
     // A device calendar's colour: the device's, then a chosen one, and back.
     const color = page.getByLabel("Farbe von Zuhause", { exact: true });

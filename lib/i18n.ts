@@ -25,6 +25,7 @@ export const LANGUAGES = {
   es: { name: "Español", tag: "es-ES", flag: "🇪🇸" },
   fr: { name: "Français", tag: "fr-FR", flag: "🇫🇷" },
   hi: { name: "हिन्दी", tag: "hi-IN", flag: "🇮🇳" },
+  ko: { name: "한국어", tag: "ko-KR", flag: "🇰🇷" },
   pl: { name: "Polski", tag: "pl-PL", flag: "🇵🇱" },
   pt: { name: "Português (Portugal)", tag: "pt-PT", flag: "🇵🇹" },
   "pt-BR": { name: "Português (Brasil)", tag: "pt-BR", flag: "🇧🇷" },
@@ -75,8 +76,8 @@ export function isLocale(value: unknown): value is Locale {
 export const localeTag = (locale: Locale) => LANGUAGES[locale].tag;
 // Numbers with a decimal comma (2,5) rather than a point (2.5).
 export const decimalComma = (locale: Locale) => (1.5).toLocaleString(localeTag(locale)).includes(",");
-// The first column of calendars: Sunday in the US and Brazil, Monday elsewhere (ISO 8601).
-export const weekStart = (locale: Locale): "monday" | "sunday" => (locale === "en-US" || locale === "pt-BR" ? "sunday" : "monday");
+// The first column of calendars: Sunday in the US, Brazil and Korea, Monday elsewhere (ISO 8601).
+export const weekStart = (locale: Locale): "monday" | "sunday" => (locale === "en-US" || locale === "pt-BR" || locale === "ko" ? "sunday" : "monday");
 
 // Short weekday names of narrow calendar columns, Monday to Sunday. European
 // Portuguese writes them in full as "short" ("segunda"), Portuguese calendars

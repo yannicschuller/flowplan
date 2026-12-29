@@ -26,6 +26,7 @@ import {
   syncOwnMapping,
 } from "@/lib/calendar-sync";
 import { accountCalendars, calendarConnected } from "@/lib/appointments/calendars";
+import { icalSubscriptions, testIcalCalendar } from "@/lib/ical-calendars";
 import { testIcsCalendar } from "@/lib/journal-extras";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +99,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
     const user = await browserUser();
     if (path.length === 1 && path[0] === "status") {
       const page = url.searchParams.get("page");
-      return NextResponse.json(await calendarSyncStatus(user, page ? z.uuid().parse(page) : null), { headers: { "Cache-Control": "no-store" } });
+      // The person's calendars by iCal link (#1924) only where all are listed.
+      return NextResponse.json({ ...(await calendarSyncStatus(user, page ? z.uuid().parse(page) : null)), ...(page ? {} : { subscriptions: await icalSubscriptions(user) }) }, { headers: { "Cache-Control": "no-store" } });
     }
     if (path.length === 1 && path[0] === "calendars")
       return NextResponse.json({ calendars: await listExternalCalendars(user, url.searchParams.get("connection")) }, { headers: { "Cache-Control": "no-store" } });
@@ -122,6 +124,8 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     // The password goes no further than the sealed connection (never into logs or answers).
     if (path.length === 1 && path[0] === "caldav") return NextResponse.json(await connectCalDav(user, await req.json()));
     // "Verbindung testen" of an iCal link ("Kalender verbinden"): loads it once, stores nothing.
+    // The same for a link of one's own (#1924, lib/ical-calendars.ts).
+    if (path.length === 1 && path[0] === "ical-test") return NextResponse.json(await testIcalCalendar(user, await req.json()));
     if (path.length === 1 && path[0] === "ics-test") return NextResponse.json(await testIcsCalendar(user, await req.json()));
     throw new HttpError(404, "Nicht gefunden.");
   } catch (error) {

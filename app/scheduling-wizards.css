@@ -55,6 +55,11 @@
   gap: 8px;
   padding-top: 4px;
 }
+.cw-ical {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+}
 .mw-switch-row {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
