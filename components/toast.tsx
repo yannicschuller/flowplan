@@ -98,6 +98,10 @@ function subscribe(listener: () => void) {
 const typingIn = (el: Element | null) =>
   el instanceof HTMLElement && !isUndoSink(el) && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
+// A wide button leaves a longer message a narrow column on phones: the button
+// goes below it there (app/globals.css). "Undo" stays beside its message.
+const stacks = (toast: Shown) => !!toast.action && toast.action.label.length > 12 && toast.text.length > 24;
+
 export function Toaster() {
   const t = useT();
   const keyHints = useKeyboardHints();
@@ -172,7 +176,7 @@ export function Toaster() {
     <div
       ref={ref}
       key={toast.id}
-      className={`toast toast-${toast.tone}${toast.tone === "error" ? " toast-error" : ""}`}
+      className={`toast toast-${toast.tone}${toast.tone === "error" ? " toast-error" : ""}${stacks(toast) ? " toast-stacks" : ""}`}
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

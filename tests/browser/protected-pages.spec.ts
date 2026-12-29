@@ -218,3 +218,30 @@ test("a locked database and whiteboard show the lock screen and open from it", a
   await command({ action: "page.delete", pageId: other });
   expect(errors, info.project.name).toEqual([]);
 });
+
+// Without a protection password the message leads to setting one. On phones its
+// wide button squeezed the message into a column of a few letters.
+test("the message about a missing protection password is readable", async ({ page }) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const workspaceId = boot.workspace.id;
+  const { id: spaceId } = await command({ action: "space.create", workspaceId, name: `Ohne Passwort ${Date.now()}` });
+  const { id } = await command({ action: "page.create", workspaceId, spaceId, title: "Vertrag" });
+  await page.goto(`/#page=${id}`);
+  await dismissWelcome(page);
+  await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await menuLevel(page);
+  await page.getByRole("menuitemcheckbox", { name: "Mit Passwort schützen", checked: false }).click();
+  const toast = page.locator(".toast").filter({ hasText: "Dieser Bereich hat noch kein Schutzpasswort." });
+  await expect(toast).toBeVisible();
+  expect((await toast.locator(".toast-message").boundingBox())!.width).toBeGreaterThan(200);
+  await toast.getByRole("button", { name: "Schutzpasswort festlegen" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Schutzpasswort", { exact: true })).toBeVisible();
+});
