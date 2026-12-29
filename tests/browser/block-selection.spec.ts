@@ -192,7 +192,7 @@ test("a rectangle from the margin chooses blocks; keys act on all of them", asyn
   await expect(page.locator(".document-block-marked")).toHaveCount(0);
   await page.keyboard.press("Enter");
   await page.keyboard.type("Danach");
-  await expect(p("Danach")).toHaveText("Danach");
+  await expect(editor.getByText("Danach", { exact: true })).toHaveCount(1);
   await expect(p("Echo")).toHaveText("Echo danach und mehr /xyzq");
   expect(errors).toEqual([]);
 });

@@ -548,9 +548,8 @@ export function useMindMap(api: MindMapApi) {
   // The undo offer after deleting topics undoes exactly that deletion: the
   // undo step itself while it is still the last one, else (edits since)
   // the deleted items come back as they were and the later edits stay.
-  function removedToast(n: number, removed: readonly WhiteboardItem[] = []) {
+  function removedToast(n: number, removed: readonly WhiteboardItem[] = [], text = t(`Ast gelöscht (${plural(t, n)})`, `Branch deleted (${plural(t, n)})`)) {
     if (!n) return;
-    const text = t(`Ast gelöscht (${plural(t, n)})`, `Branch deleted (${plural(t, n)})`);
     say(text);
     const { undo } = ref.current;
     undo.stopCapturing();
@@ -620,7 +619,9 @@ export function useMindMap(api: MindMapApi) {
     },
     removeOnly(id: string) {
       finish();
-      if (apply(mindRemoveOnly(storedNow(), id))) say(t("Thema gelöscht, seine Unterthemen rücken auf", "Topic deleted, its subtopics moved up"));
+      const now = storedNow();
+      if (apply(mindRemoveOnly(now, id)))
+        removedToast(1, now.filter((i) => i.id === id), t("Thema gelöscht, seine Unterthemen rücken auf", "Topic deleted, its subtopics moved up"));
     },
     edit(id: string) {
       startEdit(id);

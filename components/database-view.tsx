@@ -119,7 +119,7 @@ import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/lib/database-timeli
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
-import { firstView, shownView, useRememberView } from "./last-view";
+import { firstView, keepView, shownView, useSendPendingView } from "./last-view";
 import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
 import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
@@ -826,7 +826,7 @@ function DatabaseViewBody({
   useEffect(() => {
     if (searchRequest) setCompactSearch(true);
   }, [searchRequest]);
-  const [viewId, setViewId] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
+  const [viewId, setShownView] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
     [query, setQuery] = useState(""),
     // The one column the search looks in (#1171); "" every column.
     [searchIn, setSearchIn] = useState(""),
@@ -970,6 +970,13 @@ function DatabaseViewBody({
       setNewField(true);
     } else setConfig(true);
   };
+  // Every change of the view goes through here. It is remembered at once, not
+  // after drawing: a reload can come before a transition is drawn.
+  const setViewId = (id: string) => {
+    if (rememberView) keepView(page.id, id);
+    setShownView(id);
+  };
+  useSendPendingView(page.id, viewId, rememberView);
   useEffect(() => {
     if (!routeNavigation) return;
     const navigate = () => {
@@ -1238,7 +1245,12 @@ function DatabaseViewBody({
     // A table's frozen columns (#1172, lib/frozen-columns.ts): first, in order.
     frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
     visibleFields = frozenFirst(shownFields, frozenColumns);
-  useRememberView(page.id, view.id, rememberView);
+  // A tab or chip was chosen.
+  const switchView = (id: string) => {
+    // A transition lets <ViewTransition> cross-fade the views.
+    if (prefersReducedMotion()) setViewId(id);
+    else startTransition(() => setViewId(id));
+  };
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its
@@ -2985,9 +2997,10 @@ function DatabaseViewBody({
     if (await updateSchema(fields, [...views.slice(0, at), copy, ...views.slice(at)])) setViewId(copy.id);
   }
   // One view per database opens first; choosing it again goes back to the first tab.
-  function setDefaultView(id: string) {
+  async function setDefaultView(id: string) {
     const on = !views.find((v) => v.id === id)?.default;
-    return updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })));
+    // Who sets the default view expects to see it next time as well.
+    if ((await updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })))) && on && rememberView) keepView(page.id, id);
   }
   async function deleteView(id: string) {
     if (views.length < 2) return;
@@ -5842,8 +5855,7 @@ function DatabaseViewBody({
         onViewMenu={viewEditable ? (id) => openViewMenu(id, { x: 0, y: 0 }) : undefined}
         onView={(id) => {
           if (id === view.id) return;
-          if (prefersReducedMotion()) setViewId(id);
-          else startTransition(() => setViewId(id));
+          switchView(id);
         }}
         onAddView={
           viewEditable
@@ -6063,9 +6075,7 @@ function DatabaseViewBody({
                 className={`${v.id === view.id ? "selected" : ""}${viewDrop?.id === v.id ? (viewDrop.after ? " view-drop-after" : " view-drop-before") : ""}${draggedView === v.id ? " dragging" : ""}`}
                 onClick={() => {
                   if (pressTab.swallowed() || v.id === view.id) return;
-                  // A transition lets <ViewTransition> cross-fade the views.
-                  if (prefersReducedMotion()) setViewId(v.id);
-                  else startTransition(() => setViewId(v.id));
+                  switchView(v.id);
                 }}
                 onDoubleClick={() => viewEditable && setRenamingView(v.id)}
                 // A right-click, or a finger held on the tab (touch screens
@@ -6109,8 +6119,7 @@ function DatabaseViewBody({
                         key={v.id}
                         className="dropdown-item"
                         onSelect={() => {
-                          if (prefersReducedMotion()) setViewId(v.id);
-                          else startTransition(() => setViewId(v.id));
+                          switchView(v.id);
                         }}
                       >
                         <Icon />
