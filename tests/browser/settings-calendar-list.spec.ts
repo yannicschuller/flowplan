@@ -137,8 +137,8 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     await expect(icals.getByText(/Antwortet gerade nicht/)).toBeVisible();
     await icals.getByRole("button", { name: "Aktionen für Proton" }).click();
     await page.getByRole("menuitem", { name: "Umbenennen" }).click();
-    await page.getByRole("alertdialog").getByRole("textbox").fill("Privat (Proton)");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Speichern" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("Privat (Proton)");
+    await page.getByRole("dialog").getByRole("button", { name: "Speichern" }).click();
     await expect(icals.getByText("Privat (Proton)")).toBeVisible();
     await icals.getByRole("button", { name: "Aktionen für Privat (Proton)" }).click();
     await page.getByRole("menuitem", { name: "Entfernen" }).click();
