@@ -60,3 +60,14 @@ test("its own catalogue with the same texts as every other", async () => {
   assert.notEqual(translate("pt")("Anmelden", "Sign in"), "Entrar (BR)");
   registerCatalog("pt-BR", loaded);
 });
+
+test("neither version uses the everyday words of the other", () => {
+  const read = (code: string) => JSON.parse(readFileSync(new URL(`../locales/${code}.json`, import.meta.url), "utf8")) as Record<string, string>;
+  // Not the search words of settings and commands (all in lower case, both
+  // versions help there), nor the example that names a word of each.
+  const texts = (code: string) => Object.entries(read(code)).filter(([key]) => key !== key.toLowerCase() && !key.includes("“ficheiro”, not “arquivo”"));
+  const word = (words: string) => new RegExp(`(?<![\\p{L}-])(?:${words})(?!\\p{L})`, "iu");
+  const mixed = (code: string, words: RegExp) => texts(code).filter(([, text]) => words.test(text)).map(([key, text]) => `${key} → ${text}`);
+  assert.deepEqual(mixed("pt", word("usuári[oa]s?|celular(?:es)?|compartilh\\p{L}+|senhas?|equipes?|aplicativos?|gerenci\\p{L}+|você está")), []);
+  assert.deepEqual(mixed("pt-BR", word("ficheiros?|utilizador(?:es)?|telemóve(?:l|is)|ecrãs?|palavras?-passe|partilh\\p{L}+|equipas?|encripta\\p{L}+|registos?")), []);
+});

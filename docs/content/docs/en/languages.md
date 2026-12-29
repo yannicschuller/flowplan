@@ -1,11 +1,11 @@
 ---
-keywords: language, translation, German, English, French, Chinese, Russian, Polish, Portuguese, Spanish, Español, Hindi, हिन्दी, India, Traditional Chinese, 繁體中文, zh-Hant, Taiwan, Hong Kong, help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
+keywords: language, translation, German, English, French, Chinese, Russian, Polish, Portuguese, Brazilian Portuguese, Brazil, pt-BR, Spanish, Español, Hindi, हिन्दी, India, Traditional Chinese, 繁體中文, zh-Hant, Taiwan, Hong Kong, help translate, translate.flowplan.org, community, time format, 24-hour clock, 12-hour clock, AM/PM
 new: help-translate 2026-11-17
 ---
 
 # Languages and translations
 
-Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Hindi** (हिन्दी), **Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English is British English, and there is also **English (US)**: dates with the month first, weeks starting on Sunday and the interface in [American spelling](#english-british-or-american). Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
+Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Hindi** (हिन्दी), **Polish** (Polski), **European Portuguese** (Português (Portugal)), **Brazilian Portuguese** (Português (Brasil)), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English is British English, and there is also **English (US)**: dates with the month first, weeks starting on Sunday and the interface in [American spelling](#english-british-or-american). Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
 
 > [!TIP]
 > Help bring Flowplan to your language: at [translate.flowplan.org](https://translate.flowplan.org) you translate right in the browser, signed in with GitHub – [here’s how](#help-translate).
@@ -20,7 +20,9 @@ Spanish (Español) is a neutral Spanish for Spain and Latin America, using “t�
 
 Hindi (हिन्दी) is standard Hindi in Devanagari script, using the polite “आप”. Every Hindi browser gets it (`hi`, `hi-IN`); browsers set to Indian English (`en-IN`) stay with English. {since=0.15.0}
 
-Dates, times and numbers follow the language (French: `fr-FR`, e.g. “15 oct. 2026” and “2 400,5”; Chinese: `zh-CN`, e.g. “2026年10月15日”; Russian: `ru-RU`, e.g. “15 окт. 2026 г.” and “2 400,5”; Polish: `pl-PL`; Portuguese: `pt-PT`; Spanish: `es-ES`, e.g. “15 oct 2026” and “2400,5” {since=0.15.0}; Hindi: `hi-IN`, e.g. “15 अक्टू॰ 2026” and “12,34,567.5” with Indian digit grouping {since=0.15.0}). Calculations in notes use the decimal comma in French, Polish, Portuguese, Russian and Spanish as well. Calendars start the week on Sunday in English (US) and on Monday in every other language – unless the view sets its own week start.
+Portuguese comes in two versions: **Português (Portugal)** and **Português (Brasil)**, each with texts of its own (“ficheiro”, “ecrã” and “palavra-passe” or “arquivo”, “tela” and “senha”). Browsers set to Brazilian Portuguese (`pt-BR`) get the Brazilian one, all other Portuguese browsers (`pt`, `pt-PT`, `pt-AO` …) the European one. Whoever picked Portuguese earlier keeps the European one and switches in the language menu. {since=0.17.1}
+
+Dates, times and numbers follow the language (French: `fr-FR`, e.g. “15 oct. 2026” and “2 400,5”; Chinese: `zh-CN`, e.g. “2026年10月15日”; Russian: `ru-RU`, e.g. “15 окт. 2026 г.” and “2 400,5”; Polish: `pl-PL`; Portuguese: `pt-PT`, Brazilian `pt-BR` {since=0.17.1}; Spanish: `es-ES`, e.g. “15 oct 2026” and “2400,5” {since=0.15.0}; Hindi: `hi-IN`, e.g. “15 अक्टू॰ 2026” and “12,34,567.5” with Indian digit grouping {since=0.15.0}). Calculations in notes use the decimal comma in French, Polish, Portuguese, Russian and Spanish as well. Calendars start the week on Sunday in English (US) and Brazilian Portuguese and on Monday in every other language – unless the view sets its own week start.
 
 ### Time format: 24 or 12 hours {since=0.14.0}
 
@@ -50,7 +52,7 @@ This covers the interface, e-mails, push notifications, messages from the server
 
 ## Help translate
 
-At **[translate.flowplan.org](https://translate.flowplan.org)** the community translates Flowplan right in the browser – no Git, no tools of your own, no need to touch the catalogues. It covers the texts of the web app, the app for iPhone, iPad and Android (with widgets, Siri commands and the app store texts) and the desktop app. Today that means **French**, **Simplified Chinese**, **Russian**, **Polish**, **Portuguese** and, for the web app, **Traditional Chinese** {since=0.14.2}; German and English are the originals and are only shown there. The tool is free, without tracking and open source ([flowplan-translate on GitHub](https://github.com/yannicschuller/flowplan-translate)).
+At **[translate.flowplan.org](https://translate.flowplan.org)** the community translates Flowplan right in the browser – no Git, no tools of your own, no need to touch the catalogues. It covers the texts of the web app, the app for iPhone, iPad and Android (with widgets, Siri commands and the app store texts) and the desktop app. Today that means **French**, **Simplified Chinese**, **Russian**, **Polish**, **Portuguese** (European) and, for the web app, **Traditional Chinese** {since=0.14.2}; German and English are the originals and are only shown there. The tool is free, without tracking and open source ([flowplan-translate on GitHub](https://github.com/yannicschuller/flowplan-translate)).
 
 ::: steps
 
