@@ -171,18 +171,18 @@ test("a rectangle from the margin chooses blocks; keys act on all of them", asyn
   await expect(page.locator(".document-block-marked")).toHaveCount(0);
   await expect(editor).toBeFocused();
   // Esc and Enter in quick succession: Enter ends the choice with the caret
-  // at the block's start, and what is typed right after lands there – the
-  // focus the choice took a frame later does not take the keys away.
+  // at the end of the block's text, and what is typed right after lands
+  // there – the focus the choice took a frame later does not take the keys away.
   await page.keyboard.press("Escape");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("Vor ");
-  await expect(p("Echo")).toHaveText("Vor Echo");
+  await page.keyboard.type(" danach");
+  await expect(p("Echo")).toHaveText("Echo danach");
   await expect(editor).toBeFocused();
   // Typing on with the block chosen writes at its end, the first letter too.
   await page.keyboard.press("Escape");
-  await expect.poll(() => marked(page)).toEqual(["Vor Echo"]);
+  await expect.poll(() => marked(page)).toEqual(["Echo danach"]);
   await page.keyboard.type(" und mehr");
-  await expect(p("Echo")).toHaveText("Vor Echo und mehr");
+  await expect(p("Echo")).toHaveText("Echo danach und mehr");
   await expect(page.locator(".document-block-marked")).toHaveCount(0);
   // Esc behind a "/" word without matches belongs to the menu that closed:
   // the caret stays, Enter starts the next line.
@@ -193,7 +193,7 @@ test("a rectangle from the margin chooses blocks; keys act on all of them", asyn
   await page.keyboard.press("Enter");
   await page.keyboard.type("Danach");
   await expect(p("Danach")).toHaveText("Danach");
-  await expect(p("Echo")).toHaveText("Vor Echo und mehr /xyzq");
+  await expect(p("Echo")).toHaveText("Echo danach und mehr /xyzq");
   expect(errors).toEqual([]);
 });
 

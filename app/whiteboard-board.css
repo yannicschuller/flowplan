@@ -1180,6 +1180,12 @@ p.wb-frame-notes {
 .whiteboard-embed:has(.wb-static.wb-dark-canvas) {
   background: var(--bg);
 }
+/* An embedded board without a canvas to show (empty, not available, still
+   loading) has no .wb-static that would say so: in dark mode the page's
+   colour, not the light canvas. */
+[data-theme="dark"] .whiteboard-embed:not(:has(.wb-static)) {
+  background: var(--bg);
+}
 /* "Dunkel" (#1374): the dark canvas in light mode brings the dark theme's
    colours along (globals.css [data-theme="dark"]), so the rules above and
    the parts inside read the same as in dark mode. */
