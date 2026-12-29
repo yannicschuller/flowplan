@@ -28,6 +28,7 @@ export function bytes(value: number) {
 // "7 days" or "24 hours" of the cache's age limit.
 function unusedFor(t: Awaited<ReturnType<typeof useT>>, seconds: number) {
   if (seconds >= 86_400 && seconds % 86_400 === 0) return counted(t, "days", seconds / 86_400);
+  if (seconds < 3_600) return t(`${number(Math.round(seconds / 60))} Min.`, `${number(Math.round(seconds / 60))} min`);
   const hours = Math.round(seconds / 360) / 10;
   return t(`${number(hours)} Std.`, `${number(hours)} h`);
 }

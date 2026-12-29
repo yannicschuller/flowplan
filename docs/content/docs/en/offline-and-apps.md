@@ -59,8 +59,6 @@ Without a connection, Flowplan also shows the date of the copy when it is older 
 
 Changes to records without a connection appear in the views right away and are collected on the device. As soon as the connection is back, they go to the server one after another. If the server is briefly unreachable while they are sent (say, during a restart), the changes stay queued and go out on the next attempt instead of being discarded. If someone changed the same record in the meantime, Flowplan merges the changes field by field; if the same field was changed on both sides or the record was deleted, you decide in the conflict dialog.
 
-A new page title waits on the device in the same way. {since=0.17.1} If someone else renamed the page in the meantime, their title stays and a message names both.
-
 > [!NOTE]
 > A database's schema – properties and views – can only be changed with a connection.
 

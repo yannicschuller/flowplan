@@ -59,8 +59,6 @@ Ohne Verbindung zeigt Flowplan außerdem das Datum der Kopie, wenn sie älter al
 
 Änderungen an Einträgen ohne Verbindung erscheinen sofort in den Ansichten und werden auf dem Gerät gesammelt. Sobald die Verbindung zurück ist, gehen sie der Reihe nach an den Server. Ist der Server dabei kurz nicht erreichbar (etwa während eines Neustarts), bleiben die Änderungen in der Warteschlange und gehen beim nächsten Versuch hinaus, statt verworfen zu werden. Hat jemand denselben Eintrag inzwischen geändert, führt Flowplan die Änderungen Feld für Feld zusammen; wurde dasselbe Feld auf beiden Seiten geändert oder der Eintrag gelöscht, entscheidest du im Konfliktdialog.
 
-Ein neuer Seitentitel wartet genauso auf dem Gerät. {since=0.17.1} Hat inzwischen jemand anderes die Seite umbenannt, bleibt dessen Titel, und eine Meldung nennt dir beide.
-
 > [!NOTE]
 > Das Schema einer Datenbank – Eigenschaften und Ansichten – lässt sich nur mit Verbindung ändern.
 
