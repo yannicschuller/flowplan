@@ -266,6 +266,42 @@ test("offline the page says so instead of reloading", async () => {
   assert.match(String(p.message()!.children[0].children[1].textContent), /Keine Verbindung/);
 });
 
+test("the message about the connection goes by itself: back online the page loads again, once", async () => {
+  const p = page({ styled: false, server: null });
+  await p.load();
+  assert.ok(p.message());
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1);
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1, "no loop");
+});
+
+// The connection dropped while the workspace's own files were still loading:
+// the page has its styles and its scripts run, lib/page-code.ts tries again.
+test("offline a part that did not load covers no working page; an update is still noticed later", async () => {
+  const p = page({ server: null });
+  p.fire("error", { target: element("script", { src: "/_next/static/chunks/part.js" }) });
+  await p.flush();
+  assert.equal(p.message(), undefined);
+  await p.load();
+  assert.equal(p.message(), undefined);
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 0, "the same build: nothing to load again");
+  const old = page({ server: null });
+  old.fire("error", { target: element("script", { src: "/_next/static/chunks/part.js" }) });
+  await old.flush();
+  await old.load();
+  old.net.server = "B";
+  old.fire("online");
+  await old.flush();
+  assert.equal(old.replaced.length, 1);
+});
+
 test("a working page asks nobody and drops the reload's mark from its address", async () => {
   const p = page({ url: `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x` });
   await p.load();

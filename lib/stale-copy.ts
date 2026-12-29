@@ -91,6 +91,11 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 //   CHECK_GAP), the return to a page (visibilitychange) when a newer build
 //   was seen or the last check is RETURN_GAP ago, and "online" when the
 //   last check found no server. A page of the same build never reloads.
+//   Without a connection neither says more than the app itself: a page with
+//   its styles whose scripts run (window.next) lost a part it loads on demand
+//   (lib/page-code.ts and components/load-view.tsx try that again), so no
+//   message covers it. The message about the connection reloads the page
+//   once by itself when the connection is back.
 // - The live server's build comes from the health check's BUILD_HEADER;
 //   its body is not needed and is cancelled (unread, in a page a service
 //   worker controls, the request would stay open).
@@ -146,7 +151,7 @@ var inner=document.createElement("div");inner.style.maxWidth="420px";var h=docum
 var p=document.createElement("p");p.style.margin="0 0 20px";p.textContent=offline?say("Keine Verbindung – und die gespeicherte Kopie auf diesem Gerät ist unvollständig. Versuche es wieder, wenn du online bist.","No connection – and the copy stored on this device is incomplete. Try again when you are online."):say("Wahrscheinlich wurde Flowplan aktualisiert, während dieses Gerät noch eine ältere Kopie gespeichert hatte.","Flowplan was probably updated while this device still kept an older copy.");
 var button=function(text,run){var b=document.createElement("button");b.type="button";b.textContent=text;b.style.cssText="margin:4px;padding:8px 16px;font:inherit;border-radius:8px;cursor:pointer";b.addEventListener("click",run);return b};
 inner.appendChild(h);inner.appendChild(p);inner.appendChild(button(say("Neu laden","Reload"),function(){reload(false,true)}));inner.appendChild(button(say("Zwischenspeicher leeren","Clear cache"),function(){reload(true,true)}));if(inApp())inner.appendChild(button(say("Profil wechseln","Switch profile"),switchServer));box.appendChild(inner);document.documentElement.appendChild(box)};
-var fail=function(kind){if(done||busy)return;if(isCopy()){if(kind==="boot"){done=true;post({type:"staleCopy",build:BUILD,copy:true});setTimeout(function(){message(navigator.onLine===false)},3000)}return}busy=true;asked=Date.now();server().then(function(answer){busy=false;retry=!answer;var s=step(kind,BUILD,answer,recent());if(s==="none")return;done=true;if(s==="reload")reload(false,!!(answer&&answer.build&&answer.build!==BUILD));else message(!answer)})};
+var fail=function(kind){if(done||busy)return;if(isCopy()){if(kind==="boot"){done=true;post({type:"staleCopy",build:BUILD,copy:true});setTimeout(function(){message(navigator.onLine===false)},3000)}return}busy=true;asked=Date.now();server().then(function(answer){busy=false;retry=!answer;if(kind==="boot"&&!answer&&window.next&&styled())return;var s=step(kind,BUILD,answer,recent());if(s==="none")return;done=true;if(s==="reload")reload(false,!!(answer&&answer.build&&answer.build!==BUILD));else{message(!answer);if(!answer)addEventListener("online",function(){if(!recent())reload(false,true)})}})};
 var check=function(gap){if(Date.now()-asked>=gap)fail("later")};
 addEventListener("error",function(e){if(appFile(e.target))fail(loaded?"later":"boot");else if(e.error&&e.error.name==="ChunkLoadError")fail("later");else if(loaded&&e.error)check(${CHECK_GAP})},true);
 addEventListener("unhandledrejection",function(e){if(e.reason&&e.reason.name==="ChunkLoadError")fail("later")});

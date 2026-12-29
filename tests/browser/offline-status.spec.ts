@@ -80,7 +80,7 @@ test("a connection that drops while the workspace loads does not take it away", 
   gone = true;
   await page.waitForTimeout(1500);
   await expect(page.locator(".topbar")).toBeVisible();
-  await expect(page.locator(".app-error")).toHaveCount(0);
+  await expect(page.locator(".app-error, #flowplan-stale")).toHaveCount(0);
   await context.setOffline(false);
   // Its code came: the search opens.
   await expect(async () => {
