@@ -178,7 +178,8 @@
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 8px;
 }
-.query-card {
+/* Over the rules for lists in a document (.document-editor … li). */
+.query-block .query-cards > .query-card {
   display: grid;
   align-content: start;
   gap: 3px;

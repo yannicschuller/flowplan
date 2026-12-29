@@ -700,6 +700,7 @@ function DocumentEditor({
   // The key of the last keydown: Android's on-screen keyboards report
   // "Unidentified", so "@" and "/" open their menus from the text (#207).
   const lastKey = useRef("");
+  const boardSearchField = useRef<HTMLInputElement>(null);
   const [boardPicker, setBoardPicker] = useState(false),
     [boardSearch, setBoardSearch] = useState("");
   const creatingBoard = useOnce();
@@ -4917,14 +4918,18 @@ function DocumentEditor({
         open={boardPicker}
         title={t("Whiteboard einbetten", "Embed whiteboard")}
         onClose={() => setBoardPicker(false)}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          boardSearchField.current?.focus();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           editor?.commands.focus();
         }}
       >
         <input
+          ref={boardSearchField}
           aria-label={t("Whiteboard suchen", "Search whiteboard")}
-          autoFocus
           value={boardSearch}
           onChange={(event) => setBoardSearch(event.target.value)}
           placeholder={t("Whiteboard suchen …", "Search whiteboards …")}
