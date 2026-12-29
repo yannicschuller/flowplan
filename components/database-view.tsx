@@ -119,7 +119,7 @@ import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/lib/database-timeli
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
-import { firstView, shownView, useRememberView } from "./last-view";
+import { firstView, keepView, shownView, useRememberView } from "./last-view";
 import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
 import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
@@ -2985,9 +2985,10 @@ function DatabaseViewBody({
     if (await updateSchema(fields, [...views.slice(0, at), copy, ...views.slice(at)])) setViewId(copy.id);
   }
   // One view per database opens first; choosing it again goes back to the first tab.
-  function setDefaultView(id: string) {
+  async function setDefaultView(id: string) {
     const on = !views.find((v) => v.id === id)?.default;
-    return updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })));
+    // Who sets the default view expects to see it next time as well.
+    if ((await updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })))) && on && rememberView) keepView(page.id, id);
   }
   async function deleteView(id: string) {
     if (views.length < 2) return;

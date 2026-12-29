@@ -63,7 +63,9 @@ test("typing “- [ ] ” makes a task, undo brings the typed text back", async 
   await page.keyboard.press("ControlOrMeta+Shift+z");
   await expect(tasks).toHaveCount(1);
   await page.keyboard.type("Milch");
-  await expect(tasks).toHaveText("Milch");
+  // Without the checkbox's hidden label.
+  const texts = tasks.locator(":scope > div > p");
+  await expect(texts).toHaveText("Milch");
   await expect(tasks.getByRole("checkbox")).not.toBeChecked();
   // Two Enters leave the list.
   await page.keyboard.press("Enter");
@@ -71,6 +73,6 @@ test("typing “- [ ] ” makes a task, undo brings the typed text back", async 
   await page.keyboard.type("Dazwischen");
   await page.keyboard.press("Enter");
   await page.keyboard.type("- [x] Brot");
-  await expect(tasks).toHaveText(["Milch", "Brot"]);
+  await expect(texts).toHaveText(["Milch", "Brot"]);
   await expect(tasks.nth(1).getByRole("checkbox")).toBeChecked();
 });

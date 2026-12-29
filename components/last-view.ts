@@ -47,6 +47,16 @@ export const shownView = (databaseId: string, stored: string | null | undefined)
 export const firstView = <V extends { id: string; default?: boolean }>(views: readonly V[], last: string | null): V =>
   views.find((v) => v.id === last) || views.find((v) => v.default) || views[0];
 
+// The database opens in this view next time.
+export function keepView(databaseId: string, viewId: string) {
+  opened.set(databaseId, viewId);
+  const cache = appCache();
+  const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
+  if (kept) cache.set(pageKey(databaseId), { ...kept.value, lastView: viewId }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
+  pending.set(databaseId, viewId);
+  send(databaseId, viewId);
+}
+
 // `viewId`: the view shown now. The one the database opened with is not
 // stored: only a change is.
 export function useRememberView(databaseId: string, viewId: string, on: boolean) {
@@ -62,11 +72,6 @@ export function useRememberView(databaseId: string, viewId: string, on: boolean)
   useEffect(() => {
     if (!on || last.current === viewId) return;
     last.current = viewId;
-    opened.set(databaseId, viewId);
-    const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
-    if (kept) cache.set(pageKey(databaseId), { ...kept.value, lastView: viewId }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
-    pending.set(databaseId, viewId);
-    send(databaseId, viewId);
+    keepView(databaseId, viewId);
   }, [databaseId, viewId, on]);
 }
