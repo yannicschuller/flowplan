@@ -1,0 +1,5 @@
+{
+  "section": "improvements",
+  "de": "Bricht die Verbindung kurz ab, während Flowplan lädt, bleibt die Seite stehen und lädt von selbst weiter, statt dauerhaft „Nicht offline verfügbar“ zu zeigen.",
+  "en": "If the connection drops for a moment while Flowplan loads, the page stays and carries on by itself instead of showing “Not available offline” for good."
+}

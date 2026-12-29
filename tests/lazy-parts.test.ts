@@ -24,6 +24,8 @@ const walk = (dir: string): string[] =>
 test("every part loaded on demand goes through loadView", () => {
   // The page itself, whose code comes with it: without it there is no page.
   const page = new Set(["components/app-entry.tsx", "components/sign-in-entry.tsx"]);
+  for (const file of page)
+    for (const m of readFileSync(file, "utf8").matchAll(/^export const .*dynamic\(.*|^const .*dynamic\(.*/gm)) assert.match(m[0], /dynamic\(\(\) => pageCode\(/, `${file}: tried again after a dropped connection (lib/page-code.ts)`);
   let seen = 0;
   for (const file of [...walk("components"), ...walk("app")]) {
     if (page.has(file)) continue;

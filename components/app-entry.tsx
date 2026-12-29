@@ -8,9 +8,10 @@
 // with the page, the gate's path loads it only when needed.
 import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
+import { pageCode } from "@/lib/page-code";
 
-const WorkspaceApp = dynamic(() => import("./workspace-app"));
-const StartGate = dynamic(() => import("./start-capture").then((m) => m.StartGate));
+const WorkspaceApp = dynamic(() => pageCode(() => import("./workspace-app")));
+const StartGate = dynamic(() => pageCode(() => import("./start-capture").then((m) => m.StartGate)));
 type Props = ComponentProps<typeof import("./workspace-app").default>;
 
 export function AppEntry({ startGate, ...props }: Props & { startGate: boolean }) {
