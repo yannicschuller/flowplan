@@ -1,7 +1,7 @@
 {
   "section": "improvements",
-  "de": "Ist die Verbindung zurück, verschwindet die Meldung „Keine Verbindung“, und Flowplan sagt kurz „Wieder online, alles übertragen.“ Die Erklärung hinter dem Offline-Symbol bleibt am Handy ganz auf dem Bildschirm.",
-  "en": "Once the connection is back, the “No connection” message goes away and Flowplan briefly says “Back online, everything sent.” On phones, the note behind the offline icon stays fully on screen.",
+  "de": "Ist die Verbindung zurück, verschwindet die Meldung „Keine Verbindung“, und Flowplan sagt kurz „Wieder online, alles übertragen.“, sobald wirklich nichts mehr wartet, auch keine Chat-Nachricht. Die Erklärung hinter dem Offline-Symbol bleibt am Handy ganz auf dem Bildschirm.",
+  "en": "Once the connection is back, the “No connection” message goes away and Flowplan briefly says “Back online, everything sent.” once nothing is waiting any more, chat messages included. On phones, the note behind the offline icon stays fully on screen.",
   "fr": "Une fois la connexion rétablie, le message « Pas de connexion » disparaît et Flowplan indique brièvement « De nouveau en ligne, tout est envoyé. » Sur téléphone, la note de l’icône hors ligne reste entièrement à l’écran.",
   "zh": "恢复连接后，“无连接”提示会消失，并短暂显示“已重新联网，全部已传输。”；在手机上，离线图标的说明会完整显示在屏幕内。"
 }
