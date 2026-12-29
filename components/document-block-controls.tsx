@@ -438,6 +438,9 @@ export function DocumentBlockControls({
   // mouse, the block with the caret, a chosen block and a handle with
   // keyboard focus – or everywhere (Settings › Appearance › Editor).
   const handlesAlways = useBlockHandlesAlways();
+  // A page opened for reading or locked is written in later with the same
+  // editor: what listens for the mouse and the keys starts then (#1928).
+  const canWrite = !!editor?.isEditable;
   const [hovered, setHovered] = useState<number | null>(null);
   // The caret counts once the document has been in use (focused): a page
   // just opened shows no handle at its first block.
@@ -1784,7 +1787,7 @@ export function DocumentBlockControls({
   // already selected chooses all blocks. Only when nothing else took the
   // key (the "/" menu, a calculation hint, a dialog's own Esc).
   useEffect(() => {
-    if (!editor?.isEditable) return;
+    if (!editor || !canWrite) return;
     const host = surface.current;
     if (!host) return;
     // Esc after every other handler of the editor (the "/" menu, a
@@ -1846,13 +1849,13 @@ export function DocumentBlockControls({
       host.removeEventListener("keydown", all, true);
       if (!editor.isDestroyed) editor.unregisterPlugin(blockEscapeKey);
     };
-  }, [editor]);
+  }, [editor, canWrite]);
   // The rectangle: pressed with the mouse in the page margin or empty space
   // (not on text, a control or a menu) and dragged; every block it touches
   // is chosen while dragging. A rectangle inside one container (a list, a
   // toggle, a callout) chooses the blocks inside it.
   useEffect(() => {
-    if (!editor?.isEditable || picking) return;
+    if (!editor || !canWrite || picking) return;
     const down = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" || event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
       const host = surface.current;
@@ -1905,7 +1908,7 @@ export function DocumentBlockControls({
     };
     document.addEventListener("pointerdown", down);
     return () => document.removeEventListener("pointerdown", down);
-  }, [editor, picking, menu]);
+  }, [editor, canWrite, picking, menu]);
   // The blocks the rectangle (window coordinates) touches: its height
   // decides; the outermost level it covers more than one block of, or
   // the blocks inside the one container it lies in.
@@ -2782,7 +2785,7 @@ export function DocumentBlockControls({
   const scoped = useRef<HTMLElement | null>(null);
   useEffect(() => () => scoped.current?.classList.remove("toggle-scope"), []);
   useEffect(() => {
-    if (!editor?.isEditable || picking) return;
+    if (!editor || !canWrite || picking) return;
     // At most once a frame (#546): the pointer reports every pixel, the
     // layout reads and the search below need only its latest position.
     let frame = 0;
@@ -2858,7 +2861,7 @@ export function DocumentBlockControls({
       document.documentElement.removeEventListener("pointerleave", leave);
       dom.removeEventListener("keydown", typing);
     };
-  }, [editor, picking]);
+  }, [editor, canWrite, picking]);
   // "+" (#236): an empty block below the block (⌥/Alt: above) with the "/"
   // menu open, as if "/" had been typed there. An empty paragraph itself
   // takes the "/".

@@ -102,6 +102,10 @@ test("a page opened for reading has the / menu and the block handles once one ed
   await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Backspace");
+  // Esc in a block chooses it.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".document-block-marked")).toHaveCount(1);
+  await content(page).locator("p").first().click();
   await page.keyboard.type("@");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
