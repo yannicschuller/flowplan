@@ -196,7 +196,8 @@ const shorthand = {
 // "+ Property" (flowplan#1936): values by property id for a new record of the
 // database `targetId`, as GET /api/mobile/capture/fields lists them. More
 // than the instance takes is ignored (lib/capture-fields.ts).
-const captureFieldsInput = { fields: z.record(z.string().max(200), z.unknown()).optional() };
+// `templateId` (#1937): a record template of it; null: none, missing: the default.
+const captureFieldsInput = { fields: z.record(z.string().max(200), z.unknown()).optional(), templateId: uuid.nullable().optional() };
 
 export const actionSchemas = {
   // `parse` (flowplan#1042): the title's shorthand ("morgen 15 Uhr", "jeden

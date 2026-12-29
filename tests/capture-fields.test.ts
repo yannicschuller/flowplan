@@ -250,6 +250,7 @@ test("capture.record and the apps' capture take `fields`, checked like the deskt
     { id: "web", name: "Web", type: "url" },
     { id: "secret", name: "Geheim", type: "text", access: { write: "owners" } },
   ]);
+  const template1937 = randomUUID();
   const due = new Date(Date.now() + 86_400_000).toISOString();
   const rowId = randomUUID();
   const body = { action: "capture.record", pageId: board1936, rowId, title: "Mira", text: "Notiz", fields: { kind: "NPC", tags: ["Elf"], when: due, link: [hojkant], done: true, secret: "x", bad: "NOPE" }, timeZone: "Europe/Berlin" };
@@ -276,6 +277,16 @@ test("capture.record and the apps' capture take `fields`, checked like the deskt
   const plain = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Turm", fields: { kind: "Ort", bad: "NOPE" } })) as { rowId: string; skipped?: string[] };
   assert.equal((await cellsOf(plain.rowId)).kind, "Ort");
   assert.deepEqual(plain.skipped, ["Art 2"]);
+  // A record template (#1937): its values under those set here.
+  await run("INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)", template1937, board1936, "NPC", JSON.stringify({ kind: "NPC", tags: ["Elf"] }), "<p>Vorlagentext</p>", 0, O.id);
+  assert.deepEqual((await D.captureFields(anna, { target: board1936 })).templates, [{ id: template1937, name: "NPC", default: false }]);
+  const from = (await command(anna, { action: "capture.record", pageId: board1936, title: "Tova", templateId: template1937, fields: { tags: ["Zwerg"] } })) as { rowId: string };
+  const made1937 = await cellsOf(from.rowId);
+  assert.equal(made1937.kind, "NPC");
+  assert.deepEqual(made1937.tags, ["Zwerg"]);
+  assert.match((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", from.rowId))!.html, /Vorlagentext/);
+  const phone = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Ivo", parse: true, today: TODAY, templateId: template1937 })) as { rowId: string };
+  assert.equal((await cellsOf(phone.rowId)).kind, "NPC");
   // With the shorthand: lists together, single values as picked.
   const both = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Wald #elf", parse: true, today: TODAY, locale: "de", fields: { tags: ["Zwerg"], kind: "Ort" } })) as { rowId: string };
   const merged = await cellsOf(both.rowId);

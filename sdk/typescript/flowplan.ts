@@ -181,6 +181,7 @@ export type WidgetActionCaptureNote = {
   text?: string;
   due?: string;
   fields?: Record<string, unknown>;
+  templateId?: string | null;
   parse?: boolean;
   today?: string;
   locale?: "de" | "en" | "fr";
@@ -195,6 +196,7 @@ export type WidgetActionCaptureTask = {
   text?: string;
   due?: string;
   fields?: Record<string, unknown>;
+  templateId?: string | null;
   parse?: boolean;
   today?: string;
   locale?: "de" | "en" | "fr";
@@ -8492,9 +8494,14 @@ export class FlowplanClient {
   }>("POST", `/api/capture/save`, { json: body }, options);
   }
 
-  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
+  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties; `templates` the database's record templates (since 0.17.1, flowplan#1937). A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
   async captureFields(query?: { target?: string }, options?: RequestOptions): Promise<{
     target?: Record<string, unknown>;
+    templates?: {
+      id: string;
+      name: string;
+      default?: boolean;
+    }[];
     fields: ({
       id: string;
       name: string;
@@ -8514,6 +8521,11 @@ export class FlowplanClient {
   }> {
     return this.json<{
     target?: Record<string, unknown>;
+    templates?: {
+      id: string;
+      name: string;
+      default?: boolean;
+    }[];
     fields: ({
       id: string;
       name: string;
@@ -10653,7 +10665,7 @@ export class FlowplanClient {
     return this.json<WidgetDataResponse>("POST", `/api/mobile/widgets/data`, { json: body }, options);
   }
 
-  /** What a widget, Live Activity or Shortcut does — Capture a note or task (since 0.17.1 into a database with `fields`: values by property id; `skipped` in the answer names those not taken), upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action) */
+  /** What a widget, Live Activity or Shortcut does — Capture a note or task (since 0.17.1 into a database with `fields`: values by property id; `skipped` in the answer names those not taken; `templateId`: a record template, null for none), upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action) */
   async widgetAction(body: WidgetAction, options?: RequestOptions): Promise<{
     ok: boolean;
     action: string;
@@ -10906,9 +10918,14 @@ export class FlowplanClient {
   }>("GET", `/api/mobile/capture/entries`, { query }, options);
   }
 
-  /** Properties quick capture can set — Since 0.17.1 (flowplan#1936), as the same address without `mobile`, for the `fields` of `capture.note` and `capture.task`. For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/fields) */
+  /** Properties quick capture can set — Since 0.17.1 (flowplan#1936), as the same address without `mobile`, for the `fields` of `capture.note` and `capture.task`. For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties; `templates` the database's record templates (since 0.17.1, flowplan#1937). A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/fields) */
   async mobileCaptureFields(query?: { target?: string }, options?: RequestOptions): Promise<{
     target?: Record<string, unknown>;
+    templates?: {
+      id: string;
+      name: string;
+      default?: boolean;
+    }[];
     fields: ({
       id: string;
       name: string;
@@ -10928,6 +10945,11 @@ export class FlowplanClient {
   }> {
     return this.json<{
     target?: Record<string, unknown>;
+    templates?: {
+      id: string;
+      name: string;
+      default?: boolean;
+    }[];
     fields: ({
       id: string;
       name: string;

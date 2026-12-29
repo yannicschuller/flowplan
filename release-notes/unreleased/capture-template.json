@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "„Schnell erfassen“ im Browser lässt dich eine Datensatzvorlage der Datenbank wählen, etwa „NPC aus Crestvale“: Ihre Eigenschaften und ihr Inhalt kommen gleich mit.",
+  "en": "Quick capture in the browser lets you choose a record template of the database, such as “Crestvale NPC”: its properties and content come along right away.",
+  "fr": "La capture rapide dans le navigateur permet de choisir un modèle d’enregistrement de la base de données : ses propriétés et son contenu sont repris aussitôt.",
+  "zh": "浏览器中的快速记录可以选择数据库的记录模板：其属性和内容会立即带入。",
+  "issues": [
+    1937
+  ]
+}

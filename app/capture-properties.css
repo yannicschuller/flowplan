@@ -6,6 +6,10 @@
   min-width: 0;
   margin-bottom: 18px;
 }
+/* The form's label, without its distance below: the grid has the gap. */
+.capture-properties > .capture-template {
+  margin-bottom: 0;
+}
 .capture-property-list {
   display: grid;
   gap: 8px;

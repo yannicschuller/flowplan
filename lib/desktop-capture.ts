@@ -323,7 +323,9 @@ const targetSchema = z.union([z.uuid(), z.literal("inbox")]).default("inbox");
 export async function captureFields(user: Identity, raw: unknown) {
   const targetId = targetSchema.parse((raw as { target?: unknown })?.target ?? undefined);
   const { page, properties } = await resolveTarget(user, targetId, "", false);
-  return { target: { id: page.id, kind: page.kind }, ...(await captureFieldsOf(user, page, () => members(page.workspace_id), properties)) };
+  // The record templates to choose from (#1937), as in the targets.
+  const templates = page.kind === "database" ? (await rowTemplates(page.id)).slice(0, 50).map((r) => ({ id: r.id, name: r.name, default: !!r.is_default })) : [];
+  return { target: { id: page.id, kind: page.kind }, templates, ...(await captureFieldsOf(user, page, () => members(page.workspace_id), properties)) };
 }
 // Records of a relation property's database by title (`q`; empty: the most
 // recently changed), only those the person may read.

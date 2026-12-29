@@ -28,11 +28,16 @@ test("quick capture: properties of the new record", async ({ page }) => {
     { id: "home", name: "Wohnort", type: "relation", relationPage: places },
     { id: "age", name: "Alter", type: "number" },
   ]);
+  // A record template (#1937) from a record.
+  const { rowId: sample } = await command({ action: "capture.record", pageId: people, title: "Muster", fields: { kind: "Held", age: 7 } });
+  const templated = await page.request.post("/api/command", { headers: { origin }, data: { action: "row.template.save", pageId: people, rowId: sample, name: "Heldin" } });
+  expect(templated.ok(), await templated.text()).toBe(true);
   await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: people });
 
   await page.goto("/#capture");
   const sheet = page.getByRole("dialog", { name: "Erfassen" });
   await sheet.getByLabel("Titel", { exact: true }).fill("Mira");
+  await sheet.getByLabel("Vorlage", { exact: true }).selectOption({ label: "Heldin" });
   const add = async (name: string) => {
     await sheet.getByRole("button", { name: "Eigenschaft", exact: true }).click();
     await page.getByRole("menuitem", { name, exact: true }).click();
@@ -51,9 +56,6 @@ test("quick capture: properties of the new record", async ({ page }) => {
   // Enter takes the record, it does not save the capture.
   await search.press("Enter");
   await expect(home.getByRole("button", { name: "Turm entfernen" })).toBeVisible();
-  await (await add("Alter")).getByRole("textbox").fill("40");
-  // All are set: nothing is left to add.
-  await expect(sheet.getByRole("button", { name: "Eigenschaft", exact: true })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Erfassen", exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect
@@ -62,5 +64,6 @@ test("quick capture: properties of the new record", async ({ page }) => {
       const cells = (data.rows as { cells: Record<string, unknown> }[]).map((r) => r.cells).find((c) => c.title === "Mira");
       return cells && [cells.kind, cells.tags, (cells.home as string[])?.length, cells.age];
     })
-    .toEqual(["NPC", ["Elf"], 1, 40]);
+    // "Art" was set over the template's "Held", "Alter" is the template's.
+    .toEqual(["NPC", ["Elf"], 1, 7]);
 });

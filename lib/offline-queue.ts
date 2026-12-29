@@ -55,6 +55,8 @@ export type QueuedChange = { key?: string } & (
       // "+ Eigenschaft" (#1936): checked by the server when sent.
       fields?: Record<string, unknown>;
       timeZone?: string;
+      // The record template (#1937); null: none, missing: the default.
+      templateId?: string | null;
       at: number;
     }
   // A page's new title the server did not take yet. One per page.
@@ -270,7 +272,7 @@ export function queuedChange(b: Record<string, unknown>, rows: Row[], at: number
     // that failed, it is still the same entry.
     shared = { id: key, pageId, rowId, at, key };
   if (b.action === "row.create") return { ...shared, kind: "create", cells };
-  if (b.action === "capture.record") return { ...shared, kind: "capture", title: String(b.title || ""), text: String(b.text || ""), ...(b.fields && typeof b.fields === "object" ? { fields: b.fields as Record<string, unknown>, timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined } : {}) };
+  if (b.action === "capture.record") return { ...shared, kind: "capture", title: String(b.title || ""), text: String(b.text || ""), ...(b.fields && typeof b.fields === "object" ? { fields: b.fields as Record<string, unknown>, timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined } : {}), ...(b.templateId === null || typeof b.templateId === "string" ? { templateId: b.templateId } : {}) };
   if (b.action === "row.delete") return { ...shared, kind: "delete" };
   const row = rows.find((r) => r.id === b.rowId);
   // The values the person saw (lib/row-patch.ts). Those shown now may hold

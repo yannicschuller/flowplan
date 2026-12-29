@@ -5,6 +5,8 @@
 // /api/capture/fields) and finds a relation's records (GET
 // /api/capture/records); the values travel with capture.record as `fields`
 // and are checked again there with the person's rights (lib/capture-fields.ts).
+// Above them the record template (#1937), when the database has any: its
+// default is preselected, what is set here goes over the template's values.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
@@ -25,6 +27,9 @@ type CaptureField = {
   relation?: { title: string };
 };
 type Named = { id: string; title: string };
+type Template = { id: string; name: string; default: boolean };
+// The chosen template: undefined the database's default, null none.
+export type CaptureTemplate = string | null | undefined;
 export type CapturePropertyValue = string | boolean | string[];
 // `titles`: a relation's chosen records, by id.
 export type CaptureProperty = { field: CaptureField; value: CapturePropertyValue; titles?: Record<string, string> };
@@ -44,20 +49,32 @@ export function capturePropertyFields(properties: CaptureProperty[]) {
   return out;
 }
 
-export function CaptureProperties({ database, properties, onChange }: { database: string; properties: CaptureProperty[]; onChange: (next: CaptureProperty[]) => void }) {
+export function CaptureProperties({
+  database,
+  properties,
+  onChange,
+  template,
+  onTemplate,
+}: {
+  database: string;
+  properties: CaptureProperty[];
+  onChange: (next: CaptureProperty[]) => void;
+  template: CaptureTemplate;
+  onTemplate: (next: CaptureTemplate) => void;
+}) {
   const t = useT();
   // The answer and the database it is for: another one's is never offered.
-  const [found, setFound] = useState<{ database: string; fields: CaptureField[]; members: Named[] } | null>(null);
+  const [found, setFound] = useState<{ database: string; fields: CaptureField[]; members: Named[]; templates: Template[] } | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const rows = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!database) return;
     let current = true;
-    api<{ fields: CaptureField[]; members: { id: string; name: string }[] }>(`/api/capture/fields?${new URLSearchParams({ target: database })}`).then(
-      (answer) => current && setFound({ database, fields: answer.fields, members: answer.members.map((m) => ({ id: m.id, title: m.name })) }),
+    api<{ fields: CaptureField[]; members: { id: string; name: string }[]; templates: Template[] }>(`/api/capture/fields?${new URLSearchParams({ target: database })}`).then(
+      (answer) => current && setFound({ database, fields: answer.fields, members: answer.members.map((m) => ({ id: m.id, title: m.name })), templates: answer.templates }),
       // No properties to offer (offline, no longer allowed): no button.
-      () => current && setFound({ database, fields: [], members: [] }),
+      () => current && setFound({ database, fields: [], members: [], templates: [] }),
     );
     return () => {
       current = false;
@@ -72,9 +89,29 @@ export function CaptureProperties({ database, properties, onChange }: { database
   const shown = found?.database === database ? found : null;
   const free = shown?.fields.filter((f) => !properties.some((p) => p.field.id === f.id)) ?? [];
   const set = (id: string, patch: Partial<CaptureProperty>) => onChange(properties.map((p) => (p.field.id === id ? { ...p, ...patch } : p)));
-  if (!shown?.fields.length) return null;
+  if (!shown?.fields.length && !shown?.templates.length) return null;
+  const standard = shown.templates.find((x) => x.default)?.id;
   return (
     <div className="capture-properties">
+      {shown.templates.length > 0 && (
+        <label className="capture-template">
+          {t("Vorlage", "Template")}
+          <Select
+            value={template === undefined ? (standard ?? "") : (template ?? "")}
+            onChange={(e) => {
+              const next = e.target.value;
+              onTemplate(next === (standard ?? "") ? undefined : next || null);
+            }}
+          >
+            <option value="">{t("Ohne Vorlage", "No template")}</option>
+            {shown.templates.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
       {properties.length > 0 && (
         <div className="capture-property-list" ref={rows}>
           {properties.map((property) => (

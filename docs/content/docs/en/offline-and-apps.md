@@ -110,7 +110,7 @@ For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++
 
 **Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** puts the preview into the fields; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
 
-**+ Property** sets the new record's properties, as in the [desktop app](/desktop-capture#setting-any-property). {since=0.17.1}
+**Template** picks one of the database's [record templates](/templates#record-templates). **+ Property** sets the new record's properties, as in the [desktop app](/desktop-capture#setting-any-property). {since=0.17.1}
 
 **Into an existing record …** finds a record, such as a project, and adds to its text: **As a task** to its task list (and **My tasks**), otherwise as a paragraph. Shorthand works as [in a page](/desktop-capture#shorthand-in-the-text). {since=0.17.1}
 

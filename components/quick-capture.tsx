@@ -32,7 +32,7 @@ import { useLocale, useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./ai-context";
 import { CaptureEntryChosen, CaptureEntrySearch, type CaptureEntryHit } from "./capture-entry";
-import { CaptureProperties, capturePropertyFields, type CaptureProperty } from "./capture-properties";
+import { CaptureProperties, capturePropertyFields, type CaptureProperty, type CaptureTemplate } from "./capture-properties";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
 
 type Improve = {
@@ -71,6 +71,7 @@ export function QuickCapture({
   const [database, setDatabase] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
   const [properties, setProperties] = useState<CaptureProperty[]>([]);
+  const [template, setTemplate] = useState<CaptureTemplate>(undefined);
   // #1930: an existing record; "search" while one is being looked for.
   const [entry, setEntry] = useState<CaptureEntryHit | "search" | null>(null);
   const [task, setTask] = useState(true);
@@ -149,6 +150,7 @@ export function QuickCapture({
         title,
         text,
         ...(Object.keys(fields).length ? { fields, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
+        ...(template !== undefined ? { templateId: template } : {}),
       })) as { offline?: boolean; skipped?: string[] } | null;
       try {
         localStorage.setItem(`flowplan-capture:${workspaceId}`, database);
@@ -333,8 +335,11 @@ export function QuickCapture({
             <CaptureTargetPicker targets={targets} value={database} onChange={(next) => {
                 setDatabase(next);
                 setProperties([]);
+                setTemplate(undefined);
               }} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
-            {!!targets?.databases.length && (online || properties.length > 0) && <CaptureProperties database={database} properties={properties} onChange={setProperties} />}
+            {!!targets?.databases.length && (online || properties.length > 0 || template !== undefined) && (
+              <CaptureProperties database={database} properties={properties} onChange={setProperties} template={template} onTemplate={setTemplate} />
+            )}
             {online && !!targets?.databases.length && (
               <button ref={entryButton} type="button" className="text-button capture-entry-open" onClick={() => setEntry("search")}>
                 {t("In vorhandenen Eintrag …", "Into an existing record …")}

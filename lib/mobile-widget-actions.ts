@@ -132,7 +132,7 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
     const afterCommit: (() => unknown)[] = [];
     const added = await transaction(
       async () =>
-        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}), ...(input.fields ? { fields: input.fields } : {}) }, afterCommit, row),
+        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}), ...(input.fields ? { fields: input.fields } : {}), ...(input.templateId !== undefined ? { templateId: input.templateId } : {}) }, afterCommit, row),
       writer,
     );
     for (const done of afterCommit) done();
@@ -148,7 +148,7 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
   }
   if (page.kind === "database" && !row) {
     return await transaction(async () => {
-      const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "", ...(input.fields ? { fields: input.fields, timeZone: input.zone } : {}) }, true)) as { rowId: string; skipped?: string[] };
+      const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "", ...(input.fields ? { fields: input.fields, timeZone: input.zone } : {}), ...(input.templateId !== undefined ? { templateId: input.templateId } : {}) }, true)) as { rowId: string; skipped?: string[] };
       const due = input.due ? (await dueField(user, page)) : undefined;
       if (input.due && due && !input.fields?.[due.id]) {
         const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", created.rowId))!.version;
