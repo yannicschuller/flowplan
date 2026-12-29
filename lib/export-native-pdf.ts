@@ -89,7 +89,7 @@ export function typstRules(options: PrintOptions, title: string, author: string,
   return [
     `set document(title: ${typstString(title)}, author: ${typstString(author)})`,
     `set page(paper: ${options.paper === "letter" ? '"us-letter"' : '"a4"'}, margin: (top: 18mm, x: 16mm, bottom: 20mm)${options.pageNumbers ? ", numbering: \"1\", number-align: center + bottom" : ""})`,
-    `set text(font: (${[body, TYPST_SANS].map(typstString).join(", ")}, ${cjkFamilies(locale).join(", ")}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : ""})`,
+    `set text(font: (${[body, TYPST_SANS].map(typstString).join(", ")}, ${cjkFamilies(locale).join(", ")}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : locale === "pt-BR" ? ', region: "BR"' : ""})`,
     `set par(leading: 0.65em, spacing: 0.9em)`,
     `show heading: set text(font: (${typstString(heading)}, ${typstString(TYPST_SANS)}, ${cjkFamilies(locale).join(", ")}))`,
     `show heading: set block(above: 1.3em, below: 0.6em)`,

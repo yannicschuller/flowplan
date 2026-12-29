@@ -29,6 +29,7 @@ export const HIDDEN_LINK_LABELS: Record<Locale, string> = {
   hi: "बिना पहुँच वाला पेज",
   pl: "Strona bez dostępu",
   pt: "Página sem acesso",
+  "pt-BR": "Página sem acesso",
   ru: "Страница без доступа",
   zh: "无权访问的页面",
   "zh-Hant": "無權存取的頁面",

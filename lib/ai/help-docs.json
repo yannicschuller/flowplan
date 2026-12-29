@@ -10659,7 +10659,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Flowplan gibt es in 10 Sprachen: Deutsch, Englisch, Spanisch (Español), Französisch, Hindi (हिन्दी), Polnisch (Polski), europäisches Portugiesisch (Português), vereinfachtes Chinesisch (简体中文), Russisch (Русский) und traditionelles Chinesisch (繁體中文, Übersetzung in Arbeit). Englisch ist britisches Englisch und zusätzlich gibt es English (US): Datumsangaben mit dem Monat zuerst, Wochen ab Sonntag und die Oberfläche in amerikanischer Schreibweise. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.",
+    "Flowplan gibt es in 11 Sprachen: Deutsch, Englisch, Spanisch (Español), Französisch, Hindi (हिन्दी), Polnisch (Polski), europäisches Portugiesisch (Português), vereinfachtes Chinesisch (简体中文), Russisch (Русский) und traditionelles Chinesisch (繁體中文, Übersetzung in Arbeit). Englisch ist britisches Englisch und zusätzlich gibt es English (US): Datumsangaben mit dem Monat zuerst, Wochen ab Sonntag und die Oberfläche in amerikanischer Schreibweise. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.",
     "> Hilf mit, Flowplan in deine Sprache zu bringen: Auf translate.flowplan.org übersetzt du direkt im Browser, angemeldet mit GitHub – so geht’s."
    ]
   },
@@ -33347,7 +33347,7 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Flowplan is available in 10 languages: German, English, Spanish (Español), French, Hindi (हिन्दी), Polish (Polski), European Portuguese (Português), Simplified Chinese (简体中文), Russian (Русский) and Traditional Chinese (繁體中文, translation in progress). English is British English, and there is also English (US): dates with the month first, weeks starting on Sunday and the interface in American spelling. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.",
+    "Flowplan is available in 11 languages: German, English, Spanish (Español), French, Hindi (हिन्दी), Polish (Polski), European Portuguese (Português), Simplified Chinese (简体中文), Russian (Русский) and Traditional Chinese (繁體中文, translation in progress). English is British English, and there is also English (US): dates with the month first, weeks starting on Sunday and the interface in American spelling. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.",
     "> Help bring Flowplan to your language: at translate.flowplan.org you translate right in the browser, signed in with GitHub – here’s how."
    ]
   },

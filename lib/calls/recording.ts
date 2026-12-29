@@ -644,7 +644,7 @@ async function summarize(user: Identity, workspaceId: string, title: string, tra
   const { contentLocale } = await import("../content-locale");
   const { aiLocale } = await import("../i18n");
   const wanted = aiLocale(contentLocale());
-  const locale = (["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi"] as const).find((l) => l === wanted) ?? "en";
+  const locale = (["de", "en", "fr", "pl", "pt", "pt-BR", "zh", "ru", "es", "hi"] as const).find((l) => l === wanted) ?? "en";
   const plan = { kind: "transcript" as const, content: transcript, title, locale };
   const reduced = await reduceContent(plan, chunk, (input) => aiComplete(user, "summarize", input, { workspaceId }));
   const answer = await aiComplete(user, "summarize", summaryPrompt({ ...plan, content: reduced.content, partial: reduced.partial, language: reduced.language }), { workspaceId });

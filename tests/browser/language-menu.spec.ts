@@ -44,7 +44,7 @@ test("the language list in the settings shows flags and the automatic choice", a
   await page.goto("/#settings/appearance");
   const select = page.getByRole("combobox", { name: "Sprache" });
   await expect(select).toBeAttached({ timeout: 60_000 });
-  await expect(select.locator("option")).toHaveText(["🌐 Automatisch (folgt dem Browser)", "🇩🇪 Deutsch", "🇬🇧 English", "🇺🇸 English (US)", "🇪🇸 Español", "🇫🇷 Français", "🇮🇳 हिन्दी", "🇵🇱 Polski", "🇵🇹 Português", "🇨🇳 简体中文", "🇷🇺 Русский", "🇹🇼 繁體中文"]);
+  await expect(select.locator("option")).toHaveText(["🌐 Automatisch (folgt dem Browser)", "🇩🇪 Deutsch", "🇬🇧 English", "🇺🇸 English (US)", "🇪🇸 Español", "🇫🇷 Français", "🇮🇳 हिन्दी", "🇵🇱 Polski", "🇵🇹 Português (Portugal)", "🇧🇷 Português (Brasil)", "🇨🇳 简体中文", "🇷🇺 Русский", "🇹🇼 繁體中文"]);
   await expect(select).toHaveValue("");
   await select.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `test-results/language-menu/${info.project.name}-settings.png` });

@@ -138,7 +138,7 @@ function normalize(raw: unknown): DeviceAvailability {
 // Whether the model speaks the interface's language (without a list: yes).
 export function deviceSpeaks(availability: DeviceAvailability | null | undefined, locale: AiLocale) {
   if (!availability?.languages?.length) return true;
-  return availability.languages.some((l) => l.toLowerCase().split(/[-_]/)[0] === locale);
+  return availability.languages.some((l) => l.toLowerCase().split(/[-_]/)[0] === locale.split("-")[0]);
 }
 // Why the device cannot, for the settings line; null when it can.
 export function deviceReason(state: DeviceAiState, locale: AiLocale): keyof typeof DEVICE_REASON_TEXT | null {

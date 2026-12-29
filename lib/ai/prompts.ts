@@ -10,10 +10,10 @@
 import type { PromptLink } from "./links";
 import type { AiRunInput } from "./run";
 
-export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi";
+export type AiLocale = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi";
 // Languages the answers are written in (a superset of the interface's: any
 // WRITE_LANGUAGES entry may be the language of the text being worked on).
-export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "hi";
+export type TextLanguage = "de" | "en" | "fr" | "pl" | "pt" | "pt-BR" | "zh" | "ru" | "es" | "hi";
 
 // i18n-table: 2 4 – [id, German, English, German hint, English hint]
 export const WRITE_ACTIONS = [
@@ -57,6 +57,7 @@ export const WRITE_LANGUAGES = [
   ["nl", "Niederländisch", "Dutch"],
   ["pl", "Polnisch", "Polish"],
   ["pt", "Portugiesisch", "Portuguese"],
+  ["pt-BR", "Portugiesisch (Brasilien)", "Portuguese (Brazil)"],
   ["ru", "Russisch", "Russian"],
   ["sv", "Schwedisch", "Swedish"],
   ["tr", "Türkisch", "Turkish"],
@@ -111,7 +112,7 @@ export function guessLanguage(text: string): TextLanguage | null {
 export function defaultTranslateTarget(text: string, locale: AiLocale): WriteLanguage {
   const lang = guessLanguage(text) || locale;
   if (locale === "pl") return lang === "pl" ? "en" : "pl";
-  if (locale === "pt") return lang === "pt" ? "en" : "pt";
+  if (locale === "pt" || locale === "pt-BR") return lang.startsWith("pt") ? "en" : locale;
   if (locale === "es") return lang === "es" ? "en" : "es";
   if (locale === "hi") return lang === "hi" ? "en" : "hi";
   return lang === "de" ? "en" : "de";
@@ -295,6 +296,7 @@ export type SummaryKind = "page" | "record" | "database" | "transcript" | "journ
 export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: string; tasks: string; none: string }> = {
   pl: { summary: "Podsumowanie", points: "Najważniejsze informacje", tasks: "Otwarte zadania", none: "Brak" },
   pt: { summary: "Resumo", points: "Pontos principais", tasks: "Tarefas pendentes", none: "Nenhuma" },
+  "pt-BR": { summary: "Resumo", points: "Pontos principais", tasks: "Tarefas pendentes", none: "Nenhuma" },
   de: { summary: "Zusammenfassung", points: "Kernpunkte", tasks: "Offene Aufgaben", none: "Keine" },
   en: { summary: "Summary", points: "Key points", tasks: "Open tasks", none: "None" },
   fr: { summary: "Résumé", points: "Points clés", tasks: "Tâches ouvertes", none: "Aucune" },
@@ -322,9 +324,10 @@ const KIND_HINT: Record<SummaryKind, string> = {
 };
 
 // The language of a summary: that of the content when clear, else the
-// interface's.
+// interface's. Portuguese content reads Brazilian for a Brazilian reader.
 export function summaryLanguage(content: string, locale: AiLocale): TextLanguage {
-  return guessLanguage(content) || locale;
+  const guess = guessLanguage(content);
+  return guess === "pt" && locale === "pt-BR" ? locale : guess || locale;
 }
 
 export type SummaryRequest = {
@@ -383,6 +386,7 @@ export function summaryPrompt(request: SummaryRequest): AiRunInput {
 export const JOURNAL_SUMMARY_HEADINGS: Record<TextLanguage, { highlights: string; overview: string; open: string; none: string }> = {
   pl: { highlights: "Najważniejsze wydarzenia i osiągnięcia", overview: "Przegląd chronologiczny", open: "Otwarte sprawy i kolejne kroki", none: "Brak" },
   pt: { highlights: "Destaques e conquistas", overview: "Resumo cronológico", open: "Pontos em aberto e próximos passos", none: "Nenhum" },
+  "pt-BR": { highlights: "Destaques e conquistas", overview: "Resumo cronológico", open: "Pontos em aberto e próximos passos", none: "Nenhum" },
   de: { highlights: "Höhepunkte & Erfolge", overview: "Chronologischer Überblick", open: "Offene Punkte & nächste Schritte", none: "Keine" },
   en: { highlights: "Highlights & achievements", overview: "Chronological overview", open: "Open items & follow-ups", none: "None" },
   fr: { highlights: "Points forts et réussites", overview: "Aperçu chronologique", open: "Points ouverts et suites à donner", none: "Aucun" },
