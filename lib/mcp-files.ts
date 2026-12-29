@@ -141,7 +141,7 @@ const folderFilesInput = z.object({
 });
 
 export const UPLOAD_FILE_DESCRIPTION =
-  "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
+  "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, `::file[name]{id=…}` on a line of its own for PDFs, videos, audio, spreadsheets, Office and 3D files (shown in the page), a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
   `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones, or create_upload_link for a file on the computer you run commands on. ` +
   "The same limits as in Flowplan apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +

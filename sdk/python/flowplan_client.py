@@ -184,6 +184,7 @@ WidgetConfigProgress = TypedDict("WidgetConfigProgress", {
 WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "action": Required[Literal["capture.note"]],
     "targetId": Required[str],
+    "rowId": str,
     "title": Required[str],
     "text": str,
     "due": str,
@@ -196,6 +197,7 @@ WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
 WidgetActionCaptureTask = TypedDict("WidgetActionCaptureTask", {
     "action": Required[Literal["capture.task"]],
     "targetId": Required[str],
+    "rowId": str,
     "title": Required[str],
     "text": str,
     "due": str,
@@ -208,6 +210,7 @@ WidgetActionCaptureTask = TypedDict("WidgetActionCaptureTask", {
 WidgetActionCaptureUpload = TypedDict("WidgetActionCaptureUpload", {
     "action": Required[Literal["capture.upload"]],
     "targetId": Required[str],
+    "rowId": str,
     "type": Required[Literal["photo", "voice"]],
     "title": str,
     "transcribe": bool,
@@ -4979,6 +4982,11 @@ CaptureRecordsQuery = TypedDict("CaptureRecordsQuery", {
     "q": str,  # Words of the title
 }, total=False)
 
+CaptureEntriesQuery = TypedDict("CaptureEntriesQuery", {
+    "q": str,  # Words of the title
+    "workspace": str,  # Only this workspace (all of yours without it)
+}, total=False)
+
 SyncedBlocksQuery = TypedDict("SyncedBlocksQuery", {
     "workspace": Required[str],  # Workspace ID
 }, total=False)
@@ -5565,6 +5573,10 @@ MobileCaptureTargetsQuery = TypedDict("MobileCaptureTargetsQuery", {
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
 
+MobileCaptureEntriesQuery = TypedDict("MobileCaptureEntriesQuery", {
+    "q": str,  # Words of the title
+}, total=False)
+
 ListWorkflowsQuery = TypedDict("ListWorkflowsQuery", {
     "workspaceId": Required[str],  # Workspace ID
 }, total=False)
@@ -6003,6 +6015,10 @@ class FlowplanClient:
     def capture_records(self, query: Optional["CaptureRecordsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Records for a relation in quick capture — Up to 20 records of the database a relation property (`field`, from GET /api/capture/fields) links to, whose title contains every word of `q` (case and accents do not count) – the exact title first, then titles starting with it; without `q` the most recently changed. Only records you may read. Answered with `Cache-Control: no-store`. (GET /api/capture/records)"""
         return self._json("GET", "/api/capture/records", query=dict(query) if query else None, headers=headers)
+
+    def capture_entries(self, query: Optional["CaptureEntriesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Existing records quick capture can add to — Since 0.17.1 (flowplan#1930). Up to 20 records whose title contains every word of `q` (at least two characters; case and accents do not count), the best match first, for the `rowId` of POST /api/capture/preview and /api/capture/save. Only records you may edit; none of end-to-end encrypted spaces, locked or archived databases or journals behind a PIN. Answered with `Cache-Control: no-store`. (GET /api/capture/entries)"""
+        return self._json("GET", "/api/capture/entries", query=dict(query) if query else None, headers=headers)
 
     def capture_undo(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged, and a task that joined the task list the page ended with (`items`) while it is still that list's last item, unchanged (`undo` from the save's answer, sent back as it is). With `at` (a capture under a heading, flowplan#1122) the blocks are looked for there – or, after edits above them, at the one place they still are. (POST /api/capture/undo)"""
@@ -6731,6 +6747,10 @@ class FlowplanClient:
     def mobile_capture_targets(self, query: Optional["MobileCaptureTargetsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Where the share extension can save — The inbox (the person's capture database, null when none is set) and every database and document the person may add to, with the upload limits. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/targets)"""
         return self._json("GET", "/api/mobile/capture/targets", query=dict(query) if query else None, headers=headers)
+
+    def mobile_capture_entries(self, query: Optional["MobileCaptureEntriesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Existing records a capture can be added to — Since 0.17.1 (flowplan#1930). Up to 20 records whose title contains every word of `q` (at least two characters; case and accents do not count), the best match first, for the `rowId` of `capture.note`, `capture.task`, `capture.upload` and POST /api/mobile/capture/parse. Only records you may edit; none of end-to-end encrypted spaces, locked or archived databases or journals behind a PIN. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/entries)"""
+        return self._json("GET", "/api/mobile/capture/entries", query=dict(query) if query else None, headers=headers)
 
     def mobile_capture_save(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Save shared text, a link, images or PDFs — From the share extension and the document scanner: JSON, or multipart/form-data with the fields and up to 10 `file` parts (images and PDFs). Into a database as a record (files in its first files property), into a document as a sub page (`place: subpage`) or at its end (`place: append`; also a record's document with `rowId`). `targetId: inbox` uses the capture database. `recognized` is the text the phone read in a scanned PDF, stored as its search text. 30 saves per person and minute, 20 with files per hour. (POST /api/mobile/capture/save)"""

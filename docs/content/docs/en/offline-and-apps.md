@@ -106,9 +106,11 @@ Under **Settings → Web clipper** you find the button **Save to Flowplan**. Dra
 
 ### Capture into a database
 
-For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window with title and text. It is saved as a record in the chosen database; without a connection it waits on the device and is created once the connection is back.
+For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.
 
-**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. The result appears as a preview: **Use** puts it into the fields, **Keep original** leaves everything as it was – nothing is saved until **Capture**. The AI is told to keep shorthand such as `#tag`, `@person`, `!high` or "tomorrow" and links as they are; if it changed or removed any of them, the preview lists them before you take it. The button is only there with a connection and when the writing assistant is allowed for you and the chosen database; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
+**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** puts the preview into the fields; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` or "tomorrow" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
+
+**Into an existing record …** finds a record, such as a project, and adds to its text: **As a task** to its task list (and **My tasks**), otherwise as a paragraph. Shorthand works as [in a page](/desktop-capture#shorthand-in-the-text). {since=0.17.1}
 
 Phones can open straight into capturing: [Capture right on opening](/mobile-capture#capture-right-on-opening). {since=0.9.7}
 

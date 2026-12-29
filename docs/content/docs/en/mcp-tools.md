@@ -64,7 +64,7 @@ The [chat](/chat) is open to members of the workspace, not to guests, and has to
 
 ## Upload files {since=0.13.3}
 
-`upload_file` stores a picture or file on a page – base64 `content` with a `name`, or a public https `url` (no internal addresses). It returns `/api/files/<ID>` and a `markdown` snippet (picture or link) for `update_page` or `append_to_page`; `asFilePage` makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use `url` for larger files.
+`upload_file` stores a picture or file on a page – base64 `content` with a `name`, or a public https `url` (no internal addresses). It returns `/api/files/<ID>` and a `markdown` snippet for `update_page` or `append_to_page`: a picture, a [`::file` block](/mcp-blocks) with a preview for PDFs, videos, audio, spreadsheets and Office files, else a link; `asFilePage` makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use `url` for larger files.
 
 `rename_file` renames an uploaded file (`fileId`, the ID in `/api/files/<ID>`, and the new `name`); the extension stays, as when you [rename in Flowplan](/media-library#renaming-files). {since=0.15.0}
 

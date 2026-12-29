@@ -352,7 +352,8 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
       div: [meetingLanguageAttr, columnWidthAttr, { name: "data-display", multiple: false, values: ["full"] }],
       // A date chip (#983, lib/date-chip-node.ts): its ISO value and zone.
       time: ["datetime", { name: "data-date-chip", multiple: false, values: [""] }, "data-zone"],
-      video: ["src", "controls", "preload"],
+      // A video clip (lib/clips.ts) stays one, with its transcript (#1932).
+      video: ["src", "controls", "preload", { name: "data-clip", multiple: false, values: ["true"] }],
       audio: ["src", "controls", "preload"],
       iframe: ["src", "title", "allowfullscreen", "sandbox", "loading"],
     },

@@ -23,6 +23,12 @@
 //   leaf block   ::linkcard[Title]{url="https://…" provider="…" description="…" image="https://…"}
 //                ::embed[Page]{page=<id> section=<block id> heading="Section"}
 //                ![[Page#Section]]                  the same, by title (Obsidian's syntax)
+//                ::file[plan.pdf]{id=<file id> display=full width=50}
+//                                                   an uploaded file as the editor shows it
+//                                                   (#1932): PDF, video, audio, 3D, HTML,
+//                                                   spreadsheet and Office blocks
+//                ::embed[Video]{url="https://…"}    an outside embed this text holds (kept as
+//                                                   stored; new ones only in the editor)
 //                ::toc{depth=3}   ::subpages{depth=1 sort=tree}   ::recent{scope=space limit=10}
 //                ::synced{id=<synced block id>}     a synced block (phase 2): one that exists
 //                ::query[Title]{mode=items query="…" display=table …}
@@ -65,7 +71,7 @@ import { HEX_COLOR, highlightColorById, textColorById } from "./text-colors";
 import { isRecordValueField, recordValueHtml } from "./record-value-node";
 
 export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date", "value"] as const;
-export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
+export const LEAF_DIRECTIVES = ["linkcard", "embed", "file", "toc", "subpages", "recent", "synced", "query", "database"] as const;
 export const CONTAINER_DIRECTIVES = ["columns", "column", "synced"] as const;
 // Placeholders: the node type a kept block has, by directive name.
 export const KEPT_BLOCKS: Record<string, string> = { synced: "syncedBlock", query: "queryBlock", database: "linkedDatabase" };
@@ -319,6 +325,8 @@ export function colorSpanExtension(): TokenizerAndRendererExtension {
 //   ("linked", id, source, compact, width) → { html }  a linked database this text holds
 //   ("database", source, view, compact, width, n) → { html }  a new linked database
 // (`n` counts the blocks of one text, so two alike stay two.)
+//   ("file", id, title, display, width) → { html }  an uploaded file's block
+//   ("media", url)          → { html }       an outside embed this text holds
 //   ("image", url, image)   → { image }      a link card's picture ("" for none)
 export type DirectiveLookup = (kind: string, ...args: string[]) => Record<string, string> | null;
 
@@ -471,7 +479,20 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
           const title = text() || attrs.title || "";
           return `<div data-link-card="${escaped(url.href)}" data-link-title="${escaped(title.slice(0, 500))}" data-link-provider="${escaped((attrs.provider ?? url.hostname).slice(0, 200))}" data-link-description="${escaped((attrs.description || "").slice(0, 1000))}" data-link-image="${escaped(image.image || "")}"></div>\n`;
         }
+        case "file": {
+          for (const key of Object.keys(attrs))
+            if (!["id", "display", "width"].includes(key)) throw new DirectiveError(`Unbekanntes Attribut „${key}“ in ::file (erlaubt: id, display, width).`);
+          if (!isId(attrs.id ?? "")) throw new DirectiveError("::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).");
+          if (attrs.display !== undefined && !["full", "compact"].includes(attrs.display)) throw new DirectiveError(`Ungültiger Wert „${attrs.display.slice(0, 40)}“ für display in ::file (erlaubt: full, compact).`);
+          if (attrs.width !== undefined && !["25", "50", "75", "100"].includes(attrs.width)) throw new DirectiveError(`Ungültiger Wert „${attrs.width.slice(0, 40)}“ für width in ::file (erlaubt: 25, 50, 75, 100).`);
+          const file = lookup("file", attrs.id.toLowerCase(), text(), attrs.display ?? "", attrs.width ?? "");
+          return file ? `${file.html}\n` : "";
+        }
         case "embed": {
+          if (attrs.url !== undefined) {
+            const media = lookup("media", attrs.url);
+            return media ? `${media.html}\n` : "";
+          }
           let pageId = attrs.page,
             heading = attrs.heading ?? "";
           if (pageId !== undefined) {

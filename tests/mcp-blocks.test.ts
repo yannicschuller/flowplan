@@ -249,3 +249,66 @@ test("get_record and record documents use the same directives", async () => {
   const record = JSON.parse((await call(benMcp, "get_record", { databaseId: tasksDb, recordId })).text) as { document: string };
   assert.match(record.document, new RegExp(`:mention\\[Ben\\]\\{user=${ben.id}\\} :badge\\[Neu\\]\\{color=blue\\}`));
 });
+
+// #1932: files shown in the page.
+test("file blocks and outside embeds survive read_page and update_page; ::file shows an uploaded file", async () => {
+  const doc = await page("Arbeitsblätter");
+  const file = async (name: string, mime: string, pageId = doc) => {
+    const fid = id();
+    await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, name, mime, 3, ana.id);
+    return fid;
+  };
+  const plain = "application/octet-stream";
+  const pdf = await file("58 SST.pdf", "application/pdf"),
+    clip = await file("clip.mp4", "video/mp4"),
+    video = await file("film.mp4", "video/mp4"),
+    audio = await file("ton.mp3", "audio/mpeg"),
+    cad = await file("teil.stl", plain),
+    web = await file("seite.html", plain),
+    sheet = await file("zahlen.csv", "text/csv"),
+    office = await file("brief.docx", plain);
+  const url = (fid: string) => `/api/files/${fid}`;
+  const card = (attr: string, fid: string, name: string, more = "") => `<div ${attr} data-title="${name}"${more}><a href="${url(fid)}">${name}</a></div>`;
+  await sync(
+    doc,
+    `<p>Oben</p>${card(`data-pdf="${url(pdf)}"`, pdf, "58 [SST].pdf", ' data-display="full"')}<video data-clip="true" data-title="Aufnahme" src="${url(clip)}"></video><video src="${url(video)}" style="width: 50%"></video><audio src="${url(audio)}"></audio>${card(`data-model="${url(cad)}"`, cad, "teil.stl")}${card('data-html-file="true"', web, "seite.html")}${card('data-sheet-file="true"', sheet, "zahlen.csv", ' data-display="full"')}${card('data-office-file="true"', office, "brief.docx")}<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"></iframe><p>Unten</p>`,
+  );
+  const before = await html(doc);
+  for (const part of ["data-pdf", "data-clip", "width:50%", "<audio", "data-model", "data-html-file", "data-sheet-file", "data-office-file", "youtube-nocookie"]) assert.ok(before.includes(part), part);
+  const { markdown } = await read(benMcp, doc);
+  assert.ok(markdown.includes(`::file[58 \\[SST\\].pdf]{id=${pdf} display=full}`), markdown);
+  assert.ok(markdown.includes(`::file{id=${video} width=50}`), markdown);
+  assert.ok(markdown.includes(`::file[brief.docx]{id=${office} display=compact}`), markdown);
+  const body = markdown.replace(/^# Arbeitsblätter\n\n/, "");
+  await ok(benMcp, "update_page", { pageId: doc, markdown: body.replace("Oben", "Neu") });
+  const strip = (text: string) => text.replace(/ data-block-id="[^"]*"/g, "");
+  assert.equal(strip(await html(doc)), strip(before.replace("Oben", "Neu")));
+
+  // New ones: the block the editor makes of the file, by its type and name.
+  const fresh = await page("Neu");
+  await ok(benMcp, "update_page", { pageId: fresh, markdown: `Text\n\n::file{id=${pdf}}\n\n::file[Tabelle]{id=${sheet} display=compact}\n\n::file{id=${audio}}\n\n- Punkt\n\n  ::file{id=${office}}` });
+  const made = await html(fresh);
+  assert.match(made, new RegExp(`data-pdf="${url(pdf)}" data-title="58 SST.pdf"[^>]*data-display="full"`));
+  assert.match(made, /data-sheet-file="true" data-title="Tabelle"/);
+  assert.match(made, new RegExp(`<audio[^>]*src="${url(audio)}"`));
+  assert.match(made, /<li>.*data-office-file/s);
+
+  // Only files the writer may read; no new outside embeds; clear errors.
+  const secret = await file("gehalt.pdf", "application/pdf", salaries);
+  for (const [markdown, message] of [
+    [`::file{id=${secret}}`, /Datei gibt es nicht|does not exist/],
+    [`::file{id=${id()}}`, /Datei gibt es nicht|does not exist/],
+    ["::file[x.pdf]", /id=/],
+    [`::file{id=${pdf} size=3}`, /size/],
+    [`::file{id=${pdf} width=33}`, /33/],
+    ["::embed{url=https://www.youtube-nocookie.com/embed/abcdefghijk}", /Einbettung|embed/],
+  ] as const) {
+    const refused = await call(benMcp, "update_page", { pageId: fresh, markdown });
+    assert.equal(refused.error, true, markdown);
+    assert.match(refused.text, message);
+  }
+  // One the text holds stays, also for a writer who may not read the file.
+  await sync(fresh, card(`data-pdf="${url(secret)}"`, secret, "gehalt.pdf"));
+  await ok(benMcp, "update_page", { pageId: fresh, markdown: (await read(benMcp, fresh)).markdown.replace(/^# Neu\n\n/, "") + "\n\nEnde" });
+  assert.match(await html(fresh), new RegExp(`data-pdf="${url(secret)}"`));
+});

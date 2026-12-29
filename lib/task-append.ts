@@ -22,15 +22,24 @@ type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; t
 // The task item: its line (text nodes, links), a person and a due date.
 // The person is the task's assignee (#998, lib/task-assignee.ts), not a
 // mention in its text.
-export function taskItemJson(line: Json[], options: { due?: string | null; assignee?: { id: string; name: string } | null; repeat?: string | null } = {}): Json {
+export function taskItemJson(line: Json[], options: { due?: string | null; assignee?: { id: string; name: string } | null; repeat?: string | null; notes?: string } = {}): Json {
   const content: Json[] = [...line];
   const assignees = options.assignee ? taskAssigneesValue([options.assignee]) : null;
   return {
     type: "taskItem",
     attrs: { checked: false, ...(options.due ? { due: options.due } : {}), ...(options.repeat ? { repeat: options.repeat } : {}), ...(assignees ? { assignees } : {}) },
-    content: [{ type: "paragraph", ...(content.length ? { content } : {}) }],
+    content: [{ type: "paragraph", ...(content.length ? { content } : {}) }, ...noteParagraphs(options.notes || "")],
   };
 }
+
+// More text of a captured task: paragraphs below its line, in the task.
+const noteParagraphs = (text: string): Json[] =>
+  text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => ({ type: "paragraph", content: p.split("\n").flatMap((line, i) => [...(i ? [{ type: "hardBreak" }] : []), ...(line ? [{ type: "text", text: line }] : [])]) }));
 
 const isEmptyDoc = (children: PMNode[]) => children.length === 1 && children[0].type.name === "paragraph" && !children[0].content.size;
 const isEmptyParagraph = (node: PMNode | undefined) => node?.type.name === "paragraph" && !node.content.size;

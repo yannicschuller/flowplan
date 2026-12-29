@@ -13,6 +13,9 @@
 // #1119: on phones the text field is folded into "+ Text" under the title
 // (lib/capture-text-field.ts) – opened, it opens again next time on this
 // device; empty, the same control folds it again.
+// #1930: "In vorhandenen Eintrag …" appends to the text of a record instead
+// of making one (components/capture-entry.tsx) – as a task, with the
+// shorthand of quick capture, through POST /api/capture/save; only online.
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowClockwise, Check, Minus, Plus, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { PHONE_MEDIA } from "@/lib/phone-media";
@@ -24,8 +27,9 @@ import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/lib/ai
 import { deviceWriteFits, deviceWritePrompt } from "@/lib/ai/device-prompts";
 import { captureImprovable, captureImproveChanged, captureImproveSource, lostCaptureTokens, parseCaptureImprove, type CaptureText } from "@/lib/capture-improve";
 import { useLocale, useT } from "./i18n";
-import { Modal } from "./ui";
+import { api, Modal } from "./ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./ai-context";
+import { CaptureEntryChosen, CaptureEntrySearch, type CaptureEntryHit } from "./capture-entry";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
 
 type Improve = {
@@ -62,6 +66,15 @@ export function QuickCapture({
   const [targets] = useCaptureTargets(workspaceId);
   const [database, setDatabase] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
+  // #1930: an existing record; "search" while one is being looked for.
+  const [entry, setEntry] = useState<CaptureEntryHit | "search" | null>(null);
+  const [task, setTask] = useState(true);
+  const chosen = entry && entry !== "search" ? entry : null;
+  const entryButton = useRef<HTMLButtonElement>(null);
+  const leaveEntry = () => {
+    setEntry(null);
+    requestAnimationFrame(() => entryButton.current?.focus());
+  };
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   // #1119: the text field on phones – folded unless this device keeps it open.
@@ -79,7 +92,7 @@ export function QuickCapture({
     textArea.current?.focus();
   }, [focusText]);
   const [busy, setBusy] = useState(false);
-  const improve = useImprove(database, online);
+  const improve = useImprove(chosen?.pageId ?? database, online);
   const blockedHint = useAiBlockedHint();
   const titleField = useRef<HTMLInputElement>(null);
   const improveButton = useRef<HTMLButtonElement>(null);
@@ -105,9 +118,23 @@ export function QuickCapture({
     } catch {}
   }, [targets, workspaceId]);
   const save = async () => {
-    if (!database || (!title.trim() && !text.trim())) return;
+    if (entry === "search" || !(chosen || database) || (!title.trim() && !text.trim())) return;
     setBusy(true);
     try {
+      if (chosen) {
+        await api("/api/capture/save", {
+          targetId: chosen.pageId,
+          rowId: chosen.rowId,
+          text: [title.trim(), text.trim()].filter(Boolean).join("\n"),
+          task,
+          dueToday: false,
+          today: localDay(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          locale: textLocaleNow,
+        });
+        onSaved(chosen.pageId, chosen.rowId, false);
+        return;
+      }
       const rowId = crypto.randomUUID();
       const result = (await mutate({ action: "capture.record", pageId: database, rowId, title, text })) as { offline?: boolean } | null;
       try {
@@ -192,7 +219,7 @@ export function QuickCapture({
               ref={improveButton}
               type="button"
               className="button compact quick-capture-improve"
-              disabled={!improve.usable || !database || !captureImprovable({ title, text })}
+              disabled={!improve.usable || !(chosen || database) || !captureImprovable({ title, text })}
               title={
                 improve.usable
                   ? t("Rechtschreibung und Grammatik mit KI verbessern – gespeichert wird erst mit „Erfassen“", "Improve spelling and grammar with AI – nothing is saved until “Capture”")
@@ -275,16 +302,34 @@ export function QuickCapture({
             <AiProviderFooter device={improving.ranOn ? improving.ranOn === "device" : improve.primary === "device"} />
           </div>
         )}
-        {offlineFallback ? (
+        {chosen ? (
+          <CaptureEntryChosen entry={chosen} task={task} onTask={setTask} onRemove={leaveEntry} />
+        ) : entry === "search" ? (
+          <CaptureEntrySearch
+            workspaceId={workspaceId}
+            onChoose={(found) => {
+              setEntry(found);
+              titleField.current?.focus();
+            }}
+            onCancel={leaveEntry}
+          />
+        ) : offlineFallback ? (
           <p className="muted small">{t("Offline: wird in die zuletzt gewählte Datenbank erfasst, sobald die Verbindung zurück ist.", "Offline: captured into the last chosen database once the connection is back.")}</p>
         ) : (
-          <CaptureTargetPicker targets={targets} value={database} onChange={setDatabase} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
+          <>
+            <CaptureTargetPicker targets={targets} value={database} onChange={setDatabase} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
+            {online && !!targets?.databases.length && (
+              <button ref={entryButton} type="button" className="text-button capture-entry-open" onClick={() => setEntry("search")}>
+                {t("In vorhandenen Eintrag …", "Into an existing record …")}
+              </button>
+            )}
+          </>
         )}
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
             {screen ? t("Zur App", "To the app") : t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || improving?.phase === "running" || !database || (!title.trim() && !text.trim())}>
+          <button className="button primary" disabled={busy || improving?.phase === "running" || entry === "search" || !(chosen || database) || (!title.trim() && !text.trim())}>
             {busy ? t("Wird gespeichert …", "Saving …") : t("Erfassen", "Capture")}
           </button>
         </div>

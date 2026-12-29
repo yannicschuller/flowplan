@@ -34,7 +34,8 @@ The top right shows where the capture goes. You can choose:
 | **Inbox** (default) | a record in your capture database – the default chosen under **Capture** (see [Capture into a database](/offline-and-apps#capture-into-a-database)) |
 | a **database** | a new record; its default template applies, shorthand fills its properties |
 | a **journal** | appended to **today's entry** – if the day does not exist yet, Flowplan creates it |
-| a **page** | appended at the end of the page, as a new paragraph or a task – into the task list it ends with {since=0.14.3} |
+| a **page** | appended at its end, as a paragraph or a task – into the task list it ends with {since=0.14.3} |
+| an existing **record** | the same in its text, found by title (server 0.17.1, next app) |
 
 The list only shows where you may write. Recently used targets come first; per profile the app starts with the last one.
 

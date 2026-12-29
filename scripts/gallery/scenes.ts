@@ -9061,6 +9061,20 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    id: "capture-entry",
+    group: "Dialogs",
+    title: "Quick capture into an existing record",
+    path: "#capture",
+    covers: ["components/capture-entry.tsx", "app/capture-entry.css"],
+    steps: async (page) => {
+      await waitDialog(page, "Capture");
+      const sheet = dialog(page, "Capture");
+      await sheet.getByRole("button", { name: "Into an existing record …" }).click();
+      await sheet.getByRole("combobox", { name: "Search record …" }).fill("re");
+      await sheet.getByRole("listbox", { name: "Records" }).waitFor();
+    },
+  },
+  {
     id: "trash-toast",
     group: "Dialogs",
     title: "Toast: moved to the trash, with undo",

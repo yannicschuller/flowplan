@@ -29,6 +29,9 @@
 //       ::database{source=… view=…} a database the writer may read, its
 //         view (or first view) copied as the editor's picker does;
 //     the phase-1 placeholders ({keep=…}) only keep a block of the text,
+//   - ::file (#1932) shows an uploaded file the writer may read, as the
+//     block the editor makes of it (lib/file-blocks.ts); one the text holds
+//     stays unchecked, an outside embed (::embed{url=…}) only stays,
 //   - a link card keeps its picture only when
 //     the text already has that card with it (no new outside addresses that
 //     load when someone opens the page, like images, lib/mcp.ts ownImageSrc).
@@ -49,6 +52,8 @@ import { journalDayLink } from "./journal-days";
 import { DirectiveError, KEPT_BLOCKS, keepKey } from "./markdown-directives";
 import { markdownToHtmlAsync } from "./markdown-import";
 import { htmlToMarkdown, type MarkdownContext } from "./markdown";
+import { readableFile, type StoredFile } from "./file-access";
+import { uploadedFileBlock, type FileBlock } from "./file-blocks";
 import { findEmbedPage } from "./page-embed";
 import { isGuest, memberRole, pageRole, requirePage, spaceRole } from "./permissions";
 import { withLookups } from "./resolve-ahead";
@@ -69,10 +74,12 @@ type Existing = {
   queries: Map<string, string>;
   linked: Map<string, Record<string, unknown>>;
   values: Set<string>;
+  // File blocks and outside embeds by their address.
+  media: Map<string, Record<string, unknown>>;
 };
 const blockHtml = (node: Record<string, unknown>) => jsonHtml({ type: "doc", content: [node] });
 function existingBlocks(html: string | null | undefined): Existing {
-  const existing: Existing = { kept: new Map(), labels: new Set(), pictures: new Set(), synced: new Set(), queries: new Map(), linked: new Map(), values: new Set() };
+  const existing: Existing = { kept: new Map(), labels: new Set(), pictures: new Set(), synced: new Set(), queries: new Map(), linked: new Map(), values: new Set(), media: new Map() };
   if (!html) return existing;
   const doc = documentSchema().nodeFromJSON(htmlJson(cleanHtml(html)));
   doc.descendants((node) => {
@@ -83,6 +90,7 @@ function existingBlocks(html: string | null | undefined): Existing {
       const key = effectiveQueryConfig(String(node.attrs.config || ""));
       if (!existing.queries.has(key)) existing.queries.set(key, blockHtml(node.toJSON()));
     }
+    if (node.type.name === "media") existing.media.set(String(node.attrs.src), node.toJSON());
     if (node.type.name === "linkedDatabase") existing.linked.set(String(node.attrs.id), node.toJSON());
     if (node.type.name === "mention") existing.labels.add(`${node.attrs.userId}\u0000${node.attrs.label}`);
     // The people a task is given to (#998), written as mentions after "👤".
@@ -222,6 +230,29 @@ export async function mcpMarkdownHtml(
         const attrs = node.attrs as Record<string, unknown>;
         if (source && source !== String(attrs.source).toLowerCase()) throw refused("Die Quelle einer bestehenden verknüpften Datenbank lässt sich nicht ändern; erstelle mit ::database{source=…} eine neue.");
         return { html: blockHtml({ ...node, attrs: { ...attrs, compact: compact === "true", fullWidth: width === "full" } }) };
+      }
+      case "file": {
+        const [fileId, title, display, width] = args;
+        const url = `/api/files/${fileId}`;
+        const held = stored().media.get(url);
+        let block = held as FileBlock | undefined;
+        if (!block) {
+          let file: StoredFile;
+          try {
+            file = await readableFile(user, fileId);
+          } catch {
+            throw refused("Diese Datei gibt es nicht oder du kannst sie nicht lesen.");
+          }
+          block = uploadedFileBlock({ url, name: file.name, type: file.mime, alt: title || undefined });
+        }
+        if (block.type === "media")
+          block = { ...block, attrs: { ...block.attrs, title: title || block.attrs?.title, ...(display ? { display } : {}), width: Number(width) || 100 } };
+        return { html: blockHtml(block) };
+      }
+      case "media": {
+        const node = stored().media.get(args[0]);
+        if (!node) throw refused("Diese Einbettung (url=) gibt es in diesem Text nicht. Eine neue fügst du in Flowplan ein; hier geht ein Link oder ::linkcard.");
+        return { html: blockHtml(node) };
       }
       case "database": {
         const [source, viewId, compact, width] = args;

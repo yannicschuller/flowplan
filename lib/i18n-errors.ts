@@ -2683,6 +2683,10 @@ const exact: Record<string, string> = {
   "Die Abfrage in ::query ist fehlerhaft: AND ohne Begriff.": "The query in ::query is invalid: AND without a term.",
   "Die Abfrage in ::query ist fehlerhaft: OR ohne Begriff.": "The query in ::query is invalid: OR without a term.",
   "Eine Erwähnung braucht user=, page= oder date=.": "A mention needs user=, page= or date=.",
+  "::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).": "::file needs id=<file id> (the id from /api/files/<id>).",
+  "Diese Datei gibt es nicht oder du kannst sie nicht lesen.": "This file does not exist or you cannot read it.",
+  "Diese Einbettung (url=) gibt es in diesem Text nicht. Eine neue fügst du in Flowplan ein; hier geht ein Link oder ::linkcard.":
+    "This embed (url=) is not in this text. Add a new one in Flowplan; here, use a link or ::linkcard.",
   "Eine Linkkarte braucht eine https-Adresse (url=).": "A link card needs an https address (url=).",
   "Eine Einbettung braucht page= oder einen Seitentitel.": "An embed needs page= or a page title.",
   "Eine :::column gehört in einen ::::columns-Block.": "A :::column belongs in a ::::columns block.",

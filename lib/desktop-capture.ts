@@ -63,7 +63,9 @@ import { MAX_SHORTHAND_OPTIONS, allDayRange, parseCapture, type CaptureMember, t
 import { captureFieldCells, captureFieldsOf, captureRecordsOf, relationProperties } from "./capture-fields";
 import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
-import type { Field, Identity, Page, View } from "./types";
+import { captureEntry } from "./capture-entries";
+import { ensureRowDocument } from "./row-documents";
+import type { Field, Identity, Page, Row, View } from "./types";
 import { mapAsync } from "./each-async";
 import { taskAssigneesValue } from "./task-assignee";
 
@@ -158,8 +160,14 @@ export async function desktopCaptureTargets(user: Identity) {
 }
 
 // "inbox", "journal:<id>" or a page id → the page to write to.
-type Resolved = { page: Page; journal: Page | null; properties: CaptureProperty[] };
-async function resolveTarget(user: Identity, targetId: string, today: string, create: boolean): Promise<Resolved> {
+// – with `rowId` an entry of the database `targetId` names (#1930): written
+// to like a page, so without properties.
+type Resolved = { page: Page; journal: Page | null; properties: CaptureProperty[]; entry?: { row: Row; title: string } };
+async function resolveTarget(user: Identity, targetId: string, today: string, create: boolean, rowId?: string): Promise<Resolved> {
+  if (rowId) {
+    const { page, row, title } = await captureEntry(user, targetId, rowId);
+    return { page, journal: null, properties: [], entry: { row, title } };
+  }
   if (targetId === "inbox") {
     const inbox = await inboxTarget(user);
     if (!inbox) throw new HttpError(409, ct("Kein Eingang festgelegt. Bitte wähle, wohin.", "No inbox set. Please choose where to save."));
@@ -183,8 +191,10 @@ async function resolveTarget(user: Identity, targetId: string, today: string, cr
 // The headings of a page "#word" may name (lib/task-append.ts
 // documentHeadings: top-level h1–h3 in document order), read without
 // changing it; the save matches the word again in the document it writes.
-export async function pageHeadingTitles(pageId: string): Promise<string[]> {
-  const stored = await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId);
+export async function pageHeadingTitles(pageId: string, row?: Pick<Row, "id" | "content"> | null): Promise<string[]> {
+  const stored = row
+    ? ((await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM row_documents WHERE row_id=?", row.id)) ?? { state: null, html: row.content || "" })
+    : await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId);
   if (!stored) return [];
   const ydoc = new Y.Doc();
   try {
@@ -328,6 +338,8 @@ export async function captureRecords(user: Identity, raw: unknown) {
 const literalSchema = z.array(z.string().max(300)).max(50).default([]);
 export const previewSchema = z.object({
   targetId: z.union([z.uuid(), z.literal("inbox")]).default("inbox"),
+  // An entry of the database `targetId` (#1930).
+  rowId: z.uuid().optional(),
   text: z.string().max(20_000),
   today: z.string().regex(DAY),
   literal: literalSchema,
@@ -355,10 +367,12 @@ async function previewClock(user: Identity, input: { locale?: string; hours24?: 
 }
 export async function capturePreview(user: Identity, raw: unknown, acceptLanguage?: string | null) {
   const input = previewSchema.parse(raw);
-  const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, false);
+  const { page, journal, properties, entry } = await resolveTarget(user, input.targetId, input.today, false, input.rowId);
+  // A new record of a database; an entry (#1930) is written to like a page.
+  const asRecord = page.kind === "database" && !entry;
   const task = input.task || (await ownTaskPage(user, page));
   // A page or the journal's day: "#word" may name one of its headings (#1122).
-  const headings = page.kind === "database" ? undefined : await headingsOf(page, journal, input.today);
+  const headings = asRecord ? undefined : entry ? await pageHeadingTitles(page.id, entry.row) : await headingsOf(page, journal, input.today);
   const context = {
     today: input.today,
     locale: input.locale,
@@ -366,19 +380,19 @@ export async function capturePreview(user: Identity, raw: unknown, acceptLanguag
     literal: input.literal,
     headings,
     // ">Title": the relations with the records the text may mean (#821).
-    properties: [...properties, ...(await relationProperties(user, page, input.text))],
+    properties: [...properties, ...(entry ? [] : await relationProperties(user, page, input.text))],
     members: await members(page.workspace_id),
     task,
   };
   // A record is a task with "As a task" or without (#1136).
-  const reminder = task || page.kind === "database" ? reminderIn(input.text, input.literal) : null;
+  const reminder = task || asRecord ? reminderIn(input.text, input.literal) : null;
   let parsed = parseCapture(reminder ? reminder.text : input.text, context);
   const wall = reminder ? reminderWall(reminder.token, parsed.chips, input.dueToday ? input.today : null) : null;
-  const dateReminder = reminder && wall && page.kind === "database" ? propertyReminder(reminder.token, parsed.chips, context.properties) : null;
+  const dateReminder = reminder && wall && asRecord ? propertyReminder(reminder.token, parsed.chips, context.properties) : null;
   // Without a date to count from the "!" stays text, as in My tasks.
   if (reminder && !wall) parsed = parseCapture(input.text, context);
   return {
-    target: { id: page.id, kind: page.kind },
+    target: entry ? { id: page.id, kind: "entry" as const, rowId: entry.row.id } : { id: page.id, kind: page.kind },
     // Whether it is saved as a task (the own task page: always).
     task,
     title: parsed.title,
@@ -425,6 +439,8 @@ const cellsSchema = z.union([
 ]);
 export const desktopSaveSchema = z.object({
   targetId: z.union([z.uuid(), z.literal("inbox")]).default("inbox"),
+  // An entry of the database `targetId` (#1930): appended to its text.
+  rowId: z.uuid().optional(),
   text: z.string().max(20_000).default(""),
   // The text as it is, without the shorthand.
   parse: flag.default(true),
@@ -522,20 +538,22 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
 
   let publish: () => void = () => {};
   const result = await transaction(async () => {
-    const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, true);
+    const { page, journal, properties, entry } = await resolveTarget(user, input.targetId, input.today, true, input.rowId);
+    // A new record; an entry (#1930) is appended to like a page.
+    const asRecord = page.kind === "database" && !entry;
     const task = input.task || (await ownTaskPage(user, page));
     if (size) {
       await enforceQuota(page.workspace_id, size);
       await enforceUserStorage(user, size);
     }
-    const relations = input.parse ? await relationProperties(user, page, text) : [];
+    const relations = input.parse && !entry ? await relationProperties(user, page, text) : [];
     // A page or the journal's day (rolled above): "#word" names a heading (#1122).
-    const headings = input.parse && page.kind !== "database" ? await pageHeadingTitles(page.id) : undefined;
+    const headings = input.parse && !asRecord ? await pageHeadingTitles(page.id, entry?.row) : undefined;
     // "in 2 Stunden" (#1266): from now in the capturing computer's zone.
     const shorthand = { today: input.today, locale: input.locale, zone: input.timeZone && validZone(input.timeZone) ? input.timeZone : undefined, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
     // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps
     // its text – into a database a record is the task either way (#1136).
-    const reminder = (task || page.kind === "database") && input.parse ? reminderIn(text, input.literal) : null;
+    const reminder = (task || asRecord) && input.parse ? reminderIn(text, input.literal) : null;
     let parsed = input.parse
       ? parseCapture(reminder ? reminder.text : text, shorthand)
       : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined, heading: undefined };
@@ -558,7 +576,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     }
     // "+ Eigenschaft" last: set on purpose; records and options of a list
     // join those of the text.
-    const set = await captureFieldCells(user, page, input.fields || {}, zone);
+    const set = asRecord ? await captureFieldCells(user, page, input.fields || {}, zone) : { cells: {}, skipped: [] };
     for (const [key, value] of Object.entries(set.cells))
       cells[key] = Array.isArray(value) && Array.isArray(cells[key]) ? [...new Set([...(cells[key] as unknown[]), ...value])] : value;
     // A day without a time in one end of a range: the other end the same day (#1038).
@@ -585,7 +603,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
         : "";
     const extraHtml = texts.map((t) => t.html).join("");
 
-    if (page.kind === "database") {
+    if (asRecord) {
       await storeCaptureFiles(user, prepared, page.id);
       const article = [
         task ? taskHtml(title, due, assignee || (me ? { id: me.id, name: me.name } : null)) : "",
@@ -632,7 +650,10 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       };
     }
 
-    // A page or today's journal entry: the content appended as blocks.
+    // A page, today's journal entry or an entry of a database (#1930): the
+    // content appended as blocks. Files of records belong to their database.
+    const rowId = entry?.row.id ?? null;
+    if (entry) await ensureRowDocument(entry.row);
     await storeCaptureFiles(user, prepared, page.id);
     const schema = rewriteSchema();
     const html = cleanHtml(
@@ -649,7 +670,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     // – or, with "#Heading" (#1122), the one that ends that heading's section.
     let merged = 0;
     let at: number | undefined;
-    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
+    const changed = await rewriteDocument(page.id, rowId, writer.id, (doc) => {
       const next = appendBlocks(doc, nodes, { under: parsed.heading?.word });
       merged = next.merged;
       at = next.at;
@@ -657,17 +678,18 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     });
     if (changed) {
       publish = changed.publish;
-      if (task) await syncDocTasks(writer, page, null, changed.ydoc);
+      if (task) await syncDocTasks(writer, page, rowId, changed.ydoc);
     }
     await recordPageEdit(writer, page.id);
     // The reminder's note is the task's text, so its row in My tasks finds it.
-    const reminded = reminderAt && task ? await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId: null, note: title }, reminderAt, zone || undefined) : undefined;
+    const reminded = reminderAt && task ? await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId, note: title }, reminderAt, zone || undefined) : undefined;
     return {
       kind: "append" as const,
       pageId: page.id,
-      url: url(page.id),
+      rowId: rowId ?? undefined,
+      url: url(page.id, rowId),
       title,
-      target: journal ? journal.title : page.title,
+      target: entry ? entry.title : journal ? journal.title : page.title,
       // Joined a list: its last `items` items and the `blocks` after it.
       // `at` (#1122): where the blocks start when not at the page's end.
       undo: {
@@ -714,7 +736,7 @@ export const undoSchema = z.discriminatedUnion("kind", [
   // the last items of the list before the `blocks`.
   z
     // `at` (#1122): the blocks start there (under a heading), not at the end.
-    .object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
+    .object({ kind: z.literal("append"), pageId: z.uuid(), rowId: z.uuid().optional(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
     .refine((v) => v.blocks + (v.items || 0) > 0),
 ]);
 
@@ -734,11 +756,14 @@ export async function captureUndo(user: Identity, raw: unknown) {
     await command(writer, { action: "row.delete", pageId: page.id, rowId: input.rowId });
     return { undone: true };
   }
-  const { page } = await captureTarget(user, input.pageId);
+  // An entry (#1930) with its own permissions, else the page.
+  const { page } = input.rowId ? await captureEntry(user, input.pageId, input.rowId) : await captureTarget(user, input.pageId);
+  const rowId = input.rowId ?? null;
+  if (!rowId && page.kind === "database") throw new HttpError(400, ct("Hierhin kann nicht erfasst werden.", "Cannot capture here."));
   let undone = false;
   let publish: () => void = () => {};
   await transaction(async () => {
-    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
+    const changed = await rewriteDocument(page.id, rowId, writer.id, (doc) => {
       const items = input.items || 0;
       const children: PMNode[] = [];
       doc.forEach((n) => children.push(n));
@@ -773,7 +798,7 @@ export async function captureUndo(user: Identity, raw: unknown) {
     });
     if (changed) {
       publish = changed.publish;
-      await syncDocTasks(writer, page, null, changed.ydoc);
+      await syncDocTasks(writer, page, rowId, changed.ydoc);
       await recordPageEdit(writer, page.id);
     }
   }, writer);

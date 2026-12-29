@@ -31,6 +31,7 @@ Normales Markdown deckt Überschriften, Listen, Aufgaben, Tabellen, Hinweisboxen
 | `::linkcard[Titel]{url="https://…" description="…"}` | Eine Linkkarte (nur https) |
 | `::embed[Seite]{page=<ID> heading="Abschnitt"}` | Eine [eingebettete Seite](/links-and-mentions#seiten-einbetten) oder ein Abschnitt daraus |
 | `![[Seite#Abschnitt]]` | Dasselbe über den Titel, wie in Obsidian |
+| `::file[Plan.pdf]{id=<Datei-ID>}` | Eine hochgeladene Datei, sichtbar in der Seite: PDF, Video, Audio, Tabelle, Office- und 3D-Datei. `display=compact` zeigt die kleine Karte, `width` (25, 50, 75) die Breite {since=0.17.1} |
 | `::toc{depth=3}` | Inhaltsverzeichnis bis Überschriftenebene 1–4 |
 | `::subpages{depth=1 sort=tree}` | Die Unterseiten-Liste (`depth` 1–3, `sort` `tree`, `title` oder `updated`) |
 | `::recent{scope=space limit=10}` | Zuletzt geänderte Seiten (`scope` `space` oder `workspace`) |
@@ -55,6 +56,7 @@ Attribute stehen als `name=wert`; Werte mit Leerzeichen in doppelten Anführungs
 
 - **Erwähnungen** nur von aktiven Mitgliedern des Arbeitsbereichs, die die Seite öffnen dürfen – Gäste erwähnen niemanden außer sich selbst, wie im Editor. Das Label ist der Name der Person; ein mit der Seite gelesenes Label bleibt, wie es war.
 - **Seiten** werden nur erwähnt und eingebettet, wenn du sie lesen darfst, im selben Arbeitsbereich. Eine Einbettung zeigt ihren Inhalt jedem Leser mit seinen eigenen Rechten.
+- **Dateien** zeigst du nur, wenn du sie lesen darfst. Andere eingebettete Inhalte wie YouTube (`::embed{url=…}`) bleiben beim Zurückschreiben erhalten, neue fügst du im Editor ein. {since=0.17.1}
 - **Journaltage**: Der heutige Eintrag wird angelegt, falls er fehlt (wie bei **@heute**); andere Tage müssen existieren.
 - **Linkkarten** behalten ihr Bild nur, wenn die Seite diese Karte schon damit hatte: Ein Assistent kann keine fremden Bilder hinzufügen, die beim Öffnen der Seite laden (siehe [Keine fremden Bilder](/mcp#sicherheitshinweise)).
 - Danach läuft alles durch dieselbe Bereinigung wie im Editor und wird wie eine Bearbeitung gespeichert: Versionen, Erwähnungen, Benachrichtigungen und Webhooks funktionieren wie gewohnt.

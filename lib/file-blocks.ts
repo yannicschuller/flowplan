@@ -49,6 +49,13 @@ export function fileBlock(file: { url: string; name: string; type: string; alt?:
   return { type: "paragraph", content: [{ type: "text", text: name, marks: [{ type: "link", attrs: { href: url } }] }] };
 }
 
+// The same for a stored file whose type was checked against its content:
+// one only named ".pdf" is a link, not a viewer that cannot open it.
+export const uploadedFileBlock = (file: { url: string; name: string; type: string; alt?: string }): FileBlock =>
+  /\.pdf$/i.test(file.name) && file.type !== "application/pdf"
+    ? { type: "paragraph", content: [{ type: "text", text: file.name, marks: [{ type: "link", attrs: { href: file.url } }] }] }
+    : fileBlock(file);
+
 // The title of a page made from a file: its name without the extension
 // ("Quarterly report.pdf" → "Quarterly report"), as captures and imports
 // name their pages; a name that is only an extension stays as it is.

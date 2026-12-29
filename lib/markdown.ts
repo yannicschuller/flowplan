@@ -25,6 +25,7 @@ import { toggleHeading } from "./document-schema";
 import { badgeText } from "./page-blocks-node";
 import { embedSyntax } from "./page-embed";
 import { columnsDepth, formatAttributes } from "./markdown-directives";
+import { fileBlockDisplay, isFileCardKind } from "./file-blocks";
 import { HEX_COLOR, highlightColorByHex, textColorByHex } from "./text-colors";
 import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "./tag-mention";
@@ -662,6 +663,16 @@ export function htmlToMarkdown(
     switch (node.type.name) {
       case "linkCard":
         return `::linkcard${label(String(attrs.title || ""))}${formatAttributes({ url: String(attrs.url || ""), provider: String(attrs.provider || ""), description: String(attrs.description || ""), image: String(attrs.image || "") })}`;
+      // An uploaded file's block (#1932) by the file's id; an outside embed
+      // by its address, which keeps the one the text holds.
+      case "media": {
+        const src = String(attrs.src || "");
+        const file = /^\/api\/files\/([a-f0-9-]+)$/.exec(src)?.[1];
+        const title = String(attrs.title || "");
+        const width = Number(attrs.width) || 100;
+        if (file) return `::file${title ? label(title) : ""}${formatAttributes({ id: file, display: isFileCardKind(attrs.kind) ? fileBlockDisplay(attrs.display) : "", width: width === 100 ? "" : width })}`;
+        return ["embed", "nextcloud"].includes(String(attrs.kind)) && src ? `::embed${title ? label(title) : ""}${formatAttributes({ url: src })}` : null;
+      }
       case "columns": {
         const fence = ":".repeat(4 + 2 * columnsDepth(node));
         const columns: string[] = [];
