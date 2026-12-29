@@ -22691,7 +22691,7 @@
   "View||3D view": "檢視",
   "View||action": "檢視",
   "View||role": "檢視",
-  "Viewed": "已檢視",
+  "Viewed {0}": "檢視於 {0}",
   "Viewers of the workspace cannot plan meetings.": "工作區中只有檢視權限的成員無法安排會議。",
   "Views": "檢視",
   "Views:": "檢視：",

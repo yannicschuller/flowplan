@@ -22691,7 +22691,7 @@
   "View||3D view": "Widok",
   "View||action": "Zobacz",
   "View||role": "Wyświetlanie",
-  "Viewed": "Oglądane",
+  "Viewed {0}": "Oglądano {0}",
   "Viewers of the workspace cannot plan meetings.": "Osoby, które w obszarze roboczym tylko czytają, nie mogą planować spotkań.",
   "Views": "Widoki",
   "Views:": "Widoki:",

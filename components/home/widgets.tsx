@@ -362,6 +362,8 @@ function RecentWidget({ widget, config }: Props<"recent">) {
   const shown = list.slice(0, config.style === "row" ? config.max : Math.min(config.max, RECENT_MAX));
   const when = (at: string | number) =>
     typeof at === "number" ? relativeTime(new Date(at).toISOString(), env.clock, env.locale) : relativeTime(at, env.clock, env.locale);
+  // Whole phrases: some languages put the time first.
+  const noteOf = (time: string) => (viewed ? t(`Angesehen ${time}`, `Viewed ${time}`) : t(`Bearbeitet ${time}`, `Edited ${time}`));
   return (
     <>
       <Heading widget={widget}>
@@ -380,13 +382,13 @@ function RecentWidget({ widget, config }: Props<"recent">) {
       {config.style === "row" ? (
         <RecentRow label={widgetName(widget, t)} count={shown.length}>
           {shown.map(({ page: p, at }, i) => (
-            <RecentCard key={p.id} page={p} index={i} note={`${viewed ? t("Angesehen", "Viewed") : t("Bearbeitet", "Edited")} ${when(at)}`} />
+            <RecentCard key={p.id} page={p} index={i} note={noteOf(when(at))} />
           ))}
         </RecentRow>
       ) : config.style === "cards" ? (
         <div className="recent-grid">
           {shown.map(({ page: p, at }, i) => (
-            <RecentCard key={p.id} page={p} index={i} note={`${viewed ? t("Angesehen", "Viewed") : t("Bearbeitet", "Edited")} ${when(at)}`} />
+            <RecentCard key={p.id} page={p} index={i} note={noteOf(when(at))} />
           ))}
         </div>
       ) : (
@@ -1559,7 +1561,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
             </ul>
           )}
           {!data.excerpt && !items.length && config.preview && <Empty>{t("Diese Seite ist noch leer.", "This page is still empty.")}</Empty>}
-          {data.updatedAt && <p className="home-foot">{t("Bearbeitet", "Edited")} {relativeTime(data.updatedAt, env.clock, env.locale)}</p>}
+          {data.updatedAt && <p className="home-foot">{t(`Bearbeitet ${relativeTime(data.updatedAt, env.clock, env.locale)}`, `Edited ${relativeTime(data.updatedAt, env.clock, env.locale)}`)}</p>}
         </>
       )}
     </>

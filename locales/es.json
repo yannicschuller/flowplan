@@ -22691,7 +22691,7 @@
   "View||3D view": "Vista",
   "View||action": "Ver",
   "View||role": "Lector",
-  "Viewed": "Visto",
+  "Viewed {0}": "Visto {0}",
   "Viewers of the workspace cannot plan meetings.": "Quienes solo leen en el espacio de trabajo no pueden planificar reuniones.",
   "Views": "Vistas",
   "Views:": "Vistas:",
