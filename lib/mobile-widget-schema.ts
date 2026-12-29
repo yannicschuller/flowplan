@@ -198,10 +198,12 @@ export const actionSchemas = {
   // Montag", "!1h", #tag, @name) is read as "Aufgabe hinzufügen …" reads
   // it (lib/personal-tasks.ts captureWithShorthand), with the device's
   // `today`, `locale` and `zone` – also when the capture arrives later.
-  "capture.note": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
-  "capture.task": z.object({ targetId: uuid, title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
+  // `rowId` (#1930): an entry of the database `targetId`, appended to its text.
+  "capture.note": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
+  "capture.task": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
   "capture.upload": z.object({
     targetId: uuid,
+    rowId: uuid.optional(),
     type: z.enum(["photo", "voice"]),
     title: z.string().trim().max(300).optional(),
     transcribe: z.boolean().default(true),

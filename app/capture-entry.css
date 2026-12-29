@@ -1,0 +1,45 @@
+/* Quick capture into an existing record (#1930, components/capture-entry.tsx);
+   the search and its list look like app/move-target-picker.css. */
+.capture-entry {
+  min-width: 0;
+}
+.capture-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.capture-entry-row > .move-target-search,
+.capture-entry-chosen {
+  flex: 1;
+  min-width: 0;
+}
+/* The cross beside the field already leaves the search. */
+.capture-entry input::-webkit-search-cancel-button {
+  display: none;
+}
+.capture-entry-chosen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.capture-entry-list {
+  max-height: min(240px, 35vh);
+}
+.capture-entry-open {
+  align-self: flex-start;
+}
+@media (max-width: 640px) {
+  .capture-entry-list .move-target-option,
+  .capture-entry-row > .icon-button {
+    min-height: 44px;
+  }
+  .capture-entry-row > .icon-button {
+    min-width: 44px;
+  }
+}

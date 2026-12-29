@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { HttpError } from "@/lib/auth";
 import { withDevice } from "@/lib/mobile-device-route";
 import { captureParse, captureTargets, MAX_CAPTURE_FILES, saveCapture, spotlightItems } from "@/lib/mobile-capture";
+import { captureEntries } from "@/lib/capture-entries";
 import { limitWidgets } from "@/lib/mobile-widgets";
 import type { UploadFile } from "@/lib/mobile-widget-actions";
 import { requireBodySize } from "@/lib/upload-safety";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 // Share extension, document scanner and Spotlight of the mobile apps
 // (lib/mobile-capture.ts), only with the device token (Bearer fpd_…):
 // GET  /api/mobile/capture/targets
+// GET  /api/mobile/capture/entries?q=  entries of databases to add to, by title (flowplan#1930)
 // GET  /api/mobile/capture/spotlight
 // POST /api/mobile/capture/save   JSON, or multipart/form-data with the fields and up to 10 "file"
 // POST /api/mobile/capture/parse  JSON {text, today, locale, targetId?}: the title's shorthand as chips (flowplan#1042, #1034)
@@ -26,6 +28,11 @@ const MAX_REQUEST = 100 * 1024 * 1024;
 export async function GET(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
   return withDevice(req, async (user) => {
+    if (action === "entries") {
+      // Asked while typing (flowplan#1930), like the parser.
+      limitWidgets(user, "parse");
+      return NextResponse.json(await captureEntries(user, { q: new URL(req.url).searchParams.get("q") || "" }), { headers });
+    }
     limitWidgets(user, "options");
     if (action === "targets") return NextResponse.json(await captureTargets(user), { headers });
     if (action === "spotlight") return NextResponse.json(await spotlightItems(user), { headers });

@@ -145,6 +145,7 @@ import { transaction } from "@/lib/db";
 import { BOARD_IMPORT_LIMITS } from "@/lib/whiteboard-import";
 import { importMarkdownRecords, markdownEntries } from "@/lib/markdown-records";
 import { captureTargets } from "@/lib/capture";
+import { captureEntries } from "@/lib/capture-entries";
 import { sortQueue } from "@/lib/inbox-sort";
 import { captureFields, captureRecords, captureUndo, capturePreview, desktopCaptureSave, desktopCaptureTargets } from "@/lib/desktop-capture";
 import { MAX_CAPTURE_FILES } from "@/lib/mobile-capture";
@@ -928,6 +929,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "capture" && path[1] === "records")
       return NextResponse.json(
         await captureRecords(user, { target: url.searchParams.get("target") || undefined, field: url.searchParams.get("field"), q: url.searchParams.get("q") || "" }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    // Entries of databases a capture can be added to (#1930), by title.
+    if (path.length === 2 && path[0] === "capture" && path[1] === "entries")
+      return NextResponse.json(
+        await captureEntries(user, { q: url.searchParams.get("q") || "", workspaceId: url.searchParams.get("workspace") || undefined }),
         { headers: { "Cache-Control": "no-store" } },
       );
     // "Eingang sortieren" (#940, lib/inbox-sort.ts): the items of the

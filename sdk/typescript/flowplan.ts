@@ -176,6 +176,7 @@ export type WidgetConfigProgress = {
 export type WidgetActionCaptureNote = {
   action: "capture.note";
   targetId: string;
+  rowId?: string;
   title: string;
   text?: string;
   due?: string;
@@ -188,6 +189,7 @@ export type WidgetActionCaptureNote = {
 export type WidgetActionCaptureTask = {
   action: "capture.task";
   targetId: string;
+  rowId?: string;
   title: string;
   text?: string;
   due?: string;
@@ -200,6 +202,7 @@ export type WidgetActionCaptureTask = {
 export type WidgetActionCaptureUpload = {
   action: "capture.upload";
   targetId: string;
+  rowId?: string;
   type: "photo" | "voice";
   title?: string;
   transcribe?: boolean;
@@ -8407,6 +8410,8 @@ export class FlowplanClient {
   /** Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. A task's first line also takes the reminder shorthand of "Add a task" in My tasks (flowplan#1116): `!` on its own reminds at the due time, `!30m`, `!1h`, `!1d` that long before – chip kind `reminder` with `at` (local wall time YYYY-MM-DDTHH:MM) and `offset` (minutes), id `reminder:<token>`; only with a date in the text (or, with `dueToday`, today), otherwise the `!` stays text. A note keeps it as text – except into a database (flowplan#1136): a record is the task with `task` or without, and when the offset is one of the date property's reminder choices (timed: 0, 5, 10, 15, 30, 60, 120 minutes, 1, 2 days, 1 week; a day without time: 0, 1, 2 days, 1 week) the chip's `field.name` names the date property the text's date went into ("🔔 Reminder (Start)"). `!` alone and `!<n>m|h|d` never collide with the priority shorthand (`!!`, `!!!`, `!1`–`!4`, `!p1`, `!high`). Every chip has `type` (flowplan#1121): the type of the property it fills (`date`, `select`, `multiselect`, `person`, `relation`, … as GET /api/capture/fields names them), else the type its kind would fill, `reminder` for a reminder – for the icon it shows. Into a page or today's journal entry (flowplan#1122) the first `#word` of the first line that names an existing heading of the page (h1–h3; case, accents and spaces typed as `-` or `_` do not count; the first in document order) is chip kind and type `heading` with `field` `{id: "heading", name: "Under"}` and the heading as `label`: the capture goes to the end of that heading's section. Without a match it stays text. For a page or journal the answer also lists `headings` (the page's headings in document order, for suggestions while typing `#`). A moment from now (flowplan#1266: `in 30 min`, `in 2 Stunden`, `in 1h30`, `in an hour`, `dans une demi-heure`) is the due date with its time, counted from now in `timeZone`; `for 30 min` stays a duration. Nothing is saved. (POST /api/capture/preview) */
   async capturePreview(body: {
     targetId?: string;
+    /** Since 0.17.1 (flowplan#1930): a record of the database `targetId`, from GET /api/capture/entries. Read as for a page. */
+    rowId?: string;
     text: string;
     today: string;
     literal?: string[];
@@ -8438,6 +8443,8 @@ export class FlowplanClient {
   /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task – into a page or journal entry that ends with a task list as a new item of that list, else as a new task list at the end; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. `#Heading` (flowplan#1122, see POST /api/capture/preview) puts the task or note at the end of that heading's section instead of the page's end – joining the task list that ends the section; `undo` then carries `at`. A reminder token in a task's first line (`!`, `!30m`, `!1h`, `!1d`, as in My tasks, flowplan#1116) leaves the title and sets your reminder of the page or record, counted from the task's date in `timeZone`; `reminder` in the answer is its moment (null when it has passed). Into a database (flowplan#1136) it applies with `task` or without and sets your reminder of the date property the text's date went into – the one "Reminder (Start)" in the record's properties sets – when its offset is one of that property's reminder choices and `timeZone` is given; otherwise an ordinary reminder of the record. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
   async captureSave(body: {
     targetId?: string;
+    /** Since 0.17.1 (flowplan#1930): a record of the database `targetId`, from GET /api/capture/entries. The capture is appended to its text as to a page; `kind` is then `append`. */
+    rowId?: string;
     text?: string;
     parse?: boolean;
     literal?: string[];
@@ -8537,6 +8544,31 @@ export class FlowplanClient {
       title: string;
     }[];
   }>("GET", `/api/capture/records`, { query }, options);
+  }
+
+  /** Existing records quick capture can add to — Since 0.17.1 (flowplan#1930). Up to 20 records whose title contains every word of `q` (at least two characters; case and accents do not count), the best match first, for the `rowId` of POST /api/capture/preview and /api/capture/save. Only records you may edit; none of end-to-end encrypted spaces, locked or archived databases or journals behind a PIN. Answered with `Cache-Control: no-store`. (GET /api/capture/entries) */
+  async captureEntries(query?: { q?: string; workspace?: string }, options?: RequestOptions): Promise<{
+    entries: {
+      pageId: string;
+      rowId: string;
+      name: string;
+      database: string;
+      icon?: string;
+      space?: string;
+      workspace?: string;
+    }[];
+  }> {
+    return this.json<{
+    entries: {
+      pageId: string;
+      rowId: string;
+      name: string;
+      database: string;
+      icon?: string;
+      space?: string;
+      workspace?: string;
+    }[];
+  }>("GET", `/api/capture/entries`, { query }, options);
   }
 
   /** Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged, and a task that joined the task list the page ended with (`items`) while it is still that list's last item, unchanged (`undo` from the save's answer, sent back as it is). With `at` (a capture under a heading, flowplan#1122) the blocks are looked for there – or, after edits above them, at the one place they still are. (POST /api/capture/undo) */
@@ -10847,6 +10879,31 @@ export class FlowplanClient {
   }>("GET", `/api/mobile/capture/targets`, { query }, options);
   }
 
+  /** Existing records a capture can be added to — Since 0.17.1 (flowplan#1930). Up to 20 records whose title contains every word of `q` (at least two characters; case and accents do not count), the best match first, for the `rowId` of `capture.note`, `capture.task`, `capture.upload` and POST /api/mobile/capture/parse. Only records you may edit; none of end-to-end encrypted spaces, locked or archived databases or journals behind a PIN. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/entries) */
+  async mobileCaptureEntries(query?: { q?: string }, options?: RequestOptions): Promise<{
+    entries: {
+      pageId: string;
+      rowId: string;
+      name: string;
+      database: string;
+      icon?: string;
+      space?: string;
+      workspace?: string;
+    }[];
+  }> {
+    return this.json<{
+    entries: {
+      pageId: string;
+      rowId: string;
+      name: string;
+      database: string;
+      icon?: string;
+      space?: string;
+      workspace?: string;
+    }[];
+  }>("GET", `/api/mobile/capture/entries`, { query }, options);
+  }
+
   /** Save shared text, a link, images or PDFs — From the share extension and the document scanner: JSON, or multipart/form-data with the fields and up to 10 `file` parts (images and PDFs). Into a database as a record (files in its first files property), into a document as a sub page (`place: subpage`) or at its end (`place: append`; also a record's document with `rowId`). `targetId: inbox` uses the capture database. `recognized` is the text the phone read in a scanned PDF, stored as its search text. 30 saves per person and minute, 20 with files per hour. (POST /api/mobile/capture/save) */
   async mobileCaptureSave(body: {
     targetId?: string;
@@ -10881,6 +10938,8 @@ export class FlowplanClient {
     today: string;
     locale?: string;
     targetId?: string;
+    /** Since 0.17.1 (flowplan#1930): a record of the database `targetId`, from GET /api/mobile/capture/entries. Read as for a document. */
+    rowId?: string;
     /** The device's time zone (IANA): a moment from now (flowplan#1266, `in 2 hours`) is the due date with its time that long from now there, as the save reads it; without it those words stay text. */
     zone?: string;
   }, options?: RequestOptions): Promise<{

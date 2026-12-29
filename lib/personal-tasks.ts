@@ -45,10 +45,11 @@ import { recordPageEdit } from "./page-activity";
 import { appendTask, taskItemJson } from "./task-append";
 import { SPACE_ORDER } from "./space-order";
 import { myTaskTarget, type TaskTargetProblem } from "./my-task-target";
-import { selectedRowTemplate } from "./row-documents";
+import { rowRole } from "./row-access";
+import { ensureRowDocument, selectedRowTemplate } from "./row-documents";
 import { databaseSettings } from "./database-settings";
 import { taskFields } from "./task-database-fields";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, Row } from "./types";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const api = import("./api");
@@ -383,17 +384,17 @@ type ShorthandContext = { today: string; locale?: "de" | "en" | "fr"; zone?: str
 // A document: the task's due date and its assignee; with `headings` (the
 // capture sheet, #1122) "#word" names a heading of the page the task goes
 // under – not for "Aufgabe hinzufügen" in My tasks.
-async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, headings = false) {
+async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, headings = false, row?: Row) {
   const people = await members(page.workspace_id);
   const { pageHeadingTitles } = await import("./desktop-capture");
-  const context = { today: input.today, locale: input.locale, zone: input.zone, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id) } : {}) };
+  const context = { today: input.today, locale: input.locale, zone: input.zone, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id, row) } : {}) };
   let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;
   let assignee: CaptureMember | null = null;
   if (parsed.assignee && parsed.assignee !== user.id) {
     const person = people.find((m) => m.id === parsed.assignee)!;
-    if (await pageRole(asIdentity(person), page)) assignee = person;
+    if (row ? await rowRole(asIdentity(person), page, row) : await pageRole(asIdentity(person), page)) assignee = person;
     else {
       // The name stays as typed: the task would be invisible to them.
       const chip = parsed.chips.find((c) => c.kind === "person" && c.field);
@@ -424,23 +425,28 @@ async function databaseShorthand(user: Identity, db: Page, written: string, inpu
   return { parsed, properties };
 }
 
-export async function targetShorthand(user: Identity, page: Page, written: string, input: ShorthandContext) {
+// `row`: an entry of the database (#1930), written to like a page.
+export async function targetShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, row?: Row) {
+  if (row) return (await pageShorthand(user, page, written, input, true, row)).parsed;
   return page.kind === "database" ? (await databaseShorthand(user, page, written, input)).parsed : (await pageShorthand(user, page, written, input, true)).parsed;
 }
 
 // Into the own page "Aufgaben" – or, from the mobile apps' capture sheet
-// (flowplan#1042, captureWithShorthand), into the document chosen there.
-async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => unknown)[], into?: Page) {
+// (flowplan#1042, captureWithShorthand), into the document or the entry
+// (`row`, #1930) chosen there; `body` is more text, kept in the task.
+async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => unknown)[], into?: Page, row?: Row, body = "") {
   const { page, created, spaceCreated } = into ? { page: into, created: false, spaceCreated: false } : await ensurePersonalTaskPage(user, input.workspaceId);
   const { text: written, rule } = repeatIn(input.text);
-  const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input, !!into);
+  const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input, !!into, row);
   const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
   const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : rule ? firstTaskDue(rule, input.today) : null;
   const repeat = rule ? formatTaskRepeat(rule) : null;
-  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, repeat, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, repeat, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null, notes: body });
+  const rowId = row?.id ?? null;
+  if (row) await ensureRowDocument(row);
   // "#Heading" (#1122): at the end of that heading's section.
-  const changed = (await rewriteDocument(page.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item, "", { under: parsed.heading?.word })))!;
-  await syncDocTasks(user, page, null, changed.ydoc);
+  const changed = (await rewriteDocument(page.id, rowId, user.id, (doc) => appendTask(doc, rewriteSchema(), item, "", { under: parsed.heading?.word })))!;
+  await syncDocTasks(user, page, rowId, changed.ydoc);
   await recordPageEdit(user, page.id);
   afterCommit.push(changed.publish);
   return {
@@ -449,7 +455,7 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
     created,
     spaceCreated,
     target: "page" as const,
-    rowId: null,
+    rowId,
     task: { text, due, assignee: assignee?.id ?? null, ...(repeat ? { repeat } : {}) },
     unassigned,
     unassignedReason: unassigned ? ("access" as const) : null,
@@ -471,15 +477,16 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
 // a sub page without shorthand (the caller's).
 export type ShorthandCapture = { text: string; body?: string; today: string; locale?: "de" | "en" | "fr"; zone?: string; due?: string | null };
 
-export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => unknown)[]) {
+export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => unknown)[], row?: Row) {
   const wanted = quickReminder(input.text, { today: input.today, locale: input.locale, due: input.due, zone: input.zone });
   const text = wanted ? wanted.text : input.text;
   const task: TaskInput = { workspaceId: page.workspace_id, text, today: input.today, locale: input.locale, zone: input.zone, ...(input.due !== undefined ? { due: input.due } : {}) };
   const added =
-    page.kind === "database"
+    page.kind === "database" && !row
       ? await captureIntoDatabase(user, page, task, input.body || "")
-      : { ...(await addToPage(user, task, afterCommit, page)), rowId: null };
-  const reminder = wanted ? await remindOfNewTask(user, added, wanted.wall, input.zone) : undefined;
+      : await addToPage(user, task, afterCommit, page, row, input.body);
+  // With its own text as the note: under a heading it is not the last task.
+  const reminder = wanted ? await remindOfNewTask(user, { ...added, ...(added.target === "page" ? { note: added.task.text } : {}) }, wanted.wall, input.zone) : undefined;
   return { pageId: added.pageId, rowId: added.rowId, task: added.task, ...(reminder !== undefined ? { reminder } : {}) };
 }
 

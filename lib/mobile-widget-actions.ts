@@ -14,16 +14,16 @@ import { ct } from "./content-locale";
 import { doneRule, isDone, writableDueField } from "./database-settings-schema";
 import { databaseSettings } from "./database-settings";
 import { undoRecordCompletion } from "./completion-undo";
-import { cleanHtml, escaped, htmlState } from "./document-server";
+import { cleanHtml, escaped, htmlJson, htmlState } from "./document-server";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
-import { appendTask as appendTaskItem, taskItemJson } from "./task-append";
+import { appendBlocks, appendTask as appendTaskItem, taskItemJson } from "./task-append";
 import { indexPageTasks, syncDocTasks } from "./doc-tasks";
 import { enforceQuota } from "./instance-ops";
 import { pageModule, requireModule } from "./instance-modules";
 import { dayTitle } from "./journal";
 import { recordPageEdit } from "./page-activity";
 import { requirePage } from "./permissions";
-import { requireRow } from "./row-documents";
+import { ensureRowDocument, requireRow } from "./row-documents";
 import { transcribe, transcriptionEnabled } from "./transcribe";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
@@ -39,7 +39,7 @@ import {
   writableJournals,
   writerOf,
 } from "./mobile-widgets";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, Row } from "./types";
 import type { DatabaseSettings } from "./database-settings-schema";
 import { actionSchemas, widgetActions } from "./mobile-widget-schema";
 import { markLiveActivity } from "./live-activity-queue";
@@ -101,32 +101,52 @@ export async function subPage(writer: Identity, target: Page, title: string, htm
 
 // A task at the end of a document, as if typed there: into the task list
 // the document ends with, else a new one (#1111, lib/task-append.ts).
-async function appendTask(writer: Identity, page: Page, text: string, due?: string) {
-  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due });
-  const result = (await rewriteDocument(page.id, null, writer.id, (doc) => appendTaskItem(doc, rewriteSchema(), item)))!;
-  await syncDocTasks(writer, page, null, result.ydoc);
+// `row`: the document of this entry of the database (#1930).
+async function appendTask(writer: Identity, page: Page, text: string, due?: string, notes?: string, row?: Row) {
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, notes });
+  if (row) await ensureRowDocument(row);
+  const result = (await rewriteDocument(page.id, row?.id ?? null, writer.id, (doc) => appendTaskItem(doc, rewriteSchema(), item)))!;
+  await syncDocTasks(writer, page, row?.id ?? null, result.ydoc);
   await recordPageEdit(writer, page.id);
   await audit(writer.id, "task.create", page.id);
   return result.publish;
+}
+// Text and media at the end of an entry's document (#1930).
+async function appendToEntry(writer: Identity, page: Page, row: Row, html: string) {
+  await ensureRowDocument(row);
+  const schema = rewriteSchema();
+  const nodes = ((htmlJson(cleanHtml(html)) as { content?: Record<string, unknown>[] }).content || []).map((node) => schema.nodeFromJSON(node));
+  const result = await rewriteDocument(page.id, row.id, writer.id, (doc) => appendBlocks(doc, nodes).doc);
+  await recordPageEdit(writer, page.id);
+  return result?.publish ?? (() => {});
 }
 
 async function captureText(user: Identity, action: "capture.note" | "capture.task", input: z.infer<(typeof actionSchemas)["capture.note"]>) {
   const writer = writerOf(user);
   const { page } = await captureTarget(user, input.targetId);
+  const row = input.rowId ? await entryRow(user, input.targetId, input.rowId) : undefined;
   // The shorthand of the title (flowplan#1042): into a database, or a task
   // into a document; a note into a document stays a sub page as typed.
-  if (input.parse && input.today && (page.kind === "database" || action === "capture.task")) {
+  if (input.parse && input.today && ((page.kind === "database" && !row) || action === "capture.task")) {
     const { captureWithShorthand } = await import("./personal-tasks");
     const afterCommit: (() => unknown)[] = [];
     const added = await transaction(
       async () =>
-        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}) }, afterCommit),
+        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}) }, afterCommit, row),
       writer,
     );
     for (const done of afterCommit) done();
     return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}) };
   }
-  if (page.kind === "database") {
+  if (row && action === "capture.note") {
+    let publish: () => void = () => {};
+    await transaction(async () => {
+      publish = await appendToEntry(writer, page, row, textHtml([input.title, input.text || ""].join("\n\n")));
+    }, writer);
+    publish();
+    return { pageId: page.id, rowId: row.id, url: url(page.id, row.id) };
+  }
+  if (page.kind === "database" && !row) {
     return await transaction(async () => {
       const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "" }, true)) as { rowId: string };
       const due = input.due ? (await dueField(user, page)) : undefined;
@@ -141,17 +161,23 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
     }, writer);
   }
   if (action === "capture.task") {
-    // The text of a task is its first line; more text becomes a sub page.
+    // More text stays with the task, below its line.
     await requirePage(writer, page.id, true);
     let publish: () => void = () => {};
     await transaction(async () => {
-      publish = await appendTask(writer, page, input.title.replace(/\s+/g, " ").slice(0, 500), input.due);
+      publish = await appendTask(writer, page, input.title.replace(/\s+/g, " ").slice(0, 500), input.due, input.text, row);
     }, writer);
     publish();
-    return { pageId: page.id, url: url(page.id) };
+    return { pageId: page.id, ...(row ? { rowId: row.id } : {}), url: url(page.id, row?.id) };
   }
   const pageId = await transaction(async () => await subPage(writer, page, input.title, textHtml(input.text || "")), writer);
   return { pageId, url: url(pageId) };
+}
+
+// The entry a capture names (#1930, lib/capture-entries.ts), with its rights.
+async function entryRow(user: Identity, pageId: string, rowId: string) {
+  const { captureEntry } = await import("./capture-entries");
+  return (await captureEntry(user, pageId, rowId)).row;
 }
 
 export type UploadFile = { name: string; type: string; bytes: Buffer };
@@ -159,6 +185,8 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
   if (!file || !file.bytes.length) throw new HttpError(400, ct("Datei fehlt.", "File missing."));
   const writer = writerOf(user);
   const { page } = await captureTarget(user, input.targetId);
+  const row = input.rowId ? await entryRow(user, input.targetId, input.rowId) : undefined;
+  let publish: () => void = () => {};
   const maxMb = await maxUploadMbFor(user);
   if (file.bytes.length > maxMb * 1024 * 1024) throw new HttpError(413, ct(`Maximal ${maxMb} MB pro Datei.`, `At most ${maxMb} MB per file.`));
   const mime = verifiedMime(file.type, file.bytes);
@@ -201,6 +229,11 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
       await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fileId, ownerId, name, mime, content.length, user.id);
       await audit(user.id, "file.upload", ownerId, name);
     };
+    if (row) {
+      await store(page.id);
+      publish = await appendToEntry(writer, page, row, `${input.title ? textHtml(input.title) : ""}${media}${textHtml(transcript)}`);
+      return { pageId: page.id, rowId: row.id, url: url(page.id, row.id) };
+    }
     if (page.kind === "database") {
       // Files of records belong to their database (like e-mail capture).
       await store(page.id);
@@ -218,6 +251,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
     await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
     return { pageId, url: url(pageId) };
   }, writer);
+  publish();
   return { ...result, file: fileUrl, transcribed, ...(transcript ? { text: transcript.slice(0, 500) } : {}) };
 }
 

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "„Schnell erfassen“ hängt eine Aufgabe oder Notiz auf Wunsch an einen vorhandenen Datenbank-Eintrag an, etwa ein Projekt: „In vorhandenen Eintrag …“. Und eine Aufgabe, die du am Handy mit weiterem Text in eine Seite erfasst, verliert diesen Text nicht mehr.",
+  "en": "Quick capture can add a task or note to an existing database record, such as a project: “Into an existing record …”. And a task captured into a page on the phone no longer loses the text below its title.",
+  "fr": "La capture rapide peut ajouter une tâche ou une note à un enregistrement existant, par exemple un projet : « Dans un enregistrement existant … ». Et une tâche saisie sur téléphone dans une page ne perd plus le texte sous son titre.",
+  "zh": "快速记录可以将任务或笔记添加到已有的数据库记录（例如某个项目）：“添加到已有记录…”。此外，在手机上记录到页面中的任务不再丢失标题下方的文本。",
+  "issues": [
+    1930
+  ]
+}

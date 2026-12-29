@@ -59,6 +59,7 @@ export const listRoutes: Routes = {
   "GET content": [members({ name: "without an owner", list: OWNER, query: "workspace=[workspace]&filter=unowned" }), members({ name: "of a private space", query: `workspace=[workspace]&filter=unowned&space=${hidden.space}`, list: OWNER })],
   "GET capture": members(),
   "GET capture/targets": everyone(),
+  "GET capture/entries": everyone({ query: "q=record" }),
   "GET capture/fields": everyone({ query: "target=[plan]", list: EDITORS }),
   "GET export": members(),
   "GET study/due": everyone({ query: "workspace=[workspace]" }),

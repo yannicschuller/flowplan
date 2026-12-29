@@ -47,7 +47,7 @@ import { ensureRowDocument, requireRow } from "./row-documents";
 import { sanitizeFileName, stripLocation, uploadMime, verifiedMime } from "./upload-safety";
 import { createFilePage, filePagePlace, filePageSpaces, type FilePage } from "./file-pages";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, Row } from "./types";
 import { filterAsync } from "./each-async";
 import { captureDraft, draftShorthandText, type CaptureDraftChip } from "./task-draft-due";
 import { publishUpload } from "./storage";
@@ -419,6 +419,8 @@ export const captureParseSchema = z.object({
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   locale: z.string().max(20).optional(),
   targetId: z.uuid().optional(),
+  // An entry of the database `targetId` (#1930): read as for a page.
+  rowId: z.uuid().optional(),
   // The device's time zone (IANA): "in 2 Stunden" (#1266) is that long from
   // now there, as the save reads it; without it those words stay text.
   zone: z.string().max(100).optional(),
@@ -432,15 +434,17 @@ export async function captureParse(user: Identity, raw: unknown) {
   const draft = captureDraft(input.text, context);
   if (!input.targetId) return draft;
   let page: Page;
+  let row: Row | undefined;
   try {
-    page = (await captureTarget(user, input.targetId)).page;
+    if (input.rowId) ({ page, row } = await (await import("./capture-entries")).captureEntry(user, input.targetId, input.rowId));
+    else page = (await captureTarget(user, input.targetId)).page;
   } catch (e) {
     if (e instanceof HttpError) return draft;
     throw e;
   }
   const { targetShorthand } = await import("./personal-tasks");
   const written = draftShorthandText(input.text, context);
-  const parsed = await targetShorthand(writerOf(user), page, written, context);
+  const parsed = await targetShorthand(writerOf(user), page, written, context, row);
   const chips: CaptureDraftChip[] = parsed.chips
     .filter((c) => c.field && TARGET_CHIPS.has(c.kind))
     .map((c) => ({
