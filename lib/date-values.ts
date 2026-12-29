@@ -1,4 +1,4 @@
-import { LOCALE_TAG, tr } from "./locale-tag";
+import { LOCALE_TAG, tr, twelveHours } from "./locale-tag";
 import { Temporal } from "@js-temporal/polyfill";
 
 const shape =
@@ -140,7 +140,7 @@ export function formatDateValue(
     minutes = local.slice(14, 16);
   const time =
     style.time === "12"
-      ? `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`
+      ? twelveHours(hours, minutes, style.tag || LOCALE_TAG)
       : local.slice(11, 16);
   try {
     const offset = instantOf(value, zone).toZonedDateTimeISO(zone).offset;
