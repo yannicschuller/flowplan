@@ -50,6 +50,7 @@ import "./dead-man-switch.css";
 import "./protected-pages.css";
 import "./start-capture.css";
 import "./capture-entry.css";
+import "./capture-properties.css";
 import "./brand-mark.css";
 import "./onboarding-migrate.css";
 import "./study.css";

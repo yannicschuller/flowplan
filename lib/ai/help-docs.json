@@ -15687,7 +15687,7 @@
    "heading": "Web-Clipper im Browser",
    "anchor": "web-clipper-im-browser",
    "paragraphs": [
-    "Unter Einstellungen → Web-Clipper liegt der Knopf In Flowplan speichern. In die Lesezeichenleiste gezogen, öffnet er auf jeder Webseite ein kleines Fenster mit Titel, Adresse und dem markierten Text – dieselbe Vorschau wie beim Teilen. Nach dem Speichern schließt sich das Fenster."
+    "Unter Einstellungen → Web-Clipper liegt der Knopf In Flowplan speichern. In die Lesezeichenleiste gezogen, öffnet er auf jeder Webseite ein Fenster mit Titel, Adresse und markiertem Text – dieselbe Vorschau wie beim Teilen. Nach dem Speichern schließt es sich."
    ]
   },
   {
@@ -15697,7 +15697,8 @@
    "anchor": "erfassen-in-eine-datenbank",
    "paragraphs": [
     "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät, bis sie zurück ist.",
-    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag, @Person, !hoch oder „morgen“ und Links soll die KI unverändert lassen; hat sie eines davon verändert oder entfernt, nennt die Vorschau es, bevor du übernimmst. Den Knopf gibt es nur mit Verbindung und wenn der Schreibassistent für dich und die gewählte Datenbank erlaubt ist; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "+ Eigenschaft setzt Eigenschaften des neuen Eintrags, wie in der Desktop-App. Eine andere Datenbank verwirft die Werte. {since=0.17.1}",
     "In vorhandenen Eintrag … sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: Als Aufgabe in die Aufgabenliste (und in Meine Aufgaben), sonst als Absatz. Kürzel wirken wie in einer Seite. {since=0.17.1}",
     "Auf dem Handy kann Flowplan gleich mit dem Erfassen starten: Beim Öffnen gleich erfassen. {since=0.9.7}",
     "Als Standard zum Erfassen verwenden (im Fenster) oder Einstellungen → Web-Clipper → Erfassen legt die Datenbank fest, die Teilen, Web-Clipper und Schnell erfassen vorwählen – je Person und Arbeitsbereich. Die Standardvorlage der Datenbank wird übernommen, so landen neue Einträge zum Beispiel direkt in der Ansicht „Eingang“.",
@@ -15712,7 +15713,8 @@
    "anchor": "erfassen-in-eine-datenbank",
    "paragraphs": [
     "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät, bis sie zurück ist.",
-    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag, @Person, !hoch oder „morgen“ und Links soll die KI unverändert lassen; hat sie eines davon verändert oder entfernt, nennt die Vorschau es, bevor du übernimmst. Den Knopf gibt es nur mit Verbindung und wenn der Schreibassistent für dich und die gewählte Datenbank erlaubt ist; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "+ Eigenschaft setzt Eigenschaften des neuen Eintrags, wie in der Desktop-App. Eine andere Datenbank verwirft die Werte. {since=0.17.1}",
     "In vorhandenen Eintrag … sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: Als Aufgabe in die Aufgabenliste (und in Meine Aufgaben), sonst als Absatz. Kürzel wirken wie in einer Seite. {since=0.17.1}",
     "Auf dem Handy kann Flowplan gleich mit dem Erfassen starten: Beim Öffnen gleich erfassen. {since=0.9.7}",
     "Als Standard zum Erfassen verwenden (im Fenster) oder Einstellungen → Web-Clipper → Erfassen legt die Datenbank fest, die Teilen, Web-Clipper und Schnell erfassen vorwählen – je Person und Arbeitsbereich. Die Standardvorlage der Datenbank wird übernommen, so landen neue Einträge zum Beispiel direkt in der Ansicht „Eingang“.",
@@ -38472,6 +38474,7 @@
    "paragraphs": [
     "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.",
     "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use puts the preview into the fields; nothing is saved until Capture. The AI should keep shorthand such as #tag or \"tomorrow\" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or on the device.",
+    "+ Property sets properties of the new record, as in the desktop app. Another database drops the values. {since=0.17.1}",
     "Into an existing record … finds a record, such as a project, and adds to its text: As a task to its task list (and My tasks), otherwise as a paragraph. Shorthand works as in a page. {since=0.17.1}",
     "Phones can open straight into capturing: Capture right on opening. {since=0.9.7}",
     "Use as default for capturing (in the window) or Settings → Web clipper → Capture sets the database that share, the web clipper and quick capture preselect – per person and workspace. The database's default record template applies, so new records land e.g. straight in the \"Inbox\" view.",
@@ -38487,6 +38490,7 @@
    "paragraphs": [
     "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.",
     "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use puts the preview into the fields; nothing is saved until Capture. The AI should keep shorthand such as #tag or \"tomorrow\" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or on the device.",
+    "+ Property sets properties of the new record, as in the desktop app. Another database drops the values. {since=0.17.1}",
     "Into an existing record … finds a record, such as a project, and adds to its text: As a task to its task list (and My tasks), otherwise as a paragraph. Shorthand works as in a page. {since=0.17.1}",
     "Phones can open straight into capturing: Capture right on opening. {since=0.9.7}",
     "Use as default for capturing (in the window) or Settings → Web clipper → Capture sets the database that share, the web clipper and quick capture preselect – per person and workspace. The database's default record template applies, so new records land e.g. straight in the \"Inbox\" view.",

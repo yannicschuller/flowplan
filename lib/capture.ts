@@ -77,6 +77,11 @@ const captureSchema = z.object({
   // A record template of the database instead of its default one
   // (the desktop app's quick actions, e.g. a meeting note); null: none.
   templateId: z.uuid().nullable().optional(),
+  // "+ Eigenschaft" (#1936): values by property id, each checked with the
+  // person's rights (lib/capture-fields.ts); a date with a time may be the
+  // wall time in `timeZone`.
+  fields: z.record(z.string().max(200), z.unknown()).optional(),
+  timeZone: z.string().max(100).optional(),
 });
 
 // A captured item as a record: title, text and link; the link goes into the
@@ -120,23 +125,32 @@ export async function captureRecord(user: Identity, raw: unknown) {
   if (!unwritable.has(titleId) && titleValue !== undefined) cells[titleId] = titleValue;
   const urlField = fields.find((f) => f.type === "url" && !unwritable.has(f.id));
   if (link && urlField) cells[urlField.id] = link;
+  // Set on purpose, so over the template's and the link's.
+  const set = Object.keys(input.fields || {}).length
+    ? await (await import("./capture-fields")).captureFieldCells(user, page, input.fields!, input.timeZone)
+    : null;
+  if (set) Object.assign(cells, set.cells);
   // A title the person may not set (or that is no value of its type) stays
   // in the text instead.
   const lostTitle = (unwritable.has(titleId) || titleValue === undefined) && input.title?.trim() ? textHtml(input.title.trim()) : "";
   const parts = [
     lostTitle,
     textHtml(text),
-    link && !urlField ? `<p><a href="${esc(link)}">${esc(link)}</a></p>` : "",
-    input.article ? `${text || (link && !urlField) ? "<hr>" : ""}${cleanHtml(input.article)}` : "",
+    // The link stays in the text when its property was given another one.
+    link && (!urlField || (cells[urlField.id] !== link)) ? `<p><a href="${esc(link)}">${esc(link)}</a></p>` : "",
+    input.article ? `${text || (link && (!urlField || cells[urlField.id] !== link)) ? "<hr>" : ""}${cleanHtml(input.article)}` : "",
   ].join("");
   const rid = input.rowId || id();
+  // Contacts: the display name follows first and last name (lib/contacts.ts).
+  const contacts = set ? await import("./contacts") : null;
+  const values = contacts ? await contacts.contactCellsFor(page.id, fields, {}, cells, Object.keys(set!.cells)) : cells;
   await autoDatabaseSnapshot(user, page);
   await run(
     "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)",
     rid,
     page.id,
     // Properties without a value get their default (#411).
-    JSON.stringify(withDefaults(fields, cells, { creator: user.id })),
+    JSON.stringify(withDefaults(fields, values, { creator: user.id })),
     Date.now(),
     user.id,
     user.id,
@@ -148,6 +162,7 @@ export async function captureRecord(user: Identity, raw: unknown) {
     // A captured task (the desktop app's "As a task for today") counts at once.
     if (html.includes('data-type="taskItem"')) await indexRowTasks(user, page, rid);
   }
+  await contacts?.afterContactWrite(page.id, rid);
   await rowCreated(user, page, rid);
-  return { id: page.id, rowId: rid };
+  return { id: page.id, rowId: rid, ...(set?.skipped.length ? { skipped: set.skipped } : {}) };
 }

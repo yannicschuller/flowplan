@@ -9076,6 +9076,23 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    id: "capture-properties",
+    group: "Dialogs",
+    title: "Quick capture: properties of the new record",
+    path: "#capture",
+    covers: ["components/capture-properties.tsx", "app/capture-properties.css"],
+    steps: async (page) => {
+      await waitDialog(page, "Capture");
+      const sheet = dialog(page, "Capture");
+      const add = sheet.getByRole("button", { name: "Property", exact: true });
+      for (let i = 0; i < 3; i++) {
+        await add.click();
+        await page.getByRole("menuitem").first().click();
+        await page.getByRole("menu").waitFor({ state: "detached" });
+      }
+    },
+  },
+  {
     id: "capture-entry",
     group: "Dialogs",
     title: "Quick capture into an existing record",

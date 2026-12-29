@@ -132,11 +132,11 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
     const afterCommit: (() => unknown)[] = [];
     const added = await transaction(
       async () =>
-        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}) }, afterCommit, row),
+        await captureWithShorthand(writer, page, { text: input.title, body: input.text, today: input.today!, locale: input.locale, zone: input.zone, ...(input.due ? { due: input.due } : {}), ...(input.fields ? { fields: input.fields } : {}) }, afterCommit, row),
       writer,
     );
     for (const done of afterCommit) done();
-    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}) };
+    return { pageId: added.pageId, ...(added.rowId ? { rowId: added.rowId } : {}), url: url(page.id, added.rowId), task: added.task, ...("reminder" in added ? { reminder: added.reminder } : {}), ...(added.skipped?.length ? { skipped: added.skipped } : {}) };
   }
   if (row && action === "capture.note") {
     let publish: () => void = () => {};
@@ -148,16 +148,16 @@ async function captureText(user: Identity, action: "capture.note" | "capture.tas
   }
   if (page.kind === "database" && !row) {
     return await transaction(async () => {
-      const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "" }, true)) as { rowId: string };
+      const created = (await command(writer, { action: "capture.record", pageId: page.id, title: input.title, text: input.text || "", ...(input.fields ? { fields: input.fields, timeZone: input.zone } : {}) }, true)) as { rowId: string; skipped?: string[] };
       const due = input.due ? (await dueField(user, page)) : undefined;
-      if (input.due && due) {
+      if (input.due && due && !input.fields?.[due.id]) {
         const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", created.rowId))!.version;
         // The other end of a range the same day: an all-day item (#1038).
         const { captureProperties } = await import("./desktop-capture");
         const cells = allDayRange(await captureProperties(user, page), { [due.id]: input.due });
         await command(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells }, true);
       }
-      return { pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId) };
+      return { pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId), ...(created.skipped?.length ? { skipped: created.skipped } : {}) };
     }, writer);
   }
   if (action === "capture.task") {

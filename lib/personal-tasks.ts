@@ -475,7 +475,7 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
 // My tasks. A database gets a record (capture.record, so the text goes into
 // its document), a document a task at its end; a note into a document stays
 // a sub page without shorthand (the caller's).
-export type ShorthandCapture = { text: string; body?: string; today: string; locale?: "de" | "en" | "fr"; zone?: string; due?: string | null };
+export type ShorthandCapture = { text: string; body?: string; today: string; locale?: "de" | "en" | "fr"; zone?: string; due?: string | null; fields?: Record<string, unknown> };
 
 export async function captureWithShorthand(user: Identity, page: Page, input: ShorthandCapture, afterCommit: (() => unknown)[], row?: Row) {
   const wanted = quickReminder(input.text, { today: input.today, locale: input.locale, due: input.due, zone: input.zone });
@@ -483,11 +483,11 @@ export async function captureWithShorthand(user: Identity, page: Page, input: Sh
   const task: TaskInput = { workspaceId: page.workspace_id, text, today: input.today, locale: input.locale, zone: input.zone, ...(input.due !== undefined ? { due: input.due } : {}) };
   const added =
     page.kind === "database" && !row
-      ? await captureIntoDatabase(user, page, task, input.body || "")
+      ? await captureIntoDatabase(user, page, task, input.body || "", input.fields)
       : await addToPage(user, task, afterCommit, page, row, input.body);
   // With its own text as the note: under a heading it is not the last task.
   const reminder = wanted ? await remindOfNewTask(user, { ...added, ...(added.target === "page" ? { note: added.task.text } : {}) }, wanted.wall, input.zone) : undefined;
-  return { pageId: added.pageId, rowId: added.rowId, task: added.task, ...(reminder !== undefined ? { reminder } : {}) };
+  return { pageId: added.pageId, rowId: added.rowId, task: added.task, ...(reminder !== undefined ? { reminder } : {}), ...("skipped" in added ? { skipped: added.skipped } : {}) };
 }
 
 // A record as quick capture makes it (title, the text in its document)
@@ -495,7 +495,9 @@ export async function captureWithShorthand(user: Identity, page: Page, input: Sh
 // open the database (else it stays in the text, as in addToDatabase), a
 // time as the instant it means in the person's zone, a repeat as the
 // record's rule on its due date.
-async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, body: string) {
+// `fields`: set with "+ Property" (#1936), on purpose: over the text's,
+// lists together with them, as in lib/desktop-capture.ts.
+async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, body: string, fields?: Record<string, unknown>) {
   const { command } = await api;
   const { text: written, rule } = repeatIn(input.text);
   const { parsed, properties } = await databaseShorthand(user, db, written, input);
@@ -507,6 +509,8 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
     else delete cells[due.id];
   }
   if (due && rule && cells[due.id] === undefined) cells[due.id] = firstTaskDue(rule, input.today);
+  const set = fields ? await (await import("./capture-fields")).captureFieldCells(user, db, fields, zone) : { cells: {}, skipped: [] };
+  for (const [key, value] of Object.entries(set.cells)) cells[key] = Array.isArray(value) && Array.isArray(cells[key]) ? [...new Set([...(cells[key] as unknown[]), ...value])] : value;
   Object.assign(cells, allDayRange(properties, cells));
   const title = (parsed.title || written).slice(0, 300);
   const text = [parsed.text, body.trim()].filter(Boolean).join("\n\n");
@@ -520,5 +524,5 @@ async function captureIntoDatabase(user: Identity, db: Page, input: TaskInput, b
       true,
     );
   const dueValue = due && typeof cells[due.id] === "string" ? String(cells[due.id]).slice(0, 10) : null;
-  return { pageId: db.id, rowId: created.rowId as string | null, target: "database" as const, task: { text: title, due: dueValue, assignee: null as string | null } };
+  return { pageId: db.id, rowId: created.rowId as string | null, target: "database" as const, task: { text: title, due: dueValue, assignee: null as string | null }, skipped: set.skipped };
 }

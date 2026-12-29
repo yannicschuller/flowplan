@@ -621,6 +621,7 @@ export function useOfflineQueue({
               rowId: change.rowId,
               title: change.title,
               text: change.text,
+              ...(change.fields ? { fields: change.fields, timeZone: change.timeZone } : {}),
             }, key));
           else if (change.kind === "delete") {
             try {
