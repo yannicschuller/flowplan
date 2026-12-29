@@ -14,7 +14,33 @@ import { redis } from "./bus";
 import { shuttingDown } from "./runtime";
 import { bucketFetch, storageConfig } from "../storage";
 
-export type Check = { ok: boolean; ms: number; error?: string };
+export type Check = { ok: boolean; ms: number; error?: string; cause?: CheckCause; status?: number };
+// Why a check failed, as a fixed word: a warning names it (lib/ops-warnings.ts).
+export type CheckCause = "timeout" | "http" | "dns" | "refused" | "tls" | "network";
+class HttpError extends Error {
+  constructor(readonly status: number, code = "") {
+    super(`HTTP ${status}${code ? ` ${code}` : ""}`);
+  }
+}
+class NoAnswer extends Error {}
+// fetch() only says "fetch failed"; the system's code is in its cause.
+export function checkFailure(error: unknown): Pick<Check, "error" | "cause" | "status"> {
+  const message = String((error as Error)?.message || error);
+  if (error instanceof HttpError) return { error: message, cause: "http", status: error.status };
+  if (error instanceof NoAnswer) return { error: message, cause: "timeout" };
+  const inner = (error as { cause?: { code?: unknown; message?: unknown } })?.cause;
+  const code = String(inner?.code ?? (error as { code?: unknown })?.code ?? "");
+  const cause: CheckCause = /^(ENOTFOUND|EAI_AGAIN)$/.test(code)
+    ? "dns"
+    : code === "ECONNREFUSED"
+      ? "refused"
+      : /CERT|^ERR_(TLS|SSL)|^UNABLE_TO_|^EPROTO$/.test(code)
+        ? "tls"
+        : /TIMEDOUT|TIMEOUT/.test(code)
+          ? "timeout"
+          : "network";
+  return { error: `${message}${code && !message.includes(code) ? ` (${code})` : ""}`.slice(0, 200), cause };
+}
 
 async function timed(fn: () => Promise<unknown>, timeoutMs = 3000): Promise<Check> {
   const start = performance.now();
@@ -23,12 +49,12 @@ async function timed(fn: () => Promise<unknown>, timeoutMs = 3000): Promise<Chec
     await Promise.race([
       fn(),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
+        timer = setTimeout(() => reject(new NoAnswer(`no answer within ${timeoutMs} ms`)), timeoutMs);
       }),
     ]);
     return { ok: true, ms: Math.round(performance.now() - start) };
   } catch (error) {
-    return { ok: false, ms: Math.round(performance.now() - start), error: String((error as Error)?.message || error).slice(0, 200) };
+    return { ok: false, ms: Math.round(performance.now() - start), ...checkFailure(error) };
   } finally {
     clearTimeout(timer);
   }
@@ -47,7 +73,8 @@ export async function checkBucket(now = Date.now()): Promise<Check> {
   if (bucketCache && now - bucketCache.at < 10_000) return bucketCache.check;
   const check = await timed(async () => {
     const response = await bucketFetch(`?list-type=2&max-keys=1&prefix=${encodeURIComponent(storageConfig()!.prefix)}`, { method: "GET" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    // S3 names the reason in the body: <Code>SlowDown</Code>.
+    if (!response.ok) throw new HttpError(response.status, /<Code>([A-Za-z]{1,60})<\/Code>/.exec(await response.text().catch(() => ""))?.[1]);
   });
   bucketCache = { at: now, check };
   return check;

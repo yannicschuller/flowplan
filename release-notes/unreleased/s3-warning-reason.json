@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Die Warnung „S3-Speicher nicht erreichbar“ nennt den Grund, etwa keine Antwort in 3 Sekunden oder HTTP 503. Der genaue Fehler steht im Log.",
+  "en": "The warning “S3 storage not reachable” names the reason, such as no answer within 3 seconds or HTTP 503. The exact error is in the log.",
+  "issues": []
+}

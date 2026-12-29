@@ -237,6 +237,8 @@ test("the words: numbers, what to do next, about when the disk is full", () => {
     "Memory is running low (web-2): Ongoing for 24 hours. 92 % in use (1.8 GB of 2 GB). Check what uses the memory, or raise the limit.",
   );
   assert.equal(line({ trigger: "services", service: "database", level: "critical", state: "end", minutes: 12 }), "All clear: database reachable again. The disruption lasted about 12 minutes.");
+  for (const cause of ["timeout", "http", "dns", "refused", "tls", "network"])
+    assert.notEqual(line({ trigger: "services", service: "s3", state: "start", minutes: 3, cause, status: 503 }), line({ trigger: "services", service: "s3", state: "start", minutes: 3 }), cause);
   for (const trigger of WARNING_TRIGGERS)
     for (const state of ["start", "critical", "reminder", "end"]) {
       const text = warningText({ trigger, state, level: "critical", queue: "mail", service: "s3", minutes: 3, lasting: 9, share: 0.5 }, (de) => de, "de-DE")!;

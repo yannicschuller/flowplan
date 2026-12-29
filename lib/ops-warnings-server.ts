@@ -332,15 +332,29 @@ export async function checkWarnings(now = Date.now(), checks: { bucket?: () => P
     const states = await queueStates(now);
     for (const queue of WARNING_QUEUES) add("queues", queue, queueReading(states[queue], t, now));
   }
+  let s3Error = "";
   if (on("services") && (checks.bucket || storageConfig())) {
     const w = watch();
-    w.bucket = noteCheck(w.bucket ?? null, (await (checks.bucket ?? (() => checkBucket(now)))()).ok, now);
-    add("services", "s3", serviceReading(w.bucket, t, now));
+    const check = await (checks.bucket ?? (() => checkBucket(now)))();
+    const before = w.bucket;
+    w.bucket = noteCheck(before ?? null, check.ok, now);
+    // The log says why, in English like the rest of it, once per disruption:
+    // also for one too short for a warning.
+    if (!check.ok && before?.ok !== false) console.warn(`S3 storage check failed: ${check.error || "no answer"}`);
+    const reading = serviceReading(w.bucket, t, now);
+    if (!check.ok && check.cause) reading.facts = { ...reading.facts, cause: check.cause, ...(check.status ? { status: check.status } : {}) };
+    add("services", "s3", reading);
+    s3Error = check.error || "no answer";
   }
   const sent: SentWarning[] = [];
   for (const r of readings) {
     const step = await apply(r.trigger, r.subject, r.reading, rows.find((x) => x.kind === r.trigger && x.subject === r.subject), now, r.host);
     if (step) sent.push(step);
+    if (step?.trigger === "services") {
+      const { minutes } = r.reading.facts;
+      if (step.state === "end") console.warn("S3 storage reachable again.");
+      else console.error(`S3 storage not reachable for ${minutes} min: ${s3Error}`);
+    }
   }
   // Rows nothing was read for: switched off, or their subject is gone.
   for (const row of rows) {

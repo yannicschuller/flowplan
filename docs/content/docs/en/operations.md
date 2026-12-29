@@ -49,7 +49,7 @@ Flowplan tells all administrators before the server gets into trouble. It checks
 | Queues | nothing gets through for 30 minutes in e-mail, push, webhooks or AI fields | – |
 | Services | – | S3 storage or database not reachable for 3 minutes |
 
-**When a message comes:** one at the start, one more only when it becomes critical, a reminder after 24 hours if it still lasts, and a short all-clear at the end. The all-clear waits until the values have been well below the threshold for a while. Every message holds numbers only, says what you can do and leads to [monitoring](/monitoring); in a cluster it names the instance.
+**When a message comes:** one at the start, one more only when it becomes critical, a reminder after 24 hours if it still lasts, and a short all-clear at the end. The all-clear waits until the values have been well below the threshold for a while. Every message holds numbers only and for S3 the reason (such as no answer within 3 seconds, or HTTP 503), says what you can do and leads to [monitoring](/monitoring); in a cluster it names the instance. The exact S3 error is in the log, for shorter disruptions too. {since=0.17.1}
 
 **Where:** inbox and push for every warning, e-mail only for critical ones, plus connected chat apps. Each administrator changes this for themselves under **Settings → Notifications** in the rows **Server warnings** and **Critical server warnings**. The [webhook](/monitoring#alerts-by-webhook) gets them as `ops.server_warning`.
 

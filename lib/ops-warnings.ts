@@ -143,6 +143,26 @@ const span = (minutes: number, t: T) => {
   return h < 48 ? t(`${h} Stunden`, `${h} hours`) : t(`${Math.round(h / 24)} Tage`, `${Math.round(h / 24)} days`);
 };
 
+// Why the bucket's check failed (CheckCause of lib/cluster/health.ts).
+function s3Cause(p: Record<string, string>, t: T): string {
+  switch (p.cause) {
+    case "http":
+      return t(`Der Speicher hat mit HTTP ${p.status} geantwortet.`, `The storage answered with HTTP ${p.status}.`);
+    case "timeout":
+      return t("Der Speicher hat nicht innerhalb von 3 Sekunden geantwortet.", "The storage did not answer within 3 seconds.");
+    case "dns":
+      return t("Der Hostname des Speichers ließ sich nicht auflösen (DNS).", "The storage's host name could not be resolved (DNS).");
+    case "refused":
+      return t("Der Speicher hat die Verbindung abgelehnt.", "The storage refused the connection.");
+    case "tls":
+      return t("Das Zertifikat des Speichers wurde nicht akzeptiert (TLS).", "The storage's certificate was not accepted (TLS).");
+    case "network":
+      return t("Die Verbindung zum Speicher ist abgebrochen.", "The connection to the storage broke off.");
+    default:
+      return "";
+  }
+}
+
 // The numbers, then what to do next.
 function warningDetail(p: Record<string, string>, t: T, tag: string): string {
   const n = (key: string) => Number(p[key]) || 0;
@@ -193,6 +213,7 @@ function warningDetail(p: Record<string, string>, t: T, tag: string): string {
     default:
       if (end) parts.push(t(`Die Störung dauerte etwa ${span(n("minutes"), t)}.`, `The disruption lasted about ${span(n("minutes"), t)}.`));
       else parts.push(t(`Seit ${span(n("minutes"), t)} keine brauchbare Antwort.`, `No usable answer for ${span(n("minutes"), t)}.`));
+      if (!end && p.service === "s3" && s3Cause(p, t)) parts.push(s3Cause(p, t));
       next = p.service === "database" ? t("Prüfe den Datenbankserver und das Log von Flowplan.", "Check the database server and Flowplan's log.") : t("Prüfe die Verbindung zum Bucket und die Zugangsdaten.", "Check the connection to the bucket and its credentials.");
   }
   if (p.state === "reminder") parts.unshift(t(`Besteht seit ${span(n("lasting"), t)}.`, `Ongoing for ${span(n("lasting"), t)}.`));
