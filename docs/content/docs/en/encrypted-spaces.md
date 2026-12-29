@@ -62,6 +62,7 @@ The lock next to the space name (or **Members** on a page) opens **Members and k
 A [folder](/folders) in an encrypted space looks like any other. Your device encrypts files, names, types and thumbnails before uploading; sorting, searching, previews and the ZIP are made on the device too.
 
 - **What works:** upload files and whole folders, rename, move, copy, [versions](/folders), trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.
+- **Location:** photos and videos keep the place they were taken at here, because the server cannot look into them. {since=0.17.1}
 - **Limits:** 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.
 - **Moving or copying to a normal space:** your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.
 - **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer, and its file name stays in the instance's [activity log](/administration#activity-log).

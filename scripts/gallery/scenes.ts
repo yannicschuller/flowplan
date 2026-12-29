@@ -5763,6 +5763,36 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },
   },
+  // Values a number, date or checkbox property cannot hold: named before
+  // anything is imported.
+  {
+    id: "database-import-unread-values",
+    group: "Databases",
+    title: "Import: values that can't be read",
+    covers: ["components/import-mapping.tsx", "lib/import-unread.ts"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "database", title: "Expenses" });
+      const { database } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: id,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Item", type: "text" },
+          { id: "amount", name: "Amount", type: "number" },
+          { id: "paid", name: "Paid on", type: "date" },
+        ],
+        views: database.views,
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Expenses.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Item,Amount,Paid on\nRent,950,2026-11-02\nPower,on request,2026-11-05\nWater,38,2026-02-30\nInternet,see invoice,2026-11-09\n"),
+      });
+      await dialog(page, "Values that can't be read").getByRole("button", { name: "Import without these values" }).waitFor({ timeout: 15_000 });
+    },
+  },
   // Into a database with records (#1175): update existing ones by a key
   // column, with the preview of what is updated, added and skipped.
   {

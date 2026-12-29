@@ -62,6 +62,7 @@ Verschlüsselte Bereiche enthalten **Dokumente und Ordner**. Datenbanken, Whiteb
 Ein [Ordner](/folders) im verschlüsselten Bereich sieht aus wie jeder andere. Dein Gerät verschlüsselt Dateien, Namen, Typen und Vorschaubilder vor dem Hochladen; auch Sortieren, Suchen, Vorschau und das ZIP entstehen auf dem Gerät.
 
 - **Was geht:** Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, [Versionen](/folders), Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.
+- **Aufnahmeort:** Fotos und Videos behalten ihn hier, weil der Server nicht hineinsehen kann. {since=0.17.1}
 - **Grenzen:** 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.
 - **In einen normalen Bereich** verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.
 - **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben, und sein Dateiname bleibt im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll) der Instanz.

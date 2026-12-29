@@ -61,6 +61,7 @@ import type { Field, Identity } from "./types";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { publishUpload } from "./storage";
+import { stripLocation } from "./upload-safety";
 
 export const DEFAULT_PERSON_FILTER = "(&(|(objectClass=inetOrgPerson)(objectClass=user)(objectClass=contact))(!(objectClass=computer)))";
 const OU_FILTER = "(|(objectClass=organizationalUnit)(objectClass=container)(objectClass=organization)(objectClass=domain))";
@@ -747,7 +748,8 @@ async function storePhoto(page: { id: string; workspace_id: string }, rowId: str
 // Stores a photo (JPEG/PNG, small) as a file of the database and makes it
 // the record's symbol. False when the workspace's quota or the storage of
 // the person it is booked on is used up.
-export async function storeContactPhoto(page: { id: string; workspace_id: string }, rowId: string, bytes: Buffer, mime: string, author: string | null) {
+export async function storeContactPhoto(page: { id: string; workspace_id: string }, rowId: string, photo: Buffer, mime: string, author: string | null) {
+  const bytes = stripLocation(photo, mime);
   try {
     await enforceQuota(page.workspace_id, bytes.length);
     if (author) await enforceUserStorage({ id: author, isAdmin: (await adminUserIds()).includes(author) }, bytes.length);

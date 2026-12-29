@@ -33,7 +33,7 @@ import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { importTicketNumbers } from "@/lib/import-mapping";
 import { addSummaries, emptySummary, fileKeys, importKey, isRelationMatchField, updateCells, type MatchAnswer, type RelationMatchAnswer } from "@/lib/import-keys";
-import type { MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
+import type { AskUnread, MappedImport, MatchPreview, RelationPreview } from "./import-mapping";
 import { skippedReasons, summaryLine } from "./import-summary";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -2416,8 +2416,10 @@ function DatabaseViewBody({
   // empty cells are left out, so the records keep those values.
   async function importCsvRows(
     result: MappedImport,
-    progress?: (p: ImportProgress) => void,
-    signal?: AbortSignal,
+    progress: (p: ImportProgress) => void,
+    signal: AbortSignal,
+    // Asks about values that cannot be read; null: do not import.
+    askUnread: AskUnread,
   ) {
     const columns = new Set(result.columns);
     const all = [...fields, ...result.newFields];
@@ -2460,6 +2462,10 @@ function DatabaseViewBody({
           `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
         ),
       );
+    // Values their property cannot hold: asked about the whole file, before
+    // anything is sent.
+    const skip = await askUnread(all, records, (i) => (file ? file.unique[i] : i));
+    if (skip === null) return false;
     const timeZone = browserZone();
     const outcome = await importInBatches({
       records,
@@ -2476,6 +2482,7 @@ function DatabaseViewBody({
             ...(ticket ? { ticketFloor: ticket.floor } : {}),
             ...(match ? { match: { fieldId: match.fieldId, addMissing: match.addMissing } } : {}),
             ...(relationMatch ? { relationMatch } : {}),
+            ...(skip ? { skipUnreadable: true } : {}),
           },
           (sent) => mutate({ pageId: page.id, ...sent }, { refresh: false }),
         )) as BatchAnswer,
@@ -7476,8 +7483,8 @@ function DatabaseViewBody({
             relationTitlesMiss={relationTitlesMiss}
             onClose={() => setImporting(null)}
             onError={onError}
-            onImport={async (mapped, progress, signal) => {
-              await importCsvRows(mapped, progress, signal);
+            onImport={async (mapped, progress, signal, askUnread) => {
+              if ((await importCsvRows(mapped, progress, signal, askUnread)) === false) return;
               const max = IMPORT_MAX_ROWS.toLocaleString(LOCALE_TAG);
               if (importing.truncated)
                 showToast({
