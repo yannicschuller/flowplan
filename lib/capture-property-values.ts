@@ -13,19 +13,15 @@ export type CaptureField = {
 };
 // The chosen template: undefined the database's default, null none.
 export type CaptureTemplate = string | null | undefined;
-export type CapturePropertyValue = string | boolean | string[];
+// A number property holds the number; text there is what could not be read.
+export type CapturePropertyValue = string | number | boolean | string[];
 // `titles`: a relation's chosen records, by id.
 export type CaptureProperty = { field: CaptureField; value: CapturePropertyValue; titles?: Record<string, string> };
 
 // What goes with the save: values by property id, none for a line left empty.
 export function capturePropertyFields(properties: CaptureProperty[]) {
   const out: Record<string, unknown> = {};
-  for (const { field, value } of properties) {
-    if (value === "" || (Array.isArray(value) && !value.length)) continue;
-    if (field.type === "number") {
-      const number = Number(String(value).replace(",", "."));
-      if (Number.isFinite(number)) out[field.id] = number;
-    } else out[field.id] = value;
-  }
+  for (const { field, value } of properties)
+    if (value !== "" && !(Array.isArray(value) && !value.length)) out[field.id] = value;
   return out;
 }

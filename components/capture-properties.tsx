@@ -14,6 +14,7 @@ import { useT } from "./i18n";
 import { api, friendlyError } from "./ui";
 import DateInput from "./date-input";
 import { MenuContent } from "./menu-sheet";
+import { NumberTextInput } from "./number-text-input";
 import { Select } from "./select";
 import type { CaptureField, CaptureProperty, CapturePropertyValue, CaptureTemplate } from "@/lib/capture-property-values";
 
@@ -188,15 +189,25 @@ function PropertyValue({ database, property, members, onChange }: { database: st
       </Select>
     );
   }
+  if (field.type === "number")
+    return (
+      <NumberTextInput
+        aria-label={field.name}
+        maxLength={40}
+        placeholder={field.unit}
+        value={value}
+        onValue={(number) => onChange({ value: number ?? "" })}
+        onUnreadable={(text) => onChange({ value: text })}
+      />
+    );
   const type = field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text";
   return (
     <input
-      // Text for links and numbers: "1,5" and an address without https:// can be typed.
+      // Text for links: an address without https:// can be typed.
       type={type}
-      inputMode={field.type === "number" ? "decimal" : field.type === "url" ? "url" : undefined}
+      inputMode={field.type === "url" ? "url" : undefined}
       aria-label={field.name}
-      maxLength={field.type === "number" ? 40 : 2000}
-      placeholder={field.type === "number" ? field.unit : undefined}
+      maxLength={2000}
       value={String(value)}
       onChange={(e) => onChange({ value: e.target.value })}
     />

@@ -27,6 +27,7 @@ test("quick capture: properties of the new record", async ({ page }) => {
     { id: "tags", name: "Volk", type: "multiselect", options: ["Elf", "Zwerg"] },
     { id: "home", name: "Wohnort", type: "relation", relationPage: places },
     { id: "age", name: "Alter", type: "number" },
+    { id: "gold", name: "Gold", type: "number" },
   ]);
   // A record template (#1937) from a record.
   const { rowId: sample } = await command({ action: "capture.record", pageId: people, title: "Muster", fields: { kind: "Held", age: 7 } });
@@ -57,14 +58,21 @@ test("quick capture: properties of the new record", async ({ page }) => {
   // Enter takes the record, it does not save the capture.
   await search.press("Enter");
   await expect(home.getByRole("button", { name: "Turm entfernen" })).toBeVisible();
+  // Text that is no number is refused, "1.234,5" is one (#1411).
+  const gold = (await add("Gold")).getByRole("textbox");
+  await gold.fill("viel");
+  await sheet.getByRole("button", { name: "Erfassen", exact: true }).click();
+  await expect(gold).toHaveAttribute("aria-invalid", "true");
+  await expect(sheet).toBeVisible();
+  await gold.fill("1.234,5");
   await sheet.getByRole("button", { name: "Erfassen", exact: true }).click();
   await expect(sheet).toBeHidden();
   await expect
     .poll(async () => {
       const data = await (await page.request.get(`/api/pages/${people}`)).json();
       const cells = (data.rows as { cells: Record<string, unknown> }[]).map((r) => r.cells).find((c) => c.title === "Mira");
-      return cells && [cells.kind, cells.tags, (cells.home as string[])?.length, cells.age];
+      return cells && [cells.kind, cells.tags, (cells.home as string[])?.length, cells.age, cells.gold];
     })
     // "Art" was set over the template's "Held", "Alter" is the template's.
-    .toEqual(["NPC", ["Elf"], 1, 7]);
+    .toEqual(["NPC", ["Elf"], 1, 7, 1234.5]);
 });
