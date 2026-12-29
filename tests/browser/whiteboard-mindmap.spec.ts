@@ -297,7 +297,7 @@ test("mind map on a phone: the bar of a tapped topic", async ({ page }, info) =>
   await only.click();
   await expect(topic(page, "Beta")).toHaveCount(0);
   await expect(topic(page, "B1")).toBeVisible();
-  await toast(page).getByRole("button", { name: /Rückgängig/ }).click();
+  await page.locator(".toast", { hasText: "Thema gelöscht" }).getByRole("button", { name: /Rückgängig/ }).click();
   await expect(topic(page, "Beta")).toBeVisible();
   // The bar stays clear of the selected topic.
   const barBox = (await bar.boundingBox())!;

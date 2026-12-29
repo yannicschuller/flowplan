@@ -12,7 +12,36 @@ const opened = new Map<string, string>();
 // One request after the other, so the last view is the one kept.
 let queue: Promise<unknown> = Promise.resolve();
 
-export const shownView = (databaseId: string, stored: string | null | undefined) => opened.get(databaseId) ?? stored ?? null;
+// A view the server has not confirmed yet: a reload right after the change
+// cuts the request off, so this tab keeps it and sends it again.
+const PENDING = "flowplan.lastView.";
+const pending = {
+  get(databaseId: string) {
+    try {
+      return sessionStorage.getItem(PENDING + databaseId);
+    } catch {
+      return null;
+    }
+  },
+  set(databaseId: string, viewId: string) {
+    try {
+      sessionStorage.setItem(PENDING + databaseId, viewId);
+    } catch {}
+  },
+  done(databaseId: string, viewId: string) {
+    try {
+      if (sessionStorage.getItem(PENDING + databaseId) === viewId) sessionStorage.removeItem(PENDING + databaseId);
+    } catch {}
+  },
+};
+function send(databaseId: string, viewId: string) {
+  queue = queue
+    .then(() => api("/api/command", { action: "database.lastView", pageId: databaseId, viewId }))
+    .then(() => pending.done(databaseId, viewId))
+    .catch(() => {});
+}
+
+export const shownView = (databaseId: string, stored: string | null | undefined) => opened.get(databaseId) ?? pending.get(databaseId) ?? stored ?? null;
 
 // The remembered view, else the database's standard view, else its first.
 export const firstView = <V extends { id: string; default?: boolean }>(views: readonly V[], last: string | null): V =>
@@ -23,12 +52,21 @@ export const firstView = <V extends { id: string; default?: boolean }>(views: re
 export function useRememberView(databaseId: string, viewId: string, on: boolean) {
   const last = useRef(viewId);
   useEffect(() => {
+    if (on && !opened.has(databaseId) && pending.get(databaseId) === viewId) {
+      opened.set(databaseId, viewId);
+      send(databaseId, viewId);
+    }
+    // Only for the view the database opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [databaseId, on]);
+  useEffect(() => {
     if (!on || last.current === viewId) return;
     last.current = viewId;
     opened.set(databaseId, viewId);
     const cache = appCache();
     const kept = cache.get<Record<string, unknown>>(pageKey(databaseId));
     if (kept) cache.set(pageKey(databaseId), { ...kept.value, lastView: viewId }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
-    queue = queue.then(() => api("/api/command", { action: "database.lastView", pageId: databaseId, viewId })).catch(() => {});
+    pending.set(databaseId, viewId);
+    send(databaseId, viewId);
   }, [databaseId, viewId, on]);
 }
