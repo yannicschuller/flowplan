@@ -14,17 +14,17 @@ A database can have as many views as you like. Every view shows the same records
 
 New view: **+** next to the view tabs, then choose one of the {{facts.views|word}} layouts. **View and properties** controls which properties are visible and in which order.
 
-A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
+A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
-**Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, the database opens in the view you had open last, on every device; a link to a view comes first. A small star in the tab marks it; it can also be set in the view settings.
+**Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, the view you had open last opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too.
 
 ## Reordering records by dragging
 
-In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also by the whole card with the mouse.
+In tables, lists, feeds, boards and galleries, records can be dragged by their **handle** (⋮⋮); cards also anywhere with the mouse.
 
 - **Mouse:** a simple click still opens the record, or on the handle the **Move record** dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).
-- **Scrolling at the edges:** near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.
-- **Cancel:** <kbd>Esc</kbd> during the drag puts everything back; nothing is changed.
+- **Scrolling at the edges:** near an edge the view scrolls along, in every direction.
+- **Cancel:** <kbd>Esc</kbd> during the drag puts everything back.
 - **Touch screens:** hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens **Move record**. On boards the card handle and the column handle drag right away.
 - **Keyboard:** focus the handle, <kbd>Space</kbd> lifts the record, <kbd>↑</kbd>/<kbd>↓</kbd> move it (on boards <kbd>←</kbd>/<kbd>→</kbd> to the next column, <kbd>Home</kbd>/<kbd>End</kbd> to the start or end), <kbd>Space</kbd> or <kbd>Enter</kbd> drops it, <kbd>Esc</kbd> cancels. Screen readers announce every position. ++Alt ↑/↓++ still moves it by one place at once.
 - A record can also be dragged onto a **database in the sidebar** this way (see [Copy and move records](/databases#copy-and-move-records)).

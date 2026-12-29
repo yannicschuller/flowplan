@@ -39,7 +39,7 @@ Use a separate token for each assistant. That way you can see when each one was 
 
 Read only is preselected. If the app needs more later, connect it again and choose **Read and write**.
 
-All apps are listed under **Settings → API & AI assistants → Connected apps** (shown at every level once an app is connected): with their name, permissions, since when they are connected and when they last used their access. **Disconnect** ends the access at once. If an app does not use it for 90 days, it ends by itself.
+All apps are listed under **Settings → API & AI assistants → Connected apps** (at every level): with name, permissions, since when they are connected and when they last used it. **Disconnect** ends the access at once. If an app does not use it for 90 days, it ends by itself.
 
 Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet.
 

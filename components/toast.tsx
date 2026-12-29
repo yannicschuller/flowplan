@@ -15,7 +15,7 @@
 //   inert while presenting or switching workspaces, and the toast stays
 //   readable and clickable above the presentation and the viewers
 //   (--z-toast); into the element shown full screen while there is one.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, Check, Copy, Info, WarningCircle, X } from "@phosphor-icons/react";
 import { CopyByHand } from "./clipboard-fallback";
@@ -113,6 +113,32 @@ export function Toaster() {
     document.addEventListener("fullscreenchange", place);
     return () => document.removeEventListener("fullscreenchange", place);
   }, []);
+  // Over a chat the toast stands above the message field, not on it: the
+  // field grows with its text and moves with the keyboard.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const place = () => {
+      const docked = document.documentElement.classList.contains("keyboard-docked");
+      const base = docked ? el.offsetTop : el.offsetTop + el.offsetHeight;
+      let lift = 0;
+      for (const field of document.querySelectorAll("[data-toast-above]")) {
+        const box = field.getBoundingClientRect();
+        if (box.height && box.top < base && box.bottom > base - el.offsetHeight) lift = Math.max(lift, base - box.top + 8);
+      }
+      el.style.setProperty("--toast-lift", `${Math.round(lift)}px`);
+    };
+    place();
+    const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    document.querySelectorAll("[data-toast-above]").forEach((field) => watch?.observe(field));
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      watch?.disconnect();
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
+  }, [toast, host]);
   // The timer: restarts for each toast, waits while paused.
   useEffect(() => {
     if (!toast || paused) return;

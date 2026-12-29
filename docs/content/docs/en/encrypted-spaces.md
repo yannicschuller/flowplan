@@ -101,7 +101,7 @@ Not every confidential page needs an encrypted space. A **protected page** sits 
 
 ### Set a protection password
 
-Under **Manage space → Protection password**, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again.
+Under **Manage space → Protection password**, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again. If there is none yet when you want to protect a page, **Set protection password** in the message opens this place. {since=0.17.1}
 
 ### Protect a page
 

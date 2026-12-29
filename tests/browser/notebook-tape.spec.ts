@@ -62,3 +62,18 @@ test("stick tape on a sheet, tap to reveal and cover it", async ({ page }, info)
   await expect(page.locator(".notebook-sheet").first().locator(".notebook-tape")).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator(".notebook-tape.is-revealed")).toHaveCount(0);
 });
+
+test("an almost level stroke sticks a strip too", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Dragging with the mouse runs on the desktop project.");
+  const { id } = await setup(page);
+  await page.goto(`/#page=${id}`);
+  const sheet = page.locator(".notebook-sheet").first();
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Klebeband" }).click();
+  const box = (await sheet.boundingBox())!;
+  await page.mouse.move(box.x + 80, box.y + 120);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 300, box.y + 121, { steps: 6 });
+  await page.mouse.up();
+  await expect(sheet.getByRole("button", { name: "Klebeband 1 auswählen" })).toBeVisible();
+});

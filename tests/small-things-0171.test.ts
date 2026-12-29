@@ -160,3 +160,71 @@ test("a record named after a linked one: its title only to those who may read it
   assert.match(texts.get(ben.id)!, /Nicht verfügbar/);
   assert.ok(!texts.get(ben.id)!.includes("GEHEIM"));
 });
+
+test("copying records into a number property says how many texts were no number", async () => {
+  const make = async (type: "text" | "number") => {
+    const pageId = await createPage(wid, team, owner.id, `Menge ${type}`, "database");
+    await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([{ id: "title", name: "Name", type: "text" }, { id: "x", name: "Menge", type }]), pageId);
+    return pageId;
+  };
+  const source = await make("text"),
+    target = await make("number");
+  const rowIds: string[] = [];
+  for (const x of ["viel", "12,5", "", " ", "wenig"]) rowIds.push(((await command(owner, { action: "row.create", pageId: source, cells: { title: `„${x}“`, x } })) as { id: string }).id);
+  const send = async (ids: string[]) => (await command(owner, { action: "rows.transfer", pageId: source, rowIds: ids, targetPageId: target, mode: "copy" })) as { count: number; unread: number };
+  assert.deepEqual([(await send(rowIds)).unread, (await send([rowIds[1]])).unread], [2, 0]);
+  const { unreadNumbers } = await import("../lib/unread-numbers");
+  const de = (text: string) => text;
+  assert.match(unreadNumbers(1, de), /^1 Wert war keine Zahl/);
+  assert.match(unreadNumbers(2, de), /^2 Werte waren keine Zahlen/);
+});
+
+test("an almost level stroke sticks a strip of tape, a tap does not", async () => {
+  const { MIN_TAPE, STRIP_SIDE, cleanTapes, tapeBox } = await import("../lib/notebook-organize-model");
+  const size = { width: 600, height: 800 };
+  assert.equal(tapeBox({ x: 100, y: 100, w: 3, h: 2 }, size), null);
+  assert.equal(tapeBox({ x: 100, y: 100, w: 12, h: 0 }, size), null);
+  assert.deepEqual(tapeBox({ x: 100, y: 100, w: 200, h: 0 }, size), { x: 100, y: 100 - STRIP_SIDE / 2, w: 200, h: STRIP_SIDE });
+  assert.deepEqual(tapeBox({ x: 100, y: 100, w: 2, h: 200 }, size), { x: 101 - STRIP_SIDE / 2, y: 100, w: STRIP_SIDE, h: 200 });
+  // On the sheet at its edges, and as drawn from the smallest side on.
+  assert.equal(tapeBox({ x: 0, y: 0, w: 200, h: 1 }, size)!.y, 0);
+  assert.equal(tapeBox({ x: 0, y: 800, w: 200, h: 0 }, size)!.y, 800 - STRIP_SIDE);
+  assert.deepEqual(tapeBox({ x: 5, y: 5, w: 30, h: MIN_TAPE }, size), { x: 5, y: 5, w: 30, h: MIN_TAPE });
+  assert.equal(cleanTapes([{ id: "a", ...tapeBox({ x: 100, y: 100, w: 200, h: 0 }, size)! }]).length, 1);
+});
+
+test("the workflow check names missing and wrong settings instead of the schema's English", async () => {
+  const { checkGraph, issueMessage, emptyGraph } = await import("../lib/workflows/graph");
+  const said = (type: string, config: Record<string, unknown>, locale: "de" | "en" = "de") => {
+    const graph = { ...emptyGraph(), nodes: [{ id: "n_a", type, typeVersion: 1, label: "A", note: "", position: { x: 0, y: 0 }, disabled: false, config }] };
+    const issue = checkGraph(graph as never).find((i) => i.code === "invalid_config" || i.code === "no_database")!;
+    return issueMessage(issue, locale);
+  };
+  const filter = { kind: "group", join: "and", rules: [] };
+  assert.equal(said("action.record.find", { filter }), "Wähle eine Datenbank.");
+  assert.equal(said("action.record.find", {}), "Es fehlt noch: „Datenbank“, „Bedingungen“.");
+  assert.equal(said("action.record.find", {}, "en"), "Still missing: “Database”, “Conditions”.");
+  const database = id();
+  assert.equal(said("action.record.find", { database, filter, limit: 1000 }, "en"), "These settings are not valid: “At most”.");
+  assert.equal(said("action.record.find", { filter, limit: 1000 }, "en"), "Still missing: “Database”. These settings are not valid: “At most”.");
+  for (const type of ["action.record.find", "action.record.create", "logic.switch"]) {
+    const text = said(type, { sort: {}, cases: [{}], database: "" });
+    assert.doesNotMatch(text, /Invalid input|undefined/, type);
+  }
+  // A check stored before 0.17.1 has no names yet.
+  assert.equal(issueMessage({ level: "error", code: "invalid_config", params: { detail: "x: y" } }, "en"), "These settings are not valid: x: y.");
+});
+
+test("what a theme leaves of the workspace's typefaces", async () => {
+  const { BUILTIN_THEMES, keptFonts, withWorkspaceFonts } = await import("../lib/ui-theme");
+  const base = BUILTIN_THEMES.find((e) => e.theme)!.theme!;
+  const theme = (fonts?: Record<string, string>) => ({ ...base, tokens: { ...base.tokens, fonts } }) as typeof base;
+  const look = { fonts: { ui: "inter", display: "inter" } };
+  assert.equal(keptFonts(withWorkspaceFonts(theme({ ui: "workspace", display: "workspace", mono: "workspace" }), look), look), "all");
+  assert.equal(keptFonts(withWorkspaceFonts(theme({ ui: "workspace", display: "system" }), look), look), "some");
+  assert.equal(keptFonts(theme({ ui: "system", display: "system" }), look), "none");
+  // Nothing chosen on either side: nothing is replaced.
+  assert.equal(keptFonts(theme(), null), "all");
+  // Only what both leave at Flowplan's own is no "some".
+  assert.equal(keptFonts(theme({ ui: "system" }), { accent: "#0e7490" }), "none");
+});

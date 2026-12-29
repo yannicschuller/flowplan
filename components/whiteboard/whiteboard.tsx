@@ -6074,10 +6074,13 @@ export default function Whiteboard({
         slides.length > 0 && (
           <button
             className="wb-present-start"
+            // An icon alone: the words lay over the title card's arrow.
+            aria-label={t("Präsentieren", "Present")}
+            title={t("Präsentieren", "Present")}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={startPresenting}
           >
-            <PresentationChart size={16} /> {t("Präsentieren", "Present")}
+            <PresentationChart size={18} />
           </button>
         )
       )}

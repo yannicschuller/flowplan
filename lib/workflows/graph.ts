@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { translate, type Locale } from "../i18n";
 import { fixedHost, isTrigger, nodeSpec } from "./catalog";
+import { keyLabel } from "./setting-names";
 import { parseTemplate, placeholderRoots } from "./placeholders";
 import { pathText, placeholderPaths, placeholderProblem } from "./placeholder-check";
 import { titlePatternProblems } from "./title-pattern";
@@ -68,6 +69,19 @@ export const emptyGraph = (timeZone = "UTC"): WorkflowGraph => ({
 
 // A problem of the graph: errors keep it from being activated, warnings not.
 export type GraphIssue = { level: "error" | "warning"; code: string; nodeId?: string; edgeId?: string; params?: Record<string, string | number> };
+
+// Which settings of a node are missing and which do not fit, by their keys
+// (issueMessage gives them their names).
+function wrongSettings(node: { type: string; config: unknown }, problems: { path: PropertyKey[] }[]) {
+  const missing = new Set<string>(),
+    wrong = new Set<string>();
+  for (const { path } of problems) {
+    const value = path.reduce<unknown>((at, key) => (at as Record<PropertyKey, unknown> | undefined | null)?.[key], node.config);
+    if (path.length) (value === undefined || value === null || value === "" ? missing : wrong).add(String(path[0]));
+  }
+  for (const key of missing) wrong.delete(key);
+  return { type: node.type, ...(missing.size ? { missing: [...missing].join(",") } : {}), ...(wrong.size ? { wrong: [...wrong].join(",") } : {}) };
+}
 
 // Parses a graph (throws on a malformed one); a newer format is refused
 // with a clear message (§5.3).
@@ -171,7 +185,9 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
     // A new node without its database yet: said in words.
     if (!parsed.success && parsed.error.issues.every((i) => i.path[0] === "database") && !(n.config as { database?: unknown })?.database) err("no_database", { nodeId: n.id });
     else if (!parsed.success)
-      err("invalid_config", { nodeId: n.id, params: { detail: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 300) } });
+      // `detail` is the schema's own English text, for tools; people read the
+      // names of the settings.
+      err("invalid_config", { nodeId: n.id, params: { ...wrongSettings(n, parsed.error.issues), detail: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 300) } });
     if (n.disabled && (isTrigger(n.type) || s.ports(n.config).filter((p) => p !== "out").length)) err("disabled_branch", { nodeId: n.id });
   }
   const triggers = graph.nodes.filter((n) => isTrigger(n.type));
@@ -296,7 +312,8 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   duplicate_node: ["Eine Knoten-ID kommt doppelt vor.", "A node id occurs twice."],
   duplicate_label: ["Die Bezeichnung „{label}“ kommt doppelt vor.", "The label “{label}” occurs twice."],
   unknown_type: ["Unbekannter Knotentyp {type}.", "Unknown node type {type}."],
-  invalid_config: ["Ungültige Einstellungen: {detail}", "Invalid settings: {detail}"],
+  invalid_config: ["Diese Einstellungen passen nicht: {wrong}.", "These settings are not valid: {wrong}."],
+  missing_settings: ["Es fehlt noch: {missing}.", "Still missing: {missing}."],
   no_database: ["Wähle eine Datenbank.", "Choose a database."],
   disabled_branch: ["Auslöser und Verzweigungen lassen sich nicht abschalten.", "Triggers and branches cannot be switched off."],
   no_trigger: ["Der Workflow braucht einen Auslöser.", "The workflow needs a trigger."],
@@ -385,8 +402,16 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   no_title_page: ["Die Seite wählen – meist ein Platzhalter auf die Seite eines vorigen Schritts.", "Choose the page – usually a placeholder on the page of an earlier step."],
   title_language: ["Für eine feste Sprache den Sprachcode angeben (z. B. de, en, fr).", "Give the language code for a fixed language (e.g. de, en, fr)."],
 };
-export function issueMessage(issue: GraphIssue, locale: Locale) {
+export function issueMessage(issue: GraphIssue, locale: Locale): string {
   const tr = translate(locale);
+  if (issue.code === "invalid_config") {
+    // Stored checks from before 0.17.1 have only the schema's text.
+    const { missing, wrong, type, detail } = issue.params ?? {};
+    const names = (keys: unknown) => String(keys).split(",").map((key) => tr(`„${keyLabel(key, tr, String(type ?? ""))}“`, `“${keyLabel(key, tr, String(type ?? ""))}”`)).join(", ");
+    const say = (code: string, keys: unknown) => tr(...ISSUE_TEXT[code]).replace(/\{\w+\}/, () => names(keys));
+    const parts = [...(missing ? [say("missing_settings", missing)] : []), ...(wrong ? [say("invalid_config", wrong)] : [])];
+    return parts.length ? parts.join(" ") : tr(...ISSUE_TEXT.invalid_config).replace("{wrong}", () => String(detail ?? ""));
+  }
   const pair = ISSUE_TEXT[issue.code];
   const text = pair ? tr(pair[0], pair[1]) : issue.code;
   return text.replace(/\{(\w+)\}/g, (_, k) => String(issue.params?.[k] ?? ""));

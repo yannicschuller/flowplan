@@ -5259,13 +5259,14 @@
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
     "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
-    "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage: in Excel, Numbers oder Google Sheets eine Zelle je Wert, in einem Dokument eine Tabelle.",
+    "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
     "– Verschieben nimmt den Eintrag selbst mit: Inhalt, Kommentare, Versionsverlauf, erfasste Zeiten und Git-Verknüpfungen bleiben erhalten. In der neuen Datenbank bekommt er die nächste Nummer (Ticket-ID).",
     "– Eigenschaften werden nach Namen zugeordnet, der Titel immer zum Titel. Passende Typen werden umgewandelt (Text ↔ E-Mail, Auswahl ↔ Mehrfachauswahl, Zahl → Text …); fehlende Auswahloptionen kommen im Ziel dazu. Fehlende Eigenschaften im Ziel erstellen erstellt Eigenschaften, die das Ziel noch nicht hat.",
+    "– Text, der keine Zahl ist, fehlt in einer Zahlenspalte des Ziels; die Meldung nennt die Anzahl. {since=0.17.1}",
     "– Berechnete Werte (Formeln, Rollups, Fortschritt, Erstellt/Geändert) entstehen im Ziel neu.",
-    "Schneller geht es per Ziehen: Einträge am Griff (mit der Maus auch an der Karte) in eine Datenbank der Seitenleiste ziehen verschiebt sie dorthin – die Zieldatenbank wird hervorgehoben –, mit gedrückter Alt-Taste beim Loslassen werden sie kopiert. Vorher sichert Flowplan einen Stand der Quelle."
+    "Schneller geht es per Ziehen: Einträge am Griff (mit der Maus auch an der Karte) in eine Datenbank der Seitenleiste ziehen verschiebt sie dorthin, mit gedrückter Alt-Taste beim Loslassen werden sie kopiert. Vorher sichert Flowplan einen Stand der Quelle."
    ]
   },
   {
@@ -6370,7 +6371,7 @@
    "heading": "Schutzpasswort festlegen",
    "anchor": "schutzpasswort-festlegen",
    "paragraphs": [
-    "Unter Bereich verwalten → Schutzpasswort legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen."
+    "Unter Bereich verwalten → Schutzpasswort legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen. Fehlt es noch, wenn du eine Seite schützen willst, öffnet Schutzpasswort festlegen in der Meldung diese Stelle. {since=0.17.1}"
    ]
   },
   {
@@ -27953,11 +27954,12 @@
     "A right-click on a record opens its menu in every view: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
     "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
     "In the dialog you choose the target database in the same workspace:",
-    "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; a reference to any other file stays a reference and keeps that file's permissions.",
+    "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see and that are not in the trash are copied too; references to other files keep those files' permissions.",
     "– Move takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).",
-    "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added to the target. Create missing properties in the target adds properties the target does not have yet.",
+    "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. Create missing properties in the target adds the rest.",
+    "– Text that is no number is missing in a number property of the target; the message gives the count. {since=0.17.1}",
     "– Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.",
-    "Dragging is quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them there – the target database is highlighted; hold Alt when you let go to copy them instead. Flowplan saves a state of the source beforehand."
+    "Dragging is quicker: drag records by their handle (with the mouse also by the card) onto a database in the sidebar to move them there; with Alt held they are copied. Flowplan saves a state of the source beforehand."
    ]
   },
   {
@@ -29062,7 +29064,7 @@
    "heading": "Set a protection password",
    "anchor": "set-a-protection-password",
    "paragraphs": [
-    "Under Manage space → Protection password, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again."
+    "Under Manage space → Protection password, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again. If there is none yet when you want to protect a page, Set protection password in the message opens this place. {since=0.17.1}"
    ]
   },
   {
@@ -32966,7 +32968,7 @@
    "heading": "Move page",
    "anchor": "move-page",
    "paragraphs": [
-    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"); each match shows its path. {since=0.17.1} Only places the page may go to are offered. Without a search, Recently used lists your last five destinations (this browser, per workspace).",
+    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"), with its path. {since=0.17.1} Only allowed places appear. Without a search, Recently used lists your last five destinations (this browser).",
     "Shortcut Effect",
     "↑ / ↓ Move between the destinations",
     "Enter Move the page there – for a database, choose the record (or none) first",
@@ -34835,7 +34837,7 @@
     "– Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.",
     "– Choose Read only or Read and write and click Allow access.",
     "Read only is preselected. If the app needs more later, connect it again and choose Read and write.",
-    "All apps are listed under Settings → API & AI assistants → Connected apps (shown at every level once an app is connected): with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
+    "All apps are listed under Settings → API & AI assistants → Connected apps (at every level): with name, permissions, since when they are connected and when they last used it. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
     "Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet."
    ]
   },
@@ -43579,8 +43581,8 @@
     "{since=0.12.0} Records without a value sort last, even descending.",
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties controls which properties are visible and in which order.",
-    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
-    "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, the database opens in the view you had open last, on every device; a link to a view comes first. A small star in the tab marks it; it can also be set in the view settings."
+    "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns e.g. a gallery into a table; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
+    "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, the view you had open last opens, on every device; a link to a view comes first. A star in the tab marks it; the view settings set it too."
    ]
   },
   {
@@ -43589,10 +43591,10 @@
    "heading": "Reordering records by dragging",
    "anchor": "reordering-records-by-dragging",
    "paragraphs": [
-    "In tables, lists, feeds, boards and galleries, records can be dragged by their handle (⋮⋮); cards also by the whole card with the mouse.",
+    "In tables, lists, feeds, boards and galleries, records can be dragged by their handle (⋮⋮); cards also anywhere with the mouse.",
     "– Mouse: a simple click still opens the record, or on the handle the Move record dialog. While dragging, a blue line shows where the record lands. Over a group header it lands at the end of that group (and changes the group).",
-    "– Scrolling at the edges: near the edge of the table, the board or the window the view scrolls along, sideways as well as up and down.",
-    "– Cancel: Esc during the drag puts everything back; nothing is changed.",
+    "– Scrolling at the edges: near an edge the view scrolls along, in every direction.",
+    "– Cancel: Esc during the drag puts everything back.",
     "– Touch screens: hold the handle briefly (about 0.3 seconds) until the record lifts, then drag. A quick swipe over the handle scrolls as usual; a short tap opens Move record. On boards the card handle and the column handle drag right away.",
     "– Keyboard: focus the handle, Space lifts the record, ↑/↓ move it (on boards ←/→ to the next column, Home/End to the start or end), Space or Enter drops it, Esc cancels. Screen readers announce every position. Alt ↑/↓ still moves it by one place at once.",
     "– A record can also be dragged onto a database in the sidebar this way (see Copy and move records)."

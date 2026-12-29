@@ -168,6 +168,7 @@ import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { startTransition, useState, useEffect, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
+import { unreadNumbers } from "@/lib/unread-numbers";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
@@ -1002,6 +1003,8 @@ export default function WorkspaceApp({
       purge?: boolean;
       // Straight to deleting (a sub-space's "Löschen", #909).
       remove?: boolean;
+      // Straight to the protection password.
+      protection?: boolean;
     } | null>(null),
     [history, setHistory] = useState(false),
     [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null),
@@ -2610,6 +2613,23 @@ export default function WorkspaceApp({
     },
     [mutate, notifyError],
   );
+  // "Mit Passwort schützen" (#950). Without a protection password in the
+  // space, whoever may set one gets there from the message.
+  const protectPage = async (page: Page) => {
+    try {
+      await mutate({ action: "protection.page", pageId: page.id, protected: !page.protected_at });
+    } catch (e) {
+      const space = !page.protected_at && e instanceof ApiError && e.status === 409 ? boot.spaces.find((s) => s.id === page.space_id) : undefined;
+      const status = space && (await api<{ set: boolean; manage: boolean }>("/api/command", { action: "protection.status", spaceId: space.id }).catch(() => null));
+      if (!space || !status?.manage || status.set) return notifyError(e);
+      showToast({
+        text: t("Dieser Bereich hat noch kein Schutzpasswort.", "This space has no protection password yet."),
+        tone: "note",
+        duration: 12_000,
+        action: { label: t("Schutzpasswort festlegen", "Set protection password"), run: () => setSpaceManager({ space, protection: true }) },
+      });
+    }
+  };
   // The page title, saved while one types (#1408, components/title-save.ts).
   const saveTitle = useCallback((title: string, id: string) => act({ action: "page.update", pageId: id, patch: { title } }), [act]);
   // "Speichern …" while a title change waits; back to saved only from there,
@@ -5466,8 +5486,10 @@ export default function WorkspaceApp({
     if (!target || target.kind !== "database" || !from.pageId || !from.rowId || from.pageId === target.id) return;
     const mode = from.copy ? "copy" : "move";
     void act({ action: "rows.transfer", pageId: from.pageId, rowIds: [from.rowId], targetPageId: target.id, mode }).then((result) => {
-      if (result)
-        notify(mode === "move" ? t(`Eintrag nach „${target.title}“ verschoben.`, `Record moved to “${target.title}”.`) : t(`Eintrag nach „${target.title}“ kopiert.`, `Record copied to “${target.title}”.`));
+      if (!result) return;
+      const done = mode === "move" ? t(`Eintrag nach „${target.title}“ verschoben.`, `Record moved to “${target.title}”.`) : t(`Eintrag nach „${target.title}“ kopiert.`, `Record copied to “${target.title}”.`),
+        unread = Number((result as { unread?: number }).unread) || 0;
+      notify(unread ? `${done} ${unreadNumbers(unread, t)}` : done);
     });
   };
   useEffect(() => {
@@ -8879,7 +8901,7 @@ export default function WorkspaceApp({
                         <PageMenu.CheckboxItem
                           className="dropdown-item"
                           checked={!!data.page.protected_at}
-                          onSelect={() => void act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at })}
+                          onSelect={() => void protectPage(data.page)}
                         >
                           <Key />
                           {t("Mit Passwort schützen", "Protect with password")}
@@ -10152,6 +10174,7 @@ export default function WorkspaceApp({
           space={spaceManager.space}
           purge={spaceManager.purge}
           remove={spaceManager.remove}
+          protection={spaceManager.protection}
           counts={boot.pageCounts?.spaces[spaceManager.space.id] || (boot.pageCounts ? { pages: 0, days: 0 } : undefined)}
           manageAccess={boot.workspace.role === "owner"}
           parentName={spaceManager.space.parent_id ? boot.spaces.find((sp) => sp.id === spaceManager.space.parent_id)?.name : undefined}
@@ -11411,7 +11434,7 @@ export default function WorkspaceApp({
                             <Dropdown.CheckboxItem
                               className="dropdown-item"
                               checked={!!target.protected_at}
-                              onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
+                              onSelect={() => void protectPage(target)}
                             >
                               <Key />
                               {t("Mit Passwort schützen", "Protect with password")}

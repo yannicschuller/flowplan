@@ -280,3 +280,22 @@ test("a presentation downloads as pictures and as pages for a PDF", async ({ pag
   await expect(leaves.first()).toContainText("Unser Plan");
   await command({ action: "page.delete", pageId: id });
 });
+
+test("a slide dragged above the first one in a single move goes there", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The slides are dragged with the mouse; on a phone their menu moves them.");
+  test.setTimeout(90_000);
+  const { tidy } = await made(page, "Reihenfolge");
+  await twoSlides(page);
+  const slides = page.locator(".os-slide-button");
+  await expect(slides.nth(1)).toHaveAccessibleName("Folie 2: Zweite Folie");
+  const first = (await slides.nth(0).boundingBox())!,
+    second = (await slides.nth(1).boundingBox())!;
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+  await page.mouse.down();
+  // One event, and it is outside every slide already.
+  await page.mouse.move(first.x + first.width / 2, first.y - 4);
+  await page.mouse.up();
+  await expect(slides.nth(0)).toHaveAccessibleName("Folie 1: Zweite Folie");
+  await expect(slides.nth(1)).toHaveAccessibleName("Folie 2: Erste Folie");
+  await tidy();
+});

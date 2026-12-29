@@ -1729,7 +1729,7 @@ label.hit-check {
   .feature-card-more {
     position: relative;
   }
-  :is(.settings-body .switch, .feature-card-more, .sh-hint)::after {
+  :is(.settings-body .switch, .automation-list .switch, .feature-card-more, .sh-hint)::after {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2));
