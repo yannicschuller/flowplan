@@ -9,7 +9,7 @@ import type { PageOpenPref } from "@/lib/page-open-pref";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useDatabaseEntries } from "./database-picker";
-import { unreadNumbers } from "@/lib/unread-numbers";
+import { leftOverMessage } from "@/lib/transfer-left-over";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { shownPageIcon } from "@/lib/page-link-icons";
 
@@ -134,15 +134,12 @@ export function TransferDialog({
           if (!target || tooMany) return;
           setBusy(true);
           try {
-            const result = (await act({ action: "rows.transfer", rowIds, targetPageId: target, mode, addMissing })) as { count: number; created: string[]; unread?: number } | null;
+            const result = (await act({ action: "rows.transfer", rowIds, targetPageId: target, mode, addMissing })) as { count: number; created: string[]; unread?: number; kept?: number } | null;
             if (!result) return;
             const name = entries.find((x) => x.id === target)?.fullLabel || "";
             const what = result.count === 1 ? t("1 Eintrag", "1 record") : t(`${result.count} Einträge`, `${result.count} records`);
             const done = mode === "move" ? t(`${what} nach „${name}“ verschoben.`, `${what} moved to “${name}”.`) : t(`${what} nach „${name}“ kopiert.`, `${what} copied to “${name}”.`);
-            onDone(
-              result.unread ? `${done} ${unreadNumbers(result.unread, t)}` : done,
-              target,
-            );
+            onDone(`${done} ${leftOverMessage(result, t)}`.trim(), target);
           } finally {
             setBusy(false);
           }
