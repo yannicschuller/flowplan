@@ -18,10 +18,40 @@ function builtOn(doc: Y.Doc, entry: Y.Item, id: Y.ID) {
   return false;
 }
 
+// How much two texts differ: what is left between their common ends.
+function distance(a: string, b: string) {
+  const most = Math.min(a.length, b.length);
+  let start = 0,
+    end = 0;
+  while (start < most && a[start] === b[start]) start++;
+  while (end < most - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  return a.length + b.length - 2 * (start + end);
+}
+// Someone whose field is open writes their whole text with each key, also
+// right after mine arrived there. So `now` came after mine and yet passes it
+// over when it goes on from what they wrote before.
+const RECENT_MS = 5000;
+const passesOver = (mine: string, now: string, before: string | undefined) =>
+  before === undefined ? distance(mine, now) >= Math.max(1, mine.length) : distance(before, now) < distance(mine, now);
+
 // `lost` gets the element and this person's text; `replaced` every text
-// somebody else changed, for a field that is open on it.
-export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: string, element: string) => void; replaced?: (element: string, text: string) => void }) {
-  const mine = new Map<string, { id: Y.ID; text: string }>();
+// somebody else changed, for a field that is open on it. `contested`: both are
+// writing; true keeps this person's text in their open field, and `settle`
+// says later which of the two stayed.
+export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: string, element: string) => void; replaced?: (element: string, text: string) => void; contested?: (element: string) => boolean }) {
+  const mine = new Map<string, { id: Y.ID; text: string; at: number }>();
+  // The last text of each other window, per element.
+  const theirs = new Map<string, Map<number, string>>();
+  const contested = new Map<string, string>();
+  const settle = (element: string) => {
+    const text = contested.get(element);
+    if (text === undefined) return;
+    contested.delete(element);
+    const now = items.get(element)?.get("text");
+    if (now === text) return;
+    on.lost(text, element);
+    if (typeof now === "string") on.replaced?.(element, now);
+  };
   const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction) => {
     for (const event of events) {
       const item = event.target;
@@ -30,7 +60,8 @@ export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: stri
         entry = entryOf(item as Y.Map<unknown>, "text"),
         text = (item as Y.Map<unknown>).get("text");
       if (transaction.local) {
-        if (entry && typeof text === "string") mine.set(element, { id: entry.id, text });
+        contested.delete(element);
+        if (entry && typeof text === "string") mine.set(element, { id: entry.id, text, at: Date.now() });
         continue;
       }
       const own = mine.get(element);
@@ -38,8 +69,15 @@ export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: stri
       if (own && entry && Y.compareIDs(entry.id, own.id)) continue;
       mine.delete(element);
       const now = typeof text === "string" ? text : "";
-      if (own && entry && own.text !== now && !builtOn(transaction.doc, entry, own.id)) on.lost(own.text, element);
-      on.replaced?.(element, now);
+      const writers = theirs.get(element) ?? new Map<number, string>(),
+        before = entry && writers.get(entry.id.client);
+      if (entry) theirs.set(element, writers.set(entry.id.client, now));
+      const taken =
+        !!own && !!entry && own.text !== now && (!builtOn(transaction.doc, entry, own.id) || (Date.now() - own.at < RECENT_MS && passesOver(own.text, now, before)));
+      if (taken) contested.set(element, own.text);
+      if (contested.has(element)) {
+        if (!on.contested?.(element)) settle(element);
+      } else on.replaced?.(element, now);
     }
   };
   items.observeDeep(observe);
@@ -63,9 +101,9 @@ export function watchTexts(items: Y.Map<Y.Map<unknown>>, on: { lost: (text: stri
       const item = items.get(element),
         entry = item && entryOf(item, "text");
       if (!item || !entry || mine.has(element)) continue;
-      if (Y.compareIDs(entry.id, own.id)) mine.set(element, own);
+      if (Y.compareIDs(entry.id, own.id)) mine.set(element, { ...own, at: 0 });
       else if (item.get("text") !== own.text && !builtOn(doc, entry, own.id)) on.lost(own.text, element);
     }
   };
-  return { stop: () => items.unobserveDeep(observe), kept };
+  return { stop: () => items.unobserveDeep(observe), kept, settle };
 }

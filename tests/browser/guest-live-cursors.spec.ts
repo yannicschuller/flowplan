@@ -58,13 +58,16 @@ test("guests on edit links get changes at once and see members' cursors, and mem
     const guestCaret = page.locator(".collaborator-cursor", { hasText: "Gast · Kunde" });
     await expect(guestCaret).toBeAttached({ timeout: 5000 });
     // It sits in the first line, where the guest's caret is.
-    const caretTop = await guestCaret.evaluate((el) => el.getBoundingClientRect().top);
-    const firstLine = await member.locator("p").first().evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return { top: r.top, bottom: r.bottom };
-    });
-    expect(caretTop).toBeGreaterThanOrEqual(firstLine.top - 4);
-    expect(caretTop).toBeLessThanOrEqual(firstLine.bottom);
+    // The caret is drawn anew with each change: measured until it holds.
+    await expect(async () => {
+      const caretTop = await guestCaret.evaluate((el) => el.getBoundingClientRect().top);
+      const firstLine = await member.locator("p").first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      });
+      expect(caretTop).toBeGreaterThanOrEqual(firstLine.top - 4);
+      expect(caretTop).toBeLessThanOrEqual(firstLine.bottom);
+    }).toPass({ timeout: 5000 });
 
     // Typing: the guest's cursor rides along its live saves (#418) instead
     // of a presence request next to each.
