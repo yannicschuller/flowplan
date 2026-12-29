@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { LOCALES } from "../../lib/i18n";
 
 // The language is chosen from a small menu with flags (sign-in page) or a
 // list (settings), which keeps its size however many languages there are.
@@ -11,7 +12,7 @@ test("the language menu on the sign-in page switches the language", async ({ pag
   await expect(trigger).toContainText("DE");
   await trigger.click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitemradio")).toHaveCount(13);
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(LOCALES.length);
   await expect(menu.getByRole("menuitemradio", { name: "Deutsch" })).toHaveAttribute("aria-checked", "true");
   await page.waitForTimeout(400); // the menu fades in
   await page.screenshot({ path: `test-results/language-menu/${info.project.name}-login.png` });

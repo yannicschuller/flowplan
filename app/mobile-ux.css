@@ -1584,6 +1584,21 @@ label.hit-check {
   }
 }
 
+/* A tablet's or a landscape phone's narrow page beside the sidebar: the
+   task's handle, moved out for the checkbox (above), has 13 px left of it
+   in the 25 px margin. As wide as that, it no longer lies half under the
+   sidebar, where only a sliver of its dots showed. */
+@media (pointer: coarse) and (min-width: 768px) {
+  @container main (max-width: 767.98px) {
+    .page-content.with-block-room .document-block-handle.task:not(.boxed) {
+      width: 13px;
+    }
+    .page-content.with-block-room .document-block-handle.task:not(.boxed, .rtl) {
+      margin-left: -25px;
+    }
+  }
+}
+
 /* ===== The phone's compact drawer (#1082 follow-up, components/
    workspace-app.tsx data-drawer-compact): the page list starts about a
    quarter down a 390 × 844 phone instead of near its middle.

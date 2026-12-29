@@ -138,7 +138,8 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
   const main = page.locator(".main-scroll");
   const top = await main.evaluate((el) => el.scrollTop);
   await swipe(cdp, page, { x: 150, y: y + 250 }, { x: 150, y: y - 50 });
-  expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 100);
+  // (Polled: a slow runner paints the swipe later than the finger moved.)
+  await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 100);
   expect(Math.abs((await scroller.evaluate((el) => el.scrollLeft)) - scrolled)).toBeLessThan(20);
   // A swipe to the right from near the left edge scrolls the table back;
   // the sidebar stays closed. (A row in the middle: scrolled up, the
