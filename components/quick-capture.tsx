@@ -16,7 +16,10 @@
 // #1930: "In vorhandenen Eintrag …" appends to the text of a record instead
 // of making one (components/capture-entry.tsx) – as a task, with the
 // shorthand of quick capture, through POST /api/capture/save; only online.
+// #1936: "+ Eigenschaft" sets properties of the new record
+// (components/capture-properties.tsx); another database drops the values.
 import { useEffect, useId, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ArrowClockwise, Check, Minus, Plus, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { captureTextShown, captureTextToggle, readCaptureTextOpen, writeCaptureTextOpen } from "@/lib/capture-text-field";
@@ -25,12 +28,20 @@ import { aiLocale } from "@/lib/i18n";
 import { streamAiFrom } from "@/lib/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/lib/ai/device";
 import { deviceWriteFits, deviceWritePrompt } from "@/lib/ai/device-prompts";
+import { capturePropertyFields, type CaptureProperty, type CaptureTemplate } from "@/lib/capture-property-values";
 import { captureImprovable, captureImproveChanged, captureImproveSource, lostCaptureTokens, parseCaptureImprove, type CaptureText } from "@/lib/capture-improve";
 import { useLocale, useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { AiProviderFooter, DeviceAiChip, useAiBlockedHint, useAiRoute } from "./ai-context";
-import { CaptureEntryChosen, CaptureEntrySearch, type CaptureEntryHit } from "./capture-entry";
+import type { CaptureEntryHit } from "./capture-entry";
 import { CaptureTargetPicker, rememberCaptureTarget, useCaptureTargets } from "./capture-target";
+import { loadView } from "./load-view";
+
+// Loaded once they show, not with every page. Both ask the server: without a
+// connection the sheet does without the properties, and says nothing.
+const CaptureProperties = dynamic(() => loadView(() => import("./capture-properties").then((m) => m.CaptureProperties), { quiet: true }), { ssr: false });
+const CaptureEntrySearch = dynamic(() => loadView(() => import("./capture-entry").then((m) => m.CaptureEntrySearch)), { ssr: false });
+const CaptureEntryChosen = dynamic(() => loadView(() => import("./capture-entry").then((m) => m.CaptureEntryChosen)), { ssr: false });
 
 type Improve = {
   phase: "running" | "done" | "error";
@@ -58,7 +69,8 @@ export function QuickCapture({
   online?: boolean;
   onClose: () => void;
   mutate: (b: Record<string, unknown>) => Promise<unknown>;
-  onSaved: (pageId: string, rowId: string, offline: boolean) => void;
+  // `skipped`: properties set here that the server did not take.
+  onSaved: (pageId: string, rowId: string, offline: boolean, skipped?: string[]) => void;
   onError: (error: unknown) => void;
 }) {
   const t = useT();
@@ -66,6 +78,8 @@ export function QuickCapture({
   const [targets] = useCaptureTargets(workspaceId);
   const [database, setDatabase] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
+  const [properties, setProperties] = useState<CaptureProperty[]>([]);
+  const [template, setTemplate] = useState<CaptureTemplate>(undefined);
   // #1930: an existing record; "search" while one is being looked for.
   const [entry, setEntry] = useState<CaptureEntryHit | "search" | null>(null);
   const [task, setTask] = useState(true);
@@ -136,12 +150,21 @@ export function QuickCapture({
         return;
       }
       const rowId = crypto.randomUUID();
-      const result = (await mutate({ action: "capture.record", pageId: database, rowId, title, text })) as { offline?: boolean } | null;
+      const fields = capturePropertyFields(properties);
+      const result = (await mutate({
+        action: "capture.record",
+        pageId: database,
+        rowId,
+        title,
+        text,
+        ...(Object.keys(fields).length ? { fields, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}),
+        ...(template !== undefined ? { templateId: template } : {}),
+      })) as { offline?: boolean; skipped?: string[] } | null;
       try {
         localStorage.setItem(`flowplan-capture:${workspaceId}`, database);
       } catch {}
       if (makeDefault && !result?.offline) await rememberCaptureTarget(workspaceId, database, targets).catch(() => undefined);
-      onSaved(database, rowId, !!result?.offline);
+      onSaved(database, rowId, !!result?.offline, result?.skipped);
     } catch (e) {
       onError(e);
     } finally {
@@ -317,7 +340,14 @@ export function QuickCapture({
           <p className="muted small">{t("Offline: wird in die zuletzt gewählte Datenbank erfasst, sobald die Verbindung zurück ist.", "Offline: captured into the last chosen database once the connection is back.")}</p>
         ) : (
           <>
-            <CaptureTargetPicker targets={targets} value={database} onChange={setDatabase} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
+            <CaptureTargetPicker targets={targets} value={database} onChange={(next) => {
+                setDatabase(next);
+                setProperties([]);
+                setTemplate(undefined);
+              }} makeDefault={makeDefault} onMakeDefault={setMakeDefault} />
+            {!!targets?.databases.length && (online || properties.length > 0 || template !== undefined) && (
+              <CaptureProperties database={database} properties={properties} onChange={setProperties} template={template} onTemplate={setTemplate} />
+            )}
             {online && !!targets?.databases.length && (
               <button ref={entryButton} type="button" className="text-button capture-entry-open" onClick={() => setEntry("search")}>
                 {t("In vorhandenen Eintrag …", "Into an existing record …")}

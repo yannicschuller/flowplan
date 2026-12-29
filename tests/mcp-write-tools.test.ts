@@ -415,16 +415,20 @@ test("#1304: duplicate_page copies a page with its sub-pages and records, with t
   const copiedDb = children.find((c) => c.kind === "database")!.id;
   assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", copiedDb))!.n), 1);
 
-  // A reader, a read token, a locked page and an encrypted space: refused, nothing copied.
+  // A reader, a read token and an encrypted space: refused, nothing copied.
   const count = await pages();
   assert.equal((await call(cleoWrite, "duplicate_page", { pageId: template })).error, true);
   assert.match((await call(benRead, "duplicate_page", { pageId: template })).text, /only read/);
-  await run("UPDATE pages SET locked=1 WHERE id=?", template);
-  assert.equal((await call(benWrite, "duplicate_page", { pageId: template })).error, true);
-  await run("UPDATE pages SET locked=0 WHERE id=?", template);
   const vault = id();
   await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,encrypted) VALUES(?,?,?,?,?,?,1)", vault, wid, "Tresor 2", "", "private", ana.id);
   const sealed = await createPage(wid, vault, ana.id, "Geheim");
   assert.match((await call(anaWrite, "duplicate_page", { pageId: sealed })).text, /verschlüsselt|encrypted/i);
   assert.equal(await pages(), count + 1);
+  // A read-only page (#1934): it stays so, its copy may be edited.
+  await run("UPDATE pages SET locked=1 WHERE id=?", template);
+  const editable = await ok(benWrite, "duplicate_page", { pageId: template });
+  const lockOf = async (page: string) => Number((await one<{ locked: number }>("SELECT locked FROM pages WHERE id=?", page))!.locked);
+  assert.deepEqual([await lockOf(template), await lockOf(editable.pageId)], [1, 0]);
+  await ok(benWrite, "update_page", { pageId: editable.pageId, title: "Aus der Vorlage" });
+  await run("UPDATE pages SET locked=0 WHERE id=?", template);
 });

@@ -71,6 +71,8 @@ export const deviceRoutes: Routes = {
   "GET mobile/capture/targets": list("phone"),
   "GET mobile/capture/spotlight": list("phone"),
   "GET mobile/capture/entries": list("phone", { query: "q=record" }),
+  "GET mobile/capture/fields": list("phone", { query: "target=[plan]", list: EDITORS }),
+  "GET mobile/capture/records": one("phone", EDITORS, undefined, { query: "target=[plan]&field=after&q=record" }),
   "POST mobile/capture/save": one("phone", EDITORS, { targetId: "[plan]", title: "A thought", text: "A thought", today }),
   "POST mobile/capture/parse": list("phone", { body: { text: "A thought", today, targetId: hidden.plan }, ownerSeesNothingPrivate: "only what was typed" }),
   "GET mobile/intents/pages": list("phone", { query: "q=document" }),

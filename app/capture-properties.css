@@ -1,0 +1,83 @@
+/* "+ Property" in quick capture (#1936, components/capture-properties.tsx):
+   a line per property, its name beside the value, on phones above it. */
+.capture-properties {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+/* The form's label, without its distance below: the grid has the gap. */
+.capture-properties > .capture-template {
+  margin-bottom: 0;
+}
+.capture-property-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.capture-property {
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 8px;
+}
+.capture-property-name {
+  overflow: hidden;
+  padding-top: 8px;
+  font-size: var(--text-md);
+  color: var(--secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-property-value {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.capture-property-value > :is(input:not([type="checkbox"]), .fp-select) {
+  width: 100%;
+}
+.capture-property-value > input[type="checkbox"] {
+  justify-self: start;
+  margin-top: 10px;
+}
+.capture-property > .icon-button {
+  margin-top: 4px;
+}
+.capture-property-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+.capture-property-menu {
+  max-height: min(320px, var(--radix-dropdown-menu-content-available-height));
+  overflow-y: auto;
+}
+@media (max-width: 640px) {
+  .capture-property {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .capture-property-name {
+    grid-column: 1;
+    align-self: center;
+    padding-top: 0;
+  }
+  .capture-property-value {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .capture-property > .icon-button {
+    grid-column: 2;
+    grid-row: 1;
+    width: 44px;
+    height: 44px;
+    margin-top: 0;
+  }
+  .capture-property-value > input[type="checkbox"] {
+    margin-top: 0;
+  }
+  .capture-property-add {
+    min-height: 44px;
+  }
+}

@@ -14,7 +14,7 @@ How the [MCP tools](/mcp#tools) change pages, databases, spaces, files, workflow
 
 `move_page` follows the same rules as moving in the sidebar: editor rights at both ends, and never below the page itself or one of its sub-pages. `trash_page` and `trash_record` only move to the [trash](/pages-and-spaces#trash) – you restore from there under **Trash → Restore**, and the answer says how long the trash keeps it. **Permanent deletion is not available over MCP.**
 
-`duplicate_page` works like **Duplicate** in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with "(copy)" in its title. It needs editor rights on the page and read access to everything below it; locked pages and [encrypted spaces](/encrypted-spaces) are refused. {since=0.16.0}
+`duplicate_page` works like **Duplicate** in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with "(copy)" in its title. It needs editor rights on the page and read access to everything below it; [encrypted spaces](/encrypted-spaces) are refused. {since=0.16.0}
 
 `set_task` changes one task without replacing the text: check or uncheck it, set its state, its due date or its assignee (by e-mail address or name; the person is notified). `read_page`, `get_record` and `my_tasks` name each task by `index` and `key`; with both, `set_task` refuses if the task changed in the meantime. The task's text alone works too, as long as it is unique.
 

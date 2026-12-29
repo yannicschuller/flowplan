@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "„Schnell erfassen“ im Browser setzt mit „+ Eigenschaft“ gleich Eigenschaften des neuen Eintrags, etwa Status, Datum oder eine Verknüpfung, wie schon in der Desktop-App.",
+  "en": "Quick capture in the browser sets properties of the new record right away with “+ Property”, such as a status, a date or a linked record, as the desktop app already does.",
+  "fr": "La capture rapide dans le navigateur définit tout de suite des propriétés du nouvel enregistrement avec « + Propriété », par exemple un statut, une date ou un lien, comme le fait déjà l’application de bureau.",
+  "zh": "浏览器中的快速记录现在可以通过“+ 属性”直接设置新记录的属性，例如状态、日期或关联记录，与桌面应用一致。",
+  "issues": [
+    1936
+  ]
+}

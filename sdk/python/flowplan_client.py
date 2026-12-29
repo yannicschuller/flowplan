@@ -188,6 +188,8 @@ WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "title": Required[str],
     "text": str,
     "due": str,
+    "fields": dict[str, Any],
+    "templateId": Optional[str],
     "parse": bool,
     "today": str,
     "locale": Literal["de", "en", "fr"],
@@ -201,6 +203,8 @@ WidgetActionCaptureTask = TypedDict("WidgetActionCaptureTask", {
     "title": Required[str],
     "text": str,
     "due": str,
+    "fields": dict[str, Any],
+    "templateId": Optional[str],
     "parse": bool,
     "today": str,
     "locale": Literal["de", "en", "fr"],
@@ -5577,6 +5581,16 @@ MobileCaptureEntriesQuery = TypedDict("MobileCaptureEntriesQuery", {
     "q": str,  # Words of the title
 }, total=False)
 
+MobileCaptureFieldsQuery = TypedDict("MobileCaptureFieldsQuery", {
+    "target": str,  # A target id from GET /api/capture/targets, or "inbox" (the default)
+}, total=False)
+
+MobileCaptureRecordsQuery = TypedDict("MobileCaptureRecordsQuery", {
+    "target": str,  # A target id, or "inbox"
+    "field": str,  # The relation property's id
+    "q": str,  # Words of the title
+}, total=False)
+
 ListWorkflowsQuery = TypedDict("ListWorkflowsQuery", {
     "workspaceId": Required[str],  # Workspace ID
 }, total=False)
@@ -6009,7 +6023,7 @@ class FlowplanClient:
         return self._json("POST", "/api/capture/save", json_body=body, headers=headers)
 
     def capture_fields(self, query: Optional["CaptureFieldsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
+        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties; `templates` the database's record templates (since 0.17.1, flowplan#1937). A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
         return self._json("GET", "/api/capture/fields", query=dict(query) if query else None, headers=headers)
 
     def capture_records(self, query: Optional["CaptureRecordsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -6689,7 +6703,7 @@ class FlowplanClient:
         return self._json("POST", "/api/mobile/widgets/data", json_body=body, headers=headers)
 
     def widget_action(self, body: "WidgetAction", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
+        """What a widget, Live Activity or Shortcut does — Capture a note or task (since 0.17.1 into a database with `fields`: values by property id; `skipped` in the answer names those not taken; `templateId`: a record template, null for none), upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def watch_token_create(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -6751,6 +6765,14 @@ class FlowplanClient:
     def mobile_capture_entries(self, query: Optional["MobileCaptureEntriesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Existing records a capture can be added to — Since 0.17.1 (flowplan#1930). Up to 20 records whose title contains every word of `q` (at least two characters; case and accents do not count), the best match first, for the `rowId` of `capture.note`, `capture.task`, `capture.upload` and POST /api/mobile/capture/parse. Only records you may edit; none of end-to-end encrypted spaces, locked or archived databases or journals behind a PIN. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/entries)"""
         return self._json("GET", "/api/mobile/capture/entries", query=dict(query) if query else None, headers=headers)
+
+    def mobile_capture_fields(self, query: Optional["MobileCaptureFieldsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Properties quick capture can set — Since 0.17.1 (flowplan#1936), as the same address without `mobile`, for the `fields` of `capture.note` and `capture.task`. For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties; `templates` the database's record templates (since 0.17.1, flowplan#1937). A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/fields)"""
+        return self._json("GET", "/api/mobile/capture/fields", query=dict(query) if query else None, headers=headers)
+
+    def mobile_capture_records(self, query: Optional["MobileCaptureRecordsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Records for a relation in quick capture — Since 0.17.1 (flowplan#1936), as the same address without `mobile`, for the `fields` of `capture.note` and `capture.task`. Up to 20 records of the database a relation property (`field`, from GET /api/capture/fields) links to, whose title contains every word of `q` (case and accents do not count) – the exact title first, then titles starting with it; without `q` the most recently changed. Only records you may read. Answered with `Cache-Control: no-store`. (GET /api/mobile/capture/records)"""
+        return self._json("GET", "/api/mobile/capture/records", query=dict(query) if query else None, headers=headers)
 
     def mobile_capture_save(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Save shared text, a link, images or PDFs — From the share extension and the document scanner: JSON, or multipart/form-data with the fields and up to 10 `file` parts (images and PDFs). Into a database as a record (files in its first files property), into a document as a sub page (`place: subpage`) or at its end (`place: append`; also a record's document with `rowId`). `targetId: inbox` uses the capture database. `recognized` is the text the phone read in a scanned PDF, stored as its search text. 30 saves per person and minute, 20 with files per hour. (POST /api/mobile/capture/save)"""

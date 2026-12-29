@@ -902,7 +902,7 @@ async function movePage(
   };
 }
 // "Duplicate" in the page menu (#1304): the same command, so the same
-// rights – editor rights on the page, not locked or behind a PIN, every page
+// rights – editor rights on the page, not behind a PIN, every page
 // below it readable, not in an encrypted space – and the same copy: the
 // page with everything below it (records, sub-pages, attachments), right
 // after the original.
@@ -1534,7 +1534,7 @@ const tools: Tool[] = [
     name: "duplicate_page",
     title: "Duplicate a page",
     description:
-      "Copies a page with everything below it (sub-pages, a database's records, attachments), like Duplicate in its menu in Flowplan. The copy's title gets \"(Kopie)\" or \"(copy)\" added (rename it with update_page) and it goes right after the original; links between the copied pages point into the copy. Comments and history are not copied. Use move_page to put it elsewhere, duplicate_space for a whole space. Needs editor rights on the page and read access to every page below it; not for locked or encrypted pages. Answers the copy's page ID and how many pages were copied.",
+      "Copies a page with everything below it (sub-pages, a database's records, attachments), like Duplicate in its menu in Flowplan. The copy's title gets \"(Kopie)\" or \"(copy)\" added (rename it with update_page) and it goes right after the original; links between the copied pages point into the copy. Comments and history are not copied. Use move_page to put it elsewhere, duplicate_space for a whole space. Needs editor rights on the page and read access to every page below it; not for encrypted pages. The copy of a read-only page can be edited. Answers the copy's page ID and how many pages were copied.",
     input: z.object({ pageId: id("Page ID to copy") }),
     write: true,
     run: duplicatePage as Tool["run"],

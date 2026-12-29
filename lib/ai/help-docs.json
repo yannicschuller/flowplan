@@ -12041,7 +12041,7 @@
     "update_page ersetzt den Text eines Dokuments durch Markdown (mode: \"replace\", der Standard), hängt ihn ans Ende (\"append\") oder ersetzt einen Abschnitt: section nennt eine Überschrift, ersetzt werden die Überschrift und alles darunter bis zur nächsten Überschrift gleicher oder höherer Ebene. Beginnt das Markdown mit einer Überschrift, tritt sie an die Stelle der alten; sonst bleibt die Überschrift stehen. Gibt es die Überschrift nicht oder mehrfach, bekommt der Assistent die Liste der Überschriften (eine doppelte wählt er mit occurrence). Vor jedem Ersetzen hält Flowplan den Text als Version fest, und offene Editoren sehen die Änderung sofort.",
     "read_page liefert zusätzlich die revision des Dokuments. Gib sie an update_page mit: Hat sich die Seite inzwischen geändert – auch weil jemand im Editor tippt –, wird die Änderung abgelehnt, und der Assistent liest die Seite neu, statt neueren Text zu überschreiben. update_page ändert nur Dokumente; gesperrte Seiten und Seiten in verschlüsselten Bereichen werden abgelehnt.",
     "move_page folgt denselben Regeln wie das Verschieben in der Seitenleiste: Schreibrechte an beiden Enden und nie unter die Seite selbst oder eine ihrer Unterseiten. trash_page und trash_record legen nur in den Papierkorb – dort holst du es unter Papierkorb → Wiederherstellen zurück, und die Antwort nennt, wie lange der Papierkorb es aufbewahrt. Endgültig löschen gibt es über MCP nicht.",
-    "duplicate_page wirkt wie Duplizieren im Seitenmenü: Die Seite kommt samt Unterseiten, Datensätzen und Anhängen als Kopie direkt hinter das Original, mit „(Kopie)“ im Titel. Nötig sind Schreibrechte an der Seite und Lesezugriff auf alles darunter; gesperrte Seiten und verschlüsselte Bereiche werden abgelehnt. {since=0.16.0}",
+    "duplicate_page wirkt wie Duplizieren im Seitenmenü: Die Seite kommt samt Unterseiten, Datensätzen und Anhängen als Kopie direkt hinter das Original, mit „(Kopie)“ im Titel. Nötig sind Schreibrechte an der Seite und Lesezugriff auf alles darunter; verschlüsselte Bereiche werden abgelehnt. {since=0.16.0}",
     "set_task ändert eine Aufgabe, ohne den Text zu ersetzen: abhaken oder wieder aufhaken, Status, Fälligkeit oder zugewiesene Person setzen (per E-Mail-Adresse oder Name; die Person wird benachrichtigt). read_page, get_record und my_tasks nennen jede Aufgabe mit index und key; mit beiden lehnt set_task ab, wenn sich die Aufgabe inzwischen geändert hat. Der Text der Aufgabe allein geht auch, solange er eindeutig ist.",
     "Außerdem ist jede Seite als Ressource flowplan://page/ abrufbar (deine Favoriten sind aufgelistet). Es gibt zwei Prompts: Seite zusammenfassen und Meinen Tag planen."
    ]
@@ -15687,7 +15687,7 @@
    "heading": "Web-Clipper im Browser",
    "anchor": "web-clipper-im-browser",
    "paragraphs": [
-    "Unter Einstellungen → Web-Clipper liegt der Knopf In Flowplan speichern. In die Lesezeichenleiste gezogen, öffnet er auf jeder Webseite ein kleines Fenster mit Titel, Adresse und dem markierten Text – dieselbe Vorschau wie beim Teilen. Nach dem Speichern schließt sich das Fenster."
+    "Unter Einstellungen → Web-Clipper liegt der Knopf In Flowplan speichern. In die Lesezeichenleiste gezogen, öffnet er auf jeder Webseite ein Fenster mit Titel, Adresse und markiertem Text – dieselbe Vorschau wie beim Teilen. Nach dem Speichern schließt es sich."
    ]
   },
   {
@@ -15696,8 +15696,9 @@
    "heading": "Erfassen in eine Datenbank",
    "anchor": "erfassen-in-eine-datenbank",
    "paragraphs": [
-    "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät, bis sie zurück ist.",
-    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag, @Person, !hoch oder „morgen“ und Links soll die KI unverändert lassen; hat sie eines davon verändert oder entfernt, nennt die Vorschau es, bevor du übernimmst. Den Knopf gibt es nur mit Verbindung und wenn der Schreibassistent für dich und die gewählte Datenbank erlaubt ist; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Der Eintrag landet in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät.",
+    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Vorlage wählt eine Datensatzvorlage der Datenbank. + Eigenschaft setzt Eigenschaften des neuen Eintrags, wie in der Desktop-App. Eine andere Datenbank verwirft die Werte. {since=0.17.1}",
     "In vorhandenen Eintrag … sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: Als Aufgabe in die Aufgabenliste (und in Meine Aufgaben), sonst als Absatz. Kürzel wirken wie in einer Seite. {since=0.17.1}",
     "Auf dem Handy kann Flowplan gleich mit dem Erfassen starten: Beim Öffnen gleich erfassen. {since=0.9.7}",
     "Als Standard zum Erfassen verwenden (im Fenster) oder Einstellungen → Web-Clipper → Erfassen legt die Datenbank fest, die Teilen, Web-Clipper und Schnell erfassen vorwählen – je Person und Arbeitsbereich. Die Standardvorlage der Datenbank wird übernommen, so landen neue Einträge zum Beispiel direkt in der Ansicht „Eingang“.",
@@ -15711,8 +15712,9 @@
    "heading": "Erfassen in eine Datenbank",
    "anchor": "erfassen-in-eine-datenbank",
    "paragraphs": [
-    "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Gespeichert wird als Eintrag in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät, bis sie zurück ist.",
-    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag, @Person, !hoch oder „morgen“ und Links soll die KI unverändert lassen; hat sie eines davon verändert oder entfernt, nennt die Vorschau es, bevor du übernimmst. Den Knopf gibt es nur mit Verbindung und wenn der Schreibassistent für dich und die gewählte Datenbank erlaubt ist; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Für einen Eingang („Inbox“), etwa nach PARA: Schnell erfassen auf der Startseite, ⌘ ⌥ N, > erfassen in der Schnellsuche oder – bei der installierten App – ein langer Druck auf das App-Symbol → Erfassen öffnen ein kleines Fenster. Der Eintrag landet in der gewählten Datenbank; ohne Verbindung wartet er auf dem Gerät.",
+    "Text verbessern (mit dem KI-Symbol) unter den Feldern lässt den Schreibassistenten Rechtschreibung und Grammatik von Titel und Text verbessern. Die Vorschau setzt Übernehmen in die Felder; gespeichert wird erst mit Erfassen. Kürzel wie #tag oder „morgen“ und Links soll die KI behalten; geänderte nennt die Vorschau. Der Knopf braucht eine Verbindung und den für dich und die Datenbank erlaubten Schreibassistenten; er läuft wie im Editor über den Server oder auf dem Gerät.",
+    "Vorlage wählt eine Datensatzvorlage der Datenbank. + Eigenschaft setzt Eigenschaften des neuen Eintrags, wie in der Desktop-App. Eine andere Datenbank verwirft die Werte. {since=0.17.1}",
     "In vorhandenen Eintrag … sucht einen Eintrag, etwa ein Projekt, und hängt an seinen Text an: Als Aufgabe in die Aufgabenliste (und in Meine Aufgaben), sonst als Absatz. Kürzel wirken wie in einer Seite. {since=0.17.1}",
     "Auf dem Handy kann Flowplan gleich mit dem Erfassen starten: Beim Öffnen gleich erfassen. {since=0.9.7}",
     "Als Standard zum Erfassen verwenden (im Fenster) oder Einstellungen → Web-Clipper → Erfassen legt die Datenbank fest, die Teilen, Web-Clipper und Schnell erfassen vorwählen – je Person und Arbeitsbereich. Die Standardvorlage der Datenbank wird übernommen, so landen neue Einträge zum Beispiel direkt in der Ansicht „Eingang“.",
@@ -22747,7 +22749,7 @@
     "Schreibgeschützt ist eine Absicherung, kein Recht: Wer die Seite bearbeiten darf, schaltet es im selben Menü wieder aus. Es gilt nicht für Unterseiten. Für mehrere ausgewählte Seiten heißt es Schreibschützen.",
     "Solange eine Seite schreibgeschützt ist:",
     "– lässt sich ihr Inhalt nicht ändern – Text, die Einträge einer Datenbank, Whiteboards, Notizbücher, das Cover,",
-    "– auch Titel, Icon, Darstellung und Aliasse nicht; sie lässt sich weder duplizieren noch archivieren oder löschen (im Menü ausgegraut), geht aber mit ihrer Oberseite mit, {since=0.17.1}",
+    "– auch Titel, Icon, Darstellung und Aliasse nicht; sie lässt sich weder archivieren noch löschen (im Menü ausgegraut), geht aber mit ihrer Oberseite mit; Duplizieren geht, die Kopie ist bearbeitbar, {since=0.17.1}",
     "– lässt sie sich nicht verschieben, veröffentlichen oder ihre Veröffentlichung ändern; der Reiter Web unter Teilen weist darauf hin,",
     "– endet das Bearbeiten über Links; Lesen über Links und eine bestehende Veröffentlichung funktionieren weiter,",
     "– lassen sich PDFs darauf nicht anmerken und keine Besprechungen aufnehmen, und MCP-Server, Workflows, Schnellerfassung und Web-Clipper schreiben nicht hinein.",
@@ -34814,7 +34816,7 @@
     "update_page replaces a document's text with Markdown (mode: \"replace\", the default), adds it at the end (\"append\"), or replaces one section: section names a heading, and the heading with everything below it up to the next heading of the same or a higher level is replaced. If the Markdown starts with a heading, it takes the old heading's place; otherwise the heading stays. If the heading doesn't exist or appears more than once, the assistant gets the list of headings (pick a duplicate with occurrence). Before every replacement Flowplan keeps the text as a version, and open editors see the change right away.",
     "read_page also returns the document's revision. Pass it to update_page: if the page changed in the meantime – also through someone typing in the editor – the change is refused, and the assistant reads the page again instead of overwriting newer text. update_page only changes documents; locked pages and pages in encrypted spaces are refused.",
     "move_page follows the same rules as moving in the sidebar: editor rights at both ends, and never below the page itself or one of its sub-pages. trash_page and trash_record only move to the trash – you restore from there under Trash → Restore, and the answer says how long the trash keeps it. Permanent deletion is not available over MCP.",
-    "duplicate_page works like Duplicate in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with \"(copy)\" in its title. It needs editor rights on the page and read access to everything below it; locked pages and encrypted spaces are refused. {since=0.16.0}",
+    "duplicate_page works like Duplicate in the page menu: the page with its sub-pages, records and attachments is copied right after the original, with \"(copy)\" in its title. It needs editor rights on the page and read access to everything below it; encrypted spaces are refused. {since=0.16.0}",
     "set_task changes one task without replacing the text: check or uncheck it, set its state, its due date or its assignee (by e-mail address or name; the person is notified). read_page, get_record and my_tasks name each task by index and key; with both, set_task refuses if the task changed in the meantime. The task's text alone works too, as long as it is unique.",
     "In addition, each page is available as a resource flowplan://page/ (your favourites are listed). There are two prompts: Summarize a page and Plan my day."
    ]
@@ -38461,7 +38463,7 @@
    "heading": "Web clipper in the browser",
    "anchor": "web-clipper-in-the-browser",
    "paragraphs": [
-    "Under Settings → Web clipper you find the button Save to Flowplan. Dragged into the bookmarks bar, it opens a small window on any web page with the title, address and selected text – the same preview as when sharing. After saving, the window closes."
+    "Under Settings → Web clipper you find the button Save to Flowplan. Dragged into the bookmarks bar, it opens a window on any web page with title, address and selected text – the same preview as when sharing."
    ]
   },
   {
@@ -38470,8 +38472,9 @@
    "heading": "Capture into a database",
    "anchor": "capture-into-a-database",
    "paragraphs": [
-    "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.",
-    "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use puts the preview into the fields; nothing is saved until Capture. The AI should keep shorthand such as #tag or \"tomorrow\" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or on the device.",
+    "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. The record lands in the chosen database; without a connection it waits on the device.",
+    "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use takes the preview; nothing is saved until Capture. The AI should keep shorthand such as #tag and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or on the device.",
+    "Template picks one of the database's record templates. + Property sets the new record's properties, as in the desktop app. {since=0.17.1}",
     "Into an existing record … finds a record, such as a project, and adds to its text: As a task to its task list (and My tasks), otherwise as a paragraph. Shorthand works as in a page. {since=0.17.1}",
     "Phones can open straight into capturing: Capture right on opening. {since=0.9.7}",
     "Use as default for capturing (in the window) or Settings → Web clipper → Capture sets the database that share, the web clipper and quick capture preselect – per person and workspace. The database's default record template applies, so new records land e.g. straight in the \"Inbox\" view.",
@@ -38485,8 +38488,9 @@
    "heading": "Capture into a database",
    "anchor": "capture-into-a-database",
    "paragraphs": [
-    "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.",
-    "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use puts the preview into the fields; nothing is saved until Capture. The AI should keep shorthand such as #tag or \"tomorrow\" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or on the device.",
+    "For an inbox, e.g. with PARA: Quick capture on the start page, ⌘ ⌥ N, > capture in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. The record lands in the chosen database; without a connection it waits on the device.",
+    "Improve text below the fields has the writing assistant improve the spelling and grammar of title and text. Use takes the preview; nothing is saved until Capture. The AI should keep shorthand such as #tag and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or on the device.",
+    "Template picks one of the database's record templates. + Property sets the new record's properties, as in the desktop app. {since=0.17.1}",
     "Into an existing record … finds a record, such as a project, and adds to its text: As a task to its task list (and My tasks), otherwise as a paragraph. Shorthand works as in a page. {since=0.17.1}",
     "Phones can open straight into capturing: Capture right on opening. {since=0.9.7}",
     "Use as default for capturing (in the window) or Settings → Web clipper → Capture sets the database that share, the web clipper and quick capture preselect – per person and workspace. The database's default record template applies, so new records land e.g. straight in the \"Inbox\" view.",
@@ -45512,7 +45516,7 @@
     "Read-only is a safeguard, not a permission: anyone who may edit the page switches it off in the same menu. It does not cover sub-pages. For several selected pages it is called Make read-only.",
     "While a page is read-only:",
     "– its content cannot be changed – text, a database's records, whiteboards, notebooks, the cover,",
-    "– neither can its title, icon, appearance and aliases, and it cannot be duplicated, archived or deleted (greyed out in the menu); it still goes along with its parent, {since=0.17.1}",
+    "– neither can its title, icon, appearance and aliases, and it cannot be archived or deleted (greyed out in the menu); it still goes along with its parent. A duplicate can be edited, {since=0.17.1}",
     "– it cannot be moved, published or its publication changed; the Web tab under Share says so,",
     "– editing through links stops; reading through links and an existing publication keep working,",
     "– PDFs on it cannot be annotated and meetings not recorded, and the MCP server, workflows, quick capture and the web clipper do not write into it.",

@@ -110,7 +110,7 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
   const t = useT();
   const online = useOnline();
   const [round, setRound] = useState(0);
-  const [saved, setSaved] = useState<null | { offline: boolean }>(null);
+  const [saved, setSaved] = useState<null | { offline: boolean; skipped?: string[] }>(null);
   const [message, setMessage] = useState("");
   const notify = useCallback((text: string) => setMessage(text), []);
   const onSynced = useCallback(async () => undefined, []);
@@ -149,7 +149,9 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
               <Check size={18} weight="bold" aria-hidden />{" "}
               {saved.offline
                 ? t("Gespeichert auf diesem Gerät – wird erfasst, sobald die Verbindung zurück ist.", "Saved on this device – captured once the connection is back.")
-                : t("Erfasst.", "Captured.")}
+                : saved.skipped?.length
+                  ? t(`Erfasst. Nicht übernommen: ${saved.skipped.join(", ")}`, `Captured. Not taken over: ${saved.skipped.join(", ")}`)
+                  : t("Erfasst.", "Captured.")}
             </p>
             <div className="modal-actions">
               <button type="button" className="button" onClick={onApp}>
@@ -178,9 +180,9 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
             mutate={mutate}
             onError={(error) => setMessage(friendlyError(error))}
             onClose={onApp}
-            onSaved={(_pageId, _rowId, offline) => {
+            onSaved={(_pageId, _rowId, offline, skipped) => {
               setMessage("");
-              setSaved({ offline });
+              setSaved({ offline, skipped });
               if (!offline) nativeRefresh();
             }}
           />

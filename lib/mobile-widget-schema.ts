@@ -193,14 +193,20 @@ const shorthand = {
   zone: z.string().max(100).optional(),
 };
 
+// "+ Property" (flowplan#1936): values by property id for a new record of the
+// database `targetId`, as GET /api/mobile/capture/fields lists them. More
+// than the instance takes is ignored (lib/capture-fields.ts).
+// `templateId` (#1937): a record template of it; null: none, missing: the default.
+const captureFieldsInput = { fields: z.record(z.string().max(200), z.unknown()).optional(), templateId: uuid.nullable().optional() };
+
 export const actionSchemas = {
   // `parse` (flowplan#1042): the title's shorthand ("morgen 15 Uhr", "jeden
   // Montag", "!1h", #tag, @name) is read as "Aufgabe hinzufügen …" reads
   // it (lib/personal-tasks.ts captureWithShorthand), with the device's
   // `today`, `locale` and `zone` – also when the capture arrives later.
   // `rowId` (#1930): an entry of the database `targetId`, appended to its text.
-  "capture.note": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
-  "capture.task": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...shorthand }),
+  "capture.note": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...captureFieldsInput, ...shorthand }),
+  "capture.task": z.object({ targetId: uuid, rowId: uuid.optional(), title: z.string().trim().min(1).max(300), text: z.string().max(20_000).optional(), due: day.optional(), ...captureFieldsInput, ...shorthand }),
   "capture.upload": z.object({
     targetId: uuid,
     rowId: uuid.optional(),

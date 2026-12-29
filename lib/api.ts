@@ -1400,7 +1400,8 @@ async function runCommand(
     // unlocked for another 15 minutes (#950).
     await renewWhileEditing(user, p);
     // page.update checks itself: taking the write protection off goes through.
-    if (p.locked && !["page.update", "page.snapshot"].includes(action))
+    // A duplicate leaves the original as it is; the copy may be edited (#1934).
+    if (p.locked && !["page.update", "page.snapshot", "page.duplicate"].includes(action))
       throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
     // A page whose kind is switched off for the instance (#386) is kept
     // read-only: renaming, moving, deleting and versions stay.

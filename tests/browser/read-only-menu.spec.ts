@@ -22,11 +22,13 @@ test("a read-only page greys out what does not work until it is switched off", a
   };
   const more = page.getByRole("menuitem", { name: "Mehr …", exact: true });
   await open();
-  for (const name of [/^Verschieben/, /^Duplizieren/, /^Darstellung/, /^In den Papierkorb/]) {
+  for (const name of [/^Verschieben/, /^Darstellung/, /^In den Papierkorb/]) {
     const entry = page.getByRole("menuitem", { name }).first();
     await expect(entry).toBeDisabled();
     await expect(entry).toContainText("Schreibgeschützt");
   }
+  // The copy is another page: duplicating stays.
+  await expect(page.getByRole("menuitem", { name: "Duplizieren", exact: true })).toBeEnabled();
   if (await more.isVisible()) await more.click();
   await expect(page.getByRole("menuitem", { name: /^Archivieren/ })).toBeDisabled();
   await page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: true }).click();

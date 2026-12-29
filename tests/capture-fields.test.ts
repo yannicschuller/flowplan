@@ -236,3 +236,60 @@ test("fields: each select says what the shorthand fills with it, by the parser's
   // A page has no shorthand properties.
   assert.equal((await en(() => D.captureFields(O, { target: notes }))).shorthandTags, undefined);
 });
+
+// #1936: the browser's quick capture and the phone apps set them too.
+test("capture.record and the apps' capture take `fields`, checked like the desktop app's", async () => {
+  const board1936 = await makeDatabase("Figuren", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "kind", name: "Art", type: "select", options: ["NPC", "Ort"] },
+    { id: "bad", name: "Art 2", type: "select", options: ["A"] },
+    { id: "tags", name: "Tags", type: "multiselect", options: ["Elf", "Zwerg"] },
+    { id: "when", name: "Wann", type: "date" },
+    { id: "link", name: "Projekt", type: "relation", relationPage: projects },
+    { id: "done", name: "Fertig", type: "checkbox" },
+    { id: "web", name: "Web", type: "url" },
+    { id: "secret", name: "Geheim", type: "text", access: { write: "owners" } },
+  ]);
+  const template1937 = randomUUID();
+  const due = new Date(Date.now() + 86_400_000).toISOString();
+  const rowId = randomUUID();
+  const body = { action: "capture.record", pageId: board1936, rowId, title: "Mira", text: "Notiz", fields: { kind: "NPC", tags: ["Elf"], when: due, link: [hojkant], done: true, secret: "x", bad: "NOPE" }, timeZone: "Europe/Berlin" };
+  const made = (await command(anna, body)) as { rowId: string; skipped?: string[] };
+  const cells = await cellsOf(rowId);
+  assert.equal(cells.title, "Mira");
+  assert.equal(cells.kind, "NPC");
+  assert.deepEqual(cells.tags, ["Elf"]);
+  assert.equal(cells.when, due);
+  assert.deepEqual(cells.link, [hojkant]);
+  assert.equal(cells.done, true);
+  assert.deepEqual([...(made.skipped || [])].sort(), ["Art 2", "Geheim"]);
+  assert.ok(cells.secret === undefined && !cells.bad);
+  // Sent again after a lost answer: nothing changes.
+  await command(anna, { ...body, fields: { kind: "Ort" } });
+  assert.equal((await cellsOf(rowId)).kind, "NPC");
+  await assert.rejects(async () => await command(viewer, { ...body, rowId: randomUUID() }));
+  // A given link wins over the text's, which stays in the text.
+  const url = (await command(anna, { action: "capture.record", pageId: board1936, title: "Karte", text: "https://a.example/x", fields: { web: "https://b.example/y" } })) as { rowId: string };
+  assert.equal((await cellsOf(url.rowId)).web, "https://b.example/y");
+  assert.match((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", url.rowId))!.html, /a\.example/);
+
+  const { widgetAction } = await import("../lib/mobile-widget-actions");
+  const plain = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Turm", fields: { kind: "Ort", bad: "NOPE" } })) as { rowId: string; skipped?: string[] };
+  assert.equal((await cellsOf(plain.rowId)).kind, "Ort");
+  assert.deepEqual(plain.skipped, ["Art 2"]);
+  // A record template (#1937): its values under those set here.
+  await run("INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)", template1937, board1936, "NPC", JSON.stringify({ kind: "NPC", tags: ["Elf"] }), "<p>Vorlagentext</p>", 0, O.id);
+  assert.deepEqual((await D.captureFields(anna, { target: board1936 })).templates, [{ id: template1937, name: "NPC", default: false }]);
+  const from = (await command(anna, { action: "capture.record", pageId: board1936, title: "Tova", templateId: template1937, fields: { tags: ["Zwerg"] } })) as { rowId: string };
+  const made1937 = await cellsOf(from.rowId);
+  assert.equal(made1937.kind, "NPC");
+  assert.deepEqual(made1937.tags, ["Zwerg"]);
+  assert.match((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", from.rowId))!.html, /Vorlagentext/);
+  const phone = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Ivo", parse: true, today: TODAY, templateId: template1937 })) as { rowId: string };
+  assert.equal((await cellsOf(phone.rowId)).kind, "NPC");
+  // With the shorthand: lists together, single values as picked.
+  const both = (await widgetAction(anna, { action: "capture.note", targetId: board1936, title: "Wald #elf", parse: true, today: TODAY, locale: "de", fields: { tags: ["Zwerg"], kind: "Ort" } })) as { rowId: string };
+  const merged = await cellsOf(both.rowId);
+  assert.deepEqual([...(merged.tags as string[])].sort(), ["Elf", "Zwerg"]);
+  assert.equal(merged.kind, "Ort");
+});
