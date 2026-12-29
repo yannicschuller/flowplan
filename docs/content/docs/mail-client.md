@@ -149,7 +149,7 @@ In der [Desktop-App](/desktop-app) (ab 1.6.0) meldet Flowplan neue Mails auch, w
 
 Still bleibt sie bei **Nicht stören** im Chat, in der App oder im Fokus des Systems, und solange Flowplan offen und Mail entsperrt ist. Beim Ausschalten, **Abmelden**, **Tresor löschen** und wenn du das Profil in der App entfernst, löscht die App die gespeicherte Anmeldung. Ohne Schlüsselspeicher (etwa Linux ohne Secret Service) lässt sie sich nicht einschalten.
 
-Auf iPhone, iPad und Android schaltest du es je Konto ein: [Prüfung im Hintergrund](/mail-privacy#neue-mails-im-hintergrund-auf-handy-und-tablet).
+Auf Handys und Tablets: [Prüfung im Hintergrund](/mail-privacy#neue-mails-im-hintergrund-auf-handy-und-tablet).
 
 ## KI im Mail-Client {since=0.16.0}
 
@@ -164,7 +164,7 @@ Mail braucht eine Verbindung zum Flowplan-Server. Listen und geöffnete Mails bl
 - Der Mailserver muss **TLS 1.3** können; ältere Server, die nur TLS 1.2 sprechen, lassen sich nicht verbinden.
 - IMAP nur über Port **993** (TLS), SMTP über **465** (TLS) oder **587** (STARTTLS). Nie unverschlüsselt.
 - Mails schreibst du als reinen Text; HTML-Mails liest du, beantwortest sie aber als Text.
-- Mail funktioniert nur, solange Flowplan offen ist, ohne Abruf im Hintergrund und Push-Mitteilungen über den Server. Nur die Apps können neue Mails auch bei geschlossenem Flowplan melden (siehe [Benachrichtigungen](#benachrichtigungen)).
+- Mail funktioniert nur, solange Flowplan offen ist. Nur die Apps können neue Mails auch bei geschlossenem Flowplan melden (siehe [Benachrichtigungen](#benachrichtigungen)).
 
 ## Datenschutz und Relay {since=0.16.0}
 
