@@ -102,15 +102,15 @@ The preview asks whether to save **as a page**, **as a record** in a database or
 
 ### Web clipper in the browser
 
-Under **Settings → Web clipper** you find the button **Save to Flowplan**. Dragged into the bookmarks bar, it opens a small window on any web page with the title, address and selected text – the same preview as when sharing. After saving, the window closes.
+Under **Settings → Web clipper** you find the button **Save to Flowplan**. Dragged into the bookmarks bar, it opens a window on any web page with title, address and selected text – the same preview as when sharing. It closes after saving.
 
 ### Capture into a database
 
-For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. It is saved as a record in the chosen database, or waits on the device until you are online.
+For an inbox, e.g. with PARA: **Quick capture** on the start page, ++⌘ ⌥ N++, `> capture` in the quick search or – with the installed app – a long press on the app icon → its capture shortcut open a small window. The record is saved in the chosen database, or waits on the device until you are online.
 
-**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** puts the preview into the fields; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` or "tomorrow" and links; any it changed are listed in the preview. The button needs a connection and the writing assistant allowed for you and the database; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
+**Improve text** below the fields has the [writing assistant](/ai-writing#writing-assistant) improve the spelling and grammar of title and text. **Use** puts the preview into the fields; nothing is saved until **Capture**. The AI should keep shorthand such as `#tag` and links; the preview lists changed ones. The button needs a connection and the writing assistant; as in the editor, it runs through the server or [on the device](/ai#on-device-ai-apple).
 
-**+ Property** sets properties of the new record, as in the [desktop app](/desktop-capture#setting-any-property). Another database drops the values. {since=0.17.1}
+**+ Property** sets the new record's properties, as in the [desktop app](/desktop-capture#setting-any-property). {since=0.17.1}
 
 **Into an existing record …** finds a record, such as a project, and adds to its text: **As a task** to its task list (and **My tasks**), otherwise as a paragraph. Shorthand works as [in a page](/desktop-capture#shorthand-in-the-text). {since=0.17.1}
 
