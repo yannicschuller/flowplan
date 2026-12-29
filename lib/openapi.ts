@@ -152,8 +152,8 @@ export const commandActionNames = [
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "folder.checkTree", "folder.createTree", "file.move", "file.moveCheck", "file.copy",
   // Links to collect files (#1661, lib/collect-links.ts).
-  "collect.create", "collect.update", "collect.renew", "collect.delete", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
-  "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "view.personalFilters", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
+  "collect.create", "collect.update", "collect.renew", "collect.delete", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.movePlaces", "page.import",
+  "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "database.lastView", "view.personalFilters", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "tag.usage", "tag.mergeMany", "tag.deleteMany", "tag.scopeMany", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "tasks.assignable", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
@@ -1606,6 +1606,14 @@ export const commandActions: ActionDoc[] = [
     result: z.object({ foreign: z.array(z.object({}).passthrough()), target: z.object({ workspaceId: uuid, spaceId: uuid, spaceName: z.string() }) }),
   },
   {
+    action: "page.movePlaces",
+    summary: "Where pages can be moved",
+    description:
+      "For the page `pageId` (or the selection `pageIds`): which destinations of a workspace `page.move` accepts – the workspace of the pages, or another one with `toWorkspaceId`. `spaces` are the spaces whose top level takes them, `refused` the pages you can read that do not (no write access, locked, behind a PIN or password, or in a space the pages may not go to). Changes nothing; page.move checks again.",
+    input: z.object({ action: z.literal("page.movePlaces"), pageId: uuid.optional(), pageIds: z.array(uuid).min(1).optional(), toWorkspaceId: uuid.optional() }),
+    result: z.object({ spaces: z.array(uuid), refused: z.array(uuid) }),
+  },
+  {
     action: "template.copy",
     summary: "Copy a saved template into another space or the whole workspace",
     description:
@@ -2066,6 +2074,13 @@ export const commandActions: ActionDoc[] = [
     description: "`pageId` is the database, `viewId` the feed view. `folds.all`: every record folded (true; also records added later) or open (false); `folds.rows`: the records that differ from it (at most 500). The view's whole state is replaced; `{ all: false, rows: [] }` opens every record. The page data of the database (GET /api/pages/{id}) carries the states as `feedFolds` ({ viewId: { all, rows } }).",
     input: z.object({ action: z.literal("database.feedFolds"), pageId: uuid, viewId: z.string().min(1).max(100), folds: feedViewFoldsSchema }),
     result: z.object({ viewId: z.string(), folds: feedViewFoldsSchema.nullable() }),
+  },
+  {
+    action: "database.lastView",
+    summary: "Remember which view of a database you had open last – only for you, on all devices",
+    description: "`pageId` is the database, `viewId` one of its views (404 otherwise). Flowplan opens the database there next time; a view that was deleted since falls back to the first one. The page data of the database (GET /api/pages/{id}) carries it as `lastView` (null: none yet). Anyone who may read the database may set it.",
+    input: z.object({ action: z.literal("database.lastView"), pageId: uuid, viewId: z.string().min(1).max(100) }),
+    result: z.object({ viewId: z.string() }),
   },
   {
     action: "view.personalFilters",

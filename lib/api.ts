@@ -141,7 +141,7 @@ import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
 import { commentRecipients, commentTextMentions, mayHearComment } from "./comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { personalFilters, setPersonalFilters } from "./personal-filters-server";
-import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
+import { lastView, propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setLastView, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
 import { taskBadges } from "./task-badges";
@@ -365,6 +365,8 @@ import { creatableRelations, relatedForView, validateDatabaseRelations } from ".
 import { configureRelation } from "./two-way-relations";
 import { pairedFields, relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
+import { movePlaces } from "./move-places";
+import { hasConnectedApps } from "./oauth";
 import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
 import { PAGES_BULK_MAX } from "./bulk-limits";
 import { applyStarterTemplate, starterTemplates } from "./starter-templates";
@@ -663,6 +665,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     updateNotes: await userUpdateNotes(user),
     // The settings level (#294, lib/settings-level.ts).
     settingsLevel: await userSettingsLevel(user.id),
+    // An app is connected (#1862, lib/oauth.ts): Settings shows where to
+    // disconnect it at every level.
+    ...((await hasConnectedApps(user)) ? { connectedApps: true } : {}),
     // The features the person switched off (#378, lib/feature-modules.ts).
     modules: await userFeatureModules(user.id, workspace.id),
     pages,
@@ -890,6 +895,8 @@ export async function pageData(user: Identity, pid: string, options: { presence?
           feedFolds: await feedFolds(user, data.page.id),
           // This person's own filters on top of the views' (#1347).
           personalFilters: await personalFilters(user, data.page.id),
+          // The view this person had open last (null: none yet).
+          lastView: await lastView(user, data.page.id),
         }
       : {};
   const properties = await pageMetaFor(data.page);
@@ -2754,6 +2761,17 @@ async function runCommand(
         };
         break;
       }
+      // Which destinations of a workspace page.move accepts for the page or
+      // a selection (lib/move-places.ts): the dialogs offer only those.
+      case "page.movePlaces": {
+        const ids = b.pageIds ? [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))] : [pid()];
+        const pages = await mapAsync(ids, async (moving) => await requirePage(user, moving, true));
+        if (pages.some((p) => p.locked)) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
+        const subtree = new Set<string>();
+        for (const p of pages) if (!subtree.has(p.id)) for (const child of await descendants(p.id)) subtree.add(child);
+        result = await movePlaces(user, pages, [...subtree], b.toWorkspaceId ? uuid.parse(b.toWorkspaceId) : pages[0].workspace_id);
+        break;
+      }
       case "page.move": {
         const p = await write(),
           subtree = await descendants(p.id);
@@ -3022,6 +3040,10 @@ async function runCommand(
       // A person's own filters on top of a view's (#1347).
       case "view.personalFilters":
         result = await setPersonalFilters(user, b);
+        break;
+      // The view the person has open: the database opens there next time.
+      case "database.lastView":
+        result = await setLastView(user, b);
         break;
       // Records of a feed view folded or open (#981).
       case "database.feedFolds":

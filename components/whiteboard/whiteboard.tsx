@@ -2520,6 +2520,9 @@ export default function Whiteboard({
     }
     setSelection(next);
     if (editing && editing !== item.id) setEditing(null);
+    mind.holdTopic(e, item, () => {
+      gesture.current = null;
+    });
     if (next.size === 1 && next.has(item.id) && mind.pressTopic(e, item)) {
       gesture.current = { kind: "topic" };
       return;
@@ -2601,6 +2604,7 @@ export default function Whiteboard({
     const p = toWorld(e.clientX, e.clientY);
     lastPointer.current = p;
     deviceCard.pressMove(e);
+    mind.moveHold(e);
     // A mouse resting on a device (no button, no gesture): its card.
     if (e.pointerType !== "touch") {
       const over = !gesture.current && !e.buttons ? (e.target as Element).closest?.("[data-item]")?.getAttribute("data-item") : null;
@@ -2876,6 +2880,7 @@ export default function Whiteboard({
   function onUp(e: ReactPointerEvent<SVGSVGElement>) {
     notePenActivity(e);
     deviceCard.pressEnd();
+    mind.endHold();
     pointers.current.delete(e.pointerId);
     if (extras.onUp()) return;
     if (foreign(e)) return;

@@ -12,7 +12,7 @@ Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: 
 
 ### Mindmap mit Ebenen {since=0.16.0}
 
-**Mindmap** unter **+** beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, **Tastenkürzel** unten rechts alle Tasten.
+**Mindmap** unter **+** beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema – oder langes Drücken mit dem Finger {since=0.17.1} – zeigt alle Aktionen, etwa **Nur dieses Thema löschen**, **Tastenkürzel** unten rechts alle Tasten.
 
 #### Zweige an eine andere Stelle ziehen {since=0.17.0}
 

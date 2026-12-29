@@ -16,7 +16,7 @@ New view: **+** next to the view tabs, then choose one of the {{facts.views|word
 
 A **right-click on a view tab** opens its menu: **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (records are kept; the last view cannot be deleted). With the mouse, **drag tabs to reorder them**; a double-click renames them. {since=0.17.0} **Settings … → Display** turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.
 
-**Default view:** the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings.
+**Default view:** the view shown the first time; without it, the first one. {since=0.17.1} After that, the database opens in the view you had open last, on every device; a link to a view comes first. A small star in the tab marks it; it can also be set in the view settings.
 
 ## Reordering records by dragging
 

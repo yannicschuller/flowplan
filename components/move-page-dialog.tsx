@@ -1,13 +1,13 @@
 "use client";
 import { useT } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Modal, api } from "./ui";
+import { ApiError, Modal, api } from "./ui";
 import { Select } from "./select";
 import { MetaResolution, moveIntro } from "./meta-scope";
 import { planFrom, type ForeignMeta, type MetaChoice, type MetaPlan } from "@/lib/meta-scope";
 import type { Field, Page, Space } from "@/lib/types";
 import { cellText } from "@/lib/cell-text";
-import { moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
+import { allowedTargets, moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 
 type Workspace = { id: string; name: string; role: string; guest?: number };
@@ -98,6 +98,29 @@ export function MovePageDialog({
       alive = false;
     };
   }, [open, foreign, workspaceId]);
+  // What page.move accepts there (lib/move-places.ts); null until known.
+  const [places, setPlaces] = useState<{ workspaceId: string; spaces: string[]; refused: string[] } | null>(null),
+    [refusal, setRefusal] = useState("");
+  const movingId = page?.id;
+  useEffect(() => {
+    setPlaces(null);
+    setRefusal("");
+    if (!open || !movingId) return;
+    let alive = true;
+    void api<{ spaces: string[]; refused: string[] }>("/api/command", { action: "page.movePlaces", pageId: movingId, toWorkspaceId: workspaceId }).then(
+      (answer) => alive && setPlaces({ workspaceId, ...answer }),
+      // The page itself may not be moved: say why, offer nothing. Without a
+      // connection everything stays offered, and the move reports it.
+      (e) => {
+        if (!alive || !(e instanceof ApiError) || e.transient || ![403, 404, 409, 423].includes(e.status)) return;
+        setPlaces({ workspaceId, spaces: [], refused: [] });
+        setRefusal(e.message);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [open, movingId, workspaceId]);
   const place = foreign ? other : current;
   // The page cannot go below itself or one of its own sub pages.
   const excluded = useMemo(() => (page ? withDescendants(current.pages, [page.id]) : new Set<string>()), [page, current.pages]);
@@ -105,8 +128,8 @@ export function MovePageDialog({
   // without journal days and the page's own branch.
   const untitled = t("Ohne Titel", "Untitled");
   const targets = useMemo(
-    () => (place ? moveTargets({ spaces: place.spaces, pages: place.pages, exclude: excluded, untitled }) : []),
-    [place, excluded, untitled],
+    () => (place && !refusal ? allowedTargets(moveTargets({ spaces: place.spaces, pages: place.pages, exclude: excluded, untitled }), places?.workspaceId === workspaceId ? places : null) : []),
+    [place, excluded, untitled, places, refusal, workspaceId],
   );
   const target = parentId ? `page:${parentId}` : spaceId ? `space:${spaceId}` : "";
   // A chosen value as space and parent (null: not a destination here).
@@ -130,6 +153,8 @@ export function MovePageDialog({
   const targetName = place?.spaces.find((s) => s.id === spaceId)?.name ?? "";
   // A space of the chosen workspace (its spaces may still be loading).
   const spaceReady = !!place?.spaces.some((s) => s.id === spaceId && !s.deleted_at);
+  // The page's own place may be one it could not be moved to.
+  const refusedHere = !!refusal || (places?.workspaceId === workspaceId && (parentId ? places.refused.includes(parentId) : !places.spaces.includes(spaceId)));
   const parentDatabase = parents.find((p) => p.id === parentId && p.kind === "database");
   useEffect(() => {
     setRecords(null);
@@ -266,6 +291,11 @@ export function MovePageDialog({
             }}
           />
         </div>
+        {refusal && (
+          <p className="callout move-page-note" role="alert">
+            {refusal}
+          </p>
+        )}
         {parentDatabase && (
           <label>
             {t("Unter Eintrag", "Below record")}
@@ -290,7 +320,7 @@ export function MovePageDialog({
           </button>
           <button
             className="button primary"
-            disabled={busy || !spaceReady || !page}
+            disabled={busy || !spaceReady || !page || refusedHere}
             onClick={() => void submit()}
           >
             {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}

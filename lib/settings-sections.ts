@@ -1486,6 +1486,11 @@ export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S
 // switched off (bootstrap's instance.webdav).
 export const settingsWithoutDrive = <S extends SectionMeta>(sections: S[]): S[] => sections.filter((s) => !(s.area === "settings" && s.id === "drive"));
 
+// With a connected app (#1862, bootstrap's connectedApps) the card that
+// disconnects it belongs to every level (#294), and so its section.
+export const settingsWithConnectedApps = <S extends SectionMeta>(sections: S[]): S[] =>
+  sections.map((s) => (s.area === "settings" && s.id === "api" ? { ...s, entries: s.entries?.map((e) => (e.anchor === "connected-apps" ? { ...e, level: "beginner" as const } : e)) } : s));
+
 // The address of a route; `tail` as parseSettingsHash returns it.
 export function settingsHash(route: { area: SettingsArea; section?: string | null; anchor?: string | null; tail?: string }) {
   const base = route.area === "admin" ? `#settings/${INSTANCE_SEGMENT}` : "#settings";

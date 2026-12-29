@@ -10277,7 +10277,7 @@
    "heading": "Seite verschieben",
    "anchor": "seite-verschieben",
    "paragraphs": [
-    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast – nur in diesem Browser gespeichert, je Arbeitsbereich.",
+    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen den Zielen bewegen",
     "Enter Die Seite dorthin verschieben – bei einer Datenbank erst den Eintrag wählen (oder keinen)",
@@ -12146,7 +12146,7 @@
     "– Flowplan fragt, ob die App zugreifen darf. Prüfe die Adresse, zu der es danach zurückgeht. Den Namen hat die App selbst angegeben.",
     "– Wähle Nur lesen oder Lesen und schreiben und klicke auf Zugriff erlauben.",
     "Nur lesen ist vorausgewählt. Braucht die App später mehr, verbinde sie noch einmal und wähle Lesen und schreiben.",
-    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps: mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
+    "Alle Apps stehen unter Einstellungen → API & KI-Assistenten → Verbundene Apps (sichtbar in jeder Stufe, sobald eine App verbunden ist): mit Name, Rechten, seit wann sie verbunden sind und wann sie zuletzt zugegriffen haben. Trennen beendet den Zugriff sofort. Benutzt eine App ihn 90 Tage lang nicht, endet er von selbst.",
     "Deine Flowplan-Adresse braucht dafür https, und die App muss sie erreichen können. Bei ChatGPT heißt das: aus dem Internet."
    ]
   },
@@ -15856,6 +15856,7 @@
     "– Eigentümer (für Tags und Eigenschaften eines Bereichs auch dessen Eigentümer): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. Neue Tags (tag.save ohne tagId) mit spaceId dürfen auch Mitglieder anlegen, die in dem Bereich schreiben dürfen; ohne spaceId (oder null) gilt ein neuer Tag bzw. eine neue Eigenschaft im ganzen Arbeitsbereich (nur Eigentümer).",
     "– Mehrere Tags auf einmal {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) zählt, wo Tags benutzt werden, die du verwaltest (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; ohne used: true bleiben benutzte Tags) und tag.scopeMany (bis zu 200 Tags, sonst wie tag.scope) antworten mit einem Ergebnis je Tag.",
     "– Geltungsbereiche (mehr): Tags und Eigenschaften in GET /api/tags tragen spaceId (null: ganzer Arbeitsbereich); GET /api/tags/?sameName=1 nimmt gleichnamige Tags anderer Bereiche dazu. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, nur Eigentümer) ändern den Geltungsbereich, meta.usage ({ workspaceId, kind, id, spaceId }) zeigt vorher die Verwendung außerhalb des Ziels.",
+    "– Ziele: page.movePlaces (pageId oder pageIds, dazu toWorkspaceId) nennt vorab, was page.move annimmt: spaces (Bereiche, deren oberste Ebene geht) und refused (lesbare Seiten, unter die es nicht geht). database.lastView merkt sich die zuletzt geöffnete Ansicht einer Datenbank. {since=0.17.1}",
     "– Verschieben: page.moveCheck (wie page.move) listet die Tags und Eigenschaften des bisherigen Bereichs, die das Ziel nicht hat (foreign, mit sameName und candidates). page.move und pages.bulk nehmen dafür meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } oder kurz \"auto\" (gleichnamige zuordnen, sonst kopieren), \"copy\", \"remove\". Fehlt die Wahl, antwortet page.move mit 409 statt Werte zu verwerfen.",
     "– Vorlagen: template.save gehört ohne spaceId zum Bereich der Seite, mit spaceId: null zum ganzen Arbeitsbereich (Eigentümer; Tags des Bereichs: 409 oder spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) listet, was eine Vorlage eines anderen Bereichs mitbringt (Schlüssel tag:, property:); page.create, template.apply und template.copy ({ workspaceId, templateId, spaceId, meta? }) nehmen die Wahl als meta, template.update ändert mit spaceId den Geltungsbereich einer Vorlage. GET /api/templates liefert space_id und space_name.",
     "– Text-Eigenschaften (außer dem Titel) enthalten Inline-Markdown – in row.create, row.update, rows.bulk, rows.import, beim Lesen und in Webhooks: fett, _kursiv_, ~~durchgestrichen~~, ` Code , Text (nur http, https, mailto), \\n für einen Zeilenumbruch. Reiner Text wird maskiert gesendet: ein Backslash vor \\ * _ ~ [ ] ``. Siehe Formatierter Text.",
@@ -20885,12 +20886,12 @@
    "heading": "",
    "anchor": "",
    "paragraphs": [
-    "Eine Datenbank kann beliebig viele Ansichten haben. Jede Ansicht zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.",
+    "Eine Datenbank hat beliebig viele Ansichten. Jede zeigt dieselben Einträge mit eigener Darstellung, eigenen Filtern, Sortierungen und Gruppen.",
     "{since=0.12.0} Einträge ohne Wert stehen beim Sortieren immer am Ende, auf- wie absteigend.",
     "{since=0.14.3} Auswahl und Mehrfachauswahl sortieren nach der Reihenfolge der Optionen wie die Board-Spalten. Ältere Sortierungen bleiben alphabetisch; im Sortiermenü umstellbar.",
     "Neue Ansicht: + neben den Ansichtsreitern, dann eine der 13 Darstellungen wählen. Ansicht und Eigenschaften steuert, welche Eigenschaften sichtbar sind und in welcher Reihenfolge.",
     "Ein Rechtsklick auf einen Ansichtsreiter öffnet sein Menü: Umbenennen, Duplizieren, Einstellungen …, Als Standardansicht festlegen, Nach links, Nach rechts und Ansicht löschen (die Einträge bleiben erhalten; die letzte Ansicht ist nicht löschbar). Reiter lassen sich mit der Maus auch per Ziehen neu anordnen, ein Doppelklick benennt sie um. {since=0.17.0} Einstellungen … → Darstellung macht etwa aus einer Galerie eine Tabelle; Filter, Sortierung, Gruppierung und Eigenschaften bleiben. Auf Touchscreens scrollen die Reiter beim Wischen; langes Drücken öffnet das Menü.",
-    "Standardansicht: Die Ansicht, die beim Öffnen der Datenbank zuerst erscheint; ohne Einstellung die erste. Ein kleiner Stern im Reiter markiert sie; auch in den Einstellungen der Ansicht wählbar."
+    "Standardansicht: Die Ansicht beim ersten Öffnen (sonst die erste), mit einem Stern im Reiter. {since=0.17.1} Danach öffnet sich deine letzte, auf jedem Gerät; Links auf eine Ansicht gehen vor."
    ]
   },
   {
@@ -21584,7 +21585,7 @@
    "heading": "Mindmap mit Ebenen",
    "anchor": "mindmap-mit-ebenen",
    "paragraphs": [
-    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema – oder langes Drücken mit dem Finger {since=0.17.1} – zeigt alle Aktionen, etwa Nur dieses Thema löschen, Tastenkürzel unten rechts alle Tasten.",
     "Zweige an eine andere Stelle ziehen",
     "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
     "Taste Wirkung",
@@ -21603,7 +21604,7 @@
    "heading": "Mindmap mit Ebenen",
    "anchor": "mindmap-mit-ebenen",
    "paragraphs": [
-    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema – oder langes Drücken mit dem Finger {since=0.17.1} – zeigt alle Aktionen, etwa Nur dieses Thema löschen, Tastenkürzel unten rechts alle Tasten.",
     "Zweige an eine andere Stelle ziehen",
     "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
     "Taste Wirkung",
@@ -32965,7 +32966,7 @@
    "heading": "Move page",
    "anchor": "move-page",
    "paragraphs": [
-    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"); each match shows its path. Without a search, Recently used lists your last five destinations (this browser, per workspace).",
+    "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"); each match shows its path. {since=0.17.1} Only places the page may go to are offered. Without a search, Recently used lists your last five destinations (this browser, per workspace).",
     "Shortcut Effect",
     "↑ / ↓ Move between the destinations",
     "Enter Move the page there – for a database, choose the record (or none) first",
@@ -34834,7 +34835,7 @@
     "– Flowplan asks whether the app may have access. Check the address you return to afterwards. The app gave its name itself.",
     "– Choose Read only or Read and write and click Allow access.",
     "Read only is preselected. If the app needs more later, connect it again and choose Read and write.",
-    "All apps are listed under Settings → API & AI assistants → Connected apps: with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
+    "All apps are listed under Settings → API & AI assistants → Connected apps (shown at every level once an app is connected): with their name, permissions, since when they are connected and when they last used their access. Disconnect ends the access at once. If an app does not use it for 90 days, it ends by itself.",
     "Your Flowplan address needs https for this, and the app has to be able to reach it. For ChatGPT that means: from the internet."
    ]
   },
@@ -38545,6 +38546,7 @@
     "– Owners (for a space's tags and properties also that space's owners): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. New tags (tag.save without tagId) with spaceId may also be created by members who may write in that space; without spaceId (or null) a new tag or property applies to the whole workspace (owners only).",
     "– Several tags at once {since=0.17.1}: tag.usage ({ workspaceId, tagIds? }) counts where tags you manage are used (pages, records, elsewhere, below, unused). tag.mergeMany ({ workspaceId, tagIds, into }), tag.deleteMany ({ workspaceId, tagIds, used? }; without used: true, tags in use stay) and tag.scopeMany (up to 200 tags, else like tag.scope) answer with one result per tag.",
     "– Scopes (more): tags and properties in GET /api/tags carry spaceId (null: the whole workspace); GET /api/tags/?sameName=1 adds same-named tags of other spaces. tag.scope/property.scope ({ workspaceId, tagId propertyId, spaceId, resolve?: \"block\" \"copy\" \"remove\", mergeSameName? }, owners only) change the scope, meta.usage ({ workspaceId, kind, id, spaceId }) shows the use outside the target first.",
+    "– Places: page.movePlaces (pageId or pageIds, and toWorkspaceId) tells beforehand what page.move takes: spaces (those whose top level works) and refused (readable pages that take nothing). database.lastView remembers the view of a database opened last. {since=0.17.1}",
     "– Moving: page.moveCheck (like page.move) lists the tags and properties of the current space the destination lacks (foreign, with sameName and candidates). page.move and pages.bulk take the choice as meta: { \"tags\": { \"\": { \"action\": \"map\", \"to\": \"\" } }, \"properties\": { \"\": { \"action\": \"copy\" } } } or short \"auto\" (map to the same-named ones, else copy), \"copy\", \"remove\". Without a choice, page.move answers 409 instead of dropping values.",
     "– Templates: template.save without spaceId belongs to the page's space, with spaceId: null to the whole workspace (owners; a space's tags: 409 or spaceMeta: \"remove\"). template.dependencies ({ workspaceId, templateId, spaceId }) lists what a template of another space brings (keys tag:, property:); page.create, template.apply and template.copy ({ workspaceId, templateId, spaceId, meta? }) take the choice as meta, template.update changes a template's scope with spaceId. GET /api/templates returns space_id and space_name.",
     "– Text properties (except the title) hold inline Markdown – in row.create, row.update, rows.bulk, rows.import, when reading and in webhooks: bold, _italic_, ~~strikethrough~~, ` code , label (http, https, mailto only), \\n for a line break. Send plain text escaped: a backslash before \\ * _ ~ [ ] ``. See Formatted text.",
@@ -43578,7 +43580,7 @@
     "{since=0.14.3} Select and multi-select sort by the order of options, like the board columns. Older sorts stay alphabetical; switch them in the sort menu.",
     "New view: + next to the view tabs, then choose one of the 13 layouts. View and properties controls which properties are visible and in which order.",
     "A right-click on a view tab opens its menu: Rename, Duplicate, Settings …, Set as default view, Move left, Move right and Delete view (records are kept; the last view cannot be deleted). With the mouse, drag tabs to reorder them; a double-click renames them. {since=0.17.0} Settings … → Display turns a gallery into a table, for example; filters, sorting, grouping and properties stay. On touch screens, swiping scrolls the tabs; a long press opens the menu.",
-    "Default view: the view that appears first when the database is opened; without it, the first one. A small star in the tab marks it; it can also be set in the view settings."
+    "Default view: the view shown the first time; without it, the first one. {since=0.17.1} After that, the database opens in the view you had open last, on every device; a link to a view comes first. A small star in the tab marks it; it can also be set in the view settings."
    ]
   },
   {
@@ -44272,7 +44274,7 @@
    "heading": "Mind maps with levels",
    "anchor": "mind-maps-with-levels",
    "paragraphs": [
-    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic – or a long press with a finger {since=0.17.1} – shows every action, such as Delete only this topic, Shortcuts at the bottom right every key.",
     "Drag branches to another place",
     "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
     "Key Effect",
@@ -44291,7 +44293,7 @@
    "heading": "Mind maps with levels",
    "anchor": "mind-maps-with-levels",
    "paragraphs": [
-    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic – or a long press with a finger {since=0.17.1} – shows every action, such as Delete only this topic, Shortcuts at the bottom right every key.",
     "Drag branches to another place",
     "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
     "Key Effect",

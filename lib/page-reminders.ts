@@ -95,12 +95,12 @@ export const pageReminderInput = z.object({
 });
 
 // The title of the page, or of the record for a record's reminder.
-async function titleOf(page: Page, rowId: string | null) {
+async function titleOf(reader: Identity, page: Page, rowId: string | null) {
   if (!rowId) return page.title || "";
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
   const cells = row ? (JSON.parse(row.cells || "{}") as Record<string, unknown>) : {};
-  return (await recordTitle(fields, cells)).slice(0, 200);
+  return (await recordTitle(fields, cells, undefined, { reader })).slice(0, 200);
 }
 function shape(r: Stored, title: string, icon: string, paused = false, task = false): PageReminder {
   return {
@@ -159,7 +159,7 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
       now,
     );
   }
-  return { reminder: shape(stored, (await journalLocked(user, page)) ? "" : await titleOf(page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
+  return { reminder: shape(stored, (await journalLocked(user, page)) ? "" : await titleOf(user, page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -203,7 +203,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, locked.has(page.id) ? "" : await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(shape(r, locked.has(page.id) ? "" : await titleOf(user, page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }
@@ -317,7 +317,7 @@ export async function processPageReminders(now = Date.now()) {
       await run("UPDATE page_reminders SET paused_at=? WHERE id=?", now, reminder.id);
       continue;
     }
-    const title = page && deliver ? await titleOf(page, rowId) : "";
+    const title = page && deliver ? await titleOf({ id: reminder.user_id } as Identity, page, rowId) : "";
     await transaction(async () => {
       // Gone already: another round or server sent it.
       if (!(await run("DELETE FROM page_reminders WHERE id=?", reminder.id)).changes || !deliver) return;

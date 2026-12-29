@@ -119,6 +119,7 @@ import { NEW_TIMELINE, placeableBy, scheduleFields } from "@/lib/database-timeli
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
+import { firstView, shownView, useRememberView } from "./last-view";
 import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
 import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
@@ -482,6 +483,8 @@ export type DatabaseData = {
   personalFilters?: Record<string, FilterGroup>;
   // The records this person folded in the feed views (#981, per view).
   feedFolds?: FeedFolds;
+  // The view this person had open last (lib/page-view-prefs.ts).
+  lastView?: string | null;
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (lib/this-record.ts).
   thisRecord?: ThisRecord;
@@ -696,6 +699,7 @@ function DatabaseViewBody({
   compact = false,
   searchRequest = 0,
   routeNavigation = false,
+  rememberView = false,
   personalTarget,
   mutate,
   onError,
@@ -755,6 +759,9 @@ function DatabaseViewBody({
   compact?: boolean;
   searchRequest?: number;
   routeNavigation?: boolean;
+  // The database as a page of its own: it opens in the view the person had
+  // open last (components/last-view.ts). Embedded ones keep their own way.
+  rememberView?: boolean;
   // Where this person's own filters are kept (#1347,
   // lib/personal-filters-server.ts): the database, or the host of a linked
   // database. Without it none can be added.
@@ -819,7 +826,7 @@ function DatabaseViewBody({
   useEffect(() => {
     if (searchRequest) setCompactSearch(true);
   }, [searchRequest]);
-  const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
+  const [viewId, setViewId] = useState(() => firstView(data.database.views, rememberView ? shownView(page.id, data.lastView) : null).id),
     [query, setQuery] = useState(""),
     // The one column the search looks in (#1171); "" every column.
     [searchIn, setSearchIn] = useState(""),
@@ -1231,6 +1238,7 @@ function DatabaseViewBody({
     // A table's frozen columns (#1172, lib/frozen-columns.ts): first, in order.
     frozenColumns = view.type === "table" ? frozenIds(view, shownFields.map((f) => f.id)) : [],
     visibleFields = frozenFirst(shownFields, frozenColumns);
+  useRememberView(page.id, view.id, rememberView);
   // How records open: as chosen in the right-click menu ("In der Mitte /
   // Daneben / Ganz öffnen", #859) or in the open record's head, until it
   // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its

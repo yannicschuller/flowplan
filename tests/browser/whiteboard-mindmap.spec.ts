@@ -287,8 +287,21 @@ test("mind map on a phone: the bar of a tapped topic", async ({ page }, info) =>
   await toast(page).getByRole("button", { name: /Rückgängig/ }).click();
   await expect(topic(page, "Beta")).toBeVisible();
   await expect(topic(page, "B1")).toBeVisible();
+  // A finger resting on a topic opens its menu; lifting it keeps the sheet.
+  const hold = (await topic(page, "Beta").boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hold.x + hold.width / 2, y: hold.y + hold.height / 2 }] });
+  const only = page.getByRole("menuitem", { name: "Nur dieses Thema löschen", exact: true });
+  await expect(only).toBeVisible();
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await only.click();
+  await expect(topic(page, "Beta")).toHaveCount(0);
+  await expect(topic(page, "B1")).toBeVisible();
+  await toast(page).getByRole("button", { name: /Rückgängig/ }).click();
+  await expect(topic(page, "Beta")).toBeVisible();
   // The bar stays clear of the selected topic.
   const barBox = (await bar.boundingBox())!;
+  await topic(page, "Beta").tap();
   const topicBox = (await topic(page, "Beta").boundingBox())!;
   expect(topicBox.y + topicBox.height).toBeLessThanOrEqual(barBox.y);
   expect(errors).toEqual([]);

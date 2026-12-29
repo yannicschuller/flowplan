@@ -2319,6 +2319,11 @@ function migrate(d: DatabaseSync) {
   // scim_user_aliases. An older version ignores the table and answers such
   // an id with 404, as before; the rows go with the account. No new number.
   migrateScimAliases(d);
+  // The view of a database a person had open last
+  // (lib/page-view-prefs.ts): page_view_prefs.last_view. An older version
+  // ignores the column and opens the first view, so no new number.
+  if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "last_view"))
+    d.exec("ALTER TABLE page_view_prefs ADD COLUMN last_view TEXT");
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);

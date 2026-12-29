@@ -344,7 +344,7 @@ import { Button, CountBadge, EmptyState, SectionHeader } from "./ui-kit";
 import type { DatabaseData } from "./database-view";
 import { MovePageDialog } from "./move-page-dialog";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
-import { moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
+import { allowedTargets, moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { localDay, localZone } from "./journal-day";
@@ -5195,19 +5195,35 @@ export default function WorkspaceApp({
   // The destinations of the bulk move dialog (#929): built only while it is
   // open, without the selected pages and what lies below them.
   const bulkSearch = useRef<HTMLInputElement>(null);
+  // What the server accepts for the selection (lib/move-places.ts); null
+  // until known.
+  const [bulkPlaces, setBulkPlaces] = useState<{ spaces: string[]; refused: string[] } | null>(null);
+  useEffect(() => {
+    setBulkPlaces(null);
+    if (bulkDialog !== "move" || !selectedPages.length || selectedPages.length > PAGES_BULK_MAX) return;
+    let alive = true;
+    void api<{ spaces: string[]; refused: string[] }>("/api/command", { action: "page.movePlaces", pageIds: selectedPages }).then(
+      (answer) => alive && setBulkPlaces(answer),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulkDialog]);
   const bulkTargets = useMemo(
     () =>
       bulkDialog === "move"
-        ? moveTargets({
+        ? allowedTargets(moveTargets({
             spaces: boot.spaces,
             pages: activePages,
             exclude: withDescendants(activePages, selectedPages),
             records: new Map([...recordItems].map(([id, rows]) => [id, rows.map((r) => ({ rowId: r.rowId, title: r.title }))])),
             untitled: t("Ohne Titel", "Untitled"),
-          })
+          }), bulkPlaces)
         : [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems],
+    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems, bulkPlaces],
   );
   function submitBulkMove(target: string) {
     if (!target) return;
@@ -9367,6 +9383,7 @@ export default function WorkspaceApp({
                       )}
                       <DatabaseView
                         key={data.page.id}
+                        rememberView
                         routeNavigation
                         page={data.page}
                         userId={boot.user.id}
