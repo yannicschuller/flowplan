@@ -6,6 +6,7 @@ import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
 import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
+import { UNREAD_SHOWN, unreadValue, type UnreadValue } from "./import-unread";
 import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
 import { checkedNewCells, checkImportedRows, relationMatchKeys } from "./client-cells";
 import { importedAuthor, importedTime, importNotes, keepTicketNumbers, NOTES_PER_CALL, parseNotes, requireImportToken, type ImportNote } from "./record-import";
@@ -4357,7 +4358,23 @@ async function runCommand(
         // different letter case takes the option's spelling).
         const options = addImportedOptions((await database(pid())).fields, imported);
         const importFields = options.fields;
-        for (const cells of imported) validateImportedCells(importFields, cells, typeof b.timeZone === "string" ? b.timeZone : undefined);
+        // `skipUnreadable`: values their property cannot hold are left out
+        // and counted, instead of refusing the import (lib/import-unread.ts).
+        const unreadable = b.skipUnreadable === true ? { count: 0, values: [] as UnreadValue[] } : null;
+        const leftOut = new Map<number, string[]>();
+        imported.forEach((cells, i) =>
+          validateImportedCells(
+            importFields,
+            cells,
+            typeof b.timeZone === "string" ? b.timeZone : undefined,
+            unreadable
+              ? (f, value) => {
+                  if (unreadable.count++ < UNREAD_SHOWN) unreadable.values.push(unreadValue(i, f, value));
+                  leftOut.set(i, [...(leftOut.get(i) ?? []), f.id]);
+                }
+              : undefined,
+          ),
+        );
         if (options.added.length) {
           await autoDatabaseSnapshot(user, await write());
           await run(
@@ -4386,6 +4403,10 @@ async function runCommand(
         // others are added (or skipped); `contents` and `documents` go only
         // with the added ones.
         const plan = match ? await planImportMatch(user, await write(), importFields, match, imported) : null;
+        // A record that is updated keeps the value it has there.
+        plan?.forEach((p, i) => {
+          if (p.kind === "update") for (const key of leftOut.get(i) ?? []) delete imported[i][key];
+        });
         const updates = plan ? plan.flatMap((p, i) => (p.kind === "update" ? [{ id: p.id, cells: imported[i] }] : [])) : [];
         const toAdd = plan ? plan.flatMap((p, i) => (p.kind === "add" ? [i] : [])) : imported.map((_, i) => i);
         // Kept ticket numbers: a record whose number is taken or unreadable
@@ -4399,6 +4420,7 @@ async function runCommand(
           newOptions: options.added,
           ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}),
           ...(relations ? { relations } : {}),
+          ...(unreadable ? { unreadable } : {}),
           ...(plan
             ? {
                 updated: changed.updated,

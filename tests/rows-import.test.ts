@@ -104,3 +104,92 @@ test("values missing from select properties become options; too many new ones ar
   assert.equal((await database(pageId)).fields.find((f) => f.id === "s")!.options!.length, 2);
   assert.equal((await rows(pageId)).length, 4);
 });
+
+test("skipUnreadable: imports without the values a property cannot hold, and names them", async () => {
+  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Ausgaben", kind: "database" })) as { id: string }).id;
+  const d = await database(pageId);
+  await command(owner, {
+    action: "database.update",
+    pageId,
+    version: d.version,
+    views: d.views,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "nr", name: "Nr", type: "number" },
+      { id: "n", name: "Betrag", type: "number", defaultValue: { kind: "value", value: 5 } },
+      { id: "d", name: "Datum", type: "date" },
+      { id: "c", name: "Ok", type: "checkbox" },
+    ],
+  });
+  type Answer = { imported: number; updated?: number; skipped?: { noKey: number }; unreadable?: { count: number; values: { index: number; field: string; name: string; value: string }[] } };
+  const importing = async (rowsGiven: Record<string, unknown>[], more: Record<string, unknown> = {}) => (await command(owner, { action: "rows.import", pageId, rows: rowsGiven, ...more })) as Answer;
+  const cells = async () => new Map((await rows(pageId)).map((r) => [r.cells.title, r.cells]));
+  const file = () => [
+    { title: "Miete", nr: 1, n: 950, d: "2026-11-02", c: true },
+    { title: "Strom", nr: 2, n: "auf Anfrage", d: "2026-02-30", c: "vielleicht" },
+  ];
+  // Refused by default, and with anything but `true`: nothing is written.
+  await assert.rejects(importing(file()), /„auf Anfrage“ passt nicht in die Eigenschaft „Betrag“/);
+  await assert.rejects(importing(file(), { skipUnreadable: "yes" }), /passt nicht/);
+  assert.equal((await rows(pageId)).length, 0);
+  const answer = await importing(file(), { skipUnreadable: true });
+  assert.equal(answer.imported, 2);
+  assert.deepEqual(answer.unreadable, {
+    count: 3,
+    values: [
+      { index: 1, field: "n", name: "Betrag", value: "auf Anfrage" },
+      { index: 1, field: "d", name: "Datum", value: "2026-02-30" },
+      { index: 1, field: "c", name: "Ok", value: "vielleicht" },
+    ],
+  });
+  // Empty, not the property's default: the file has a column for it.
+  const { title, n, d: day, c } = (await cells()).get("Strom")!;
+  assert.deepEqual([title, n, day, c], ["Strom", null, "", false]);
+  assert.equal((await cells()).get("Miete")!.n, 950);
+
+  // An update by key keeps the record's value; a key that cannot be read is
+  // a row without one.
+  const update = await importing(
+    [
+      { title: "Miete neu", nr: 1, n: "neunhundert", d: "2026-12-01" },
+      { title: "Ohne Nummer", nr: "keine", n: 1 },
+    ],
+    { skipUnreadable: true, match: { fieldId: "nr" } },
+  );
+  assert.deepEqual([update.imported, update.updated, update.skipped?.noKey, update.unreadable?.count], [0, 1, 1, 2]);
+  const rent = (await cells()).get("Miete neu")!;
+  assert.deepEqual([rent.n, rent.d, rent.c], [950, "2026-12-01", true]);
+
+  // Many: all counted, the first 20 named.
+  const many = await importing(Array.from({ length: 30 }, (_, i) => ({ title: `T${i}`, n: `x${i}` })), { skipUnreadable: true });
+  assert.deepEqual([many.unreadable!.count, many.unreadable!.values.length, many.unreadable!.values[19].value], [30, 20, "x19"]);
+  // Nothing to leave out.
+  assert.deepEqual((await importing([{ title: "Gut", n: 1 }], { skipUnreadable: true })).unreadable, { count: 0, values: [] });
+});
+
+test("the app's question names what the server would refuse", async () => {
+  const { csvImporter } = await import("../lib/database-csv");
+  const { unreadValues } = await import("../lib/import-unread");
+  const fields = [
+    { id: "title", name: "Name", type: "text" },
+    { id: "n", name: "Betrag", type: "number" },
+    { id: "stars", name: "Note", type: "number", rollupDisplay: "rating" },
+    { id: "d", name: "Datum", type: "date" },
+    { id: "c", name: "Ok", type: "checkbox" },
+  ] as Parameters<typeof csvImporter>[0];
+  const file = [
+    { Name: "A", Betrag: "1.234,56", Note: "3", Datum: "2026-11-02", Ok: "ja" },
+    { Name: "B", Betrag: "", Note: "", Datum: "", Ok: "" },
+    { Name: "C", Betrag: "k. A.", Note: "99", Datum: "bald", Ok: "vielleicht" },
+  ];
+  const records = file.map(csvImporter(fields, fields, { untitled: "", unavailable: "" }, file));
+  assert.deepEqual(unreadValues(fields, records), {
+    count: 4,
+    values: [
+      { index: 2, field: "n", name: "Betrag", value: "k. A." },
+      { index: 2, field: "stars", name: "Note", value: "99" },
+      { index: 2, field: "d", name: "Datum", value: "bald" },
+      { index: 2, field: "c", name: "Ok", value: "vielleicht" },
+    ],
+  });
+});

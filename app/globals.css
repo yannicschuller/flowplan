@@ -33323,6 +33323,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   overflow-y: auto;
   list-style: none;
 }
+/* Values their property cannot hold: where each is, and what it says. */
+.import-unread li {
+  display: grid;
+  min-width: 0;
+}
+.import-unread strong,
+.import-unread span {
+  overflow-wrap: anywhere;
+}
 .import-mapping-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

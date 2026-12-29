@@ -2560,7 +2560,7 @@ export const commandActions: ActionDoc[] = [
     action: "rows.import",
     summary: "Add several records at once",
     description:
-      "Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400); with an API token also unknown and computed properties and people or linked records that do not exist (since 0.16.1). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).",
+      "Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400) unless `skipUnreadable` is set; with an API token also unknown and computed properties and people or linked records that do not exist (since 0.16.1). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).",
     input: z.object({
       action: z.literal("rows.import"),
       pageId: uuid,
@@ -2617,6 +2617,12 @@ export const commandActions: ActionDoc[] = [
           "Since 0.16.0 (#1285): each record's notes by index (`null`: none), at most 500 per record and 10,000 per call (413) – added as imported comments to the record the row created or updated (also an unchanged one; none for a skipped row). API tokens with write access only (403). A note whose `externalId` the record already has is skipped and not changed, so a re-run adds only new notes.",
         ),
       report: z.boolean().optional().describe("Since 0.16.0 (#1263): answer `results`, what became of each row"),
+      skipUnreadable: z
+        .boolean()
+        .optional()
+        .describe(
+          "Since 0.17.1: import without the values a number, checkbox or date property cannot hold, instead of refusing the call. They stay empty in added records; an updated record (`match`) keeps the value it has, and a row whose key cannot be read is skipped (`noKey`). The answer names them in `unreadable`.",
+        ),
     }),
     result: z.object({
       imported: z.number().int(),
@@ -2626,6 +2632,10 @@ export const commandActions: ActionDoc[] = [
         .record(z.string(), relationMatchAnswer)
         .optional()
         .describe("With `relationMatch`: per relation property, how many of its values linked a record (`matched`), found none (`missing`) or several (`ambiguous`), with the first 20 of those values"),
+      unreadable: z
+        .object({ count: z.number().int(), values: z.array(z.object({ index: z.number().int(), field: z.string(), name: z.string(), value: z.string() })) })
+        .optional()
+        .describe("With `skipUnreadable`: how many values were left out, and the first 20 with the row's index, the property and the value (at most 80 characters)"),
       updated: z.number().int().optional(),
       unchanged: z.number().int().optional(),
       notes: importNotesAnswer.optional().describe("With `notes`: all records together"),

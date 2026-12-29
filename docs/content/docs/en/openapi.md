@@ -71,7 +71,7 @@ If you build Flowplan yourself, `npm run sdk` regenerates the clients; the test 
 
 ## Checking record values {since=0.16.1}
 
-With an API token, `row.create` and `rows.import` refuse invalid values and unknown properties with `400`, as `row.update`, `rows.bulk` and the [MCP tools](/mcp-tools) do; before, `row.create` stored them. The message names the property, e.g. `Amount: …` or `Unknown property: foo`, and nothing is created. Refused are for example text in numbers, 31 February, an option that does not exist (`rows.import` adds it) and computed properties.
+With an API token, `row.create` and `rows.import` refuse invalid values and unknown properties with `400`, as `row.update`, `rows.bulk` and the [MCP tools](/mcp-tools) do; before, `row.create` stored them. The message names the property, e.g. `Amount: …` or `Unknown property: foo`, and nothing is created. Refused are for example text in numbers, 31 February, an option that does not exist (`rows.import` adds it) and computed properties. {since=0.17.1} With `skipUnreadable: true`, `rows.import` imports without the values that do not fit a number, a date or a checkbox and names them in `unreadable`.
 
 Equivalent spellings keep working: `"12.5"` for a number, a single name for a multi-select, `null` or `""` for empty. The keys in `cells` are property IDs.
 

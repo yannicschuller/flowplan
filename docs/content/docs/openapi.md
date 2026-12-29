@@ -71,7 +71,7 @@ Wer Flowplan selbst baut, erzeugt die Clients mit `npm run sdk` neu; der Test `t
 
 ## Werte von Datensätzen prüfen {since=0.16.1}
 
-Mit einem API-Token lehnen `row.create` und `rows.import` ungültige Werte und unbekannte Eigenschaften mit `400` ab, wie `row.update`, `rows.bulk` und die [MCP-Werkzeuge](/mcp-tools); vorher speicherte `row.create` sie. Die Meldung nennt die Eigenschaft, z. B. `Betrag: …` oder `Unbekannte Eigenschaft: foo`, und es wird nichts angelegt. Abgelehnt werden etwa Text in Zahlen, der 31. Februar, eine Auswahl, die es nicht gibt (`rows.import` legt sie an), und berechnete Eigenschaften.
+Mit einem API-Token lehnen `row.create` und `rows.import` ungültige Werte und unbekannte Eigenschaften mit `400` ab, wie `row.update`, `rows.bulk` und die [MCP-Werkzeuge](/mcp-tools); vorher speicherte `row.create` sie. Die Meldung nennt die Eigenschaft, z. B. `Betrag: …` oder `Unbekannte Eigenschaft: foo`, und es wird nichts angelegt. Abgelehnt werden etwa Text in Zahlen, der 31. Februar, eine Auswahl, die es nicht gibt (`rows.import` legt sie an), und berechnete Eigenschaften. {since=0.17.1} Mit `skipUnreadable: true` importiert `rows.import` ohne Werte, die nicht in eine Zahl, ein Datum oder eine Checkbox passen, und nennt sie in `unreadable`.
 
 Gleichwertige Schreibweisen gehen weiter: `"12.5"` für eine Zahl, ein einzelner Name für eine Mehrfachauswahl, `null` oder `""` für leer. Schlüssel in `cells` sind Eigenschafts-IDs.
 
