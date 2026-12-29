@@ -39,6 +39,17 @@ test("network failures and raw server words never reach the reader", () => {
   }
 });
 
+test("a service that does not answer is named, a gateway's words are not", () => {
+  const words = "Der KI-Anbieter ist nicht erreichbar.";
+  const own = Object.assign(apiError(words, 502, true), { explained: true });
+  assert.deepEqual(describeError(classifyError(own), de), { title: words });
+  rememberError(words, 502, true, true);
+  assert.deepEqual(describeError(classifyError(words), de), { title: words });
+  const gateway = describeError(classifyError(apiError("upstream connect error", 503, true)), de);
+  assert.equal(gateway.title, "Auf dem Server ist etwas schiefgelaufen. Bitte erneut versuchen.");
+  assert.equal(gateway.detail, undefined);
+});
+
 test("the server's own 4xx text stays as the detail line", () => {
   const forbidden = classifyError(apiError("No permission for this space.", 403));
   assert.deepEqual(forbidden, { kind: "forbidden", detail: "No permission for this space." });

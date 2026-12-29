@@ -7,7 +7,7 @@ import { clockOptions } from "@/lib/clock";
 import type { EventRoom } from "@/lib/rooms/types";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
-export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean; allDay?: true; day?: string };
+export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean; allDay?: true; day?: string; calendar?: { pageId: string; rowId: string } };
 export type MeetingDetail = {
   id: string;
   workspaceId: string;

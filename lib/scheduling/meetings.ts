@@ -926,6 +926,8 @@ export type MeetingListItem = {
   // A whole-day meeting (#1901): the day it is on, the same for everyone.
   allDay?: true;
   day?: string;
+  // Its record in a database's calendar: "Alle Kalender" shows it once.
+  calendar?: { pageId: string; rowId: string };
 };
 // The occurrence a running call belongs to (#1126): the one going on now,
 // else the nearest one – one that ended a while ago (the call ran longer)
@@ -977,7 +979,7 @@ export async function listMeetings(user: Identity, input: unknown, now = Date.no
     const running = call ? callOccurrence(time, now) : null;
     if (running !== null && running < b.to && !starts.includes(running)) starts.push(running);
     for (const start of starts)
-      items.push({ id: m.id, title: m.title, start, end: occurrenceEnd(time, start), timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer, people, call, callRunning: start === running, ...(m.all_day ? { allDay: true as const, day: msToLocal(start, m.time_zone).slice(0, 10) } : {}) });
+      items.push({ id: m.id, title: m.title, start, end: occurrenceEnd(time, start), timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer, people, call, callRunning: start === running, ...(m.all_day ? { allDay: true as const, day: msToLocal(start, m.time_zone).slice(0, 10) } : {}), ...(m.db_page_id && m.row_id ? { calendar: { pageId: m.db_page_id, rowId: m.row_id } } : {}) });
   }
   items.sort((x, y) => x.start - y.start);
   return { meetings: items.slice(0, 2000) };

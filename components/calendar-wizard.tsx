@@ -360,7 +360,7 @@ export function CalendarWizard({
     signin: <SignInStep kind={draft.kind} />,
     sync: <SyncStep draft={draft} change={change} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} status={status} />,
     place: <PlaceStep draft={draft} change={change} journals={journals} databases={databases} spaces={spaces} />,
-    summary: <Choices draft={draft} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} full />,
+    summary: <Choices draft={draft} spaces={spaces} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} full />,
   };
   const steps: StepDialogStep[] = ids.map((id) => ({
     id,
@@ -395,7 +395,7 @@ export function CalendarWizard({
         : {})}
       onSubmit={submit}
       onClose={() => void close()}
-      aside={current !== "summary" && current !== "kind" ? <Choices draft={draft} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} /> : undefined}
+      aside={current !== "summary" && current !== "kind" ? <Choices draft={draft} spaces={spaces} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} /> : undefined}
       note={
         error || loadError ? (
           <p className="step-dialog-failed" role="alert">
@@ -815,9 +815,11 @@ function Choices({
   status,
   connected,
   calendars,
+  spaces,
   full = false,
 }: {
   draft: CalendarDraft;
+  spaces: readonly CalendarWizardSpace[];
   journals: readonly CalendarWizardPage[];
   databases: readonly CalendarWizardPage[];
   status: CalendarSyncStatus | null;
@@ -844,7 +846,7 @@ function Choices({
         { key: "account", icon: <Key size={15} />, label: t("Konto", "Account"), value: account },
         { key: "calendar", icon: <CalendarBlank size={15} />, label: t("Kalender", "Calendar"), value: calendar },
         { key: "direction", icon: <ArrowsClockwise size={15} />, label: t("Richtung", "Direction"), value: t(`Beide Richtungen, alle ${SYNC_INTERVAL_MIN} Min.`, `Both ways, every ${SYNC_INTERVAL_MIN} min`) },
-        { key: "place", icon: <DatabaseIcon size={15} />, label: t("Datenbank", "Database"), value: draft.pageId === NEW_DATABASE ? `${newDatabaseTitle(draft) || "–"} (${t("neu", "new")})` : databases.find((d) => d.id === draft.pageId)?.title || "–" },
+        { key: "place", icon: <DatabaseIcon size={15} />, label: t("Datenbank", "Database"), value: draft.pageId === NEW_DATABASE ? [`${newDatabaseTitle(draft) || "–"} (${t("neu", "new")})`, spaces.find((s) => s.id === draft.newSpaceId)?.name].filter(Boolean).join(" · ") : databases.find((d) => d.id === draft.pageId)?.title || "–" },
       ];
   return (
     <aside className={`mw-summary${full ? " full" : ""}`} aria-label={full ? undefined : t("Deine Auswahl", "Your choices")}>

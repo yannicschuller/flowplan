@@ -225,6 +225,9 @@
 .sh-requests + .sh-people {
   margin-top: 0;
 }
+.sh-invited .sh-who small {
+  white-space: normal;
+}
 .sh-who small.sh-request-message {
   font-style: italic;
   white-space: normal;

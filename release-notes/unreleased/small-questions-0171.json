@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "„Zum Gast machen“ sagt vorher, was sich ändert. Eine falsche Adresse des KI-Anbieters wird beim Namen genannt. Ein Meeting aus dem Kalender einer Datenbank steht in „Alle Kalender“ nur noch einmal.",
+  "en": "“Make guest” says first what changes. A wrong address of the AI provider is named as such. A meeting planned from a database's calendar shows only once in “All calendars”.",
+  "fr": "« Passer en invité » indique d’abord ce qui change. Une adresse erronée du fournisseur d’IA est signalée comme telle. Une réunion planifiée depuis le calendrier d’une base n’apparaît plus qu’une fois dans « Tous les calendriers ».",
+  "zh": "“设为访客”会先说明将发生的变化。AI 提供商地址有误时会明确指出。从数据库日历安排的会议在“所有日历”中只显示一次。",
+  "issues": []
+}

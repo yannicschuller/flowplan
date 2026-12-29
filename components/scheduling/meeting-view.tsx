@@ -412,7 +412,7 @@ function MeetingDetailView({
         </section>
         {m.me.attendee && !m.booking && m.status === "scheduled" && (
           <SettingsGroup title={t("Deine Antwort", "Your answer")}>
-            <SettingsRow label={t("Kommst du?", "Are you coming?")} inline>
+            <SettingsRow label={t("Kommst du?", "Are you coming?")}>
               <Segmented
                 name={`answer-${m.id}`}
                 label={t("Deine Antwort", "Your answer")}

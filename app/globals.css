@@ -4912,6 +4912,8 @@ tr:hover .row-open,
 }
 .calendar-agenda {
   display: grid;
+  /* A long title is cut, not wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-top: 14px;
 }
@@ -5020,7 +5022,7 @@ tr:hover .row-open,
   grid-template-columns: 34px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
 }
 .calendar-grid.compact.with-weeks {
-  grid-template-columns: 24px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
+  grid-template-columns: 28px repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
 }
 .calendar-week-number {
   padding: 8px 0;
@@ -6170,6 +6172,8 @@ tr:hover .row-open,
 .modal-actions,
 .dialog-actions {
   display: flex;
+  /* Three buttons can be wider than a phone. */
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: 24px;
@@ -8779,6 +8783,20 @@ mark[data-color],
   flex: 1;
   color: var(--secondary);
   font-size: var(--text-md);
+}
+/* The message above its buttons: side by side they are wider than a phone. */
+@media (max-width: 640px) {
+  .save-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-left: 12px;
+  }
+  .save-bar > span {
+    flex-basis: 100%;
+  }
+  .save-bar > span:empty {
+    display: none;
+  }
 }
 @keyframes save-bar-in {
   from {
@@ -34757,6 +34775,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-test-result {
   color: var(--secondary);
   font-size: var(--text-sm);
+}
+/* The description keeps room to read beside these wide controls. */
+@container main (min-width: 701px) {
+  .setting-row:has(> .setting-control > :is(.ai-test, .ai-model-field)) {
+    grid-template-columns: minmax(min(200px, 45%), 1fr) auto;
+  }
 }
 .ai-model-field {
   display: grid;

@@ -73,6 +73,14 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
     (await count(`SELECT COUNT(*) n FROM collect_links x JOIN pages p ON p.id=x.page_id WHERE ${sw}`, sp)) +
     (await count(`SELECT COUNT(*) n FROM record_shares x JOIN pages p ON p.id=x.page_id WHERE x.kind IN ('link','publication') AND ${sw}`, sp)) +
     (await count(`SELECT COUNT(*) n FROM pages p WHERE p.public_token IS NOT NULL AND p.deleted_at IS NULL AND ${where}`, params));
+  // Planned meetings and open polls (#953).
+  const live = "status<>'cancelled'";
+  out.scheduling =
+    s.kind === "me"
+      ? await count(`SELECT COUNT(*) n FROM sched_meetings WHERE organizer_id=? AND ${live}`, [s.userId])
+      : s.kind === "workspace"
+        ? await count(`SELECT COUNT(*) n FROM sched_meetings WHERE workspace_id=? AND ${live}`, [s.workspaceId])
+        : await count(`SELECT COUNT(*) n FROM sched_meetings WHERE ${live}`, []);
   // Chat messages (#951): the channels' workspace stands in for the page's.
   const [chw, chp] = authored(s, "m.author_id");
   out.chat = await count(`SELECT COUNT(*) n FROM chat_messages m JOIN chat_channels p ON p.id=m.channel_id WHERE m.deleted_at IS NULL AND ${chw}`, chp);
