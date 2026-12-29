@@ -123,7 +123,7 @@ function DatabaseSummary({ changes }: { changes: DatabaseChanges }) {
           {items.slice(0, 50).map((item, i) => (
             <li key={i}>{item}</li>
           ))}
-          {items.length > 50 && <li>{t("… und", "… and")}{" "}{items.length - 50} weitere</li>}
+          {items.length > 50 && <li>{t(`… und ${items.length - 50} weitere`, `… and ${items.length - 50} more`)}</li>}
         </ul>
       </section>
     );
