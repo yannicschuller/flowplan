@@ -47,7 +47,7 @@ Kalender, die einen iCal-Link anbieten (Proton, Google, Outlook, Nextcloud, Feie
 - **Aktualität:** Flowplan holt einen Kalender höchstens alle zehn Minuten neu, wenn du eine der Ansichten öffnest. Antwortet er nicht, bleiben die zuletzt geladenen Termine stehen, und neben dem Namen steht **Antwortet gerade nicht**. Abgesagte Termine erscheinen nicht.
 - **Umbenennen, Farbe, Entfernen:** unter **Einstellungen → Kalender & Issues → Verbundene Kalender**.
 
-Der iCal-Link eines [Journals](/journal) erscheint hier ebenfalls, für alle, die das Journal lesen dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da.
+Der iCal-Link eines [Journals](/journal) erscheint hier ebenfalls, für alle, die das Journal bearbeiten dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da.
 
 ### Meine Aufgaben {since=0.17.1}
 

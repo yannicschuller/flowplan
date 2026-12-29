@@ -255,18 +255,20 @@ test("at most twenty links per person", async () => {
   assert.equal((await all("SELECT id FROM ical_subscriptions WHERE user_id=?", dora.id)).length, 0);
 });
 
-test("a journal's link: for its readers, not behind its PIN, not encrypted, not when left out, never twice", async () => {
+test("a journal's link: for its editors, never its readers, not behind its PIN, not encrypted, not when left out, never twice", async () => {
   const url = "https://calendar.example.test/private-SECRETKEY.ics";
   keepFeed({ url, allowPrivate: false }, ics("J", ["UID:a", "SUMMARY:Team lunch", "CLASS:PRIVATE", "LOCATION:Secret place", "DTSTART:20310312T110000Z", "DTEND:20310312T120000Z"]));
   const journal = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "journal", title: "Diary" })).id as string;
   await act(anna, { action: "journal.settings", pageId: journal, icsUrl: url });
   const seen = async (who: Identity) => (await allCalendars(who, MARCH)).calendars.filter((c) => c.kind === "ical" && c.id !== work.id).map((c) => c.name);
-  for (const who of [anna, ben, guest]) assert.deepEqual(await seen(who), ["Diary (iCal)"]);
-  const march = await allCalendars(guest, MARCH);
+  for (const who of [anna, ben]) assert.deepEqual(await seen(who), ["Diary (iCal)"]);
+  assert.deepEqual(await seen(guest), []);
+  const march = await allCalendars(ben, MARCH);
+  await assert.rejects(icalEvent(guest, { workspaceId: wid, calendar: journal, key: march.external[0].key, day: "2031-03-12", zone: "UTC" }), refused(404));
   assert.deepEqual(names(march), ["Team lunch"]);
   assert.ok(!JSON.stringify(march).includes("SECRETKEY"));
   // Marked as private there: only the title.
-  const event = await icalEvent(guest, { workspaceId: wid, calendar: journal, key: march.external[0].key, day: "2031-03-12", zone: "UTC" });
+  const event = await icalEvent(ben, { workspaceId: wid, calendar: journal, key: march.external[0].key, day: "2031-03-12", zone: "UTC" });
   assert.deepEqual([event.title, event.location], ["Team lunch", ""]);
   // The person subscribed to the same link: once, as their own.
   keepFeed({ url, allowPrivate: true }, ics("Own", ["UID:a", "SUMMARY:Team lunch", "DTSTART:20310312T110000Z"]));

@@ -47,7 +47,7 @@ Calendars that offer an iCal link (Proton, Google, Outlook, Nextcloud, public ho
 - **How current:** Flowplan fetches a calendar again at most every ten minutes, when you open one of the views. When it does not answer, the events loaded last stay, and **Not answering right now** is shown next to the name. Cancelled events are left out.
 - **Rename, colour, remove:** under **Settings → Calendars & issues → Connected calendars**.
 
-The iCal link of a [journal](/journal) shows here as well, for everyone who may read the journal. It is missing while the PIN lock is closed, and in encrypted spaces. If you subscribed to the same link yourself, it is there only once.
+The iCal link of a [journal](/journal) shows here as well, for everyone who may edit the journal. It is missing while the PIN lock is closed, and in encrypted spaces. If you subscribed to the same link yourself, it is there only once.
 
 ### My tasks {since=0.17.1}
 

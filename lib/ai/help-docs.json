@@ -5745,7 +5745,7 @@
     "– Nur lesend: Ein Klick auf einen Termin zeigt Zeit, Ort und Beschreibung. Ändern kannst du ihn dort, wo er herkommt.",
     "– Aktualität: Flowplan holt einen Kalender höchstens alle zehn Minuten neu, wenn du eine der Ansichten öffnest. Antwortet er nicht, bleiben die zuletzt geladenen Termine stehen, und neben dem Namen steht Antwortet gerade nicht. Abgesagte Termine erscheinen nicht.",
     "– Umbenennen, Farbe, Entfernen: unter Einstellungen → Kalender & Issues → Verbundene Kalender.",
-    "Der iCal-Link eines Journals erscheint hier ebenfalls, für alle, die das Journal lesen dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da."
+    "Der iCal-Link eines Journals erscheint hier ebenfalls, für alle, die das Journal bearbeiten dürfen. Er fehlt, solange die PIN-Sperre zu ist, und in verschlüsselten Bereichen. Hast du denselben Link selbst abonniert, steht er nur einmal da."
    ]
   },
   {
@@ -28496,7 +28496,7 @@
     "– Read-only: a click on an event shows its time, place and description. Change it where it comes from.",
     "– How current: Flowplan fetches a calendar again at most every ten minutes, when you open one of the views. When it does not answer, the events loaded last stay, and Not answering right now is shown next to the name. Cancelled events are left out.",
     "– Rename, colour, remove: under Settings → Calendars & issues → Connected calendars.",
-    "The iCal link of a journal shows here as well, for everyone who may read the journal. It is missing while the PIN lock is closed, and in encrypted spaces. If you subscribed to the same link yourself, it is there only once."
+    "The iCal link of a journal shows here as well, for everyone who may edit the journal. It is missing while the PIN lock is closed, and in encrypted spaces. If you subscribed to the same link yourself, it is there only once."
    ]
   },
   {

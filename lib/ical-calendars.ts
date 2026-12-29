@@ -3,7 +3,8 @@
 //
 // - a person's own links (ical_subscriptions), personal and per workspace:
 //   nobody else sees them, they go with the account or the membership;
-// - the link of a journal, for everybody who reads that journal – not while
+// - the link of a journal, for everybody who may edit that journal, as on
+//   its days (a reader never saw these events) – not while
 //   its PIN is locked, not in encrypted spaces, not when the journal leaves
 //   its calendar out of the day. A link the person has as well shows once,
 //   as their own.
@@ -24,7 +25,7 @@ import { isDay } from "./date-grid";
 import { all, audit, id as newId, one, run } from "./db";
 import { feedState, loadFeed, readFeeds, type FeedAddress, type FeedEvent, type FeedState } from "./ical-feed";
 import { EVENTS_ICS, icsUrlSchema, journalSettings } from "./journal-extras";
-import { readablePages, widgetContext, zonedDay } from "./mobile-widgets";
+import { pageAccess, readablePages, widgetContext, zonedDay } from "./mobile-widgets";
 import { requireMember } from "./permissions";
 import { openSecret, sealSecret } from "./secret-box";
 import type { Identity } from "./types";
@@ -180,6 +181,9 @@ export async function icalSources(user: Identity, workspaceId: string): Promise<
   if (!linked.size || (await moduleOffIn("journal", workspaceId))) return out;
   for (const page of await readablePages(user, ["journal"], 400, workspaceId)) {
     if (!linked.has(page.id) || page.pinLocked || page.encrypted) continue;
+    // Somebody's own calendar: not for people who may only read the journal.
+    const access = await pageAccess(user, page.id);
+    if (!access || !["editor", "owner"].includes(access.role)) continue;
     const { icsUrl, options } = await journalSettings(page.id);
     if (!options.events || options.eventsOff.includes(EVENTS_ICS)) continue;
     let url: string;
@@ -240,7 +244,7 @@ export async function icalEvent(user: Identity, raw: unknown) {
   const event = answer.events.find((e) => e.key === input.key);
   if (!event) throw gone();
   // What the calendar marks as private stays with whoever subscribed to it:
-  // a journal's readers see the title, as on its days.
+  // the journal's other editors see the title, as on its days.
   const hidden = source.journal && event.confidential;
   return {
     title: shownTitle(event),

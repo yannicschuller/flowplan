@@ -803,8 +803,8 @@ function PlaceStep({ draft, change, journals, databases, spaces, icalColor, cale
         <p className="wizard-hint">
           {draft.journalId
             ? t(
-                "Die Termine erscheinen in der Tagesleiste jedes Tages, für alle, die das Journal bearbeiten dürfen. In „Alle Kalender“ sieht sie, wer das Journal lesen darf. Ein Journal hat einen iCal-Link – ein neuer ersetzt den bisherigen.",
-                "The events appear in each day's day bar, for everyone who may edit the journal. In “All calendars”, everyone who may read the journal sees them. A journal has one iCal link – a new one replaces the one before.",
+                "Die Termine erscheinen in der Tagesleiste jedes Tages und in „Alle Kalender“, für alle, die das Journal bearbeiten dürfen. Ein Journal hat einen iCal-Link – ein neuer ersetzt den bisherigen.",
+                "The events appear in each day's day bar and in “All calendars”, for everyone who may edit the journal. A journal has one iCal link – a new one replaces the one before.",
               )
             : t("Die Termine stehen in „Alle Kalender“, in der Agenda der Startseite und im Kalender-Tab der Seitenleiste. Nur du siehst sie.", "The events are in “All calendars”, in the start page's agenda and in the sidebar's Calendar tab. Only you see them.")}
         </p>

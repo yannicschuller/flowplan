@@ -19449,7 +19449,7 @@
   "The event is in the past.": "該活動已過去。",
   "The event's values are too large.": "事件的值過大。",
   "The events ({0}) appear in the day bar of “{1}” – Flowplan fetches them again at most every {2} minutes. Change or remove the link in the journal settings under “Appointments from”.": "日程（{0} 個）會顯示在「{1}」的日欄中——Flowplan 最多每 {2} 分鐘重新取得一次。可在日記設定的「日程來源」中更改或移除該連結。",
-  "The events appear in each day's day bar, for everyone who may edit the journal. In “All calendars”, everyone who may read the journal sees them. A journal has one iCal link – a new one replaces the one before.": "日程會顯示在每一天的日欄中，所有可編輯該日記的人都能看到。在「所有行事曆」中，可閱讀該日記的人都能看到。一個日記只有一個 iCal 連結，新連結會替換舊連結。",
+  "The events appear in each day's day bar and in “All calendars”, for everyone who may edit the journal. A journal has one iCal link – a new one replaces the one before.": "日程會顯示在每一天的日欄和「所有行事曆」中，所有可編輯該日記的人都能看到。一個日記只有一個 iCal 連結，新連結會替換舊連結。",
   "The events appear in every view of this database with a date – calendar, timeline, table – and in your calendar app. The sync is yours: others connect their own calendar.": "日程會出現在該資料庫所有帶日期的檢視中（行事曆、時間軸、表格），也會出現在你的行事曆應用程式裡。同步只屬於你：其他人需連線自己的行事曆。",
   "The events are in “All calendars”, in the start page's agenda and in the sidebar's Calendar tab. Only you see them.": "日程會顯示在「所有行事曆」、首頁的行程和側邊欄的「行事曆」分頁中。只有你能看到。",
   "The Excalidraw file contains no elements.": "Excalidraw 檔案不包含任何元素。",
