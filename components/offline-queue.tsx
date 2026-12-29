@@ -13,9 +13,12 @@ import {
   retryLater,
   sendingKey,
   takeOver,
+  titleOutcome,
   withoutConflict,
+  withTitle,
   type Conflict,
   type OfflinePageChange,
+  type OfflineTitleChange,
   type OfflineUploadChange,
   type QueuedChange,
 } from "@/lib/offline-queue";
@@ -341,6 +344,19 @@ export function useOfflineQueue({
   );
   // A page made offline (lib/offline-create.ts pageChange).
   const addPage = useCallback((change: OfflinePageChange) => store([...queueRef.current, change]), [store]);
+  // A page's new title the server did not take: sent once it answers again.
+  const keepTitle = useCallback(
+    (b: Record<string, unknown>, title: string, before: string) =>
+      store(withTitle(queueRef.current, String(b.pageId), title, before, Date.now(), idempotencyKeyOf(b, true)!)),
+    [store],
+  );
+  // A newer title arrived: the waiting one is out of date.
+  const dropTitle = useCallback(
+    (pageId: string) => {
+      if (queueRef.current.some((c) => c.kind === "title" && c.pageId === pageId)) store(queueRef.current.filter((c) => !(c.kind === "title" && c.pageId === pageId)));
+    },
+    [store],
+  );
   // A new title or icon of a page that waits.
   const renamePage = useCallback(
     (pageId: string, patch: { title?: unknown; icon?: unknown }) => {
@@ -495,6 +511,24 @@ export function useOfflineQueue({
     },
     [userId, store, removeById, failById, sendUpload],
   );
+  const sendTitle = useCallback(
+    async (change: OfflineTitleChange) => {
+      const url = `/api/pages/${change.pageId}`;
+      const { page } = (await answer(await fetch(url, { cache: "no-store" }), url)) as { page?: { title?: string } };
+      const current = page?.title ?? "";
+      const outcome = titleOutcome(change, current);
+      if (outcome === "send") await once(post({ action: "page.update", pageId: change.pageId, patch: { title: change.title } }, change.key || change.id));
+      else if (outcome === "changed")
+        notify(
+          tr(
+            `Die Seite heißt inzwischen „${current}“. Dein Titel „${change.title}“ wurde nicht übernommen.`,
+            `The page is now called “${current}”. Your title “${change.title}” was not used.`,
+          ),
+          true,
+        );
+    },
+    [notify],
+  );
   // The document of a record made offline (#370), written in its editor
   // (components/row-document.tsx) and kept in IndexedDB: sent right after
   // the record is created. The record's document has the generation the
@@ -527,9 +561,12 @@ export function useOfflineQueue({
     // would leave the view – and its open record, with an editor that
     // still sends its text – for a moment in between.
     const waiting = (c: QueuedChange) => !(c.kind === "create" && c.sent);
+    // Titles the server could not take this time; the others go on.
+    const later = new Set<string>();
+    const due = (c: QueuedChange) => waiting(c) && !later.has(c.id);
     try {
-      for (reload(); queueRef.current.some(waiting); reload()) {
-        const index = queueRef.current.findIndex(waiting);
+      for (reload(); queueRef.current.some(due); reload()) {
+        const index = queueRef.current.findIndex(due);
         const change = queueRef.current[index];
         // Made in a page that failed: it fails along, unsent.
         const lost = failedPageOf(change, failedRef.current);
@@ -546,6 +583,7 @@ export function useOfflineQueue({
         try {
           if (change.kind === "page") await sendPage(change);
           else if (change.kind === "upload") await sendUpload(change);
+          else if (change.kind === "title") await sendTitle(change);
           else if (change.kind === "create") {
             await once(post({
               action: "row.create",
@@ -627,6 +665,10 @@ export function useOfflineQueue({
           }
         } catch (e) {
           if (offline(e)) break;
+          if (change.kind === "title" && e instanceof HttpFailure && e.status >= 500) {
+            later.add(change.id);
+            continue;
+          }
           const reason = friendlyError(e);
           // Pages and files are kept with the reason (nothing is lost);
           // a refused record change is discarded as before.
@@ -648,7 +690,7 @@ export function useOfflineQueue({
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
     }
-  }, [reload, store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
+  }, [reload, store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendTitle, sendRowDocument, failById, removeById, userId]);
   const flush = useCallback(async () => {
     if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
       return;
@@ -730,7 +772,7 @@ export function useOfflineQueue({
   );
   // The lists as they are now (before React shows them).
   const current = useCallback(() => ({ queue: queueRef.current, failed: failedRef.current }), []);
-  return { queue, conflicts, failed, syncing, enqueue, flush, resolve, addPage, renamePage, addUpload, discard, discardFile, retry, current };
+  return { queue, conflicts, failed, syncing, enqueue, flush, resolve, addPage, renamePage, keepTitle, dropTitle, addUpload, discard, discardFile, retry, current };
 }
 export const isQueueable = (b: Record<string, unknown>) =>
   queueableActions.has(String(b.action)) && typeof b.pageId === "string";

@@ -99,3 +99,36 @@ test("a title emptied just before leaving the page stays empty on the way back",
   // The kept copy of the page still has the old title; the fresh one follows.
   await expect(field).toHaveValue("", { timeout: 15_000 });
 });
+
+test("a title typed while the server cannot be reached stays and is sent later", async ({ page, context }, info) => {
+  const id = await createPage(page, `Alt ${info.project.name} ${Date.now()}`);
+  await page.goto(`/#page=${id}`);
+  const welcome = page.getByRole("dialog", { name: /Willkommen bei Flowplan/ });
+  if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  const field = page.locator("textarea.page-title");
+  await expect(field).toBeVisible();
+  const offline = `Offline ${info.project.name} ${Date.now()}`;
+  await context.setOffline(true);
+  await field.click();
+  await field.fill(offline);
+  await field.press("Tab");
+  await page.waitForTimeout(1000);
+  await expect(field).toHaveValue(offline);
+  await context.setOffline(false);
+  await expect.poll(() => storedTitle(page, id), { timeout: 20_000 }).toBe(offline);
+  // An error of the server: kept on the device, sent with the next page load.
+  const refused = `Fehler ${info.project.name} ${Date.now()}`;
+  const title = (route: import("@playwright/test").Route) =>
+    route.request().postDataJSON()?.patch?.title ? route.fulfill({ status: 500, json: { error: "Fehler" } }) : route.continue();
+  await page.route("**/api/command", title);
+  await field.click();
+  await field.fill(refused);
+  await field.press("Tab");
+  await page.waitForTimeout(1000);
+  await expect(field).toHaveValue(refused);
+  expect(await storedTitle(page, id)).toBe(offline);
+  await page.unroute("**/api/command", title);
+  await page.reload();
+  await expect(field).toHaveValue(refused);
+  await expect.poll(() => storedTitle(page, id), { timeout: 20_000 }).toBe(refused);
+});

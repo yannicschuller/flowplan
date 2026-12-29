@@ -28,13 +28,15 @@ export const CHAT_CHANGED_EVENT = "flowplan:chat-changed";
 // (components/workspace-live.ts LiveTyping).
 export const CHAT_TYPING_EVENT = "flowplan:chat-typing";
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
-export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
+// `linked`: the databases the open page's relations point to – their records
+// come with the page (the choice of a relation, titles, rollups).
+export function wantedFor(event: LiveEvent, openPageId: string | null, linked: readonly string[] = []): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
   if (event.type === "ring" || event.type === "ring-stop" || event.type === "typing" || event.type === "flowlet") return null;
   // "profile" (#945): the person's own settings changed in another tab or
   // app – the bootstrap carries them.
   const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
-  const page = !!openPageId && event.parts.includes("pages") && !!event.pages?.includes(openPageId);
+  const page = !!openPageId && event.parts.includes("pages") && !!event.pages?.some((id) => id === openPageId || linked.includes(id));
   return boot || page ? { boot, page } : null;
 }
 // Many tabs get the same signal at once: the sidebar is fetched after a
@@ -68,6 +70,7 @@ export function useWorkspaceSignals(
   notified?: RefObject<() => void>,
   // false while the tab is signed out (the banner): no stream then.
   enabled = true,
+  linked?: RefObject<readonly string[]>,
 ) {
   const [live, setLive] = useState(false);
   const refreshRef = useRef(refresh);
@@ -160,7 +163,7 @@ export function useWorkspaceSignals(
         // all of them after (re)connecting.
         if (event.type === "ready" || event.parts.includes("chat"))
           window.dispatchEvent(new CustomEvent(CHAT_CHANGED_EVENT, { detail: event.type === "changed" ? (event.chats ?? []) : null }));
-        const wanted = wantedFor(event, openPage.current);
+        const wanted = wantedFor(event, openPage.current, linked?.current);
         if (wanted) want(wanted);
       },
       state: setLive,
@@ -172,6 +175,6 @@ export function useWorkspaceSignals(
       if (timer !== null) window.clearTimeout(timer);
       setLive(false);
     };
-  }, [userId, workspaceId, openPage, notified, enabled]);
+  }, [userId, workspaceId, openPage, notified, enabled, linked]);
   return live;
 }

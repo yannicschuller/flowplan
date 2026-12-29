@@ -40249,6 +40249,7 @@ tr:hover .row-open-mark,
 }
 .toast-text span {
   opacity: 0.9;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .toast .toast-action {

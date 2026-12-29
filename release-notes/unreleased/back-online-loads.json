@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Eine Seite, die ohne Verbindung nicht geladen wurde, lädt jetzt immer von selbst, sobald du wieder online bist.",
-  "en": "A page that couldn't load without a connection now always loads by itself once you're back online.",
-  "fr": "Une page qui n’a pas pu se charger sans connexion se charge maintenant toujours d’elle-même dès que vous êtes de nouveau en ligne.",
-  "zh": "因断网未能加载的页面，在恢复联网后现在总会自动加载。"
+  "de": "Eine Seite, die ohne Verbindung nicht geladen wurde, lädt jetzt immer von selbst, sobald du wieder online bist. Ein neuer Seitentitel geht nicht mehr verloren, wenn die Verbindung fehlt oder der Server ihn nicht annimmt: Flowplan sendet ihn später.",
+  "en": "A page that couldn't load without a connection now always loads by itself once you're back online. A new page title is no longer lost without a connection or when the server can't take it: Flowplan sends it later.",
+  "fr": "Une page qui n’a pas pu se charger sans connexion se charge maintenant toujours d’elle-même dès que vous êtes de nouveau en ligne. Un nouveau titre de page n’est plus perdu sans connexion ou en cas d’erreur du serveur : Flowplan l’envoie plus tard.",
+  "zh": "因断网未能加载的页面，在恢复联网后现在总会自动加载。没有连接或服务器无法接收时，新的页面标题也不会再丢失：Flowplan 稍后会发送。"
 }
