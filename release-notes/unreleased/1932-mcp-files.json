@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "KI-Assistenten können über MCP PDFs, Videos, Audio, Tabellen und Office-Dateien sichtbar in eine Seite einfügen. Schreiben sie eine Seite neu, bleiben eingebettete Dateien und Videos erhalten, statt zu einfachen Links zu werden.",
+  "en": "AI assistants can show PDFs, videos, audio, spreadsheets and Office files in a page through MCP. When they rewrite a page, embedded files and videos stay instead of turning into plain links.",
+  "fr": "Les assistants IA peuvent afficher des PDF, vidéos, fichiers audio, tableurs et documents Office dans une page via MCP. Lorsqu’ils réécrivent une page, les fichiers et vidéos intégrés restent au lieu de devenir de simples liens.",
+  "zh": "AI 助手可以通过 MCP 在页面中直接显示 PDF、视频、音频、电子表格和 Office 文件。重写页面时，嵌入的文件和视频会保留，不再变成普通链接。",
+  "issues": [
+    1932
+  ]
+}

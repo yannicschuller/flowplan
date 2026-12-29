@@ -11882,6 +11882,7 @@
     "::linkcard[Titel]{url=\"https://…\" description=\"…\"} Eine Linkkarte (nur https)",
     "::embed[Seite]{page= heading=\"Abschnitt\"} Eine eingebettete Seite oder ein Abschnitt daraus",
     "![[Seite#Abschnitt]] Dasselbe über den Titel, wie in Obsidian",
+    "::file[Plan.pdf]{id=} Eine hochgeladene Datei, sichtbar in der Seite: PDF, Video, Audio, Tabelle, Office- und 3D-Datei. display=compact zeigt die kleine Karte, width (25, 50, 75) die Breite {since=0.17.1}",
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
@@ -11900,6 +11901,7 @@
    "paragraphs": [
     "– Erwähnungen nur von aktiven Mitgliedern des Arbeitsbereichs, die die Seite öffnen dürfen – Gäste erwähnen niemanden außer sich selbst, wie im Editor. Das Label ist der Name der Person; ein mit der Seite gelesenes Label bleibt, wie es war.",
     "– Seiten werden nur erwähnt und eingebettet, wenn du sie lesen darfst, im selben Arbeitsbereich. Eine Einbettung zeigt ihren Inhalt jedem Leser mit seinen eigenen Rechten.",
+    "– Dateien zeigst du nur, wenn du sie lesen darfst. Andere eingebettete Inhalte wie YouTube (::embed{url=…}) bleiben beim Zurückschreiben erhalten, neue fügst du im Editor ein. {since=0.17.1}",
     "– Journaltage: Der heutige Eintrag wird angelegt, falls er fehlt (wie bei @heute); andere Tage müssen existieren.",
     "– Linkkarten behalten ihr Bild nur, wenn die Seite diese Karte schon damit hatte: Ein Assistent kann keine fremden Bilder hinzufügen, die beim Öffnen der Seite laden (siehe Keine fremden Bilder).",
     "– Danach läuft alles durch dieselbe Bereinigung wie im Editor und wird wie eine Bearbeitung gespeichert: Versionen, Erwähnungen, Benachrichtigungen und Webhooks funktionieren wie gewohnt.",
@@ -12120,7 +12122,7 @@
    "heading": "Dateien hochladen",
    "anchor": "dateien-hochladen",
    "paragraphs": [
-    "upload_file legt ein Bild oder eine Datei bei einer Seite ab – als Base64 in content mit name oder von einer öffentlichen https-Adresse in url (keine internen Adressen). Zurück kommen /api/files/ und ein markdown (Bild oder Link) für update_page oder append_to_page; mit asFilePage wird die Datei eine eigene Seite. Es gelten die Regeln der Oberfläche: Schreibrechte, deine Upload-Größe, dein Speicher und das Kontingent des Arbeitsbereichs; SVG und HTML werden Downloads. Eine Anfrage darf 2 MB haben, Base64 nimmt also etwa 1,4 MB – größere Dateien über url.",
+    "upload_file legt ein Bild oder eine Datei bei einer Seite ab – als Base64 in content mit name oder von einer öffentlichen https-Adresse in url (keine internen Adressen). Zurück kommen /api/files/ und ein markdown für update_page oder append_to_page: ein Bild, bei PDF, Video, Audio, Tabellen und Office-Dateien ein ::file-Block mit Vorschau, sonst ein Link; mit asFilePage wird die Datei eine eigene Seite. Es gelten die Regeln der Oberfläche: Schreibrechte, deine Upload-Größe, dein Speicher und das Kontingent des Arbeitsbereichs; SVG und HTML werden Downloads. Eine Anfrage darf 2 MB haben, Base64 nimmt also etwa 1,4 MB – größere Dateien über url.",
     "rename_file benennt eine hochgeladene Datei um (fileId, die ID in /api/files/, und der neue name); die Endung bleibt, wie beim Umbenennen in Flowplan. {since=0.15.0}",
     "Für Dateien von deinem Rechner gibt es create_upload_link (pageId, name): Der Assistent bekommt einen Link und schickt die Datei selbst dorthin, etwa mit curl -T foto.jpg \"\". So geht sie direkt zu Flowplan, nicht durch das KI-Modell und nicht über eine öffentliche Adresse, und auch große Dateien klappen. Der Link nimmt genau eine Datei an und gilt 10 Minuten; mit dem API-Token endet auch er. Die Antwort ist dieselbe wie bei upload_file. Das können Assistenten, die Befehle ausführen (Claude Code, Codex, Cursor), nicht der reine Chat im Browser. {since=0.17.0}",
     "upload_file_version ersetzt den Inhalt einer Datei durch eine neue Version (fileId und content oder url); die Adresse bleibt. list_file_versions listet die Versionen, restore_file_version stellt eine wieder her. Alle drei brauchen Schreibrecht auf der Seite der Datei. {since=0.17.0}",
@@ -34634,6 +34636,7 @@
     "::linkcard[Title]{url=\"https://…\" description=\"…\"} A link card (https only)",
     "::embed[Page]{page= heading=\"Section\"} A live embed of a page or one section",
     "![[Page#Section]] The same by title, as in Obsidian",
+    "::file[plan.pdf]{id=} An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. display=compact shows the small card, width (25, 50, 75) sets the width {since=0.17.1}",
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
@@ -34652,6 +34655,7 @@
    "paragraphs": [
     "– Mentions only of active members of the workspace who may open the page – guests mention nobody but themselves, as in the editor. The label is the person's name; a label read with the page stays as it was.",
     "– Pages are mentioned and embedded only when you may read them, in the same workspace. An embed shows its content to each reader with their own rights.",
+    "– Files are shown only when you may read them. Other embedded content such as YouTube (::embed{url=…}) stays when a page is written back; add new ones in the editor. {since=0.17.1}",
     "– Journal days: today's entry is created if it is missing (as with @today); other days must exist.",
     "– Link cards keep their picture only if the page already had that card with it: an assistant can't add outside pictures that load when someone opens the page (see No remote images).",
     "– Everything then goes through the same cleaning as the editor and is saved like an edit: versions, mentions, notifications and webhooks work as usual.",
@@ -34872,7 +34876,7 @@
    "heading": "Upload files",
    "anchor": "upload-files",
    "paragraphs": [
-    "upload_file stores a picture or file on a page – base64 content with a name, or a public https url (no internal addresses). It returns /api/files/ and a markdown snippet (picture or link) for update_page or append_to_page; asFilePage makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use url for larger files.",
+    "upload_file stores a picture or file on a page – base64 content with a name, or a public https url (no internal addresses). It returns /api/files/ and a markdown snippet for update_page or append_to_page: a picture, a ::file block with a preview for PDFs, videos, audio, spreadsheets and Office files, else a link; asFilePage makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use url for larger files.",
     "rename_file renames an uploaded file (fileId, the ID in /api/files/, and the new name); the extension stays, as when you rename in Flowplan. {since=0.15.0}",
     "For files on your computer there is create_upload_link (pageId, name): the assistant gets a link and sends the file there itself, for example with curl -T photo.jpg \"\". It goes straight to Flowplan, not through the AI model and not over a public address, and large files work too. The link takes exactly one file and is valid for 10 minutes; it also ends with the API token. The answer is the same as for upload_file. This works with assistants that can run commands (Claude Code, Codex, Cursor), not with a plain chat in the browser. {since=0.17.0}",
     "upload_file_version replaces the content of a file with a new version (fileId and content or url); the address stays. list_file_versions lists the versions, restore_file_version restores one. All three need edit rights on the file's page. {since=0.17.0}",

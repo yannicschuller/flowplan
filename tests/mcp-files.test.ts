@@ -125,13 +125,16 @@ test("a base64 picture is stored on the page and its Markdown works in update_pa
   assert.equal(data.markdown, `![pixel](/api/files/${data.id})`);
 });
 
-test("other files get a link; with asFilePage the file becomes a page of its own", async () => {
+test("a PDF gets its block (#1932), other files a link; with asFilePage the file becomes a page of its own", async () => {
   const pdf = await ok(benWrite, { pageId: doc, content: Buffer.from("%PDF-1.4 test").toString("base64"), name: "Spec [v2].pdf" });
   assert.equal(pdf.mime, "application/pdf");
-  assert.equal(pdf.markdown, `[Spec \\[v2\\].pdf](</api/files/${pdf.id}>)`);
+  assert.equal(pdf.markdown, `::file[Spec \\[v2\\].pdf]{id=${pdf.id}}`);
   const updated = await call(benWrite, "append_to_page", { pageId: doc, markdown: pdf.markdown });
   assert.equal(updated.error, false, updated.text);
-  assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", doc))!.html, new RegExp(`href="/api/files/${pdf.id}"`));
+  assert.match((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", doc))!.html, new RegExp(`data-pdf="/api/files/${pdf.id}" data-title="Spec \\[v2\\].pdf"[^>]*data-display="full"`));
+  // A file that is no PDF inside stays a link, whatever its name says.
+  const zip = await ok(benWrite, { pageId: doc, content: Buffer.from("PK\u0003\u0004zip").toString("base64"), name: "data.zip" });
+  assert.equal(zip.markdown, `[data.zip](</api/files/${zip.id}>)`);
 
   const own = await ok(benWrite, { asFilePage: true, parentId: doc, content: Buffer.from("%PDF-1.4 test").toString("base64"), name: "Handbook.pdf" });
   assert.ok(own.page);

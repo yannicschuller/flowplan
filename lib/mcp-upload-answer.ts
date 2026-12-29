@@ -3,6 +3,8 @@
 import { appUrl, HttpError } from "./auth";
 import { requirePlaintext } from "./e2ee-server";
 import { requireUnlocked } from "./journal-extras";
+import { uploadedFileBlock } from "./file-blocks";
+import { formatAttributes } from "./markdown-directives";
 import { markdownLink, markdownText } from "./markdown";
 import { requirePage } from "./permissions";
 import type { Identity } from "./types";
@@ -31,7 +33,11 @@ export function uploadAnswer(stored: Stored, { claimed, size, pageId, alt: given
     // After the location was removed from a photo.
     size,
     pageId: stored.page?.id ?? pageId,
-    markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
+    markdown: picture
+      ? `![${markdownText(alt)}](${stored.url})`
+      : uploadedFileBlock({ url: stored.url, name: stored.name, type: stored.mime }).type === "media"
+        ? `::file[${markdownText(stored.name)}]${formatAttributes({ id: stored.id })}`
+        : markdownLink(stored.name, stored.url),
     ...(stored.page ? { page: { id: stored.page.id, title: stored.page.title, url: `${base}/#page=${stored.page.id}` } } : {}),
     // The type was not kept (SVG, HTML, or not what the content is).
     ...(stored.mime === "application/octet-stream" && claimed !== stored.mime

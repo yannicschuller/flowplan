@@ -31,6 +31,7 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `::linkcard[Title]{url="https://…" description="…"}` | A link card (https only) |
 | `::embed[Page]{page=<ID> heading="Section"}` | A [live embed](/links-and-mentions#embedding-pages) of a page or one section |
 | `![[Page#Section]]` | The same by title, as in Obsidian |
+| `::file[plan.pdf]{id=<file ID>}` | An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. `display=compact` shows the small card, `width` (25, 50, 75) sets the width {since=0.17.1} |
 | `::toc{depth=3}` | Table of contents down to heading level 1–4 |
 | `::subpages{depth=1 sort=tree}` | The sub-page list (`depth` 1–3, `sort` `tree`, `title` or `updated`) |
 | `::recent{scope=space limit=10}` | Recently updated pages (`scope` `space` or `workspace`) |
@@ -55,6 +56,7 @@ Attributes are `name=value`; values with spaces go in double quotes. A label in 
 
 - **Mentions** only of active members of the workspace who may open the page – guests mention nobody but themselves, as in the editor. The label is the person's name; a label read with the page stays as it was.
 - **Pages** are mentioned and embedded only when you may read them, in the same workspace. An embed shows its content to each reader with their own rights.
+- **Files** are shown only when you may read them. Other embedded content such as YouTube (`::embed{url=…}`) stays when a page is written back; add new ones in the editor. {since=0.17.1}
 - **Journal days**: today's entry is created if it is missing (as with **@today**); other days must exist.
 - **Link cards** keep their picture only if the page already had that card with it: an assistant can't add outside pictures that load when someone opens the page (see [No remote images](/mcp#security-notes)).
 - Everything then goes through the same cleaning as the editor and is saved like an edit: versions, mentions, notifications and webhooks work as usual.
