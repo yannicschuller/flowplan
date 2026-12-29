@@ -880,7 +880,15 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
     const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
     const stored = page.waitForResponse((r) => r.url().endsWith("/api/mail/vault") && r.request().method() === "PUT");
-    await settings.getByLabel("Website-Symbole neben den Mails zeigen").click();
+    // The tick shows at once, also while the vault is still being saved.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/mail/vault", async (route) => {
+      if (route.request().method() === "PUT") await held;
+      await route.fallback();
+    });
+    await settings.getByLabel("Website-Symbole neben den Mails zeigen").check();
+    release();
     expect((await stored).status()).toBe(200);
     expect(((await stored).request().postDataJSON() as { icons?: boolean }).icons).toBe(true);
     await expect(settings.getByLabel("Website-Symbole neben den Mails zeigen")).toBeChecked();
