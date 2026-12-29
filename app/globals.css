@@ -9307,12 +9307,17 @@ button.record-value:focus-visible {
   padding: 0 6px;
   border-radius: var(--radius-xs);
   background: var(--surface);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: var(--border);
   text-underline-offset: 3px;
+}
+a.relation-chip {
+  color: var(--text);
+}
+a.relation-chip:hover {
+  text-decoration-color: currentColor;
 }
 /* Beside the text the column is narrow: the names take a share of it. */
 .row-columns.properties-side .row-property:has(> .row-property-name) {

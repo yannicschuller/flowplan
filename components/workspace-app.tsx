@@ -53,6 +53,7 @@ import { applyQueue, onlyTitle, waitingTitle } from "@/lib/offline-queue";
 import { isOfflinePageKind, localPage as localPageOf, localPageChange, offlineTemplate, pageChange, withLocalPages, type LocalState } from "@/lib/offline-create";
 import { isPendingPage, sendPendingNow } from "@/lib/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "./offline-mark";
+import { chatUnsentFlag } from "@/lib/chat-unsent-flag";
 import { STUDY_PENDING, studyPendingFlag } from "@/lib/study-pending-flag";
 import { draftKey, draftSent, keyed, newIdempotencyKey } from "@/lib/idempotency-key";
 import {
@@ -1176,7 +1177,7 @@ export default function WorkspaceApp({
     backOnline({
       waiting: () => {
         const notes = unsentStorage();
-        return queueWaits.current || studyPendingFlag() || !!(notes && unsentEntries(notes, bootState.user.id).length);
+        return queueWaits.current || studyPendingFlag() || chatUnsentFlag(bootState.user.id) || !!(notes && unsentEntries(notes, bootState.user.id).length);
       },
       onSent: () => {
         if (!currentToast()) showToast({ text: tr("Wieder online, alles übertragen.", "Back online, everything sent."), duration: 4000 });

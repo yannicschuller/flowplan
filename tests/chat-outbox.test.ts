@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { chatDraftKey, forgetChatDrafts, forgetConversationDrafts, writeChatDraft } from "../lib/chat-drafts";
 import { dropUnsent, forgetUnsentInTab, inOrder, keepUnsent, onUnsentChange, UNSENT_DAYS, unsentKey, unsentOf } from "../lib/chat-outbox";
 import { PENDING_SEQ, type ChatMessage } from "../lib/chat-client";
+import { chatUnsentFlag } from "../lib/chat-unsent-flag";
 
 const NOW = 1_800_000_000_000;
 const memory = () => {
@@ -91,4 +92,21 @@ test("messages of one conversation go out one after the other, also behind a ref
     });
   await Promise.all([inOrder("c", task("a", 30)), inOrder("c", task("b", 5, true)).catch(() => {}), inOrder("c", task("d", 1))]);
   assert.deepEqual(log, ["a>", "<a", "b>", "<b", "d>", "<d"]);
+});
+
+// "Back online, everything sent." must not be said beside "Not sent.".
+test("an unsent message is known without the chat: in this tab, on the device, only one's own", () => {
+  reload();
+  const s = memory();
+  assert.equal(chatUnsentFlag("u1", s), false);
+  keepUnsent("u1", message("a"), false, s, NOW);
+  assert.equal(chatUnsentFlag("u1", s), true, "encrypted: only in the tab");
+  assert.equal(chatUnsentFlag("u2", s), false);
+  dropUnsent("u1", "c1", ["a"], s, NOW);
+  assert.equal(chatUnsentFlag("u1", s), false);
+  keepUnsent("u1", message("b"), true, s, NOW);
+  reload();
+  assert.equal(chatUnsentFlag("u1", s), true, "kept on the device");
+  dropUnsent("u1", "c1", ["b"], s, NOW);
+  assert.equal(chatUnsentFlag("u1", s), false);
 });

@@ -24,6 +24,8 @@ export const rollupAggregates = [
   "latest_date",
   "date_range",
 ] as const;
+// A rollup that shows the values themselves instead of a calculation.
+export const listsValues = (field: Pick<Field, "aggregate">) => field.aggregate === "show_original" || field.aggregate === "show_unique";
 export type RollupAggregate = (typeof rollupAggregates)[number];
 export const aggregateNames: Record<RollupAggregate, string> = {
   count: "Verknüpfte Einträge zählen",

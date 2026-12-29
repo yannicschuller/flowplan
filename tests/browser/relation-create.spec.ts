@@ -125,6 +125,9 @@ test("a table cell creates and links the missing record too", async ({ page }, i
   await search.press("ArrowUp");
   await expect(page.locator(".relation-create")).toBeFocused();
   await page.keyboard.press("Enter");
+  // The list stays open for more (#1941).
+  await expect(page.getByRole("checkbox", { name: "Beispiel", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".data-table .relation-links").getByRole("link", { name: "Beispiel", exact: true })).toBeVisible();
   const created = (await rows(customers)).filter((r) => r.cells.title === "Beispiel");
   expect(created).toHaveLength(1);
@@ -222,6 +225,48 @@ test("the relation picker filters by the linked database's properties", async ({
   await expect(picker.getByText("2 ausgewählt · 5 Treffer")).toBeVisible();
 
   expect(errors).toEqual([]);
+  for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
+});
+
+test("a table cell's list stays open for several records and closes with a click elsewhere", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones show the records as a list.");
+  test.setTimeout(120_000);
+  const db = await setup(page, `mehrere${Date.now()}`, customerFields);
+  const { command, rows, customers, orders, order } = db;
+  await customersFor(db);
+  const linked = async () => ((await rows(orders)).find((r) => r.id === order)?.cells.customer as string[] | undefined)?.length ?? 0;
+  const before = await linked();
+  await page.goto(`/#page=${orders}`);
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  const cell = page.locator(`tr[data-row-id="${order}"]`).locator("td", { has: page.locator(".relation-links") });
+  const picker = page.locator(".relation-picker");
+  await cell.click();
+  const free = picker.locator(".relation-options input:not(:checked)");
+  const count = await free.count();
+  expect(count).toBeGreaterThan(1);
+  await free.first().click();
+  await expect(free).toHaveCount(count - 1);
+  await expect.poll(linked).toBe(before + 1);
+  // Longer than the editor waits before it closes.
+  await page.waitForTimeout(300);
+  await free.first().click();
+  await expect.poll(linked).toBe(before + 2);
+  await page.waitForTimeout(300);
+  await expect(picker).toBeVisible();
+  await page.locator(".page-title, h1").first().click();
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator(`tr[data-row-id="${order}"] .relation-links a`)).toHaveCount(before + 2);
+  // By keyboard: the ticked box keeps the focus, Escape closes.
+  await cell.click({ position: { x: 2, y: 2 } });
+  await expect(picker.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect.poll(linked).not.toBe(before + 2);
+  await page.waitForTimeout(300);
+  await expect(picker.locator(".relation-options input").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
   for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
 });
 

@@ -6,6 +6,7 @@
 // them – not with every signed-in page, which imports this module too.
 // Still rendered on the server, their files preloaded with the page.
 import dynamic from "next/dynamic";
+import { pageCode } from "@/lib/page-code";
 
-export const SignIn = dynamic(() => import("./login"));
-export const SecondFactorRequired = dynamic(() => import("./two-factor").then((m) => m.TwoFactorRequired));
+export const SignIn = dynamic(() => pageCode(() => import("./login")));
+export const SecondFactorRequired = dynamic(() => pageCode(() => import("./two-factor").then((m) => m.TwoFactorRequired)));

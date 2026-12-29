@@ -15,6 +15,7 @@ import { all, one, run, id, nowText } from "./db";
 import { packVersion } from "./version-payload";
 import { requirePage } from "./permissions";
 import { rowGrants, rowRoleResolver } from "./row-access";
+import { parentField } from "./subtasks";
 import { HttpError } from "./auth";
 import { assertFieldsWritable } from "./field-access";
 import { replaceRowDocument } from "./row-documents";
@@ -451,6 +452,8 @@ export async function bulkRows(
       .min(1)
       .max(ROWS_BULK_MAX)
       .parse(input.rows);
+  // "Als Untereintrag duplizieren" (#1939): each copy below its original.
+  const below = operation === "duplicate" && z.boolean().optional().parse(input.asSubRecord) === true;
   if (new Set(selected.map((r) => r.id)).size !== selected.length)
     throw new HttpError(400, "Doppelte Einträge in der Auswahl.");
   const access = await rowRoleResolver(user, page);
@@ -479,6 +482,11 @@ export async function bulkRows(
       pageId,
     ))!,
     fields: Field[] = JSON.parse(db.fields);
+  const parent = below ? parentField(fields) : undefined;
+  if (below) {
+    if (!parent) throw new HttpError(400, "Diese Datenbank hat keine Eigenschaft „Übergeordneter Eintrag“.");
+    await assertFieldsWritable(user, page, fields, [parent.id]);
+  }
   const patch =
     operation === "update"
       ? (await validateCellPatch(user, page, fields, input.cells))
@@ -508,6 +516,7 @@ export async function bulkRows(
           cells[f.id] = cells[f.id].map(
             (rid: string) => mapping.get(rid) || rid,
           );
+      if (parent) cells[parent.id] = [row.id];
       const rid = mapping.get(row.id)!;
       // "Dupliziert von …" in the copy's activity (#1091).
       await withRowActivity({ k: "duplicate", from: row.id }, () => run(

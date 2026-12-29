@@ -956,6 +956,21 @@
   padding-left: 0;
   text-align: left;
 }
+/* Linked records open on a tap: as high as a finger needs, with the gap. */
+.record-dialog-phone .record-value-wrap.with-links > .record-value-links:has(> a.relation-chip) {
+  gap: 8px;
+  padding-left: 0;
+}
+.record-dialog-phone a.relation-chip {
+  min-height: 36px;
+  padding: 0 10px;
+}
+/* What a rollup lists stands at the right edge, as other values do. */
+.record-dialog-phone .record-value.readonly > .record-value-links {
+  justify-content: flex-end;
+  gap: 8px;
+  padding-block: 4px;
+}
 /* The date with its reminder as a second, quieter line. */
 .phone-date-value {
   display: inline-flex;

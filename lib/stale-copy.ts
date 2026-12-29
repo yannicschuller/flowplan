@@ -91,6 +91,13 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 //   CHECK_GAP), the return to a page (visibilitychange) when a newer build
 //   was seen or the last check is RETURN_GAP ago, and "online" when the
 //   last check found no server. A page of the same build never reloads.
+//   What the running app loads on demand counts as "later" before "load" as
+//   well (part: the bundler's runtime adds its scripts without the async the
+//   page's own have, its style sheets without a precedence): the app tries
+//   those again itself (lib/page-code.ts, components/load-view.tsx), and a
+//   message would cover a working page. One of the page's own files is never
+//   asked for again by anybody: its message without a connection reloads the
+//   page once by itself when the connection is back.
 // - The live server's build comes from the health check's BUILD_HEADER;
 //   its body is not needed and is cancelled (unread, in a page a service
 //   worker controls, the request would stay open).
@@ -132,6 +139,7 @@ var fresh=function(){try{return new URL(location.href).searchParams.has(PARAM)}c
 var recent=function(){var t=0;try{t=Number(sessionStorage.getItem(KEY))||0}catch(e){}var d=Date.now()-t;return fresh()||(t>0&&d>=0&&d<WINDOW)};
 var appPath=function(v){try{var u=new URL(v,location.href);return u.origin===location.origin&&u.pathname.indexOf("/_next/static/")===0}catch(e){return false}};
 var appFile=function(el){if(!el||el.nodeType!==1)return false;var t=el.localName;if(t==="script")return appPath(el.getAttribute("src")||"");return t==="link"&&/(^|\\s)stylesheet(\\s|$)/i.test(el.getAttribute("rel")||"")&&appPath(el.getAttribute("href")||"")};
+var part=function(el){return el.localName==="script"?!el.hasAttribute("async"):initial.length>0&&initial.indexOf(el)<0&&!el.hasAttribute("data-precedence")};
 var styled=function(){try{return getComputedStyle(document.documentElement).getPropertyValue(${JSON.stringify(STYLE_SENTINEL)}).trim()!==""}catch(e){return true}};
 var initial=[];addEventListener("DOMContentLoaded",function(){initial=[].slice.call(document.querySelectorAll('link[rel~="stylesheet"]'))});
 var inline=function(l){try{var u=new URL(l.href);return !!document.querySelector('style[data-flowplan-href="'+CSS.escape(u.pathname+u.search)+'"]')}catch(e){return false}};
@@ -146,9 +154,9 @@ var inner=document.createElement("div");inner.style.maxWidth="420px";var h=docum
 var p=document.createElement("p");p.style.margin="0 0 20px";p.textContent=offline?say("Keine Verbindung – und die gespeicherte Kopie auf diesem Gerät ist unvollständig. Versuche es wieder, wenn du online bist.","No connection – and the copy stored on this device is incomplete. Try again when you are online."):say("Wahrscheinlich wurde Flowplan aktualisiert, während dieses Gerät noch eine ältere Kopie gespeichert hatte.","Flowplan was probably updated while this device still kept an older copy.");
 var button=function(text,run){var b=document.createElement("button");b.type="button";b.textContent=text;b.style.cssText="margin:4px;padding:8px 16px;font:inherit;border-radius:8px;cursor:pointer";b.addEventListener("click",run);return b};
 inner.appendChild(h);inner.appendChild(p);inner.appendChild(button(say("Neu laden","Reload"),function(){reload(false,true)}));inner.appendChild(button(say("Zwischenspeicher leeren","Clear cache"),function(){reload(true,true)}));if(inApp())inner.appendChild(button(say("Profil wechseln","Switch profile"),switchServer));box.appendChild(inner);document.documentElement.appendChild(box)};
-var fail=function(kind){if(done||busy)return;if(isCopy()){if(kind==="boot"){done=true;post({type:"staleCopy",build:BUILD,copy:true});setTimeout(function(){message(navigator.onLine===false)},3000)}return}busy=true;asked=Date.now();server().then(function(answer){busy=false;retry=!answer;var s=step(kind,BUILD,answer,recent());if(s==="none")return;done=true;if(s==="reload")reload(false,!!(answer&&answer.build&&answer.build!==BUILD));else message(!answer)})};
+var fail=function(kind){if(done||busy)return;if(isCopy()){if(kind==="boot"){done=true;post({type:"staleCopy",build:BUILD,copy:true});setTimeout(function(){message(navigator.onLine===false)},3000)}return}busy=true;asked=Date.now();server().then(function(answer){busy=false;retry=!answer;var s=step(kind,BUILD,answer,recent());if(s==="none")return;done=true;if(s==="reload")reload(false,!!(answer&&answer.build&&answer.build!==BUILD));else{message(!answer);if(!answer)addEventListener("online",function(){if(!recent())reload(false,true)})}})};
 var check=function(gap){if(Date.now()-asked>=gap)fail("later")};
-addEventListener("error",function(e){if(appFile(e.target))fail(loaded?"later":"boot");else if(e.error&&e.error.name==="ChunkLoadError")fail("later");else if(loaded&&e.error)check(${CHECK_GAP})},true);
+addEventListener("error",function(e){if(appFile(e.target))fail(loaded||part(e.target)?"later":"boot");else if(e.error&&e.error.name==="ChunkLoadError")fail("later");else if(loaded&&e.error)check(${CHECK_GAP})},true);
 addEventListener("unhandledrejection",function(e){if(e.reason&&e.reason.name==="ChunkLoadError")fail("later")});
 addEventListener(${JSON.stringify(STALE_CHUNK_EVENT)},function(){fail("later")});
 addEventListener(${JSON.stringify(CHECK_EVENT)},function(){check(${CHECK_GAP})});

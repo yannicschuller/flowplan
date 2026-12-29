@@ -6,8 +6,9 @@
 // which also removes them on signing out). Sending again uses the same id: the
 // server answers a repeat with the stored message.
 import type { ChatMessage } from "./chat-client";
+import { UNSENT_PREFIX, unsentTab } from "./chat-unsent-flag";
 
-export const UNSENT_PREFIX = "flowplan-chat-unsent:";
+export { UNSENT_PREFIX };
 export const UNSENT_DAYS = 30;
 export const UNSENT_PER_CONVERSATION = 50;
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -21,7 +22,7 @@ const here = (): Store | null => {
 };
 export const unsentKey = (userId: string, channelId: string) => `${UNSENT_PREFIX}${userId}:${channelId}`;
 
-const tab = new Map<string, ChatMessage[]>();
+const tab = unsentTab as Map<string, ChatMessage[]>;
 const listeners = new Set<() => void>();
 export const onUnsentChange = (listener: () => void) => {
   listeners.add(listener);

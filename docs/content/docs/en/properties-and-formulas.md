@@ -119,19 +119,21 @@ Everyone sees only the properties they may read. When you rename an event in the
 
 :::
 
-The list of target databases is grouped by space. When a title exists twice, the parent page (**Notes · Areas**) or, across spaces, the space (**Notes · Family**) follows it. Other database pickers work the same way. {since=0.11.6}
+The list of target databases is grouped by space. When a title exists twice, the parent page (**Notes · Areas**) or, across spaces, the space (**Notes · Family**) follows it. {since=0.11.6}
 
 {since=0.16.0} To link a missing record, type its title and choose **Create “Example Foundation” in Customers** at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.
 
 {since=0.17.0} **Filter** below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.
 
-{since=0.17.0} **Filter when choosing** in the relation's settings opens the picker already filtered, for example by **Type: Workshop** or a date in **This month**. You can change or remove it while choosing. Conditions on properties someone may not see don't apply to them. Another target database clears it.
+{since=0.17.0} **Filter when choosing** in the relation's settings opens the picker already filtered, for example by **Type: Workshop** or a date in **This month**. You can change or remove it while choosing. Conditions on properties someone may not see don't apply. Another target database clears it.
 
-Relations appear as links in the record. The database search and relation filters know the linked records by name.
+{since=0.17.1} In a table the list stays open until you click elsewhere. In an opened record relations are links.
+
+Database search and relation filters know linked records by name.
 
 In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}
 
-Linked records show their icon. Clicking one opens it in a window over the current table. **Open in database** switches to the record's own database.
+Linked records show their icon. A click opens it over the table. **Open in database** switches to the record's own database.
 
 ## Rollups
 

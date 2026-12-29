@@ -27,9 +27,10 @@ A property of the type **ID (ticket number)** shows a running number for every r
 
 The type **Parent record (subtasks)** lets records sit below another record of the same database – for example epic → story → task. Flowplan refuses loops.
 
-- **In the record**, the **Subtasks** section lists everything below it with its state; you add new subtasks right there.
+- **In the record**, **Subtasks** lists everything below it with its state; add new ones there.
+- **Right-click → Duplicate as sub-record** (phones: `⋯`) puts a full copy below the original and opens it. {since=0.17.1}
 - **In tables**, **View → Show subtasks as a tree** indents records and lets you fold them.
-- **Subtask progress** is a property of its own: it shows the share of done work across all levels as a bar.
+- **Subtask progress**, its own property, shows the share done across all levels as a bar.
 - **On boards**, **Swimlanes by** with the parent property gives epic swimlanes.
 
 ## When is a record done?
@@ -158,9 +159,9 @@ A property of the type **Time tracking** adds up the time worked on a record. Op
 - **In the view**: **Configure view → Show time tracking button** (table, list, board, gallery; off by default) puts ▶️ on every record to start your timer; the running one shows ⏹️ and the time. {since=0.14.0}
 - **Add time**: a duration as `45m`, `1h 30m` or `1.5h`, with a date and a note. Owners can also add another member's time. {since=0.17.0}
 - **Correcting**: you delete your own entries, owners everyone's.
-- **… → Time report**: the time report of this database, switchable to the whole workspace (see [Time reports and billing](#time-reports-and-billing)). All databases: **Settings → Time**.
+- **… → Time report**: this database's [time report](#time-reports-and-billing), switchable to the whole workspace. All databases: **Settings → Time**.
 
-Wrong record? **Undo** in the **Timer started: …** notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}
+Wrong record? **Undo** in the **Timer started: …** notice (or ⌘Z / Ctrl+Z) deletes the entry and resumes the previous timer. {since=0.14.2}
 
 ### Time reports and billing
 
@@ -170,7 +171,7 @@ The time report sums up the time entries of a database or of the whole workspace
 - **Filters**: person, database (in the workspace), project, billing status and billable yes/no. **Project** is the record a record's first relation points to (not the parent of subtasks). Records without a relation are listed under **No project**.
 - **Group** by person, project, record, database, day or week. The totals come first (total, open, billed, not billable and – with hourly rates – the amount), then a bar chart and a table per group. Clicking a bar filters by it.
 - **Time entries**: the single entries with date, person, record, project, note, duration and billing status (the first 1000; the export contains all).
-- **Export**: **CSV** (commas, decimal points), **CSV for Excel** with semicolons, decimal commas and a BOM for a German Excel. Cells a spreadsheet would run as a formula start with an apostrophe.
+- **Export**: **CSV** (commas, decimal points), **CSV for Excel** with semicolons, decimal commas and a BOM for a German Excel. Formula-like cells start with an apostrophe.
 - **Print** outputs totals, chart and table (also as PDF); expanded time entries come along.
 
 **Who sees what**: everyone sees their own time entries and the entries of others on records they may read. If the [property's visibility](/properties-and-formulas#property-visibility) hides the time property from someone, they only see their own time there. Own time on a record made private since shows as “Record without access”.

@@ -14,13 +14,14 @@ function browserLocale(): Locale {
 export default function GlobalError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = translate(browserLocale());
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  // Rendering anew does not bring back a file that failed (app/error.tsx).
+  const chunk = (error as { name?: unknown } | null)?.name === "ChunkLoadError";
   useEffect(() => {
     console.error(error);
     // Perhaps a page of an older build (lib/stale-copy.ts, #61, #182): it
     // loads the live one once when the server runs a newer build.
-    const chunk = (error as { name?: unknown } | null)?.name === "ChunkLoadError";
     window.dispatchEvent(new Event(chunk ? STALE_CHUNK_EVENT : CHECK_EVENT));
-  }, [error]);
+  }, [error, chunk]);
   return (
     <html lang={browserLocale()}>
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", background: "Canvas", color: "CanvasText", colorScheme: "light dark" }}>
@@ -31,7 +32,7 @@ export default function GlobalError({ error, retry, reset }: { error: unknown; r
               ? t("Nicht offline verfügbar – versuche es wieder, wenn du online bist.", "Not available offline – try again when you're online.")
               : t("Etwas ist schiefgelaufen.", "Something went wrong.")}
           </h1>
-          <button type="button" style={{ font: "inherit", padding: "8px 16px", borderRadius: 8, cursor: "pointer" }} onClick={() => (navigator.onLine ? retry() : reset())}>
+          <button type="button" style={{ font: "inherit", padding: "8px 16px", borderRadius: 8, cursor: "pointer" }} onClick={() => (!navigator.onLine ? reset() : chunk ? location.reload() : retry())}>
             {t("Erneut versuchen", "Try again")}
           </button>
         </main>

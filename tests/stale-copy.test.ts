@@ -41,6 +41,7 @@ type Element = {
   href?: string;
   listeners: Map<string, (() => void)[]>;
   getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
   setAttribute(name: string, value: string): void;
   appendChild(child: Element): Element;
   addEventListener(type: string, listener: () => void): void;
@@ -56,6 +57,7 @@ function element(localName: string, attrs: Record<string, string> = {}): Element
     isConnected: true,
     listeners: new Map(),
     getAttribute: (name) => el.attrs.get(name) ?? null,
+    hasAttribute: (name) => el.attrs.has(name),
     setAttribute: (name, value) => void el.attrs.set(name, value),
     appendChild: (child) => (el.children.push(child), child),
     addEventListener: (type, listener) => void el.listeners.set(type, [...(el.listeners.get(type) || []), listener]),
@@ -264,6 +266,53 @@ test("offline the page says so instead of reloading", async () => {
   await p.load();
   assert.equal(p.replaced.length, 0);
   assert.match(String(p.message()!.children[0].children[1].textContent), /Keine Verbindung/);
+});
+
+test("the message about the connection goes by itself: back online the page loads again, once", async () => {
+  const p = page({ styled: false, server: null });
+  await p.load();
+  assert.ok(p.message());
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1);
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1, "no loop");
+});
+
+// The connection dropped while the running app loaded a part of its own accord
+// (a script the bundler's runtime added): lib/page-code.ts tries again.
+test("offline a part that did not load covers no working page; an update is still noticed later", async () => {
+  const p = page({ server: null });
+  p.fire("error", { target: element("script", { src: "/_next/static/chunks/part.js" }) });
+  await p.flush();
+  assert.equal(p.message(), undefined);
+  await p.load();
+  assert.equal(p.message(), undefined);
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 0, "the same build: nothing to load again");
+  const old = page({ server: null });
+  old.fire("error", { target: element("script", { src: "/_next/static/chunks/part.js" }) });
+  await old.flush();
+  await old.load();
+  old.net.server = "B";
+  old.fire("online");
+  await old.flush();
+  assert.equal(old.replaced.length, 1);
+});
+
+test("offline one of the page's own scripts is missing: the message, and the page again once back online", async () => {
+  const p = page({ server: null });
+  p.fire("error", { target: element("script", { src: "/_next/static/chunks/own.js", async: "" }) });
+  await p.flush();
+  assert.ok(p.message(), "nobody else asks for it again");
+  p.net.server = "A";
+  p.fire("online");
+  await p.flush();
+  assert.equal(p.replaced.length, 1);
 });
 
 test("a working page asks nobody and drops the reload's mark from its address", async () => {

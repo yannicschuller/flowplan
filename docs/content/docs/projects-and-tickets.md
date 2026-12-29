@@ -27,7 +27,8 @@ Eine Eigenschaft vom Typ **ID (Ticketnummer)** zeigt für jeden Eintrag eine for
 
 Der Typ **Übergeordneter Eintrag (Unteraufgaben)** lässt Einträge unter einem anderen Eintrag derselben Datenbank stehen – etwa Epic → Story → Aufgabe. Schleifen lehnt Flowplan ab.
 
-- **Im Eintrag** listet der Abschnitt **Unteraufgaben** alle darunterliegenden Einträge mit ihrem Stand; neue legst du dort direkt an.
+- **Im Eintrag** listet **Unteraufgaben** alles Darunterliegende mit Stand; neue legst du dort an.
+- **Rechtsklick → Als Untereintrag duplizieren** (Handy: `⋯`) legt eine Kopie mit Eigenschaften und Text unter das Original und öffnet sie. {since=0.17.1}
 - **In Tabellen** zeigt **Ansicht → Unteraufgaben als Baum zeigen** die Einträge eingerückt und auf- und zuklappbar.
 - **Fortschritt der Unteraufgaben** ist eine eigene Eigenschaft: Sie zeigt den erledigten Anteil über alle Ebenen als Balken.
 - **Auf Boards** entstehen Epic-Swimlanes mit **Swimlanes nach** und der Eigenschaft für den übergeordneten Eintrag.
@@ -155,12 +156,12 @@ Eine Ansicht vom Typ **Sprints (Backlog und Planung)** plant Arbeit in Zeitabsch
 Eine Eigenschaft vom Typ **Zeiterfassung** summiert die Zeit, die an einem Eintrag gearbeitet wurde. Optional zeigt sie daneben eine Schätzung aus einer Zahl-Eigenschaft in Stunden.
 
 - **Im Eintrag**: **Start** und **Stopp** – ein laufender Timer pro Person, ein neuer stoppt den alten.
-- **In der Ansicht**: **Ansicht konfigurieren → Zeiterfassung-Knopf zeigen** (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Den Knopf sieht nur, wer an diesem Eintrag Zeit erfassen darf. {since=0.14.0}
+- **In der Ansicht**: **Ansicht konfigurieren → Zeiterfassung-Knopf zeigen** (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Nur wer dort Zeit erfassen darf, sieht den Knopf. {since=0.14.0}
 - **Nachtragen**: Dauer als `45m`, `1h 30m` oder `1,5h`, mit Datum und Notiz. Verantwortliche wählen auch andere Mitglieder; es zählt als deren Zeit. {since=0.17.0}
 - **Korrigieren**: Du löschst eigene Einträge, Verantwortliche alle.
-- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe [Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)). Den über alle Datenbanken gibt es auch unter **Einstellungen → Zeiten**.
+- **… → Zeiten auswerten**: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich ([Zeitberichte und Abrechnung](#zeitberichte-und-abrechnung)); diesen auch unter **Einstellungen → Zeiten**.
 
-Timer am falschen Eintrag gestartet? **Rückgängig** im kurzen Hinweis **Timer gestartet: …** (oder ⌘Z / Strg+Z) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}
+Falscher Eintrag? **Rückgängig** im Hinweis **Timer gestartet: …** (oder ⌘Z / Strg+Z) löscht den Zeiteintrag und lässt den vorigen Timer weiterlaufen. {since=0.14.2}
 
 ### Zeitberichte und Abrechnung
 
@@ -170,7 +171,7 @@ Der Zeitbericht fasst die Zeiteinträge einer Datenbank oder des ganzen Arbeitsb
 - **Filter**: Person, Datenbank (im Arbeitsbereich), Projekt, Abrechnungsstatus und abrechenbar ja/nein. **Projekt** ist der Eintrag, auf den die erste Relation eines Eintrags zeigt (nicht die Eltern-Relation von Unteraufgaben). Einträge ohne Relation stehen unter **Ohne Projekt**.
 - **Gruppieren** nach Person, Projekt, Eintrag, Datenbank, Tag oder Woche. Oben stehen die Summen (gesamt, offen, abgerechnet, nicht abrechenbar und – mit Stundensätzen – der Betrag), darunter ein Balkendiagramm und eine Tabelle je Gruppe. Ein Klick auf einen Balken filtert danach.
 - **Zeiteinträge**: die einzelnen Einträge mit Datum, Person, Eintrag, Projekt, Notiz, Dauer und Abrechnungsstatus (die ersten 1000; der Export enthält alle).
-- **Export**: **CSV** (Komma, Dezimalpunkt), **CSV für Excel** mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Zellen, die eine Tabellenkalkulation als Formel ausführen würde, beginnen mit einem Apostroph.
+- **Export**: **CSV** (Komma, Dezimalpunkt), **CSV für Excel** mit Semikolon, Dezimalkomma und BOM für ein deutsches Excel. Formelartige Zellen beginnen mit einem Apostroph.
 - **Drucken** gibt Summen, Diagramm und Tabelle aus (auch als PDF); aufgeklappte Zeiteinträge kommen mit.
 
 **Wer was sieht**: Jede Person sieht ihre eigenen Zeiteinträge und die Einträge anderer an Datensätzen, die sie lesen darf. Ist die Zeiterfassungs-Eigenschaft für jemanden [verborgen](/properties-and-formulas#sichtbarkeit-von-eigenschaften), sieht er dort nur seine eigenen Zeiten. Eigene Zeiten an einem Datensatz, der inzwischen privat ist, erscheinen ohne Titel als „Eintrag ohne Zugriff“.

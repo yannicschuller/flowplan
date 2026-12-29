@@ -83,6 +83,24 @@ test("nothing written in the chat gets lost on a slow or missing connection", as
     await expect(field).toBeVisible({ timeout: 60_000 });
     await expect(message("kommt nicht an")).toBeVisible();
     await expect(message("doch nicht")).toHaveCount(0);
+
+    // The connection is back, the message is not sent: "everything sent" is
+    // said only once it is.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    const offline = page.locator(".offline-status-button"),
+      allSent = page.getByText("Wieder online, alles übertragen.");
+    await context.setOffline(true);
+    await expect(offline).toBeVisible({ timeout: 15_000 });
+    await field.fill("ohne Netz");
+    await field.press("Enter");
+    await expect(message("ohne Netz")).toContainText("Nicht gesendet.");
+    await context.setOffline(false);
+    await expect(offline).toHaveCount(0, { timeout: 15_000 });
+    // It looks every 0.7 seconds and needs two looks.
+    await page.waitForTimeout(3_000);
+    await expect(allSent).toHaveCount(0);
+    await message("ohne Netz").getByRole("button", { name: "Erneut senden" }).click();
+    await expect(allSent).toBeVisible({ timeout: 15_000 });
   } finally {
     await context.close();
     db.close();

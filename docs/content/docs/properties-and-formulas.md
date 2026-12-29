@@ -127,11 +127,13 @@ Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Ti
 
 {since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation **Filter beim Auswählen**, etwa **Typ: Workshop** oder ein Datum in **Dieser Monat**. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.
 
-Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.
+{since=0.17.1} In der Tabelle bleibt die Liste offen, bis du daneben klickst. Im geöffneten Eintrag sind Relationen Links.
 
-In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}
+Datenbanksuche und Relationsfilter kennen die Namen verknüpfter Einträge.
 
-Verknüpfte Einträge zeigen ihr Symbol. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
+In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst. {since=0.11.5}
+
+Verknüpfte Einträge zeigen ihr Symbol. Ein Klick öffnet ihn als Fenster über der Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
 
 ## Rollups
 
