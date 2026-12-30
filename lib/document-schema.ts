@@ -1038,7 +1038,6 @@ export const Indent = Extension.create({
   },
 });
 export const documentExtensions = [
-  PlainTextCopy,
   StarterKit.configure({
     code: false,
     codeBlock: false,
@@ -1099,6 +1098,7 @@ export const documentExtensions = [
   Footnote,
   BlockDirectionExtension,
   BlockColorAttribute,
+  PlainTextCopy,
 ];
 export const documentSchema = () => getSchema(documentExtensions);
 export const Mention = Node.create({
