@@ -244,7 +244,7 @@
 }
 /* …and the selection's one-row style bar below them (globals.css places it
    below the top row: !important as there). */
-.whiteboard.wb-layout-dock .wb-style-bar {
+.whiteboard.wb-layout-dock .wb-style-bar:not([data-moved]) {
   top: calc(56px + var(--wb-inset-top) + var(--wb-head-h, 0px)) !important;
 }
 /* Full screen covers the card; presenting shows the board alone. */

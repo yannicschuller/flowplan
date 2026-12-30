@@ -188,3 +188,94 @@ test("the style bar of a narrow board leaves the selected connector and text fre
   await command({ action: "page.delete", pageId: doc.id });
   await command({ action: "page.delete", pageId: board.id });
 });
+
+// A window that is not maximised (#1958): the compact layout keeps the bar in
+// a row at the top, where it lay on an element near the board's top edge; a
+// turned element counted as if it were not turned; a tall one was covered
+// although there was room beside it.
+test("the style bar leaves elements near the board's edges free in small windows", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Mouse; the window sizes are set here");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const tag = Date.now();
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  const board = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Rand ${tag}`, kind: "whiteboard" });
+  const data = await (await page.request.get(`/api/pages/${board.id}`)).json();
+  const ydoc = new Y.Doc();
+  Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
+  const before = Y.encodeStateVector(ydoc);
+  const add = (props: Record<string, unknown>) => {
+    const map = new Y.Map<unknown>();
+    for (const [k, v] of Object.entries(props)) map.set(k, v);
+    ydoc.getMap("items").set(randomUUID(), map);
+  };
+  add({ type: "text", x: 2000, y: 0, w: 180, h: 32, z: 1, text: "Rechts oben", fontSize: 16 });
+  add({ type: "sticky", x: 0, y: 0, w: 160, h: 160, z: 2, text: "Zettel" });
+  // Turned by a quarter: drawn from y = 910 to 1130, 40 px wide around x = 110.
+  add({ type: "shape", shape: "rectangle", x: 0, y: 1000, w: 220, h: 40, rotation: 90, z: 3, text: "Gedreht", fill: "#ffffff", stroke: "#1f2937", strokeWidth: 2 });
+  add({ type: "shape", shape: "rectangle", x: 0, y: 3000, w: 100, h: 400, z: 4, text: "Hoch", fill: "#ffffff", stroke: "#1f2937", strokeWidth: 2 });
+  await command({
+    action: "whiteboard.sync",
+    pageId: board.id,
+    generation: data.whiteboard.generation,
+    update: Buffer.from(Y.encodeStateAsUpdate(ydoc, before)).toString("base64"),
+  });
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  const open = async (view: { x: number; y: number }) => {
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [`flowplan-board-view:${board.id}`, JSON.stringify({ ...view, zoom: 1 })] as const);
+    await page.goto("about:blank");
+    await page.goto(`/#page=${board.id}`);
+    await expect(wb.locator(".wb-canvas")).toBeVisible();
+  };
+  const click = async (x: number, y: number) => {
+    const canvas = (await wb.locator(".wb-canvas").boundingBox())!;
+    await page.mouse.click(canvas.x + x, canvas.y + y);
+    await expect(bar).toBeVisible();
+  };
+
+  // A narrow window: the bar's row, with the note further down.
+  await page.setViewportSize({ width: 740, height: 760 });
+  await open({ x: -300, y: -330 });
+  await expect(wb).toHaveClass(/wb-layout-dock/);
+  await click(380, 410);
+  const row = await expectClear(wb, "note in the middle", wb.locator(".wb-sticky"));
+  const top = Math.round(row.y - (await wb.boundingBox())!.y);
+  // The note where that row is: the bar goes below it, its menus too.
+  await open({ x: -300, y: -(top - 10) });
+  await click(380, top + 100);
+  const moved = await expectClear(wb, "note at the top", wb.locator(".wb-sticky"));
+  expect(moved.y).toBeGreaterThan(row.y + 100);
+  await bar.getByRole("button", { name: "Tags", exact: true }).click();
+  const menu = bar.locator(".wb-arrange-menu");
+  await expect(menu).toBeVisible();
+  await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  expect(within((await menu.boundingBox())!, (await wb.boundingBox())!)).toBe(true);
+  // Writing in it: still free.
+  await page.keyboard.press("Escape");
+  await page.mouse.dblclick((await wb.boundingBox())!.x + 380, (await wb.boundingBox())!.y + top + 100);
+  const field = wb.locator("textarea.wb-editor");
+  await expect(field).toBeFocused();
+  await expectClear(wb, "note in editing", field);
+
+  // A turned shape 20 px below the board's top edge, right of the title card.
+  await page.setViewportSize({ width: 1500, height: 560 });
+  await open({ x: -700, y: 910 - 20 });
+  await click(810, 130);
+  await expectClear(wb, "turned shape", wb.locator(".wb-shape", { hasText: "Gedreht" }));
+
+  // A tall shape in the middle: neither above nor below, but beside it.
+  await page.setViewportSize({ width: 1900, height: 560 });
+  await open({ x: -360, y: 3000 - 60 });
+  await click(410, 330);
+  await expectClear(wb, "tall shape", wb.locator(".wb-shape", { hasText: "Hoch" }));
+
+  expect(errors).toEqual([]);
+  await command({ action: "page.delete", pageId: board.id });
+});
