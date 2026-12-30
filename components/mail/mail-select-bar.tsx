@@ -53,7 +53,7 @@ export function MailSelectBar({
   ];
   return (
     <>
-      <div className="mail-select-bar" role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
+      <div className="mail-select-bar" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
         <div className="mail-select-head">
           <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} onClick={onClear}>
             <X size={18} />

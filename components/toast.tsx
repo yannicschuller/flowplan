@@ -118,7 +118,8 @@ export function Toaster() {
     return () => document.removeEventListener("fullscreenchange", place);
   }, []);
   // Over a chat the toast stands above the message field, not on it: the
-  // field grows with its text and moves with the keyboard.
+  // field grows with its text and moves with the keyboard. The same for a
+  // selection bar at the bottom, which may come while the toast is there.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -134,10 +135,22 @@ export function Toaster() {
     };
     place();
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-    document.querySelectorAll("[data-toast-above]").forEach((field) => watch?.observe(field));
+    let fields: Element[] = [];
+    const find = () => {
+      const now = [...document.querySelectorAll("[data-toast-above]")];
+      if (now.length === fields.length && now.every((field, i) => field === fields[i])) return;
+      watch?.disconnect();
+      fields = now;
+      fields.forEach((field) => watch?.observe(field));
+      place();
+    };
+    find();
+    const appearing = new MutationObserver(find);
+    appearing.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
     return () => {
+      appearing.disconnect();
       watch?.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);

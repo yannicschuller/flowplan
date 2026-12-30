@@ -965,6 +965,14 @@ test("mail on a phone: a long press selects, taps add, the bar moves and deletes
     await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Papierkorb" }).getByRole("button").tap();
     await expect(rows).toHaveCount(2, { timeout: 30_000 });
     await hold(0);
+    // The undo offer from above may still be there: it stands above the bar.
+    const undo = page.locator(".toast-undo");
+    await expect
+      .poll(async () => {
+        const [toast, below] = [await undo.boundingBox({ timeout: 500 }).catch(() => null), await bar.boundingBox()];
+        return !toast || toast.y + toast.height <= below!.y;
+      })
+      .toBe(true);
     await bar.getByRole("button", { name: "Endgültig löschen" }).tap();
     const question = page.getByRole("alertdialog").filter({ hasText: "endgültig löschen?" });
     await expect(question).toBeVisible();
