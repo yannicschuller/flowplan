@@ -12,6 +12,11 @@
 // also when another one – of this or another vocabulary – has it as an alias
 // (#1877); among equals the first in the list. Scripts written without spaces (Chinese, Japanese, Thai …), and
 // Korean with its attached particles, match inside a run of letters too.
+//
+// A vocabulary can also have its names marked with an "s" at the end (#1965,
+// `plural`): "LTs" is then "LT". That form is not in the trie, it is looked
+// at where a name ends; a name written like this always comes before it, of
+// whichever vocabulary. `find` and `exact` share the rule (entryAt).
 import { foldChar } from "./diacritics";
 import type { VocabularyAnswer, VocabularyList, VocabularyTerm } from "./vocabulary-mark";
 import { VOCABULARY_LIMITS } from "./vocabulary-mark";
@@ -113,8 +118,15 @@ export const markable = (name: string) => {
   return length >= VOCABULARY_LIMITS.min && name.length <= VOCABULARY_LIMITS.max && /[\p{L}\p{N}]/u.test(name);
 };
 
-// `title`: the name is the record's own title, not an alias.
-type Entry = { list: VocabularyList; term: VocabularyTerm; title: boolean };
+// Whether a (folded) name gets an "s" at the end: after a Latin letter, also
+// with digits behind it ("MP3s", not "Version 3s"). Not after s, ß, x and z,
+// which make no plural that way ("Boxs"), nor after a sign ("C++") or in
+// another script.
+const takesS = (folded: string) => /\p{Script=Latin}\p{N}*$/u.test(folded) && !/[sxzß]$/.test(folded);
+
+// `title`: the name is the record's own title, not an alias. `plural`: it is
+// also marked with an "s" at the end.
+type Entry = { list: VocabularyList; term: VocabularyTerm; title: boolean; plural: boolean };
 const charBefore = (text: string, at: number) => {
   if (at <= 0) return "";
   const low = text.charCodeAt(at - 1);
@@ -140,7 +152,7 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
           if (to === undefined) next.set(key, (to = nodes++));
           node = to;
         }
-        const entry = { list, term, title: index === 0 && !term.untitled };
+        const entry = { list, term, title: index === 0 && !term.untitled, plural: !!list.plural && takesS(folded) };
         const there = ends.get(node);
         if (!there) ends.set(node, [entry]);
         else if (!there.some((e) => e.term.id === term.id)) {
@@ -158,18 +170,26 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
     if (!there) known.set(space, (there = matcherOf((list) => appliesIn(list, space))));
     return there;
   };
+  // The term of the name that ends at this node, or – `s` – of the name with
+  // an "s" behind it. Only a small one: "LTS" is another abbreviation.
+  const entryAt = (node: number, s: boolean, fits: (e: Entry) => boolean) => ends.get(node)?.find((e) => (!s || e.plural) && fits(e));
   const matcherOf = (applies: (list: VocabularyList) => boolean): VocabularyMatcher => {
     const usable = [...sizes].reduce((sum, [list, n]) => sum + (applies(list) ? n : 0), 0);
     return {
       size: usable,
       within,
       exact(name, wanted) {
-        let node: number | undefined = 0;
-        for (const unit of foldTerm(name).split("")) {
-          node = next.get(node * 65536 + unit.charCodeAt(0));
-          if (node === undefined) return null;
-        }
-        const found = ends.get(node)?.find((e) => (wanted ? e.list.id === wanted : applies(e.list)));
+        const nodeOf = (part: string) => {
+          let node: number | undefined = 0;
+          for (const unit of foldTerm(part).split("")) {
+            node = next.get(node * 65536 + unit.charCodeAt(0));
+            if (node === undefined) return 0;
+          }
+          return node;
+        };
+        const fits = (e: Entry) => (wanted ? e.list.id === wanted : applies(e.list));
+        const whole = name.trim();
+        const found = entryAt(nodeOf(whole), false, fits) ?? (/\Ss$/.test(whole) ? entryAt(nodeOf(whole.slice(0, -1)), true, fits) : undefined);
         return found ? { list: found.list, term: found.term } : null;
       },
       find(text, { skip, max = Infinity } = {}) {
@@ -185,11 +205,21 @@ export function compileVocabulary(answer: Pick<VocabularyAnswer, "vocabularies">
             continue;
           }
           let best: { at: number; entry: Entry } | null = null;
+          const fits = (e: Entry) => e.term.id !== skip && applies(e.list);
+          // Whether a word ends with the character at `at`.
+          const over = (at: number) => f.end[at] && !joined(charBefore(s, at + 1), charAt(s, at + 1));
           for (let j = i; ; ) {
-            const there = ends.get(node);
-            if (there && f.end[j] && !joined(charBefore(s, j + 1), charAt(s, j + 1))) {
-              const entry = there.find((e) => e.term.id !== skip && applies(e.list));
-              if (entry) best = { at: j, entry };
+            if (ends.has(node) && f.end[j]) {
+              // A name of its own that ends with the "s" comes later in this
+              // walk and takes the place of the automatic form.
+              const s1 = j + 1;
+              if (over(j)) {
+                const entry = entryAt(node, false, fits);
+                if (entry) best = { at: j, entry };
+              } else if (s[s1] === "s" && text.slice(f.from[s1], f.to[s1]) === "s" && over(s1)) {
+                const entry = entryAt(node, true, fits);
+                if (entry) best = { at: s1, entry };
+              }
             }
             if (++j >= s.length) break;
             const to: number | undefined = next.get(node * 65536 + s.charCodeAt(j));

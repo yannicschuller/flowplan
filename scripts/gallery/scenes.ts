@@ -6345,7 +6345,8 @@ const databaseScenes: Scene[] = [
     },
   },
   {
-    // #1799: the switch, how terms are marked and by which property coloured.
+    // #1799: the switch, the -s at the end (#1965), how terms are marked and
+    // by which property coloured.
     id: "database-vocabulary",
     group: "Databases",
     title: "Vocabulary settings of a database",

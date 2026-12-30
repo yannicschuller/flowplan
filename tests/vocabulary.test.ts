@@ -159,6 +159,31 @@ test("imports and templates keep it, without a property that is gone", async () 
   assert.deepEqual((await databaseSettings(target)).vocabulary, { style: "dashed" });
 });
 
+test("with an -s at the end (#1965): off by default, told to readers, copied along", async () => {
+  const listed = async (as: Identity) => (await workspaceVocabulary(as, wid)).vocabularies.find((v) => v.id === db)!;
+  assert.equal("plural" in (await listed(owner)), false);
+  await assert.rejects(settings({ style: "dotted", plural: "yes" }));
+  await settings({ style: "dotted", plural: false });
+  assert.equal("plural" in (await listed(owner)), false);
+  await settings({ style: "dotted", plural: true });
+  assert.equal((await listed(owner)).plural, true);
+  assert.equal((await listed(viewer)).plural, true);
+  // A template, an import, a whole archive.
+  assert.deepEqual(fittingVocabulary({ style: "dashed", plural: true, colorField: "gone" }, fields), { style: "dashed", plural: true });
+  const target = await newDatabase("Import mit s", fields.slice(0, 1));
+  const ctx = { user: owner.id, fields: fields.slice(0, 1), members: new Set([owner.id]), templates: new Map<string, string>(), person: (v: string) => v };
+  await importDatabaseSettings(target, { vocabulary: { style: "dashed", plural: true } }, ctx);
+  assert.deepEqual((await databaseSettings(target)).vocabulary, { style: "dashed", plural: true });
+  const { exportArchive, importArchive } = await import("../lib/archive");
+  const other = await createWorkspace(owner.id, "Kopie mit s");
+  await importArchive(owner, other, await exportArchive(owner, wid));
+  const there = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Glossar'", other))!;
+  assert.equal((await databaseSettings(there.id)).vocabulary?.plural, true);
+  await act({ action: "database.settings", pageId: target, settings: { vocabulary: null } });
+  await settings({ style: "solid" });
+  assert.deepEqual((await databaseSettings(db)).vocabulary, { style: "solid" });
+});
+
 test("only in chosen spaces (#1879): checked, sub-spaces included, nobody learns of a space they cannot see", async () => {
   const newSpace = async (name: string, extra: Record<string, unknown> = {}) => (await act({ action: "space.create", workspaceId: wid, name, ...extra })).id as string;
   const sales = await newSpace("Vertrieb"),

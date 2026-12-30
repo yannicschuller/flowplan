@@ -117,6 +117,7 @@ export async function workspaceVocabulary(user: Identity, workspaceId: string): 
       title: page.title,
       style: settings.style,
       ...(settings.color ? { color: settings.color } : {}),
+      ...(settings.plural ? { plural: true as const } : {}),
       ...(add ? { add: true as const } : {}),
       field: fields[0].id,
       ...(text ? { text: text.id } : {}),

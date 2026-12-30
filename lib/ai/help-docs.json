@@ -21260,6 +21260,19 @@
   {
    "slug": "vocabulary",
    "page": "Vokabular",
+   "heading": "Mehrzahl mit -s markieren",
+   "anchor": "mehrzahl-mit-s-markieren",
+   "paragraphs": [
+    "Schalte im selben Dialog Auch mit -s am Ende markieren ein, dann gehören „APIs“ zu „API“ und „Teams“ zu „Team“, ohne eigene Aliasse. Das gilt für alle Titel und Aliasse des Vokabulars und ist zuerst ausgeschaltet.",
+    "– Ein kleines s am Wortende: „LTS“ bleibt eine andere Abkürzung als „LT“.",
+    "– Kein automatisches -s bekommen Namen, die auf s, ß, x, z, ein Zeichen oder eine einzelne Zahl enden, etwa „Box“, „C++“ oder „Version 3“, und Namen in anderen Schriften. „MP3s“ wird erkannt.",
+    "– Eigene Namen gehen vor: Ist „News“ selbst Titel oder Alias, auch in einem anderen Vokabular, das dort gilt, erscheint dieser Eintrag und nicht „New“.",
+    "Andere Formen wie „Verträge“ trägst du weiter als Alias ein."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
    "heading": "Nur in bestimmten Bereichen markieren",
    "anchor": "nur-in-bestimmten-bereichen-markieren",
    "paragraphs": [
@@ -21298,7 +21311,7 @@
    "heading": "Was markiert wird",
    "anchor": "was-markiert-wird",
    "paragraphs": [
-    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
+    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert, außer du schaltest die Mehrzahl mit -s ein; für andere Formen gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
     "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
     "– Titel vor Alias {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.",
     "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
@@ -44037,6 +44050,19 @@
   {
    "slug": "vocabulary",
    "page": "Vocabulary",
+   "heading": "Mark plurals with an -s",
+   "anchor": "mark-plurals-with-an-s",
+   "paragraphs": [
+    "Switch on Also mark with an -s at the end in the same dialog: “APIs” then belongs to “API” and “Teams” to “Team”, without aliases of their own. It covers every title and alias of the vocabulary and is off at first.",
+    "– One small s at the end of the word: “LTS” stays another abbreviation than “LT”.",
+    "– No automatic -s for names that end in s, ß, x, z, a sign or a number on its own, such as “Box”, “C++” or “Version 3”, and names in other scripts. “MP3s” is recognised.",
+    "– Names of their own come first: if “News” is itself a title or alias, also in another vocabulary that applies there, that record is shown, not “New”.",
+    "Other forms, such as “companies”, are still added as aliases."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
    "heading": "Mark only in certain spaces",
    "anchor": "mark-only-in-certain-spaces",
    "paragraphs": [
@@ -44075,7 +44101,7 @@
    "heading": "What is marked",
    "anchor": "what-is-marked",
    "paragraphs": [
-    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
+    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked unless you switch on plurals with an -s; aliases are there for other forms. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
     "– The longest term wins: “Definition of Done” comes before “Definition”.",
     "– Titles before aliases {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.",
     "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",
