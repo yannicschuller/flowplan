@@ -369,7 +369,6 @@ import {
 import HomeScreen from "./home/home";
 import { relativeTime } from "./home/format";
 import { FocusBar } from "./focus-bar";
-import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
 import { printPage } from "./print-page";
 import { PrintDialogHost, requestPrint } from "./print-dialog";
@@ -546,6 +545,7 @@ const CollectionEditor = dynamic(() => loadView(() => import("./collection-edito
 // Screens and a dialog part not needed for the first paint of a page (the
 // document page's script budget, #1354): loaded when they first show.
 const TrashView = dynamic(() => loadView(() => import("./trash-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const PageGraph = dynamic(() => loadView(() => import("./page-graph").then((m) => ({ default: m.PageGraph }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 const TagView = dynamic(() => loadView(() => import("./tag-view").then((m) => ({ default: m.TagView }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 const SavedTemplates = dynamic(() => loadView(() => import("./saved-templates")), { ssr: false, loading: () => <ListSkeleton rows={3} /> });
 // "Arbeitsbereich erstellen" as a configurator: loads when opened.
@@ -9818,6 +9818,7 @@ export default function WorkspaceApp({
           )}
           {screen === "graph" && (
             <PageGraph
+              key={boot.workspace.id}
               workspaceId={boot.workspace.id}
               currentId={pageId}
               onOpen={(id, rowId) => (rowId ? (location.hash = pageLocationHash({ pageId: id, rowId })) : void openPage(id))}

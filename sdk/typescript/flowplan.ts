@@ -8154,7 +8154,7 @@ export class FlowplanClient {
   }
 
   /** Links between pages as a graph (GET /api/graph) */
-  async graph(query: { workspace: string; days?: "hide" | "month" | "show" }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  async graph(query: { workspace: string; days?: "hide" | "month" | "show"; spaces?: string; databases?: string; linked?: "0" | "1"; relations?: "0" | "1" }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/graph`, { query }, options);
   }
 

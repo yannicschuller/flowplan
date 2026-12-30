@@ -10948,11 +10948,11 @@
    "anchor": "seitenlinks-und-erwaehnungen",
    "paragraphs": [
     "@ sucht Seiten, Einträge aus Datenbanken und Personen – einfach weitertippen, um die Liste zu filtern. Die Pfeiltasten wandern durch die Treffer, Enter fügt den markierten ein. @ öffnet die Liste am Zeilenanfang, nach einem Leerzeichen oder nach einer öffnenden Klammer oder einem Anführungszeichen; mitten im Wort – etwa in einer E-Mail-Adresse wie ada@example.org – wird @ einfach geschrieben. Esc (oder Enter ohne Treffer) schließt die Liste und schreibt @ und den gesuchten Text in den Text. Personen dieses Namens stehen zuerst, Textstellen zuletzt. {since=0.17.1} Journaltage stehen hinter den übrigen Seiten. @heute, @gestern oder ein Datum wie @2026-10-27 bieten unter Link zum Journal-Tag einen Link auf diesen Tag des Journals an. Den Tag als Datum zum Einfügen gibt es dazu – bei @heute direkt unter dem Journal-Link, bei anderen Tagen darüber (siehe Datum und Uhrzeit). {since=0.14.0} Einträge erscheinen mit ihrer Datenbank, etwa „Heizung – Wartung · Notizen“; angeboten werden nur Einträge, die du lesen darfst. Eine Erwähnung einer Person benachrichtigt sie im Posteingang.",
-    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Ältere Links werden beim nächsten Öffnen des Dokuments automatisch umgestellt; Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
+    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
     "Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter Verlinkt von (Seiten) bzw. Verknüpft von (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.",
-    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Offen ist der Standard; deine Wahl gilt für alle Seiten und bleibt in deinem Konto, auch nach dem Neuladen und auf anderen Geräten. {since=0.15.0}",
-    "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt auch im Lesemodus, in Kommentaren, auf veröffentlichten Seiten, in der Vorschau beim Darüberfahren, in der @-Liste, unter Verlinkt von, bei Verwandte Seiten und in der Suche. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
-    "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt für dein Konto auf allen Geräten. Veröffentlichst du eine Seite, übernimmt die Veröffentlichung deine Einstellung; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
+    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Deine Wahl gilt für alle Seiten und auf allen Geräten. {since=0.15.0}",
+    "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
+    "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt auf allen Geräten und für Seiten, die du veröffentlichst; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
    ]
   },
   {
@@ -10970,7 +10970,7 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
    ]
   },
   {
@@ -10990,7 +10990,7 @@
    "heading": "Datum und Uhrzeit",
    "anchor": "datum-und-uhrzeit",
    "paragraphs": [
-    "Tippst du nach @ ein Datum in Worten, steht es oben in der Liste unter Datum einfügen: @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr, @in 3 Tagen, @24.12. oder @2026-12-24 – und auf Englisch @today, @tomorrow, @next friday 2pm oder @in 3 days. Es sind dieselben Wörter, die auch beim schnellen Erfassen von Aufgaben ein Datum setzen. Ein Wort, das du noch tippst (@übermo), bietet sein Datum hinter den Seiten an. Enter fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.",
+    "Tippst du nach @ ein Datum in Worten, steht es oben in der Liste unter Datum einfügen: @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr, @in 3 Tagen, @24.12. oder @2026-12-24 – und auf Englisch @today, @tomorrow, @next friday 2pm oder @in 3 days. Ein Wort, das du noch tippst (@übermo), bietet sein Datum hinter den Seiten an. Enter fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.",
     "Ein Klick auf den Baustein (oder Enter, wenn er markiert ist) öffnet Datum ändern: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, Jetzt oder Datum entfernen. Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. Journal-Tag öffnen springt zu diesem Tag deines Journals, wenn es dafür einen Eintrag gibt oder der Tag heute ist.",
     "Datum oder Journal-Link? Bei @heute stehen beide untereinander: oben wie bisher Link zum Journal-Tag – ein Seitenlink auf den heutigen Eintrag, der dort unter Verlinkt von erscheint; Enter fügt ihn ein –, direkt darunter Datum einfügen – ein Datum, sonst nichts (↓ und Enter). Bei allen anderen Daten (@morgen, @gestern, @2026-10-27 …) steht das Datum oben. Bestehende Journal-Links bleiben, wie sie sind.",
     "Gespeichert wird ein eindeutiger Wert: der Tag, mit Uhrzeit samt Zeitzone. Die Suche findet ihn als ISO-Datum (2026-12-24); beim Kopieren als Text und im Markdown-Export steht er so da (2026-12-24, mit Uhrzeit 2026-12-24T14:00+01:00). Über MCP lautet er :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – so geschrieben wird er auch beim Markdown-Import wieder ein Baustein. Im Lesemodus und auf veröffentlichten Seiten erscheint er im Format der lesenden Person. Erinnerungen an einen Datums-Baustein gibt es nicht; dafür gibt es Erinnerungen an Seiten."
@@ -11012,7 +11012,7 @@
    "heading": "Links ins Web setzen",
    "anchor": "links-ins-web-setzen",
    "paragraphs": [
-    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Nur die Adresse zu ändern lässt den Text stehen, ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
+    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
    ]
   },
   {
@@ -11047,8 +11047,7 @@
     "– Ein Block behält seinen Link beim Bearbeiten, Verschieben (auch Ausschneiden und Einfügen) und Umwandeln. Kopien – Duplizieren oder Kopieren und Einfügen im selben Dokument – bekommen einen eigenen Link. Wird ein Block mit Enter geteilt, bleibt der Link beim ersten Teil.",
     "– Vorschau und Linktext zeigen nur, was du lesen darfst: Für eine Seite ohne Leserecht erscheint nur „Verlinkter Block“, ohne Text.",
     "– In verschlüsselten Bereichen funktionieren Blocklinks innerhalb des Bereichs ebenso; der Server kennt den Text dort nicht, deshalb gibt es keine Textvorschau.",
-    "– Auch wer eine Seite nur lesen darf, kann Links auf ihre Blöcke kopieren.",
-    "– Für Text links ausrichten gibt es kein Tastenkürzel mehr (⌘ ⇧ L kopiert jetzt den Blocklink); links ist die Standardausrichtung, die Werkzeugleiste bietet sie weiter an."
+    "– Auch wer eine Seite nur lesen darf, kann Links auf ihre Blöcke kopieren."
    ]
   },
   {
@@ -11074,12 +11073,24 @@
    "heading": "Graph der Verlinkungen",
    "anchor": "graph-der-verlinkungen",
    "paragraphs": [
-    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind; ein Klick öffnet den Eintrag. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
-    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet die Seite.",
+    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
+    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet Seite oder Eintrag.",
     "– Überfahren hebt eine Seite und ihre Nachbarn hervor; Hervorheben markiert Seiten nach Titel.",
     "– Unterseiten verbinden zeigt zusätzlich die Seitenhierarchie (gestrichelt), Seiten ohne Verbindung blendet einzelne Seiten ein oder aus.",
-    "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen. Die Zeile oben nennt Seiten und Journaltage getrennt.",
+    "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen.",
     "– Als Verbindung zählen Links auf Seiten und Einträge (auch aus dem Text eines Eintrags), eingebettete Seiten und Whiteboards, verknüpfte Datenbanken und synchronisierte Blöcke. Der Graph zeigt nur, was du sehen darfst."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, Erwähnungen und Graph",
+   "heading": "Nur bestimmte Bereiche oder Datenbanken",
+   "anchor": "nur-bestimmte-bereiche-oder-datenbanken",
+   "paragraphs": [
+    "– Zeigen grenzt den Graph auf Bereiche (samt Unterbereichen) und Datenbanken ein, auch mehrere zugleich. Eine gewählte Datenbank zeigt auch Einträge ohne Links, solange Seiten ohne Verbindung an ist. Direkt Verlinktes mitzeigen ergänzt, was daran hängt.",
+    "– Relationen verbinden zeichnet Relationen zwischen Einträgen als gebogene Strichpunktlinien, etwa von einer Figur zu ihrem Ort. Wähl dafür beide Datenbanken oder nimm direkt Verlinktes dazu.",
+    "– Höchstens 2.000 Punkte und 6.000 Linien erscheinen, ausgehend von den am besten verbundenen. Fehlt etwas, steht es darüber.",
+    "Das Gerät merkt sich die Auswahl. Auf dem Telefon liegen alle Schalter unter Zeigen."
    ]
   },
   {
@@ -33725,11 +33736,11 @@
    "anchor": "page-links-and-mentions",
    "paragraphs": [
     "@ searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, Enter inserts the highlighted one. @ opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (ada@example.org) it is simply typed. Esc (or Enter without a hit) closes the list and types the @ and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. @today, @yesterday (also @heute, @gestern) or a date such as @2026-10-27 offer a link to that day of the journal under Link to journal day. The day is also offered as a date to insert – right below the journal link for @today, above it for other days (see Dates and times). {since=0.14.0} Records appear with their database, such as \"Heating – maintenance · Notes\"; only records you may read are offered. Mentioning a person notifies them in the inbox.",
-    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Older links are converted automatically the next time the document is opened; links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
+    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
-    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions. Your choice applies to all pages and stays in your account. {since=0.15.0}",
-    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the @ list, Linked from, Related pages and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
-    "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
+    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions, on all pages and devices. {since=0.15.0}",
+    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere, also in comments, search and published pages. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
+    "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off on all devices and for pages you publish; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
   {
@@ -33767,7 +33778,7 @@
    "heading": "Dates and times",
    "anchor": "dates-and-times",
    "paragraphs": [
-    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. The same words set a date when you capture tasks. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
+    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
     "A click on the chip (or Enter while it is selected) opens Change date: pick another day, add or remove a time, Now or Remove date. The chip changes at once, also for everyone writing along. Open journal day goes to that day of your journal when it has an entry or is today.",
     "Date or journal link? @today lists both: first Link to journal day, a page link to today's entry, which lists it under Linked from; below it Insert date, a date and nothing else. For every other date (@tomorrow, @yesterday, @2026-10-27 …) the date comes first. Existing journal links stay as they are.",
     "What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (2026-12-24); copied as text and in the Markdown export it reads like that (2026-12-24, with a time 2026-12-24T14:00+01:00). Over MCP it is :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use reminders for pages for that."
@@ -33789,7 +33800,7 @@
    "heading": "Adding links to the web",
    "anchor": "adding-links-to-the-web",
    "paragraphs": [
-    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. Changing only the address keeps the text, and a changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
+    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
    ]
   },
   {
@@ -33824,8 +33835,7 @@
     "– A block keeps its link when it is edited, moved (also cut and pasted) or turned into another kind. Copies – Duplicate or copy and paste within the same document – get a link of their own. When Enter splits a block, the link stays with the first part.",
     "– Preview and link text only show what you may read: for a page you cannot read, only \"Linked block\" appears, without text.",
     "– In encrypted spaces block links work within the space as well; the server does not know the text there, so there is no text preview.",
-    "– People who may only read a page can copy links to its blocks, too.",
-    "– Align left no longer has a keyboard shortcut (⌘ ⇧ L now copies the block link); left is the default alignment and stays in the toolbar."
+    "– People who may only read a page can copy links to its blocks, too."
    ]
   },
   {
@@ -33851,12 +33861,24 @@
    "heading": "Graph of links",
    "anchor": "graph-of-links",
    "paragraphs": [
-    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked; a click opens the record. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
-    "– Drag to pan, scroll or use two fingers to zoom, click to open a page.",
+    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
+    "– Drag to pan, scroll or use two fingers to zoom, click to open a page or record.",
     "– Hovering highlights a page and its neighbours; Highlight marks pages by title.",
-    "– Connect sub-pages also shows the page hierarchy (dashed), Pages without links shows or hides single pages.",
-    "– Journal days controls the days of journals: hide, one dot per month (default; the dot gathers the links of all days of the month, a click opens the journal) or show each day. The line at the top counts pages and journal days separately.",
+    "– Connect sub-pages also shows the page hierarchy (dashed), Pages without connections shows or hides single pages.",
+    "– Journal days controls the days of journals: hide, one dot per month (default; it gathers the links of all its days, a click opens the journal) or show each day.",
     "– Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, mentions and the graph",
+   "heading": "Only certain spaces or databases",
+   "anchor": "only-certain-spaces-or-databases",
+   "paragraphs": [
+    "– Show narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while Pages without connections is on. Include what is directly linked adds their neighbours.",
+    "– Connect relations draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.",
+    "– The graph shows at most 2,000 dots and 6,000 lines, starting from the best connected ones. A note tells when something is missing.",
+    "The device remembers the choice. On phones all of it is under Show."
    ]
   },
   {

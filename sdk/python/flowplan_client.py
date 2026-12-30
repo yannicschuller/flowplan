@@ -4878,6 +4878,10 @@ OfflineChangesQuery = TypedDict("OfflineChangesQuery", {
 GraphQuery = TypedDict("GraphQuery", {
     "workspace": Required[str],  # Workspace ID
     "days": Literal["hide", "month", "show"],  # Journal days: left out, one node per journal and month, or each day
+    "spaces": str,  # Only these spaces with their sub-spaces: ids separated by commas, at most 50 (since 0.18.0)
+    "databases": str,  # Only these databases with their records, also records without links: ids separated by commas, at most 50 (since 0.18.0)
+    "linked": Literal["0", "1"],  # With `spaces` or `databases`: `1` adds what is directly linked with something in them (since 0.18.0)
+    "relations": Literal["0", "1"],  # `1` adds lines from relation properties between records (since 0.18.0)
 }, total=False)
 
 TagsQuery = TypedDict("TagsQuery", {

@@ -2040,6 +2040,13 @@ async function editorWith(page: Page, ctx: SceneContext, html: string, title = "
   return id;
 }
 
+// The graph of the tickets and contacts databases, its choice still open.
+async function chooseInGraph(page: Page) {
+  await page.getByRole("button", { name: /^Show: / }).click();
+  const dialog = page.getByRole("dialog", { name: "Show" });
+  for (const name of [/^Tickets/, /^Contacts/]) await dialog.getByRole("checkbox", { name }).first().check();
+}
+
 // Puts the caret at the end of a paragraph with this text.
 async function caretAfter(page: Page, text: string) {
   await editor(page).getByText(text, { exact: true }).first().click();
@@ -3725,7 +3732,35 @@ const pages: Scene[] = [
       await filters.getByRole("group", { name: "Only for records from databases" }).waitFor();
     },
   },
-  { id: "graph", group: "Pages", title: "Graph", path: "#graph" },
+  { id: "graph", group: "Pages", title: "Graph", path: "#graph", covers: ["components/page-graph.tsx"] },
+  // Two databases and their relations (#1956), chosen in a panel on larger
+  // screens, in a sheet with the switches on phones.
+  {
+    id: "graph-places",
+    group: "Pages",
+    title: "Graph – choose spaces and databases",
+    path: "#graph",
+    covers: ["components/graph-options.tsx"],
+    steps: async (page) => {
+      await chooseInGraph(page);
+      await page.getByRole("dialog", { name: "Show" }).getByRole("checkbox", { name: /^Contacts/ }).first().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "graph-relations",
+    group: "Pages",
+    title: "Graph – relations between two databases",
+    path: "#graph",
+    covers: ["components/page-graph.tsx"],
+    steps: async (page) => {
+      await chooseInGraph(page);
+      const relations = page.getByRole("checkbox", { name: "Connect relations" });
+      await relations.check();
+      const close = page.getByRole("dialog", { name: "Show" }).getByRole("button", { name: "Close" });
+      if (await close.count()) await close.click();
+      await page.getByRole("list", { name: "Lines in the graph" }).waitFor();
+    },
+  },
   { id: "trash", group: "Pages", title: "Trash", path: "#trash" },
   { id: "media", group: "Pages", title: "Media library", path: "#media", covers: ["components/media-library.tsx", "components/file-thumb.tsx", "components/item-menu.ts"] },
   // A space shown as a library (#329): "New book" asks for a name only.
