@@ -105,13 +105,14 @@ test("lists written as plain text become lists, sentences do not", () => {
 });
 
 test("lists copied from Word become lists with their levels", () => {
+  // Without the conditional comments around the marker; chat-paste.spec.ts has them.
   const item = (level: number, marker: string, text: string) =>
-    `<p class=MsoListParagraph style='margin-left:18pt;mso-list:l0 level${level} lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp;</span></span><![endif]>${text}</p>`;
+    `<p class=MsoListParagraph style='margin-left:18pt;mso-list:l0 level${level} lfo1'><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp;</span></span>${text}</p>`;
   const window = new Window();
   const before = globalThis.DOMParser;
   globalThis.DOMParser = window.DOMParser as unknown as typeof DOMParser;
   try {
-    const plain = (html: string) => listsFromWordHtml(html).replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim();
+    const plain = (html: string) => listsFromWordHtml(html).replace(/\s+/g, " ").trim();
     assert.equal(
       plain(`<p>Vorher</p>${item(1, "·", "<b>eins</b>")}${item(2, "o", "innen")}${item(1, "·", "zwei")}<p>Nachher</p>${item(1, "3.", "drei")}${item(1, "4.", "vier")}`),
       '<p>Vorher</p><ul><li><p><b>eins</b></p><ul><li><p>innen</p></li></ul></li><li><p>zwei</p></li></ul><p>Nachher</p><ol start="3"><li><p>drei</p></li><li><p>vier</p></li></ol>',
