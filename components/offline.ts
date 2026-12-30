@@ -24,6 +24,7 @@ import {
   withFailed,
   type OfflineFailed,
 } from "@/lib/offline-plan";
+import { formatHeaders } from "@/lib/document-format";
 import { forgetChatDrafts } from "@/lib/chat-drafts";
 import type { OfflineChanges } from "@/lib/offline-changes";
 import {
@@ -479,7 +480,7 @@ async function fetchJson(url: string) {
   const response = await fetch(url, {
     cache: "no-store",
     credentials: "same-origin",
-    headers: { [OFFLINE_HEADER]: "1" },
+    headers: { ...formatHeaders, [OFFLINE_HEADER]: "1" },
   });
   if (response.status === 401) throw new SignedOut();
   if (!response.ok) return { response, text: null as string | null };

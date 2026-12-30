@@ -9,6 +9,7 @@ import * as Y from "yjs";
 import { applyDocumentUpdate, stateHtml, storedDocument } from "./document-server";
 import { applyHtml } from "./shared-live";
 import { maxDocumentMb } from "./document-size";
+import { newerLayouts } from "./document-format";
 
 // The state for `html` on top of `current`. A fresh state only without a
 // current one, when it cannot be carried over, or when the history would
@@ -43,7 +44,8 @@ export type Unsent =
 // against the current state. It merges when both share history, every
 // change the server lacks applies cleanly – nothing left waiting for
 // unknown parts – and no text the device shows ends up deleted (text typed
-// into a block the replacement removed); otherwise it is a conflict.
+// into a block the replacement removed); otherwise it is a conflict. So is
+// one that takes a layout away which older editors delete by themselves.
 export function mergeUnsent(current: Uint8Array, stale: Uint8Array): Unsent {
   const doc = new Y.Doc(),
     device = new Y.Doc();
@@ -67,7 +69,10 @@ export function mergeUnsent(current: Uint8Array, stale: Uint8Array): Unsent {
     }
     if (clean) {
       const html = stateHtml(doc);
-      return html === before ? { outcome: "none" } : { outcome: "merged", state: Y.encodeStateAsUpdate(doc), html, update };
+      if (html === before) return { outcome: "none" };
+      // A layout an older editor does not know is gone: perhaps its schema
+      // removed it, not the person (lib/document-format.ts). Kept as a copy.
+      if (newerLayouts(html) >= newerLayouts(before)) return { outcome: "merged", state: Y.encodeStateAsUpdate(doc), html, update };
     }
     const html = stateHtml(device);
     return html === before ? { outcome: "none" } : { outcome: "conflict", state: Y.encodeStateAsUpdate(device), html };

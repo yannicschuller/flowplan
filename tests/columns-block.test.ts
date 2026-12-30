@@ -1,6 +1,6 @@
 // The columns block (lib/columns-block.ts): schema and stored HTML with the
-// columns' widths, the sanitizer, the layout kept valid after changes (no
-// nesting, at least two columns, a paragraph in every column), removing an
+// columns' widths, the sanitizer, the layout kept valid after changes (columns
+// in columns one level deep, two to four, a paragraph in every column), removing an
 // empty column, resizing, the exports, the search text, and two editors
 // changing one layout at the same time (Yjs).
 import { test } from "node:test";
@@ -16,14 +16,15 @@ type Transaction = import("@tiptap/pm/state").Transaction;
 const { updateYFragment, yXmlFragmentToProseMirrorRootNode } = await import("y-prosemirror");
 const { documentSchema } = await import("../lib/document-schema");
 const { applyDocumentUpdate, cleanHtml, htmlJson, jsonHtml, htmlState, stateHtml } = await import("../lib/document-server");
-const { columnShares, columnWidth, hasNestedColumns, removeEmptyColumn, resizedWidths, setColumnWidths, tidyColumns } = await import("../lib/columns-block");
-const { columnBlocks, documentBlocks } = await import("../lib/document-blocks");
+const { columnShares, columnWidth, columnLevels, columnsCaretPlugin, columnsTooDeep, removeEmptyColumn, resizedWidths, setColumnWidths, tidyColumns } = await import("../lib/columns-block");
+const { changeBlocks, columnBlocks, documentBlocks } = await import("../lib/document-blocks");
 const { blocksToColumns } = await import("../lib/block-turn");
 const { htmlToMarkdown } = await import("../lib/markdown");
 const { documentText } = await import("../lib/search-index");
 const { documentXhtml } = await import("../lib/export-xhtml");
 const { documentJira } = await import("../lib/export-jira");
 const { documentConfluence } = await import("../lib/export-confluence");
+const { documentTypst } = await import("../lib/export-typst");
 const { buildDocx } = await import("../lib/export-docx");
 const { readExportZip } = await import("./helpers/read-export-zip");
 const { assertWellFormedXml } = await import("./helpers/xml-check");
@@ -50,7 +51,7 @@ const textPos = (doc: PMNode, text: string) => {
   return at;
 };
 
-test("schema: columns hold two or three columns, widths survive storage and HTML cleaning", () => {
+test("schema: columns hold their columns, widths survive storage and HTML cleaning", () => {
   const html = `<div data-columns="true" data-block-id="cols1234">${col("<p>A</p>", 30)}${col("<h2>B</h2><p>b</p>", 70)}</div>`;
   const doc = node(html);
   const layout = doc.firstChild!;
@@ -96,17 +97,31 @@ test("resizing: only the columns at the gap change, within 20–80 %, summing to
   assert.doesNotMatch(jsonHtml(s.doc.toJSON()), /data-width/);
 });
 
-test("the layout stays valid: no columns in columns, at least two columns, a paragraph in every column", () => {
-  // Nested columns become their blocks one after another.
-  const nested = stateOf(cols(col(`<p>A</p>${cols(col("<p>x</p>"), col("<p>y</p>"))}`), col("<p>B</p>")));
-  assert.equal(hasNestedColumns(nested.doc), true);
-  const flat = nested.apply(tidyColumns(nested)!);
-  assert.deepEqual(shape(flat.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
-  assert.equal(hasNestedColumns(flat.doc), false);
-  // Also in a callout inside a column.
-  const deep = stateOf(cols(col(`<aside data-callout="note">${cols(col("<p>x</p>"), col("<p>y</p>"))}</aside>`), col("<p>B</p>")));
-  // (and the column, holding only the callout now, gets its paragraph).
-  assert.deepEqual(shape(deep.apply(tidyColumns(deep)!).doc), [{ columns: [{ column: [{ callout: ["x", "y"] }, ""] }, { column: ["B"] }] }]);
+const xy = cols(col("<p>x</p>"), col("<p>y</p>"));
+const nestedColumns = { columns: [{ column: ["x"] }, { column: ["y"] }] };
+
+test("the layout stays valid: columns in columns one level deep, two to four columns, a paragraph in every column", () => {
+  // One level stays as it is, also through a callout and a toggle.
+  for (const inner of [xy, `<aside data-callout="note">${xy}</aside>`, `<details data-toggle="true"><summary>T</summary><div>${xy}</div></details>`]) {
+    const nested = stateOf(cols(col(`<p>A</p>${inner}`), col("<p>B</p>")));
+    assert.equal(columnLevels(nested.doc), 2, inner);
+    assert.equal(columnsTooDeep(nested.doc), false);
+    assert.equal(tidyColumns(nested), null, inner);
+  }
+  // A third level becomes its blocks one after another.
+  const third = stateOf(cols(col(`<p>A</p>${cols(col(`<p>i</p>${xy}`), col("<p>j</p>"))}`), col("<p>B</p>")));
+  assert.equal(columnsTooDeep(third.doc), true);
+  const flat = third.apply(tidyColumns(third)!);
+  assert.deepEqual(shape(flat.doc), [{ columns: [{ column: ["A", { columns: [{ column: ["i", "x", "y"] }, { column: ["j"] }] }] }, { column: ["B"] }] }]);
+  assert.equal(columnsTooDeep(flat.doc), false);
+  // Also in a callout there (whose column gets its paragraph).
+  const deep = stateOf(cols(col(cols(col(`<aside data-callout="note">${xy}</aside>`), col("<p>j</p>"))), col("<p>B</p>")));
+  assert.deepEqual(shape(deep.apply(tidyColumns(deep)!).doc), [{ columns: [{ column: [{ columns: [{ column: [{ callout: ["x", "y"] }, ""] }, { column: ["j"] }] }, ""] }, { column: ["B"] }] }]);
+  // Four columns are fine; the blocks of a fifth and sixth (two people adding
+  // one at the same time) go to the end of the fourth.
+  const letters = (n: number) => stateOf(cols(..."ABCDEF".slice(0, n).split("").map((c) => col(`<p>${c}</p>`))));
+  assert.equal(tidyColumns(letters(4)), null);
+  assert.deepEqual(shape(letters(6).apply(tidyColumns(letters(6))!).doc), [{ columns: [{ column: ["A"] }, { column: ["B"] }, { column: ["C"] }, { column: ["D", "E", "F"] }] }]);
   // A layout with one column left (as Yjs can leave it) dissolves.
   const one = EditorState.create({
     schema,
@@ -131,21 +146,25 @@ test("the tidying plugin fixes this person's changes, not other people's", async
   const s = EditorState.create({ schema, doc: node(cols(col("<p>A</p>"), col("<p>B</p>"))), plugins: [columnsTidyPlugin()] });
   const inner = node(cols(col("<p>x</p>"), col("<p>y</p>"))).firstChild!;
   const at = textPos(s.doc, "A") + 1;
-  // Pasted into a column: flattened right away.
-  const own = s.applyTransaction(s.tr.insert(at, inner)).state;
-  assert.equal(hasNestedColumns(own.doc), false);
-  assert.deepEqual(shape(own.doc), [{ columns: [{ column: ["A", "x", "y"] }, { column: ["B"] }] }]);
+  // Pasted into a column: they stay columns.
+  const once = s.applyTransaction(s.tr.insert(at, inner)).state;
+  assert.deepEqual(shape(once.doc), [{ columns: [{ column: ["A", nestedColumns] }, { column: ["B"] }] }]);
+  // Pasted into one of those: flattened right away.
+  const deeper = textPos(once.doc, "x") + 1;
+  const own = once.applyTransaction(once.tr.insert(deeper, inner)).state;
+  assert.equal(columnsTooDeep(own.doc), false);
+  assert.deepEqual(shape(own.doc), [{ columns: [{ column: ["A", { columns: [{ column: ["x", "x", "y"] }, { column: ["y"] }] }] }, { column: ["B"] }] }]);
   // The same change from someone else (Yjs) stays as it came.
-  const remote = s.applyTransaction(s.tr.insert(at, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
-  assert.equal(hasNestedColumns(remote.doc), true);
+  const remote = once.applyTransaction(once.tr.insert(deeper, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
+  assert.equal(columnsTooDeep(remote.doc), true);
   // Also when another plugin adds a step to it (#1633).
   const adding = new Plugin({
     appendTransaction: (trs, _old, state) => (trs.some((tr) => tr.getMeta(ySyncPluginKey)) ? state.tr.insertText("!", textPos(state.doc, "x")) : null),
   });
-  const both = s.reconfigure({ plugins: [adding, columnsTidyPlugin()] });
-  const added = both.applyTransaction(both.tr.insert(at, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
+  const both = once.reconfigure({ plugins: [adding, columnsTidyPlugin()] });
+  const added = both.applyTransaction(both.tr.insert(deeper, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
   assert.equal(added.doc.textContent.includes("!"), true);
-  assert.equal(hasNestedColumns(added.doc), true);
+  assert.equal(columnsTooDeep(added.doc), true);
 });
 
 test("Backspace in an empty column removes it; with one column left the blocks flow back", () => {
@@ -179,19 +198,69 @@ test("Backspace in an empty column removes it; with one column left the blocks f
   assert.equal(press(at(stateOf("<p></p>"), 1)).done, false);
 });
 
-test("columns are never nested by dropping beside a block or turning blocks into columns", () => {
-  const s = stateOf(`${cols(col('<aside data-callout="note"><p>In</p></aside>'), col("<p>B</p>"))}<p>C</p>`);
-  const find = (text: string) => documentBlocks(s.doc).find((b) => b.node.type.name === "paragraph" && b.node.textContent === text)!.pos;
-  assert.throws(() => columnBlocks(s, [find("C")], find("In"), "right"), /verschachteln/);
-  // A layout itself does not go into a column.
-  const layout = documentBlocks(s.doc).find((b) => b.node.type.name === "columns")!;
-  const withOther = stateOf(`${cols(col("<p>A</p>"), col("<p>B</p>"))}<p>C</p>`);
-  const otherLayout = documentBlocks(withOther.doc).find((b) => b.node.type.name === "columns")!;
-  const c = documentBlocks(withOther.doc).find((b) => b.node.textContent === "C")!;
-  assert.throws(() => columnBlocks(withOther, [otherLayout.pos], c.pos, "right"), /verschachteln/);
-  assert.ok(layout);
-  // Turning blocks that hold columns into columns is not offered.
-  assert.equal(blocksToColumns(withOther.tr, 0, withOther.doc.content.size, 2), false);
+type State = InstanceType<typeof EditorState>;
+const block = (s: State, text: string, type = "paragraph") => documentBlocks(s.doc).find((b) => b.node.type.name === type && b.node.textContent === text)!.pos;
+
+test("columns in columns by dropping beside a block, moving and turning into: one level, a third is refused with a reason", () => {
+  // Beside a block of a column (in a callout there): columns in that column.
+  const s = stateOf(`${cols(col('<aside data-callout="note"><p>In</p></aside>'), col("<p>B</p>"))}<p>C</p><p>D</p>`);
+  const inner = s.apply(columnBlocks(s, [block(s, "C")], block(s, "In"), "right"));
+  assert.deepEqual(shape(inner.apply(tidyColumns(inner) ?? inner.tr).doc), [
+    { columns: [{ column: [{ callout: [{ columns: [{ column: ["In"] }, { column: ["C"] }] }] }, ""] }, { column: ["B"] }] },
+    "D",
+  ]);
+  // A layout beside a paragraph goes into a column.
+  const two = stateOf(`${cols(col("<p>A</p>"), col("<p>B</p>"))}<p>C</p>`);
+  const layout = documentBlocks(two.doc).find((b) => b.node.type.name === "columns")!;
+  const beside = two.apply(columnBlocks(two, [layout.pos], block(two, "C"), "right"));
+  assert.deepEqual(shape(beside.doc), [{ columns: [{ column: ["C"] }, { column: [{ columns: [{ column: ["A"] }, { column: ["B"] }] }] }] }]);
+  // Turned into columns together with another block.
+  const tr = two.tr;
+  assert.equal(blocksToColumns(tr, 0, two.doc.content.size, 2), true);
+  assert.deepEqual(shape(tr.doc), [{ columns: [{ column: [{ columns: [{ column: ["A"] }, { column: ["B"] }] }] }, { column: ["C"] }] }]);
+  // The third level: refused, nothing changed.
+  const full = stateOf(`${cols(col(`<p>A</p>${cols(col('<aside data-callout="note"><p>In</p></aside>'), col("<p>y</p>"))}`), col("<p>B</p>"))}${xy}<p>C</p>`);
+  assert.throws(() => columnBlocks(full, [block(full, "C")], block(full, "In"), "right"), /eine Ebene tief/);
+  const other = documentBlocks(full.doc).filter((b) => b.node.type.name === "columns").at(-1)!;
+  assert.throws(() => changeBlocks(full, [other.pos], "move", block(full, "In")), /eine Ebene tief/);
+  assert.throws(() => changeBlocks(full, [other.pos], "copy", block(full, "In")), /eine Ebene tief/);
+  const outer = documentBlocks(full.doc).find((b) => b.node.type.name === "columns")!;
+  assert.throws(() => columnBlocks(full, [outer.pos], block(full, "C"), "right"), /eine Ebene tief/);
+  assert.equal(blocksToColumns(full.tr, 0, full.doc.content.size, 3), false);
+  const inPos = block(full, "In");
+  assert.equal(blocksToColumns(full.tr, inPos, inPos + full.doc.nodeAt(inPos)!.nodeSize, 2), false);
+});
+
+test("a column's only blocks moved into columns inside or around its own layout: nothing is lost", () => {
+  const html = cols(col("<p>A</p>"), col(`<p>B</p>${xy}`));
+  // Out of the outer layout, beside a block of the inner one: the outer has
+  // one column left and dissolves.
+  let s = stateOf(html);
+  assert.deepEqual(shape(s.apply(columnBlocks(s, [block(s, "A")], block(s, "x"), "left")).doc), ["B", { columns: [{ column: ["A"] }, { column: ["x"] }, { column: ["y"] }] }]);
+  // With a third column the outer layout stays.
+  s = stateOf(cols(col("<p>A</p>"), col(`<p>B</p>${xy}`), col("<p>C</p>")));
+  assert.deepEqual(shape(s.apply(columnBlocks(s, [block(s, "A")], block(s, "y"), "right")).doc), [
+    { columns: [{ column: ["B", { columns: [{ column: ["x"] }, { column: ["y"] }, { column: ["A"] }] }] }, { column: ["C"] }] },
+  ]);
+  // Out of the inner layout, beside a block of the outer one, which becomes
+  // a column of its own; the inner one dissolves.
+  s = stateOf(html);
+  assert.deepEqual(shape(s.apply(columnBlocks(s, [block(s, "x")], block(s, "A"), "right")).doc), [{ columns: [{ column: ["A"] }, { column: ["x"] }, { column: ["B", "y"] }] }]);
+});
+
+test("the caret's layouts carry the class for their dividing lines, others and the document nothing", () => {
+  const s = stateOf(`${cols(col(`<p>A</p>${xy}`), col("<p>B</p>"))}<p>C</p>`);
+  const at = (text: string) => {
+    const state = EditorState.create({ schema, doc: s.doc, selection: TextSelection.create(s.doc, textPos(s.doc, text)), plugins: [columnsCaretPlugin()] });
+    const set = state.plugins[0].props.decorations!.call(state.plugins[0], state) as { find(): { from: number }[] } | null;
+    return (set?.find() ?? []).map((d) => state.doc.nodeAt(d.from)!.childCount + ":" + state.doc.nodeAt(d.from)!.textContent).sort();
+  };
+  assert.deepEqual(at("x"), ["2:AxyB", "2:xy"]);
+  assert.deepEqual(at("B"), ["2:AxyB"]);
+  assert.deepEqual(at("C"), []);
+});
+
+test("a new column in a resized layout gives equal widths again", () => {
   // A new column in a resized layout: equal widths again.
   const resized = stateOf(`${cols(col("<p>A</p>", 30), col("<p>B</p>", 70))}<p>C</p>`);
   const target = documentBlocks(resized.doc).find((b) => b.node.textContent === "B" && b.node.type.name === "paragraph")!;
@@ -231,6 +300,49 @@ test("exports: Markdown one column after another, PDF side by side with the widt
   const innerWord = (await readExportZip(inner)).get("word/document.xml")!.toString("utf8");
   assertWellFormedXml(innerWord, "document.xml");
   assert.doesNotMatch(innerWord, /<\/w:tbl><\/w:tc>/);
+});
+
+// Four columns, and columns in a column (#1955).
+const FOUR = cols(col("<p>A1</p>"), col("<p>B2</p>"), col("<p>C3</p>"), col("<p>D4</p>"));
+const NESTED = cols(col(`<p>Oben</p>${cols(col("<p>Innen1</p>", 30), col("<p>Innen2</p>", 70))}<p>Unten</p>`, 40), col("<p>Daneben</p>", 60));
+
+test("four columns and columns in columns: storage, search and every export keep all of them", async () => {
+  const link = { url: (u: string) => u, image: () => null };
+  for (const html of [FOUR, NESTED]) {
+    const stored = stateHtml((() => {
+      const d = new Y.Doc();
+      Y.applyUpdate(d, htmlState(html));
+      return d;
+    })());
+    assert.equal(stored, cleanHtml(jsonHtml(node(html).toJSON())));
+    assert.deepEqual(shape(node(stored)), shape(node(html)));
+    for (const word of node(html).textContent.match(/[A-Z][a-z]*\d?/g)!) {
+      for (const text of [documentText(html), htmlToMarkdown(html, { url: (u: string) => u, linked: () => null }), documentJira(html, link), documentConfluence(html, link), documentXhtml(html, link)])
+        assert.ok(text.includes(word), word);
+    }
+  }
+  // Web, e-book and PDF: the same boxes one in the other.
+  assert.match(documentXhtml(NESTED, link), /<div class="columns"><div class="column" data-width="40"><p>Oben<\/p><div class="columns"><div class="column" data-width="30"><p>Innen1<\/p><\/div><div class="column" data-width="70"><p>Innen2<\/p><\/div><\/div><p>Unten<\/p><\/div><div class="column" data-width="60"><p>Daneben<\/p><\/div><\/div>/);
+  assertWellFormedXml(`<x>${documentXhtml(NESTED, link)}</x>`, "nested");
+  // The PDF's own typesetting: a grid in the grid.
+  const typst = documentTypst(NESTED, { url: () => null, image: () => null } as unknown as Parameters<typeof documentTypst>[1]);
+  assert.equal(typst.match(/#grid\(/g)?.length, 2);
+  assert.ok(typst.indexOf("Innen2") < typst.indexOf("Unten") && typst.indexOf("Unten") < typst.indexOf("Daneben"));
+  // Word: a table in the cell, at its share of the cell's width.
+  const word = async (html: string) => {
+    const xml = (await readExportZip(await buildDocx({ title: "T", sections: [{ title: "T", html }], file: () => null, url: (raw) => raw }))).get("word/document.xml")!.toString("utf8");
+    assertWellFormedXml(xml, "document.xml");
+    assert.doesNotMatch(xml, /<\/w:tbl><\/w:tc>/);
+    return xml;
+  };
+  assert.equal((await word(FOUR)).match(/<w:gridCol w:w="2268"\/>/g)?.length, 4);
+  const nested = await word(NESTED);
+  assert.equal(nested.match(/<w:tbl>/g)?.length, 2);
+  const inner = [...nested.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) => Number(m[1]));
+  assert.deepEqual(inner, [3628, 5443, 1020, 2380]);
+  assert.match(nested, /Oben[^]*<w:tbl>[^]*Innen1[^]*Innen2[^]*<\/w:tbl>[^]*Unten[^]*Daneben/);
+  // In a table's cell they still follow one another.
+  assert.equal((await word(`<table><tbody><tr><td>${NESTED}</td></tr></tbody></table>`)).match(/<w:tbl>/g)?.length, 1);
 });
 
 /* ---------- Two editors on one layout (Yjs) ---------- */

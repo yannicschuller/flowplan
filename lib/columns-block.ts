@@ -1,6 +1,6 @@
-// The columns block: two or three columns side by side, each holding any
-// blocks except another columns block. Stored, published, printed and
-// exported as
+// The columns block: two to four columns side by side, each holding any
+// blocks, also one more columns block (#1955) – that one's columns take none.
+// Stored, published, printed and exported as
 //
 //   <div data-columns="true" class="editor-columns" data-block-id="…">
 //     <div data-column="true" class="editor-column" data-width="40">…blocks…</div>
@@ -12,17 +12,23 @@
 // columns share the row equally. The stylesheet (app/columns-block.css)
 // turns it into the column's flex weight, so every view of the HTML shows
 // the same widths without script and without style attributes. Columns
-// stack when each would get less than about 320 px (phones, narrow panes).
+// stack when each would get too little room (phones, narrow panes); columns
+// inside a column go by the room that column has.
 // Widths are per column, so a column added or removed by someone else at
 // the same time keeps the others' widths (Yjs merges attributes per node).
 //
 // In the editor a node view (lib/columns-view.ts) adds the handles in the
 // gaps that resize the columns; a plugin keeps the layout valid after local
-// changes (tidyColumns): no columns inside columns, at least two columns
-// and a paragraph in every column.
+// changes (tidyColumns): columns inside columns on one level only, two to
+// four columns and a paragraph in every column.
+//
+// Editors of before 0.18.0 know at most three columns and no columns inside
+// columns: they would delete such a layout or flatten it. The server never
+// hands them one (lib/document-format.ts).
 import { Extension, Node, mergeAttributes, getAttributesFromExtensions, getRenderedAttributes, getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { type Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { syncMetaOf } from "./own-edits";
 import { columnNodeView, columnsNodeView } from "./columns-view";
 
@@ -30,7 +36,15 @@ export const MIN_COLUMN_WIDTH = 20;
 export const MAX_COLUMN_WIDTH = 80;
 // Every value data-width may have ("20" … "80"), for the sanitizer.
 export const COLUMN_WIDTH_VALUES = Array.from({ length: MAX_COLUMN_WIDTH - MIN_COLUMN_WIDTH + 1 }, (_, i) => String(MIN_COLUMN_WIDTH + i));
-export const NESTED_COLUMNS = "Spalten lassen sich nicht verschachteln.";
+export const MAX_COLUMNS = 4;
+// What the schema holds: two people who each add a column at the same time
+// (Yjs) give more than four, two who each remove one of three leave one – and
+// a layout the schema refuses is deleted by every open editor, with its text.
+// tidyColumns puts them in order.
+const HELD_COLUMNS = 8;
+// Columns, and columns in one of them.
+export const MAX_COLUMN_LEVELS = 2;
+export const NESTED_COLUMNS = "Spalten in Spalten gehen nur eine Ebene tief: In dieser Spalte sind keine weiteren möglich.";
 
 // A stored width: a whole percentage within the limits, or null (equal share).
 export function columnWidth(value: unknown): number | null {
@@ -91,32 +105,29 @@ export function setColumnWidths(tr: Transaction, pos: number, widths: (number | 
   return tr;
 }
 
-// Whether `pos` lies inside a column.
-export function insideColumn(doc: PMNode, pos: number) {
+// How many columns `pos` lies in, one inside the other.
+export function columnLevel(doc: PMNode, pos: number) {
   const $pos = doc.resolve(pos);
-  for (let depth = $pos.depth; depth > 0; depth--) if ($pos.node(depth).type.name === "column") return true;
-  return false;
+  let level = 0;
+  for (let depth = $pos.depth; depth > 0; depth--) if ($pos.node(depth).type.name === "column") level++;
+  return level;
 }
-export function containsColumns(node: PMNode) {
-  let found = node.type.name === "columns";
-  if (!found) node.descendants((child) => !(found ||= child.type.name === "columns"));
-  return found;
-}
-// Whether a document has a columns block inside another one.
-export function hasNestedColumns(doc: PMNode) {
-  let nested = false;
-  doc.descendants((node, pos) => {
-    if (nested) return false;
-    if (node.type.name === "columns" && insideColumn(doc, pos)) nested = true;
-    return !nested;
+// How many columns blocks a node holds one inside the other, itself included.
+export function columnLevels(node: PMNode): number {
+  let inside = 0;
+  node.forEach((child) => {
+    if (!child.isTextblock) inside = Math.max(inside, columnLevels(child));
   });
-  return nested;
+  return inside + (node.type.name === "columns" ? 1 : 0);
 }
+// Whether a document has columns on a third level.
+export const columnsTooDeep = (doc: PMNode) => columnLevels(doc) > MAX_COLUMN_LEVELS;
 
 // Keeps the layouts in the ranges (all of the document without) valid,
-// innermost first: a columns block inside a column becomes its blocks one
+// innermost first: a columns block on a third level becomes its blocks one
 // after another; a layout left with fewer than two columns becomes the
-// remaining column's blocks; a column without a paragraph gets an empty one
+// remaining column's blocks; the blocks of a fifth and further column join
+// the fourth; a column without a paragraph gets an empty one
 // at its end (so there is always a line to write in, also below a PDF).
 export function tidyColumns(state: EditorState, ranges?: { from: number; to: number }[]): Transaction | null {
   const { doc, schema } = state;
@@ -141,13 +152,23 @@ export function tidyColumns(state: EditorState, ranges?: { from: number; to: num
   if (!found.size) return null;
   const tr = state.tr;
   for (const pos of [...found].sort((a, b) => b - a)) {
-    const layout = tr.doc.nodeAt(pos);
+    let layout = tr.doc.nodeAt(pos);
     if (!layout || layout.type !== columns) continue;
-    if (insideColumn(tr.doc, pos) || layout.childCount < 2) {
+    if (columnLevel(tr.doc, pos) >= MAX_COLUMN_LEVELS || layout.childCount < 2) {
       const blocks: PMNode[] = [];
       layout.forEach((child) => (child.type === column ? child.forEach((block) => blocks.push(block)) : blocks.push(child)));
       tr.replaceWith(pos, pos + layout.nodeSize, blocks.length ? blocks : paragraph.create());
       continue;
+    }
+    if (layout.childCount > MAX_COLUMNS) {
+      let from = pos + 1,
+        surplus = Fragment.empty;
+      layout.forEach((child, _offset, index) => {
+        if (index < MAX_COLUMNS) from += child.nodeSize;
+        else surplus = surplus.append(child.content);
+      });
+      tr.delete(from, pos + layout.nodeSize - 1).insert(from - 1, surplus);
+      layout = tr.doc.nodeAt(pos)!;
     }
     // From the last column, so the positions before stay.
     const ends: number[] = [];
@@ -188,6 +209,21 @@ export function columnsTidyPlugin() {
   });
 }
 
+// The class "has-caret" on the layouts around the caret: their dividing
+// lines show (app/columns-block.css) – the only way where nothing hovers.
+export function columnsCaretPlugin() {
+  return new Plugin({
+    props: {
+      decorations({ doc, selection: { $from } }) {
+        const around: Decoration[] = [];
+        for (let depth = $from.depth; depth > 0; depth--)
+          if ($from.node(depth).type.name === "columns") around.push(Decoration.node($from.before(depth), $from.after(depth), { class: "has-caret" }));
+        return around.length ? DecorationSet.create(doc, around) : null;
+      },
+    },
+  });
+}
+
 // Backspace or Delete in a column that holds only an empty paragraph
 // removes that column: the other columns take its room; with one column
 // left the layout dissolves and its blocks flow back into the page.
@@ -222,7 +258,7 @@ export const removeEmptyColumn: Command = (state, dispatch) => {
 export const Columns = Node.create({
   name: "columns",
   group: "block",
-  content: "column{2,3}",
+  content: `column{1,${HELD_COLUMNS}}`,
   defining: true,
   // ⌫ in the text after it selects the whole block, like after a table;
   // without this the text became a further column.
@@ -236,7 +272,7 @@ export const Columns = Node.create({
     };
   },
   addProseMirrorPlugins() {
-    return [columnsTidyPlugin()];
+    return [columnsTidyPlugin(), columnsCaretPlugin()];
   },
 });
 

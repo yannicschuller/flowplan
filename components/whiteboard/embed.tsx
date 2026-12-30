@@ -1,4 +1,5 @@
 "use client";
+import { formatHeaders } from "@/lib/document-format";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -50,6 +51,7 @@ export function useBoard(pageId: string) {
       try {
         const response = await fetch(`/api/pages/${pageId}`, {
           cache: "no-store",
+          headers: formatHeaders,
         });
         const data = await response.json();
         if (!response.ok)

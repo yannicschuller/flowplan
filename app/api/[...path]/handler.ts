@@ -79,6 +79,8 @@ import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/li
 import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
+import { olderEditor, requireKnownBlocks } from "@/lib/document-format-guard";
+import { knowsFormat } from "@/lib/document-format";
 import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
 import { documentCatchUp, vectorParam } from "@/lib/document-catch-up";
 import { watchChanges, watchWorkspace } from "@/lib/workspace-live";
@@ -1259,6 +1261,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     }
     if (path[0] === "pages" && path[2] === "rows" && path[3]) {
       const data = await rowDocumentData(user, path[1], path[3]);
+      requireKnownBlocks(olderEditor(req.headers, user), data.html);
       // Opening a record (dialog or full page, X-Flowplan-Visit) counts for
       // the person's own quick search (#243); reloads and prefetches do not.
       if (req.headers.get("x-flowplan-visit") === "1") await recordSearchVisit(user, path[1], path[3]);
@@ -1269,7 +1272,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Today's journal day while it is a draft (lib/journal-days.ts).
     if (path[0] === "pages" && path[1] && path.length === 2 && z.uuid().safeParse(path[1]).success && !(await one("SELECT 1 FROM pages WHERE id=?", path[1]))) {
       const draft = await journalDraftPage(user, path[1]);
-      if (draft && "existing" in draft) return NextResponse.json(await pageData(user, draft.existing, { presence: false }), { headers: { "Cache-Control": "no-store" } });
+      if (draft && "existing" in draft) {
+        const data = await pageData(user, draft.existing, { presence: false });
+        requireKnownBlocks(olderEditor(req.headers, user), data.html);
+        return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+      }
       if (draft) return NextResponse.json(draft.data, { headers: { "Cache-Control": "no-store" } });
     }
     if (path[0] === "pages" && path[1]) {
@@ -1297,6 +1304,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         if (opened) return jsonTextWithTag(req, opened.body as Uint8Array<ArrayBuffer>, { headers: rowsHeader(opened.rows) }, opened.etag);
       }
       const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence, ...rowsOptions }), visit));
+      // Never the text to an older editor that would delete parts of it (lib/document-format.ts).
+      if (path.length === 2) requireKnownBlocks(olderEditor(req.headers, user), (tracked.value as { html?: string }).html);
       const response = jsonWithTag(req, tracked.value, { headers: rowsHeader(rowsKind(tracked.value)) });
       return key ? keepAnswer(key, tracked, response) : response;
     }
@@ -1665,6 +1674,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const clientId = z.uuid().parse(url.searchParams.get("client"));
       // The editor's state vector: "ready" carries what it lacks (lib/document-catch-up.ts).
       const vector = vectorParam(url.searchParams.get("vector"));
+      // An editor of before an update hears of newer blocks only as "check" (lib/document-format.ts).
+      const older = !knowsFormat(url.searchParams.get("format"));
       const check = async () => {
         if (rowId) await requireRow(user, pageId, rowId);
         else {
@@ -1710,7 +1721,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             documentKey(pageId, rowId, generation),
             clientId,
             send,
-            vector ? () => documentCatchUp(pageId, rowId, generation, vector) : undefined,
+            vector ? () => documentCatchUp(pageId, rowId, generation, vector, older) : undefined,
+            older,
           );
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
@@ -2354,6 +2366,8 @@ async function handlePOST(
       // The editor's cursor carried in its save (#418): checked before,
       // applied after it; its answer brings the others' cursors.
       const cursor = carriedPresence(body);
+      // Set here, whatever the body says (lib/document-format.ts).
+      if (body?.action === "document.sync" || body?.action === "row.document.sync") body.olderEditor = olderEditor(req.headers, user);
       const result = await command(user, body, false, idempotencyHook());
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);

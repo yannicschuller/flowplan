@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
+import { formatHeaders } from "../../lib/document-format";
 
 // The columns block: "/Spalten" inserts two columns, a PDF goes into each,
 // the gap between them resizes them, and after a reload they are still side
@@ -24,7 +25,9 @@ async function setup(page: Page, title: string) {
     });
     return (await response.json()).url as string;
   };
-  const read = async () => (await page.request.get(`/api/pages/${created.id}`)).json();
+  // As the app asks: without the header the server takes it for an editor of
+  // before four and nested columns (lib/document-format.ts).
+  const read = async () => (await page.request.get(`/api/pages/${created.id}`, { headers: formatHeaders })).json();
   return { id: created.id as string, command, upload, read };
 }
 const box = async (page: Page, selector: string, index: number) => (await page.locator(selector).nth(index).boundingBox())!;
@@ -43,10 +46,10 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
   await page.goto(`/#page=${id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
-  // "/Spalten" offers two or three columns.
+  // "/Spalten" offers two to four columns.
   await page.keyboard.type("/Spalten");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".slash-menu")).toContainText("3 Spalten");
+  await expect(page.locator(".slash-menu")).toContainText("4 Spalten");
   await page.keyboard.press("Enter");
   const columns = editor.locator(".editor-columns");
   await expect(columns.locator(".editor-column")).toHaveCount(2);
@@ -191,4 +194,117 @@ test("a PDF dropped at the edge of another PDF goes beside it", async ({ page },
   await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).toMatch(/data-columns[^]*Angebot\.pdf[^]*<\/div><div data-column[^]*Rechnung\.pdf/);
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: id });
+});
+
+const column = (html: string) => `<div data-column="true">${html}</div>`;
+const layout = (...parts: string[]) => `<div data-columns="true">${parts.map(column).join("")}</div>`;
+async function write(tools: Awaited<ReturnType<typeof setup>>, html: string) {
+  const { htmlState } = await import("../../lib/document-server");
+  await tools.command({ action: "document.sync", pageId: tools.id, generation: (await tools.read()).generation, update: Buffer.from(htmlState(html)).toString("base64") });
+}
+
+test("four columns and columns in a column from the slash menu; a third level says why not", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const desktop = info.project.name === "desktop";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { id, command, read } = await setup(page, "Vier Spalten");
+  await page.goto(`/#page=${id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  const insert = async (name: string) => {
+    await page.keyboard.type(`/${name}`);
+    await expect(page.locator(".slash-menu").getByText(name, { exact: true })).toBeVisible();
+    await page.keyboard.press("Enter");
+  };
+  await insert("4 Spalten");
+  const outer = editor.locator(":scope > .editor-columns");
+  await expect(outer.locator(".editor-column")).toHaveCount(4);
+  await page.keyboard.type("Eins");
+  const tops = await outer.locator(".editor-column").evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)));
+  if (desktop) expect(new Set(tops).size).toBe(1);
+  else expect(new Set(tops).size).toBe(4);
+  // Columns in the first one, the caret in the first of them.
+  await page.keyboard.press("Enter");
+  await insert("2 Spalten");
+  const inner = outer.locator(".editor-column .editor-columns");
+  await expect(inner.locator(".editor-column")).toHaveCount(2);
+  await page.keyboard.type("Innen");
+  await expect(inner.locator(".editor-column").first()).toHaveText("Innen");
+  // No third level: refused with the reason, nothing inserted.
+  await page.keyboard.press("Enter");
+  await insert("3 Spalten");
+  await expect(page.getByText("Spalten in Spalten gehen nur eine Ebene tief", { exact: false }).first()).toBeVisible();
+  await expect(editor.locator(".editor-columns")).toHaveCount(2);
+  // Saved, and the same after a reload.
+  await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).toMatch(/Eins<\/p><div[^>]*data-columns[^]*Innen/);
+  await page.reload();
+  const again = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(again.locator(".editor-columns .editor-columns .editor-column")).toHaveCount(2, { timeout: 20_000 });
+  await expect(again.locator(":scope > .editor-columns")).toHaveCount(1);
+  await expect(again.getByText("Innen", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+  await command({ action: "page.delete", pageId: id });
+});
+
+test("columns have no frame; the dividing line shows on hover and with the caret in them, the keyboard resizes", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const desktop = info.project.name === "desktop";
+  const tools = await setup(page, "Trennlinie");
+  await write(tools, `<p>Davor</p>${layout(`<p>Links</p>${layout("<p>Innen eins</p>", "<p>Innen zwei</p>")}`, "<p>Rechts</p>")}<p>Danach</p>`);
+  await page.goto(`/#page=${tools.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor.locator(".editor-column")).toHaveCount(4, { timeout: 20_000 });
+  for (const width of await editor.locator(".editor-column").evaluateAll((all) => all.map((c) => getComputedStyle(c).borderTopWidth))) expect(width).toBe("0px");
+  if (!desktop) {
+    // One below the other, on both levels.
+    const tops = await editor.locator(".editor-column").evaluateAll((all) => all.map((c) => c.getBoundingClientRect().top));
+    expect(tops[2]).toBeGreaterThan(tops[1]);
+    expect(tops[3]).toBeGreaterThan(tops[2]);
+    await tools.command({ action: "page.delete", pageId: tools.id });
+    return;
+  }
+  const outer = editor.locator(":scope > .editor-columns > .editor-columns-handles > .editor-columns-resize");
+  const inner = editor.locator(".editor-column .editor-columns-resize");
+  const shown = (line: typeof outer) => line.evaluate((el) => getComputedStyle(el, "::after").opacity);
+  // Half a page has room for the two inner ones side by side.
+  await expect(inner).toBeVisible();
+  // Caret and pointer elsewhere: nothing.
+  await editor.getByText("Davor", { exact: true }).click();
+  await expect.poll(() => shown(outer)).toBe("0");
+  await expect.poll(() => shown(inner)).toBe("0");
+  // The pointer over them.
+  await editor.getByText("Rechts", { exact: true }).hover();
+  await expect.poll(() => shown(outer)).toBe("1");
+  await expect.poll(() => shown(inner)).toBe("0");
+  // The caret in the inner ones, the pointer away: both.
+  await editor.getByText("Innen zwei", { exact: true }).click();
+  await editor.getByText("Davor", { exact: true }).hover();
+  await expect.poll(() => shown(inner)).toBe("1");
+  await expect.poll(() => shown(outer)).toBe("1");
+  // The arrow keys on the line of the inner layout change only its widths.
+  await inner.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await tools.read()).html as string, { timeout: 15_000 })
+    .toMatch(/Links<\/p><div[^>]*data-columns[^>]*><div data-width="5\d"[^>]*><p>Innen eins<\/p><\/div><div data-width="4\d"/);
+  expect(((await tools.read()).html as string).match(/data-width="/g)).toHaveLength(2);
+  await tools.command({ action: "page.delete", pageId: tools.id });
+});
+
+test("a window of before the update is asked to reload and leaves four columns alone", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same on every width.");
+  test.setTimeout(90_000);
+  const tools = await setup(page, "Altes Fenster");
+  await write(tools, layout("<p>A</p>", "<p>B</p>", "<p>C</p>", "<p>D</p>"));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  // What such a window sends: no word of the blocks it knows.
+  const page409 = await page.request.get(`/api/pages/${tools.id}`);
+  expect(page409.status()).toBe(409);
+  expect((await page409.json()).error).toMatch(/lade die Seite neu|reload the page/);
+  const { generation, html, state } = await tools.read();
+  const saved = await page.request.post("/api/command", { headers: { origin }, data: { action: "document.sync", pageId: tools.id, generation, update: state } });
+  expect(saved.status()).toBe(409);
+  expect((await tools.read()).html).toBe(html);
+  await tools.command({ action: "page.delete", pageId: tools.id });
 });

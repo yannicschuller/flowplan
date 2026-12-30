@@ -3350,6 +3350,8 @@ async function runCommand(
             409,
             "Eine neue Dokumentversion ist verfügbar. Die Seite wird neu geladen.",
           );
+        // An editor of before an update (lib/document-format.ts): its answer would carry the text.
+        requireKnownBlocks(b.olderEditor === true, existing?.html);
         // Writes without an editor (MCP update_page): based on the revision
         // they read, checked under the lock – a change saved since (also
         // from a collaborator's editor) refuses them (lib/document-revision.ts).
@@ -3417,7 +3419,7 @@ async function runCommand(
           if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
           const key = documentKey(p.id, null, existing!.generation);
-          afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
+          afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newerLayouts(canonical) > 0));
         } finally {
           d.destroy();
         }
@@ -4211,14 +4213,15 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const { changed, ...synced } = (await syncRowDocument(
+        const { changed, newer, ...synced } = (await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
           b.generation,
           b.update,
           b.revision,
-        )) as { state: string; changed: boolean };
+          b.olderEditor === true,
+        )) as { state: string; changed: boolean; newer: boolean };
         edited = changed;
         {
           const stored = await one<{ state: Uint8Array }>(
@@ -4235,7 +4238,7 @@ async function runCommand(
         result = { ...synced, state: liveDiff(synced.state, b.vector) };
         const key = documentKey(pid(), uuid.parse(b.rowId), String(b.generation));
         const update = String(b.update);
-        afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
+        afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newer));
         break;
       }
       case "row.document.rescue": {
@@ -6622,6 +6625,8 @@ import {
   importInlineComments,
 } from "./inline-comment-archive";
 import { ensureRowDocument } from "./row-documents";
+import { newerLayouts } from "./document-format";
+import { requireKnownBlocks } from "./document-format-guard";
 import { createCalendarFeed, revokeCalendarFeed } from "./calendar-feed";
 import { createApiToken, revokeApiToken } from "./api-tokens";
 import { deleteWebhook, emitWebhook, mentionWebhook } from "./webhooks";

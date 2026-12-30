@@ -7,6 +7,7 @@
 // (lib/library.ts opensAsOverview). Everything comes from the pages the
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
+import { formatHeaders } from "@/lib/document-format";
 import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
@@ -432,7 +433,7 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   useEffect(() => {
     setText(texts.get(key) ?? null);
     const controller = new AbortController();
-    fetch(`/api/pages/${key}`, { signal: controller.signal })
+    fetch(`/api/pages/${key}`, { signal: controller.signal, headers: formatHeaders })
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { html?: string; encrypted?: unknown } | null) => {
         if (!data) return;

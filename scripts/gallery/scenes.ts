@@ -4397,6 +4397,25 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "columns",
+    group: "Documents & editor",
+    title: "Four columns, and columns in a column",
+    covers: ["app/columns-block.css", "lib/columns-block.ts", "lib/columns-view.ts", "components/editor.tsx", "components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      const column = (html: string) => `<div data-column="true">${html}</div>`;
+      const columns = (...parts: string[]) => `<div data-columns="true">${parts.map(column).join("")}</div>`;
+      await editorWith(
+        page,
+        ctx,
+        `<p>The trip at a glance.</p>${columns("<h3>Friday</h3><p>Arrival</p>", "<h3>Saturday</h3><p>Museum</p>", "<h3>Sunday</h3><p>Hike</p>", "<h3>Monday</h3><p>Way home</p>")}` +
+          columns(`<h3>Packing</h3>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h3>Notes</h3><p>The hut has no shop.</p>"),
+      );
+      // The caret in one: the dividing lines around it show.
+      await caretAfter(page, "Passport");
+      await ctx.settle();
+    },
+  },
+  {
     id: "link-database",
     group: "Documents & editor",
     title: "Link database, or create a new one",

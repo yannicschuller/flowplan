@@ -65,7 +65,9 @@ const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
   REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU_PER_INCH = 914400,
   TEXT_WIDTH_INCH = 6.3,
-  TABLE_WIDTH_TWIPS = 9072;
+  TABLE_WIDTH_TWIPS = 9072,
+  // The empty edge at the right of each column (lib/columns-block.ts).
+  COLUMN_GAP_TWIPS = 227;
 const esc = (text: string) =>
   text
     .replace(/&/g, "&amp;")
@@ -136,6 +138,8 @@ type Block = {
   border?: string;
   shading?: string;
   inTable: boolean;
+  // The room in a column (twips); none in a table's cell.
+  width?: number;
   // Header cells of a table.
   bold?: boolean;
 };
@@ -323,7 +327,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
     return link ? `<w:hyperlink r:id="${relationship(`${REL}/hyperlink`, link, true)}">${text}</w:hyperlink>` : text;
   }
   const pictureRun = (entry: { rId: string; width: number; height: number }, alt: string, block: Block) => {
-    const maxWidth = (block.inTable ? TEXT_WIDTH_INCH / 2 : TEXT_WIDTH_INCH) * EMU_PER_INCH;
+    const maxWidth = (block.width ? (block.width - COLUMN_GAP_TWIPS) / 1440 : block.inTable ? TEXT_WIDTH_INCH / 2 : TEXT_WIDTH_INCH) * EMU_PER_INCH;
     // 96 pixels per inch, scaled down to the text width.
     let cx = Math.round((entry.width / 96) * EMU_PER_INCH),
       cy = Math.round((entry.height / 96) * EMU_PER_INCH);
@@ -457,7 +461,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
           continue;
         }
         const start = body.length;
-        children(cell.node, { ...block, indent: 0, numPr: undefined, border: undefined, shading: undefined, inTable: true, bold: cell.head });
+        children(cell.node, { ...block, indent: 0, numPr: undefined, border: undefined, shading: undefined, inTable: true, width: undefined, bold: cell.head });
         const content = body.splice(start).join("") || "<w:p/>";
         cells +=
           `<w:tc><w:tcPr>${tcW}${cell.rowspan > 1 ? '<w:vMerge w:val="restart"/>' : ""}${cell.head ? '<w:shd w:val="clear" w:color="auto" w:fill="E7E6E6"/>' : ""}</w:tcPr>${content}</w:tc>`;
@@ -474,24 +478,25 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
     if (!captionParagraph(node, block)) body.push("<w:p/>");
   }
   // Columns (lib/columns-block.ts) side by side as a table without borders,
-  // one row with a cell per column at its share of the text width. Inside
-  // a table they follow one another.
+  // one row with a cell per column at its share of the text width; columns in
+  // a column the same way in its cell. Inside a table they follow one another.
   function columns(node: Node, block: Block) {
-    if (block.inTable) return node.forEach((column) => children(column, block));
+    if (block.inTable && !block.width) return node.forEach((column) => children(column, block));
+    const room = block.width ? block.width - COLUMN_GAP_TWIPS : TABLE_WIDTH_TWIPS;
     const shares = columnShares(node);
-    const widths = shares.map((share) => Math.floor((TABLE_WIDTH_TWIPS * share) / 100));
+    const widths = shares.map((share) => Math.floor((room * share) / 100));
     let cells = "";
     node.forEach((column, _offset, index) => {
       const start = body.length;
-      children(column, { ...block, indent: 0, numPr: undefined, border: undefined, shading: undefined, inTable: true });
+      children(column, { ...block, indent: 0, numPr: undefined, border: undefined, shading: undefined, inTable: true, width: widths[index] });
       const content = body.splice(start).join("") || "<w:p/>";
       // A cell ends with a paragraph (after a table there is one already).
       cells += `<w:tc><w:tcPr><w:tcW w:w="${widths[index]}" w:type="dxa"/></w:tcPr>${content.endsWith("</w:tbl>") ? `${content}<w:p/>` : content}</w:tc>`;
     });
     const none = ["top", "left", "bottom", "right", "insideH", "insideV"].map((side) => `<w:${side} w:val="nil"/>`).join("");
     body.push(
-      `<w:tbl><w:tblPr><w:tblW w:w="${TABLE_WIDTH_TWIPS}" w:type="dxa"/>${block.indent ? `<w:tblInd w:w="${block.indent}" w:type="dxa"/>` : ""}<w:tblBorders>${none}</w:tblBorders><w:tblLayout w:type="fixed"/>` +
-        `<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="227" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr>` +
+      `<w:tbl><w:tblPr><w:tblW w:w="${room}" w:type="dxa"/>${block.indent ? `<w:tblInd w:w="${block.indent}" w:type="dxa"/>` : ""}<w:tblBorders>${none}</w:tblBorders><w:tblLayout w:type="fixed"/>` +
+        `<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="${COLUMN_GAP_TWIPS}" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/></w:tblPr>` +
         `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${cells}</w:tr></w:tbl>`,
     );
     body.push("<w:p/>");

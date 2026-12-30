@@ -1,3 +1,5 @@
+import { knowsFormat, newerLayouts } from "./document-format";
+import { OLDER_EDITOR } from "./document-format-guard";
 import { withoutPickerFilters } from "./relation-default-filter";
 import { withFlowletData } from "./flowlet-copy";
 import { isTagField } from "./page-properties";
@@ -600,7 +602,7 @@ export async function mutateSharedContent(token: string, input: unknown) {
     })
     .passthrough()
     .parse(input);
-  return await transaction(async () => {
+  const answer = await transaction(async () => {
     const s = await source(token, b.pageId, b.rowId);
     if (s.role === "viewer" || (b.action !== "comment" && s.role !== "editor"))
       throw new HttpError(403, "Dieser Link erlaubt diese Aktion nicht.");
@@ -772,8 +774,13 @@ export async function mutateSharedContent(token: string, input: unknown) {
     }
     return await sharedContent(token, b.pageId, b.rowId);
   });
+  // What the guest wrote is saved; the text goes only to an editor that knows it.
+  if (answer === OLDER_GUEST) throw new HttpError(409, OLDER_EDITOR);
+  return answer;
 }
 
+// The answer for a guest editor of before an update (lib/document-format.ts).
+const OLDER_GUEST = Symbol("older editor");
 // Live editing (see lib/shared-live.ts). Without `update` it only pulls.
 async function liveSync(
   token: string,
@@ -790,6 +797,8 @@ async function liveSync(
       pgen: z.string().max(100).optional(),
       update: z.string().max(8_000_000).optional(),
       vector: z.string().max(100_000).optional(),
+      // What blocks the guest's editor knows (lib/document-format.ts).
+      format: z.number().optional(),
     })
     .parse(input);
   const pages = linkTargets(s);
@@ -919,6 +928,7 @@ async function liveSync(
       generation: member.generation,
       pgen,
     });
+    if (!knowsFormat(b.format) && newerLayouts(stateHtml(doc))) return OLDER_GUEST;
     const reset = !!b.pgen && b.pgen !== pgen;
     return {
       pgen,

@@ -77,6 +77,7 @@ import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { BlockArrange } from "./block-arrange";
 import { ARRANGE_BLOCKS_EVENT, blockPreview, isBlankParagraph } from "@/lib/block-arrange";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedback";
+import { MAX_COLUMNS, columnLevel } from "@/lib/columns-block";
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/lib/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/lib/tabs-commands";
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/lib/block-colors";
@@ -97,7 +98,6 @@ import {
   blockTypeName,
   emptyBlockNear,
   hasLinkedBlocks,
-  MAX_COLUMNS,
   type DocumentBlock,
 } from "@/lib/document-blocks";
 import {
@@ -157,6 +157,9 @@ type Positioned = DocumentBlock & {
   // first line with the box, so its handle sits closer to its text, inside
   // the box's padding, and it has no "+" (that place is the box's handle).
   boxed: boolean;
+  // Columns in a column: their first line is that of their first block, which
+  // has a handle of its own – theirs sits above it, in their margin.
+  nested: boolean;
   // The first paragraph of a callout or quote (#278): no handle of its own,
   // the box's handle stands for it (as a list item's for its first
   // paragraph) – both sat on the same line, one block with two handles.
@@ -571,6 +574,7 @@ export function DocumentBlockControls({
           };
           measured.set(dom, known);
         }
+        const nested = b.node.type.name === "columns" && columnLevel(doc, b.pos) > 0;
         return [
           {
             ...b,
@@ -580,7 +584,8 @@ export function DocumentBlockControls({
             width: rect.width,
             rtl: known.rtl,
             height: rect.height,
-            handleTop: rect.top + known.line - origin.top - 14 - dy,
+            handleTop: rect.top + (nested ? -8 : known.line) - origin.top - 14 - dy,
+            nested,
             glide: glide?.animation,
             indent: known.indent,
             front:
@@ -2218,7 +2223,7 @@ export function DocumentBlockControls({
       items.push({ icon: <ArrowsClockwise />, label: t("Umwandeln in …", "Turn into …"), keywords: "turn into convert umwandeln", view: "turn" });
       views.turn = { title: t("Umwandeln in …", "Turn into …"), items: turns };
     }
-    // Two or three chosen blocks side by side: each in a column of its own.
+    // Two to four chosen blocks side by side: each in a column of its own.
     const besides = many && editor.isEditable && rangeValid ? blockRange(editor.state.doc, selected.current) : null;
     if (besides && besides.blocks.length <= MAX_COLUMNS && blocksToColumns(editor.state.tr, besides.from, besides.to, besides.blocks.length))
       items.push({
@@ -2832,7 +2837,7 @@ export function DocumentBlockControls({
           (b) =>
             !listContainers.includes(b.node.type.name) &&
             !b.front &&
-            y >= b.top &&
+            y >= b.top - (b.nested ? 18 : 0) &&
             y <= b.top + b.height &&
             (!b.boxed || (b.rtl ? x <= b.right + 26 : x >= b.left - 26)),
         )

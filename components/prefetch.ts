@@ -10,6 +10,7 @@
 // connection, none for notebooks (their PDFs are large) and nothing larger
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
+import { formatHeaders } from "@/lib/document-format";
 import { appCache, DOCUMENT_PERSIST_BYTES, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/lib/swr-cache";
 import { parsePageLocation } from "@/lib/page-location";
 import { pageRequest, withPageRows } from "./page-rows";
@@ -50,7 +51,7 @@ export function prefetchAllowed(connection: Connection | undefined = typeof navi
 }
 
 async function load(job: Job) {
-  const response = await fetch(job.url, { cache: "no-store", headers: { [PREFETCH_HEADER]: "1" } });
+  const response = await fetch(job.url, { cache: "no-store", headers: { ...formatHeaders, [PREFETCH_HEADER]: "1" } });
   if (!response.ok) return;
   const length = Number(response.headers.get("content-length") || 0);
   if (length > MAX_BYTES) {

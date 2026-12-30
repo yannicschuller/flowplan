@@ -17,6 +17,8 @@ import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "./
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { documentRevision } from "./document-revision";
 import { replacedState } from "./document-lineage";
+import { newerLayouts } from "./document-format";
+import { requireKnownBlocks } from "./document-format-guard";
 import { labelsFor } from "./link-labels-server";
 type StoredDocument = { state: Uint8Array; html: string; generation: string };
 export type RowTemplate = {
@@ -105,6 +107,8 @@ export async function syncRowDocument(
   generation: unknown,
   update: unknown,
   revision?: unknown,
+  // An editor of before an update (lib/document-format.ts).
+  olderEditor = false,
 ) {
   const { row, page } = await requireRow(user, pageId, rowId, true);
   const previous = await ensureRowDocument(row, true);
@@ -113,6 +117,7 @@ export async function syncRowDocument(
       409,
       "Eine neue Dokumentversion ist verfügbar. Die Seite wird neu geladen.",
     );
+  requireKnownBlocks(olderEditor, previous.html);
   // Writes without an editor (MCP update_record, #925): based on the
   // revision they read, checked under the lock.
   if (typeof revision === "string" && revision !== documentRevision(previous))
@@ -173,7 +178,7 @@ export async function syncRowDocument(
       }
     }
     // `changed`: whether the text is another one now (#1562).
-    return { state: Buffer.from(state).toString("base64"), changed: html !== previous.html };
+    return { state: Buffer.from(state).toString("base64"), changed: html !== previous.html, newer: newerLayouts(html) > 0 };
   } finally {
     doc.destroy();
   }

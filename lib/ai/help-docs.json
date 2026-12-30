@@ -1855,7 +1855,7 @@
    "anchor": "blockmenue",
    "paragraphs": [
     "Ein Klick auf den Griff wählt den Block aus und öffnet das Blockmenü (am Handy von unten). Esc schließt das Menü, der Block bleibt ausgewählt. {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist. Oben steht ein Suchfeld: Tippen filtert alle Aktionen und Blocktypen, Enter führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.",
-    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2 bzw. 3 Spalten; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
+    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2, 3 oder 4 Spalten {since=0.18.0}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
     "– Farbe – Text- oder Hintergrundfarbe für den ganzen Block (siehe Blockfarben)",
     "– Block darunter einfügen und Block darüber einfügen – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}",
     "– Kopieren (⌘ C), Ausschneiden (⌘ X) {since=0.9.6}, Duplizieren (⌘ D), Verschieben (nach oben, nach unten oder mit Verschieben nach … an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0}), Kommentieren, KI fragen, Link zum Block kopieren und Löschen",
@@ -6131,7 +6131,7 @@
     "Abfrage, Aufgaben-Abfrage {since=0.13.0} /abfrage, /aufgaben-abfrage Seiten und Einträge einer Sammlung oder eines Filters bzw. Aufgaben, live und mit den Rechten der lesenden Person (Abfrage-Block)",
     "Inhaltsverzeichnis, Unterseiten, Zuletzt geändert {since=0.13.0} /inhaltsverzeichnis, /unterseiten, /zuletzt Überschriften der Seite, ihre Unterseiten oder die zuletzt geänderten Seiten – live (mehr)",
     "Status-Badge {since=0.13.0} /status Farbiges Etikett im Text (Status-Badge)",
-    "Spalten /spalten Zwei oder drei Spalten nebeneinander (Spalten)",
+    "Spalten /spalten Zwei bis vier Spalten nebeneinander (Spalten)",
     "Einbetten /embed Player für YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs und Maps per Klick; sonst Linkkarte",
     "Spoiler /spoiler Verdeckter Text, per Klick sichtbar",
     "Sprachnotiz /sprachnotiz Aufnehmen (bis zu zwei Stunden) und als Audio, auf Wunsch auch als Transkript einfügen",
@@ -6200,12 +6200,14 @@
    "heading": "Spalten",
    "anchor": "spalten",
    "paragraphs": [
-    "Mit /spalten stellst du 2 oder 3 Spalten nebeneinander – etwa zwei PDFs, ein Bild neben seinem Text oder drei Kennzahlen. In eine Spalte passt jeder Block außer weiteren Spalten, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}",
-    "– Anlegen: /spalten → 2 Spalten oder 3 Spalten. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis drei Blöcke aus und nimm im Blockmenü Nebeneinander.",
-    "– Breite: Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten werden mit der Seite gespeichert und gelten für alle, die sie lesen.",
+    "Mit /spalten stellst du 2, 3 oder 4 Spalten nebeneinander – etwa zwei PDFs oder ein Bild neben seinem Text. In eine Spalte passt jeder Block, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}",
+    "– Anlegen: /spalten → 2 Spalten, 3 Spalten oder 4 Spalten {since=0.18.0}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü Nebeneinander.",
+    "– {since=0.18.0} Spalten in Spalten: /spalten in einer Spalte legt noch einmal Spalten an, eine Ebene tief.",
+    "– {since=0.18.0} Trennlinie: erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.",
+    "– Breite: Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten gelten für alle.",
     "– Entfernen: In einer leeren Spalte löscht ⌫ die Spalte. Bleibt nur eine übrig, fließt ihr Inhalt zurück in die Seite.",
-    "– Wenig Platz: Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann – drei passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.",
-    "– Dateien und PDFs werden so schmal wie ihre Spalte; ein Klick öffnet sie wie sonst.",
+    "– Wenig Platz: Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann (vier und Spalten in einer Spalte: 140) – vier passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.",
+    "– Dateien und PDFs werden so schmal wie ihre Spalte.",
     "– Export: Drucken, PDF und Word zeigen Spalten nebeneinander mit ihren Breiten (Word als Tabelle ohne Rahmen). Markdown kennt keine Spalten: Dort stehen sie nacheinander, jede mit Spalte 1, Spalte 2 … davor. E-Book, Jira und Confluence zeigen sie ebenfalls nacheinander. Die Suche findet den Text in allen Spalten."
    ]
   },
@@ -11886,10 +11888,11 @@
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
-    "Spalten sind ein Behälter: zwei oder drei :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
+    "Spalten sind ein Behälter: zwei bis vier :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
     "## Links",
     "Text und Listen wie gewohnt.",
     "## Rechts",
+    "{since=0.18.0} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen ::::::columns und :::::column, innen ::::columns und :::column.",
     "Attribute stehen als name=wert; Werte mit Leerzeichen in doppelten Anführungszeichen. Ein Label in eckigen Klammern ist Markdown-Text (\\] für eine Klammer). Nur die Namen oben sind Direktiven – anderer Text wie 10:30 oder :smile: bleibt, wie er ist, und \\::toc schreibt ::toc als Text."
    ]
   },
@@ -24635,7 +24638,7 @@
    "anchor": "block-menu",
    "paragraphs": [
     "A click on the handle selects the block and opens the block menu (from the bottom on phones). Esc closes the menu and keeps the block selected. {since=0.9.6} With a mouse it opens to the left of the handle, so the block stays visible; only without room on the left does it open to the right. Its heading names the kind of block. At its top is a search field: typing filters every action and block type, Enter runs the first hit. With a mouse, submenus open to the side – further left, or over the menu when there is no room, never over the block; on phones in place. Entries show their keyboard shortcuts.",
-    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2 or 3 columns; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
+    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2, 3 or 4 columns {since=0.18.0}; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
     "– Colour – text or background colour for the whole block (see block colours)",
     "– Add block below and Add block above – an empty block with the block menu with /, also on touch devices {since=0.9.6}",
     "– Copy (⌘ C), Cut (⌘ X) {since=0.9.6}, Duplicate (⌘ D), Move (up, down, or with Move to … to the top, below any block of the page or to the end {since=0.16.0}), Comment, Ask AI, Copy link to block and Delete",
@@ -28911,7 +28914,7 @@
     "Query, task query {since=0.13.0} /query, /task query Pages and records of a collection or filter, or tasks – live and with the reader's permissions (Query block)",
     "Table of contents, sub-pages, recently updated {since=0.13.0} /toc, /sub-pages, /recent The page's headings, its sub-pages or the pages changed last – live (more)",
     "Status badge {since=0.13.0} /status A coloured label in the text (Status badge)",
-    "Columns /columns Two or three columns side by side (Columns)",
+    "Columns /columns Two to four columns side by side (Columns)",
     "Embed /embed Players for YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs and Maps on a click; a link card otherwise",
     "Spoiler /spoiler Hidden text, revealed by a click",
     "Voice note /voice Record (up to two hours) and insert as audio, optionally also as a transcript",
@@ -28980,12 +28983,14 @@
    "heading": "Columns",
    "anchor": "columns",
    "paragraphs": [
-    "/columns puts 2 or 3 columns side by side – two PDFs, say, a picture next to its text or three metrics. A column takes any block except more columns, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}",
-    "– Create: /columns → 2 columns or 3 columns. Or drag a block by its handle to the left or right edge of another. Or select two or three blocks and choose Side by side in the block menu.",
-    "– Width: drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths are saved with the page and apply for everyone who reads it.",
+    "/columns puts 2, 3 or 4 columns side by side – two PDFs, say, or a picture next to its text. A column takes any block, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}",
+    "– Create: /columns → 2 columns, 3 columns or 4 columns {since=0.18.0}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose Side by side.",
+    "– {since=0.18.0} Columns in columns: /columns inside a column creates columns once more, one level deep.",
+    "– {since=0.18.0} Dividing line: shown only under the mouse or while you write in a column.",
+    "– Width: drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths apply for everyone.",
     "– Remove: in an empty column, ⌫ deletes the column. When only one is left, its content flows back into the page.",
-    "– Little room: columns stand side by side while each can be about 200 pixels wide – three fit at normal page width. On phones and in narrow windows they are stacked.",
-    "– Files and PDFs shrink to their column; a click opens them as usual.",
+    "– Little room: columns stand side by side while each can be about 200 pixels wide (four, and columns in a column, 140) – four fit at normal page width. On phones and in narrow windows they are stacked.",
+    "– Files and PDFs shrink to their column.",
     "– Export: print, PDF and Word show columns side by side with their widths (Word as a table without borders). Markdown has no columns: there they follow one another, each headed Column 1, Column 2 … E-books, Jira and Confluence show them one after another too. Search finds the text in every column."
    ]
   },
@@ -34663,10 +34668,11 @@
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
-    "Columns are a container: two or three :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
+    "Columns are a container: two to four :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
     "## Left",
     "Text and lists as usual.",
     "## Right",
+    "{since=0.18.0} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: ::::::columns and :::::column outside, ::::columns and :::column inside.",
     "Attributes are name=value; values with spaces go in double quotes. A label in square brackets is Markdown text (\\] for a bracket). Only the names above are directives – other text like 10:30 or :smile: stays as it is, and \\::toc writes ::toc as text."
    ]
   },
