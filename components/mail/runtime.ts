@@ -78,6 +78,7 @@ import {
   type SpecialUse,
 } from "@/lib/mail-app/inbox";
 import { serverThreadIds } from "@/lib/mail-app/threads";
+import { copiedTo, type MovedMail } from "@/lib/mail-app/moved";
 import { FlagEdits } from "@/lib/mail-app/flag-edits";
 import { INBOX, UNIFIED } from "@/lib/mail-app/route";
 import { withChosenFolders } from "@/lib/mail-app/sidebar-folders";
@@ -1528,9 +1529,10 @@ export class MailRuntime {
   }
 
   // Moves messages to another folder (archive, trash, junk, a folder of
-  // one's own). Returns false when the account has no such folder.
-  async move(account: string, folder: string, uids: number[], target: string) {
-    if (!uids.length || target === folder) return;
+  // one's own). Returns where they are now, for moveBack.
+  async move(account: string, folder: string, uids: number[], target: string): Promise<MovedMail | null> {
+    if (!uids.length || target === folder) return null;
+    let moved: MovedMail | null = null;
     const removed: ListedEnvelope[] = [];
     this.patchEnvelopes(account, folder, uids, (e) => {
       removed.push(e);
@@ -1539,7 +1541,8 @@ export class MailRuntime {
     try {
       await this.exclusive(account, async (client) => {
         await this.ensureSelected(client, account, folder);
-        await client.move(uidSet(uids), target);
+        const code = await client.move(uidSet(uids), target);
+        moved = { account, from: folder, folder: target, ...copiedTo(code), messageIds: [...new Set(removed.map((e) => e.messageId?.trim()).filter((x): x is string => !!x))] };
       });
       const cache = await this.cacheFor(account);
       await cache.removeMessages(folder, uids);
@@ -1553,10 +1556,37 @@ export class MailRuntime {
         delete lists[targetKey];
         this.set({ lists });
       }
+      return moved;
     } catch (error) {
       await this.openList(account, folder).catch(() => undefined);
       throw error;
     }
+  }
+
+  // "Rückgängig" after a move: back into the folder they came from. By the
+  // UIDs the server named, else found by their Message-ID. False when they
+  // are not there any more.
+  async moveBack({ account, from, folder, uids, uidValidity, messageIds }: MovedMail): Promise<boolean> {
+    const found = await this.exclusive(
+      account,
+      async (client) => {
+        await this.ensureSelected(client, account, folder);
+        let at = uids.length && client.selected?.uidValidity === uidValidity ? await client.search({ uid: uidSet(uids) }) : [];
+        if (!at.length) {
+          const hits: number[] = [];
+          for (const id of messageIds) hits.push(...(await client.search({ header: { name: "Message-ID", value: id } })).slice(-1));
+          at = hits;
+        }
+        if (at.length) await client.move(uidSet(at), from);
+        return at;
+      },
+      { priority: true },
+    );
+    if (!found.length) return false;
+    await (await this.cacheFor(account)).removeMessages(folder, found);
+    this.reloadList(account, folder);
+    this.reloadList(account, from);
+    return true;
   }
 
   // Whether deleting there is for good: in the trash, or without one. The
@@ -1569,8 +1599,8 @@ export class MailRuntime {
   }
 
   // Delete: into the trash; in the trash (or without one) for good.
-  async remove(account: string, folder: string, uids: number[]) {
-    if (!uids.length) return;
+  async remove(account: string, folder: string, uids: number[]): Promise<MovedMail | null> {
+    if (!uids.length) return null;
     if (!(await this.removesForGood(account, folder))) return this.move(account, folder, uids, this.folderOf(account, "trash")!.path);
     this.patchEnvelopes(account, folder, uids, () => null);
     try {
@@ -1584,6 +1614,7 @@ export class MailRuntime {
       throw error;
     }
     await (await this.cacheFor(account)).removeMessages(folder, uids);
+    return null;
   }
 
   // ---- Search ----

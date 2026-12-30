@@ -3827,6 +3827,16 @@ function DocumentEditor({
       editor.commands.focus();
       setReferences(false);
       setReferenceQuery("");
+      // Someone who may not see the page hears nothing of the task: say so
+      // (as "Zuweisen …" in My tasks does). Without an answer, nothing.
+      const { id, name } = choice.member;
+      if (id !== userId)
+        void api<{ unseeing: { id: string }[] }>("/api/command", { action: "tasks.assignable", items: [{ kind: "task", pageId, rowId: rowId ?? null, index: 0 }] })
+          .then((r) => {
+            if (r.unseeing.some((p) => p.id === id))
+              showToast({ text: t(`${name} sieht diese Seite nicht.`, `${name} can't see this page.`), detail: t("Teile zuerst die Seite, sonst erfährt niemand von der Aufgabe.", "Share the page first, or the task goes unnoticed."), tone: "note" });
+          })
+          .catch(() => undefined);
       return;
     }
     const chain = editor?.chain().focus();

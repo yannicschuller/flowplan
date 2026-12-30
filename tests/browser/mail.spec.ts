@@ -806,6 +806,18 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await expect(bar).toHaveCount(0);
     await expect.poll(() => count("Trash")).toBe(3);
     await expect.poll(() => count("INBOX")).toBe(1);
+    // "Rückgängig" brings all of them back, a second time they stay away.
+    const undo = page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" });
+    await undo.click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("Trash")).toBe(0);
+    await expect.poll(() => count("INBOX")).toBe(4);
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).focus();
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Trash")).toBe(3);
 
     // Without a choice Delete takes the open mail.
     await links.nth(0).click();

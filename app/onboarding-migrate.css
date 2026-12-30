@@ -612,9 +612,9 @@
   font-weight: 600;
 }
 #getting-started-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-align: start;
 }
 
 /* Settings → Über Flowplan → "Begriffe für Umsteiger" (#1374,

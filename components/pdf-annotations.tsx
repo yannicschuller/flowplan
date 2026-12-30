@@ -6,6 +6,7 @@
 // may edit the page the file belongs to (not in encrypted spaces or on
 // locked pages: the server says `canEdit`). Both show the same annotations;
 // there is no second store.
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ClockCounterClockwise, FloppyDisk, X } from "@phosphor-icons/react";
@@ -394,7 +395,7 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
             {versions.map((v) => (
               <button key={v.version} type="button" role="menuitem" onClick={() => void ann.loadVersion(v.version)}>
                 <strong>{t(`Version ${v.version}`, `Version ${v.version}`)}</strong>
-                <span>{[v.by, formatDateTime(new Date(v.at), undefined), t(`${v.items} Elemente`, `${v.items} items`)].filter(Boolean).join(" · ")}</span>
+                <span>{[v.by, formatDateTime(new Date(v.at), LOCALE_TAG), t(`${v.items} Elemente`, `${v.items} items`)].filter(Boolean).join(" · ")}</span>
               </button>
             ))}
           </div>

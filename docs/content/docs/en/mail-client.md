@@ -48,7 +48,7 @@ The list shows the newest mail first, grouped into conversations, with sender, s
 
 Flowplan shows HTML mail cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: senders could see when you open it. **Load once** or **Always for this sender** allows them. Attachments download singly; pictures show a preview. For mails over 1 MB Flowplan first fetches text and embedded pictures; bigger attachments come on download or forwarding.
 
-The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. The mail settings decide whether an opened mail counts as read.
+The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. {since=0.17.1} **Undo** then brings it back. The mail settings decide whether an opened mail counts as read.
 
 Right-clicking a mail in the list (on phones long press, then **More**; context menu key or `Shift`+`F10`) opens the same actions as a menu, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**.
 

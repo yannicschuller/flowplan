@@ -4,6 +4,7 @@
 // STATUS, SELECT, UID SEARCH/FETCH with BODYSTRUCTURE and partial bodies,
 // STORE, MOVE, APPEND, IDLE with new mail) and SMTP sending – so a failing
 // browser spec points at the interface, not at the fake.
+import { copiedTo } from "../lib/mail-app/moved";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { connectLocal, hasOpenssl } from "./helpers/mail-net";
@@ -49,7 +50,8 @@ test("IMAP: folders, counts, list data, bodies, flags, moving, appending and IDL
   assert.equal((await imap2.fetch("3", ["FLAGS"]))[0].flags!.includes("\\Seen"), false, "BODY.PEEK keeps it unread");
   await imap2.store("3", "+", ["\\Seen"], { silent: true });
   assert.deepEqual(await imap2.search({ seen: false }), [2, 4]);
-  await imap2.move("4", "Archive");
+  // Where it is now, for "Rückgängig".
+  assert.deepEqual(copiedTo(await imap2.move("4", "Archive")), { uids: [fake.mailboxes.get("Archive")!.messages.at(-1)!.uid], uidValidity: fake.mailboxes.get("Archive")!.uidValidity });
   assert.deepEqual(await imap2.search({ all: true }), [1, 2, 3]);
   const appended = await imap2.append("Drafts", buildMessage({ from: { address: "anna@flowplan.test" }, to: [{ address: "x@y.test" }], subject: "Entwurf", text: "…" }).raw, { flags: ["\\Draft", "\\Seen"] });
   assert.deepEqual(appended, { uidValidity: 1001, uid: 1 });

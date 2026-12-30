@@ -121,3 +121,41 @@ test("a colleague who may not see the page is named, with the reason, and cannot
   await expect(dialog.locator(".people-picker-chip")).toHaveCount(1);
   await expect(dialog.locator(".people-picker-chip")).not.toContainText(name);
 });
+
+test("@ in a task: someone who can't see the page is named in a hint, the assignment stays", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "once is enough");
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "needs the server's data directory");
+  const { command, boot } = await signIn(page);
+  const stamp = `${Date.now()}`;
+  const uid = randomUUID();
+  const name = `Cora Beispiel ${stamp}`;
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, name, `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
+  db.close();
+  const space = await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Nur ich ${stamp}`, private: true });
+  for (const [spaceId, hint] of [[space.id, true], [boot.spaces[0].id, false]] as const) {
+    const created = await command({
+      action: "page.import",
+      workspaceId: boot.workspace.id,
+      spaceId,
+      title: `Aufgaben ${stamp}`,
+      content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot einholen</p></li></ul>`,
+      format: "html",
+    });
+    await page.goto(`/#page=${created.id}`);
+    await page.locator(".ProseMirror li p", { hasText: "Angebot einholen" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" ");
+    const asked = page.waitForResponse((r) => r.url().endsWith("/api/command") && (r.request().postData() ?? "").includes("tasks.assignable"));
+    await page.keyboard.press("@");
+    await page.keyboard.type("Cora");
+    await page.getByRole("option", { name: new RegExp(name) }).first().click();
+    await asked;
+    const toast = page.locator(".toast", { hasText: `${name} sieht diese Seite nicht.` });
+    if (hint) await expect(toast).toBeVisible();
+    else await expect(toast).toHaveCount(0);
+    await expect.poll(async () => (await (await page.request.get(`/api/pages/${created.id}`)).json()).html as string).toContain(uid);
+  }
+});

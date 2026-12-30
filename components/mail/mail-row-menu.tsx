@@ -32,6 +32,8 @@ import { ContextMenu, type ContextMenuItem } from "../context-menu";
 import { downloadBlob } from "../ui";
 import { confirmRemoval } from "./confirm-removal";
 import { FolderIcon, folderName } from "./folder-icon";
+import { moving } from "./undo-move";
+import type { MovedMail } from "@/lib/mail-app/moved";
 import type { MailLinkAction } from "./mail-actions";
 import type { ReplyKind } from "./mail-reader";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
@@ -65,17 +67,19 @@ export function MailRowMenu({
   const t = useT();
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
-  const [moving, setMoving] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const e = row.latest;
   const label = e.subject || t("(ohne Betreff)", "(no subject)");
   const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
-  const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>, leaves = false) => {
-    if (leaves) onLeaves();
-    act(() => Promise.all(mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
+  const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>) => act(() => Promise.all(mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
+  // The row leaves the folder, with "Rückgängig".
+  const leave = (work: (account: string, folder: string, uids: number[]) => Promise<MovedMail | null>) => {
+    onLeaves();
+    act(() => moving(runtime, mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids)), t, (err) => ctx.notifyError(mailErrorText(err, t, ctx.boot))));
   };
   // For good only after a question, as with the Delete key.
   const remove = async () => {
-    if (await confirmRemoval(runtime, mailGroups(row.messages), t)) each((account, folder, uids) => runtime.remove(account, folder, uids), true);
+    if (await confirmRemoval(runtime, mailGroups(row.messages), t)) leave((account, folder, uids) => runtime.remove(account, folder, uids));
   };
   // The newest mail's content (parsed once, kept by the runtime).
   const withMail = (use: (mail: ParsedMail) => void) => act(() => runtime.message(e.account, e.folder, e.uid).then(use));
@@ -83,7 +87,7 @@ export function MailRowMenu({
   const archive = runtime.folderOf(e.account, "archive");
   const flagged = row.flagged;
 
-  if (moving)
+  if (choosing)
     return (
       <ContextMenu
         key="move"
@@ -92,9 +96,9 @@ export function MailRowMenu({
         label={t("Verschieben nach …", "Move to …")}
         onClose={onClose}
         items={[
-          { icon: <CaretLeft />, label: t("Zurück", "Back"), keepOpen: true, run: () => setMoving(false) },
+          { icon: <CaretLeft />, label: t("Zurück", "Back"), keepOpen: true, run: () => setChoosing(false) },
           "separator",
-          ...folders.map((f) => ({ icon: <FolderIcon use={f.use} />, label: folderName(f, t), run: () => each((account, folder, uids) => runtime.move(account, folder, uids, f.path), true) })),
+          ...folders.map((f) => ({ icon: <FolderIcon use={f.use} />, label: folderName(f, t), run: () => leave((account, folder, uids) => runtime.move(account, folder, uids, f.path)) })),
         ]}
       />
     );
@@ -115,8 +119,8 @@ export function MailRowMenu({
       run: () => each((account, folder, uids) => runtime.setFlag(account, folder, uids, "\\Flagged", !flagged)),
     },
     "separator",
-    ...(folders.length > 0 ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), keepOpen: true, run: () => setMoving(true) }] : []),
-    ...(archive && archive.path !== e.folder ? [{ icon: <Archive />, label: t("Archivieren (E)", "Archive (E)"), run: () => each((account, folder, uids) => runtime.move(account, folder, uids, archive.path), true) }] : []),
+    ...(folders.length > 0 ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), keepOpen: true, run: () => setChoosing(true) }] : []),
+    ...(archive && archive.path !== e.folder ? [{ icon: <Archive />, label: t("Archivieren (E)", "Archive (E)"), run: () => leave((account, folder, uids) => runtime.move(account, folder, uids, archive.path)) }] : []),
     ...(onSnooze ? [{ icon: <ClockCountdown />, label: t("Zurückstellen …", "Snooze …"), run: () => onSnooze(row.messages.filter((m) => m.folder === e.folder && m.account === e.account)) }] : []),
     { icon: <Trash />, label: t("Löschen (#)", "Delete (#)"), danger: true, run: () => act(remove) },
     "separator",

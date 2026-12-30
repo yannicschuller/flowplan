@@ -5,6 +5,7 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
@@ -1310,7 +1311,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             </div>
           )}
           <p className="muted small">
-            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
+            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), LOCALE_TAG)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), LOCALE_TAG)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
             {hook.lastError ? ` · ${hook.lastError}` : ""}
           </p>
           <button type="button" className="button compact" disabled={busy} onClick={() => void call(true)}>

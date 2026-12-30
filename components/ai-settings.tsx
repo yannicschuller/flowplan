@@ -6,6 +6,7 @@
 // (lib/ai/device.ts: optional, the administration's and each person's
 // switch). API keys are only ever sent, never shown:
 // the server answers with "stored · ends in …abcd" at most (lib/ai).
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useEffect, useMemo, useState } from "react";
 import { Sparkle } from "@phosphor-icons/react";
 import { ConfirmButton } from "./confirm-button";
@@ -328,7 +329,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
     if (saved.semanticSearch) items.push({ tone: "ok", label: t("Suche nach Bedeutung", "Semantic search") });
   }
   items.push(saved.device !== false ? { tone: "info", label: t("Auf Apple-Geräten erlaubt", "Allowed on Apple devices") } : { tone: "off", label: t("Auf Apple-Geräten aus", "Off on Apple devices") });
-  const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 });
   const set = (patch: Partial<InstanceAi>) => setDraft({ ...draft, ...patch });
   const provider = draft.provider;
   const local = !!provider && localProviderUrl(provider.baseUrl);
