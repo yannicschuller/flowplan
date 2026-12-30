@@ -27,7 +27,6 @@ import { browserStorage, readClosedToggles, writeClosedToggles } from "./toggle-
 import { emptyTitleToParagraph, titleToParagraph, toggleAfter } from "./toggle-commands";
 import { nestToggle } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
-import { editorUndo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { blockIdsKey } from "./block-ids-plugin";
 
@@ -617,25 +616,8 @@ export function toggleNodeView({
     if (!current || current.type.name !== "toggle" || current.attrs.title === text) return;
     view.dispatch(view.state.tr.setNodeAttribute(pos, "title", text));
   };
-  // Undo in the title is the document's: the browser's own would reach into
-  // the text around it (lib/native-undo.ts).
-  const takeBack = (step: UndoStep) => {
-    if (!editable()) return;
-    commit();
-    editorUndo(view, step);
-    // The toggle itself is gone: on in the text.
-    if (!title.isConnected) return view.focus();
-    // A focused title is left alone by update(); leaving it would write the
-    // old text back.
-    const text = String(node.attrs.title ?? "");
-    if (title.textContent === text) return;
-    title.textContent = text;
-    title.ownerDocument.getSelection()?.collapse(title, title.childNodes.length);
-  };
   title.addEventListener("beforeinput", (e) => {
-    const step = nativeUndoStep(e.inputType);
-    if (step || !editable()) e.preventDefault();
-    if (step && title.ownerDocument.activeElement === title) takeBack(step);
+    if (!editable()) e.preventDefault();
   });
   title.addEventListener("input", (e) => {
     if ((e as InputEvent).isComposing) return;
@@ -650,12 +632,6 @@ export function toggleNodeView({
   title.addEventListener("keydown", (e) => {
     const pos = getPos();
     if (typeof pos !== "number") return;
-    const step = undoKeyStep(e);
-    if (step) {
-      e.preventDefault();
-      if (!e.isComposing) takeBack(step);
-      return;
-    }
     // ⌘⌥↵ / Ctrl+Alt+Enter: open or close, as inside the toggle.
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.altKey) {
       e.preventDefault();

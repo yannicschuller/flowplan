@@ -40,7 +40,7 @@ export const NativeUndo = Extension.create({
             beforeinput(view, event) {
               const step = nativeUndoStep(event.inputType);
               // A field inside the text (a caption, a formula) has its own.
-              if (!step || (event.target as Element | null)?.closest?.("input, textarea")) return false;
+              if (step || !step || (event.target as Element | null)?.closest?.("input, textarea")) return false;
               event.preventDefault();
               // Aimed at another field: nothing here may change.
               if (view.hasFocus() && view.editable) editorUndo(view, step);
