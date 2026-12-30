@@ -75,6 +75,8 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
   const saved = useRef(0);
   const changedAt = useRef(0);
   const running = useRef<Promise<void> | null>(null);
+  // The message shown is about a save that failed.
+  const unsavedNote = useRef(false);
   const heard = useRef(0);
   const mounted = useRef<OfficeChannel | null>(null);
   const title = useRef(onTitle);
@@ -104,11 +106,15 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
         const stored = await channel.store(seq, await state, await file());
         saved.current = Math.max(saved.current, stored.savedSeq);
         if (stored.kept) setKept(true);
+        unsavedNote.current = false;
         setProblem(null);
         setSaving(channel.seq > saved.current || channel.pending ? "changed" : "saved");
       } catch (error) {
         // Tried again with the next round.
         if (isOffline(error)) return setSaving("changed");
+        // Two windows at the same moment: the other one's file has it all.
+        if (channel.seq <= saved.current && !channel.pending) return setSaving("saved");
+        unsavedNote.current = true;
         setSaving("failed");
         setProblem(serverMessage(error instanceof Error ? error.message : String(error)));
       } finally {
@@ -218,7 +224,10 @@ function OfficeFile({ fileId, fresh, me, dark, onTitle, reopen }: { fileId: stri
       }),
       channel.on("saved", (seq) => {
         saved.current = Math.max(saved.current, seq);
-        if (channel.seq <= saved.current && !channel.pending) setSaving("saved");
+        if (channel.seq > saved.current || channel.pending) return;
+        setSaving("saved");
+        if (unsavedNote.current) setProblem(null);
+        unsavedNote.current = false;
       }),
       channel.on("refused", (message) => setProblem(message)),
       channel.on("here", (now) => {
