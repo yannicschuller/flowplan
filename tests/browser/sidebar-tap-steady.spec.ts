@@ -135,19 +135,31 @@ async function tapAndCheck(page: Page, target: Locator, pressedClass: string, ti
   // The finger rests just past the press delay (PRESS_DELAY_MS, 60 ms) and
   // well below a long press (LONG_PRESS_MS, 300 ms): held longer, the row
   // lifts for dragging, the tap opens nothing and the drawer stays open.
-  // So no polling while the finger is down – one fixed wait, one read.
-  await touch(cdp, "touchStart", at);
-  await page.waitForTimeout(140);
+  // So nothing is waited for while the finger is down: the page itself looks
+  // at the row when its press shows (a read from here took a busy runner
+  // longer than a long press), and the finger lifts after a fixed time.
   // The dim is there at once: nothing animates (no layer of its own in WebKit).
-  const dim = await target.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return {
-      pressing: el.getAttribute("data-pressing"),
-      opacity: s.opacity,
-      running: el.getAnimations().map((a) => (a as CSSTransition).transitionProperty ?? a.constructor.name),
-    };
+  await target.evaluate((el) => {
+    type Dim = { pressing: string | null; opacity: string; running: string[] };
+    (window as unknown as { __dim: Promise<Dim | null> }).__dim = new Promise((resolve) => {
+      const seen = new MutationObserver(() => {
+        if (!el.hasAttribute("data-pressing")) return;
+        seen.disconnect();
+        resolve({
+          pressing: el.getAttribute("data-pressing"),
+          opacity: getComputedStyle(el).opacity,
+          running: el.getAnimations().map((a) => (a as CSSTransition).transitionProperty ?? a.constructor.name),
+        });
+      });
+      seen.observe(el, { attributes: true, attributeFilter: ["data-pressing"] });
+      setTimeout(() => resolve(null), 5000);
+    });
   });
-  await touch(cdp, "touchEnd");
+  const down = touch(cdp, "touchStart", at);
+  await new Promise((done) => setTimeout(done, 140));
+  await Promise.all([down, touch(cdp, "touchEnd")]);
+  const dim = await page.evaluate(() => (window as unknown as { __dim: Promise<{ pressing: string | null; opacity: string; running: string[] } | null> }).__dim);
+  if (!dim) throw new Error("The press did not show");
   expect(dim.pressing).toBe("row");
   expect(dim.opacity).toBe("0.75");
   expect(dim.running).toEqual([]);
