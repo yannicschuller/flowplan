@@ -40794,6 +40794,17 @@ html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
 html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
   padding-top: var(--keyboard-visible-top, 0px);
 }
+/* A phone turned while writing: iOS moves the page for the message field
+   only with the next letter. The chat ends above the keyboard; its name
+   makes room, little more than the field fits there. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
+    padding-bottom: var(--keyboard-cover, 0px);
+  }
+  html.keyboard-docked .app-shell.keyboard-open .chat-main > .chat-header {
+    display: none;
+  }
+}
 @media (min-width: 768px) {
   /* The sidebar beside the page starts at the visible area's top as well. */
   html.keyboard-docked .app-shell.keyboard-open > .sidebar {

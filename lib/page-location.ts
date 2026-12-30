@@ -179,6 +179,23 @@ export function loginReturnPath(value: unknown): string {
 }
 
 /**
+ * Whether a page link leads to another Flowplan ("https://other/#page=…"):
+ * it opens there, not as a page of this one. `known`: the page is one of
+ * this instance all the same, reached under another address.
+ */
+export function foreignPageLink(href: string, origin: string, known?: (pageId: string) => boolean): boolean {
+  if (!/^https?:/i.test(href.trim())) return false;
+  try {
+    const url = new URL(href);
+    if (url.origin === origin || !url.hash.startsWith("#page=")) return false;
+    const target = parsePageLocation(url.hash);
+    return !(target && known?.(target.pageId));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The in-app page location a link leads to, as its hash ("#page=…"), when
  * the link stays in this app: same origin, the app's root path and a valid
  * page location. Null

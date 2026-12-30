@@ -1,9 +1,9 @@
 {
   "section": "fixes",
-  "de": "Office-Dateien: Wer den Editor in der Handy-App schließt, kommt zurück in den Ordner. Startet der Server beim Schließen neu, kommen die letzten Änderungen trotzdem an. Beginnen zwei Personen gleichzeitig zu schreiben und eine verlässt die Word-Datei sofort wieder, bleibt ihr Text erhalten.",
-  "en": "Office files: closing the editor in the phone app takes you back to the folder. When the server restarts while an editor closes, the last changes still arrive. When two people start writing at the same moment and one leaves the Word file right away, their text is kept.",
-  "fr": "Fichiers Office : fermer l’éditeur dans l’app mobile ramène au dossier. Si le serveur redémarre à la fermeture, les dernières modifications arrivent quand même. Si deux personnes écrivent au même moment et que l’une quitte aussitôt le fichier Word, son texte est conservé.",
-  "zh": "Office 文件：在手机应用中关闭编辑器会回到原来的文件夹。如果服务器在关闭编辑器时重启，最后的更改仍会到达。两人同时开始在 Word 文件中书写而其中一人立即离开时，文字也会保留。",
+  "de": "Office-Dateien: Speichern zwei Fenster gleichzeitig, steht nicht mehr „Nicht in der Datei gespeichert“ da. Schließen in der Handy-App führt zurück in den Ordner. Letzte Änderungen kommen auch bei einem Neustart des Servers an, und gleichzeitig begonnener Text in Word-Dateien bleibt erhalten.",
+  "en": "Office files: when two windows save at the same moment, neither says “Not saved to the file” any more. Closing in the phone app takes you back to the folder. The last changes arrive even when the server restarts, and text two people start in a Word file at once is kept.",
+  "fr": "Fichiers Office : si deux fenêtres enregistrent en même temps, aucune n’affiche plus « Non enregistré ». Fermer dans l’app mobile ramène au dossier. Les dernières modifications arrivent même si le serveur redémarre, et le texte commencé à deux dans un fichier Word est conservé.",
+  "zh": "Office 文件：两个窗口同时保存时，不再误报“未保存到文件”。在手机应用中关闭会回到原来的文件夹。服务器重启时最后的更改仍会到达，两人同时在 Word 文件中开始书写的文字也会保留。",
   "issues": [
     1891
   ]

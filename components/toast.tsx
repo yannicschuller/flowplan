@@ -125,10 +125,11 @@ export function Toaster() {
     const place = () => {
       const docked = document.documentElement.classList.contains("keyboard-docked");
       const base = docked ? el.offsetTop : el.offsetTop + el.offsetHeight;
+      const own = el.getBoundingClientRect();
       let lift = 0;
       for (const field of document.querySelectorAll("[data-toast-above]")) {
         const box = field.getBoundingClientRect();
-        if (box.height && box.top < base && box.bottom > base - el.offsetHeight) lift = Math.max(lift, base - box.top + 8);
+        if (box.height && box.left < own.right && box.right > own.left && box.top < base && box.bottom > base - el.offsetHeight) lift = Math.max(lift, base - box.top + 8);
       }
       el.style.setProperty("--toast-lift", `${Math.round(lift)}px`);
     };

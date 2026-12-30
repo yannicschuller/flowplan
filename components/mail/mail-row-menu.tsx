@@ -5,7 +5,9 @@
 // where a long press selects and "Mehr" of the selection's bar opens it.
 // Read, flag, archive, delete and move apply to the whole row (a
 // conversation's mails); open, reply, forward, handing to Flowplan and the
-// .eml download to its newest mail, the one a click opens.
+// .eml download to its newest mail, the one a click opens. On a row that is
+// chosen together with others it is the choice's menu: what applies to
+// several, for all of them.
 import { useState } from "react";
 import {
   Archive,
@@ -26,7 +28,8 @@ import {
 } from "@phosphor-icons/react";
 import type { ParsedMail } from "@/lib/mail/mime";
 import type { ListedEnvelope, ThreadRow } from "@/lib/mail-app/inbox";
-import { mailGroups } from "@/lib/mail-app/selection";
+import { mailGroups, moveChoice } from "@/lib/mail-app/selection";
+import { isUnread } from "@/lib/mail-app/inbox";
 import { useT } from "../i18n";
 import { ContextMenu, type ContextMenuItem } from "../context-menu";
 import { downloadBlob } from "../ui";
@@ -49,7 +52,10 @@ export function MailRowMenu({
   onLeaves,
   onSnooze,
   onDone,
+  chosen,
 }: {
+  // Every chosen row, when `row` is one of several.
+  chosen?: ThreadRow[];
   // An action ran that does not take the row away (the phone's selection ends).
   onDone?: () => void;
   // "Zurückstellen …" for the whole row (components/mail/organise-ui.tsx).
@@ -69,21 +75,22 @@ export function MailRowMenu({
   const { runtime, snapshot } = useMail();
   const [choosing, setChoosing] = useState(false);
   const e = row.latest;
-  const label = e.subject || t("(ohne Betreff)", "(no subject)");
+  const label = chosen ? t(`${chosen.length} ausgewählt`, `${chosen.length} selected`) : e.subject || t("(ohne Betreff)", "(no subject)");
+  const messages = chosen ? chosen.flatMap((r) => r.messages) : row.messages;
   const act = (work: () => Promise<unknown>) => void work().catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
-  const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>) => act(() => Promise.all(mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids))));
+  const each = (work: (account: string, folder: string, uids: number[]) => Promise<unknown>) => act(() => Promise.all(mailGroups(messages).map((g) => work(g.account, g.folder, g.uids))));
   // The row leaves the folder, with "Rückgängig".
   const leave = (work: (account: string, folder: string, uids: number[]) => Promise<MovedMail | null>) => {
     onLeaves();
-    act(() => moving(runtime, mailGroups(row.messages).map((g) => work(g.account, g.folder, g.uids)), t, (err) => ctx.notifyError(mailErrorText(err, t, ctx.boot))));
+    act(() => moving(runtime, mailGroups(messages).map((g) => work(g.account, g.folder, g.uids)), t, (err) => ctx.notifyError(mailErrorText(err, t, ctx.boot))));
   };
   // For good only after a question, as with the Delete key.
   const remove = async () => {
-    if (await confirmRemoval(runtime, mailGroups(row.messages), t)) leave((account, folder, uids) => runtime.remove(account, folder, uids));
+    if (await confirmRemoval(runtime, mailGroups(messages), t)) leave((account, folder, uids) => runtime.remove(account, folder, uids));
   };
   // The newest mail's content (parsed once, kept by the runtime).
   const withMail = (use: (mail: ParsedMail) => void) => act(() => runtime.message(e.account, e.folder, e.uid).then(use));
-  const folders = (snapshot.folders[e.account] ?? []).filter((f) => f.selectable && f.path !== e.folder);
+  const folders = chosen ? (moveChoice(messages, snapshot.folders)?.folders ?? []) : (snapshot.folders[e.account] ?? []).filter((f) => f.selectable && f.path !== e.folder);
   const archive = runtime.folderOf(e.account, "archive");
   const flagged = row.flagged;
 
@@ -102,6 +109,34 @@ export function MailRowMenu({
         ]}
       />
     );
+
+  if (chosen) {
+    const archiveOf = (account: string) => runtime.folderOf(account, "archive");
+    const archivable = messages.every((m) => archiveOf(m.account) && archiveOf(m.account)!.path !== m.folder);
+    return (
+      <ContextMenu
+        key="chosen"
+        x={x}
+        y={y}
+        label={label}
+        onClose={onClose}
+        items={[
+          // Read applies to every mail, unread to the newest of each row, as in the phone's bar.
+          { icon: <EnvelopeOpen />, label: t("Als gelesen markieren", "Mark as read"), disabled: !messages.some(isUnread), run: () => each((account, folder, uids) => runtime.setFlag(account, folder, uids, "\\Seen", true)) },
+          {
+            icon: <EnvelopeSimple />,
+            label: t("Als ungelesen markieren", "Mark as unread"),
+            disabled: chosen.every((r) => isUnread(r.latest)),
+            run: () => act(() => Promise.all(mailGroups(chosen.map((r) => r.latest)).map((g) => runtime.setFlag(g.account, g.folder, g.uids, "\\Seen", false)))),
+          },
+          "separator",
+          ...(folders.length > 0 ? [{ icon: <FolderSimple />, label: t("Verschieben nach …", "Move to …"), keepOpen: true, run: () => setChoosing(true) }] : []),
+          ...(archivable ? [{ icon: <Archive />, label: t("Archivieren (E)", "Archive (E)"), run: () => leave((account, folder, uids) => runtime.move(account, folder, uids, archiveOf(account)!.path)) }] : []),
+          { icon: <Trash />, label: t("Löschen (#)", "Delete (#)"), danger: true, run: () => act(remove) },
+        ]}
+      />
+    );
+  }
 
   const items: ContextMenuItem[] = [
     { icon: <EnvelopeOpen />, label: t("Öffnen", "Open"), run: () => onOpen(e) },

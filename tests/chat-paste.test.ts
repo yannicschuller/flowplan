@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatTextToHtml, looksLikeChatText, plainLines } from "../lib/chat-paste";
+import { Window } from "happy-dom";
+import { chatTextToHtml, listsFromWordHtml, looksLikeChatText, plainLines } from "../lib/chat-paste";
 
 const sample = `Grundlagen: Was ist ein Vektor?
 Ein Vektor beschreibt eine Richtung und eine Länge.
@@ -90,4 +91,34 @@ test("clipboard HTML that only wraps the lines still converts its Markdown", () 
   assert.equal(plainLines('<span class="katex">x</span>'), false);
   assert.equal(plainLines('<p><span style="font-weight:700">x</span></p>'), false);
   assert.equal(plainLines(""), false);
+});
+
+test("lists written as plain text become lists, sentences do not", () => {
+  assert.equal(looksLikeChatText("- eins\n- zwei\n- drei"), true);
+  assert.equal(looksLikeChatText("Einkauf:\r\n\r\n• Milch\r\n• Brot"), true);
+  assert.equal(looksLikeChatText("1. a\n2. b"), true);
+  assert.match(chatTextToHtml("1. a\n2. b"), /<ol>\s*<li>a<\/li>\s*<li>b<\/li>\s*<\/ol>/);
+  // A signature, one dash, dates and numbers that do not count on.
+  assert.equal(looksLikeChatText("Grüße\n- Anna"), false);
+  assert.equal(looksLikeChatText("24. Dezember\n31. Dezember"), false);
+  assert.equal(looksLikeChatText("-5\n-3"), false);
+});
+
+test("lists copied from Word become lists with their levels", () => {
+  // Without the conditional comments around the marker; chat-paste.spec.ts has them.
+  const item = (level: number, marker: string, text: string) =>
+    `<p class=MsoListParagraph style='margin-left:18pt;mso-list:l0 level${level} lfo1'><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp;</span></span>${text}</p>`;
+  const window = new Window();
+  const before = globalThis.DOMParser;
+  globalThis.DOMParser = window.DOMParser as unknown as typeof DOMParser;
+  try {
+    const plain = (html: string) => listsFromWordHtml(html).replace(/\s+/g, " ").trim();
+    assert.equal(
+      plain(`<p>Vorher</p>${item(1, "·", "<b>eins</b>")}${item(2, "o", "innen")}${item(1, "·", "zwei")}<p>Nachher</p>${item(1, "3.", "drei")}${item(1, "4.", "vier")}`),
+      '<p>Vorher</p><ul><li><p><b>eins</b></p><ul><li><p>innen</p></li></ul></li><li><p>zwei</p></li></ul><p>Nachher</p><ol start="3"><li><p>drei</p></li><li><p>vier</p></li></ol>',
+    );
+    assert.equal(listsFromWordHtml("<p>ohne Liste</p>"), "<p>ohne Liste</p>");
+  } finally {
+    globalThis.DOMParser = before;
+  }
 });

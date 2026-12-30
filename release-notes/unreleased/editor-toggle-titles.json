@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Der Titel eines aufklappbaren Blocks geht nicht mehr verloren, wenn du nach dem Titel zweimal Enter drückst, am Rand des Blocks löschst oder Text darin umwandelst, und eine Zeile, die du in einen eingeklappten Block holst, bleibt sichtbar.",
-  "en": "A toggle no longer loses its title when you press Enter twice after it, delete at the edge or turn text inside it into something else, and a line you pull into a collapsed toggle stays visible.",
-  "fr": "Un bloc repliable ne perd plus son titre lorsque vous appuyez deux fois sur Entrée après celui-ci, supprimez au bord ou transformez le texte qu’il contient, et une ligne ramenée dans un bloc replié reste visible.",
-  "zh": "在标题后按两次 Enter、在折叠块边缘删除内容或转换其中的文字时，折叠块的标题不再丢失；并入已折叠块的一行也会保持可见。"
+  "de": "Aufklappbare Blöcke: Der Titel geht nicht mehr verloren, wenn du danach zweimal Enter drückst, am Rand löschst oder Text darin umwandelst. Rückgängig im Titel kürzt in Safari den Text der Seite nicht mehr, und eine in einen eingeklappten Block geholte Zeile bleibt sichtbar.",
+  "en": "Toggles: the title is no longer lost when you press Enter twice after it, delete at the edge or turn text inside into something else. Undo in the title no longer shortens the text of the page in Safari, and a line you pull into a collapsed toggle stays visible.",
+  "fr": "Blocs repliables : le titre ne se perd plus après deux appuis sur Entrée, une suppression au bord ou une transformation du texte. Annuler dans le titre ne raccourcit plus le texte de la page dans Safari, et une ligne ramenée dans un bloc replié reste visible.",
+  "zh": "折叠块：在标题后按两次 Enter、在边缘删除内容或转换其中的文字时，标题不再丢失。在 Safari 中于标题内撤销不再截短页面文字；并入已折叠块的一行也会保持可见。"
 }

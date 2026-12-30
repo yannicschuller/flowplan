@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fakeIosKeyboard, keyboard } from "./ios-keyboard";
 
 // #307: in the iPad app, writing a note with the docked on-screen keyboard,
 // the top bar (breadcrumb, saving state) sometimes went out of view above the
@@ -14,42 +15,6 @@ import { test, expect, type Page } from "@playwright/test";
 // reports it: shorter by what iOS moved the visible area down the page).
 // On phones the same since 0.17.1: the page went under the clock there.
 test.use({ isMobile: true, hasTouch: true });
-
-
-async function fakeIosKeyboard(page: Page) {
-  await page.addInitScript(() => {
-    const real = window.visualViewport;
-    if (!real) return;
-    const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
-    const fake = new Proxy(target, {
-      get(obj, key) {
-        if (key === "height") return state.height ?? real.height;
-        if (key === "offsetTop") return state.offsetTop;
-        if (key === "pageTop") return window.scrollY + state.offsetTop;
-        if (key in obj) {
-          const value = Reflect.get(obj, key, obj);
-          return typeof value === "function" ? value.bind(obj) : value;
-        }
-        const value = Reflect.get(real, key, real);
-        return typeof value === "function" ? value.bind(real) : value;
-      },
-    });
-    real.addEventListener("resize", () => target.dispatchEvent(new Event("resize")));
-    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
-    const innerHeight = Object.getOwnPropertyDescriptor(window, "innerHeight") ?? Object.getOwnPropertyDescriptor(Window.prototype, "innerHeight");
-    const fullHeight = () => (innerHeight?.get ? innerHeight.get.call(window) : document.documentElement.clientHeight);
-    Object.defineProperty(window, "innerHeight", { configurable: true, get: () => fullHeight() - (state.height === null ? 0 : state.offsetTop) });
-    (window as unknown as { __keyboard: (height: number, offsetTop?: number) => void }).__keyboard = (height, offsetTop = 0) => {
-      state.height = height ? fullHeight() - height : null;
-      state.offsetTop = height ? offsetTop : 0;
-      target.dispatchEvent(new Event("resize"));
-      target.dispatchEvent(new Event("scroll"));
-    };
-  });
-}
-const keyboard = (page: Page, height: number, offsetTop = 0) =>
-  page.evaluate(([h, o]) => (window as unknown as { __keyboard: (h: number, o: number) => void }).__keyboard(h, o), [height, offsetTop] as const);
 
 // The visible area, the top bar and the caret's line (the block it is in, so
 // an empty new line counts too), in the page's coordinates.

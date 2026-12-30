@@ -28,6 +28,7 @@ export function looksLikeChatText(text: string) {
   // A fenced code block (```mermaid … ```) becomes a code block; a Mermaid
   // diagram shows its picture (#95).
   if (/^ {0,3}(`{3,}|~{3,})[^`\n]*\n[\s\S]*?\n {0,3}\1\s*$/m.test(text)) return true;
+  if (hasListLines(text)) return true;
   return /\\\[|\\\(|\$\$|\\begin\{|^\s{0,3}#{1,6}\s|\*\*[^*\n]+\*\*|^\s*\|.+\|\s*$|^[^\t\n]+\t[^\n]+$|^\s*☐/m.test(text);
 }
 
@@ -43,6 +44,13 @@ export function plainLines(html: string) {
 }
 
 const listLine = /^\s*(?:[-*+•]|\d+[.)]|- \[[ xX]\])\s+\S/;
+// Two list lines in a row: bullets, or numbers that count on ("1. a", "2. b";
+// not two sentences that begin with a year).
+function hasListLines(text: string) {
+  const lines = text.split(/\r?\n/).filter((line) => line.trim());
+  const number = (line: string) => Number(/^\s*(\d{1,3})[.)]\s+\S/.exec(line)?.[1] ?? NaN);
+  return lines.some((line, i) => i > 0 && ((/^\s*[-*+•]\s+\S/.test(line) && /^\s*[-*+•]\s+\S/.test(lines[i - 1])) || number(line) === number(lines[i - 1]) + 1));
+}
 const tableLine = /^\s*\|.*\|\s*$/;
 
 export function chatTextToHtml(text: string): string {
@@ -195,6 +203,49 @@ export function mathFromPastedHtml(html: string): string {
       list.append(li);
     }
     p.replaceWith(list);
+  }
+  return doc.body.innerHTML;
+}
+
+// Word puts its lists on the clipboard as paragraphs: the level in
+// "mso-list:l0 level2 …", the marker as text in a span "mso-list:Ignore".
+export function listsFromWordHtml(html: string): string {
+  if (!/mso-list:\s*l\d/i.test(html) || typeof DOMParser === "undefined") return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const levelOf = (el: Element | null) => Number(/mso-list:\s*l\d+\s+level(\d+)/i.exec(el?.getAttribute("style") || "")?.[1] ?? 0);
+  // The open lists, the outermost first.
+  let open: { level: number; list: Element }[] = [];
+  for (const p of [...doc.querySelectorAll("p, h1, h2, h3, h4, h5, h6")]) {
+    const level = levelOf(p);
+    const ignored = [...p.querySelectorAll("span")].find((span) => /mso-list:\s*Ignore/i.test(span.getAttribute("style") || ""));
+    // Numbered headings stay headings; without a marker it is no item.
+    if (!level || p.tagName !== "P" || !ignored) continue;
+    const marker = (ignored.textContent || "").trim();
+    const tag = /^\(?(\d+|[a-z]{1,5})[.)]/i.test(marker) ? "ol" : "ul";
+    if (open.length && open[0].list.nextElementSibling !== p) open = [];
+    while (open.length && open[open.length - 1].level > level) open.pop();
+    let last = open[open.length - 1];
+    if (last?.level === level && last.list.tagName.toLowerCase() !== tag) {
+      open.pop();
+      last = open[open.length - 1];
+    }
+    if (last?.level !== level) {
+      const list = doc.createElement(tag);
+      const start = parseInt(marker.replace("(", ""), 10);
+      if (tag === "ol" && start > 1) list.setAttribute("start", String(start));
+      const item = last?.list.lastElementChild;
+      if (item) item.append(list);
+      else p.before(list);
+      last = { level, list };
+      open.push(last);
+    }
+    ignored.remove();
+    const li = doc.createElement("li");
+    const text = doc.createElement("p");
+    text.append(...p.childNodes);
+    li.append(text);
+    last.list.append(li);
+    p.remove();
   }
   return doc.body.innerHTML;
 }

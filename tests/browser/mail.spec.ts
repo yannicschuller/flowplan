@@ -291,6 +291,23 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(compose.locator(".mail-compose-foot kbd")).toBeHidden();
     const ends = await compose.locator(".mail-compose-foot button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().right));
     expect(Math.max(...ends)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    // With the keyboard of iOS open and the page moved up for the caret,
+    // "Schließen" and "Senden" stay in the visible part.
+    const docked = await page.evaluate(() => {
+      const root = document.documentElement;
+      root.style.setProperty("--keyboard-visible-top", "120px");
+      root.style.setProperty("--keyboard-visible-end", "480px");
+      root.classList.add("keyboard-docked");
+      const at = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const result = { head: at(".mail-compose-head").top, foot: at(".mail-compose-foot").bottom };
+      root.classList.remove("keyboard-docked");
+      root.style.removeProperty("--keyboard-visible-top");
+      root.style.removeProperty("--keyboard-visible-end");
+      return result;
+    });
+    expect(docked.head).toBeGreaterThanOrEqual(120);
+    expect(docked.foot).toBeLessThanOrEqual(481);
+    expect(docked.foot).toBeGreaterThan(400);
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
     await back.click();
     await expect(list).toBeVisible();
@@ -811,6 +828,46 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await undo.click();
     await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await expect.poll(() => count("Trash")).toBe(0);
+    await expect.poll(() => count("INBOX")).toBe(4);
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).focus();
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Trash")).toBe(3);
+
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+
+    // The menu of a chosen row is the choice's: moving takes them all, and
+    // so does E. The message above stays off the bar.
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    const toast = page.locator(".toast").first();
+    if (await toast.isVisible()) {
+      const [a, b] = [await toast.boundingBox(), await bar.boundingBox()];
+      if (a && b) expect(a.y + a.height <= b.y || a.x >= b.x + b.width || b.x >= a.x + a.width).toBe(true);
+    }
+    await links.nth(1).click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Verschieben nach …" }).click();
+    await page.getByRole("menuitem", { name: "Papierkorb" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(bar).toHaveCount(0);
+    await expect.poll(() => count("Trash")).toBe(3);
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+    const archived = count("Archive");
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).focus();
+    await page.keyboard.press("e");
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Archive")).toBe(archived + 3);
+    await page.locator(".toast", { hasText: "Archiv" }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await expect.poll(() => count("INBOX")).toBe(4);
     await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
     await links.nth(2).click({ modifiers: ["ControlOrMeta"] });

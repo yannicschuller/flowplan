@@ -148,7 +148,7 @@ test("Ask AI: greeting, suggestions that fit, the composer's pills and sending a
     await expect(details).toBeVisible();
     await expect(details).toContainText("OpenAI-kompatibel");
     await expect(details).toContainText("gpt-4.1-mini");
-    await expect(details).toContainText("Texte bleiben auf diesem Server.");
+    await expect(details).toContainText("Texte bleiben auf diesem Server oder in seinem Netz.");
     await shoot(page, panel, `${phone ? "phone" : "desktop"}-model-details`);
     // Escape closes the details, not the panel.
     await page.keyboard.press("Escape");

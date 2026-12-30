@@ -1,0 +1,77 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// ⌘Z / Ctrl+Z with the caret in a toggle's title is the document's undo.
+// WebKit's own reached into the text around the title and cut it down to
+// its first letters, and that was saved.
+async function fixture(page: Page, title: string) {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const host = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title });
+  const read = async () => (await page.request.get(`/api/pages/${host.id}`)).json();
+  const { htmlState } = await import("../../lib/document-server");
+  await command({
+    action: "document.sync",
+    pageId: host.id,
+    generation: (await read()).generation,
+    update: Buffer.from(
+      htmlState("<p>Intro</p><details><summary>Mehr</summary><div><p>Geheim</p><p>Zweite Zeile</p></div></details><p>Ende</p>"),
+    ).toString("base64"),
+  });
+  return { host, command, read };
+}
+
+
+test("undo in a toggle's title takes back the title, not the text around it", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Keys of a computer.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const f = await fixture(page, `Toggle zurück ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+
+  // Typed in the document first: the browser has something of its own to undo.
+  await editor.getByText("Ende", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" gut, alles gut", { delay: 20 });
+  await editor.getByText("Geheim", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" und lang", { delay: 20 });
+  const texts = () => editor.locator("p").allTextContents();
+  const typed = ["Intro", "Geheim und lang", "Zweite Zeile", "Ende gut, alles gut"];
+  await expect.poll(texts).toEqual(typed);
+  // A step of its own in the history.
+  await page.waitForTimeout(800);
+
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Infos", { delay: 20 });
+  await expect(title).toHaveText("Mehr Infos");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(title).toHaveText("Mehr");
+  expect(await texts()).toEqual(typed);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(title).toHaveText("Mehr Infos");
+  expect(await texts()).toEqual(typed);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(title).toHaveText("Mehr");
+
+  // Further back: whole steps of the document, never single letters left.
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForTimeout(500);
+  for (const [i, text] of (await texts()).entries()) expect([typed[i], ["Intro", "Geheim", "Zweite Zeile", "Ende"][i]]).toContain(text);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(texts).toEqual(typed);
+  await editor.getByText("Intro", { exact: true }).click();
+  await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr<\/summary><div><p[^>]*>Geheim und lang<\/p><p[^>]*>Zweite Zeile<\/p><\/div>[\s\S]*Ende gut, alles gut/);
+  expect(errors).toEqual([]);
+});

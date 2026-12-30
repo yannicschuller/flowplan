@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { PlainTextCopy } from "@/lib/block-plain-text";
+import { NativeUndo } from "@/lib/native-undo";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import { Node, type JSONContent } from "@tiptap/core";
@@ -182,6 +183,7 @@ export default function FormRichAnswerEditor({
     extensions: [
       SafeCommands,
       PlainTextCopy,
+      NativeUndo,
       StarterKit.configure({
         heading: false,
         blockquote: false,

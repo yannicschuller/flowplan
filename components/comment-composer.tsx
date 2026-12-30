@@ -17,6 +17,7 @@ import { useT } from "./i18n";
 import { useSendAsTyped } from "./use-send-as-typed";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { PlainTextCopy } from "@/lib/block-plain-text";
+import { NativeUndo } from "@/lib/native-undo";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
@@ -236,6 +237,7 @@ export function CommentComposer({
     extensions: [
       SafeCommands,
       PlainTextCopy,
+      NativeUndo,
       StarterKit.configure({
         heading: false,
         horizontalRule: false,

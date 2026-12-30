@@ -27,6 +27,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { PlainTextCopy } from "@/lib/block-plain-text";
+import { NativeUndo } from "@/lib/native-undo";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import { Extension, Mark, Node, type JSONContent } from "@tiptap/core";
@@ -486,6 +487,7 @@ export default function RichTextEditor({
       SingleParagraph,
       SafeCommands,
       PlainTextCopy,
+      NativeUndo,
       StarterKit.configure({
         document: false,
         blockquote: false,

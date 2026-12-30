@@ -27,6 +27,7 @@ office-sheet.spec.ts
 office-slides.spec.ts
 present-display.spec.ts
 notebook.spec.ts
+toggle-undo.spec.ts
 # Journal, tasks, chat, capture
 journal.spec.ts
 my-tasks.spec.ts

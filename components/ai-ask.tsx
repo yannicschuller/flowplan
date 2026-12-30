@@ -795,7 +795,7 @@ export function AskPanel({
                     )}
                   </dl>
                   <p className={`ai-ask-model-note${provider.local ? " local" : ""}`}>
-                    {provider.local ? t("Texte bleiben auf diesem Server.", "Text stays on this server.") : t("Texte gehen an diesen Anbieter.", "Text goes to this provider.")}{" "}
+                    {provider.local ? t("Texte bleiben auf diesem Server oder in seinem Netz.", "Text stays on this server or in its network.") : t("Texte gehen an diesen Anbieter.", "Text goes to this provider.")}{" "}
                     {provider.source === "user" ? t("Dein eigener Anbieter (Einstellungen → KI).", "Your own provider (Settings → AI).") : t("Von der Administration eingerichtet.", "Set up by the administration.")}
                   </p>
                 </Disclosure>
