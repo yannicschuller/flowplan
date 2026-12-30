@@ -40789,6 +40789,11 @@ html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scro
 html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
   background: var(--bg);
 }
+/* A chat starts below the bar: its name and the newest messages stay in
+   view above the message field, also when there are only a few. */
+html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
+  padding-top: var(--keyboard-visible-top, 0px);
+}
 @media (min-width: 768px) {
   /* The sidebar beside the page starts at the visible area's top as well. */
   html.keyboard-docked .app-shell.keyboard-open > .sidebar {
