@@ -229,7 +229,10 @@ test("the style bar leaves elements near the board's edges free in small windows
   const wb = page.getByLabel("Whiteboard", { exact: true });
   const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
   const open = async (view: { x: number; y: number }) => {
-    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [`flowplan-board-view:${board.id}`, JSON.stringify({ ...view, zoom: 1 })] as const);
+    // Not on the empty page in between: it has no storage.
+    await page.addInitScript(([key, value]) => {
+      if (location.protocol !== "about:") localStorage.setItem(key, value);
+    }, [`flowplan-board-view:${board.id}`, JSON.stringify({ ...view, zoom: 1 })] as const);
     await page.goto("about:blank");
     await page.goto(`/#page=${board.id}`);
     await expect(wb.locator(".wb-canvas")).toBeVisible();
