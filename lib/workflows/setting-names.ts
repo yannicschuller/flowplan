@@ -22,7 +22,7 @@ const KEY_TEXT: Record<string, [string, string]> = {
   scope: ["Wo", "Where"],
   kinds: ["Nur diese Seitentypen", "Only these page types"],
   what: ["Was sich ändert", "What changes"],
-  tags: ["Tags (IDs)", "Tags (ids)"],
+  tags: ["Tags", "Tags"],
   on: ["Kommentare an", "Comments on"],
   inline: ["Auch Textkommentare", "Text comments too"],
   who: ["Wer", "Who"],

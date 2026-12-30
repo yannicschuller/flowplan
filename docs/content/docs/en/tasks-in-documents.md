@@ -8,7 +8,7 @@ Tasks right in the text: tick them off, assign them to a person, give them a due
 
 ## Tasks with assignee and date
 
-To give a task (`/todo` or `[]` + space) to someone, type `@` in its line – people come first, you at the top. They show as a profile picture before the date; click it to **Remove assignee**. {since=0.14.0} They are notified and find it under **My tasks**. Older tasks with `@Anna` in the text stay assigned to her. Set a date with the calendar button in the toolbar or the text menu (select text or right-click → **Due date**). It shows as a chip at the end of the line (highlighted today, red when overdue); click it to change it or **Remove date**. A new task made with <kbd>Enter</kbd> starts without a date.
+To give a task (`/todo` or `[]` + space) to someone, type `@` in its line – people come first, you at the top. {since=0.17.1} When someone can't see the page, Flowplan says so: share it first. They show as a profile picture before the date; click it to **Remove assignee**. {since=0.14.0} They are notified and find it under **My tasks**. Older tasks with `@Anna` in the text stay assigned to her. Set a date with the calendar button in the toolbar or the text menu (select text or right-click → **Due date**). It shows as a chip at the end of the line (highlighted today, red when overdue); click it to change it or **Remove date**. A new task made with <kbd>Enter</kbd> starts without a date.
 
 **Dates while typing:** {since=0.14.0} End a task with a date – "Report tomorrow", "in 3 days", "every Monday" – and a chip offers it: <kbd>Enter</kbd>, <kbd>Tab</kbd> or a click set the due date (or repeat) and remove the words, <kbd>Esc</kbd> keeps them. Same words as **Add a task …**, without times.
 

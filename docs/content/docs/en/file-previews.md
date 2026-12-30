@@ -50,7 +50,7 @@ Open an **HTML file** with **Open preview** – in documents, **Media**, files p
 
 ## Spreadsheets {since=0.11.0}
 
-Open a **CSV** or **Excel file** (`.xlsx`) with **Open preview** – in documents, **Media**, files properties and published pages. The view is read-only: sheets as tabs, a filter for rows, sorting by a click on a column letter. Up to 5,000 rows and 200 columns of files up to 20 MB (`FLOWPLAN_SHEET_PREVIEW_MB`); formulas show their saved result. Old `.xls` files are downloaded.
+Open a **CSV** or **Excel file** (`.xlsx`) with **Open preview** – in documents, **Media**, files properties and published pages. The view is read-only: sheets as tabs, a filter for rows, sorting by a click on a column letter. Up to 5,000 rows and 200 columns of files up to 20 MB (`FLOWPLAN_SHEET_PREVIEW_MB`); formulas show their saved result. {since=0.17.1} Numbers from Excel appear in their number format, such as `€8,684.63`. Old `.xls` files are downloaded.
 
 **Apple Numbers** files (`.numbers`) work the same way: each table of the file appears as a sheet of its own, dates as dates, and for formulas the saved result. Password-protected Numbers files and ones from Numbers before 2013 are downloaded. {since=0.12.4}
 

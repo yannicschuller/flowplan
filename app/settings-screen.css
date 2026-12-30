@@ -1444,11 +1444,12 @@
   .sv-side-list a > svg:first-child {
     color: var(--blue);
   }
+  /* Up to two lines: some languages need them. */
   .sv-side-group .sv-side-list a .sv-side-text small {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .sv-side-list .sv-mini,
   .sv-side-caret {

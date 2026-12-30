@@ -24863,12 +24863,13 @@ button.task-assignee {
   font-weight: 550;
 }
 .slash-menu-list small {
-  display: block;
+  /* Two lines: some languages need more room than German and English. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: var(--text-sm);
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .slash-menu-empty {
   margin: 0;
@@ -40778,21 +40779,28 @@ html.hide-keyboard-fab-shown .modal {
    anyway; components/keep-caret.ts keeps the caret below them. Relative
    offsets, not transforms: menus fixed inside the bar keep the screen as
    their containing block. Below dialogs and menus, above the text. */
-/* iPads and tablets only: on phones the bar keeps scrolling away with the
-   page, which leaves the text its room. */
+html.keyboard-docked .app-shell.keyboard-open .main > :not(.offline-refresh-status):has(~ .split-row),
+html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scroll) {
+  position: relative;
+  top: var(--keyboard-visible-top, 0px);
+  z-index: 25;
+}
+/* The bar is see-through otherwise; the text scrolls behind it now. */
+html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
+  background: var(--bg);
+}
+/* A chat starts below the bar: its name and the newest messages stay in
+   view above the message field, also when there are only a few. */
+html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
+  padding-top: var(--keyboard-visible-top, 0px);
+}
 @media (min-width: 768px) {
-  html.keyboard-docked .app-shell.keyboard-open .main > :has(~ .split-row),
-  html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scroll) {
-    position: relative;
-    top: var(--keyboard-visible-top, 0px);
-    z-index: 25;
-  }
-  /* The bar is see-through otherwise; the text scrolls behind it now. */
-  html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
-    background: var(--bg);
+  /* The sidebar beside the page starts at the visible area's top as well. */
+  html.keyboard-docked .app-shell.keyboard-open > .sidebar {
+    padding-top: var(--keyboard-visible-top, 0px);
   }
   /* The formatting toolbar that sticks at the pane's top sticks below the
-     bar that moved over it. */
+     bar that moved over it (on phones it is docked on the keyboard). */
   html.keyboard-docked .app-shell.keyboard-open .main-scroll .page-layout .editor-toolbar {
     top: calc(8px + var(--keyboard-visible-top, 0px));
   }
@@ -44654,6 +44662,7 @@ label.ws-search input {
 .notebook-peers li button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;

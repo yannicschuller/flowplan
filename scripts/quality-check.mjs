@@ -157,6 +157,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-27: home at 994.1 KB, 0.1 KB over its budget; main was at 990.9. Its value was still that of an earlier state. New in the shell: buttons that confirm their click (components/confirm-button.tsx, #1844) and the small changes of the same batch (reading mode, toggle headings, column layouts, list properties); every signed-in page grew by 2 to 4 KB, no library slipped in. The sign-in page loads the button on demand and stays at 266.5 KB.
 // 2026-12-27: a document at 1579.8 KB, 0.8 KB over its budget; main was at 1574.0. Its value was still that of 2026-12-24. The phone fixes add 5 to 8 KB to the signed-in pages, spread over some 70 components: one place for closing layers with Back, the room of popovers, long press, resizing windows, and chat drafts on the device - no library slipped in: measured document 1579.8, database 1237.3, workflow 1288.1, settings 1047.6, instance 1047.0 KB.
 // 2026-12-28: monitoring at 1071.4 KB, 0.4 KB over its budget; main was at 1068.6. The fixes of the last check before 0.17.1 add 2.8 KB to every signed-in page: one loader for the parts that come on demand (components/load-view.tsx), the chat's unsent messages, creating once, link texts without access and the empty title - no library slipped in, compared module by module with main. Home and push status still had values from before the phone fixes: measured home 1010.2, monitoring 1071.4, push status 1059.5 KB.
+// 2026-12-30: a settings section at 1094.1 KB, 0.1 KB over its budget; main was at 1093.4. Its value was still that of 2026-12-16. The third test round adds 0.7 KB to every signed-in page (whose encryption keys these are, known from the start; the start of the quiet hours' report to the phone app, which loads only there; the language of dates in the inbox) - no library slipped in. Measured settings section 1094.1 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -225,7 +226,7 @@ const PAGES = [
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 1010.2, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1047.6, ready: ".sv-side-home a:visible" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1094.1, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1047.0, ready: ".sv-glance-grid:not(.placeholder)" },

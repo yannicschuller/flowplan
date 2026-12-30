@@ -163,10 +163,26 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           el.focus({ preventScroll: true });
         }
       } else box.scrollTop = box.scrollHeight;
+      // Known at once, not only with the scroll event: the observer below
+      // would take a message in the middle for the end.
+      atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
       return;
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
   }, [conv.messages, conv.loaded, channelId, target, newSince]);
+  // Pictures and link previews get their height only once they are there,
+  // the box a smaller one with the keyboard: the end stays in view then too.
+  const count = conv.messages.length;
+  useEffect(() => {
+    const box = list.current;
+    if (!box || !conv.loaded || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current && !anchor.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box);
+    for (const child of box.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [conv.loaded, channelId, count]);
   // Older pages while the top is near.
   useEffect(() => {
     const el = top.current,

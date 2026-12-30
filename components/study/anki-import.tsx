@@ -10,6 +10,7 @@
 // and the import then uses the kept upload with the mapping chosen here.
 // Optionally the person's own learning state comes along (Anki's review log
 // replayed through FSRS, for them only; suspended cards stay suspended).
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -28,7 +29,7 @@ type Outcome = { rootIds: string[]; rows: number; reviews?: number; report?: { p
 // Sizes as the media library shows them: KB below a megabyte (a no-break
 // space before the unit, so "KB" never stands alone on a phone).
 const size = (bytes: number) =>
-  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString()}\u00a0KB` : `${(bytes / 1024 / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })}\u00a0MB`;
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(LOCALE_TAG)}\u00a0KB` : `${(bytes / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })}\u00a0MB`;
 
 // A field's example as the card shows it: Anki's cloze syntax
 // ({{c1::answer::hint}}) as a gap ("[…]" or "[hint]") or, revealed, as the

@@ -761,16 +761,21 @@ export class ImapClient {
   /**
    * UID MOVE; without MOVE: COPY, mark \Deleted and expunge (only these UIDs
    * with UIDPLUS; without it a plain EXPUNGE, which also removes other
-   * messages already marked \Deleted in this mailbox).
+   * messages already marked \Deleted in this mailbox). Returns the COPYUID
+   * mapping when the server reports it.
    */
-  async move(uids: string, destination: string): Promise<void> {
+  async move(uids: string, destination: string): Promise<ResponseCode | null> {
     if (this.has("MOVE")) {
-      await this.run("MOVE", [`UID MOVE ${assertSet(uids)} `, this.mailboxArg(destination)]);
-      return;
+      const { untagged, code } = await this.run("MOVE", [`UID MOVE ${assertSet(uids)} `, this.mailboxArg(destination)]);
+      if (code?.name === "COPYUID") return code;
+      // RFC 6851: in an untagged OK before the EXPUNGE responses.
+      for (const r of untagged) if (r.kind === "status" && r.code?.name === "COPYUID") return r.code;
+      return null;
     }
-    await this.copy(uids, destination);
+    const code = await this.copy(uids, destination);
     await this.store(uids, "+", ["\\Deleted"], { silent: true });
     await this.expunge(uids);
+    return code;
   }
 
   /** EXPUNGE; with UIDPLUS and a UID set only those messages. */

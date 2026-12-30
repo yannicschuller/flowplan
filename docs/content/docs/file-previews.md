@@ -50,7 +50,7 @@ Eine hochgeladene **HTML-Datei** (`.html`, `.htm`) öffnest du mit **Vorschau ö
 
 ## Tabellen {since=0.11.0}
 
-Eine **CSV**- oder **Excel-Datei** (`.xlsx`) öffnest du mit **Vorschau öffnen** – in Dokumenten, den **Medien**, Dateien-Eigenschaften und veröffentlichten Seiten. Die Ansicht ist schreibgeschützt: Blätter als Reiter, ein Filter für Zeilen, Sortieren per Klick auf den Spaltenbuchstaben. Bis 5.000 Zeilen und 200 Spalten aus Dateien bis 20 MB (`FLOWPLAN_SHEET_PREVIEW_MB`); Formeln zeigen ihr gespeichertes Ergebnis. Alte `.xls`-Dateien lädst du herunter.
+Eine **CSV**- oder **Excel-Datei** (`.xlsx`) öffnest du mit **Vorschau öffnen** – in Dokumenten, den **Medien**, Dateien-Eigenschaften und veröffentlichten Seiten. Die Ansicht ist schreibgeschützt: Blätter als Reiter, ein Filter für Zeilen, Sortieren per Klick auf den Spaltenbuchstaben. Bis 5.000 Zeilen und 200 Spalten aus Dateien bis 20 MB (`FLOWPLAN_SHEET_PREVIEW_MB`); Formeln zeigen ihr gespeichertes Ergebnis. {since=0.17.1} Zahlen aus Excel stehen in ihrem Zahlenformat da, etwa `8.684,63 €`. Alte `.xls`-Dateien lädst du herunter.
 
 **Apple-Numbers**-Dateien (`.numbers`) gehen genauso: Jede Tabelle der Datei erscheint als eigenes Blatt, Datumswerte als Datum, von Formeln das gespeicherte Ergebnis. Numbers-Dateien mit Passwort und solche aus Numbers vor 2013 lädst du herunter. {since=0.12.4}
 

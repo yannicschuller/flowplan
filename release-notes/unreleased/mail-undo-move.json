@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Mail: Nach dem Verschieben, Archivieren und Löschen holt „Rückgängig“ die Mails zurück.",
+  "en": "Mail: after moving, archiving or deleting, “Undo” brings the mails back.",
+  "fr": "Mail : après un déplacement, un archivage ou une suppression, « Annuler » ramène les e-mails.",
+  "zh": "邮件：移动、归档或删除后，可通过“撤销”找回邮件。"
+}

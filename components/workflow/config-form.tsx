@@ -5,6 +5,7 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useKept } from "./use-kept";
 import { formatDateTime } from "@/lib/clock";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
@@ -380,7 +381,7 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
   }
   if (name === "field" && type === "ai.classify")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "select" || f.type === "multiselect")} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
-  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t).replace(/ \(IDs\)| \(ids\)/, "")} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t)} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "kinds") return <CheckList label={label} options={Object.entries(KIND_TEXT).map(([k, v]) => [k, t(v[0], v[1])])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "people") return <CheckList label={label} options={ctx.ws.members.map((m) => [m.id, m.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "weekday")
@@ -1310,7 +1311,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             </div>
           )}
           <p className="muted small">
-            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
+            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), LOCALE_TAG)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), LOCALE_TAG)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
             {hook.lastError ? ` · ${hook.lastError}` : ""}
           </p>
           <button type="button" className="button compact" disabled={busy} onClick={() => void call(true)}>

@@ -95,12 +95,21 @@ function watchActivity() {
 
 // ---- Identity ----
 
+// Whose keys these are: the workspace says so at its start, so unlocking from
+// the chat, a call or a folder finds them without an encrypted page opened
+// before.
+export function e2eeUser(user: string) {
+  if (userId === user) return;
+  lock();
+  identity = undefined;
+  userId = user;
+}
+// The key pair, asked for once (undefined: not asked yet, null: none).
+export async function knownIdentity() {
+  return identity === undefined && userId ? await loadIdentity(userId) : identity;
+}
 export async function loadIdentity(user: string, force = false) {
-  if (userId !== user) {
-    lock();
-    identity = undefined;
-    userId = user;
-  }
+  e2eeUser(user);
   if (identity !== undefined && !force) return identity;
   const result = await api<{ identity: ServerIdentity | null }>("/api/e2ee/identity");
   identity = result.identity;
@@ -138,6 +147,7 @@ function unlocked(key: CryptoKey) {
   void syncEmergencyKeys().catch(() => {});
 }
 export async function unlock(passphrase: string) {
+  const identity = await knownIdentity();
   if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   try {
     unlocked(await e2ee.importPrivateKey(await e2ee.unwrapWithPassphrase(identity.wrappedPrivate, passphrase)));
@@ -151,6 +161,7 @@ export async function unlock(passphrase: string) {
 export type IdentityChange = (fields: Record<string, unknown>, reset?: boolean) => Promise<unknown>;
 // The recovery key opens the private key; a new passphrase replaces the old one.
 export async function recover(recoveryKey: string, newPassphrase: string, change: IdentityChange) {
+  const identity = await knownIdentity();
   if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   const recovery = e2ee.parseRecoveryKey(recoveryKey);
   if (!recovery) throw new Error(t("Der Wiederherstellungsschlüssel hat nicht das richtige Format.", "The recovery key does not have the right format."));

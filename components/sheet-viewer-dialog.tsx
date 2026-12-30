@@ -22,6 +22,7 @@ import { OfficeEditLink } from "./office-edit-link";
 import { useViewerDialog } from "./use-viewer-dialog";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { localeTag } from "@/lib/i18n";
+import { cellNumber } from "@/lib/cell-number";
 import { columnName, filterRows, sheetKindOf, sheetPreviewUrl, sortRows, type SheetPreview } from "@/lib/sheet-files";
 import "@/app/viewer3d.css";
 import "@/app/sheet-viewer.css";
@@ -33,6 +34,13 @@ const ROW = 28;
 // Rows rendered above and below those in view.
 const MARGIN = 30;
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?%?$/i;
+
+// A cell as the spreadsheet shows it: a number in its format.
+const shownCell = (data: SheetPreview, row: number, column: number, locale: string) => {
+  const text = data.rows[row]?.[column] ?? "";
+  const mark = text ? data.cellFormats?.[row]?.[column] : 0;
+  return mark ? cellNumber(text, data.formats?.[mark - 1] ?? "", locale) : text;
+};
 
 // A column's width from its longest text among the first rows: 56–320 px.
 function widths(rows: string[][], columns: number) {
@@ -95,10 +103,15 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const first = header && rows.length > 1 ? 1 : 0;
   // The rows shown, as indices into `rows`: filtered, then sorted.
   const order = useMemo(() => {
-    const kept = filterRows(rows, deferred, first);
+    // Found by what is shown; sorted by the number itself.
+    const shown = deferred.trim() && data?.formats ? rows.map((row, r) => row.map((_, c) => shownCell(data, r, c, locale))) : rows;
+    const kept = filterRows(shown, deferred, first);
     return sort ? sortRows(rows, kept, sort.column, sort.descending) : kept;
-  }, [rows, deferred, first, sort]);
-  const colWidths = useMemo(() => widths(rows, columns), [rows, columns]);
+  }, [rows, deferred, first, sort, data, locale]);
+  const colWidths = useMemo(
+    () => widths(data?.formats ? rows.slice(0, 400).map((row, r) => row.map((_, c) => shownCell(data, r, c, locale))) : rows, columns),
+    [rows, columns, data, locale],
+  );
 
   // The rows in view: from the scroll position, the body's offset (the
   // sticky header rows above it) and the stage's height.
@@ -148,12 +161,16 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
       <DownloadSimple size={18} />
     </a>
   );
-  const cell = (text: string | undefined, key: number) => (
-    <td key={key} className={text && NUMBER.test(text) ? "is-number" : undefined} title={text && text.length > 24 ? text : undefined}>
-      {text}
-    </td>
-  );
-  const cells = (count: number, row: string[]) => Array.from({ length: count }, (_, c) => cell(row[c], c));
+  const cells = (count: number, row: number) =>
+    Array.from({ length: count }, (_, c) => {
+      const raw = rows[row]?.[c];
+      const text = data ? shownCell(data, row, c, locale) : raw;
+      return (
+        <td key={c} className={raw && NUMBER.test(raw) ? "is-number" : undefined} title={text && text.length > 24 ? text : undefined}>
+          {text}
+        </td>
+      );
+    });
 
   return (
     <div className="viewer3d sheet-viewer" role="dialog" aria-modal="true" aria-label={name} ref={dialog} tabIndex={-1}>
@@ -265,11 +282,14 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
                       <th className="sheet-number" scope="row">
                         1
                       </th>
-                      {Array.from({ length: columns }, (_, c) => (
-                        <th key={c} scope="col" title={rows[0][c] && rows[0][c].length > 24 ? rows[0][c] : undefined}>
-                          {rows[0][c]}
-                        </th>
-                      ))}
+                      {Array.from({ length: columns }, (_, c) => {
+                        const text = data ? shownCell(data, 0, c, locale) : "";
+                        return (
+                          <th key={c} scope="col" title={text.length > 24 ? text : undefined}>
+                            {text}
+                          </th>
+                        );
+                      })}
                     </tr>
                   )}
                 </thead>
@@ -282,7 +302,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
                       <th className="sheet-number" scope="row">
                         {index + 1}
                       </th>
-                      {cells(columns, rows[index])}
+                      {cells(columns, index)}
                     </tr>
                   ))}
                   <tr className="sheet-spacer sheet-spacer-after" aria-hidden>

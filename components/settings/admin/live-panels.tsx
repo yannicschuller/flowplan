@@ -197,7 +197,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
       { key: "in", label: t("Eingabe", "Input"), values: ai.perDay.map((x) => x.tokensIn), color: 0 },
       { key: "out", label: t("Ausgabe", "Output"), values: ai.perDay.map((x) => x.tokensOut), color: 2 },
     ];
-    const money = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: ai.currency, maximumFractionDigits: n < 10 ? 2 : 0 });
+    const money = (n: number) => n.toLocaleString(LOCALE_TAG, { style: "currency", currency: ai.currency, maximumFractionDigits: n < 10 ? 2 : 0 });
     const failed = ai.total.errors + ai.total.timeouts;
     panels.push({
       id: "ai",

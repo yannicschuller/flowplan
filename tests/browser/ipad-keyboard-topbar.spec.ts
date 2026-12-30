@@ -12,10 +12,9 @@ import { test, expect, type Page } from "@playwright/test";
 // Chromium cannot open a keyboard: like keyboard-caret.spec.ts the page gets
 // a stand-in visualViewport (and innerHeight as the app's WKWebView on iOS 26
 // reports it: shorter by what iOS moved the visible area down the page).
-test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+// On phones the same since 0.17.1: the page went under the clock there.
+test.use({ isMobile: true, hasTouch: true });
 
-// An iPad's docked keyboard with its shortcut bar (portrait, 12.9").
-const KEYBOARD = 420;
 
 async function fakeIosKeyboard(page: Page) {
   await page.addInitScript(() => {
@@ -60,12 +59,22 @@ const geometry = (page: Page) =>
     const bar = document.querySelector(".topbar")!.getBoundingClientRect();
     const node = window.getSelection()!.focusNode!;
     const line = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p, li, h1, h2, h3")!.getBoundingClientRect();
-    return { visibleTop: vv.offsetTop, visibleEnd: vv.offsetTop + vv.height, barTop: bar.top, barBottom: bar.bottom, lineTop: line.top, lineBottom: line.bottom };
+    // On phones the formatting toolbar sits on the keyboard.
+    const tools = document.querySelector(".editor-toolbar");
+    const docked = tools && getComputedStyle(tools).position === "fixed" ? tools.getBoundingClientRect().top : Infinity;
+    return { visibleTop: vv.offsetTop, visibleEnd: Math.min(vv.offsetTop + vv.height, docked), barTop: bar.top, barBottom: bar.bottom, lineTop: line.top, lineBottom: line.bottom };
   });
 
-test("iPad: with the keyboard open the top bar stays in view while typing new blocks near the bottom", async ({ page }, info) => {
+for (const device of [
+  // An iPad's docked keyboard with its shortcut bar (portrait, 12.9").
+  { name: "iPad", viewport: { width: 1024, height: 1366 }, KEYBOARD: 420, pans: [[14, 120], [20, 260], [26, 420]] },
+  { name: "iPhone", viewport: { width: 402, height: 874 }, KEYBOARD: 336, pans: [[5, 60], [10, 190], [16, 336]] },
+]) test(`${device.name}: with the keyboard open the top bar stays in view while typing new blocks near the bottom`, async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "One run covers the tablet (its viewport is set here).");
   test.setTimeout(180_000);
+  const { KEYBOARD } = device;
+  const tablet = device.viewport.width >= 768;
+  await page.setViewportSize(device.viewport);
   await fakeIosKeyboard(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -79,7 +88,7 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible({ timeout: 30_000 });
   // The wide layout (no phone tab bar), with the top bar at the top.
-  await expect(page.locator(".mobile-tab-bar")).toBeHidden();
+  if (tablet) await expect(page.locator(".mobile-tab-bar")).toBeHidden();
   const bar = page.locator(".topbar");
   await expect(bar).toBeVisible();
   const before = (await bar.boundingBox())!;
@@ -91,7 +100,7 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
   // Typing new blocks; whenever the caret nears the keyboard, iOS moves the
   // visible area down the page – by a different amount each time, up to the
   // keyboard's height.
-  const pans = new Map([[14, 120], [20, 260], [26, KEYBOARD]]);
+  const pans = new Map(device.pans as [number, number][]);
   let pan = 0;
   for (let i = 1; i <= 34; i++) {
     await page.keyboard.type(`Zeile ${i}`);
@@ -113,6 +122,24 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
         .toEqual({ bar: true, caret: true });
     }
   }
+  // The sidebar's head as well.
+  if (tablet) {
+    const head = await page.locator(".sidebar-top").evaluate((el) => ({ top: el.getBoundingClientRect().top, visible: window.visualViewport!.offsetTop }));
+    expect(head.top).toBeGreaterThanOrEqual(head.visible - 1);
+  }
+  // The pill of the app's offline copy (components/app-offline-offer.tsx)
+  // keeps its place at the bottom instead of moving up under the clock.
+  const pill = await page.evaluate(() => {
+    const el = document.createElement("div");
+    el.className = "offline-refresh-status";
+    el.textContent = "Wird gespeichert … 3 von 9";
+    document.querySelector(".main")!.prepend(el);
+    const at = { position: getComputedStyle(el).position, bottom: innerHeight - el.getBoundingClientRect().bottom };
+    el.remove();
+    return at;
+  });
+  expect(pill.position).toBe("fixed");
+  expect(pill.bottom).toBeLessThan(40);
   // The top bar sits right at the visible area's top, as before the keyboard
   // at the top of the screen.
   const g = await geometry(page);

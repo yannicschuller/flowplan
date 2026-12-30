@@ -100,7 +100,7 @@ test("spreadsheets dropped into a document: cards, the viewer with sheets, filte
   const body = grid.locator("tbody tr:not(.sheet-spacer)");
   await expect(body).toHaveCount(3);
   await expect(body.nth(0).locator("th, td")).toHaveText(["2", "Nord", "1200", "2026-11-20"]);
-  await expect(body.nth(2).locator("td")).toHaveText(["West", "2150.5", "TRUE"]);
+  await expect(body.nth(2).locator("td")).toHaveText(["West", "2150,5", "TRUE"]);
   await expect(viewer.getByRole("status")).toHaveText("3 Zeilen");
   await expect(viewer.getByRole("link", { name: "Herunterladen" })).toHaveAttribute("download", "umsatz.xlsx");
 

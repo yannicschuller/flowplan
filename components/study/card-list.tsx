@@ -6,6 +6,7 @@
 // suspend, flags, due date, reset) or on the selected ones at once; the
 // last action can be undone. A table on wide screens, a list of cards on
 // a phone (app/study.css).
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { handwritingText } from "@/lib/study-handwriting";
 // Search by learning state (#814, lib/study-search.ts): the search field
 // takes words and terms like is:due, tag:bio, prop:lapses>2; the state
@@ -235,7 +236,7 @@ export default function StudyCardList({
   ];
   const cardName = (c: ListedCard) => (c.sub === "r" ? t(`${c.front} (umgekehrt)`, `${c.front} (reverse)`) : /^c\d+$/.test(c.sub) ? `${c.front} (${c.sub})` : c.front);
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
-  const number = (n: number | null) => (n === null ? "–" : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  const number = (n: number | null) => (n === null ? "–" : n.toLocaleString(LOCALE_TAG, { maximumFractionDigits: 2 }));
   const columnNames: Record<ExtraColumn, string> = {
     stability: t("Stabilität", "Stability"),
     difficulty: t("Schwierigkeit", "Difficulty"),

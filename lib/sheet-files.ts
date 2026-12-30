@@ -38,9 +38,13 @@ export type SheetPreview = {
   sheets: string[];
   // The sheet shown, counted from 0.
   sheet: number;
-  // Its cells as the spreadsheet shows them, row by row; rows may be
-  // shorter than `columns` (missing cells are empty).
+  // Its cells, row by row; rows may be shorter than `columns` (missing cells
+  // are empty). Numbers as the file stores them.
   rows: string[][];
+  // XLSX: the number formats used, and per number cell which one (counted
+  // from 1; 0: none), for showing them (lib/cell-number.ts).
+  formats?: string[];
+  cellFormats?: number[][];
   columns: number;
   // More rows or columns than SHEET_MAX_ROWS × SHEET_MAX_COLUMNS: only the
   // first ones are here.

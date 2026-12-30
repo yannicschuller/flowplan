@@ -38,6 +38,7 @@ import { useBackLayer } from "../use-back-layer";
 import { confirmRemoval } from "./confirm-removal";
 import { RowAvatar } from "./row-avatar";
 import { haptic } from "@/lib/haptics";
+import { moving } from "./undo-move";
 import { MailSettingsDialog } from "./mail-settings";
 import { listKey, type MailRuntime, type SendJob } from "./runtime";
 import type { Organiser } from "./organise";
@@ -608,6 +609,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   // Deletes the chosen rows, or the open mail: into the trash. What would go
   // for good – from the trash, or without one – is asked for first.
   const removing = useRef(false);
+  const moveFailed = (err: unknown) => ctx.notifyError(mailErrorText(err, t, ctx.boot));
   const removeMails = async () => {
     const messages = picked.length ? picked.flatMap((r) => r.messages) : selected ? [selected] : [];
     if (!messages.length || removing.current) return;
@@ -623,8 +625,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       removing.current = false;
       const work = groups.map((g) => runtime.remove(g.account, g.folder, g.uids));
       if (index >= 0) focusList(index);
-      const failed = (await Promise.allSettled(work)).find((r) => r.status === "rejected");
-      if (failed) throw failed.reason;
+      await moving(runtime, work, t, moveFailed);
     } catch (err) {
       ctx.notifyError(mailErrorText(err, t, ctx.boot));
     } finally {
@@ -636,7 +637,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     const index = listRows.indexOf(picked[0]);
     const groups = mailGroups(picked.flatMap((r) => r.messages));
     clearChosen();
-    void Promise.all(groups.map((g) => runtime.move(g.account, g.folder, g.uids, folder))).catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
+    void moving(runtime, groups.map((g) => runtime.move(g.account, g.folder, g.uids, folder)), t, moveFailed).catch(moveFailed);
     focusList(Math.max(0, index));
   };
   // The bar's button says what it does (once the folders are known).
@@ -691,7 +692,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           const archive = e && runtime.folderOf(e.account, "archive");
           if (e && archive && archive.path !== e.folder) {
             open(null);
-            act(() => runtime.move(e.account, e.folder, [e.uid], archive.path));
+            act(() => moving(runtime, [runtime.move(e.account, e.folder, [e.uid], archive.path)], t, (err) => ctx.notifyError(mailErrorText(err, t, ctx.boot))));
           }
           break;
         }

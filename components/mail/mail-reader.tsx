@@ -44,6 +44,8 @@ import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { confirmRemoval } from "./confirm-removal";
 import { FolderIcon, folderName } from "./folder-icon";
+import { moving } from "./undo-move";
+import type { MovedMail } from "@/lib/mail-app/moved";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { MailLinkMenuItems, MailAiBar, type MailLinkAction } from "./mail-actions";
 
@@ -193,9 +195,12 @@ export function MailReader({
     void work().catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)));
   };
 
+  // The mail leaves this folder, with "Rückgängig".
+  const leave = (work: () => Promise<MovedMail | null>) => act(() => moving(runtime, [work()], t, (e) => ctx.notifyError(mailErrorText(e, t, ctx.boot))), true);
+
   // For good only after a question, as with the Delete key.
   const remove = async () => {
-    if (await confirmRemoval(runtime, [{ account, folder, uids: [uid] }], t)) act(() => runtime.remove(account, folder, [uid]), true);
+    if (await confirmRemoval(runtime, [{ account, folder, uids: [uid] }], t)) leave(() => runtime.remove(account, folder, [uid]));
   };
 
   const meta = (
@@ -263,7 +268,7 @@ export function MailReader({
         <IconButton label={t("Weiterleiten (F)", "Forward (F)")} icon={<ArrowBendUpRight size={18} />} disabled={!mail} onClick={() => mail && onReply("forward", mail)} />
         <span className="mail-reader-bar-gap" />
         {archive && archive.path !== folder && (
-          <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => act(() => runtime.move(account, folder, [uid], archive.path), true)} />
+          <IconButton label={t("Archivieren (E)", "Archive (E)")} icon={<Archive size={18} />} onClick={() => leave(() => runtime.move(account, folder, [uid], archive.path))} />
         )}
         <IconButton label={t("Löschen (#)", "Delete (#)")} icon={<Trash size={18} />} onClick={() => void remove()} />
         <IconButton
@@ -293,7 +298,7 @@ export function MailReader({
                       {folders
                         .filter((f) => f.selectable && f.path !== folder)
                         .map((f) => (
-                          <Dropdown.Item key={f.path} className="dropdown-item" onSelect={() => act(() => runtime.move(account, folder, [uid], f.path), true)}>
+                          <Dropdown.Item key={f.path} className="dropdown-item" onSelect={() => leave(() => runtime.move(account, folder, [uid], f.path))}>
                             <FolderIcon use={f.use} />
                             {folderName(f, t)}
                           </Dropdown.Item>

@@ -27,7 +27,7 @@ after(async () => {
 
 const { documentExtensions, documentSchema } = await import("../lib/document-schema");
 const { emptyTitleToParagraph, titleToParagraph, toggleAfter, turnIntoToggle, toggleFromMarker } = await import("../lib/toggle-commands");
-const { isToggleClosed, toggleBlocksPlugin, toggleKey } = await import("../lib/toggle-view");
+const { enterInEmptyLine, isToggleClosed, toggleBlocksPlugin, toggleKey } = await import("../lib/toggle-view");
 const { readClosedToggles, writeClosedToggles, TOGGLE_STORAGE_KEY, MAX_CLOSED_TOGGLES, MAX_TOGGLE_DOCUMENTS, toggleDocumentKey } = await import("../lib/toggle-memory");
 const { ShortcutBlockquote, MARKER_RULE, QUOTE_MARK_RULE } = await import("../lib/quote-shortcut");
 const { quoteShortcutOf } = await import("../lib/quote-shortcut-pref");
@@ -326,4 +326,33 @@ test("a closed toggle stays drawn closed when Yjs replaces the whole document (o
   const s2 = s1.apply(s1.tr.replaceWith(0, s1.doc.content.size, next.content).setMeta("y-sync$", { isChangeOrigin: true }));
   assert.equal(isToggleClosed(s2, 8), true);
   assert.equal(toggleKey.getState(s2)?.decorations.find().length, 1);
+});
+
+test("↵ in an empty line of a toggle never takes the toggle or its title away", () => {
+  const p = (text = "") => schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
+  const toggle = (...lines: PMNode[]) => schema.nodes.toggle.create({ title: "Wichtiger Titel" }, lines);
+  // The caret in line `line` of the toggle at the document's start.
+  const run = (doc: PMNode, line: number) => {
+    let at = 1;
+    for (let i = 0; i < line; i++) at += doc.child(0).child(i).nodeSize;
+    let state = EditorState.create({ schema, doc, selection: TextSelection.create(doc, at + 1) });
+    const done = enterInEmptyLine(state, (tr) => (state = state.apply(tr)));
+    return { done, state };
+  };
+  const shape = (doc: PMNode) => doc.children.map((n) => (n.type.name === "toggle" ? `${n.attrs.title}(${n.childCount})` : n.textContent));
+  // Its only line: a line after the toggle, the caret in it.
+  const only = run(schema.nodes.doc.create(null, [toggle(p()), p("danach")]), 0);
+  assert.ok(only.done);
+  assert.deepEqual(shape(only.state.doc), ["Wichtiger Titel(1)", "", "danach"]);
+  assert.equal(only.state.selection.$from.index(0), 1);
+  // An empty line there already: no second one.
+  const next = run(schema.nodes.doc.create(null, [toggle(p()), p()]), 0);
+  assert.deepEqual(shape(next.state.doc), ["Wichtiger Titel(1)", ""]);
+  assert.equal(next.state.selection.$from.index(0), 1);
+  // Between others: one more line, not two toggles.
+  const between = run(schema.nodes.doc.create(null, [toggle(p("a"), p(), p("b"))]), 1);
+  assert.deepEqual(shape(between.state.doc), ["Wichtiger Titel(4)"]);
+  // The last of several leaves the toggle, as before; text is left alone.
+  assert.equal(run(schema.nodes.doc.create(null, [toggle(p("a"), p())]), 1).done, false);
+  assert.equal(run(schema.nodes.doc.create(null, [toggle(p("a"))]), 0).done, false);
 });

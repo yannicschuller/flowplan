@@ -6,6 +6,7 @@
 // (lib/ai/device.ts: optional, the administration's and each person's
 // switch). API keys are only ever sent, never shown:
 // the server answers with "stored · ends in …abcd" at most (lib/ai).
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useEffect, useMemo, useState } from "react";
 import { Sparkle } from "@phosphor-icons/react";
 import { ConfirmButton } from "./confirm-button";
@@ -27,6 +28,7 @@ import {
   type AiStatus,
 } from "@/lib/ai/features";
 import { aiReasonText } from "@/lib/ai/client";
+import { localProviderUrl } from "@/lib/ai/local-provider";
 import { DEVICE_MODEL_NAME, deviceModel, deviceReason, deviceReasonText } from "@/lib/ai/device";
 import type { DeviceAiMode } from "@/lib/ai/features";
 import { useDeviceAi } from "./ai-context";
@@ -327,10 +329,10 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
     if (saved.semanticSearch) items.push({ tone: "ok", label: t("Suche nach Bedeutung", "Semantic search") });
   }
   items.push(saved.device !== false ? { tone: "info", label: t("Auf Apple-Geräten erlaubt", "Allowed on Apple devices") } : { tone: "off", label: t("Auf Apple-Geräten aus", "Off on Apple devices") });
-  const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  const mb = (bytes: number) => (bytes / 1_048_576).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 });
   const set = (patch: Partial<InstanceAi>) => setDraft({ ...draft, ...patch });
   const provider = draft.provider;
-  const local = provider?.kind === "ollama";
+  const local = !!provider && localProviderUrl(provider.baseUrl);
   return (
     <form
       key={formKey}
@@ -359,8 +361,8 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
         <>
           <AdminStatus items={items} action={saved.enabled && !saved.provider && !saved.userProviders ? <FixLink href="#settings/instance/ai/ai-provider">{t("Anbieter einrichten", "Set up provider")}</FixLink> : undefined}>
             {saved.enabled
-              ? saved.provider?.kind === "ollama"
-                ? t("Texte bleiben auf deinem Server.", "Text stays on your server.")
+              ? saved.provider && localProviderUrl(saved.provider.baseUrl)
+                ? t("Texte bleiben auf diesem Server oder in seinem Netz.", "Text stays on this server or in its network.")
                 : saved.provider
                   ? t("Texte gehen an den Anbieter im Internet.", "Text goes to the provider on the internet.")
                   : saved.userProviders
@@ -398,7 +400,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
             description={
               provider
                 ? local
-                  ? t("Ollama: Texte verlassen den Server nicht (sofern Ollama im eigenen Netz läuft).", "Ollama: text does not leave the server (as long as Ollama runs in your own network).")
+                  ? t("Texte bleiben auf diesem Server oder in seinem Netz.", "Text stays on this server or in its network.")
                   : t("Texte gehen an diesen Anbieter im Internet. Prüfe dessen Datenschutz- und Aufbewahrungsregeln.", "Text goes to this provider on the internet. Check its privacy and retention terms.")
                 : t("Ohne Anbieter der Instanz nutzen Personen nur eigene Anbieter (falls erlaubt).", "Without an instance provider people only use their own providers (if allowed).")
             }
@@ -703,7 +705,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
         description={
           status.provider
             ? status.provider.local
-              ? t("Deine Texte werden auf diesem Server verarbeitet und verlassen ihn nicht.", "Your text is processed on this server and does not leave it.")
+              ? t("Texte bleiben auf diesem Server oder in seinem Netz.", "Text stays on this server or in its network.")
               : t(`Texte, mit denen du eine KI-Funktion nutzt, gehen an ${status.provider.host}. Nur was du dafür auswählst und was die KI lesen darf (unten).`, `Text you use an AI feature with goes to ${status.provider.host}. Only what you choose for it and what the AI may read (below).`)
             : t("Noch kein Anbieter verfügbar.", "No provider available yet.")
         }
