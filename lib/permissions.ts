@@ -142,8 +142,12 @@ export async function canJoinGroup(user: Identity, groupId: string, workspace: s
 const othersDraft = (user: Identity, page: Pick<Page, "template_draft" | "created_by">) => !!page.template_draft && page.created_by !== user.id;
 // The role a person has on a page: as stored (grants, spaces, parents –
 // storedPageRole), raised while a call they are in shares the page with
-// everyone in it ("Seite freigeben", lib/calls/page-share.ts).
+// everyone in it ("Seite freigeben", lib/calls/page-share.ts). Workflow
+// pages are for members only (#168): a guest has no role on one, also below
+// a page shared with them – other pages below it keep theirs.
 export async function pageRole(user: Identity, page: Page): Promise<Role | null> {
+  const kind = "kind" in page ? page.kind : (await pageRow((page as Page).id))?.kind;
+  if (kind === "workflow" && (await isGuest(user, page.workspace_id))) return null;
   const stored = await storedPageRole(user, page);
   if (stored === "owner" || stored === "editor" || user.apiScope) return stored;
   const shared = await callShareRole(user, page.id);
@@ -269,7 +273,7 @@ export function requireAdmin(user: Identity) {
 // record; shared by everyone's roles of the workspace), so pageRole() takes
 // the answer from here only for a page with exactly these – a page changed
 // in memory is checked on its own.
-type PageLink = Readonly<{ id: string; workspace_id: string; space_id: string | null; parent_id: string | null; parent_row_id: string | null; template_draft: string | null; created_by: string }>;
+type PageLink = Readonly<{ id: string; workspace_id: string; space_id: string | null; parent_id: string | null; parent_row_id: string | null; template_draft: string | null; created_by: string; kind: string }>;
 export type WorkspaceRoles = { readonly roles: ReadonlyMap<string, Role | null>; readonly links: ReadonlyMap<string, PageLink> };
 type RecordRow = { id: string; page_id: string; access: string; created_by: string | null };
 type RecordGrant = { row_id: string; user_id: string; group_id: string; role: "viewer" | "editor" };
@@ -289,7 +293,7 @@ const kept = globalThis as { flowplanRoles?: VersionedCache<WorkspaceRoles>; flo
 const keptAcross = (kept.flowplanRoles ??= new VersionedCache<WorkspaceRoles>(500));
 const keptLinks = (kept.flowplanPageLinks ??= new VersionedCache<ReadonlyMap<string, PageLink>>(50));
 const pageLinks = async (workspace: string) =>
-  new Map((await all<PageLink>("SELECT id,workspace_id,space_id,parent_id,parent_row_id,template_draft,created_by FROM pages WHERE workspace_id=?", workspace)).map((p) => [p.id, Object.freeze(p)]));
+  new Map((await all<PageLink>("SELECT id,workspace_id,space_id,parent_id,parent_row_id,template_draft,created_by,kind FROM pages WHERE workspace_id=?", workspace)).map((p) => [p.id, Object.freeze(p)]));
 export async function workspaceRoles(user: Identity, workspace: string): Promise<WorkspaceRoles> {
   return await memoized(rolesKey(workspace, user.id), async () => {
     if (inTransaction()) return await computeWorkspaceRoles(user, workspace, await pageLinks(workspace));
@@ -419,6 +423,10 @@ async function computeWorkspaceRoles(user: Identity, workspace: string, links: R
     return ofSpace(space);
   }
   for (const p of pages) {
+    if (guest && p.kind === "workflow") {
+      out.set(p.id, null);
+      continue;
+    }
     const role = roleOf(p);
     out.set(p.id, role === undefined ? await storedPageRole(user, p as unknown as Page) : role);
   }
