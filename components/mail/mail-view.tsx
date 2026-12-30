@@ -10,7 +10,7 @@
 // long press and taps (#1902). Loaded on
 // demand (components/workspace-app.tsx), with everything of the mail
 // client in this chunk.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import { ArrowClockwise, Check, ClockCountdown, EnvelopeSimple, GearSix, MagnifyingGlass, NotePencil, Paperclip, Flag, Plus, Trash, X } from "@phosphor-icons/react";
 import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
@@ -640,6 +640,19 @@ function MailWorkspace({ place }: { place: MailPlace }) {
     void moving(runtime, groups.map((g) => runtime.move(g.account, g.folder, g.uids, folder)), t, moveFailed).catch(moveFailed);
     focusList(Math.max(0, index));
   };
+  const archivePicked = () => {
+    const archiveOf = (account: string) => runtime.folderOf(account, "archive")?.path;
+    const groups = mailGroups(picked.flatMap((r) => r.messages)).filter((g) => archiveOf(g.account) && archiveOf(g.account) !== g.folder);
+    if (!groups.length) return;
+    if (selectedRow && picked.includes(selectedRow)) open(null);
+    dropChosen();
+    void moving(runtime, groups.map((g) => runtime.move(g.account, g.folder, g.uids, archiveOf(g.account)!)), t, moveFailed).catch(moveFailed);
+  };
+  // The menu of a row chosen together with others is the choice's.
+  const menuChoice = rowMenu && picked.length > 1 && picked.includes(rowMenu.row) ? picked : undefined;
+  // The bar ends the list: a message shown right now moves above it.
+  const choosing = picked.length > 0;
+  useLayoutEffect(() => void window.dispatchEvent(new Event("resize")), [choosing]);
   // The bar's button says what it does (once the folders are known).
   const pickedFinal =
     picked.length > 0 &&
@@ -652,7 +665,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
 
   // ---- Keyboard ----
   // What the handler below needs of the current render (it is registered once).
-  const state = { rows: listRows, selected, selectedRow, busy: !!(compose || link || settingsOpen || rowMenu || snoozing || scheduledOpen || rulesOpen || sendLater || editing), reply, draftish, editDraftOf, picked, choose, dropChosen, removeMails };
+  const state = { rows: listRows, selected, selectedRow, busy: !!(compose || link || settingsOpen || rowMenu || snoozing || scheduledOpen || rulesOpen || sendLater || editing), reply, draftish, editDraftOf, picked, choose, dropChosen, removeMails, archivePicked };
   const stateRef = useRef(state);
   stateRef.current = state;
   useEffect(() => {
@@ -689,6 +702,10 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           }
           break;
         case "e": {
+          if (s.picked.length) {
+            s.archivePicked();
+            break;
+          }
           const archive = e && runtime.folderOf(e.account, "archive");
           if (e && archive && archive.path !== e.folder) {
             open(null);
@@ -941,7 +958,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               onRowMenu={(row, at) => setRowMenu({ row, ...at, ofChoice: true })}
             />
           ) : picked.length > 0 && (
-            <div className="mail-chosen" role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
+            <div className="mail-chosen" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
               <span className="mail-chosen-count">{t(`${picked.length} ausgewählt`, `${picked.length} selected`)}</span>
               <Button size="sm" variant="ghost" onClick={dropChosen}>
                 {t("Auswahl aufheben", "Clear selection")}
@@ -1011,7 +1028,12 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onOpen={openRow}
           onReply={replyTo}
           onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
-          onLeaves={() => closeRow(rowMenu.row)}
+          chosen={menuChoice}
+          onLeaves={() => {
+            if (!menuChoice) return closeRow(rowMenu.row);
+            if (selectedRow && menuChoice.includes(selectedRow)) open(null);
+            dropChosen();
+          }}
           onDone={rowMenu.ofChoice ? clearChosen : undefined}
           onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />

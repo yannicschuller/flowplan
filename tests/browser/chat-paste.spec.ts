@@ -41,6 +41,12 @@ test("pasting an answer from a chat assistant formats formulas, lists and tables
   await paste(md.join("\n"), md.map((l) => `<div>${l.replace(/</g, "&lt;")}</div>`).join(""));
   await expect(editor.locator("table th", { hasText: "f(x)" })).toHaveCount(1);
   await expect(editor.locator("p", { hasText: "| x |" })).toHaveCount(0);
+  // Only a list, as plain text and from Word.
+  await paste("- Milch\n- Brot\n- Käse");
+  await expect(editor.locator("ul li", { hasText: "Brot" })).toHaveCount(1);
+  const word = (marker: string, text: string) => `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${marker}<span>&nbsp;</span></span><![endif]>${text}<o:p></o:p></p>`;
+  await paste("1. Anfang\n2. Schluss", `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>${word("1.", "Anfang")}${word("2.", "Schluss")}</body></html>`);
+  await expect(editor.locator("ol li")).toHaveText(["Anfang", "Schluss"]);
   expect(errors).toEqual([]);
 });
 

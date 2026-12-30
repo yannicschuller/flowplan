@@ -63,6 +63,10 @@ export function setLinkTargetPages(pages: readonly TargetPage[], source: "app" |
   notify();
 }
 
+// Whether a page is one of this instance as far as this tab knows (a link
+// with another address of it, e.g. from before a move).
+export const knownPage = (pageId: string) => tree.has(pageId) || !!fetched.get(pageId)?.info;
+
 async function load() {
   timer = null;
   const keys = [...queued].slice(0, 100);

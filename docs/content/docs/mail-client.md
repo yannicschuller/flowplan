@@ -63,9 +63,9 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 ### Mehrere Mails auswählen {since=0.17.1}
 
-`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
+`Strg`-Klick (Mac: `⌘`) wählt eine Zeile aus, `Umschalt`-Klick einen Bereich; mit der Tastatur `X` und `Umschalt`+`X`. `Entf` oder `#` löscht die Auswahl, `E` archiviert sie, sonst die offene Mail. `Esc` hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.
 
-Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
+Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
 
 Siehe auch: [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
 

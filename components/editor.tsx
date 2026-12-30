@@ -8,7 +8,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
 import { DocumentOutline, OutlineToggle, useOutline } from "./document-outline";
-import { chatTextToHtml, looksLikeChatText, mathFromPastedHtml, plainLines } from "@/lib/chat-paste";
+import { chatTextToHtml, listsFromWordHtml, looksLikeChatText, mathFromPastedHtml, plainLines } from "@/lib/chat-paste";
 import { serverMessage } from "@/lib/server-message";
 import { reveal } from "@/lib/motion";
 import { nativeScan, nativeScanAvailable } from "@/lib/native-app";
@@ -183,6 +183,7 @@ import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { CLIP_TYPE, clipFileName, clipHref, getClip, registerClipTarget, trackClipTarget, type PdfClip } from "@/lib/pdf-clip";
 import { PlainTextCopy } from "@/lib/block-plain-text";
+import { NativeUndo } from "@/lib/native-undo";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
@@ -1142,6 +1143,7 @@ function DocumentEditor({
       extensions: [
         SafeCommands,
         PlainTextCopy,
+        NativeUndo,
         StarterKit.configure({
           code: false,
           codeBlock: false,
@@ -1359,7 +1361,7 @@ function DocumentEditor({
           return view.dragging?.move ? fresh : withoutTakenBlockIds(fresh, view.state.doc);
         },
         // Formulas rendered with KaTeX on copied pages come back as LaTeX.
-        transformPastedHTML: (html) => mathFromPastedHtml(withoutVocabularyMarks(html)),
+        transformPastedHTML: (html) => mathFromPastedHtml(listsFromWordHtml(withoutVocabularyMarks(html))),
         attributes: {
           class: "document-editor",
           "aria-label": t("Dokumentinhalt", "Document content"),

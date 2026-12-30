@@ -17,6 +17,7 @@ import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
 import { HeadingLevels } from "@/lib/heading-levels";
 import { PlainTextCopy } from "@/lib/block-plain-text";
+import { NativeUndo } from "@/lib/native-undo";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
@@ -191,6 +192,7 @@ export default function EncryptedEditor({
       extensions: [
         SafeCommands,
         PlainTextCopy,
+        NativeUndo,
         StarterKit.configure({ code: false, undoRedo: false, link: { openOnClick: false, HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" } } }),
         FlowCode,
         TaskList,

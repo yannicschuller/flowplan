@@ -819,6 +819,46 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await expect(rows).toHaveCount(1);
     await expect.poll(() => count("Trash")).toBe(3);
 
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+
+    // The menu of a chosen row is the choice's: moving takes them all, and
+    // so does E. The message above stays off the bar.
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    const toast = page.locator(".toast").first();
+    if (await toast.isVisible()) {
+      const [a, b] = [await toast.boundingBox(), await bar.boundingBox()];
+      if (a && b) expect(a.y + a.height <= b.y || a.x >= b.x + b.width || b.x >= a.x + a.width).toBe(true);
+    }
+    await links.nth(1).click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Antworten (R)" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: "Verschieben nach …" }).click();
+    await page.getByRole("menuitem", { name: "Papierkorb" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(bar).toHaveCount(0);
+    await expect.poll(() => count("Trash")).toBe(3);
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+    const archived = count("Archive");
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).focus();
+    await page.keyboard.press("e");
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Archive")).toBe(archived + 3);
+    await page.locator(".toast", { hasText: "Archiv" }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+    await links.nth(1).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).click({ modifiers: ["ControlOrMeta"] });
+    await links.nth(2).focus();
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(1);
+    await expect.poll(() => count("Trash")).toBe(3);
+
     // Without a choice Delete takes the open mail.
     await links.nth(0).click();
     await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");

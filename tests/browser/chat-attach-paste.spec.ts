@@ -82,4 +82,25 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   await expect(message.locator("img[src*='/api/files/']").first()).toBeAttached({ timeout: 30_000 });
   await expect.poll(() => message.locator("img").first().evaluate((el: HTMLImageElement) => el.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(100);
   await expect.poll(() => page.locator(".chat-messages").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(1);
+
+  // Pictures further up, short messages after them: opening ends at the
+  // last message however late and one after the other the pictures arrive.
+  const ids = [...new Set(await message.locator("img[src*='/api/files/']").evaluateAll((els) => els.map((el) => /\/api\/files\/([^/?]+)/.exec(el.getAttribute("src") || "")![1])))];
+  for (let i = 0; i < 3; i++) await command({ action: "chat.send", channelId: general.id, messageId: randomUUID(), text: `Foto ${i}`, attachments: [ids[i % ids.length]] });
+  for (let i = 0; i < 5; i++) await command({ action: "chat.send", channelId: general.id, messageId: randomUUID(), text: `kurz ${i}` });
+  await page.unroute("**/api/files/**");
+  let late = 0;
+  await page.route("**/api/files/**", async (route) => {
+    await new Promise((done) => setTimeout(done, 200 + 350 * late++));
+    await route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="teal"/></svg>' });
+  });
+  for (let round = 0; round < 3; round++) {
+    late = 0;
+    await page.reload();
+    const photo = page.locator("[data-chat-message]").filter({ hasText: "Foto 2" }).locator("img").first();
+    await expect.poll(() => photo.evaluate((el: HTMLImageElement) => el.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(100);
+    await page.waitForTimeout(1500);
+    expect(await page.locator(".chat-messages").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(1);
+    await expect(page.getByText("kurz 4", { exact: true })).toBeInViewport();
+  }
 });

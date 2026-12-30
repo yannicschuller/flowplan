@@ -306,7 +306,7 @@ async function handleGET(
       // Invited to one page: there, not to the start page.
       const sharedPage = userId ? await sharedPageOf(userId) : undefined;
       return NextResponse.redirect(
-        new URL(userId ? (here || confirmed?.signedIn ? `/?verified=1${sharedPage ? `#page=${sharedPage}` : ""}` : "/?confirmed=1") : `/?authError=${encodeURIComponent(translate(await requestLocale())("Der Bestätigungslink ist abgelaufen. Melde dich an, um einen neuen zu bekommen.", "The confirmation link has expired. Sign in to get a new one."))}`, appUrl()),
+        new URL(userId ? (here || confirmed?.signedIn ? `/?verified=1${sharedPage ? `#page=${sharedPage}` : ""}` : "/?confirmed=1") : `/?authError=${encodeURIComponent(translate(await requestLocale())("Der Bestätigungslink ist abgelaufen oder wurde schon benutzt. Melde dich an, um einen neuen zu bekommen. Passt dein Passwort nicht, leg über „Vergessen?“ ein neues fest.", "The confirmation link has expired or was already used. Sign in to get a new one. If your password does not work, set a new one with “Forgot?”."))}`, appUrl()),
       );
     }
     if (action === "callback") {

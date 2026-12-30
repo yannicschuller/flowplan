@@ -63,7 +63,7 @@ Right-clicking a mail in the list (on phones long press, then **More**; context 
 
 ### Selecting several mails {since=0.17.1}
 
-`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, else the open mail; `Esc` clears it. Flowplan asks before deleting for good.
+`Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, `E` archives it, else the open mail; `Esc` clears it. Flowplan asks before deleting for good.
 
 On phones, long-press a mail, then tap others. Below: **Move**, **More**, **Delete**. Back ends the selection.
 

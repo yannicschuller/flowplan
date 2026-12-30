@@ -140,6 +140,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const list = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  const lastTop = useRef(0);
   const anchor = useRef<{ height: number; top: number } | null>(null);
   const placed = useRef<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -166,6 +167,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       // Known at once, not only with the scroll event: the observer below
       // would take a message in the middle for the end.
       atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+      lastTop.current = box.scrollTop;
       return;
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
@@ -597,7 +599,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           aria-label={t("Nachrichten", "Messages")}
           onScroll={(e) => {
             const box = e.currentTarget;
-            atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+            const near = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+            // Only scrolling up leaves the end. A picture further up that
+            // got its height moves the end away as well, and this event can
+            // come before the observer above has followed it.
+            if (!near && atEnd.current && box.scrollTop >= lastTop.current) box.scrollTop = box.scrollHeight;
+            else atEnd.current = near;
+            lastTop.current = box.scrollTop;
             if (atEnd.current) markRead();
           }}
         >

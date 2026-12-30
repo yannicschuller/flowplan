@@ -11172,8 +11172,8 @@
    "heading": "Mehrere Mails auswählen",
    "anchor": "mehrere-mails-auswaehlen",
    "paragraphs": [
-    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
-    "Auf dem Handy wählst du eine Mail durch langes Drücken aus, weitere durch Tippen. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, E archiviert sie, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
+    "Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
     "Siehe auch: Website-Symbole."
    ]
   },
@@ -33949,7 +33949,7 @@
    "heading": "Selecting several mails",
    "anchor": "selecting-several-mails",
    "paragraphs": [
-    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, else the open mail; Esc clears it. Flowplan asks before deleting for good.",
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Flowplan asks before deleting for good.",
     "On phones, long-press a mail, then tap others. Below: Move, More, Delete. Back ends the selection.",
     "See also: Website icons."
    ]
