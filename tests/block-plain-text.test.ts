@@ -84,3 +84,17 @@ test("selected cells: a line per row, tabs between them", () => {
   assert.equal(text(0, 2), "A\n1");
   editor.destroy();
 });
+
+test("a record's property is copied as the person sees it (#1885)", async () => {
+  const { recordValueHtml, setShownRecordValue } = await import("../lib/record-value-node");
+  const id = "11111111-1111-4111-8111-111111111111";
+  const html = `<p>Stand ${recordValueHtml({ pageId: id, rowId: id, fieldId: "status" })} heute</p><p>Ende</p>`;
+  setShownRecordValue(() => "Offen");
+  assert.equal(copied(html, "Ende", "Ende"), "Ende");
+  assert.equal(textOf(html), "Stand Offen heute\n\nEnde");
+  const { editor } = editorOf(html);
+  editor.commands.selectAll();
+  assert.equal(editor.view.serializeForClipboard(editor.state.selection.content()).text, "Stand Offen heute\n\nEnde");
+  editor.destroy();
+  setShownRecordValue(() => null);
+});

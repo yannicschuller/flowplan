@@ -7,10 +7,20 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Selection } from "@tiptap/pm/state";
-import { blockPlainText, inlineText } from "./inline-text";
+import { inlineText } from "./inline-text";
+import { RECORD_VALUE, shownRecordValue } from "./record-value-node";
 
 const LISTS = ["bulletList", "orderedList", "taskList"];
 const ITEMS = ["listItem", "taskItem"];
+
+// A record's property (#1885) as this person sees it; its own text is only a
+// placeholder, for what goes back into the document.
+const copiedText = (node: PMNode) => (node.type.name === RECORD_VALUE ? shownRecordValue(node) : inlineText(node));
+const lineText = (block: PMNode) => {
+  let text = "";
+  block.forEach((child) => (text += copiedText(child)));
+  return text;
+};
 
 const indented = (text: string, width: number) => text.replace(/\n(?!\n|$)/g, `\n${" ".repeat(width)}`);
 
@@ -36,8 +46,8 @@ function rowText(row: PMNode) {
 }
 
 function blockText(node: PMNode): string {
-  if (node.isTextblock) return blockPlainText(node);
-  if (node.isLeaf || node.type.spec.toText) return inlineText(node);
+  if (node.isTextblock) return lineText(node);
+  if (node.isLeaf || node.type.spec.toText) return copiedText(node);
   const lines: string[] = [];
   if (LISTS.includes(node.type.name)) {
     node.forEach((item, _offset, index) => lines.push(itemText(item, node, index)));
@@ -91,7 +101,7 @@ export function selectionText(selection: Selection): string {
   const parent = $from.node(depth);
   const start = $from.start(depth);
   const cut = parent.cut($from.pos - start, $to.pos - start);
-  if (parent.isTextblock) return blockPlainText(cut);
+  if (parent.isTextblock) return lineText(cut);
   const blocks: PMNode[] = [];
   cut.forEach((node, _offset, i) => blocks.push(i ? node : numbered(node, $from, depth + 1)));
   return chosenBlocksText(blocks, parent, $from.index(depth));
