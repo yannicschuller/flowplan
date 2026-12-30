@@ -186,7 +186,7 @@ function PlaceList({
       )}
       {!shownSpaces.length && !shownDatabases.length && <p className="muted">{t("Nichts gefunden.", "Nothing found.")}</p>}
       <Button size="sm" disabled={!active} onClick={() => onChoose({ spaces: [], databases: [] })}>
-        {t("Alles zeigen", "Show everything")}
+        {t("Alles anzeigen", "Show everything")}
       </Button>
     </div>
   );
