@@ -903,7 +903,7 @@ export function htmlToMarkdown(
       // (lib/tabs-markdown.ts), read back by lib/markdown-html.ts.
       case "tabs": {
         const tabs: MarkdownTab[] = [];
-        node.forEach((tab) => tabs.push({ title: tabTitle(tab.attrs.title), body: children(tab, inTable) }));
+        node.forEach((tab) => tabs.push({ title: tabTitle(tab.attrs.title), icon: tab.attrs.icon, color: tab.attrs.color, body: children(tab, inTable) }));
         return tabsMarkdown(tabs);
       }
       // A mail card (lib/mail-card.ts): a quote with subject, sender and date.

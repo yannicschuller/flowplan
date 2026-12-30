@@ -80,6 +80,7 @@ Mit dem Block **Tabs** legst du Inhalte in Reitern übereinander – etwa Anleit
 
 - **Hinzufügen:** **+** rechts in der Tableiste – den Namen tippst du gleich ein.
 - **Umbenennen:** Doppelklick auf den Tab oder <kbd>F2</kbd>.
+- **Symbol und Textfarbe:** im Menü **⋯** rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. **Symbol entfernen** und **Standard** nehmen sie wieder weg. {since=0.18.0}
 - **Verschieben:** den Tab mit der Maus ziehen oder ++⌘ ⇧ ←++/++⌘ ⇧ →++ (Windows/Linux: <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>).
 - **Löschen:** <kbd>Entf</kbd> auf dem Tab; **Rückgängig** holt ihn zurück. Der letzte Tab bleibt – den ganzen Block löschst du über sein Blockmenü.
 - **Am Handy:** Die Tableiste lässt sich wischen, alle Aktionen stehen im Menü **⋯**.
@@ -89,7 +90,7 @@ Welchen Tab du siehst, merkt sich Flowplan für dich auf diesem Gerät. Andere s
 
 **Umwandeln in → Tabs** macht aus markierten Blöcken Tabs: Jede Überschrift beginnt einen neuen Tab. **Umwandeln in → Überschriften mit Inhalt** macht daraus wieder normalen Text.
 
-Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab.
+Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.18.0}
 
 **Markdown:** Flowplan schreibt und liest das Format des Obsidian-Plugins „Tabs“:
 
@@ -103,7 +104,7 @@ Installiere das Paket mit deinem Paketmanager.
 ```
 ````
 
-Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert.
+Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter `tab:`, etwa `<!-- flowplan:tab icon=emoji color=blue -->`; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.18.0}
 
 ## Inhaltsverzeichnis, Unterseiten und Zuletzt geändert {since=0.13.0}
 

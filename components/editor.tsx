@@ -349,7 +349,8 @@ import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-block
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
 import { MarkdownSourceView } from "./markdown-source";
-import { PageLinkIcons, keepLinkText, keepLinkTexts } from "./page-link-icons";
+import { PageLinkIcons, keepLinkText, keepLinkTexts, tabIconOptions } from "./page-link-icons";
+import { TabsTools } from "./tabs-tools";
 import { VocabularyMarks } from "./vocabulary-plugin";
 import { withoutVocabularyMarks } from "@/lib/vocabulary-mark";
 import { ImeGuards } from "@/lib/ime-guard";
@@ -1313,10 +1314,11 @@ function DocumentEditor({
         // Tabs (#272): the tab shown is remembered per person and device,
         // like closed toggles; a deleted tab can be taken back.
         Tabs.configure({
+          ...tabIconOptions,
           storageKey: embedded || !pageId ? null : toggleDocumentKey(userId, pageId, rowId),
           onTabDeleted: (title, undo) => showUndo(t(`Tab „${title}“ gelöscht`, `Tab “${title}” deleted`), undo),
         }),
-        Tab,
+        Tab.configure(tabIconOptions),
         withPdfView(Media, { pageId, rowId }),
         // Images and links that name a renamed file show its current name (#1143).
         LiveFileNames,
@@ -4695,6 +4697,8 @@ function DocumentEditor({
               comments={commentsShown}
             />
           )}
+          {/* The menu of a tabs block's tab, its icon and text colour (#1954). */}
+          {editor && editable && <TabsTools editor={editor} />}
           {/* The handles, menus and "+" bars of tables (#240). */}
           {editor && editable && (
             <TableControls

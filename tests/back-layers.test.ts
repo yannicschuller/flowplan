@@ -81,6 +81,7 @@ test("what closes on a press elsewhere and on Escape closes on back too", () => 
     "components/office/sheet/typing.ts": "typing in a cell",
     "components/pdf-panel.tsx": "choosing a region of the PDF",
     "components/pointer-drag.ts": "a drag",
+    "lib/tabs-view.ts": "drags and the field of a tab's name (its menu: components/tabs-tools.tsx)",
     "lib/toggle-view.ts": "the field of a title",
   };
   const missing = all

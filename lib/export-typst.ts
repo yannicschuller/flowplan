@@ -15,6 +15,7 @@ import type { Node } from "@tiptap/pm/model";
 import { statusColor, statusText } from "./page-blocks";
 import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
+import { tabColorHex } from "./tab-look";
 import { columnShares, columnWidth } from "./columns-block";
 import { calloutType } from "./document-schema";
 import { STATUS_BOX, continuedSuffix, shownStatusOf, taskSymbolOf } from "./task-status";
@@ -350,7 +351,11 @@ export function documentTypst(html: string, context: TypstContext): string {
       }
       case "tabs": {
         const tabs: string[] = [];
-        node.forEach((tab) => tabs.push(`#fp-tab(${typstString(tabTitle(tab.attrs.title))})[${children(tab)}]`));
+        // (No emoji: the PDF's fonts have none, see plainText.)
+        node.forEach((tab) => {
+          const color = typstColor(tabColorHex(tab.attrs.color));
+          tabs.push(`#fp-tab(${typstString(tabTitle(tab.attrs.title))}${color ? `, color: ${color}` : ""})[${children(tab)}]`);
+        });
         return tabs.join("\n\n");
       }
       case "whiteboardEmbed": {

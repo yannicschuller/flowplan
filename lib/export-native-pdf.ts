@@ -130,7 +130,7 @@ export function typstHelpers(options: PrintOptions = DEFAULT_PRINT_OPTIONS) {
     `let fp-quote(body) = block(inset: (left: 1em, y: 0.2em), stroke: (left: 3pt + luma(204)), text(fill: luma(68), body))`,
     `let fp-callout(stroke, fill, title, body) = block(width: 100%, inset: (x: 1em, y: 0.7em), fill: fill, stroke: (left: 4pt + stroke))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
     `let fp-box(title, body) = block(width: 100%, inset: (x: 1em, y: 0.6em), stroke: 0.5pt + luma(204), radius: 4pt)[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
-    `let fp-tab(title, body) = block(inset: (left: 1em), stroke: (left: 2pt + luma(204)))[#text(font: ${typstString(heading)}, weight: "bold", title) #parbreak() #body]`,
+    `let fp-tab(title, body, color: none) = block(inset: (left: 1em), stroke: (left: 2pt + luma(204)))[#text(font: ${typstString(heading)}, weight: "bold", if color == none { title } else { text(fill: color, title) }) #parbreak() #body]`,
     `let fp-table(columns, ..cells) = table(columns: (1fr,) * columns, ..cells)`,
     `let fp-tags(..tags) = tags.pos().map(t => box(fill: luma(235), inset: (x: 5pt, y: 2pt), outset: (y: 1pt), radius: 3pt, text(size: 9pt, t))).join(h(4pt))`,
     `let fp-properties(..rows) = table(columns: (auto, 1fr), stroke: none, inset: (x: 0pt, y: 3pt), column-gutter: 1.2em, ..rows.pos().map(r => (text(fill: luma(85), r.at(0)), r.at(1))).flatten())`,

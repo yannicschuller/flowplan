@@ -18,7 +18,7 @@ import { finishDocumentHtml, wrapTables } from "@/lib/document-html";
 import { applyHeadingLevels } from "@/lib/heading-levels-shown";
 import { mountPluginBlock } from "./plugin-block";
 import { mountWorkflowButton } from "./workflow-button";
-import { decorateLinkIcons, setLinkTargetPages } from "./page-link-icons-store";
+import { decorateLinkIcons, decorateTabIcons, setLinkTargetPages } from "./page-link-icons-store";
 import { markVocabulary } from "./vocabulary-store";
 import { decorateIssueStates, issueStateLabel } from "./issue-links-store";
 import { formatDateChips } from "@/lib/date-chip-show";
@@ -73,6 +73,7 @@ export function ReadOnlyDocument({
     // Page links: the target's own icon in front (#96).
     if (linkPages) setLinkTargetPages(linkPages, "share");
     const undecorate = decorateLinkIcons(root);
+    const undecorateTabs = decorateTabIcons(root);
     // Issue links (#654): their state once the app knows it (never on share links).
     const undecorateIssues = shareToken ? () => {} : decorateIssueStates(root, (state) => issueStateLabel(state, t));
     // Vocabulary terms (#1799): in the app only, never on share links.
@@ -300,6 +301,7 @@ export function ReadOnlyDocument({
     );
     return () => {
       undecorate();
+      undecorateTabs();
       unmountRecordValues();
       undecorateImages();
       unmountConsent();
