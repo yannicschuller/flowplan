@@ -1,8 +1,8 @@
 "use client";
 // Tab sets (#1961, #1964, lib/tab-sets.ts): the open tabs saved under a
 // name. One button at the end of the main view's tab bar opens the menu; the
-// quick search offers the same actions (components/workspace-app.tsx), also
-// when a single tab shows no bar. Both load with their first use.
+// quick search saves and opens sets and updates the one in use
+// (components/workspace-app.tsx), also when a single tab shows no bar. Both load with their first use.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, CaretRight, Check, PencilSimple, Plus, Tabs, Trash } from "@phosphor-icons/react";
 import { MAX_TAB_SET_NAME, type TabSet } from "@/lib/tab-sets";

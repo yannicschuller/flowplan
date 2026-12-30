@@ -27,7 +27,7 @@ On computers and tablets you open pages in **tabs**, as in a code editor. <kbd>�
 
 Save the open tabs under a name and switch between such **tab sets** later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a [tab group](#tabs): a group sorts the tabs that are open, a set replaces them.
 
-The **Tab sets** button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search, which has the same actions.
+The **Tab sets** button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search. It saves and opens tab sets and updates the one in use.
 
 - **Save:** **Save open tabs as a tab set …** and enter a name.
 - **Open:** click a set. It replaces the open tabs. If they are in no set, **Undo** brings them back.

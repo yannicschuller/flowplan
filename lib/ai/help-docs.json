@@ -20037,7 +20037,7 @@
    "anchor": "tab-sets",
    "paragraphs": [
     "Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen Tab-Sets, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine Tab-Gruppe: Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.",
-    "Der Knopf Tab-Sets am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche, dort gibt es dieselben Aktionen.",
+    "Der Knopf Tab-Sets am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche. Dort speicherst und öffnest du Tab-Sets und aktualisierst das benutzte.",
     "– Speichern: Offene Tabs als Tab-Set speichern … und einen Namen eingeben.",
     "– Öffnen: auf ein Tab-Set klicken. Es ersetzt die offenen Tabs. Sind diese in keinem Tab-Set, holt Rückgängig sie zurück.",
     "– Aktualisieren: Änderst du deine Tabs, ändert sich das Tab-Set nicht von selbst. Mit offenen Tabs aktualisieren und der Name des Tab-Sets übernehmen, was gerade offen ist.",
@@ -42829,7 +42829,7 @@
    "anchor": "tab-sets",
    "paragraphs": [
     "Save the open tabs under a name and switch between such tab sets later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a tab group: a group sorts the tabs that are open, a set replaces them.",
-    "The Tab sets button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search, which has the same actions.",
+    "The Tab sets button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search. It saves and opens tab sets and updates the one in use.",
     "– Save: Save open tabs as a tab set … and enter a name.",
     "– Open: click a set. It replaces the open tabs. If they are in no set, Undo brings them back.",
     "– Update: changes to your tabs do not change the set by themselves. Update with open tabs and the set's name put what is open now into it.",

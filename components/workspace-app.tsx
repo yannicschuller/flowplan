@@ -6727,11 +6727,10 @@ export default function WorkspaceApp({
         ? [
             { label: t("Offene Tabs als Tab-Set speichern …", "Save open tabs as a tab set …"), keywords: t("tabs merken sitzung ansicht sichern", "tabs merken sitzung ansicht sichern remember session layout"), icon: Tabs, run: () => tabSetAction((m) => m.saveTabSet(tabSets)) },
             ...tabSets.sets.map((set) => ({ label: t(`Tab-Set öffnen: ${set.name}`, `Open tab set: ${set.name}`), keywords: "tabs wechseln switch", icon: Tabs, run: () => tabSetAction((m) => m.openTabSet(tabSets, set)) })),
-            ...tabSets.sets.flatMap((set) => [
-              { label: t(`Tab-Set aktualisieren: ${set.name}`, `Update tab set: ${set.name}`), keywords: "tabs offene übernehmen open", icon: ArrowsClockwise, run: () => tabSetAction((m) => m.updateTabSet(tabSets, set)) },
-              { label: t(`Tab-Set umbenennen: ${set.name} …`, `Rename tab set: ${set.name} …`), keywords: "tabs name", icon: PencilSimple, run: () => tabSetAction((m) => m.renameTabSet(tabSets, set)) },
-              { label: t(`Tab-Set löschen: ${set.name}`, `Delete tab set: ${set.name}`), keywords: "tabs entfernen remove", icon: Trash, run: () => tabSetAction((m) => m.deleteTabSet(tabSets, set)) },
-            ]),
+            // Renaming and deleting are in the button's menu only.
+            ...tabSets.sets
+              .filter((set) => set.id === tabs.tabSet)
+              .map((set) => ({ label: t(`Tab-Set aktualisieren: ${set.name}`, `Update tab set: ${set.name}`), keywords: "tabs offene übernehmen open", icon: ArrowsClockwise, run: () => tabSetAction((m) => m.updateTabSet(tabSets, set)) })),
           ]
         : []),
       ...(openPageData

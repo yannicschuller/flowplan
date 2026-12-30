@@ -27,7 +27,7 @@ Am Computer und Tablet öffnest du Seiten in **Tabs** – wie in einem Code-Edit
 
 Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen **Tab-Sets**, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine [Tab-Gruppe](#tabs): Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.
 
-Der Knopf **Tab-Sets** am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche, dort gibt es dieselben Aktionen.
+Der Knopf **Tab-Sets** am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche. Dort speicherst und öffnest du Tab-Sets und aktualisierst das benutzte.
 
 - **Speichern:** **Offene Tabs als Tab-Set speichern …** und einen Namen eingeben.
 - **Öffnen:** auf ein Tab-Set klicken. Es ersetzt die offenen Tabs. Sind diese in keinem Tab-Set, holt **Rückgängig** sie zurück.
