@@ -18,6 +18,7 @@ import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "./embed-providers";
 import { storedNextcloudShare } from "./nextcloud-links";
+import { PlainTextCopy } from "./block-plain-text";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -1097,6 +1098,7 @@ export const documentExtensions = [
   Footnote,
   BlockDirectionExtension,
   BlockColorAttribute,
+  PlainTextCopy,
 ];
 export const documentSchema = () => getSchema(documentExtensions);
 export const Mention = Node.create({

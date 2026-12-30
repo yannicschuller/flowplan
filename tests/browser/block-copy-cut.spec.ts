@@ -153,3 +153,21 @@ test("touch: the selection bar copies, its ⋯ menu copies and cuts (#263)", asy
   await expect(editor.getByText("Alpha")).toHaveCount(0);
   await expect(editor.getByText("Bravo")).toBeVisible();
 });
+
+test("text selected across a list keeps its markers in plain text (#1949)", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "desktop", "Mouse and keyboard.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const source = await document(page, `Markieren ${Date.now()}`, "<p>Alpha</p><p>Bravo:</p><ul><li><p>Eins</p></li><li><p>Zwei</p></li></ul><ol><li><p>Drei</p></li><li><p>Vier</p></li></ol>");
+  await page.goto(`/#page=${source.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor.getByText("Vier")).toBeVisible({ timeout: 20_000 });
+  await editor.getByText("Alpha").click();
+  await page.keyboard.press("Home");
+  const last = (await editor.getByText("Vier").boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.click(last.x + last.width - 1, last.y + last.height / 2);
+  await page.keyboard.press("End");
+  await page.keyboard.up("Shift");
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(async () => (await clipboard(page)).text.replace(/\r\n/g, "\n")).toBe("Alpha\n\nBravo:\n\n- Eins\n- Zwei\n\n1. Drei\n2. Vier");
+});
