@@ -4,7 +4,7 @@
 // view.tsx), like the cards of a database (components/database-phone.tsx).
 // Move opens the folders as a sheet; More is the row's whole menu while one
 // row is selected, for several what applies to all of them.
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ArrowRight, DotsThree, EnvelopeOpen, EnvelopeSimple, Trash, X } from "@phosphor-icons/react";
 import { isUnread, type ThreadRow } from "@/lib/mail-app/inbox";
 import { mailGroups, moveChoice } from "@/lib/mail-app/selection";
@@ -36,6 +36,8 @@ export function MailSelectBar({
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
   const [menu, setMenu] = useState<(At & { kind: "move" | "more" }) | null>(null);
+  // A toast that is already there measures again and moves above the bar.
+  useLayoutEffect(() => void window.dispatchEvent(new Event("resize")), []);
   const messages = rows.flatMap((r) => r.messages);
   const target = moveChoice(messages, snapshot.folders);
   const at = (from: HTMLElement): At => {

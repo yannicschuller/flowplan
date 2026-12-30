@@ -3521,18 +3521,10 @@ export default function WorkspaceApp({
   // The app's background mail check follows "Nicht stören" (components/app-quiet.ts).
   useEffect(() => {
     if (!(window as { FlowplanApp?: { mailWatch?: unknown } }).FlowplanApp?.mailWatch || boot.user.demo) return;
-    let stop = () => {},
-      gone = false;
     void import("./app-quiet").then(
-      (m) => {
-        if (!gone) stop = m.reportQuietToApp();
-      },
+      (m) => m.reportQuietToApp(),
       () => {},
     );
-    return () => {
-      gone = true;
-      stop();
-    };
   }, [boot.user.id, boot.user.demo]);
   // The desktop app's instance rail (desktop 1.5.0, lib/desktop-identity.ts):
   // this profile's tile shows the workspace's symbol on the accent the
