@@ -28,6 +28,7 @@ import {
   type OptionRename,
   type RenameMaps,
 } from "./option-renames";
+import { changeRequiredRules } from "./field-required";
 import { changePickerFilters } from "./relation-default-filter";
 import { followInPickerFilters } from "./relation-default-filter-server";
 import type { Field, Filter, Identity, Page, View } from "./types";
@@ -123,7 +124,8 @@ export async function applyOptionRenames(
   // Relations that filter their picker by these options (#1709), here and in
   // other databases.
   const rename = (c: Filter) => renameCondition(c, maps);
-  after.splice(0, after.length, ...changePickerFilters(after, page.id, rename));
+  // …and "Pflichtfeld" conditions on them (#1953).
+  after.splice(0, after.length, ...changeRequiredRules(changePickerFilters(after, page.id, rename), rename));
   await followInPickerFilters(page, rename, page.id);
   // The version goes up once, with the schema (api.ts).
   if (settings) await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify(settings), page.id);

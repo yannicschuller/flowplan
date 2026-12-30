@@ -44,6 +44,7 @@ import {
 } from "./page-appearance";
 import { validateCover, validateIcon } from "./page-covers";
 import { remapViewReferences } from "./view-references";
+import { copiedRequiredRules } from "./field-required";
 import { copiedPickerFilter } from "./relation-default-filter";
 import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
@@ -1570,7 +1571,7 @@ async function importEntries(
           return { tagName, attribs: attrs };
         });
       const rewriteFields = (fields: Field[]) =>
-        fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f));
+        copiedRequiredRules(fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f)), rowMap);
       const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
         Object.fromEntries(
           Object.entries(values).map(([key, value]) => {
@@ -2064,10 +2065,17 @@ async function importEntries(
               appearance: rewrittenAppearance,
               database: {
                 page_id: templatePage,
-                fields: rewriteFields(fields).map((f, i) =>
-                  fields[i].relationPage === sourcePage && sourcePage
-                    ? copiedPickerFilter({ ...fields[i], relationPage: templatePage }, rowMap)
-                    : f,
+                // Conditions of "Pflichtfeld" (#1953) after the relations to
+                // the template itself are bound again.
+                fields: copiedRequiredRules(
+                  fields.map((f) =>
+                    f.relationPage && f.relationPage === sourcePage
+                      ? copiedPickerFilter({ ...f, relationPage: templatePage }, rowMap)
+                      : f.relationPage
+                        ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap)
+                        : f,
+                  ),
+                  rowMap,
                 ),
                 views: remapViewReferences(
                   parsed.database.views,

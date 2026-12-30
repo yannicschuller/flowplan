@@ -11,6 +11,7 @@ import { rowChanged } from "./automations";
 import { withBatchFacts } from "./batch-facts";
 import { all, nowText, run, sql } from "./db";
 import { assertRequiredKept } from "./database-operations";
+import { ruledFields } from "./field-access";
 import { importKey, isKeyField, type ImportSummary, type MatchAnswer } from "./import-keys";
 import { rowRoleResolver } from "./row-access";
 import { withRowActivity } from "./row-activity-context";
@@ -109,6 +110,7 @@ async function updateRecords(user: Identity, page: Page, fields: Field[], keyId:
     unchanged = 0;
   const changed = new Set<string>();
   const stored = new Map<string, string>();
+  const ruled = await ruledFields(user, page, fields);
   for (let i = 0; i < updates.length; i += 500) {
     const ids = updates.slice(i, i + 500).map((u) => u.id);
     for (const row of await all<{ id: string; cells: string }>(`SELECT id,cells FROM rows WHERE page_id=? AND id IN ${sql.jsonValues()}`, page.id, JSON.stringify(ids)))
@@ -121,7 +123,7 @@ async function updateRecords(user: Identity, page: Page, fields: Field[], keyId:
     const { [keyId]: _key, ...given } = update.cells;
     void _key;
     const patch = await tagCells(user, page, fields, given, false);
-    assertRequiredKept(fields, patch, before);
+    assertRequiredKept(ruled, patch, before);
     const after = { ...before, ...patch };
     if (JSON.stringify(after) === raw || Object.keys(patch).every((k) => JSON.stringify(patch[k]) === JSON.stringify(before[k]))) {
       unchanged++;

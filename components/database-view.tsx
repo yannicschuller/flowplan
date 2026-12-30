@@ -256,7 +256,7 @@ import { FieldAccessEditor, FieldLock } from "./field-access-editor";
 import { FieldDefaultEditor } from "./field-default-editor";
 import { FieldRequiredEditor, RequiredMark, RequiredMissing } from "./field-required";
 import { FieldSearchEditor } from "./field-search";
-import { isMissing, isRequired } from "@/lib/field-required";
+import { isMissing, requiredIn } from "@/lib/field-required";
 import { renameDefault } from "@/lib/field-defaults";
 import { describeRule } from "@/lib/field-access-rules";
 export { CellInput } from "./cell-input";
@@ -2168,7 +2168,7 @@ function DatabaseViewBody({
               i > 0 &&
               !computedTypes.includes(f.type) &&
               // A required property without a value stays in sight (#443).
-              !isRequired(f) &&
+              !requiredIn(f, selected.cells, fields) &&
               emptyCell(selected.cells[f.id], f.type),
           )
           .map((f) => f.id)
@@ -4223,7 +4223,7 @@ function DatabaseViewBody({
     if (f.type === "checkbox" || f.type === "checklist" || (f.type === "number" && f.rollupDisplay === "rating"))
       return (
         <span className={`record-value-direct record-value-${f.type}`}>
-          <CellInput field={f} value={v} members={members} related={related} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired />
+          <CellInput field={f} value={v} members={members} related={related} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired={requiredIn(f, r.cells, fields)} />
         </span>
       );
     if (locked)
@@ -4353,7 +4353,7 @@ function DatabaseViewBody({
               if (closes) done();
               return result;
             }}
-            keepRequired
+            keepRequired={requiredIn(f, r.cells, fields)}
             upload={uploadFile}
             files={data.files}
           />
@@ -5333,7 +5333,7 @@ function DatabaseViewBody({
                     members={members}
                     related={related}
                     onChange={(v, from) => (active() ? updateCell(r, f, v, from) : undefined)}
-                    keepRequired
+                    keepRequired={requiredIn(f, r.cells, fields)}
                   />
                 )}
               </CellPopover>
@@ -5360,7 +5360,7 @@ function DatabaseViewBody({
                   related={related}
                   // A multi-select's search stays open for more (#423), several people (#535) and linked records (#1941) too.
                   onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
-                  keepRequired
+                  keepRequired={requiredIn(f, r.cells, fields)}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
                   links
@@ -5440,7 +5440,7 @@ function DatabaseViewBody({
                     icon={showsLinkIcon(f)}
                     onEdit={() => setEditingCell({ rowId: r.id, fieldId: f.id, groupKey })}
                   />
-                ) : isMissing(f, r.cells) ? (
+                ) : isMissing(f, r.cells, fields) ? (
                   // A required property without a value (#443).
                   <RequiredMissing />
                 ) : (
@@ -7215,7 +7215,7 @@ function DatabaseViewBody({
                         members={members}
                         related={related}
                         onChange={(v, from) => updateCell(r, f, v, from)}
-                        keepRequired
+                        keepRequired={requiredIn(f, r.cells, fields)}
                         upload={uploadFile}
                         files={data.files}
                         links
@@ -9466,7 +9466,17 @@ function DatabaseViewBody({
           />
           <FieldRequiredEditor
             draft={fieldDraft}
+            fields={fields}
             rows={data.rows}
+            related={related}
+            relatedSchemas={data.relatedSchemas}
+            members={members}
+            onConditions={(requiredWhen) =>
+              setFieldDraft((f) => {
+                const { requiredWhen: _old, ...rest } = f;
+                return requiredWhen ? { ...rest, requiredWhen } : rest;
+              })
+            }
             disabled={!editable || !allowFieldChanges || schemaBusy}
             onChange={(required) =>
               setFieldDraft((f) => {
@@ -10023,7 +10033,7 @@ function DatabaseViewBody({
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
                     onChange={(v, from) => updateCell(selected, fields[0], v, from)}
-                    keepRequired
+                    keepRequired={requiredIn(fields[0], selected.cells, fields)}
                     upload={uploadFile}
                     files={data.files}
                   />
@@ -10088,9 +10098,9 @@ function DatabaseViewBody({
                         <span className="row-property-name">
                           <FieldTypeIcon field={f} />
                           <span className="row-property-label">{f.name}</span>
-                          {isRequired(f) && <RequiredMark />}
+                          {requiredIn(f, selected.cells, fields) && <RequiredMark />}
                           {contactLocked(data.contacts, selected.id, f.id) && <LdapMarker />}
-                          {isMissing(f, selected.cells) && <RequiredMissing label />}
+                          {isMissing(f, selected.cells, fields) && <RequiredMissing label />}
                         </span>
                         {computedTypes.includes(f.type) ? (
                           // Computed: shown, never edited.

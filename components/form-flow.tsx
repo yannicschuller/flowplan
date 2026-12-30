@@ -9,7 +9,7 @@ import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import FormQuestions from "./form-questions";
 import type { SuggestSource } from "./form-suggest-input";
-import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/lib/form-settings";
+import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, withRequiredProperties, type FormConfig, type FormItem } from "@/lib/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/lib/form-logic";
 import type { Field } from "@/lib/types";
 
@@ -159,7 +159,7 @@ export function useFormPages(fields: Field[], config: FormConfig, values: Record
 
 export function FormFlow({
   fields,
-  config,
+  config: given,
   internal = false,
   members = [],
   related = {},
@@ -190,7 +190,9 @@ export function FormFlow({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { logic, pages } = useFormPages(fields, config, values, internal);
+  // Properties required under conditions (#1953): as the answers so far have it.
+  const config = useMemo(() => withRequiredProperties(fields, given, values, internal), [fields, given, values, internal]);
+  const { logic, pages } = useFormPages(fields, given, values, internal);
   const invalid = useFocusFirstError();
   const [pageKey, setPageKey] = useState(() => pages[Math.min(initial?.page ?? 0, pages.length - 1)]?.key ?? "");
   const at = Math.max(0, pages.findIndex((p) => p.key === pageKey));

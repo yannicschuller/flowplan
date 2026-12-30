@@ -6,6 +6,8 @@ import { visibleRows } from "./row-access";
 import { mapFileCell } from "./file-cells";
 import { quotaCheckpoint } from "./instance-ops";
 import { remapViewReferences } from "./view-references";
+import { ruledFields } from "./field-access";
+import { copiedRequiredRules } from "./field-required";
 import { copiedPickerFilter } from "./relation-default-filter";
 import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
@@ -326,8 +328,12 @@ export async function duplicatePages(
         );
         const fields = JSON.parse(source.fields) as Field[];
         // Picker filters (#1709) without what the copier does not see.
-        const copied = (await readablePickerFilters(user, fields)).map((f) =>
-          f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageIds.get(f.relationPage) || f.relationPage }, pageIds.has(f.relationPage) ? rowIds : undefined) : f,
+        // "Pflichtfeld" conditions (#1953) likewise.
+        const copied = copiedRequiredRules(
+          (await readablePickerFilters(user, await ruledFields(user, p, fields))).map((f) =>
+            f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageIds.get(f.relationPage) || f.relationPage }, pageIds.has(f.relationPage) ? rowIds : undefined) : f,
+          ),
+          rowIds,
         );
         await run(
           "UPDATE databases SET fields=?,views=? WHERE page_id=?",

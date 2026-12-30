@@ -11,7 +11,7 @@ import { requirePage } from "./permissions";
 import { visibleRows } from "./row-access";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { requireUnlocked } from "./journal-extras";
-import { assertFieldsWritable, visibleFields } from "./field-access";
+import { assertFieldsWritable, ruledFields, visibleFields } from "./field-access";
 import { cellText } from "./cell-text";
 import { rowCreated } from "./automations";
 import { autoDatabaseSnapshot } from "./database-operations";
@@ -122,6 +122,7 @@ export async function importVCards(user: Identity, pageId: string, text: string,
       result.companiesMissing = companies.missing;
     }
     let position = Date.now();
+    const ruled = await ruledFields(user, page, fields);
     for (const contact of contacts) {
       const cells = contactToCells({ ...contact, categories: contact.categories.filter((c) => !MISSING_TAGS.includes(c)) }, fields);
       const company = companies?.ids.get(contact.org.trim());
@@ -150,7 +151,7 @@ export async function importVCards(user: Identity, pageId: string, text: string,
         rid,
         page.id,
         // An import: only properties the card does not carry get their default (#411).
-        JSON.stringify(withDefaults(fields, deriveContactCells(fields, {}, cells, Object.keys(cells)), { creator: user.id, mode: "missing" })),
+        JSON.stringify(withDefaults(ruled, deriveContactCells(fields, {}, cells, Object.keys(cells)), { creator: user.id, mode: "missing" })),
         position++,
         user.id,
         user.id,

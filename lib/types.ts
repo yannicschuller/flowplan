@@ -264,6 +264,9 @@ export type Field = {
   // "Pflichtfeld" (#443, lib/field-required.ts): new records get a value
   // where one can be found, and the value cannot be cleared.
   required?: boolean;
+  // "Nur wenn …" (#1953): required only in the records that match these
+  // conditions on other properties. Unset: in every record.
+  requiredWhen?: FilterGroup;
   // "url" and formulas with the format "Link": "Als Symbol" (#1079,
   // lib/cell-links.ts showsLinkIcon) – a small icon by the file type instead
   // of the address. Unset: the address as a link.

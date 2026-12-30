@@ -122,3 +122,52 @@ test("board grouped by a required status: no empty column once every record has 
   await expect(page.locator('.board-column[data-group-key="\\"Erledigt\\""]')).toBeVisible();
   await expect(empty).toHaveCount(0);
 });
+
+test("required only under conditions: set in the settings, marked and refused only there", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const { db, command, read } = await setup(page, `Pflicht wenn ${info.project.name} ${Date.now()}`);
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await read()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "note", name: "Notiz", type: "text" },
+      { id: "type", name: "Art", type: "select", options: ["Preis", "Text"] },
+    ],
+    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
+  });
+  const price = await command({ action: "row.create", pageId: db.id, cells: { title: "Stuhl", type: "Preis" } });
+  const text = await command({ action: "row.create", pageId: db.id, cells: { title: "Vorwort", type: "Text", note: "Kurz" } });
+  await open(page, db.id);
+  const table = page.locator(".data-table");
+  await table.locator("thead").getByRole("button", { name: /^\W*Notiz$/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
+  // Without the switch there is nothing to narrow down.
+  await expect(dialog.getByRole("button", { name: "Nur wenn …" })).toHaveCount(0);
+  await dialog.getByRole("switch", { name: "Darf nicht leer sein" }).check();
+  await dialog.getByRole("button", { name: "Nur wenn …" }).click();
+  const editor = page.getByRole("dialog", { name: "„Notiz“ ist Pflicht, wenn …" });
+  // It starts with a condition on the select.
+  await editor.getByLabel("Filterwert", { exact: true }).selectOption({ label: "Preis" });
+  await page.screenshot({ path: info.outputPath(`conditions-${info.project.name}.png`) });
+  await editor.getByRole("button", { name: "Anwenden" }).click();
+  await expect(editor).toBeHidden();
+  await expect(dialog.getByText("Art: Preis")).toBeVisible();
+  await expect(dialog.getByText("1 Eintrag hat noch keinen Wert.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await read()).database.fields[1].requiredWhen?.rules).toMatchObject([{ field: "type", op: "eq", value: "Preis" }]);
+  await expect(page.locator(`tr[data-row-id="${price.id}"] .required-missing`)).toHaveCount(1);
+  await expect(page.locator(`tr[data-row-id="${text.id}"] .required-missing`)).toHaveCount(0);
+
+  // Where the conditions do not hold, the value can be cleared.
+  const row = page.locator(`tr[data-row-id="${text.id}"]`);
+  await row.locator("td").nth(2).click();
+  const note = row.getByRole("textbox", { name: "Notiz" });
+  await expect(note).toBeVisible();
+  await note.press("ControlOrMeta+a");
+  await note.press("Delete");
+  await note.press("Enter");
+  await expect.poll(async () => (await read()).rows.find((r: { id: string }) => r.id === text.id).cells.note || "").toBe("");
+});

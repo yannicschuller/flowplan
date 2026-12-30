@@ -105,7 +105,7 @@ test("the API: schema, creation, refused clearing, bulk changes and old empty re
   assert.equal(stored.find((f) => f.id === "status")?.required, true);
   assert.equal(stored.find((f) => f.id === "calc")?.required, undefined, "a formula cannot be required");
   assert.equal((await rowOf(pageId, old)).cells.status, undefined, "no migration");
-  assert.equal(required.missingCount(stored.find((f) => f.id === "status")!, await rows(pageId)), 1);
+  assert.equal(required.missingCount(stored.find((f) => f.id === "status")!, await rows(pageId), stored), 1);
 
   const fresh = await create(pageId, { title: "Neu", status: "" });
   const cells = (await rowOf(pageId, fresh)).cells;

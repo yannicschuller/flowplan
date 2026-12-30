@@ -460,6 +460,30 @@ async function slaExample(ctx: SceneContext) {
 }
 // An order whose customer is chosen from a database with a status and a
 // country (#1694); one linked customer is not active.
+// A price list whose quantity is required only for prices (#1953), with the
+// settings of that property open.
+async function openRequiredWhen(page: Page, ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Catalogue" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const is = (field: string, value: string) => ({ kind: "condition", field, op: "eq", value });
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "quantity", name: "Quantity", type: "number", required: true, requiredWhen: { kind: "group", join: "or", rules: [is("type", "Price"), is("unit", "Piece")] } },
+      { id: "type", name: "Type", type: "select", options: ["Price", "Text"] },
+      { id: "unit", name: "Unit", type: "select", options: ["Piece", "Hour"] },
+    ],
+    views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+  });
+  for (const cells of [{ title: "Chair", type: "Price", quantity: 4 }, { title: "Table", type: "Price" }, { title: "Introduction", type: "Text" }])
+    await ctx.command({ action: "row.create", pageId: db, cells });
+  await ctx.open(`#page=${db}`);
+  await page.locator(".data-table th").getByRole("button", { name: "Quantity" }).click();
+  await waitDialog(page, "Edit property");
+}
 async function relationFilterExample(ctx: SceneContext) {
   const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
   const database = async (title: string, fields: unknown[]) => {
@@ -6250,6 +6274,29 @@ const databaseScenes: Scene[] = [
       await condition("Country", "Germany");
       await picker.getByText("· 2 matches").waitFor();
       await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+    },
+  },
+  // A property required only in some records (#1953): its settings with two
+  // conditions, and the editor for them.
+  {
+    id: "required-when-settings",
+    group: "Databases",
+    title: "Property settings (required only under conditions)",
+    covers: ["components/field-required.tsx", "components/database-view.tsx", "lib/field-required.ts"],
+    steps: async (page, ctx) => {
+      await openRequiredWhen(page, ctx);
+      await page.getByRole("button", { name: "Edit conditions" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "required-when-conditions",
+    group: "Databases",
+    title: "Conditions of a required property",
+    covers: ["components/field-required.tsx", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      await openRequiredWhen(page, ctx);
+      await page.getByRole("button", { name: "Edit conditions" }).click();
+      await waitDialog(page, "“Quantity” is required if …");
     },
   },
   // The filter the picker opens with (#1709), in the relation's settings.

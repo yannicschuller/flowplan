@@ -11,6 +11,7 @@ import { requireMember, spaceRole } from "./permissions";
 import { publicFile, publicTree } from "./publication";
 import { publicField } from "./shared-content";
 import { publicHiddenFieldIds } from "./field-access";
+import { withoutHiddenRules } from "./field-required";
 import { cleanHtml, cleanHtmlAsync, storedDocument } from "./document-server";
 import { ensureRowDocument } from "./row-documents";
 import { createPage } from "./seed";
@@ -332,8 +333,9 @@ export async function copyPublication(user: Identity, input: unknown) {
     // readers (an AI, progress or time property reading a restricted one).
     const defined = JSON.parse(stored.fields) as Field[];
     const hiddenByRule = publicHiddenFieldIds(defined);
-    const fields = defined.filter((f) => publicField(f) && !hiddenByRule.has(f.id));
-    const kept = new Set(fields.map((f) => f.id));
+    const kept = new Set(defined.filter((f) => publicField(f) && !hiddenByRule.has(f.id)).map((f) => f.id));
+    // A "Pflichtfeld" rule on a property left out (#1953) stays out as well.
+    const fields = withoutHiddenRules(defined, new Set(defined.filter((f) => !kept.has(f.id)).map((f) => f.id))).filter((f) => kept.has(f.id));
     // Layouts may reference removed properties; the copy starts with a table.
     const views: View[] = [
       {

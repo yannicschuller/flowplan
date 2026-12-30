@@ -13,7 +13,7 @@ import { fillNewRecord } from "./record-template-apply";
 import { rowCreated } from "./automations";
 import { indexRowTasks } from "./doc-tasks";
 import { autoDatabaseSnapshot } from "./database-operations";
-import { stripCells, unwritableFieldIds } from "./field-access";
+import { ruledFields, stripCells, unwritableFieldIds } from "./field-access";
 import { ct } from "./content-locale";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
@@ -150,7 +150,7 @@ export async function captureRecord(user: Identity, raw: unknown) {
     rid,
     page.id,
     // Properties without a value get their default (#411).
-    JSON.stringify(withDefaults(fields, values, { creator: user.id })),
+    JSON.stringify(withDefaults(await ruledFields(user, page, fields), values, { creator: user.id })),
     Date.now(),
     user.id,
     user.id,

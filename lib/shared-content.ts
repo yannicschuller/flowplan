@@ -1,3 +1,4 @@
+import { withoutConditionalRules, withoutHiddenRules } from "./field-required";
 import { withoutPickerFilters } from "./relation-default-filter";
 import { withFlowletData } from "./flowlet-copy";
 import { isTagField } from "./page-properties";
@@ -211,7 +212,7 @@ export async function sharedContent(token: string, pageId?: string, rowId?: stri
 async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);
-  const fields = withoutPickerFilters(guestFields(s.fields, s.pages));
+  const fields = withoutConditionalRules(withoutPickerFilters(guestFields(s.fields, s.pages)));
   // Choices for relations: records of shared databases (title only).
   const related: Record<string, { id: string; cells: { title: string } }[]> =
     {};
@@ -308,7 +309,7 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   };
 }
 async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof source>>, scope: RecordScope) {
-  const fields = withoutPickerFilters(recordWritableFields(scope));
+  const fields = withoutConditionalRules(withoutPickerFilters(recordWritableFields(scope)));
   // Only the files this record uses (lib/record-share.ts recordFile).
   const files = await flatMapAsync([...(await recordFileIds(scope))].slice(0, 500), async (fid) => {
     const f = await one<{ id: string; name: string; mime: string }>(
@@ -356,7 +357,8 @@ async function validatedCells(
   fields: Field[],
   current: Record<string, unknown>,
   // `allowed`: a shared record names the properties guests may write.
-  share: { token: string; pages: { id: string }[]; pageId: string; allowed?: Set<string> },
+  // `ruled`: the properties with the "Pflichtfeld" rules that count here.
+  share: { token: string; pages: { id: string }[]; pageId: string; allowed?: Set<string>; ruled: Field[] },
 ) {
   const patch = z.record(z.string(), z.unknown()).parse(input);
   const cells = { ...current };
@@ -446,7 +448,7 @@ async function validatedCells(
     }
   }
   // A required property keeps its value (#443).
-  const cleared = clearedRequired(fields, cells, current);
+  const cleared = clearedRequired(share.ruled, cells, current);
   if (cleared) throw new HttpError(400, requiredMessage(cleared));
   return cells;
 }
@@ -582,7 +584,14 @@ export async function limitLiveChanges(token: string) {
   await run("INSERT INTO share_live_requests VALUES(?,?)", token, Date.now());
 }
 type Source = Awaited<ReturnType<typeof source>>;
+// A rule with a condition on a property the link does not show (#1953) does
+// not count for its guests: a refusal would tell its value.
+function ruledForGuests(s: Source) {
+  const shown = new Set((s.record ? [s.record.titleField, ...s.record.shown] : guestFields(s.fields, s.pages)).flatMap((f) => (f ? [f.id] : [])));
+  return withoutHiddenRules(s.fields, new Set(s.fields.filter((f) => !shown.has(f.id)).map((f) => f.id)));
+}
 const cellShare = (token: string, s: Source) => ({
+  ruled: ruledForGuests(s),
   token,
   pages: s.pages,
   pageId: s.page.id,
@@ -626,7 +635,7 @@ export async function mutateSharedContent(token: string, input: unknown) {
         rid,
         s.page.id,
         // Properties without a value get their default (#411); a guest is nobody's "Ersteller".
-        JSON.stringify(withDefaults(s.fields, cells, { creator: null })),
+        JSON.stringify(withDefaults(ruledForGuests(s), cells, { creator: null })),
         s.page.id,
       );
       await run(

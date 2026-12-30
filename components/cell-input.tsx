@@ -4,7 +4,6 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { useState, useEffect, useRef, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { isEmptyValue } from "@/lib/empty-value";
-import { isRequired } from "@/lib/field-required";
 import { InlineText } from "./inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/lib/field-format";
 import { parseNumber } from "@/lib/table-database";
@@ -86,7 +85,8 @@ function useRichTextEditor(wanted: boolean) {
 export function FieldLabel({ field, children }: { field: Pick<Field, "type" | "tagOptions" | "multiPerson">; children: ReactNode }) {
   return field.type === "date" || field.type === "relation" || (field.type === "multiselect" && field.tagOptions) || isMultiPerson(field) ? <div className="field-group">{children}</div> : <label>{children}</label>;
 }
-// A stored record's value (`keepRequired`): a required property (#443,
+// A stored record's value (`keepRequired`: the property is required in this
+// record): a required property (#443,
 // lib/field-required.ts) that has a value is not offered empty – a select
 // has no empty choice, the picker no ✕ for the last option – and an edit
 // that would clear it anyway (a text deleted) is not saved: the field
@@ -99,7 +99,7 @@ export function CellInput({ keepRequired, ...props }: Omit<ComponentProps<typeof
 }) {
   const t = useT();
   const { field, value, onChange } = props;
-  const keep = !!keepRequired && isRequired(field) && !isEmptyValue(value, field.type);
+  const keep = !!keepRequired && !isEmptyValue(value, field.type);
   const [refused, setRefused] = useState(false);
   // The value the text being typed was made on. The editor keeps it – and
   // with it what is typed – when somebody else changes the value meanwhile;

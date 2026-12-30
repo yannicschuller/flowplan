@@ -699,6 +699,64 @@ export type Field = {
     kind: "creator";
   };
   required?: boolean;
+  /** Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+  requiredWhen?: {
+    kind: "group";
+    join: "and" | "or";
+    rules: ({
+      field: string;
+      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+      value: string;
+      timeZone?: string;
+      days?: number;
+      values?: string[];
+      to?: string;
+      kind: "condition";
+    } | {
+      kind: "group";
+      join: "and" | "or";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+      } | {
+        kind: "group";
+        join: "and" | "or";
+        rules: ({
+          field: string;
+          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+          value: string;
+          timeZone?: string;
+          days?: number;
+          values?: string[];
+          to?: string;
+          kind: "condition";
+        } | {
+          kind: "group";
+          join: "and" | "or";
+          rules: ({
+            field: string;
+            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+            value: string;
+            timeZone?: string;
+            days?: number;
+            values?: string[];
+            to?: string;
+            kind: "condition";
+          })[];
+        })[];
+      })[];
+    })[];
+  };
   linkDisplay?: "icon";
   searchable?: boolean;
 };
@@ -5291,6 +5349,64 @@ export type CommandDatabaseUpdate = {
       kind: "creator";
     };
     required?: boolean;
+    /** Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+    requiredWhen?: {
+      kind: "group";
+      join: "and" | "or";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+      } | {
+        kind: "group";
+        join: "and" | "or";
+        rules: ({
+          field: string;
+          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+          value: string;
+          timeZone?: string;
+          days?: number;
+          values?: string[];
+          to?: string;
+          kind: "condition";
+        } | {
+          kind: "group";
+          join: "and" | "or";
+          rules: ({
+            field: string;
+            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+            value: string;
+            timeZone?: string;
+            days?: number;
+            values?: string[];
+            to?: string;
+            kind: "condition";
+          } | {
+            kind: "group";
+            join: "and" | "or";
+            rules: ({
+              field: string;
+              op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+              /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+              value: string;
+              timeZone?: string;
+              days?: number;
+              values?: string[];
+              to?: string;
+              kind: "condition";
+            })[];
+          })[];
+        })[];
+      })[];
+    };
     linkDisplay?: "icon";
     searchable?: boolean;
   })[];
@@ -5522,7 +5638,7 @@ export type CommandDatabaseUpdateResult = {
   [key: string]: unknown;
 };
 
-/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Since 0.16.1 a call with an API token is refused (400, the message names the property, nothing is created) when `cells` holds a value that does not fit its property, an unknown property or a computed one; before, such values were stored. Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
+/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). One with `requiredWhen` (since 0.18.0) only in records that match these conditions, judged after the plain defaults. Since 0.16.1 a call with an API token is refused (400, the message names the property, nothing is created) when `cells` holds a value that does not fit its property, an unknown property or a computed one; before, such values were stored. Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
 export type CommandRowCreate = {
   action: "row.create";
   /** Page ID of the database */
@@ -5577,7 +5693,7 @@ export type CommandRowCreateResult = {
   };
 };
 
-/** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Values that do not fit their property and unknown properties are refused (400, the message names the property). Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`. */
+/** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Values that do not fit their property and unknown properties are refused (400, the message names the property). Clearing a property with `required: true` that has a value is refused (400); with `requiredWhen` (since 0.18.0) only while the record matches its conditions after the change. The answer holds the record's new `rowVersion`. */
 export type CommandRowUpdate = {
   action: "row.update";
   pageId: string;
