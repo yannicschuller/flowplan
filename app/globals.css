@@ -27937,16 +27937,18 @@ h3 .block-reactions {
 .row-cover {
   position: relative;
 }
-.row-cover .cover-change {
+/* On a page (#1959) and on a record the button shows on hover and for the
+   keyboard; always on touch screens. */
+:is(.page-cover, .row-cover) .cover-change {
   opacity: 0;
   transition: opacity var(--motion-base) var(--ease-out);
 }
-.row-cover:hover .cover-change,
-.row-cover .cover-change:focus-visible {
+:is(.page-cover, .row-cover):hover .cover-change,
+:is(.page-cover, .row-cover) .cover-change:focus-visible {
   opacity: 1;
 }
 @media (hover: none), (any-pointer: coarse) {
-  .row-cover .cover-change {
+  :is(.page-cover, .row-cover) .cover-change {
     opacity: 1;
   }
 }
