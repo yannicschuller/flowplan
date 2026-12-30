@@ -44,6 +44,9 @@ test("pasting an answer from a chat assistant formats formulas, lists and tables
   // Only a list, as plain text and from Word.
   await paste("- Milch\n- Brot\n- Käse");
   await expect(editor.locator("ul li", { hasText: "Brot" })).toHaveCount(1);
+  // Out of the list: pasted into an item, its items join that list.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   const word = (marker: string, text: string) => `<p class=MsoListParagraph style='mso-list:l0 level1 lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${marker}<span>&nbsp;</span></span><![endif]>${text}<o:p></o:p></p>`;
   await paste("1. Anfang\n2. Schluss", `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>${word("1.", "Anfang")}${word("2.", "Schluss")}</body></html>`);
   await expect(editor.locator("ol li")).toHaveText(["Anfang", "Schluss"]);
