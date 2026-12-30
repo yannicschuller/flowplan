@@ -111,7 +111,7 @@ export function DatabaseExportMenu({
           </Dropdown.Item>
           <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={word}>
             <FileDoc />
-            {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (DOCX)", "As Word (DOCX)")}
+            {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (.docx)", "As Word (.docx)")}
           </Dropdown.Item>
           {onPdf && (
             <Dropdown.Item className="dropdown-item" onSelect={onPdf}>
@@ -173,7 +173,7 @@ export function useRecordExportItems({ pageId, rowId, title, printRoot, onError,
   const items: RecordMenuItem[] = [
     { id: "markdown", icon: <FileText />, label: t("Als Markdown exportieren (.md)", "Export as Markdown (.md)"), run: run("markdown") },
     { id: "zip", icon: <FileZip />, label: t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)"), run: run("zip") },
-    { id: "word", icon: <FileDoc />, label: busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (DOCX)", "Export as Word (DOCX)"), run: word, disabled: busy },
+    { id: "word", icon: <FileDoc />, label: busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (.docx)", "Export as Word (.docx)"), run: word, disabled: busy },
     { id: "print", icon: <Printer />, label: t("Drucken / PDF", "Print / PDF"), run: () => requestPrint({ kind: "page", run: (options) => printPage(printRoot() || undefined, options) }) },
     // The record as a PDF file from the server (#1205).
     {

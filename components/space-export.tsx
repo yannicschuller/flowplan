@@ -87,8 +87,8 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
           <Select aria-label={t("Exportformat", "Export format")} value={format} disabled={busy} onChange={(event) => setFormat(event.target.value)}>
             <option value="zip">{t("Bereich als Markdown (.zip)", "Space as Markdown (.zip)")}</option>
             <option value="pdf">{t("Bereich als PDF", "Space as PDF")}</option>
-            <option value="pdf-file">{t("Bereich als PDF-Datei", "Space as PDF file")}</option>
-            <option value="epub">{t("Bereich als E-Book (EPUB)", "Space as e-book (EPUB)")}</option>
+            <option value="pdf-file">{t("Bereich als PDF-Datei (.pdf)", "Space as PDF file (.pdf)")}</option>
+            <option value="epub">{t("Bereich als E-Book (.epub)", "Space as e-book (.epub)")}</option>
           </Select>
         </label>
         {format === "zip" && (

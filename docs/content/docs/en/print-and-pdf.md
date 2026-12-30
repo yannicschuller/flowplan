@@ -49,7 +49,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 
 - **A page or a record:** in the page actions, or for a record under **⋯ → Download PDF**.
 - **Records of a database:** **Export → PDF (current view)** takes the view's records with its filters, sorting and search; with records selected the entry reads **PDF of the … selected records**. Every record becomes a chapter with its properties and content.
-- **With sub-pages or a whole space:** **Page actions → Export → As PDF file** (with **Include accessible sub-pages**), or **Space as PDF file** in a space's export.
+- **With sub-pages or a whole space:** **Page actions → Export → As PDF file (.pdf)** (with **Include accessible sub-pages**), or **Space as PDF file (.pdf)** in a space's export.
 
 The layout is that of the print view: A4 or US Letter, page numbers at the bottom centre, cover image, tags and properties as the print options say. With several pages or records a title page and a table of contents with real page numbers come first; links between the chapters jump within the PDF, and the PDF has bookmarks. Headings, lists, tasks, tables, code with highlighting, formulas, callouts, columns, footnotes, pictures, draw.io and Sankey diagrams and whiteboards come along.
 
@@ -98,7 +98,7 @@ The same PDF file – standard layout or a PDF template – can be made without 
 A **page break** (`/page break`, also `/pagebreak`) sets where a new page starts in print. In the editor it is a thin dashed line labelled “Page break”; a click selects it, <kbd>⌫</kbd> deletes it like a divider, and the `⋮⋮` handle moves it.
 
 - **Print / PDF** of a page and the [PDF with sub-pages](/export#word-pdf-with-sub-pages-and-e-book) start a new page after it; the line itself is not printed. On screen, on published pages and in presentations it stays a line.
-- **Word (DOCX)** gets a real page break, **e-books** a break where the reader honours it.
+- **Word (.docx)** gets a real page break, **e-books** a break where the reader honours it.
 - **Markdown export** writes `<div style="page-break-after: always"></div>`, which Pandoc, Typora and most Markdown-to-PDF tools understand. The **Markdown import** turns it back into a page break, as well as `\pagebreak` or `\newpage` on a line of their own. Pasted HTML from Word or Google Docs with a page break also becomes the block.
 - There is no page break block in [encrypted spaces](/encrypted-spaces).
 

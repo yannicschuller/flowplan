@@ -12,10 +12,10 @@ Export pages, databases and whole spaces as Markdown, HTML, Word, PDF or e-book 
 | --- | --- |
 | **Markdown (.md)** | One file with the page content; databases with an overview, properties and the documents of all records. |
 | **Markdown with files (.zip)** | `index.md`, sub-pages under `pages/`, the days of a journal in its folder under `2026/10/2026-10-27.md` (see below), record documents under `records/`, databases also as CSV under `tables/`, attachments under `assets/` – all linked relatively. Every record under `records/` starts with its properties as YAML frontmatter (see below). With **Include comments and earlier versions**, `<file>.comments.md` and `<file>.versions/` come along. |
-| **As Word (DOCX)** | A Word document of the page – see [Word, PDF with sub-pages and e-book](#word-pdf-with-sub-pages-and-e-book). |
+| **As Word (.docx)** | A Word document of the page – see [Word, PDF with sub-pages and e-book](#word-pdf-with-sub-pages-and-e-book). |
 | **As PDF (with sub-pages)** | The page with its sub-pages as one document with a cover and a table of contents, which the print dialog saves as PDF. |
-| **As PDF file** {since=0.15.0} | A real PDF file from the server, no print dialog – with sub-pages if you like; see [Download a PDF file](/print-and-pdf#download-a-pdf-file). |
-| **As e-book (EPUB)** | The page with its sub-pages as an e-book for e-readers and e-book apps. |
+| **As PDF file (.pdf)** {since=0.15.0} | A real PDF file from the server, no print dialog – with sub-pages if you like; see [Download a PDF file](/print-and-pdf#download-a-pdf-file). |
+| **As e-book (.epub)** | The page with its sub-pages as an e-book for e-readers and e-book apps. |
 | **Jira (wiki markup)** | The page as Jira wiki markup to paste into descriptions and comments – see [Jira and Confluence](#jira-and-confluence). |
 | **Confluence (storage format)** | The page in Confluence's storage format (XHTML) – see [Jira and Confluence](#jira-and-confluence). |
 | **HTML / JSON** | The older format for documents and databases. |
@@ -56,7 +56,7 @@ Limits per export: 500 pages, 200,000 records, 250 MB of content (at most 200 MB
 
 Three more formats for handbooks, reports and everything that is read or edited outside Flowplan. All three start from the same cleaned page content as the Markdown export and respect read permissions in the same way: they contain only what you may read – other people's private records, PIN-locked journals and pictures from pages you may not open stay out (a note stands in for such a picture, and a link to an inaccessible page becomes plain text).
 
-**As Word (DOCX)** – **Page actions → Export → As Word (DOCX)**, for a database also via **Export** in the toolbar, for a single record via **Export as Word (DOCX)** in the **…** menu in the record's header {since=0.12.1}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
+**As Word (.docx)** – **Page actions → Export → As Word (.docx)**, for a database also via **Export** in the toolbar, for a single record via **Export as Word (.docx)** in the **…** menu in the record's header {since=0.12.1}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
 
 - Headings (as Word heading styles, so the navigation pane works), paragraphs with alignment, **bold**, *italic*, underline, strikethrough, code, highlights, text colour, superscript and subscript, links.
 - Bulleted and numbered lists, also nested, tasks with ☐/☑ and their due date.
@@ -70,7 +70,7 @@ Three more formats for handbooks, reports and everything that is read or edited 
 
 **As PDF (with sub-pages)** – **Page actions → Export → As PDF (with sub-pages)**: the page with all accessible sub-pages (can be turned off) becomes a print view with a cover, a table of contents and every page as a numbered chapter on a new page; links between the pages jump within the document. As with **Print / PDF**, the browser's print dialog opens – **save as PDF** there. Home screen apps on iPhone and iPad open the view in Safari as usual. Whiteboards come along as pictures, databases as a table with the records' documents. Before the print dialog you can choose the title page, table of contents, cover images, page numbers, paper size, fonts and links ([print options](/print-and-pdf#print-and-pdf)). Chrome and Edge put page numbers in the footer; page numbers in the table of contents appear only in renderers that know `target-counter` (Prince, Paged.js). For scripts: `GET /api/export/pdf?page=<id>&children=1` returns the HTML of the print view.
 
-**As e-book (EPUB)** – **Page actions → Export → As e-book (EPUB)**: the page with its sub-pages as EPUB 3 – every page a chapter, the table of contents nested like the page tree, pictures and whiteboards as resources, links between the pages within the book, footnotes at the end of each chapter. Suitable for Apple Books, Kindle (after conversion), Calibre, Thorium and other readers. For scripts: `GET /api/export/epub?page=<id>&children=1`.
+**As e-book (.epub)** – **Page actions → Export → As e-book (.epub)**: the page with its sub-pages as EPUB 3 – every page a chapter, the table of contents nested like the page tree, pictures and whiteboards as resources, links between the pages within the book, footnotes at the end of each chapter. Suitable for Apple Books, Kindle (after conversion), Calibre, Thorium and other readers. For scripts: `GET /api/export/epub?page=<id>&children=1`.
 
 Limits: 200 pages per PDF or EPUB export, 5,000 records, 100 MB of attachments (files over 25 MB are left out). Database tables with more than 200 columns cannot be exported to Word.
 
@@ -94,7 +94,7 @@ As files the exports are called `<title>.jira.txt` and `<title>.confluence.xhtml
 
 ## Export a whole space
 
-`…` next to a space in the sidebar → **Export as Markdown …** {since=0.12.3} (or **Settings → Import & export → Export → One space**) opens the space export. Besides the Markdown ZIP it offers **Space as PDF** (a print view of all pages of the space with a cover and a table of contents, see above), **Space as PDF file** {since=0.15.0} (the same as a [PDF file from the server](/print-and-pdf#download-a-pdf-file)) and **Space as e-book (EPUB)** – each with everything you may read, up to 200 pages (`GET /api/export/pdf?space=<id>` or `/api/export/epub?space=<id>`). The Markdown ZIP downloads the whole space as **one** archive – to archive, read offline or put into your own Git repository:
+`…` next to a space in the sidebar → **Export as Markdown …** {since=0.12.3} (or **Settings → Import & export → Export → One space**) opens the space export. Besides the Markdown ZIP it offers **Space as PDF** (a print view of all pages of the space with a cover and a table of contents, see above), **Space as PDF file (.pdf)** {since=0.15.0} (the same as a [PDF file from the server](/print-and-pdf#download-a-pdf-file)) and **Space as e-book (.epub)** – each with everything you may read, up to 200 pages (`GET /api/export/pdf?space=<id>` or `/api/export/epub?space=<id>`). The Markdown ZIP downloads the whole space as **one** archive – to archive, read offline or put into your own Git repository:
 
 - Every top-level page is in a folder of its own, `<title>-<id>/`, with everything below it – the same layout as the [scheduled Markdown export](/markdown-git-export). Inside, the format of **Markdown with files (.zip)** applies.
 - `index.md` at the top lists the space's pages; links between pages of the space are relative, links into other spaces keep pointing to Flowplan.

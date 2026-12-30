@@ -145,10 +145,10 @@ export function PageExportDialog({
           >
             <option value="markdown">Markdown (.md)</option>
             <option value="zip">{t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}</option>
-            <option value="docx">{t("Als Word (DOCX)", "As Word (DOCX)")}</option>
+            <option value="docx">{t("Als Word (.docx)", "As Word (.docx)")}</option>
             <option value="pdf">{t("Als PDF (mit Unterseiten)", "As PDF (with sub-pages)")}</option>
-            <option value="pdf-file">{t("Als PDF-Datei", "As PDF file")}</option>
-            <option value="epub">{t("Als E-Book (EPUB)", "As e-book (EPUB)")}</option>
+            <option value="pdf-file">{t("Als PDF-Datei (.pdf)", "As PDF file (.pdf)")}</option>
+            <option value="epub">{t("Als E-Book (.epub)", "As e-book (.epub)")}</option>
             <option value="jira">{t("Jira (Wiki-Markup)", "Jira (wiki markup)")}</option>
             <option value="confluence">{t("Confluence (Speicherformat)", "Confluence (storage format)")}</option>
             <option value="legacy">

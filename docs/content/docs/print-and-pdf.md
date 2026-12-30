@@ -49,7 +49,7 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 
 - **Eine Seite oder ein Eintrag:** in den Seitenaktionen bzw. bei einem Eintrag unter **⋯ → PDF herunterladen**.
 - **Einträge einer Datenbank:** **Exportieren → PDF (aktuelle Ansicht)** nimmt die Einträge der Ansicht mit ihren Filtern, ihrer Sortierung und der Suche; sind Einträge ausgewählt, heißt der Punkt **PDF der … ausgewählten Einträge**. Jeder Eintrag wird ein Kapitel mit seinen Eigenschaften und seinem Inhalt.
-- **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren → Als PDF-Datei** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei**.
+- **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren → Als PDF-Datei (.pdf)** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei (.pdf)**.
 
 Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in der Mitte, Titelbild, Tags und Eigenschaften nach den Druckoptionen. Bei mehreren Seiten oder Einträgen kommen Titelseite und Inhaltsverzeichnis mit echten Seitenzahlen dazu; Links zwischen den Kapiteln springen im PDF, und das PDF hat Lesezeichen. Überschriften, Listen, Aufgaben, Tabellen, Code mit Hervorhebung, Formeln, Hinweise, Spalten, Fußnoten, Bilder, draw.io- und Sankey-Diagramme und Whiteboards kommen mit.
 
@@ -98,7 +98,7 @@ Dieselbe PDF-Datei – im Standardlayout oder mit einer PDF-Vorlage – entsteht
 Ein **Seitenumbruch** (`/seitenumbruch`, auch `/umbruch` oder `/pagebreak`) legt fest, wo beim Drucken eine neue Seite beginnt. Im Editor ist er eine feine gestrichelte Linie mit der Aufschrift „Seitenumbruch“; anklicken markiert ihn, <kbd>⌫</kbd> löscht ihn wie eine Trennlinie, am Griff `⋮⋮` lässt er sich verschieben.
 
 - **Drucken / PDF** einer Seite und das [PDF mit Unterseiten](/export#word-pdf-mit-unterseiten-und-e-book) beginnen danach eine neue Seite; die Linie selbst wird nicht gedruckt. Auf dem Bildschirm, auf veröffentlichten Seiten und in der Präsentation bleibt es bei der Linie.
-- **Word (DOCX)** bekommt einen echten Seitenumbruch, **E-Books** einen Umbruch, wo das Lesegerät ihn beachtet.
+- **Word (.docx)** bekommt einen echten Seitenumbruch, **E-Books** einen Umbruch, wo das Lesegerät ihn beachtet.
 - **Markdown-Export** schreibt `<div style="page-break-after: always"></div>` – das verstehen Pandoc, Typora und die meisten Markdown-zu-PDF-Werkzeuge. Der **Markdown-Import** macht daraus wieder einen Seitenumbruch, ebenso aus `\pagebreak` oder `\newpage` auf einer eigenen Zeile. Eingefügtes HTML aus Word oder Google Docs mit einem Seitenumbruch wird ebenfalls zum Block.
 - In [verschlüsselten Bereichen](/encrypted-spaces) gibt es den Block nicht.
 
