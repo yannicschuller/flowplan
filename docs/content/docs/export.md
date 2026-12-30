@@ -12,10 +12,10 @@ Seiten, Datenbanken und ganze Bereiche als Markdown, HTML, Word, PDF oder E-Book
 | --- | --- |
 | **Markdown (.md)** | Eine Datei mit dem Seiteninhalt; Datenbanken mit Übersicht, Eigenschaften und den Dokumenten aller Einträge. |
 | **Markdown mit Dateien (.zip)** | `index.md`, Unterseiten unter `pages/`, die Tage eines Journals in seinem Ordner unter `2026/10/2026-10-27.md` (siehe unten), Eintragsdokumente unter `records/`, Datenbanken zusätzlich als CSV unter `tables/`, Anhänge unter `assets/` – alles relativ verlinkt. Jeder Eintrag unter `records/` beginnt mit seinen Eigenschaften als YAML-Frontmatter (siehe unten). Mit **Kommentare und frühere Versionen einschließen** kommen `<Datei>.comments.md` und `<Datei>.versions/` dazu. |
-| **Als Word (DOCX)** | Ein Word-Dokument der Seite – siehe [Word, PDF mit Unterseiten und E-Book](#word-pdf-mit-unterseiten-und-e-book). |
+| **Als Word (.docx)** | Ein Word-Dokument der Seite – siehe [Word, PDF mit Unterseiten und E-Book](#word-pdf-mit-unterseiten-und-e-book). |
 | **Als PDF (mit Unterseiten)** | Die Seite mit ihren Unterseiten als ein Dokument mit Deckblatt und Inhaltsverzeichnis, das der Druckdialog als PDF sichert. |
-| **Als PDF-Datei** {since=0.15.0} | Eine echte PDF-Datei vom Server, ohne Druckdialog – auf Wunsch mit Unterseiten; siehe [PDF-Datei herunterladen](/print-and-pdf#pdf-datei-herunterladen). |
-| **Als E-Book (EPUB)** | Die Seite mit ihren Unterseiten als E-Book für Lesegeräte und E-Book-Apps. |
+| **Als PDF-Datei (.pdf)** {since=0.15.0} | Eine echte PDF-Datei vom Server, ohne Druckdialog – auf Wunsch mit Unterseiten; siehe [PDF-Datei herunterladen](/print-and-pdf#pdf-datei-herunterladen). |
+| **Als E-Book (.epub)** | Die Seite mit ihren Unterseiten als E-Book für Lesegeräte und E-Book-Apps. |
 | **Jira (Wiki-Markup)** | Die Seite als Jira-Wiki-Markup zum Einfügen in Beschreibungen und Kommentare – siehe [Jira und Confluence](#jira-und-confluence). |
 | **Confluence (Speicherformat)** | Die Seite im Speicherformat von Confluence (XHTML) – siehe [Jira und Confluence](#jira-und-confluence). |
 | **HTML / JSON** | Das ältere Format für Dokumente und Datenbanken. |
@@ -56,7 +56,7 @@ Grenzen je Export: 500 Seiten, 200.000 Einträge, 250 MB Inhalt (davon höchsten
 
 Drei weitere Formate für Handbücher, Berichte und alles, was außerhalb von Flowplan gelesen oder weiterbearbeitet wird. Alle drei gehen vom selben bereinigten Seiteninhalt aus wie der Markdown-Export und berücksichtigen Leserechte genauso: Enthalten ist nur, was du lesen darfst – private Einträge, Journale mit PIN und Bilder aus Seiten, die du nicht öffnen darfst, bleiben draußen (statt eines Bildes steht dann ein Hinweis, ein Link auf eine unzugängliche Seite wird zu Text).
 
-**Als Word (DOCX)** – **Seitenaktionen → Exportieren → Als Word (DOCX)**, bei einer Datenbank auch über **Exportieren** in der Werkzeugleiste, bei einem einzelnen Eintrag über **Als Word exportieren (DOCX)** im **…**-Menü im Kopf des Eintrags {since=0.12.1}. Die Datei kommt ohne Word-Bibliothek direkt aus Flowplan und öffnet sich in Word, LibreOffice und Pages:
+**Als Word (.docx)** – **Seitenaktionen → Exportieren → Als Word (.docx)**, bei einer Datenbank auch über **Exportieren** in der Werkzeugleiste, bei einem einzelnen Eintrag über **Als Word exportieren (.docx)** im **…**-Menü im Kopf des Eintrags {since=0.12.1}. Die Datei kommt ohne Word-Bibliothek direkt aus Flowplan und öffnet sich in Word, LibreOffice und Pages:
 
 - Überschriften (als Word-Überschriftenstile, also mit Navigationsbereich), Absätze mit Ausrichtung, **fett**, *kursiv*, unterstrichen, durchgestrichen, Code, Markierungen, Textfarbe, Hoch- und Tiefstellung, Links.
 - Aufzählungen und nummerierte Listen auch verschachtelt, Aufgaben mit ☐/☑ und Fälligkeitsdatum.
@@ -70,7 +70,7 @@ Drei weitere Formate für Handbücher, Berichte und alles, was außerhalb von Fl
 
 **Als PDF (mit Unterseiten)** – **Seitenaktionen → Exportieren → Als PDF (mit Unterseiten)**: Die Seite mit allen zugänglichen Unterseiten (abwählbar) wird zu einer Druckansicht mit Deckblatt, Inhaltsverzeichnis und jeder Seite als nummeriertem Kapitel auf einer neuen Seite; Links zwischen den Seiten springen innerhalb des Dokuments. Wie bei **Drucken / PDF** öffnet sich der Druckdialog des Browsers – dort **als PDF sichern**. Apps auf dem Home-Bildschirm von iPhone und iPad öffnen die Ansicht wie gewohnt in Safari. Whiteboards kommen als Bild mit, Datenbanken als Tabelle mit den Dokumenten der Einträge. Vor dem Druckdialog lassen sich Titelseite, Inhaltsverzeichnis, Titelbilder, Seitenzahlen, Papierformat, Schriften und Links wählen ([Druckoptionen](/print-and-pdf#drucken-und-pdf)). Seitenzahlen in der Fußzeile setzen Chrome und Edge; die Seitenzahlen im Inhaltsverzeichnis zeigen nur Renderer, die `target-counter` kennen (Prince, Paged.js). Für Skripte: `GET /api/export/pdf?page=<id>&children=1` liefert das HTML der Druckansicht.
 
-**Als E-Book (EPUB)** – **Seitenaktionen → Exportieren → Als E-Book (EPUB)**: Die Seite mit ihren Unterseiten als EPUB 3 – jede Seite ein Kapitel, das Inhaltsverzeichnis verschachtelt wie der Seitenbaum, Bilder und Whiteboards als Ressourcen, Links zwischen den Seiten innerhalb des Buchs, Fußnoten am Kapitelende. Geeignet für Apple Books, Kindle (nach Umwandlung), Calibre, Thorium und andere Reader. Für Skripte: `GET /api/export/epub?page=<id>&children=1`.
+**Als E-Book (.epub)** – **Seitenaktionen → Exportieren → Als E-Book (.epub)**: Die Seite mit ihren Unterseiten als EPUB 3 – jede Seite ein Kapitel, das Inhaltsverzeichnis verschachtelt wie der Seitenbaum, Bilder und Whiteboards als Ressourcen, Links zwischen den Seiten innerhalb des Buchs, Fußnoten am Kapitelende. Geeignet für Apple Books, Kindle (nach Umwandlung), Calibre, Thorium und andere Reader. Für Skripte: `GET /api/export/epub?page=<id>&children=1`.
 
 Grenzen: 200 Seiten je PDF- oder EPUB-Export, 5.000 Datensätze, 100 MB Anhänge (Dateien über 25 MB werden ausgelassen). Datenbanktabellen mit mehr als 200 Spalten lassen sich nicht nach Word exportieren.
 
@@ -94,7 +94,7 @@ Als Datei heißen die Exporte `<Titel>.jira.txt` und `<Titel>.confluence.xhtml`.
 
 ## Einen ganzen Bereich exportieren
 
-`…` neben einem Bereich in der Seitenleiste → **Als Markdown exportieren …** {since=0.12.3} (oder **Einstellungen → Import & Export → Export → Einen Bereich**) öffnet den Export des Bereichs. Neben dem Markdown-ZIP stehen dort **Bereich als PDF** (eine Druckansicht aller Seiten des Bereichs mit Deckblatt und Inhaltsverzeichnis, siehe oben), **Bereich als PDF-Datei** {since=0.15.0} (dasselbe als [PDF-Datei vom Server](/print-and-pdf#pdf-datei-herunterladen)) und **Bereich als E-Book (EPUB)** zur Wahl – jeweils mit allem, was du lesen darfst, bis 200 Seiten (`GET /api/export/pdf?space=<id>` bzw. `/api/export/epub?space=<id>`). Das Markdown-ZIP lädt den ganzen Bereich als **ein** Archiv herunter – zum Archivieren, offline Lesen oder für ein eigenes Git-Repository:
+`…` neben einem Bereich in der Seitenleiste → **Als Markdown exportieren …** {since=0.12.3} (oder **Einstellungen → Import & Export → Export → Einen Bereich**) öffnet den Export des Bereichs. Neben dem Markdown-ZIP stehen dort **Bereich als PDF** (eine Druckansicht aller Seiten des Bereichs mit Deckblatt und Inhaltsverzeichnis, siehe oben), **Bereich als PDF-Datei (.pdf)** {since=0.15.0} (dasselbe als [PDF-Datei vom Server](/print-and-pdf#pdf-datei-herunterladen)) und **Bereich als E-Book (.epub)** zur Wahl – jeweils mit allem, was du lesen darfst, bis 200 Seiten (`GET /api/export/pdf?space=<id>` bzw. `/api/export/epub?space=<id>`). Das Markdown-ZIP lädt den ganzen Bereich als **ein** Archiv herunter – zum Archivieren, offline Lesen oder für ein eigenes Git-Repository:
 
 - Jede Seite der obersten Ebene liegt mit allem, was darunter hängt, in einem eigenen Ordner `<Titel>-<Kennung>/` – derselbe Aufbau wie beim [geplanten Markdown-Export](/markdown-git-export). Darin gilt das Format von **Markdown mit Dateien (.zip)**.
 - `index.md` oben listet die Seiten des Bereichs; Links zwischen Seiten des Bereichs sind relativ, Links in andere Bereiche zeigen weiter auf Flowplan.
