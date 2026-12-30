@@ -291,6 +291,23 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
     await expect(compose.locator(".mail-compose-foot kbd")).toBeHidden();
     const ends = await compose.locator(".mail-compose-foot button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect().right));
     expect(Math.max(...ends)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    // With the keyboard of iOS open and the page moved up for the caret,
+    // "Schließen" and "Senden" stay in the visible part.
+    const docked = await page.evaluate(() => {
+      const root = document.documentElement;
+      root.style.setProperty("--keyboard-visible-top", "120px");
+      root.style.setProperty("--keyboard-visible-end", "480px");
+      root.classList.add("keyboard-docked");
+      const at = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const result = { head: at(".mail-compose-head").top, foot: at(".mail-compose-foot").bottom };
+      root.classList.remove("keyboard-docked");
+      root.style.removeProperty("--keyboard-visible-top");
+      root.style.removeProperty("--keyboard-visible-end");
+      return result;
+    });
+    expect(docked.head).toBeGreaterThanOrEqual(120);
+    expect(docked.foot).toBeLessThanOrEqual(481);
+    expect(docked.foot).toBeGreaterThan(400);
     await compose.getByRole("button", { name: "Schließen (Entwurf behalten)" }).click();
     await back.click();
     await expect(list).toBeVisible();

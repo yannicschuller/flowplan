@@ -805,6 +805,28 @@
   border-radius: 0;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
+/* iOS keeps the layout behind the keyboard and moves the page up for the
+   caret: recipients, "Schließen" and "Senden" went out of view. The editor
+   fills what is visible instead (components/mobile-tab-bar.tsx measures it). */
+html.keyboard-docked .mail-compose {
+  --mail-compose-room: calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px));
+  top: calc(var(--keyboard-visible-end) - var(--mail-compose-height) - var(--space-4));
+  bottom: auto;
+  height: var(--mail-compose-height);
+  --mail-compose-height: min(640px, calc(var(--mail-compose-room) - var(--safe-top, 0px) - 2 * var(--space-4)));
+  overflow-y: auto;
+}
+html.keyboard-docked .mail-compose-phone {
+  top: var(--keyboard-visible-top, 0px);
+  height: var(--mail-compose-room);
+  padding-bottom: 0;
+}
+/* Short screens scroll the fields; the row with "Senden" stays. */
+html.keyboard-docked .mail-compose-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+}
 .mail-compose-drop {
   box-shadow: inset 0 0 0 2px var(--focus-border), var(--shadow);
 }

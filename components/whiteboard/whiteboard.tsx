@@ -2,6 +2,7 @@
 import { postUpload } from "@/lib/upload-progress";
 import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { caretScroll, visibleBand } from "@/lib/keyboard-caret";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { diagramDock, dockToKeep, type RightDock } from "@/lib/whiteboard-dock";
 import { serverMessage } from "@/lib/server-message";
@@ -863,6 +864,36 @@ export default function Whiteboard({
   );
   useEffect(() => {
     if (editing) return () => texts.current?.settle(editing);
+  }, [editing]);
+  // A device turned while writing: the board moves so the open field stays
+  // above the on-screen keyboard. One's own panning is left alone.
+  useEffect(() => {
+    if (!editing) return;
+    let width = window.innerWidth;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const reveal = () => {
+      const el = container.current,
+        field = el?.querySelector<HTMLElement>("textarea.wb-editor"),
+        vv = window.visualViewport;
+      if (!el || !field || !vv || vv.scale > 1.01) return;
+      const board = el.getBoundingClientRect(),
+        box = field.getBoundingClientRect();
+      const dy = caretScroll(box, visibleBand(board, vv));
+      const dx = caretScroll({ top: box.left, bottom: box.right }, { top: board.left, bottom: board.right });
+      if (dx || dy) setView((v) => ({ ...v, x: v.x + dx / v.zoom, y: v.y + dy / v.zoom }));
+    };
+    const turned = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      timers.forEach(clearTimeout);
+      // iOS tells the keyboard's new size late.
+      timers = [300, 700, 1100].map((ms) => setTimeout(reveal, ms));
+    };
+    window.addEventListener("resize", turned);
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener("resize", turned);
+    };
   }, [editing]);
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
