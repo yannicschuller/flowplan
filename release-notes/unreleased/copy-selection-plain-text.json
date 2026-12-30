@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Text mit Listen, den du markierst und in ein reines Textprogramm einfügst, behält seine Aufzählungszeichen, Nummern und Kästchen und bekommt keine zusätzlichen Leerzeilen mehr.",
-  "en": "Text with lists that you select and paste into a plain text app keeps its bullets, numbers and checkboxes and no longer gets extra empty lines.",
-  "issues": [1949]
-}
