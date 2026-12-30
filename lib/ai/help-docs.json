@@ -33949,8 +33949,8 @@
    "heading": "Selecting several mails",
    "anchor": "selecting-several-mails",
    "paragraphs": [
-    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Flowplan asks before deleting for good.",
-    "On phones, long-press a mail, then tap others. Below: Move, More, Delete. Back ends the selection.",
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Deleting for good asks first.",
+    "On phones, long-press a mail, tap others. Below: Move, More, Delete. Back ends the selection.",
     "See also: Website icons."
    ]
   },
