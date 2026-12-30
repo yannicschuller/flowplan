@@ -22,10 +22,11 @@ const stubs: Record<string, string> = {
   // FAKE_NODE_EXIT, exits with that code after a moment.
   // The replica delete (scripts/litestream-replica-reset.mjs) logs and
   // exits with FAKE_DELETE_CODE (default 0).
-  node: `echo "node $* pid=$$" >> "$LOG"
+  // It says it runs only once SIGTERM reaches its trap: tests stop it then.
+  node: `trap 'echo "node got TERM" >> "$LOG"; exit "\${FAKE_NODE_TERM_CODE:-0}"' TERM
+echo "node $* pid=$$" >> "$LOG"
 case "$1" in */litestream-replica-reset.mjs) exit "\${FAKE_DELETE_CODE:-0}" ;; esac
 if [ -n "\${FAKE_NODE_SAY:-}" ]; then echo "$FAKE_NODE_SAY"; echo "$FAKE_NODE_SAY (stderr)" >&2; fi
-trap 'echo "node got TERM" >> "$LOG"; exit "\${FAKE_NODE_TERM_CODE:-0}"' TERM
 if [ -n "\${FAKE_NODE_EXIT:-}" ]; then sleep 1; echo "node exits $FAKE_NODE_EXIT" >> "$LOG"; exit "$FAKE_NODE_EXIT"; fi
 while :; do sleep 0.1; done`,
   // Litestream: restore and reset log and return; replicate -exec runs the
