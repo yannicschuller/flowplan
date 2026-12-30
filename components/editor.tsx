@@ -182,6 +182,7 @@ import { NodeSelection, Selection, TextSelection, type Transaction, type EditorS
 import { ReplaceStep } from "@tiptap/pm/transform";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { CLIP_TYPE, clipFileName, clipHref, getClip, registerClipTarget, trackClipTarget, type PdfClip } from "@/lib/pdf-clip";
+import { PlainTextCopy } from "@/lib/block-plain-text";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import TaskList from "@tiptap/extension-task-list";
@@ -1140,6 +1141,7 @@ function DocumentEditor({
       editable,
       extensions: [
         SafeCommands,
+        PlainTextCopy,
         StarterKit.configure({
           code: false,
           codeBlock: false,

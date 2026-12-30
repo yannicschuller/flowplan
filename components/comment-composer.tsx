@@ -16,6 +16,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { useSendAsTyped } from "./use-send-as-typed";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
+import { PlainTextCopy } from "@/lib/block-plain-text";
 import StarterKit from "@tiptap/starter-kit";
 import { SafeCommands } from "@/lib/safe-commands";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
@@ -234,6 +235,7 @@ export function CommentComposer({
   const editor = useEditor({
     extensions: [
       SafeCommands,
+      PlainTextCopy,
       StarterKit.configure({
         heading: false,
         horizontalRule: false,

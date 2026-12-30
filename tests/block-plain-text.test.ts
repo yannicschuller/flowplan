@@ -2,7 +2,9 @@
 // item with its marker, one empty line between other blocks.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { closeWindow, editorOf } from "./helpers/document-editor";
+import { TextSelection } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
+import { caretIn, closeWindow, editorOf } from "./helpers/document-editor";
 import { chosenBlocksText } from "../lib/block-plain-text";
 import { blockRange, documentBlocks } from "../lib/document-blocks";
 
@@ -42,4 +44,43 @@ test("other blocks: one empty line between them, none for empty ones, line break
   assert.equal(textOf("<ul><li><p>Eins<br>weiter</p><p>Absatz</p></li></ul>"), "- Eins\n  weiter\n  Absatz");
   assert.equal(textOf("<table><tbody><tr><th><p>A</p></th><th><p>B</p></th></tr><tr><td><p>1</p></td><td><p></p></td></tr></tbody></table>"), "A\tB\n1\t");
   assert.equal(textOf("<details><summary>Klappe</summary><p>Drinnen</p></details>"), "Klappe\n\nDrinnen");
+});
+
+// What ⌘C puts there for a selection from `from` to the end of `to` (#1949).
+function copied(html: string, from: string, to: string, offset = 0) {
+  const { editor } = editorOf(html);
+  caretIn(editor, from, offset);
+  const start = editor.state.selection.from;
+  caretIn(editor, to);
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, start, editor.state.selection.from)));
+  const { text } = editor.view.serializeForClipboard(editor.state.selection.content());
+  editor.destroy();
+  return text;
+}
+
+test("a selection in the text: the same lines, no empty ones for a list's levels", () => {
+  assert.equal(copied("<p>Lorem</p><p>Elit:</p><ul><li><p>Eins</p></li><li><p>Zwei</p></li></ul>", "Lorem", "Zwei"), "Lorem\n\nElit:\n\n- Eins\n- Zwei");
+  assert.equal(copied(`<ul data-type="taskList">${task("Offen", false)}${task("Fertig", true)}</ul>`, "Offen", "Fertig"), "[ ] Offen\n[x] Fertig");
+  assert.equal(copied("<p>Alpha Bravo</p>", "Alpha Bravo", "Alpha Bravo", 6), "Bravo");
+  assert.equal(copied("<ul><li><p>Eins</p></li><li><p>Zwei</p></li></ul>", "Zwei", "Zwei"), "Zwei");
+});
+
+test("a selection that begins inside a numbered list keeps its numbers", () => {
+  const html = "<ol><li><p>Eins</p></li><li><p>Zwei</p><ol><li><p>Tief</p></li><li><p>Tiefer</p></li></ol></li><li><p>Drei</p></li></ol><p>Ende</p>";
+  assert.equal(copied(html, "Zwei", "Drei"), "2. Zwei\n   1. Tief\n   2. Tiefer\n3. Drei");
+  assert.equal(copied(html, "Drei", "Ende"), "3. Drei\n\nEnde");
+  assert.equal(copied(html, "Zwei", "Ende", 2), "2. ei\n   1. Tief\n   2. Tiefer\n3. Drei\n\nEnde");
+});
+
+test("selected cells: a line per row, tabs between them", () => {
+  const { editor } = editorOf("<table><tbody><tr><td><p>A</p></td><td><p>B</p></td></tr><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>");
+  const cells: number[] = [];
+  editor.state.doc.descendants((node, pos) => void (node.type.name === "tableCell" && cells.push(pos)));
+  const text = (a: number, b: number) => {
+    editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, cells[a], cells[b])));
+    return editor.view.serializeForClipboard(editor.state.selection.content()).text;
+  };
+  assert.equal(text(0, 3), "A\tB\n1\t2");
+  assert.equal(text(0, 2), "A\n1");
+  editor.destroy();
 });
