@@ -219,6 +219,24 @@ test("Openverse thumbnails: only a work's id; everything else refused before a r
   assert.equal(mock.calls.length, before);
 });
 
+test("Openverse thumbnails: asked with an Accept header its API takes, so previews and covers from its copies arrive (#1960)", async () => {
+  const thumb = await lib.libraryThumbnail(owner, { pageId, src: uuid(1) });
+  assert.equal(thumb.type, "image/png");
+  // Pictures first, anything else only as the last choice.
+  assert.match(mock.calls.at(-1)!.accept, /^image\/webp,image\/jpeg,image\/png,\*\/\*;q=0\.\d$/);
+  // A work on a host outside the allow-list: the cover is Openverse's copy.
+  lib.clearImageLibraryCache();
+  mock.state.works = [work(7, { url: "https://museum.example/7.jpg" })];
+  const before = mock.calls.length;
+  assert.equal((await lib.importPhoto(owner, { pageId, photoId: uuid(7) })).mime, "image/png");
+  assert.equal(mock.calls.slice(before).at(-1)!.url, `https://api.openverse.org/v1/images/${uuid(7)}/thumb/?full_size=true`);
+  // "Anything" is not taken: what is no picture is still refused.
+  const image = mock.state.image;
+  mock.state.image = Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>");
+  assert.equal(await status(() => lib.libraryThumbnail(owner, { pageId, src: uuid(1) })), 502);
+  mock.state.image = image;
+});
+
 test("Openverse credentials (optional): a token for the API and its thumbnails, never for the works' hosts", async () => {
   process.env.OPENVERSE_CLIENT_ID = "client-id-123";
   process.env.OPENVERSE_CLIENT_SECRET = "client-secret-456";

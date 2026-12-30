@@ -4745,6 +4745,41 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #831, #1960: the image library's results (answered here, no provider is
+    // asked); two of its thumbnails did not load.
+    id: "cover-library",
+    group: "Documents & editor",
+    title: "Cover picker: image library, two previews missing",
+    covers: ["components/cover-library.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const titles = ["Mountain lake", "Morning fog over the valley", "Coast road", "Autumn forest", "Old harbour", "Snowy ridge"];
+      const photos = titles.map((alt, i) => ({
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        width: 1200,
+        height: 800,
+        alt,
+        color: "",
+        thumbnail: `/api/image-library/thumb?src=${i}`,
+        credit: { provider: "openverse", author: `Photographer ${i + 1}`, authorUrl: "", sourceUrl: "", title: alt, license: "CC BY 2.0", licenseUrl: "" },
+      }));
+      await page.route("**/api/image-library/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/status")) return route.fulfill({ json: { enabled: true, provider: "openverse" } });
+        if (url.pathname.endsWith("/search")) return route.fulfill({ json: { provider: "openverse", photos, page: 1, more: true } });
+        const i = Number(url.searchParams.get("src"));
+        return i === 1 || i === 4 ? route.fulfill({ status: 502, json: { error: "" } }) : route.fulfill({ contentType: "image/png", body: diagramPng(360 + i, 240) });
+      });
+      const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
+      await ctx.command({ action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
+      await ctx.open(`#page=${id}`);
+      await editor(page).waitFor();
+      await pageAction(page, "Change cover");
+      await page.getByRole("tab", { name: "Image library", exact: true }).click();
+      await page.locator(".cover-library-missing").nth(1).waitFor();
+    },
+  },
+  {
     // #859: a page opened in the middle, over the page underneath (kept in
     // the address as ?center=<id>).
     id: "center-page",
