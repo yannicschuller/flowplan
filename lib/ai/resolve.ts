@@ -15,6 +15,7 @@ import { featureAllowed, instanceAi, instanceAiSettings, sameEndpoint, userAi, u
 import { savedProviderKey } from "./saved-providers";
 import { checkAiUrl } from "./transport";
 import { privateAddress } from "../safe-fetch";
+import { localName } from "./local-provider";
 import { isIP } from "node:net";
 import { mapAsync } from "../each-async";
 import { tokenAiAllowed } from "./token-access";
@@ -191,7 +192,7 @@ export function isLocalProvider(config: { kind: string; baseUrl: string }) {
     return false;
   }
   if (isIP(host)) return privateAddress(host);
-  return host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan") || !host.includes(".");
+  return !!host && localName(host);
 }
 
 // For the browser (bootstrap): which features work, with which provider,

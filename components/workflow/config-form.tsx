@@ -380,7 +380,7 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
   }
   if (name === "field" && type === "ai.classify")
     return <Labeled id={id} label={label}><FieldSelect id={id} fields={(info?.fields || []).filter((f) => f.type === "select" || f.type === "multiselect")} value={String(value || "")} disabled={ctx.disabled} onChange={onChange} t={t} /></Labeled>;
-  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t).replace(/ \(IDs\)| \(ids\)/, "")} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "tags" && (type === "action.page.tag" || type === "trigger.page.tagged")) return <TagPicker label={keyLabel("tags", t)} value={(value as string[]) || []} ctx={ctx} onChange={onChange} t={t} />;
   if (name === "kinds") return <CheckList label={label} options={Object.entries(KIND_TEXT).map(([k, v]) => [k, t(v[0], v[1])])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "people") return <CheckList label={label} options={ctx.ws.members.map((m) => [m.id, m.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
   if (name === "weekday")

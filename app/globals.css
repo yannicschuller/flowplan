@@ -40781,7 +40781,7 @@ html.hide-keyboard-fab-shown .modal {
 /* iPads and tablets only: on phones the bar keeps scrolling away with the
    page, which leaves the text its room. */
 @media (min-width: 768px) {
-  html.keyboard-docked .app-shell.keyboard-open .main > :has(~ .split-row),
+  html.keyboard-docked .app-shell.keyboard-open .main > :not(.offline-refresh-status):has(~ .split-row),
   html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scroll) {
     position: relative;
     top: var(--keyboard-visible-top, 0px);
@@ -44654,6 +44654,7 @@ label.ws-search input {
 .notebook-peers li button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;

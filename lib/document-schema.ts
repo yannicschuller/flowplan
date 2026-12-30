@@ -4,7 +4,7 @@ import { Suggestion } from "./suggestions";
 import { BlockReactionAttribute } from "./block-reactions";
 import { BlockIdAttribute } from "./block-ids";
 import { SafeCommands } from "./safe-commands";
-import { focusToggleTitle, titleAbove, toggleBlocksPlugin, toggleEdgeKeys, toggleNodeView, toggleOpen, togglesAround } from "./toggle-view";
+import { enterInEmptyLine, focusToggleTitle, titleAbove, toggleBlocksPlugin, toggleEdgeKeys, toggleNodeView, toggleOpen, togglesAround } from "./toggle-view";
 import { nestSelection } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Extension, Mark, Node, mergeAttributes, getSchema, getMarkRange, getAttributesFromExtensions, getRenderedAttributes } from "@tiptap/core";
@@ -315,6 +315,7 @@ export const Toggle = Node.create<{ storageKey: string | null }>({
       ArrowUp: toTitle,
       ArrowLeft: toTitle,
       ...toggleEdgeKeys(() => this.editor.view),
+      Enter: () => enterInEmptyLine(this.editor.state, this.editor.view.dispatch),
     };
   },
 });

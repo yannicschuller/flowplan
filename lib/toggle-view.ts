@@ -441,6 +441,31 @@ function toggleBelow(state: EditorState): { pos: number; trn: Transaction } | nu
   return { pos: trn.mapping.map(pos), trn };
 }
 const LIST_ITEMS = ["listItem", "taskItem"];
+
+// ↵ in an empty line right inside a toggle. ProseMirror lifts such a line
+// out of its parent: the only line took the toggle and its title with it,
+// one between others split the toggle in two with the same title. Here the
+// only line stays and the caret leaves the toggle, into the line after it
+// (a new one unless that is empty); one between others gets a line below.
+// The first and the last line of several still leave the toggle.
+export function enterInEmptyLine(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const { $from } = state.selection;
+  if (!emptyLine(state) || !$from.parent.isTextblock || $from.depth < 2 || $from.node(-1).type.name !== "toggle") return false;
+  const lines = $from.node(-1).childCount;
+  const index = $from.index(-1);
+  if (lines > 1 && (index === 0 || index === lines - 1)) return false;
+  const trn = state.tr;
+  const at = lines > 1 ? $from.after() : $from.after(-1);
+  const next = state.doc.nodeAt(at);
+  if (lines > 1 || next?.type.name !== "paragraph" || next.content.size) {
+    const $at = state.doc.resolve(at);
+    const { paragraph } = state.schema.nodes;
+    if (!$at.parent.canReplaceWith($at.index(), $at.index(), paragraph)) return false;
+    trn.insert(at, paragraph.create());
+  }
+  dispatch?.(trn.setSelection(TextSelection.create(trn.doc, at + 1)).scrollIntoView());
+  return true;
+}
 // Tiptap binds more than the two keys to the same joining.
 export function toggleEdgeKeys(viewOf: () => EditorView): Record<string, () => boolean> {
   const go = (find: typeof backToTitle, offset?: number) => () => {

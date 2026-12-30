@@ -409,7 +409,7 @@ import type { ShareLink } from "@/lib/share-links";
 import { loadCatalog, loadedCatalog } from "@/lib/template-catalog-client";
 import { templateCategories, templateKindLabel } from "@/lib/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
-import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
+import { createEncryptedSpace, e2eeUser, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, Key, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
@@ -3517,6 +3517,23 @@ export default function WorkspaceApp({
   useEffect(() => {
     optInDesktopChrome();
   }, []);
+  useEffect(() => e2eeUser(boot.user.id), [boot.user.id]);
+  // The app's background mail check follows "Nicht stören" (components/app-quiet.ts).
+  useEffect(() => {
+    if (!(window as { FlowplanApp?: { mailWatch?: unknown } }).FlowplanApp?.mailWatch || boot.user.demo) return;
+    let stop = () => {},
+      gone = false;
+    void import("./app-quiet").then(
+      (m) => {
+        if (!gone) stop = m.reportQuietToApp();
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+      stop();
+    };
+  }, [boot.user.id, boot.user.demo]);
   // The desktop app's instance rail (desktop 1.5.0, lib/desktop-identity.ts):
   // this profile's tile shows the workspace's symbol on the accent the
   // person sees, and dots for their own call and do-not-disturb. Its code

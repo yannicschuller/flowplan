@@ -70,4 +70,16 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   const message = page.locator("[data-chat-message]").filter({ hasText: "Mit Bildern" });
   await expect(message.locator("img[src*='/api/files/']")).toHaveCount(2, { timeout: 30_000 });
   await expect(files).toHaveCount(0);
+
+  // Opened again with the pictures arriving late: the newest message is in
+  // view, not cut off by as much as the pictures grew the list.
+  for (let i = 0; i < 12; i++) await command({ action: "chat.send", channelId: general.id, messageId: randomUUID(), text: `Nachricht ${i}` });
+  await page.route("**/api/files/**", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="teal"/></svg>' });
+  });
+  await page.reload();
+  await expect(message.locator("img[src*='/api/files/']").first()).toBeAttached({ timeout: 30_000 });
+  await expect.poll(() => message.locator("img").first().evaluate((el: HTMLImageElement) => el.naturalWidth), { timeout: 20_000 }).toBeGreaterThan(100);
+  await expect.poll(() => page.locator(".chat-messages").evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(1);
 });

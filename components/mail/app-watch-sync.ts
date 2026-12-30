@@ -4,9 +4,9 @@
 // OAuth refresh token) is handed over again, a reset vault takes all
 // watches of this person with it. Accounts missing from the vault are only
 // dropped a while after unlocking: shared mailboxes come later (as in
-// ./desktop-watch.ts). And the person's "Nicht stören" goes to
-// the app, which keeps quiet then. Only in the app (window.FlowplanApp.mailWatch).
-import { appMailWatch, quietReport, watchChanges, watchPayload } from "@/lib/mail-app/app-watch";
+// ./desktop-watch.ts). Only in the app (window.FlowplanApp.mailWatch); it
+// hears of "Nicht stören" from ../app-quiet.ts.
+import { appMailWatch, watchChanges, watchPayload } from "@/lib/mail-app/app-watch";
 import type { MailRuntime } from "./runtime";
 
 const installed = new WeakSet<MailRuntime>();
@@ -78,15 +78,4 @@ export function installAppWatchSync(runtime: MailRuntime) {
   });
   void sync();
   if (unlockedAt) setTimeout(() => void sync(), SETTLE + 500);
-
-  // "Nicht stören" (by hand or the quiet hours), now and every 10 minutes
-  // while the page is open.
-  const reportQuiet = async () => {
-    try {
-      const response = await fetch("/api/chat/status", { cache: "no-store", credentials: "same-origin" });
-      if (response.ok) await bridge.quiet(quietReport(await response.json()));
-    } catch {}
-  };
-  void reportQuiet();
-  setInterval(() => void reportQuiet(), 10 * 60_000);
 }

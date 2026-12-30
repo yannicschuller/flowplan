@@ -5,6 +5,7 @@
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/lib/clock";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useClockVersion } from "@/lib/use-clock";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -234,7 +235,7 @@ export function Inbox(props: InboxProps) {
       </span>
     );
     const time = (
-      <time dateTime={i.date.toISOString()} title={formatDateTime(i.date, undefined)}>
+      <time dateTime={i.date.toISOString()} title={formatDateTime(i.date, LOCALE_TAG)}>
         {relativeTime(i.n.created_at, now, props.locale)}
       </time>
     );

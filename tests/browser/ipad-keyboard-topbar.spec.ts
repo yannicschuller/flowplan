@@ -113,6 +113,19 @@ test("iPad: with the keyboard open the top bar stays in view while typing new bl
         .toEqual({ bar: true, caret: true });
     }
   }
+  // The pill of the app's offline copy (components/app-offline-offer.tsx)
+  // keeps its place at the bottom instead of moving up under the clock.
+  const pill = await page.evaluate(() => {
+    const el = document.createElement("div");
+    el.className = "offline-refresh-status";
+    el.textContent = "Wird gespeichert … 3 von 9";
+    document.querySelector(".main")!.prepend(el);
+    const at = { position: getComputedStyle(el).position, bottom: innerHeight - el.getBoundingClientRect().bottom };
+    el.remove();
+    return at;
+  });
+  expect(pill.position).toBe("fixed");
+  expect(pill.bottom).toBeLessThan(40);
   // The top bar sits right at the visible area's top, as before the keyboard
   // at the top of the screen.
   const g = await geometry(page);

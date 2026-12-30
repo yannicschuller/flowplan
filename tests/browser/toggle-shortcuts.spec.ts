@@ -56,6 +56,14 @@ test("toggles from /toggle, '> ' and Enter; quotes from '\" '; the '>' setting; 
   await page.keyboard.type("Erster");
   await page.keyboard.press("Enter");
   await expect.poll(() => focusedTitle(page)).toBe(false);
+  // Enter in the still empty content leaves the toggle; it keeps its title.
+  await page.keyboard.press("Enter");
+  await expect(toggles).toHaveCount(1);
+  await expect(title).toHaveText("Erster");
+  await page.keyboard.type("x");
+  await expect(toggles.first()).not.toContainText("x");
+  await page.keyboard.press("Backspace");
+  await toggles.first().locator(":scope > div > p").click();
   await page.keyboard.type("Inhalt eins");
   await expect(toggles.first().locator(":scope > div > p")).toHaveText("Inhalt eins");
 
