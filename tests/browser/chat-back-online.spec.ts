@@ -30,7 +30,13 @@ test("the chat first opened offline shows by itself once back online", async ({ 
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     await expect(page.locator(".home-screen").first()).toBeVisible();
     await context.setOffline(true);
-    await page.evaluate(() => void (location.hash = "chat"));
+    // In the first half second Next's router may write the opened address
+    // once more: the place counts once it stays.
+    await expect(async () => {
+      await page.evaluate(() => void (location.hash = "chat"));
+      await page.waitForTimeout(500);
+      expect(new URL(page.url()).hash).toBe("#chat");
+    }).toPass({ timeout: 15_000 });
     await expect(page.locator(".view-unavailable, .load-failed").first()).toBeVisible({ timeout: 20_000 });
     await context.setOffline(false);
     await expect(page.locator("#main-content").getByRole("heading", { level: 1, name: "Chat" })).toBeVisible({ timeout: 20_000 });
