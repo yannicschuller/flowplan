@@ -2,7 +2,7 @@
   "section": "fixes",
   "de": "Knöpfe wie „Webhook erstellen“, graue Statusangaben in den Einstellungen und Tags in der hellen Vorschau sind wieder gut lesbar. Am Handy blitzt links neben der festen Tabellenspalte nichts mehr durch. Die Exportmenüs nennen jeden Dateityp gleich: „.docx“, „.pdf“, „.epub“.",
   "en": "Buttons such as “Create webhook”, grey status labels in the settings and tags in the light preview are easy to read again. On phones nothing shines through to the left of a table’s pinned column any more. Export menus name every file type the same way: “.docx”, “.pdf”, “.epub”.",
-  "fr": "Des boutons comme « Créer un webhook », les étiquettes d’état grises des réglages et celles de l’aperçu clair sont à nouveau bien lisibles. Sur téléphone, plus rien ne transparaît à gauche de la colonne figée d’un tableau. Les menus d’export nomment chaque type de fichier de la même façon : « .docx », « .pdf », « .epub ».",
+  "fr": "Des boutons comme « Créer un webhook », les étiquettes d’état grises des réglages et celles de l’aperçu clair sont à nouveau bien lisibles. Sur téléphone, plus rien ne transparaît à gauche de la colonne figée d’un tableau. Export : chaque type de fichier porte son extension, comme « .docx ».",
   "zh": "设置中的“创建Webhook”等按钮，以及深色界面下浅色预览中的标签，此前几乎无法看清。浅色主题下，设置中的灰色状态标签重新与背景区分开来；在手机上，表格固定列的左侧也不再透出后面的内容。导出菜单现在以相同方式标注每种文件类型：“.docx”“.pdf”“.epub”。",
   "issues": [
     1952
