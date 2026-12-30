@@ -41630,9 +41630,23 @@ body:not(.print-view) .presentation-print {
   background: transparent;
   color: var(--muted);
 }
-.frame-tab-new:hover {
+.frame-tab-new:hover,
+.frame-tab-new[data-state="open"] {
   background: var(--hover);
   color: var(--text);
+}
+/* The tab sets (#1961) in the menu at the bar's end: many of them scroll,
+   so the actions below stay in view. */
+.tab-sets-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.tab-set-name {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .frame-tab-new:focus-visible {
   outline: 2px solid var(--blue);

@@ -1,5 +1,5 @@
 ---
-keywords: Tabs, geteilte Ansicht, Dokumentliste, Seitenliste, Notizenliste, drei Spalten, nebeneinander, untereinander, horizontal teilen, vier Ansichten, Ansicht teilen, Trennlinie, Verlauf, mittlere Maustaste, Split View, in der Mitte öffnen, daneben öffnen, ganz öffnen
+keywords: Tabs, Tab-Sets, Tabs speichern, Sitzung, geteilte Ansicht, Dokumentliste, Seitenliste, Notizenliste, drei Spalten, nebeneinander, untereinander, horizontal teilen, vier Ansichten, Ansicht teilen, Trennlinie, Verlauf, mittlere Maustaste, Split View, in der Mitte öffnen, daneben öffnen, ganz öffnen
 ---
 
 # Tabs und geteilte Ansicht
@@ -22,6 +22,19 @@ Am Computer und Tablet öffnest du Seiten in **Tabs** – wie in einem Code-Edit
 - **Merken:** Dein Gerät merkt sich Tabs und Ansichten pro Arbeitsbereich und stellt sie nach dem Neuladen wieder her; ein neues Fenster mit der Startadresse übernimmt sie, ein Link auf eine bestimmte Seite beginnt mit einem Tab. Seiten, die inzwischen im Papierkorb liegen oder für dich nicht mehr lesbar sind, fallen weg.
 - **Browser-Tab** {since=0.14.2}: Der Tab im Browser (und das Fenster der Desktop-App) trägt, was offen ist – den Titel der Seite oder des Eintrags, sonst den Namen der Ansicht –, dahinter den Arbeitsbereich oder „Flowplan“, wenn du nur einen hast. In [verschlüsselten Bereichen](/encrypted-spaces) steht dort nur der Name des Bereichs, weil Browser Tab-Titel in ihrem Verlauf speichern.
 - Auf dem Smartphone gibt es keine Tabs – dort bleibt alles wie gewohnt.
+
+### Tab-Sets {since=0.18.0}
+
+Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen **Tab-Sets**, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine [Tab-Gruppe](#tabs): Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.
+
+Der Knopf **Tab-Sets** am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche, dort gibt es dieselben Aktionen.
+
+- **Speichern:** **Offene Tabs als Tab-Set speichern …** und einen Namen eingeben.
+- **Öffnen:** auf ein Tab-Set klicken. Es ersetzt die offenen Tabs. Sind diese in keinem Tab-Set, holt **Rückgängig** sie zurück.
+- **Aktualisieren:** Änderst du deine Tabs, ändert sich das Tab-Set nicht von selbst. **Mit offenen Tabs aktualisieren** und der Name des Tab-Sets übernehmen, was gerade offen ist.
+- **Umbenennen** und **Löschen** gehen im selben Menü. Löschen entfernt keine Seiten, und **Rückgängig** holt das Tab-Set zurück.
+
+Tab-Sets gehören nur dir und zu einem Arbeitsbereich und sind auf allen deinen Computern und Tablets da (höchstens 30 je Arbeitsbereich). Seiten im Papierkorb oder ohne Leserecht für dich bleiben beim Öffnen weg. Der Verlauf eines Tabs gehört nicht zum Tab-Set.
 
 ## Geteilte Ansicht
 

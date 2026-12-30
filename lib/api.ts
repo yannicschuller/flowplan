@@ -55,6 +55,7 @@ import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
 import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, userFeatureModules } from "./user-feature-modules";
+import { createTabSet, deleteTabSet, tabSets, updateTabSet } from "./tab-sets-server";
 import { addIcal, readNewIcal, removeIcal, updateIcal } from "./ical-calendars";
 import { addedOffFields, addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
 import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceModules, storedWorkspaceModules, workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
@@ -717,6 +718,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     )).map((f) => f.page_id),
     // Journals with a "Heute" favourite (#537, lib/today-favorites.ts).
     todayFavorites: await todayFavoriteIds(user.id, pages),
+    // The person's tab sets (#1961, lib/tab-sets-server.ts).
+    tabSets: await tabSets(user, workspace.id, pages),
     // Own and shared collections, in the person's order (lib/collections.ts).
     collections: await listCollections(user, workspace.id),
     // Tags and property definitions, and the tags of the pages shown
@@ -1262,12 +1265,12 @@ async function restorableImage(
   }
 }
 // The commands that change the caller's own settings (#945): profile.*
-// (but the reads), the notification settings, the own shortcuts and the own
-// start page with its notes (#1651: copied on one device, pasted on another). Their
+// (but the reads), the notification settings, the own shortcuts, tab sets and
+// the own start page with its notes (#1651: copied on one device, pasted on another). Their
 // other tabs and apps hear of it over the live channel
 // (lib/workspace-live.ts profileChanged) and load the bootstrap again.
 const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState"]);
-const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config"]);
+const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config", "tabSet.create", "tabSet.update", "tabSet.delete"]);
 export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
   "space.gitExport",
@@ -1630,6 +1633,16 @@ async function runCommand(
         break;
       case "home.default":
         result = await setTeamDefault(user, b);
+        break;
+      // Tab sets (#1961, lib/tab-sets-server.ts).
+      case "tabSet.create":
+        result = await createTabSet(user, b);
+        break;
+      case "tabSet.update":
+        await updateTabSet(user, b);
+        break;
+      case "tabSet.delete":
+        await deleteTabSet(user, b);
         break;
       // Flowplan's own look instead of the workspaces' (#196).
       case "profile.plainLook":

@@ -15,6 +15,10 @@ const exact: Record<string, string> = {
   "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
   "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
     "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
+  // Tab sets (#1961, lib/tab-sets-server.ts).
+  "Tab-Set nicht gefunden.": "Tab set not found.",
+  "Es ist kein Tab offen, der sich speichern lässt.": "No open tab can be saved.",
+  "Das sind zu viele Tabs für ein Tab-Set.": "These are too many tabs for one tab set.",
   // A record's history entries (CRM, lib/record-entries.ts).
   "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // "Links prüfen" (#1176, lib/link-check.ts).
@@ -2935,6 +2939,7 @@ const patterns: [RegExp, string][] = [
   [/^Bitte höchstens (\d+) Seiten je (.+)-Export auswählen\.$/, "Please select at most $1 pages per $2 export."],
   [/^Bitte höchstens (.+) Datensätze je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
   [/^Bitte höchstens (.+) Einträge je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
+  [/^Höchstens (\d+) Tab-Sets je Person und Arbeitsbereich\.$/, "At most $1 tab sets per person and workspace."],
   [/^Höchstens (\d+) PDF-Vorlagen je Arbeitsbereich\.$/, "At most $1 PDF templates per workspace."],
   [/^PDF-Vorlage, Zeile (\d+), Spalte (\d+): ([\s\S]+)$/, "PDF template, line $1, column $2: $3"],
   [/^PDF-Vorlage: ([\s\S]+)$/, "PDF template: $1"],

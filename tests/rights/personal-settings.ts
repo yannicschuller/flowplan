@@ -43,6 +43,13 @@ const withChecklist = async (_: unknown, me: { id: string }) =>
 let mine = "";
 const withNotification = async (_: unknown, me: { id: string }) => void (mine = await notify(me.id, "Mine"));
 
+// Tab sets (#1961): Home and a page, as the tab bar sends them.
+const tabsOf = (page: string) => ({ v: 1, focused: 0, frames: [{ active: 0, tabs: ["home", `page=${page}`].map((place) => ({ stack: [place], index: 0 })) }] });
+const withTabSet = (whose?: { id: string }) => async (_: unknown, me: { id: string }) => {
+  mine = id();
+  await run("INSERT INTO tab_sets(id,user_id,workspace_id,name,layout,created_at,updated_at) VALUES(?,?,?,'SECRET set',?,1,1)", mine, (whose ?? me).id, workspace, JSON.stringify(tabsOf(id())));
+};
+
 export const settings: Area = {
   "profile.onboarded": own(),
   "profile.plainLook": own({ plain: true }),
@@ -140,6 +147,17 @@ export const settings: Area = {
   "home.reset": here({ scope: "personal" }),
   "home.note": { ...here({ widgetId: "pad", text: "Milk" }), before: withLayout },
   "home.config": { ...here({ widgetId: "act", config: { period: "month" } }), before: withLayout },
+  // A page one may not read is left out without a word (tests/tab-sets-server.test.ts
+  // looks at what is stored).
+  "tabSet.create": { as: MEMBERS, hidden: MEMBERS, body: (c) => ({ workspaceId: workspace, name: "Design", layout: tabsOf(c.doc) }) },
+  "tabSet.update": [
+    { name: "one's own", as: MEMBERS, hidden: MEMBERS, before: withTabSet(), body: (c) => ({ id: mine, name: "New", layout: tabsOf(c.doc) }) },
+    { name: "somebody's", as: ["owner"], before: withTabSet(owner), body: () => ({ id: mine, name: "New" }) },
+  ],
+  "tabSet.delete": [
+    { name: "one's own", as: MEMBERS, before: withTabSet(), body: () => ({ id: mine }) },
+    { name: "somebody's", as: ["owner"], before: withTabSet(owner), body: () => ({ id: mine }) },
+  ],
   // The start page everybody of the workspace begins with.
   "home.default": { as: ["owner"], body: () => ({ workspaceId: workspace, layout }) },
 

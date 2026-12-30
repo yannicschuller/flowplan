@@ -2328,6 +2328,10 @@ function migrate(d: DatabaseSync) {
   // ical_subscriptions. An older version ignores the table; its rows go with
   // the account and the workspace. No new number.
   migrateIcalSubscriptions(d);
+  // Tab sets of a person (#1961, lib/tab-sets-server.ts): tab_sets. An older
+  // version ignores the table; its rows go with the account and the
+  // workspace. No new number.
+  migrateTabSets(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2339,6 +2343,11 @@ function migrate(d: DatabaseSync) {
 function migrateIcalSubscriptions(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS ical_subscriptions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,secret TEXT NOT NULL,name TEXT NOT NULL,color TEXT,host TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS ical_subscriptions_user ON ical_subscriptions(user_id,workspace_id);`);
+}
+// `layout`: the tabs as JSON (lib/tab-sets.ts), pages by id only.
+function migrateTabSets(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS tab_sets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,layout TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS tab_sets_user ON tab_sets(user_id,workspace_id);`);
 }
 // Schema 141 – error_digest_state (lib/error-digest.ts): per error
 // signature ("fp-err-v1-…", computed from error_groups when reading) when it

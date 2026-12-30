@@ -98,6 +98,7 @@ import { activeKeymap, eventKey, isMacPlatform } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
 import { parseSplitDirection, parseSplitRatio, SPLIT_DIRECTION_KEY, splitRatioKey, STACK_MEDIA } from "@/lib/split-layout";
 import { dividers as treeDividers, dropZoneAt, leaves, nodeAt, parentOf, rects as treeRects, sideOf, type Rect, type Side, type SplitAxis } from "@/lib/split-tree";
+import { inSomeSet, openTabSet, tabSetLayout, type TabSet } from "@/lib/tab-sets";
 import { useMedia } from "./use-media";
 
 const storeKey = tabsStoreKey;
@@ -206,6 +207,14 @@ export function useFrameTabs({
   const ref = useRef<Layout | null>(null);
   // The workspace the layout belongs to.
   const owner = useRef<string | null>(null);
+  // The tab set in use (#1961): the one opened, saved or updated last on
+  // this device; kept with the layout. The tabs may have changed since.
+  const [tabSet, setTabSet] = useState<string | null>(null);
+  const tabSetRef = useRef<string | null>(null);
+  const markSet = useCallback((id: string | null) => {
+    tabSetRef.current = id;
+    setTabSet(id);
+  }, []);
   const wideRef = useRef(wide);
   wideRef.current = wide;
   const validRef = useRef(valid);
@@ -237,8 +246,9 @@ export function useFrameTabs({
   const persist = useCallback((next: Layout, local: boolean) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     const key = storeKey(userId, owner.current || workspaceId);
+    const set = tabSetRef.current;
     pendingSave.current = () => {
-      const value = JSON.stringify(serialize(next));
+      const value = JSON.stringify({ ...serialize(next), ...(set ? { set } : {}) });
       try {
         sessionStorage.setItem(key, value);
       } catch {}
@@ -275,11 +285,13 @@ export function useFrameTabs({
     (workspace: string, here: string | null, check: (place: string) => boolean): Layout => {
       const key = storeKey(userId, workspace);
       const legacy = legacySplit();
-      let next = restore(readStored(() => sessionStorage, key), check, legacy);
+      let kept = readStored(() => sessionStorage, key);
+      let next = restore(kept, check, legacy);
       const plain = !here || here === "home";
       // The desktop app with "Restore windows and tabs" off (desktop 1.5.0,
       // restoreLayout false) starts without the device's kept layout.
-      if (!next && plain && desktopApp()?.restoreLayout !== false) next = restore(readStored(() => localStorage, key), check, legacy);
+      if (!next && plain && desktopApp()?.restoreLayout !== false) next = restore((kept = readStored(() => localStorage, key)), check, legacy);
+      markSet(next && typeof kept?.set === "string" ? kept.set : null);
       // The page of the right frame in the address (?split=<id>, which the
       // address keeps): it shows there also when this browser tab has a
       // layout of its own already – an address opened in it (a link, a
@@ -306,7 +318,7 @@ export function useFrameTabs({
       else if (splitPlace && activePlace(next, 1) !== splitPlace) next = focus(open(next, splitPlace, { frame: 1 }), 0);
       return next;
     },
-    [userId],
+    [userId, markSet],
   );
 
   // Starts (or stops) with the tabs; a workspace opened by other means
@@ -620,6 +632,36 @@ export function useFrameTabs({
     },
     openPlace,
     switchTo,
+    // Tab sets (#1961, components/tab-sets.tsx): the open tabs as a set
+    // keeps them, the set in use, and a set's tabs in place of the open
+    // ones – through commit(), as every other change of the tabs, so the
+    // pages that go save what was typed as when their tab is closed. Null:
+    // none of its pages is left. `saved`: the tabs before are in a set.
+    tabSet,
+    usedSet: () => tabSetRef.current,
+    markSet: (id: string | null) => {
+      markSet(id);
+      if (ref.current) persist(ref.current, true);
+    },
+    setLayout: () => (ref.current ? tabSetLayout(ref.current) : null),
+    openSet: (set: TabSet, sets: readonly TabSet[]) => {
+      const before = ref.current,
+        workspace = owner.current,
+        marked = tabSetRef.current;
+      const next = before && openTabSet(set.layout, validRef.current, before);
+      if (!before || !next) return null;
+      const saved = inSomeSet(before, sets, validRef.current);
+      markSet(set.id);
+      commit(next);
+      return {
+        saved,
+        undo: () => {
+          if (!ref.current || owner.current !== workspace) return;
+          markSet(marked);
+          commit(before);
+        },
+      };
+    },
     activate: (frame: number, id: string) => run((l) => activate(l, frame, id)),
     close: (frame: number, id: string) => run((l) => close(l, frame, id)),
     closeOthers: (frame: number, id: string) => run((l) => closeOthers(l, frame, id)),
@@ -702,7 +744,10 @@ export function TabBar({
   wide,
   describe,
   panelId,
+  end,
 }: {
+  // At the bar's end, after the "+".
+  end?: React.ReactNode;
   tabs: FrameTabs;
   frame: Frame;
   index: number;
@@ -1032,6 +1077,7 @@ export function TabBar({
           <Plus size={14} weight="bold" />
         </button>
       )}
+      {end}
       {menu && (() => {
         const tab = frame.tabs.find((x) => x.id === menu.id);
         if (!tab) return null;

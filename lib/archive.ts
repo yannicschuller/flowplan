@@ -58,6 +58,7 @@ import {
   insertRelationPair,
   validateRelationGraph,
 } from "./relation-sync";
+import { exportTabSets, importTabSets } from "./tab-sets-server";
 import { formConfigSchema } from "./form-settings";
 import { indexPageTasks } from "./doc-tasks";
 import {
@@ -267,6 +268,8 @@ export const archiveSchema = z.object({
     .optional(),
   // The exporter's start page of the workspace (lib/home-layout-schema.ts).
   home: z.unknown().optional(),
+  // The exporter's tab sets (#1961, lib/tab-sets-server.ts).
+  tabSets: z.unknown().optional(),
   // The workspace's look (#196, lib/workspace-fonts.ts): its theme and the
   // faces its owners uploaded (fonts/<id>). Taken over on import by an owner
   // into a workspace with Flowplan's own look. Checked there like the
@@ -572,6 +575,7 @@ async function snapshotFor(user: Identity, wid: string) {
           },
         }),
     ...(await exportHomeLayout(user.id, wid)),
+    ...(await exportTabSets(user, wid, pages)),
     // The look, for members (guests export only what their pages carry).
     ...((await isGuest(user, wid))
       ? {}
@@ -2124,6 +2128,7 @@ async function importEntries(
       for (const pair of remapPairs(data.relationPairs))
         await insertRelationPair(pair);
       await importHomeLayout(user.id, wid, data.home, { pages: pageMap, rows: rowMap, spaces: spaceMap, rewriteUrl });
+      await importTabSets(user.id, wid, data.tabSets, [pageMap, rowMap, spaceMap]);
       // The workspace's look, when an owner imports into a workspace that
       // has none yet (lib/workspace-fonts.ts importLook), and its link
       // rules, added to the workspace's own (lib/auto-link-rules.ts).

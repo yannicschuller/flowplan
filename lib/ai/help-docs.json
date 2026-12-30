@@ -20033,6 +20033,21 @@
   {
    "slug": "tabs-and-split-view",
    "page": "Tabs und geteilte Ansicht",
+   "heading": "Tab-Sets",
+   "anchor": "tab-sets",
+   "paragraphs": [
+    "Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen Tab-Sets, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine Tab-Gruppe: Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.",
+    "Der Knopf Tab-Sets am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche, dort gibt es dieselben Aktionen.",
+    "– Speichern: Offene Tabs als Tab-Set speichern … und einen Namen eingeben.",
+    "– Öffnen: auf ein Tab-Set klicken. Es ersetzt die offenen Tabs. Sind diese in keinem Tab-Set, holt Rückgängig sie zurück.",
+    "– Aktualisieren: Änderst du deine Tabs, ändert sich das Tab-Set nicht von selbst. Mit offenen Tabs aktualisieren und der Name des Tab-Sets übernehmen, was gerade offen ist.",
+    "– Umbenennen und Löschen gehen im selben Menü. Löschen entfernt keine Seiten, und Rückgängig holt das Tab-Set zurück.",
+    "Tab-Sets gehören nur dir und zu einem Arbeitsbereich und sind auf allen deinen Computern und Tablets da (höchstens 30 je Arbeitsbereich). Seiten im Papierkorb oder ohne Leserecht für dich bleiben beim Öffnen weg. Der Verlauf eines Tabs gehört nicht zum Tab-Set."
+   ]
+  },
+  {
+   "slug": "tabs-and-split-view",
+   "page": "Tabs und geteilte Ansicht",
    "heading": "Geteilte Ansicht",
    "anchor": "geteilte-ansicht",
    "paragraphs": [
@@ -42805,6 +42820,21 @@
     "– Remembered: your device remembers the tabs and views per workspace and restores them after a reload; a new window on the start address takes them over, a link to a specific page starts with one tab. Pages moved to the trash or no longer readable for you are left out.",
     "– Browser tab {since=0.14.2}: the browser's tab (and the desktop app's window) is titled with what is open – a page's or record's title, otherwise the view's name – followed by the workspace, or “Flowplan” if you have only one. In encrypted spaces it shows only the space's name, because browsers keep tab titles in their history.",
     "– Phones have no tabs – everything stays as before."
+   ]
+  },
+  {
+   "slug": "tabs-and-split-view",
+   "page": "Tabs and split view",
+   "heading": "Tab sets",
+   "anchor": "tab-sets",
+   "paragraphs": [
+    "Save the open tabs under a name and switch between such tab sets later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a tab group: a group sorts the tabs that are open, a set replaces them.",
+    "The Tab sets button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search, which has the same actions.",
+    "– Save: Save open tabs as a tab set … and enter a name.",
+    "– Open: click a set. It replaces the open tabs. If they are in no set, Undo brings them back.",
+    "– Update: changes to your tabs do not change the set by themselves. Update with open tabs and the set's name put what is open now into it.",
+    "– Rename and Delete a set in the same menu. Deleting a set deletes no pages, and Undo brings it back.",
+    "Tab sets belong to you alone and to one workspace, and are there on all your computers and tablets (up to 30 per workspace). Pages in the trash or no longer readable for you are left out when a set opens. A tab's history is not part of a set."
    ]
   },
   {

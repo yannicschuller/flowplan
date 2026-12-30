@@ -616,6 +616,8 @@ export type Bootstrap = {
   favoriteRows?: { pageId: string; rowId: string; title: string; icon?: string }[];
   // Records that readable pages sit under (#231, lib/record-pages.ts).
   recordParents?: { pageId: string; rowId: string; title: string; icon: string }[];
+  // The person's tab sets of this workspace (#1961, lib/tab-sets.ts).
+  tabSets?: import("./tab-sets").TabSet[];
   collections?: import("./collections").CollectionInfo[];
   // Tags and property definitions of pages, the tags of the pages shown
   // (lib/page-properties-server.ts workspaceTaxonomy).
