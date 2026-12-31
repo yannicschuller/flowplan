@@ -17,7 +17,7 @@ import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, Pus
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
-import { showToast } from "../toast";
+import { showToast, showUndo } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
 import { ChatMessageItem, type MessageActions } from "./chat-message";
@@ -44,6 +44,8 @@ const MessageToDialog = dynamic(() => loadView(() => import("./chat-dialogs").th
 const RemindDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog }))), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => loadView(() => import("../e2ee").then((m) => ({ default: m.E2eeUnlockDialog }))), { ssr: false });
 
+// One's own message to be sent later (GET /api/chat/scheduled).
+type Scheduled = { id: string; text: string | null; cipher: string | null; threadId: string | null; alsoChannel: boolean; mentions?: string[]; mentionsChannel?: boolean; attachments: string[]; sendAt: number };
 
 export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
   const t = useT();
@@ -393,13 +395,32 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     return onUnsentChange(show);
   }, [me, channelId, keepsDrafts, loaded, conv.channel, shownMessages, shownReplies, thread, threadParent, putMessages, putReplies]);
   // One's own messages waiting to be sent later.
-  const [scheduled, setScheduled] = useState<{ id: string; text: string | null; sendAt: number }[]>([]);
+  const [scheduled, setScheduled] = useState<Scheduled[]>([]);
   const loadScheduled = useCallback(() => {
-    void api<{ scheduled: { id: string; text: string | null; sendAt: number }[] }>(`/api/chat/scheduled?channel=${channelId}`)
+    void api<{ scheduled: Scheduled[] }>(`/api/chat/scheduled?channel=${channelId}`)
       .then((r) => setScheduled(r.scheduled))
       .catch(() => {});
   }, [channelId]);
   useEffect(loadScheduled, [loadScheduled, conv.channel?.lastSeq]);
+  const dontSend = async (s: Scheduled) => {
+    try {
+      await api("/api/command", { action: "chat.schedule.cancel", id: s.id });
+      showUndo(t("Nachricht wird nicht gesendet.", "Message will not be sent."), () =>
+        api("/api/command", {
+          action: "chat.schedule",
+          channelId,
+          ...(s.cipher ? { cipher: s.cipher, mentions: s.mentions, mentionsChannel: s.mentionsChannel } : { text: s.text ?? "" }),
+          ...(s.threadId ? { threadId: s.threadId, alsoChannel: s.alsoChannel } : {}),
+          attachments: s.attachments,
+          // Due while the offer stood: a moment from now, the server takes nothing sooner.
+          sendAt: Math.max(s.sendAt, Date.now() + 45_000),
+        }).then(loadScheduled, reportError),
+      );
+    } catch (e) {
+      reportError(e);
+    }
+    loadScheduled();
+  };
 
   const setLevel = (level: NotifyLevel | null) => {
     void api<{ notify: NotifyLevel; own: boolean }>("/api/command", { action: "chat.notify", channelId, level })
@@ -640,11 +661,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                 <li key={s.id}>
                   <time>{new Date(s.sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}</time>
                   <span>{s.text ?? t("Verschlüsselte Nachricht", "Encrypted message")}</span>
-                  <button
-                    type="button"
-                    className="button compact"
-                    onClick={() => void api("/api/command", { action: "chat.schedule.cancel", id: s.id }).then(loadScheduled, reportError)}
-                  >
+                  <button type="button" className="button compact" onClick={() => void dontSend(s)}>
                     {t("Nicht senden", "Don't send")}
                   </button>
                 </li>

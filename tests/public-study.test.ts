@@ -188,8 +188,7 @@ test("practice storage: localStorage under flowplan-study:<token>, memory withou
   assert.equal(store.read().noted, true);
   assert.equal(store.read().decks.p.reviews.length, 1);
   assert.equal(hasProgress("tok", storage), true);
-  store.clear();
-  assert.equal(storage.map.size, 0);
+  storage.removeItem(progressKey("tok"));
   assert.equal(hasProgress("tok", storage), false);
   // A browser that refuses storage: the session keeps it in memory.
   const refusing = { getItem: () => null, setItem: () => { throw new Error("SecurityError"); }, removeItem: () => {} };

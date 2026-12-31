@@ -571,6 +571,7 @@ export function SplitPane({
           page={data.page}
           images={data.images || []}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
+          restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setCoverPicker(false)}
           onSave={async (appearance, base) =>
             !!(await act({

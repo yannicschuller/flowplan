@@ -284,7 +284,13 @@ function ReportPage({ id }: { id: string }) {
     const name = d.responsible ? d.responsible.name || d.responsible.email : "";
     const question =
       decision === "dismissed"
-        ? null
+        ? {
+            text: t(
+              "Meldung abweisen? Der Inhalt bleibt erreichbar. Die Entscheidung ist endgültig; Name und E-Mail-Adresse der meldenden Person werden gelöscht.",
+              "Dismiss the report? The content stays reachable. The decision is final; the notifier's name and e-mail address are deleted.",
+            ),
+            confirm: t("Abweisen", "Dismiss||reject"),
+          }
         : decision === "suspended"
           ? {
               text: t(
@@ -300,7 +306,7 @@ function ReportPage({ id }: { id: string }) {
               ),
               confirm: restrictLabel(d.target, t),
             };
-    if (question && !(await confirmDanger(question.text, question.confirm))) return;
+    if (!(await confirmDanger(question.text, question.confirm))) return;
     setBusy(true);
     try {
       const result = await api<ReportDetail & { notified: number; notifierMailed: boolean }>(URL, { id: d.id, decision, note });

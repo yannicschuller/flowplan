@@ -370,6 +370,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
   }, [cardWaiting, runtime, ctx, t]);
 
+  // A discarded draft wanted back opens here, unless another mail is being written.
+  const composing = useRef<ComposeDraft | null>(null);
+  composing.current = compose;
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  const reopenDraft = (draft: ComposeDraft) => {
+    if (!shown.current || composing.current) return false;
+    setCompose(draft);
+    return true;
+  };
+
   // "Schreiben" on a record (#1439, lib/mail-known.ts): a new mail to its addresses.
   const [composeWaiting, setComposeWaiting] = useState(() => !!pendingMailCompose());
   useEffect(() => subscribeMailKnown(() => setComposeWaiting(!!pendingMailCompose())), []);
@@ -426,7 +442,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   };
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
     const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
-    sendDrafts.current.set(job, draft);
+    // Opened again it counts as written: closing keeps it as a draft.
+    sendDrafts.current.set(job, { ...draft, unsaved: true });
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
     const id = runtime.send(job);
@@ -1040,7 +1057,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />
       )}
-      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} onSchedule={org ? (draft, message, account) => setSendLater({ draft, message, account }) : undefined} />}
+      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onReopen={reopenDraft} onSend={onSend} onSchedule={org ? (draft, message, account) => setSendLater({ draft, message, account }) : undefined} />}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {settingsOpen && (

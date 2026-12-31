@@ -12,6 +12,7 @@ import { CircleNotch, Crown, Devices, Door, Ear, HandPalm, Microphone, Microphon
 import type { Participant } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { api, Avatar } from "../ui";
+import { confirmAsk, confirmDanger } from "../confirm-dialog";
 import type { CallSession, SessionView } from "./call-session";
 import { CallWaitingGuests, type useCallWaitingRoom } from "./call-guests";
 import { RoomOf } from "./call-extras";
@@ -40,6 +41,16 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
     api(`/api/displays/send/${id}/end`, { call: call.id, client: session.client })
       .then(() => setError(null))
       .catch((e) => setError((e as Error).message));
+  // Who is taken out stays out while the call runs. A display somebody sent
+  // the call to can be sent it again: not asked, as with the sender's own.
+  const remove = async (p: Participant) => {
+    const ok =
+      !!p.sent ||
+      (p.guest
+        ? await confirmAsk(t(`${p.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${p.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))
+        : await confirmDanger(t(`${p.name} aus dem Anruf entfernen? Wieder beitreten geht nicht, solange er läuft.`, `Remove ${p.name} from the call? Joining again is not possible while it runs.`), t("Entfernen", "Remove")));
+    if (ok) await session.remove(p.id);
+  };
   // Who may let a raised hand speak: whoever may speak; a webinar's stage is the moderators' business.
   const mayLet = view.right === "speak" && !(call.webinar && !view.moderator);
   const self = view.self.id;
@@ -154,7 +165,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                     </button>
                   )}
                   {view.moderator && (
-                    <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void session.remove(p.id)}>
+                    <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void remove(p)}>
                       <UserMinus size={16} />
                     </button>
                   )}

@@ -250,7 +250,9 @@ function InviteItem({ invite: i }: { invite: Invite }) {
           className="icon-button ws-danger-icon"
           title={t("Einladung zurückziehen", "Withdraw invitation")}
           aria-label={t(`Einladung an ${i.email} zurückziehen`, `Withdraw the invitation to ${i.email}`)}
-          onClick={() => void act({ action: "invite.cancel", inviteId: i.id })}
+          onClick={async () => {
+            if (await confirmDanger(t(`Einladung an ${i.email} zurückziehen? Ihr Link funktioniert danach nicht mehr.`, `Withdraw the invitation to ${i.email}? Its link no longer works afterwards.`), t("Zurückziehen", "Withdraw"))) void act({ action: "invite.cancel", inviteId: i.id });
+          }}
         >
           <X size={18} />
         </button>

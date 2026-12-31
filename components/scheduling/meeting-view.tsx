@@ -16,7 +16,7 @@ import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
-import { confirmDanger } from "../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { meetingListed, meetingLive } from "@/lib/sidebar-month";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -568,7 +568,13 @@ function MeetingDetailView({
                           <span className="mv-badge" data-state={g.state}>
                             {g.state === "incall" ? t("im Anruf", "in the call") : t("hereingelassen", "let in")}
                           </span>
-                          <button type="button" className="button compact" onClick={() => void guest(g.id, false)}>
+                          <button
+                            type="button"
+                            className="button compact"
+                            onClick={async () => {
+                              if (await confirmAsk(t(`${g.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${g.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))) void guest(g.id, false);
+                            }}
+                          >
                             {t("Entfernen", "Remove")}
                           </button>
                         </li>
@@ -609,18 +615,20 @@ function MeetingDetailView({
                       {
                         icon: <ArrowsClockwise size={16} />,
                         label: t("Neuer Link", "New link"),
-                        run: () => {
+                        run: async () => {
                           setMenu(null);
-                          void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
+                          if (await confirmDanger(t("Neuen Gastlink erstellen? Der bisherige gilt dann nicht mehr: Wer ihn hat, kommt damit nicht mehr herein.", "Create a new guest link? The current one stops working: whoever has it can't get in with it any more."), t("Neuer Link", "New link")))
+                            void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
                         },
                       },
                       {
                         icon: <LinkBreak size={16} />,
                         label: t("Link aufheben", "Withdraw link"),
                         danger: true,
-                        run: () => {
+                        run: async () => {
                           setMenu(null);
-                          void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" });
+                          if (await confirmDanger(t("Gastlink aufheben? Wer ihn hat, kommt damit nicht mehr herein, und Gäste im Anruf sind nicht mehr dabei.", "Withdraw the guest link? Whoever has it can't get in with it any more, and guests in the call are no longer in."), t("Link aufheben", "Withdraw link")))
+                            void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" }, t("Gastlink aufgehoben.", "Guest link withdrawn."));
                         },
                       },
                     ]}

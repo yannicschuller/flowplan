@@ -9,6 +9,7 @@
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DownloadSimple, LockKey } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { api, download, downloadBlob, Modal } from "./ui";
 import { Select } from "./select";
@@ -142,11 +143,17 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                   </button>
                 )}
                 {c.status === "granted" && (
-                  <button className="button compact danger" disabled={busy} onClick={() => void act({ action: "emergency.revoke", linkId: c.id })}>
+                  <button className="button compact danger" disabled={busy} onClick={async () => {
+                    const ask = t(`Zugriff von ${c.contact.name} beenden? Für einen neuen Zugriff muss die Person wieder anfragen und warten.`, `End the access of ${c.contact.name}? For new access the person has to request it and wait again.`);
+                    if (await confirmDanger(ask, t("Zugriff beenden", "End access"))) await act({ action: "emergency.revoke", linkId: c.id });
+                  }}>
                     {t("Zugriff beenden", "End access")}
                   </button>
                 )}
-                <button className="button compact" disabled={busy} onClick={() => void act({ action: "emergency.remove", linkId: c.id })}>
+                <button className="button compact" disabled={busy} onClick={async () => {
+                  const ask = t(`${c.contact.name} als Vertrauensperson entfernen? Im Notfall kommt die Person nicht mehr an deine Inhalte.`, `Remove ${c.contact.name} as a trusted contact? In an emergency the person can no longer get to your content.`);
+                  if (await confirmDanger(ask, t("Entfernen", "Remove"))) await act({ action: "emergency.remove", linkId: c.id });
+                }}>
                   {t("Entfernen", "Remove")}
                 </button>
               </span>
@@ -227,7 +234,10 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
                       {t("Inhalte öffnen", "Open content")}
                     </button>
                   )}
-                  <button className="button compact" disabled={busy} onClick={() => void act({ action: "emergency.leave", linkId: h.id })}>
+                  <button className="button compact" disabled={busy} onClick={async () => {
+                    const ask = t(`Rolle für ${h.holder.name} abgeben? Im Notfall kommst du nicht mehr an die Inhalte; nur ${h.holder.name} kann dich neu einladen.`, `Give up the role for ${h.holder.name}? In an emergency you can no longer get to the content; only ${h.holder.name} can invite you again.`);
+                    if (h.status === "invited" || (await confirmDanger(ask, t("Rolle abgeben", "Give up role")))) await act({ action: "emergency.leave", linkId: h.id });
+                  }}>
                     {h.status === "invited" ? t("Ablehnen", "Decline") : t("Rolle abgeben", "Give up role")}
                   </button>
                 </span>

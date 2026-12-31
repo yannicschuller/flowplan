@@ -31,6 +31,7 @@ import {
 import { CopyButton } from "./confirm-button";
 import { useT, useLocale } from "./i18n";
 import { Select } from "./select";
+import { dismissToast, showUndo } from "./toast";
 import { SurveyRunner } from "./survey-runner";
 import { SurveyResults } from "./survey-results";
 import { choiceTypes, isQuestion, newQuestion, surveySchema, type Condition, type Survey, type SurveyItem, type SurveyQuestion, type SurveyType } from "@/lib/survey";
@@ -227,12 +228,22 @@ export function SurveyBuilder({
     [next[i], next[i + d]] = [next[i + d], next[i]];
     change(next);
   };
-  const remove = (id: string) => {
-    const q = items.find((x) => x.id === id);
+  // "Rückgängig" writes into this draft: gone with the builder.
+  const undoToast = useRef(0);
+  useEffect(() => () => dismissToast(undoToast.current), []);
+  const remove = (id: string, name: string) => {
+    const at = items.findIndex((x) => x.id === id);
+    const q = items[at];
     // Conditions that depended on the question are dropped.
     const fieldsOf = q && isQuestion(q) ? (q.type === "matrix" ? q.rows.map((r) => r.field) : [q.field]) : [];
-    change(items.filter((x) => x.id !== id).map((x) => (x.showIf && fieldsOf.includes(x.showIf.field) ? { ...x, showIf: undefined } : x)));
+    const dropped = new Map(items.flatMap((x) => (x.showIf && fieldsOf.includes(x.showIf.field) ? [[x.id, x.showIf] as const] : [])));
+    change(items.filter((x) => x.id !== id).map((x) => (dropped.has(x.id) ? { ...x, showIf: undefined } : x)));
     setSelected(null);
+    undoToast.current = showUndo(t(`„${name}“ gelöscht.`, `“${name}” deleted.`), () => {
+      setSurvey((now) => ({ ...now, items: [...now.items.slice(0, at), q, ...now.items.slice(at)].map((x) => (dropped.has(x.id) && !x.showIf ? { ...x, showIf: dropped.get(x.id) } : x)) }));
+      setDirty(true);
+      setSelected(id);
+    });
   };
   // What keeps the draft from being saved (checked here, so typing does not
   // produce error messages from the server).
@@ -386,7 +397,7 @@ export function SurveyBuilder({
                         <button type="button" className="icon-button" aria-label={t(`${label} nach unten`, `${label} down`)} disabled={index === items.length - 1} onClick={() => move(i.id, 1)}>
                           <ArrowDown />
                         </button>
-                        <button type="button" className="icon-button" aria-label={t(`${label} löschen`, `Delete ${label}`)} onClick={() => remove(i.id)}>
+                        <button type="button" className="icon-button" aria-label={t(`${label} löschen`, `Delete ${label}`)} onClick={() => remove(i.id, label || t("Ohne Text", "No text"))}>
                           <Trash />
                         </button>
                       </span>

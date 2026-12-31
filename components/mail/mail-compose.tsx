@@ -31,6 +31,7 @@ import { formatCombo } from "@/lib/keymap";
 import { appleOS, currentOS } from "@/lib/device-os";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
+import { showToast, showUndo } from "../toast";
 import { Button, IconButton } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
@@ -60,6 +61,8 @@ export type ComposeDraft = {
   answered: { folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
+  // Written before and in no folder: saved without another change.
+  unsaved?: boolean;
   showCc: boolean;
   // "Erinnern, wenn keine Antwort" after this many days (0: no).
   remindDays?: number;
@@ -223,10 +226,14 @@ function AddressField({ label, value, onChange, autoFocus, contacts }: { label: 
 export function MailCompose({
   initial,
   onClose,
+  onReopen,
   onSend,
   onSchedule,
 }: {
   initial: ComposeDraft;
+  // A discarded draft is wanted back; false when it cannot be opened now
+  // (another mail is being written, Mail was left).
+  onReopen: (draft: ComposeDraft) => boolean;
   // "Später senden …": the time is chosen by the caller (components/mail/organise-ui.tsx).
   onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => void;
   // Closed: sent, discarded or kept as a draft.
@@ -248,7 +255,7 @@ export function MailCompose({
   const [dragging, setDragging] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const changed = useRef(false);
+  const changed = useRef(!!initial.unsaved);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -429,8 +436,19 @@ export function MailCompose({
   };
 
   const discard = async () => {
-    const saved = draftRef.current.saved;
+    const written = draftRef.current;
     onClose();
+    if (account && (written !== initial || initial.saved || initial.unsaved))
+      showUndo(t("Entwurf verworfen.", "Draft discarded."), async () => {
+        if (onReopen({ ...written, key: newKey(), saved: null, unsaved: true })) return;
+        await runtime.saveDraft(account.id, draftMessage(written, account).message, null).then(
+          () => showToast({ text: t("Entwurf gespeichert", "Draft saved") }),
+          (e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)),
+        );
+      });
+    // A save still on its way would leave its copy in the folder.
+    await savingRef.current;
+    const saved = draftRef.current.saved;
     if (saved && account) await runtime.discardDraft(account.id, saved).catch(() => undefined);
   };
 

@@ -17,6 +17,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { loadView } from "../load-view";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { UNDO_MS } from "../toast";
 import { Avatar, Modal } from "../ui";
 import { CommentBody } from "../comment-body";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -641,7 +642,8 @@ export function useCommentFileCleanup({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ trash: files.slice(0, 100) }),
       }).catch(() => {});
-    }, 3000);
+      // Not before the offer to undo is over.
+    }, UNDO_MS + 1000);
     return () => clearTimeout(timer);
   }, [own, enabled, pageId]);
 }

@@ -5037,7 +5037,7 @@ const editorScenes: Scene[] = [
     covers: ["components/cover-picker.tsx"],
     steps: async (page, ctx) => {
       // Two covers uploaded, the second one set: the first is a former
-      // cover, marked "Not used" with "Remove" (#396).
+      // cover, marked "Not used" with "Move to trash" (#396).
       const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
       const { diagramPng } = await import("../../tests/helpers/png");
       // A picture of its own per variant: a file the workspace has already is

@@ -126,6 +126,13 @@ test("plan a meeting, check the devices, admit a waiting guest from the banner i
     await expect(panel.locator(".call-tile.has-video", { hasText: "Gina Gast" })).toBeVisible({ timeout: 30_000 });
     const guestPanel = guest.locator(".side-panel-call");
     await expect(guestPanel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
+    // Taking her out asks, naming her and what is still possible.
+    await panel.getByRole("tab", { name: /^Personen/ }).click();
+    await panel.getByRole("button", { name: "Gina Gast entfernen" }).click();
+    const ask = org.getByRole("alertdialog", { name: /^Gina Gast entfernen\?/ });
+    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(guestPanel.locator(".call-tile")).toHaveCount(2);
     expect(errors).toEqual([]);
   } finally {
     await orgContext.close();

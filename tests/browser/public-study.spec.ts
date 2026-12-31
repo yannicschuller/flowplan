@@ -8,7 +8,7 @@ import { diagramPng } from "../helpers/png";
 // deck shows its cards to browse (a click turns one) and to practise
 // without an account – the state in localStorage under
 // flowplan-study:<token>, no cookie, nothing sent to the server; the
-// one-time note with "Fortschritt löschen". Private records and
+// one-time note, "Fortschritt löschen" on the page. Private records and
 // properties with a read rule stay out, pictures come through the share,
 // a signed-in member gets "In Flowplan lernen", a password protects the
 // cards like everything else of the link. "In Flowplan lernen" starts the
@@ -85,6 +85,8 @@ test("a published deck: browse, practise in the browser only, delete the progres
   await visitor.getByRole("button", { name: "Üben" }).click();
   const focus = visitor.getByRole("dialog", { name: /^Lernen: / });
   await expect(focus.locator(".public-study-note")).toContainText("Dein Fortschritt bleibt nur in diesem Browser. Flowplan speichert nichts davon.");
+  // Deleting the progress is not beside "Verstanden", only on the page.
+  await expect(focus.locator(".public-study-note").getByRole("button")).toHaveText(["Verstanden"]);
   if (shots) await visitor.screenshot({ path: `${shots}/fc7-practice-${info.project.name}-light.png` });
   await focus.getByRole("button", { name: "Verstanden" }).click();
   await expect(focus.locator(".public-study-note")).toHaveCount(0);
@@ -115,9 +117,16 @@ test("a published deck: browse, practise in the browser only, delete the progres
   await expect(focus.locator(".study-card")).toBeVisible();
   await expect(focus.locator(".public-study-note")).toHaveCount(0);
   await visitor.keyboard.press("Escape");
-  // "Fortschritt löschen" removes it.
+  // "Fortschritt löschen" asks, in this browser it is the only copy.
   await visitor.getByRole("button", { name: "Fortschritt löschen" }).click();
-  expect(await visitor.evaluate((key) => localStorage.getItem(key), `flowplan-study:${token}`)).toBeNull();
+  const ask = visitor.getByRole("alertdialog", { name: /^Fortschritt löschen\?/ });
+  await expect(ask.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await visitor.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  expect(await visitor.evaluate((key) => localStorage.getItem(key), `flowplan-study:${token}`)).not.toBeNull();
+  await visitor.getByRole("button", { name: "Fortschritt löschen" }).click();
+  await ask.getByRole("button", { name: "Löschen" }).click();
+  await expect.poll(() => visitor.evaluate((key) => localStorage.getItem(key), `flowplan-study:${token}`)).toBeNull();
   await expect(visitor.getByRole("button", { name: "Fortschritt löschen" })).toHaveCount(0);
 
   if (shots) {

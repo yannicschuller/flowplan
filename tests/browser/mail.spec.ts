@@ -163,6 +163,10 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(compose).toBeVisible();
     await expect(compose.getByLabel("Text der Mail")).toHaveValue(/^Mache ich, bis morgen\. /);
     expect(fake.sent).toHaveLength(0);
+    // Discarded unchanged, it is offered back as well: it is in no folder.
+    await compose.getByRole("button", { name: "Entwurf verwerfen" }).click();
+    await page.locator(".toast", { hasText: "Entwurf verworfen." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue(/^Mache ich, bis morgen\. /);
     await compose.getByLabel("Text der Mail").press("Control+Enter");
     await expect(compose).toBeHidden();
     await expect.poll(() => fake.sent.length, { timeout: 20_000 }).toBe(1);
@@ -691,7 +695,16 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await editor.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
     await editor.getByRole("button", { name: "Regel speichern" }).click();
     await expect(rules).toContainText("newsletter.test");
+    // Deleted at once and offered back.
+    await rules.getByRole("button", { name: "Regel löschen" }).click();
+    await expect(rules).not.toContainText("newsletter.test");
+    await page.locator(".toast", { hasText: "Regel „Regel 1“ gelöscht." }).locator("button", { hasText: "Rückgängig" }).click();
+    await expect(rules).toContainText("newsletter.test");
+    // On the mails already there it cannot be taken back: asked, with what it does.
     await rules.getByRole("button", { name: "Auf vorhandene Mails anwenden" }).click();
+    const apply = page.getByRole("alertdialog", { name: /auf alle passenden Mails im Posteingang anwenden\?/ });
+    await expect(apply).toContainText("newsletter.test");
+    await apply.getByRole("button", { name: "Anwenden" }).click();
     await expect(rules.getByText("Die Regel hat 2 Mails bearbeitet.")).toBeVisible({ timeout: 30_000 });
     const archived = () => fake.mailboxes.get("Archive")!.messages.filter((m) => m.raw.toString().includes("newsletter.test"));
     expect(archived()).toHaveLength(2);
@@ -777,6 +790,15 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     await list.locator(".mail-row", { hasText: "Budget 2027" }).locator("a").click();
     await expect(compose).toBeVisible();
     await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Discarded: gone from the folder, and "Rückgängig" opens it again with everything in it.
+    await compose.getByRole("button", { name: "Entwurf verwerfen" }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(0);
+    await page.locator(".toast", { hasText: "Entwurf verworfen." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Hallo Jonas,\n\nhier der erste Teil.");
+    await expect(compose.getByLabel("Bcc", { exact: true })).toHaveValue("chef@team.test");
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
 
     // Continued: the saved copy replaces the old one (only one draft left).
     await compose.getByLabel("Text der Mail").press("Control+End");

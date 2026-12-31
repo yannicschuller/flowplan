@@ -147,6 +147,17 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   const older = page.locator(".flowlet-version").filter({ hasText: "Erste Fassung" });
   await older.getByRole("button", { name: "Aktivieren" }).click();
   await expect(older.getByText("Aktiv", { exact: true })).toBeVisible();
+  // Deleting the other one asks, names it and says that it worked.
+  const versions = page.locator(".flowlet-version");
+  await versions.filter({ hasNotText: "Erste Fassung" }).getByRole("button", { name: "Löschen" }).click();
+  const ask = page.getByRole("alertdialog", { name: /^Version 1\.0\.1 löschen\?/ });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(versions).toHaveCount(2);
+  await versions.filter({ hasNotText: "Erste Fassung" }).getByRole("button", { name: "Löschen" }).click();
+  await ask.getByRole("button", { name: "Löschen" }).click();
+  await expect(page.locator(".toast", { hasText: "Version 1.0.1 gelöscht." })).toBeVisible();
+  await expect(versions).toHaveCount(1);
   if (mobile) expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });

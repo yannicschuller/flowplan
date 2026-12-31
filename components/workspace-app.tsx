@@ -1644,7 +1644,7 @@ export default function WorkspaceApp({
   // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
   const [selectedPages, setSelectedPages] = useState<string[]>([]),
     [selecting, setSelecting] = useState(false),
-    [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null),
+    [bulkDialog, setBulkDialog] = useState<"move" | null>(null),
     [bulkTarget, setBulkTarget] = useState(""),
     // Into a database (#926): the pages become records (default) or sub-pages.
     [bulkAsRecords, setBulkAsRecords] = useState(true),
@@ -5339,7 +5339,8 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
+        // "Rückgängig" stays offered (lib/undo.ts), unless pages were skipped.
+        if (skipped || !undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
@@ -7818,7 +7819,7 @@ export default function WorkspaceApp({
                 <button
                   className="text-button danger"
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => setBulkDialog("delete")}
+                  onClick={() => void bulkPages("delete")}
                 >
                   {t("Papierkorb", "Trash")}
                 </button>
@@ -9747,6 +9748,7 @@ export default function WorkspaceApp({
               act={act}
               clock={clock}
               locale={locale}
+              onOpenPage={(id) => void openPage(id)}
               onOpenRecord={(pageId, rowId) => void openPage(pageId, { pageId, rowId })}
               onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
               onReload={() => refresh({ page: false })}
@@ -10319,29 +10321,6 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal sheet
-        open={bulkDialog === "delete"}
-        onClose={() => setBulkDialog(null)}
-        title={t("Seiten in den Papierkorb", "Move pages to trash")}
-      >
-        <p>
-          {selectedPages.length === 1
-            ? t("1 Seite samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move 1 page and its sub-pages to the trash? Shares and publications end.")
-            : t(`${selectedPages.length} Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.`, `Move ${selectedPages.length} pages and their sub-pages to the trash? Shares and publications end.`)}
-        </p>
-        <div className="modal-actions">
-          <button className="button" onClick={() => setBulkDialog(null)}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button
-            className="button danger"
-            disabled={bulkBusy}
-            onClick={() => void bulkPages("delete")}
-          >
-            {t("In den Papierkorb", "Move to trash")}
-          </button>
-        </div>
-      </Modal>
       {paletteMounted && <CommandPalette
         handle={paletteHandle}
         workspaceId={boot.workspace.id}
@@ -10848,6 +10827,7 @@ export default function WorkspaceApp({
           page={data.page}
           images={data.images || []}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
+          restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setCoverPicker(false)}
           onSave={async (appearance, base) =>
             !!(await mutate({
@@ -11289,7 +11269,7 @@ export default function WorkspaceApp({
                       </Dropdown.Item>
                       {selectionMenuItems()}
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item danger" disabled={bulkBusy || tooManyPages} onSelect={() => setBulkDialog("delete")}>
+                      <Dropdown.Item className="dropdown-item danger" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("delete")}>
                         <Trash />
                         {t("In den Papierkorb", "Move to trash")}
                       </Dropdown.Item>
@@ -11818,4 +11798,4 @@ function TasksMenuItem({ readHtml, onSelect }: { readHtml: () => string; onSelec
     </PageMenu.Item>
   );
 }
-const UNDOABLE = new Set(["page.delete", "page.tasksToDatabase", "page.move", "pages.bulk", "row.delete", "rows.bulk", "row.update", "row.move", "database.update", "comment.resolve", "row.template.apply", "row.schedule", "timeline.cascade", "timeline.unlink"]);
+const UNDOABLE = new Set(["page.delete", "page.archive", "page.tasksToDatabase", "page.move", "pages.bulk", "row.delete", "rows.bulk", "row.update", "row.move", "database.update", "comment.resolve", "row.template.apply", "row.schedule", "timeline.cascade", "timeline.unlink"]);

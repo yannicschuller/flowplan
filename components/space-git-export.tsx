@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { api } from "./ui";
@@ -180,7 +181,10 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
               type="button"
               className="button danger"
               disabled={busy}
-              onClick={() => void act(() => api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: false }))}
+              onClick={async () => {
+                const ask = t("Git-Export ausschalten? Adresse und Zugangstoken werden gelöscht. Was schon im Repository liegt, bleibt dort.", "Turn off the Git export? The address and access token are deleted. What is already in the repository stays there.");
+                if (await confirmDanger(ask, t("Ausschalten", "Turn off"))) await act(() => api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: false }));
+              }}
             >
               {t("Ausschalten", "Turn off")}
             </button>
