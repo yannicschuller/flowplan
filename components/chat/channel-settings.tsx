@@ -13,7 +13,7 @@
 // heading; the name, topic and description save together.
 import { useOnce } from "../use-once";
 import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
@@ -30,6 +30,7 @@ import { PeoplePicker } from "../people-picker";
 import type { ChatContext } from "./chat-view";
 import { conversationTitle } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { nextGridIndex } from "@/lib/menu-keys";
 import { SLOW_MODE_CHOICES, snoozeEnd, type CallRule, type MentionRule, type PostRule } from "@/lib/chat-rules";
 import type { ChannelSummary, NotifyLevel } from "@/lib/chat";
 import type { ChannelPerson } from "@/lib/chat-settings";
@@ -360,6 +361,31 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
     if (!q) return [];
     return ctx.pages.filter((p) => p.title.toLocaleLowerCase().includes(q) && p.id !== linked?.id).slice(0, 8);
   }, [ctx.pages, query, linked?.id]);
+  const [active, setActive] = useState(0);
+  const listed = open && matches.length > 0;
+  const current = Math.min(active, matches.length - 1);
+  useEffect(() => {
+    if (listed) document.getElementById(`${id}-${current}`)?.scrollIntoView({ block: "nearest" });
+  }, [id, listed, current]);
+  const pick = (index: number) =>
+    void update({ linkedPageId: matches[index].id }).then(() => {
+      setQuery("");
+      setOpen(false);
+    });
+  const key = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const next = nextGridIndex(e.key, current, matches.length, 1);
+    if (e.key === "Escape" && open && query.trim()) {
+      // The list closes, not the settings (components/layer-host.ts).
+      e.stopPropagation();
+      setOpen(false);
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && next !== null) {
+      if (listed) setActive(next);
+      else setOpen(true);
+    } else if (e.key === "Enter" && listed) pick(current);
+    else return;
+    e.preventDefault();
+  };
   return (
     <SettingsGroup title={t("Verknüpfte Seite", "Linked page")}>
       <Row
@@ -384,39 +410,35 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
             !channel.mayManage && <p className="cs-empty">{t("Keine Seite verknüpft.", "No page linked.")}</p>
           )}
           {channel.mayManage && (
-            <div className="cs-page-search">
+            <div className="cs-page-search" data-layer={open && query.trim() ? "" : undefined} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
               <LinkSimple size={15} aria-hidden="true" className="cs-page-search-icon" />
               <input
                 className="input"
                 type="search"
                 role="combobox"
-                aria-expanded={open && matches.length > 0}
+                aria-expanded={listed}
                 aria-controls={`${id}-pages`}
+                aria-autocomplete="list"
+                aria-activedescendant={listed ? `${id}-${current}` : undefined}
                 aria-label={linked ? t("Andere Seite verknüpfen", "Link another page") : t("Seite verknüpfen", "Link a page")}
                 placeholder={linked ? t("Andere Seite suchen …", "Search another page …") : t("Seite oder Datenbank suchen …", "Search a page or database …")}
                 value={query}
                 onFocus={() => setOpen(true)}
                 onChange={(e) => {
                   setQuery(e.target.value);
+                  setActive(0);
                   setOpen(true);
                 }}
+                onKeyDown={key}
               />
-              {open && matches.length > 0 && (
+              {open && !!query.trim() && !matches.length && <p className="cs-empty">{t("Nichts gefunden.", "Nothing found.")}</p>}
+              {listed && (
                 <ul className="cs-page-results" id={`${id}-pages`} role="listbox" aria-label={t("Seiten", "Pages")}>
-                  {matches.map((p) => (
-                    <li key={p.id} role="option" aria-selected={false}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void update({ linkedPageId: p.id }).then(() => {
-                            setQuery("");
-                            setOpen(false);
-                          })
-                        }
-                      >
-                        <PageIcon name={p.icon || (p.kind === "database" ? "table" : "file")} size={16} />
-                        <span>{p.title || t("Ohne Titel", "Untitled")}</span>
-                      </button>
+                  {matches.map((p, index) => (
+                    // The focus stays in the field.
+                    <li key={p.id} id={`${id}-${index}`} role="option" aria-selected={index === current} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(index)}>
+                      <PageIcon name={p.icon || (p.kind === "database" ? "table" : "file")} size={16} />
+                      <span>{p.title || t("Ohne Titel", "Untitled")}</span>
                     </li>
                   ))}
                 </ul>

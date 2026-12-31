@@ -81,8 +81,20 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     await expect(dialog.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
     // The linked page.
-    await dialog.getByRole("combobox", { name: "Seite verknüpfen" }).fill("Projektpl");
-    await dialog.getByRole("option").filter({ hasText: "Projektplan" }).getByRole("button").click();
+    // By keyboard, with Escape closing the list before the dialog.
+    const pages = dialog.getByRole("combobox", { name: "Seite verknüpfen" });
+    await pages.fill("Gibt es nicht");
+    await expect(dialog.getByText("Nichts gefunden.")).toBeVisible();
+    await pages.fill("Projektpl");
+    const found = dialog.getByRole("option").filter({ hasText: "Projektplan" });
+    await expect(found.first()).toHaveAttribute("aria-selected", "true");
+    await expect(pages).toHaveAttribute("aria-activedescendant", (await found.first().getAttribute("id"))!);
+    await pages.press("Escape");
+    await expect(dialog.getByRole("option")).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await pages.press("ArrowDown");
+    await expect(found.first()).toBeVisible();
+    await pages.press("Enter");
     await expect(dialog.locator(".cs-linked-page")).toContainText("Projektplan");
     // Rights: an announcement channel, replies in threads.
     await tabs.filter({ hasText: "Rechte" }).click();

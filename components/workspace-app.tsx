@@ -113,6 +113,7 @@ import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
+import { ContextMenu } from "./context-menu";
 import {
   currentSidebarTab,
   sidebarTabShortcut,
@@ -1048,7 +1049,7 @@ export default function WorkspaceApp({
     [move, setMove] = useState(false),
     // Right click on a page in the sidebar: its actions at the pointer.
     // `today`: the menu of a journal's "Heute" favourite (#537).
-    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean } | null>(null),
+    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; favorite?: boolean; today?: boolean } | null>(null),
     // The same for a sub-space's row (#909, components/subspace-menu.tsx).
     [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [templateName, setTemplateName] = useState(false),
@@ -4108,6 +4109,10 @@ export default function WorkspaceApp({
       ),
     canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest,
     writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId)),
+    // Whether the person may change the open page at all, read-only (locked)
+    // or open for reading aside; another page as its space says.
+    mayWrite = !!data && ["editor", "owner"].includes(data.role),
+    writesPage = (p: Page) => (data?.page.id === p.id ? mayWrite : writesIn(p.space_id)),
     favorites = activePages.filter((p) => boot.favorites.includes(p.id)),
     // Journals whose "Heute" link is a favourite (#537), at the journal's
     // place among the favourites.
@@ -4355,6 +4360,8 @@ export default function WorkspaceApp({
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  // The menu of a favourite record.
+  const [favoriteRowMenu, setFavoriteRowMenu] = useState<{ row: NonNullable<Bootstrap["favoriteRows"]>[number]; x: number; y: number } | null>(null);
   // A filter field opened by its button (folded again when left empty): the
   // pages' beside the sidebar's search field (#1374), on the phone's compact
   // drawer a tab's by the magnifier beside the tabs.
@@ -5545,7 +5552,7 @@ export default function WorkspaceApp({
   // Touch: holding a page for half a second opens its menu (phones have no
   // right click); moving the finger scrolls instead.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; opened: boolean } | null>(null);
-  const pressMenu = (p: Page, today?: boolean) => pressOpen((x, y) => setPageMenu({ page: p, x, y, today }));
+  const pressMenu = (p: Page, today?: boolean) => pressOpen((x, y) => setPageMenu({ page: p, x, y, favorite: true, today }));
   // The same long press for any row: `open` shows its menu at the finger.
   const pressOpen = (open: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
@@ -5731,7 +5738,7 @@ export default function WorkspaceApp({
     dragOver: (e, p) => {
       // Files from the computer (#569): pages below this one.
       if (carriesFiles(e.dataTransfer.types)) {
-        if (!canCreate) return;
+        if (!writesIn(p.space_id)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = "copy";
@@ -5747,7 +5754,7 @@ export default function WorkspaceApp({
         if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
         return;
       }
-      if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+      if (!writesPage(p) || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
       // Over its own row a page has nowhere to go.
       if (treeDragSource.current === p.id) {
         setTreeDrop(null);
@@ -6126,6 +6133,48 @@ export default function WorkspaceApp({
       </>
     );
   }
+  // The menu of a favourite record: the entries of a page's menu that apply
+  // to a record from here, in their order.
+  function favoriteRowMenuView({ row, x, y }: NonNullable<typeof favoriteRowMenu>): React.ReactNode {
+    const hash = pageLocationHash({ pageId: row.pageId, rowId: row.rowId, full: true });
+    const address = `${location.origin}${location.pathname}`;
+    const inWindow = openInWindow();
+    return (
+      <ContextMenu
+        x={x}
+        y={y}
+        label={t(`Aktionen für ${row.title}`, `Actions for ${row.title}`)}
+        onClose={() => setFavoriteRowMenu(null)}
+        items={[
+          {
+            icon: <FileText />,
+            label: t("Öffnen", "Open"),
+            run: () => {
+              closeNav();
+              location.hash = hash;
+            },
+          },
+          { icon: <Star />, label: t("Aus Favoriten entfernen", "Remove from favourites"), run: () => void act({ action: "favorite.row", pageId: row.pageId, rowId: row.rowId, value: false }) },
+          {
+            icon: <LinkIcon />,
+            label: t("Link kopieren", "Copy link"),
+            run: async () => {
+              if (await copyOrShow(`${address}${pageLocationHash({ pageId: row.pageId, rowId: row.rowId })}`)) notify(t("Link kopiert", "Link copied"));
+            },
+          },
+          "separator",
+          inWindow
+            ? { icon: <ArrowSquareOut />, label: t("In neuem Fenster öffnen", "Open in new window"), run: () => inWindow(`${address}${hash}`) }
+            : {
+                icon: <ArrowSquareOut />,
+                label: tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab"),
+                run: () => void window.open(`${address}${hash}`, "_blank", "noopener"),
+              },
+          ...(tabs.on ? [{ icon: <Browsers />, label: t("In neuem Tab öffnen", "Open in new tab"), run: () => void tabs.openPlace(hash.slice(1), "tab") }] : []),
+        ]}
+      />
+    );
+  }
   // The menu of a sub-space's row (#909): what the person may do with it.
   function subspaceMenuView(menu: { id: string; x: number; y: number }): React.ReactNode {
     const sub = boot.spaces.find((sp) => sp.id === menu.id && !sp.deleted_at);
@@ -6323,7 +6372,7 @@ export default function WorkspaceApp({
         onFocus={setTreeFocus}
         onKey={treeNavKey}
         onDragOver={(e) => {
-          if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+          if (!writesPage(database) || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
           e.preventDefault();
           setRecordDrop(key);
         }}
@@ -6338,7 +6387,7 @@ export default function WorkspaceApp({
           const source = e.dataTransfer.getData("application/x-flowplan-page");
           if (source && source !== database.id) moveHere(source);
         }}
-        onAdd={canCreate ? () => addPage("document", database.id, database.space_id, r.rowId) : undefined}
+        onAdd={writesIn(database.space_id) ? () => addPage("document", database.id, database.space_id, r.rowId) : undefined}
       >
         {treeLevel(`row:${database.id}:${r.rowId}`, sid).map((x) => treeRow(x, sid, level + 1, stop, { parentTree: `record:${key}` }))}
       </RecordTreeItem>
@@ -6380,9 +6429,9 @@ export default function WorkspaceApp({
               today={!!place.today}
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
-              canCreate={canCreate}
+              canCreate={writesIn(p.space_id) && writesPage(p)}
               handles={touchHandles === p.id}
-              draggable={canCreate && !coarsePointer}
+              draggable={writesPage(p) && !coarsePointer}
               drops={treeDrops}
               actions={treeRowActions}
             />
@@ -7073,7 +7122,7 @@ export default function WorkspaceApp({
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY, favorite: true, today: true });
             }}
             {...pressMenu(p, true)}
           >
@@ -7098,7 +7147,7 @@ export default function WorkspaceApp({
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              setPageMenu({ page: p, x: e.clientX, y: e.clientY });
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY, favorite: true });
             }}
             {...pressMenu(p)}
           >
@@ -7121,6 +7170,11 @@ export default function WorkspaceApp({
               aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
               // The address opens it (the hash route); the drawer closes.
               onClick={() => closeNav()}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setFavoriteRowMenu({ row: f, x: e.clientX, y: e.clientY });
+              }}
+              {...pressOpen((x, y) => setFavoriteRowMenu({ row: f, x, y }))}
             >
               <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
               <span>{f.title}</span>
@@ -7867,7 +7921,7 @@ export default function WorkspaceApp({
               onDragOver={(e) => {
                 // Files from the computer (#569): pages at the top level.
                 if (carriesFiles(e.dataTransfer.types)) {
-                  if (!canCreate) return;
+                  if (!writesIn(space.id)) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = "copy";
                   if (fileDrop !== `s:${space.id}`) setFileDrop(`s:${space.id}`);
@@ -8014,7 +8068,7 @@ export default function WorkspaceApp({
                             </>
                           )}
                           {/* Each file a page of its own (#569). */}
-                          {canCreate && (
+                          {writesIn(space.id) && (
                             <>
                               <Dropdown.Separator className="dropdown-separator" />
                               <Dropdown.Item className="dropdown-item" onSelect={() => pickFilePages(space.id, null)}>
@@ -8677,16 +8731,19 @@ export default function WorkspaceApp({
                           {t("Umbenennen …", "Rename …")}
                         </PageMenu.Item>
                       )}
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        disabled={!!data.page.locked}
-                        onSelect={() => setMove(true)}
-                      >
-                        <ArrowRight />
-                        {t("Verschieben", "Move")}
-                        {readOnlyHint(data.page)}
-                      </PageMenu.Item>
-                      {!data.encrypted && (
+                      {/* What changes the page: not for its readers. */}
+                      {mayWrite && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          disabled={!!data.page.locked}
+                          onSelect={() => setMove(true)}
+                        >
+                          <ArrowRight />
+                          {t("Verschieben", "Move")}
+                          {readOnlyHint(data.page)}
+                        </PageMenu.Item>
+                      )}
+                      {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           onSelect={async () => {
@@ -8717,6 +8774,7 @@ export default function WorkspaceApp({
                         </PageMenu.Item>
                       )}
                     </PageMenu.First>
+                    {mayWrite && (
                     <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(data.page)}>
                       {/* Icon and cover not while reading (#1836). */}
                       {!reading && (
@@ -8815,6 +8873,7 @@ export default function WorkspaceApp({
                         {t("Schrift wechseln", "Change font")}
                       </PageMenu.Item>
                     </PageMenu.Sub>
+                    )}
                     <PageMenu.More>
                       {phone && (
                         <>
@@ -8894,7 +8953,7 @@ export default function WorkspaceApp({
                           {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
                         </PageMenu.Item>
                       )}
-                      {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
+                      {mayWrite && data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           disabled={!!data.page.locked}
@@ -8908,7 +8967,7 @@ export default function WorkspaceApp({
                       {data.page.kind === "document" && editable && !data.locked && !data.encrypted && !data.draft && !data.offlineNew && (
                         <TasksMenuItem readHtml={readHtml} onSelect={() => setTasksToDatabase(true)} />
                       )}
-                      {!data.encrypted && (
+                      {mayWrite && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
                           disabled={!!data.page.locked}
@@ -8938,21 +8997,23 @@ export default function WorkspaceApp({
                           {t("Aliasse …", "Aliases …")}
                         </PageMenu.Item>
                       )}
-                      <PageMenu.CheckboxItem
-                        className="dropdown-item"
-                        checked={!!data.page.locked}
-                        onSelect={() =>
-                          act({
-                            action: "page.update",
-                            pageId,
-                            patch: { locked: !data.page.locked },
-                          })
-                        }
-                      >
-                        <Lock />
-                        {t("Schreibgeschützt", "Read-only")}
-                        <MenuSwitch on={!!data.page.locked} />
-                      </PageMenu.CheckboxItem>
+                      {mayWrite && (
+                        <PageMenu.CheckboxItem
+                          className="dropdown-item"
+                          checked={!!data.page.locked}
+                          onSelect={() =>
+                            act({
+                              action: "page.update",
+                              pageId,
+                              patch: { locked: !data.page.locked },
+                            })
+                          }
+                        >
+                          <Lock />
+                          {t("Schreibgeschützt", "Read-only")}
+                          <MenuSwitch on={!!data.page.locked} />
+                        </PageMenu.CheckboxItem>
+                      )}
                       {/* Protected pages (#950): marked by who may edit;
                           unmarking needs the space unlocked. */}
                       {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
@@ -9162,6 +9223,7 @@ export default function WorkspaceApp({
                           </PageMenu.CheckboxItem>
                         ))}
                     </PageMenu.Section>
+                    {mayWrite && (<>
                     <PageMenu.Separator className="dropdown-separator" />
                     {/* Archive (#806): out of the tree and the search, the
                         page stays open with its banner. */}
@@ -9174,10 +9236,11 @@ export default function WorkspaceApp({
                       {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
                       {!data.page.archived_at && readOnlyHint(data.page)}
                     </PageMenu.Item>
+                    </>)}
                     </PageMenu.More>
                     <PageMenu.First>
                       {/* Not while reading (#1837): back to editing first. */}
-                      {!reading && (<>
+                      {mayWrite && !reading && (<>
                       {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
                     <PageMenu.Item
                       className="dropdown-item danger"
@@ -11217,6 +11280,7 @@ export default function WorkspaceApp({
         </form>
       </Modal>
       {subspaceMenu && subspaceMenuView(subspaceMenu)}
+      {favoriteRowMenu && favoriteRowMenuView(favoriteRowMenu)}
       {pageMenu && (
         <Dropdown.Root
           open
@@ -11244,6 +11308,18 @@ export default function WorkspaceApp({
                   ? t(`Aktionen für ${pagesLabel(selectedPages.length)}`, `Actions for ${pagesLabel(selectedPages.length)}`)
                   : t(`Aktionen für ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`, `Actions for ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`)
               }
+              onCloseAutoFocus={(e) => {
+                // Its trigger is a point on the screen: back to the row,
+                // unless the entry chosen took the focus along.
+                e.preventDefault();
+                const { page, favorite, today } = pageMenu;
+                const id = CSS.escape(page.id);
+                const row = today ? `[data-today-favorite="${id}"]` : favorite ? `#favorites-list [data-prefetch-page="${id}"]` : `[data-tree-id="${id}"]`;
+                requestAnimationFrame(() => {
+                  if (document.activeElement && document.activeElement !== document.body) return;
+                  document.querySelector<HTMLElement>(row)?.focus({ preventScroll: true });
+                });
+              }}
             >
               {(() => {
                 const target = pageMenu.page;
@@ -11332,7 +11408,7 @@ export default function WorkspaceApp({
                           {t("Link kopieren", "Copy link")}
                         </PageMenu.Item>
                       )}
-                      {canCreate && (
+                      {writesPage(target) && (
                         <>
                           {!target.locked && !target.journal_date && (
                             <PageMenu.Item className="dropdown-item" onSelect={() => void renamePage(target)}>
@@ -11378,7 +11454,7 @@ export default function WorkspaceApp({
                       )}
                       {!sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                     </PageMenu.First>
-                    {canCreate && sheetMenus && (
+                    {writesPage(target) && sheetMenus && (
                       <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />} blocked={readOnlyHint(target)}>
                         <Dropdown.Item
                           className="dropdown-item"
@@ -11467,7 +11543,7 @@ export default function WorkspaceApp({
                             : t("Heute zu Favoriten", "Add today to favourites")}
                         </Dropdown.Item>
                       )}
-                      {writesIn(target.space_id) && (
+                      {writesIn(target.space_id) && writesPage(target) && (
                         <>
                           <Dropdown.Separator className="dropdown-separator" />
                           <Dropdown.Item
@@ -11530,7 +11606,7 @@ export default function WorkspaceApp({
                         </>
                       )}
                     </PageMenu.More>
-                    {canCreate && (
+                    {writesPage(target) && (
                       <PageMenu.First>
                         {sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                         <Dropdown.Item

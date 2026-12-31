@@ -46,6 +46,8 @@ export type CanvasProps = {
   selected: string | null;
   statuses: Map<string, NodeStatus>;
   onSelect: (id: string | null) => void;
+  // Enter on a node (which selects it): on to its settings.
+  onOpen?: () => void;
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
   onConnect: (from: { node: string; port: string }, to: string) => void;
   onDeleteNode: (id: string) => void;
@@ -217,6 +219,7 @@ function Flow(props: CanvasProps) {
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });
+    else if (e.key === "Enter" && props.onOpen && target.classList.contains("react-flow__node")) props.onOpen();
     else if (e.key === "Escape" && selected) props.onSelect(null);
     else return;
     e.preventDefault();

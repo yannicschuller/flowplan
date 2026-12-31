@@ -151,7 +151,7 @@ Inhaltsarchive und der [Instanzumzug](/move-instance) nehmen Workflows mit Entwu
 | --- | --- |
 | <kbd>Tab</kbd> / ++Umschalt Tab++ | zwischen Knoten |
 | Pfeiltasten (mit <kbd>Umschalt</kbd> weiter) | gewählten Knoten verschieben |
-| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Panel öffnen / schließen |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | ins Panel des Knotens / zurück zum Knoten, noch einmal schließt es {since=0.17.2} |
 | <kbd>A</kbd> | Knoten anhängen |
 | <kbd>C</kbd> | verbinden mit … |
 | <kbd>Entf</kbd> | löschen |

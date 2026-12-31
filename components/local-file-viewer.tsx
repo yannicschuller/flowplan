@@ -6,11 +6,11 @@
 // the tree of whoever shows it, so it closes with the mail or folder and
 // when they lock. The app's own host (PdfViewerHost) takes no such address.
 import { lazy, Suspense, useCallback, useEffect, useRef, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
 import type { AttachmentView } from "@/lib/mail-app/attachment-view";
 import { ImagesViewer } from "./image-viewer";
 import { loadView } from "./load-view";
 import { useViewerEntry } from "./use-viewer-entry";
+import { ViewerLayer } from "./viewer-layer";
 import { ViewerLoading } from "./viewer-state";
 
 const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog"), { viewer: true }));
@@ -43,15 +43,14 @@ export function useLocalFileViewer() {
   const viewer = !shown ? null : shown.kind === "image" ? (
     <ImagesViewer images={[{ src: shown.src, alt: shown.name, mime: shown.mime }]} index={0} onClose={close} from={shown.from} />
   ) : (
-    createPortal(
-      // Clicks in the viewer are not the page's below (React's tree goes on through a portal).
+    <ViewerLayer>
+      {/* Clicks in the viewer are not the page's below (React's tree goes on through a portal). */}
       <div onClick={(event: MouseEvent) => event.stopPropagation()}>
         <Suspense fallback={<ViewerLoading title={shown.name} onClose={close} />}>
           <PdfViewerDialog key={shown.src} src={shown.src} title={shown.name} onClose={close} />
         </Suspense>
-      </div>,
-      document.body,
-    )
+      </div>
+    </ViewerLayer>
   );
   return { show, viewer };
 }

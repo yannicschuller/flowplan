@@ -94,16 +94,26 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     await expect(menu).toHaveCount(0);
     await expect(bell).toHaveAccessibleName("Benachrichtigungen: Nur Erwähnungen");
     await expect(bell).toBeFocused();
-    // Reopened: the chosen level has the check, "Standard" follows below a line.
+    // Reopened: the chosen level has the check, "Auf Standard zurücksetzen" follows below a line.
     await page.keyboard.press("Enter");
     await opened();
     await expect(menu.getByRole("menuitemradio", { name: "Nur Erwähnungen" })).toHaveAttribute("aria-checked", "true");
     await expect(menu.getByRole("separator")).toHaveCount(1);
-    await expect(menu.getByRole("menuitem", { name: "Standard" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Auf Standard zurücksetzen" })).toBeVisible();
     await checkMenu(page, menu, header, "dark");
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(bell).toBeFocused();
+
+    // Muted for a while in the channel's settings: the bell says so, and its
+    // menu ends it.
+    await command({ action: "chat.notify", channelId, mutedUntil: Date.now() + 3_600_000 });
+    await enter();
+    await expect(bell).toHaveAccessibleName(/^Benachrichtigungen: Stumm bis /, { timeout: 60_000 });
+    await bell.click();
+    await opened();
+    await menu.getByRole("menuitem", { name: "Stummschaltung aufheben" }).click();
+    await expect(bell).toHaveAccessibleName("Benachrichtigungen: Nur Erwähnungen");
     expect(errors).toEqual([]);
   } finally {
     await context.close();

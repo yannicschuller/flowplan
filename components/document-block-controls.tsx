@@ -136,6 +136,7 @@ import { BlockMenu, usePhone, type BlockMenuClose, type BlockMenuItem, type Bloc
 import { showCopyRefused } from "./copy-refused";
 import { showToast } from "./toast";
 import { layerHost } from "./layer-host";
+import { useToolbarKeys } from "./toolbar-keys";
 import { CAPTION_KINDS, captionText } from "@/lib/block-captions";
 import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
@@ -143,6 +144,7 @@ import { shortcutLetter } from "@/lib/keymap";
 import { serverMessage } from "@/lib/server-message";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
+import { TABLE_MENU_EVENT, currentCell, menuOfCells, type TableMenuKind } from "@/lib/table-commands";
 type Positioned = DocumentBlock & {
   left: number;
   top: number;
@@ -427,6 +429,7 @@ export function DocumentBlockControls({
   // ("Select" in it): circles in place of the handles and a bar of actions.
   const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean } | null>(null),
     [picking, setPicking] = useState(false);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const pickingRef = useRef(false);
   pickingRef.current = picking;
   // "Blöcke anordnen" (#1315): the rows of the page's blocks in a sheet.
@@ -2478,6 +2481,21 @@ export function DocumentBlockControls({
             }, 60),
         });
     }
+    // The row, the column and the selected cells of the caret: their handles
+    // need a pointer (components/table-controls.tsx).
+    if (only?.node.type.name === "table" && editor.isEditable && currentCell(editor.state)?.tablePos === only.pos) {
+      const open = (kind: TableMenuKind) => () =>
+        // After this menu has closed.
+        setTimeout(() => {
+          if (editor.isDestroyed) return;
+          if (selectingRef.current) endSelection(false);
+          editor.view.dom.dispatchEvent(new CustomEvent(TABLE_MENU_EVENT, { detail: kind }));
+        }, 60);
+      items.push({ icon: <Rows />, label: t("Zeile bearbeiten …", "Edit row …"), keywords: "row zeile insert delete einfügen löschen", run: open("row") });
+      items.push({ icon: <Columns />, label: t("Spalte bearbeiten …", "Edit column …"), keywords: "column spalte insert delete einfügen löschen", run: open("column") });
+      if (menuOfCells(editor.state) === "cells")
+        items.push({ icon: <Table />, label: t("Zellen bearbeiten …", "Edit cells …"), keywords: "cells merge split zellen verbinden teilen", run: open("cells") });
+    }
     // Captions of images, tables and code (lib/block-captions.ts).
     if (only && CAPTION_KINDS[only.node.type.name]) {
       const caption = captionText(only.node.attrs.caption);
@@ -3161,7 +3179,7 @@ export function DocumentBlockControls({
         editor?.isEditable &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="block-select-bar" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
+          <div ref={toolbarKeys} className="block-select-bar" role="toolbar" aria-label={t("Ausgewählte Blöcke", "Selected blocks")}>
             <span className="block-select-count" aria-live="polite">
               {error ||
                 (count

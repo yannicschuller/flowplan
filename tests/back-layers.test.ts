@@ -11,14 +11,15 @@ import { parse } from "@babel/parser";
 const root = join(import.meta.dirname, "..");
 const files = (dir: string): string[] =>
   readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []));
-const REGISTERS = /\b(useBackLayer|useMenuKeys|addBackCloser)(<[^>]*>)?\(/;
+// useBarPopover (whiteboard/item-tools.tsx) is useMenuKeys for the board's bar.
+const REGISTERS = /\b(useBackLayer|useMenuKeys|useBarPopover|addBackCloser)(<[^>]*>)?\(/;
 
 // Layers back does not close, each with its reason.
 const EXEMPT: Record<string, string> = {
   "components/chat/chat-call.tsx": "the notice of a call that begins: it lies beside the page and waits for no answer",
   "components/confirm-dialog.tsx": "Radix' dialog (data-state) with its role set",
   "components/context-menu-sheet.tsx": "the list inside a Modal",
-  "components/link-preview.tsx": "a person's card under the pointer: only a mouse opens it, and leaving closes it",
+  "components/link-preview.tsx": "a contact's card at its link: leaving the link closes it",
   "components/menu-sheet.tsx": "the menu inside Radix' sheet, which carries the data-state back looks for",
   "components/public-calendar-grid.tsx": "a page for visitors, without the app's back",
   "components/text-menu.tsx": "the tools of a text selection: they go with the selection",
@@ -78,6 +79,7 @@ test("what closes on a press elsewhere and on Escape closes on back too", () => 
     "components/frame-tabs.tsx": "drags and the field of a new name",
     "components/ink/draw-block-editor.tsx": "drawing inside the page ends",
     "components/menu-sheet-chrome.tsx": "the drag of a Radix menu's sheet",
+    "components/notebook/notebook-audio.tsx": "a long press on a stroke and the mode to seek by strokes (its menu: ink/ink-menu.tsx)",
     "components/office/sheet/typing.ts": "typing in a cell",
     "components/pdf-panel.tsx": "choosing a region of the PDF",
     "components/pointer-drag.ts": "a drag",

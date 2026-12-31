@@ -28,6 +28,7 @@ export function NodePanel({
   editable,
   onChange,
   onDelete,
+  onBack,
   onClose,
 }: {
   pageId?: string;
@@ -42,6 +43,8 @@ export function NodePanel({
   editable: boolean;
   onChange: (node: WorkflowNode) => void;
   onDelete: () => void;
+  // Escape: back to the node.
+  onBack: () => void;
   onClose: () => void;
 }) {
   const t = useStableT();
@@ -58,11 +61,22 @@ export function NodePanel({
   const trigger = graph.nodes.find((n) => isTrigger(n.type) && typeof n.config.database === "string");
   const branch = !!spec && spec.ports(node.config).some((p) => p !== "out");
   return (
-    <aside className="wf-panel" aria-labelledby={`${labelId}-title`}>
+    <aside
+      className="wf-panel"
+      aria-labelledby={`${labelId}-title`}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onBack();
+      }}
+    >
       <header className="wf-panel-head">
         <NodeIcon type={node.type} />
         <div>
-          <h2 id={`${labelId}-title`}>{node.label}</h2>
+          <h2 id={`${labelId}-title`} tabIndex={-1}>
+            {node.label}
+          </h2>
           <p className="muted">
             {specName(spec, t)}
             {runsInlineHere(graph, node) && (

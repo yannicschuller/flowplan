@@ -38,7 +38,7 @@ test("“:rak” suggests 🚀, Enter inserts it; arrows move, Escape keeps the 
   await expect(row).toBeVisible({ timeout: 15000 });
   await expect(chosen).toHaveText("🚀");
   await expect(page.locator(".emoji-suggest-name")).toContainText("Rakete");
-  expect(await row.getAttribute("aria-activedescendant")).toBe(await chosen.getAttribute("id"));
+  await expect(editor).toHaveAttribute("aria-activedescendant", (await chosen.getAttribute("id"))!);
   if (shots) await page.screenshot({ path: `${shots}/emoji-suggest-${info.project.name}.png` });
   await page.keyboard.press("Enter");
   await expect(row).toHaveCount(0);

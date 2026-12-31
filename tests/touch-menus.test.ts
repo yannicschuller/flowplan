@@ -36,7 +36,7 @@ const WAYS: Record<string, [number, string]> = {
   "components/text-menu.tsx": [1, "selecting text"],
   "components/whiteboard/mindmap.tsx": [1, "the mind map's bar (not: delete only this topic, a finger held on a topic moves it)"],
   "components/whiteboard/whiteboard.tsx": [1, "components/whiteboard/mindmap.tsx"],
-  "components/workspace-app.tsx": [5, PRESS],
+  "components/workspace-app.tsx": [6, PRESS],
   "lib/document-schema.ts": [1, PRESS],
 };
 

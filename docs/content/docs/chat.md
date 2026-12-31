@@ -71,7 +71,7 @@ Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga s
 
 ## Nachrichten bearbeiten {since=0.14.0}
 
-Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur ihre Werkzeuge: **Reagieren**, **Im Thread antworten** und **⋯**.
+Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur (<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd>) {since=0.17.2} ihre Werkzeuge: **Reagieren**, **Im Thread antworten** und **⋯**.
 
 | Im Menü **⋯** | Was passiert |
 |---|---|

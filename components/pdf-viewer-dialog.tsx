@@ -109,7 +109,6 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   }, [src, ann.content]);
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented) return;
     if (event.key === "Escape") void close();
     // ⌘/Ctrl+S saves annotations being written that are not saved yet
     // (#723) – otherwise it does nothing: no empty version, no error for
