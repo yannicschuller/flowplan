@@ -106,8 +106,22 @@ test("the patterns a text is held against leave none out", async () => {
   for (const [english, de] of texts) assert.equal(translate("fr")(de, english), oneByOne(english, de), english);
 });
 
-test("more texts than are kept: none is lost, none is worked out from the start again", async () => {
+test("a new text is held against a few patterns, and the last 5,000 texts are kept", async (t) => {
   await ensureCatalog("fr");
-  const t = translate("fr");
-  for (let i = 0; i < 12_000; i++) assert.equal(t(`Summe von Seite ${i}`, `Sum of Seite ${i}`), `Somme de Seite ${i}`);
+  const say = translate("fr");
+  const seite = (i: number) => assert.equal(say(`Summe von Seite ${i}`, `Sum of Seite ${i}`), `Somme de Seite ${i}`);
+  const exec = RegExp.prototype.exec;
+  let held = 0;
+  RegExp.prototype.exec = function (text) {
+    held++;
+    return exec.call(this, text);
+  };
+  t.after(() => (RegExp.prototype.exec = exec));
+  seite(0);
+  assert.ok(held > 0 && held < patterns.length / 10, `${held} of ${patterns.length} patterns`);
+  // More texts than are kept: the oldest one goes, not all of them.
+  for (let i = 0; i < 12_000; i++) seite(i);
+  held = 0;
+  for (let i = 7_100; i < 12_000; i++) seite(i);
+  assert.equal(held, 0);
 });
