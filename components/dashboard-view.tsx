@@ -461,7 +461,8 @@ function TileBody({
       ) : (
         <p className="dashboard-muted">{t("Noch kein Text.", "No text yet.")}</p>
       );
-    case "number":
+    case "number": {
+      const from = [data.source, data.view as string, data.field].filter(Boolean).join(" · ");
       return (
         <div className="dashboard-number">
           {/* The records that were counted: the tile's view with its filters (#1826). */}
@@ -484,9 +485,10 @@ function TileBody({
               </small>
             </>
           )}
-          {!tile.look?.hideSource && <small className="dashboard-muted">{[data.source, data.view as string, data.field].filter(Boolean).join(" · ")}</small>}
+          {!tile.look?.hideSource && <small className="dashboard-muted" title={from}>{from}</small>}
         </div>
       );
+    }
     case "chart":
       return data.view && data.fields && data.rows ? (
         <div className="dashboard-chart">

@@ -19,6 +19,7 @@ import { cleanRecognizedMap, parseRecognizedMap } from "./ink/recognized";
 import { archivedEntries, archivedEntrySchema, importEntries, type ArchivedEntry } from "./record-entries";
 import type { Field } from "./types";
 import { remapBindings, remapFlowletBindings } from "./flowlet-copy";
+import { remapLibraryNav } from "./page-blocks";
 
 // ---- Manifest parts ----
 
@@ -133,7 +134,7 @@ type Maps = { pages: Map<string, string>; rows: Map<string, string>; spaces: Map
 
 // Page references inside block attributes that the link rewriting does not
 // cover; unknown references stay as they are (they show as missing).
-export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<string, string>) {
+export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<string, string>, spaces?: Map<string, string>) {
   for (const key of ["data-whiteboard", "data-synced-block", "data-ink-page"])
     if (attrs[key] && pages.has(attrs[key])) attrs[key] = pages.get(attrs[key])!;
   if (attrs["data-ink-from"]) {
@@ -144,6 +145,7 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
     const metric = safeJson<Record<string, unknown>>(attrs["data-metric"], {});
     if (typeof metric.source === "string" && pages.has(metric.source)) attrs["data-metric"] = JSON.stringify({ ...metric, source: pages.get(metric.source) });
   }
+  remapLibraryNav(attrs, pages, spaces);
   // A Flowlet's data sources (#1318): imported databases, others cleared.
   return remapFlowletBindings(attrs, pages);
 }

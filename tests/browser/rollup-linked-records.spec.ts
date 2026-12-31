@@ -68,4 +68,23 @@ test("rollups link the records they list, a copy lands below its original", asyn
   const { rows } = await (await page.request.get(`/api/pages/${places}`)).json();
   const copy = rows.find((r: { id: string; cells: { title: string } }) => r.cells.title === "Crestvale" && r.id !== crestvale);
   expect(copy.cells).toMatchObject({ region: [spokelands], parent: [crestvale] });
+
+  // The filter offers the records that appear in the rollup (#2003).
+  await row(continents, { title: "Nirgends" });
+  await row(places, { title: "Einsam" });
+  await page.goto("/#");
+  await page.goto(`/#page=${places}`);
+  const main = page.locator("main");
+  await expect(main.getByText("Einsam", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await main.getByRole("button", { name: /^Filter/ }).first().click();
+  await page.getByRole("button", { name: "Bedingung hinzufügen", exact: true }).click();
+  await page.getByLabel("Filter-Eigenschaft", { exact: true }).selectOption("roll");
+  await expect(page.getByLabel("Filterbedingung", { exact: true })).toHaveValue("eq");
+  const value = page.getByLabel("Filterwert", { exact: true });
+  await expect(value.locator("option")).toHaveText(["Auswählen …", "Verdania"]);
+  await value.selectOption(verdania);
+  await expect(main.getByText("Einsam", { exact: true })).toHaveCount(0);
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/pages/${places}`)).json()).database.views[0].filterGroup?.rules?.[0])
+    .toMatchObject({ field: "roll", op: "eq", value: verdania });
 });

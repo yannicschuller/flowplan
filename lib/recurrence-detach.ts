@@ -2,6 +2,7 @@ import { z } from "zod";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { hiddenFieldsFor } from "./field-access";
+import { moveRecordValues } from "./record-value-node";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { maintainRowOrders } from "./row-order-server";
 import { Temporal, validZone } from "./date-values";
@@ -141,13 +142,17 @@ export async function detachOccurrence(user: Identity, raw: unknown) {
   );
   await replaceRowDocument(
     rid,
-    String(
-      (await one<{ html: string }>(
-        "SELECT html FROM row_documents WHERE row_id=?",
-        row.id,
-      ))?.html ||
-        row.content ||
-        "",
+    moveRecordValues(
+      String(
+        (await one<{ html: string }>(
+          "SELECT html FROM row_documents WHERE row_id=?",
+          row.id,
+        ))?.html ||
+          row.content ||
+          "",
+      ),
+      row.id,
+      { pageId: b.pageId, rowId: rid },
     ),
     user.id,
   );

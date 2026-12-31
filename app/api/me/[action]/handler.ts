@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { validZone } from "@/lib/date-values";
 import { z, ZodError } from "zod";
 import { activeUserFromRequest, checkOrigin, HttpError, refuseReadToken } from "@/lib/auth";
 import { allow } from "@/lib/action-limits";
@@ -10,7 +11,7 @@ import { refuseDeviceWrite } from "@/lib/mobile-device-route";
 import { serverError } from "@/lib/request-context";
 import { readJsonLimited } from "@/lib/request-body";
 import { fixedLanguage, userLocale } from "@/lib/user-locale";
-import { resolvedClock, setDeviceClock } from "@/lib/user-clock";
+import { resolvedClock, setDeviceClock, setDeviceZone } from "@/lib/user-clock";
 import type { Identity } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -26,12 +27,16 @@ export const dynamic = "force-dynamic";
 //                              device clock reported last, else the regional
 //                              format of the request or the language's; null:
 //                              not known)
-// PUT /api/me/device-clock   { hours24: boolean } → 204: the device's clock,
+// PUT /api/me/device-clock   { hours24?: boolean, timeZone?: string } → 204:
+//                              the device's clock and time zone (one or both),
 //                              kept per person (the last one reported) for
 //                              texts without a request on "automatic" (push,
 //                              e-mail, messengers).
 const headers = { "Cache-Control": "no-store" };
-const deviceClockSchema = z.object({ hours24: z.boolean() }).strict();
+const deviceClockSchema = z
+  .object({ hours24: z.boolean().optional(), timeZone: z.string().max(100).refine(validZone).optional() })
+  .strict()
+  .refine((b) => b.hours24 !== undefined || b.timeZone !== undefined);
 // Apps report on start and when they return to the foreground.
 const DEVICE_CLOCK_LIMIT = [30, 60_000] as const;
 
@@ -86,10 +91,11 @@ async function handlePUT(req: Request, { params }: { params: Promise<{ action: s
       await checkOrigin(req);
       refuseReadToken(user);
     }
-    const { hours24 } = deviceClockSchema.parse(await readJsonLimited(req, 1_000));
+    const { hours24, timeZone } = deviceClockSchema.parse(await readJsonLimited(req, 1_000));
     if (!allow(`device-clock:${user.id}`, ...DEVICE_CLOCK_LIMIT))
       throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
-    await setDeviceClock(user.id, hours24);
+    if (hours24 !== undefined) await setDeviceClock(user.id, hours24);
+    if (timeZone !== undefined) await setDeviceZone(user.id, timeZone);
     return new NextResponse(null, { status: 204, headers });
   } catch (e) {
     return failure(e, req);

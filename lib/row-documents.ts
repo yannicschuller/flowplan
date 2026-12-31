@@ -13,6 +13,7 @@ import { documentChanged } from "./document-live";
 import { recordDocumentAuthors } from "./document-authors";
 import { upgradePageChips } from "./page-chip-upgrade";
 import { mentionWebhook } from "./webhooks";
+import { moveRecordValues, TEMPLATE_RECORD } from "./record-value-node";
 import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "./record-placeholders";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { documentRevision } from "./document-revision";
@@ -249,6 +250,8 @@ export async function rowTemplates(pageId: string) {
 export async function selectedRowTemplate(
   pageId: string,
   templateId: unknown,
+  // A view's own template (#2004) that was deleted meanwhile: as without one.
+  optional = false,
 ): Promise<RowTemplate | undefined> {
   if (templateId === null) return undefined;
   const template = templateId
@@ -261,6 +264,7 @@ export async function selectedRowTemplate(
         "SELECT * FROM row_templates WHERE page_id=? AND is_default=1",
         pageId,
       ));
+  if (templateId && !template && optional) return selectedRowTemplate(pageId, undefined);
   if (templateId && !template)
     throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
   return template;
@@ -312,7 +316,9 @@ export async function saveRowTemplate(
   // Placeholders name properties by id from now on, so renaming a
   // property keeps the template working (lib/record-placeholders.ts).
   const store = (key: string) => storeKey(key, fields);
-  const html = mapHtmlPlaceholders(d.html, store);
+  // The record's own values (#2006) become those of whatever record the
+  // template makes, never of the draft or of this record.
+  const html = mapHtmlPlaceholders(moveRecordValues(d.html, rowId, { pageId, rowId: TEMPLATE_RECORD }), store);
   const stored = mapTextCells(cells, fields, (text) => mapPlaceholders(text, store));
   const title = z.string().trim().min(1).max(200).parse(name);
   // An edited template replaces the one it came from (same id: default

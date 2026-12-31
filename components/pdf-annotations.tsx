@@ -6,10 +6,11 @@
 // may edit the page the file belongs to (not in encrypted spaces or on
 // locked pages: the server says `canEdit`). Both show the same annotations;
 // there is no second store.
+import { jumpedTo } from "@/lib/pdf-current-page";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ClockCounterClockwise, FloppyDisk, X } from "@phosphor-icons/react";
+import { Check, ClockCounterClockwise, FileArrowDown, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, ApiError, downloadBlob } from "./ui";
 import { InkLayer } from "./ink/ink-layer";
@@ -29,6 +30,8 @@ import { moduleShown } from "@/lib/feature-modules-client";
 import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk } from "@/lib/ink/recognition";
 import { useBackLayer } from "./use-back-layer";
 
+export { useFirstPageSize } from "./pdf-page-size";
+
 // What the pages need to show ink and, while annotating, to take it.
 export type PageInk = {
   editor: InkEditor;
@@ -41,31 +44,6 @@ export type PageInk = {
 };
 
 const aspectOf = (size: PageSize | null | undefined) => (size ? `${size.width} / ${size.height}` : undefined);
-
-// Page 1's size (PDF points), once the document is there: the pages not
-// drawn yet take its proportions (#728) rather than a canvas's default
-// 2:1, so the pages above a jump do not grow after it and pages coming
-// near do not all grow at once. Most PDFs have one page size throughout.
-// undefined while it is asked for, null when it could not be read.
-export function useFirstPageSize(doc: PdfDocument | null): PageSize | null | undefined {
-  const [size, setSize] = useState<{ doc: PdfDocument; size: PageSize | null } | null>(null);
-  useEffect(() => {
-    if (!doc) return;
-    let alive = true;
-    doc
-      .getPage(1)
-      .then((page) => {
-        const { width, height } = page.getViewport({ scale: 1 });
-        if (alive) setSize({ doc, size: width > 0 && height > 0 ? { width, height } : null });
-      })
-      .catch(() => alive && setSize({ doc, size: null }));
-    return () => {
-      alive = false;
-    };
-  }, [doc]);
-  if (!doc) return null;
-  return size && size.doc === doc ? size.size : undefined;
-}
 
 // One page; drawn once it comes near the visible area. The ink lies over
 // it in page units (PDF points), whatever the zoom. `overlay` lies above
@@ -414,6 +392,19 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
   );
 }
 
+// "Mit Anmerkungen herunterladen" beside the plain download, once there are
+// annotations: in the viewer's bar and in the side panel's (#1993).
+export function AnnotatedDownload({ ann, doc, size = 18 }: { ann: PdfAnnotations; doc: PdfDocument | null; size?: number }) {
+  const t = useT();
+  if (!ann.annotated || !doc) return null;
+  const label = t("Mit Anmerkungen herunterladen", "Download with annotations");
+  return (
+    <button type="button" className="icon-button" aria-label={label} title={label} disabled={ann.exporting} onClick={() => void ann.downloadAnnotated(doc)}>
+      <FileArrowDown size={size} />
+    </button>
+  );
+}
+
 export function PdfNotice({ notice, onDismiss }: { notice: PdfNoticeText | null; onDismiss: () => void }) {
   const t = useT();
   if (!notice) return null;
@@ -427,18 +418,11 @@ export function PdfNotice({ notice, onDismiss }: { notice: PdfNoticeText | null;
   );
 }
 
-// The page of `scroller` a third down from its top.
-export function currentPageOf(scroller: HTMLElement | null) {
-  if (!scroller) return 1;
-  const pages = [...scroller.querySelectorAll<HTMLElement>(".pdf-page-wrap")];
-  const middle = scroller.scrollTop + scroller.clientHeight / 3;
-  const page = pages.findLast((p) => p.offsetTop <= middle);
-  return Number(page?.dataset.page || 1);
-}
 // Scrolls `scroller` to the top of page `number` once it is laid out.
-export function scrollToPage(scroller: HTMLElement | null, number: number, behavior: ScrollBehavior = "auto") {
+export function scrollToPage(scroller: HTMLElement | null, number: number) {
   const page = scroller?.querySelector<HTMLElement>(`.pdf-page-wrap[data-page="${number}"]`);
   if (!scroller || !page) return false;
-  scroller.scrollTo({ top: Math.max(0, page.offsetTop - 12), behavior });
+  scroller.scrollTo({ top: Math.max(0, page.offsetTop - 12), behavior: "auto" });
+  jumpedTo(scroller, number);
   return true;
 }

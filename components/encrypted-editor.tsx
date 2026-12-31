@@ -116,6 +116,8 @@ function encryptedFileNode(keys: () => { spaceId: string; pageId: string }) {
           void fetchPlain()
             .then((blob) => {
               url = URL.createObjectURL(blob);
+              // For the viewer: which pictures may open on their own.
+              img.dataset.mime = blob.type;
               img.src = url;
             })
             .catch(() => dom.classList.add("failed"));

@@ -27,9 +27,11 @@
 .pdf-links.is-active .pdf-link {
   pointer-events: auto;
 }
-.pdf-links.is-active .pdf-link:hover {
-  background: color-mix(in srgb, var(--blue) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 45%, transparent);
+@media (hover: hover) {
+  .pdf-links.is-active .pdf-link:hover {
+    background: color-mix(in srgb, var(--blue) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 45%, transparent);
+  }
 }
 .pdf-link:focus-visible {
   outline: 2px solid var(--blue);
@@ -85,8 +87,10 @@
   text-align: left;
   cursor: pointer;
 }
-.pdf-outline button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .pdf-outline button:hover {
+    background: var(--hover);
+  }
 }
 .pdf-outline button[aria-current] {
   background: var(--surface);

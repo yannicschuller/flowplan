@@ -46,11 +46,11 @@ Ein Klick auf die Überschrift eines Kontos im Tab **Mail** klappt es ein: Nur P
 
 Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab **Mail** und auf dem Handy am Menü. **Ältere laden** holt weitere. Neue Mails kommen von selbst dazu, solange Mail entsperrt ist.
 
-Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert: Absender könnten sonst sehen, wann du die Mail öffnest. **Einmal laden** oder **Immer für diesen Absender** erlaubt sie. Anhänge lädst du einzeln herunter, Bilder haben eine Vorschau. Bei großen Mails (über 1 MB) holt Flowplan zuerst nur den Text und die eingebetteten Bilder; größere Anhänge kommen erst beim Herunterladen oder Weiterleiten.
+Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert: Absender könnten sonst sehen, wann du die Mail öffnest. **Einmal laden** oder **Immer für diesen Absender** erlaubt sie. {since=0.17.2} Ein Klick auf einen Anhang öffnet Bilder und PDFs und speichert alles andere. Bei Mails über 1 MB holt Flowplan zuerst nur Text und eingebettete Bilder, größere Anhänge erst bei Bedarf.
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. {since=0.17.1} Danach holt **Rückgängig** sie zurück. Ob Öffnen sie als gelesen markiert, regeln die Mail-Einstellungen.
 
-Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur die Kontextmenü-Taste oder `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
+Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann **Mehr**; mit der Tastatur `Umschalt`+`F10`) öffnet dieselben Aktionen als Menü, dazu **Als gelesen markieren**, **Als Aufgabe …**, **Als Seite …** und **Als .eml herunterladen**.
 
 | Taste | |
 | --- | --- |
@@ -67,7 +67,7 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **Löschen**. Zurück beendet die Auswahl.
 
-Siehe auch: [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
 
 ## Unterhaltungen {since=0.16.0}
 

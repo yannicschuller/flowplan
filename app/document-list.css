@@ -110,8 +110,10 @@ button.doclist-place {
   font-weight: 600;
   cursor: pointer;
 }
-button.doclist-place:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  button.doclist-place:hover {
+    background: var(--hover);
+  }
 }
 .doclist-place-name {
   overflow: hidden;

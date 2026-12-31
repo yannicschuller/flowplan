@@ -79,10 +79,15 @@
   flex: none;
   color: var(--blue);
 }
-.contact-action:hover,
 .contact-action:focus-visible {
   border-color: var(--blue);
   background: var(--blue-light);
+}
+@media (hover: hover) {
+  .contact-action:hover {
+    border-color: var(--blue);
+    background: var(--blue-light);
+  }
 }
 .contact-details {
   display: flex;
@@ -103,9 +108,11 @@
 .contact-address > span {
   display: grid;
 }
-.contact-address:hover span {
-  color: var(--blue);
-  text-decoration: underline;
+@media (hover: hover) {
+  .contact-address:hover span {
+    color: var(--blue);
+    text-decoration: underline;
+  }
 }
 .contact-address svg,
 .contact-birthday svg {
@@ -185,8 +192,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.contact-preview a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .contact-preview a:hover {
+    text-decoration: underline;
+  }
 }
 .contact-preview .ldap-marker {
   justify-self: start;
@@ -314,8 +323,10 @@
   flex: none;
   margin-top: 0;
 }
-.ldap-person-list label:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ldap-person-list label:hover {
+    background: var(--hover);
+  }
 }
 .ldap-person {
   display: grid;

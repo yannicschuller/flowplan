@@ -282,8 +282,10 @@ button.ui-chip[aria-expanded="true"] {
   cursor: pointer;
 }
 /* The row draws the surface, not the button inside it. */
-.ui-list-row-main:hover {
-  background: none;
+@media (hover: hover) {
+  .ui-list-row-main:hover {
+    background: none;
+  }
 }
 .ui-list-row-main:focus-visible {
   outline-offset: -2px;
@@ -432,9 +434,11 @@ button.ui-chip[aria-expanded="true"] {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-button.ui-section-header-label:hover {
-  background: none;
-  color: var(--secondary);
+@media (hover: hover) {
+  button.ui-section-header-label:hover {
+    background: none;
+    color: var(--secondary);
+  }
 }
 .ui-section-header-text {
   overflow: hidden;

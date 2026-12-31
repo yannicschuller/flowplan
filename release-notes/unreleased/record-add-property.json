@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Eigenschaften direkt im offenen Eintrag anlegen und bearbeiten: „+ Eigenschaft“ unter „Layout anpassen“, und „Eigenschaft bearbeiten …“ am Griff jeder Eigenschaft.",
+  "en": "Add and edit properties right in the open record: “+ Property” under “Adjust layout”, and “Edit property …” on each property’s handle.",
+  "issues": [
+    2008
+  ]
+}

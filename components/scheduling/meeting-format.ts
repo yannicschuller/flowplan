@@ -4,6 +4,8 @@ import type { Recurrence } from "@/lib/recurrence";
 import type { CalendarQuestion, PlaceKind } from "@/lib/appointments/shared";
 import type { BookingTeam } from "@/lib/scheduling/meetings";
 import { clockOptions } from "@/lib/clock";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { ALL_DAY_REMIND } from "@/lib/meeting-wizard";
 import type { EventRoom } from "@/lib/rooms/types";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
@@ -17,7 +19,7 @@ export type MeetingDetail = {
   start: string;
   timeZone: string;
   duration: number;
-  // A whole day (#1901): no call, no reminder.
+  // A whole day (#1901): no call.
   allDay?: boolean;
   rule: Recurrence | null;
   startsAt: number;
@@ -114,3 +116,11 @@ export const formatWholeDay = (ms: number, zone: string, tag: string) => new Int
 export const formatMoment = (ms: number, tag: string, zone?: string) => new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", ...(zone ? { timeZone: zone } : {}) })).format(ms);
 export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);
 export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short" })).format(ms);
+// The reminder's choices in words; those of a whole day (#1994) name the time
+// of day, in the person's clock.
+export function remindText(t: (de: string, en: string) => string, n: number, allDay = false) {
+  if (!n) return t("Keine", "None");
+  if (!allDay) return t(`${n} Minuten vorher`, `${n} minutes before`);
+  const time = formatTime(new Date(2026, 0, 1, n === ALL_DAY_REMIND.morning ? 9 : 18).getTime(), LOCALE_TAG);
+  return n === ALL_DAY_REMIND.morning ? t(`Am Morgen des Tages, ${time}`, `On the morning of the day, ${time}`) : t(`Am Abend davor, ${time}`, `The evening before, ${time}`);
+}

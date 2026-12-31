@@ -450,6 +450,29 @@
         ]
       },
       {
+        "id": "library-nav",
+        "group": "blocks",
+        "name": [
+          "Buch oder Regal",
+          "Book or shelf"
+        ],
+        "keywords": [
+          "bibliothek",
+          "library",
+          "buch",
+          "book",
+          "regal",
+          "shelf",
+          "kapitel",
+          "chapters",
+          "navigation"
+        ],
+        "description": [
+          "Kapitel und Seiten eines Buchs oder die Bücher eines Regals zum Navigieren",
+          "A book's chapters and pages or a shelf's books, to navigate"
+        ]
+      },
+      {
         "id": "status",
         "group": "blocks",
         "name": [
@@ -2597,6 +2620,7 @@
     "FLOWPLAN_LOCAL_LOGIN",
     "FLOWPLAN_LOG_FILE",
     "FLOWPLAN_MAIL_CLIENT",
+    "FLOWPLAN_MAIL_FETCH",
     "FLOWPLAN_MARKETPLACE_KEYS",
     "FLOWPLAN_MARKETPLACE_URL",
     "FLOWPLAN_MAX_DOCUMENT_MB",

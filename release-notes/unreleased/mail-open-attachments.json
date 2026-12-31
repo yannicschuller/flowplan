@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Mail: Ein Klick auf einen Anhang öffnet Bilder und PDFs im Viewer und speichert alles andere. Die Datei bleibt dabei im Browser.",
+  "en": "Mail: a click on an attachment opens pictures and PDFs in the viewer and saves everything else. The file stays in the browser.",
+  "fr": "E-mail : un clic sur une pièce jointe ouvre les images et les PDF dans la visionneuse et enregistre les autres fichiers. Le fichier reste dans le navigateur.",
+  "zh": "邮件：点击附件会在查看器中打开图片和 PDF，其他文件则直接保存。文件始终留在浏览器中。",
+  "issues": [1985]
+}

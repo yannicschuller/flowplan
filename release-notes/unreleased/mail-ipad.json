@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Mail auf dem iPad im Hochformat: Bei offener Seitenleiste wechseln sich Liste und Mail ab, so hat die Mail die ganze Breite. Der Pfeil oben links führt zurück zur Liste.",
+  "en": "Mail on an iPad held upright: with the sidebar open, the list and the message take turns, so the message gets the whole width. The arrow at the top left leads back to the list.",
+  "fr": "Mail sur un iPad tenu à la verticale : lorsque la barre latérale est ouverte, la liste et le message s’affichent tour à tour, le message occupe ainsi toute la largeur. La flèche en haut à gauche ramène à la liste.",
+  "zh": "iPad 竖屏上的邮件：侧边栏打开时，列表和邮件轮流显示，邮件可占满整个宽度。左上角的箭头可返回列表。",
+  "issues": [
+    1986
+  ]
+}

@@ -126,12 +126,12 @@ test("a document image holds its size with the blurred placeholder, then fades i
   const framed = editor.locator('img[alt="Landschaft"]');
   await expect(framed).toBeVisible();
   await expect.poll(() => framed.evaluate((img) => getComputedStyle(img).opacity)).toBe("1");
-  // Read-only documents (here: a locked page) frame the image themselves.
+  // Read-only documents (here: a locked page) frame it the same way, without handles.
   await command({ action: "page.update", pageId: doc.id, patch: { locked: true } });
   await page.unroute(`**${file.url}`);
   const releaseAgain = await holdImage(page, file.url);
   await page.reload();
-  const readOnly = page.locator('.fp-image-frame > img[alt="Landschaft"]');
+  const readOnly = editor.locator('[data-resize-wrapper] > img[alt="Landschaft"]');
   await expect(readOnly).toHaveClass(/fp-fade/);
   await expect.poll(() => readOnly.evaluate((img) => getComputedStyle(img.parentElement!).backgroundImage)).toMatch(/^url\("data:image\/png;base64,/);
   const held = (await readOnly.boundingBox())!;

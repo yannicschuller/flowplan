@@ -174,8 +174,10 @@
   font-weight: 500;
   text-decoration: none;
 }
-.collection-table td a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .collection-table td a:hover {
+    text-decoration: underline;
+  }
 }
 .collection-table td small {
   color: var(--muted);

@@ -39,7 +39,11 @@ memory dumps of the relay, which only ever holds TLS ciphertext.
   shown – in memory while the icon is fetched, never logged, stored only as
   a keyed hash.
 
-**Never** (but for the two lines above): mail content, headers, addresses, attachments, passwords, OAuth
+- for an account a person lets the server check (off by default, see
+  "Fetching on the server"): its sign-in, and with it whatever the server
+  chooses to read in that mailbox.
+
+**Never** (but for the three lines above): mail content, headers, addresses, attachments, passwords, OAuth
 access or refresh tokens, the mail passphrase or recovery key.
 
 **Not protected against (stated plainly in the docs):** a malicious or
@@ -58,6 +62,7 @@ Instance settings (`lib/instance-settings.ts`), edited under Administration
 | --- | --- | --- |
 | `mailClient` | `false` | The switch. `FLOWPLAN_MAIL_CLIENT=off` wins. |
 | `mailClientAi` | `false` | "KI für Mail". The AI routes check `requireMailClientAi()`. |
+| `mailClientIcons` | `true` | "Website-Symbole neben Mails erlauben" (#1995). Off: no icon is fetched, kept ones are deleted, see "Website icons". |
 | `mailClientMicrosoftId` | `""` | Application (client) id, a GUID. |
 | `mailRelayConnections` | `4` | Connections at once per person (per process). |
 | `mailRelayDailyMb` | `2048` | Bytes per person and UTC day, both directions; 0 = unlimited. |
@@ -339,7 +344,10 @@ Tests: `tests/mail-icons.test.ts`, `tests/mail-selection.test.ts`.
 
 - **Switch:** `settings.iconAccounts` in the vault, account ids, empty by
   default. The server only knows `mail_vault.icons`; without it the route
-  answers 403.
+  answers 403. The instance setting `mailClientIcons` off wins
+  (`mailIconsOn`, `policy.icons`): 403 before anything is looked up,
+  `mail_icons` emptied; the person's switch is shown disabled with the
+  reason, their choice stays in the vault.
 - **Route:** `POST /api/mail/icons { domains }` (up to 25) → `{ icons:
   { domain: PNG data URL | null }, pending }`. A POST, so no domain is in an
   access log. Answers after at most 4 s, the browser asks again for
@@ -362,6 +370,47 @@ Tests: `tests/mail-icons.test.ts`, `tests/mail-selection.test.ts`.
   first one's request to a slow website.
 - **What the website can tell:** a request from the server. A sender with one
   subdomain per recipient learns that the mail was listed.
+
+## Fetching on the server
+
+"Auf dem Server nach neuen Mails sehen" (#1981, `lib/mail-fetch.ts`,
+`/api/mail/fetch`, `components/mail/server-fetch*.ts*`): per account, off by
+default. It gives up the vault's protection for that account, so the settings
+say so beside the switch.
+
+- **Hand-over:** `on` with `{ accountId, host, user, password }` from the
+  unlocked vault. The server signs in once first and keeps nothing of a
+  sign-in that fails. After each unlock and each change of the account the
+  browser sends `renew`, which never switches on. No revision of the password
+  is stored: a hash could be guessed offline. Session cookie only.
+- **Stored:** `mail_fetch`, one row per person and account; the sign-in sealed
+  with `lib/secret-box.ts`, bound to `mail-fetch:<user>:<account>`. No answer
+  carries it, no log names host, user or content. Restored without the
+  instance's key it opens nothing: the state is `auth` until the next unlock.
+- **Deleted:** switched off, account removed or shared, vault deleted, person
+  disabled (also by the round), merged (`drop`) or deleted,
+  `FLOWPLAN_MAIL_FETCH=off`. The switch `mailClient` off only pauses.
+- **Connecting:** `openMailServer` (`lib/mail-relay.ts`): port 993, the lists
+  and address checks of the relay, connected to the checked address; bytes
+  count for the person's day, connections beside the browser's. TLS 1.3,
+  certificate always checked; the client is `lib/mail/imap.ts` over Node's TLS.
+- **Checks:** leader duty `mail-fetch`, a round a minute, each mailbox every
+  5 minutes, 4 at once, at most 10 minutes each. A row is claimed (`next_at`)
+  before its check. Failures double the pause up to 6 hours; a refused sign-in
+  (`auth`) pauses until a new one comes. `STATUS`, `EXAMINE` and `BODY.PEEK`
+  only.
+- **The count:** `boot.instance.mailClient.fetch` (`null`: forbidden) and `GET
+  /api/mail/fetch` every 5 minutes while locked; the live count replaces it
+  once unlocked. At locking the browser's last count stays until a newer check.
+- **Attachments:** from the UIDNEXT at switching on. Parts by BODYSTRUCTURE
+  (`lib/mail-fetch-parts.ts`), stored through `acceptUpload`. A changed
+  UIDVALIDITY starts from there anew. The UID moves on after each mail, and a
+  content already in the folder is not saved again. Storage full: waits at the
+  same mail. The folder has to be in a private space of the person without
+  grants or publications, checked every time; else a new one is made.
+- **Not offered:** shared mailboxes (several people's mailbox, one person's
+  consent) and OAuth: a refresh token for single-page applications lasts 24
+  hours and rotates, so browser and server would take it from each other.
 
 ## Conversations
 

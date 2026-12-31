@@ -674,6 +674,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
+      // An attachment open over the mail (#1985), the focus on the page behind.
+      if (document.querySelector(".pdf-viewer, .expand-viewer")) return;
       const s = stateRef.current;
       if (s.busy) return;
       const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));
@@ -790,7 +792,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const loading = !!list?.loading;
   const listError = list?.error;
   // Website icons (#1903): the initials' column while an account shown here has them on.
-  const avatars = (unified ? accounts.map((a) => a.id) : [place.account]).some((id) => snapshot.settings.iconAccounts.includes(id));
+  const avatars = ctx.boot.icons && (unified ? accounts.map((a) => a.id) : [place.account]).some((id) => snapshot.settings.iconAccounts.includes(id));
   const planned = snapshot.organise;
   const plannedCount = planned.scheduled.length + planned.snoozed.length + planned.followUps.filter((f) => f.fired).length;
   // Above the open conversation; on phones below it (the back button stays on top).
@@ -985,7 +987,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 key={envelopeKey(selectedRow.messages[0])}
                 row={selectedRow}
                 selected={selected}
-                onBack={ctx.phone ? () => open(null) : undefined}
+                onBack={() => open(null)}
                 onReply={(kind, mail, envelope, aiText) => replyTo(kind, mail, envelope, aiText)}
                 onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
                 onOpen={open}
@@ -998,7 +1000,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <MailReader
               key={envelopeKey(selected)}
               envelope={selected}
-              onBack={ctx.phone ? () => open(null) : undefined}
+              onBack={() => open(null)}
               onReply={reply}
               onLink={onLink}
               onClosed={() => selectedRow && closeRow(selectedRow)}

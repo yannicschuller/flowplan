@@ -71,8 +71,10 @@
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.wb-link:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) {
+  .wb-link:hover {
+    text-decoration-color: currentColor;
+  }
 }
 /* Mentions in board texts (#567, components/whiteboard/rich-text.tsx): a
    page, record or person as a chip in the text's own colour, so it reads
@@ -103,8 +105,10 @@ a.wb-mention:has(.wb-mention-icon)::before {
 .wb-mention .wb-mention-icon .page-link-glyph {
   margin-right: 0.25em;
 }
-a.wb-mention:hover {
-  background: color-mix(in srgb, currentColor 20%, transparent);
+@media (hover: hover) {
+  a.wb-mention:hover {
+    background: color-mix(in srgb, currentColor 20%, transparent);
+  }
 }
 .wb-mention-person {
   font-weight: 600;
@@ -143,8 +147,10 @@ a.wb-mention:hover {
   box-shadow: 0 1px 3px var(--shade-20);
   cursor: pointer;
 }
-.wb-link-badge:hover {
-  background: var(--primary-hover);
+@media (hover: hover) {
+  .wb-link-badge:hover {
+    background: var(--primary-hover);
+  }
 }
 .wb-card-excerpt {
   display: -webkit-box;
@@ -278,8 +284,10 @@ a.wb-mention:hover {
   font-weight: 600;
   cursor: pointer;
 }
-.wb-embed-load:hover {
-  background: var(--paint-grey-95-3);
+@media (hover: hover) {
+  .wb-embed-load:hover {
+    background: var(--paint-grey-95-3);
+  }
 }
 .wb-embed-open {
   display: inline-flex;
@@ -289,8 +297,10 @@ a.wb-mention:hover {
   font-size: 12px;
   text-decoration: none;
 }
-.wb-embed-open:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .wb-embed-open:hover {
+    text-decoration: underline;
+  }
 }
 .wb-embed-note {
   font-size: 11px;
@@ -324,8 +334,10 @@ a.wb-mention:hover {
   color: inherit;
   cursor: pointer;
 }
-.wb-embed-bar button:hover:not(:disabled) {
-  background: var(--light-14);
+@media (hover: hover) {
+  .wb-embed-bar button:hover:not(:disabled) {
+    background: var(--light-14);
+  }
 }
 .wb-embed iframe {
   flex: 1;
@@ -346,8 +358,10 @@ a.wb-mention:hover {
   background: var(--paint-grey-95);
   border-bottom: 1px solid var(--paint-grey-90-2);
 }
-.wb-pdf .wb-embed-bar button:hover:not(:disabled) {
-  background: var(--paint-grey-90-2);
+@media (hover: hover) {
+  .wb-pdf .wb-embed-bar button:hover:not(:disabled) {
+    background: var(--paint-grey-90-2);
+  }
 }
 .wb-pdf-nav {
   display: inline-flex;
@@ -538,8 +552,10 @@ a.wb-mention:hover {
   border: 1px solid transparent;
   padding: 4px;
 }
-.wb-frame-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .wb-frame-row:hover {
+    background: var(--hover);
+  }
 }
 .wb-frame-row.current {
   border-color: var(--blue);
@@ -629,10 +645,15 @@ a.wb-mention:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-input.wb-frame-name:hover,
 input.wb-frame-name:focus {
   border-color: var(--border);
   background: var(--bg);
+}
+@media (hover: hover) {
+  input.wb-frame-name:hover {
+    border-color: var(--border);
+    background: var(--bg);
+  }
 }
 .wb-frame-actions {
   display: flex;
@@ -644,9 +665,11 @@ input.wb-frame-name:focus {
   border-radius: var(--radius-sm);
   color: var(--secondary);
 }
-.wb-frame-actions button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-frame-actions button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-frame-actions button.has-notes {
   color: var(--blue);
@@ -713,8 +736,10 @@ p.wb-frame-notes {
   border-radius: var(--radius-sm);
   color: var(--text);
 }
-.wb-search-row button:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .wb-search-row button:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .wb-search-row button:disabled {
   opacity: 0.4;
@@ -810,8 +835,10 @@ p.wb-frame-notes {
   border-radius: var(--radius-sm);
   text-align: left;
 }
-.wb-link-menu > button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .wb-link-menu > button:hover {
+    background: var(--hover);
+  }
 }
 .wb-tags-edit {
   display: flex;
@@ -1070,9 +1097,11 @@ p.wb-frame-notes {
   padding: 0;
   border: 0;
 }
-.wb-template-card:hover:not(:disabled):not(.own),
-.wb-template-card.own > button:first-child:hover {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .wb-template-card:hover:not(:disabled):not(.own),
+  .wb-template-card.own > button:first-child:hover {
+    border-color: var(--blue);
+  }
 }
 .wb-template-card .wb-static {
   width: 100%;
@@ -1321,8 +1350,10 @@ p.wb-frame-notes {
   color: var(--paint-grey-30);
   cursor: pointer;
 }
-.wb-cell-play:hover {
-  background: var(--white);
+@media (hover: hover) {
+  .wb-cell-play:hover {
+    background: var(--white);
+  }
 }
 
 /* ---------- Link cards (#455) ---------- */
@@ -1383,8 +1414,10 @@ p.wb-frame-notes {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.wb-linkcard-title:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .wb-linkcard-title:hover {
+    text-decoration: underline;
+  }
 }
 .wb-linkcard-text {
   font-size: 12px;
@@ -1586,10 +1619,15 @@ p.wb-frame-notes {
 .wb-mind-add text {
   fill: var(--on-accent);
 }
-.wb-mind-control .wb-mind-touch,
-.wb-mind-control:hover .wb-mind-touch {
+.wb-mind-control .wb-mind-touch {
   fill: transparent;
   stroke: none;
+}
+@media (hover: hover) {
+  .wb-mind-control:hover .wb-mind-touch {
+    fill: transparent;
+    stroke: none;
+  }
 }
 /* The text field of a topic is the topic, without the fields' minimum
    height, and its text sits where the topic shows it. */

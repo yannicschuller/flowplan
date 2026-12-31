@@ -30,6 +30,8 @@
 //                ::embed[Video]{url="https://…"}    an outside embed this text holds (kept as
 //                                                   stored; new ones only in the editor)
 //                ::toc{depth=3}   ::subpages{depth=1 sort=tree}   ::recent{scope=space limit=10}
+//                ::library{book=<page id> view=covers}   ::library{shelf=<space id>}
+//                                                   a book or shelf (without either: the page's own book)
 //                ::synced{id=<synced block id>}     a synced block (phase 2): one that exists
 //                ::query[Title]{mode=items query="…" display=table …}
 //                                                   a query block (lib/query-block-directive.ts)
@@ -71,7 +73,7 @@ import { HEX_COLOR, highlightColorById, textColorById } from "./text-colors";
 import { isRecordValueField, recordValueHtml } from "./record-value-node";
 
 export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler", "date", "value"] as const;
-export const LEAF_DIRECTIVES = ["linkcard", "embed", "file", "toc", "subpages", "recent", "synced", "query", "database"] as const;
+export const LEAF_DIRECTIVES = ["linkcard", "embed", "file", "toc", "subpages", "recent", "library", "synced", "query", "database"] as const;
 export const CONTAINER_DIRECTIVES = ["columns", "column", "synced"] as const;
 // Placeholders: the node type a kept block has, by directive name.
 export const KEPT_BLOCKS: Record<string, string> = { synced: "syncedBlock", query: "queryBlock", database: "linkedDatabase" };
@@ -341,6 +343,7 @@ type Settings = {
   toc: (raw: unknown) => number;
   subPages: (raw: unknown) => string;
   recent: (raw: unknown) => string;
+  library: (raw: unknown) => string;
   embed: (page: { pageId: string; blockId: string; heading: string }) => Record<string, string>;
   parseEmbed: (text: string) => { title: string; heading: string } | null;
 };
@@ -477,7 +480,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
           for (const key of Object.keys(attrs))
             if (!["id", "display", "width"].includes(key)) throw new DirectiveError(`Unbekanntes Attribut „${key}“ in ::file (erlaubt: id, display, width).`);
           if (!isId(attrs.id ?? "")) throw new DirectiveError("::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).");
-          if (attrs.display !== undefined && !["full", "compact"].includes(attrs.display)) throw new DirectiveError(`Ungültiger Wert „${attrs.display.slice(0, 40)}“ für display in ::file (erlaubt: full, compact).`);
+          if (attrs.display !== undefined && !["full", "compact", "pages"].includes(attrs.display)) throw new DirectiveError(`Ungültiger Wert „${attrs.display.slice(0, 40)}“ für display in ::file (erlaubt: full, compact, pages).`);
           if (attrs.width !== undefined && !["25", "50", "75", "100"].includes(attrs.width)) throw new DirectiveError(`Ungültiger Wert „${attrs.width.slice(0, 40)}“ für width in ::file (erlaubt: 25, 50, 75, 100).`);
           const file = lookup("file", attrs.id.toLowerCase(), text(), attrs.display ?? "", attrs.width ?? "");
           return file ? `${file.html}\n` : "";
@@ -511,6 +514,8 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
           return `<div data-sub-pages="${escaped(settings.subPages({ depth: Number(attrs.depth) || 1, sort: attrs.sort, tag: attrs.tag }))}"></div>\n`;
         case "recent":
           return `<div data-recent-pages="${escaped(settings.recent({ scope: attrs.scope, limit: Number(attrs.limit) || 10, journal: attrs.journal === "true" }))}"></div>\n`;
+        case "library":
+          return `<div data-library-nav="${escaped(settings.library({ shelf: attrs.shelf, book: attrs.book, view: attrs.view }))}"></div>\n`;
         default: {
           // A placeholder of phase 1: the block it names, as stored in this text.
           if (attrs.keep) {

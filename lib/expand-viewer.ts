@@ -2,6 +2,7 @@
 // components/expand-viewer.tsx): which items get an "Expand" control, and
 // the zoom and pan arithmetic. Pure, so it is tested without a browser
 // (tests/expand-viewer-1046.test.ts, tests/expand-viewer-view-1139.test.ts).
+import { attachmentView } from "./mail-app/attachment-view";
 import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView, type ViewPlacement } from "./image-view";
 
 export type Size = { width: number; height: number };
@@ -16,7 +17,7 @@ export type View = { scale: number; x: number; y: number };
 // page (#1139); `src` is the original file, which "Open original" and
 // "Download" keep.
 export type ExpandItem =
-  | { kind: "image"; src: string; alt: string; title: string; view?: ImageView }
+  | { kind: "image"; src: string; alt: string; title: string; view?: ImageView; mime?: string }
   | { kind: "diagram"; url: string; title: string; source?: string; exportUrl?: () => Promise<string> };
 
 export const MIN_SCALE = 0.05;
@@ -146,11 +147,16 @@ export function imageViewOf(src: string, attrs?: { crop?: unknown; rotate?: unkn
   return fragment ? { src: fragment.src, view: fragment.view } : { src, view: PLAIN_VIEW };
 }
 // The viewer's item for an image (its view taken from `attrs` or `src`).
-export function imageItem(image: { src: string; alt: string; title?: string; attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null }): ExpandItem {
+// `mime`: the type of a file that only this browser has (a blob: address).
+export function imageItem(image: { src: string; alt: string; title?: string; mime?: string; attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null }): ExpandItem {
   const { src, view } = imageViewOf(image.src, image.attrs);
-  const item = { kind: "image" as const, src, alt: image.alt, title: image.title ?? image.alt };
+  const item = { kind: "image" as const, src, alt: image.alt, title: image.title ?? image.alt, ...(image.mime ? { mime: image.mime } : {}) };
   return isPlainView(view) ? item : { ...item, view };
 }
+// "Open original" shows the file as a page of its own. One decrypted in this
+// browser has the app's origin there, so only a raster picture may: never an
+// SVG, nor a file of unknown type. Files of the server come with its headers.
+export const opensOriginal = (item: { src: string; mime?: string }) => !/^blob:/i.test(item.src) || attachmentView({ mimeType: item.mime })?.kind === "image";
 // The view of an <img> as the page stores it (data-crop, data-rotate, data-flip).
 export const viewAttributesOf = (img: Pick<Element, "getAttribute">) => ({
   crop: img.getAttribute("data-crop"),

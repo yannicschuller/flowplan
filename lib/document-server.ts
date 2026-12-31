@@ -25,7 +25,7 @@ import { MEETING_LANGUAGES } from "./meeting-core";
 import { COLUMN_WIDTH_VALUES } from "./columns-block";
 import { cropAttribute, parseCrop } from "./image-view";
 import { cleanRecordValue, neutralRecordValues } from "./record-value-node";
-import { recentAttribute, statusColor, subPagesAttribute, tocLevel } from "./page-blocks";
+import { libraryNavAttribute, recentAttribute, statusColor, subPagesAttribute, tocLevel } from "./page-blocks";
 const dir = { name: "dir", multiple: false, values: ["ltr", "rtl", "auto"] };
 // Block and cell colours (#238, #240, lib/block-colors.ts) and toggle headings: only their names.
 const blockColorAttr = { name: "data-block-color", multiple: false, values: BLOCK_COLOR_VALUES };
@@ -63,6 +63,7 @@ const PAGE_BLOCK_ATTRS: [string, string, (raw: unknown) => string][] = [
   ["data-toc-block", "div", (raw) => String(tocLevel(raw))],
   ["data-sub-pages", "div", subPagesAttribute],
   ["data-recent-pages", "div", recentAttribute],
+  ["data-library-nav", "div", libraryNavAttribute],
   ["data-status-badge", "span", statusColor],
 ];
 function pageBlockAttributes(tagName: string, attribs: sanitize.Attributes) {
@@ -217,6 +218,7 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
         "data-toc-block",
         "data-sub-pages",
         "data-recent-pages",
+        "data-library-nav",
         "data-status-badge",
         // A live embed of a page or section (#809), cleaned below.
         "data-page-embed",
@@ -352,7 +354,7 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
       details: ["open", dir, blockColorAttr, toggleHeadingAttr],
       // The meeting block's language (on its <div data-meeting>), a
       // column's width, a file card at full width (#1000).
-      div: [meetingLanguageAttr, columnWidthAttr, { name: "data-display", multiple: false, values: ["full"] }],
+      div: [meetingLanguageAttr, columnWidthAttr, { name: "data-display", multiple: false, values: ["full", "pages"] }],
       // A date chip (#983, lib/date-chip-node.ts): its ISO value and zone.
       time: ["datetime", { name: "data-date-chip", multiple: false, values: [""] }, "data-zone"],
       // A video clip (lib/clips.ts) stays one, with its transcript (#1932).

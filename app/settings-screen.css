@@ -47,8 +47,10 @@
   font-weight: 500;
   cursor: pointer;
 }
-.sv-scope button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .sv-scope button:hover {
+    color: var(--text);
+  }
 }
 .sv-scope button[aria-selected="true"] {
   background: var(--bg);
@@ -159,8 +161,10 @@
 .sv-side-fold:disabled .sv-side-fold-caret {
   opacity: 0.4;
 }
-.sv-side-fold:disabled:hover {
-  background: none;
+@media (hover: hover) {
+  .sv-side-fold:disabled:hover {
+    background: none;
+  }
 }
 .sv-side-group .sv-side-list[hidden] {
   display: none;
@@ -184,8 +188,10 @@
   border-radius: var(--radius-md);
   color: var(--secondary);
 }
-.sv-side-fold-all:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .sv-side-fold-all:hover {
+    color: var(--text);
+  }
 }
 /* The search's line. */
 .sv-side-top {
@@ -241,9 +247,11 @@
   font-size: var(--text-md);
   text-decoration: none;
 }
-.sv-side-list a:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sv-side-list a:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sv-side-list a[aria-current="page"] {
   background: var(--blue-light);
@@ -907,9 +915,11 @@
   color: var(--text);
   text-decoration: none;
 }
-.sv-start-ring:hover,
-.sv-start-setup a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .sv-start-ring:hover,
+  .sv-start-setup a:hover {
+    background: var(--hover);
+  }
 }
 .sv-start-ring > span {
   display: grid;
@@ -1205,8 +1215,10 @@
   color: var(--text);
   text-decoration: none;
 }
-.sv-glance-panel h2 a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .sv-glance-panel h2 a:hover {
+    background: var(--hover);
+  }
 }
 .sv-glance-title {
   flex: 1;

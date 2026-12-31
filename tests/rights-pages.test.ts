@@ -42,7 +42,7 @@ test("the order of collections holds only those the person sees", async () => {
     const own = (await as(owner, { action: "collection.create", workspaceId: workspace, name: "Mine", query: "is:open" })).id;
     const order = async (user: typeof viewer) => {
       const outcome = await attempt(() => as(user, { action: "collection.reorder", workspaceId: workspace, order: [own, shared] }));
-      assert.ok(outcome.ok);
+      assert.equal(outcome.ok, user !== outsider);
       return (await all<{ collection_id: string }>("SELECT collection_id FROM collection_order WHERE user_id=?", user.id)).map((o) => o.collection_id);
     };
     assert.deepEqual(await order(viewer), [shared]);

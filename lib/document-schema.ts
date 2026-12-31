@@ -60,7 +60,7 @@ import { FunctionPlot } from "./function-plot-node";
 import { FlowDiagram } from "./flow-diagram-node";
 import { MetricBlock } from "./metric-node";
 import { QueryBlock } from "./query-block-node";
-import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock } from "./page-blocks-node";
+import { LibraryNavBlock, RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock } from "./page-blocks-node";
 import { PageEmbed } from "./page-embed-node";
 import { PluginBlock } from "./plugin-node";
 import { WorkflowButton } from "./workflow-button-node";
@@ -1060,6 +1060,7 @@ export const documentExtensions = [
   TocBlock,
   SubPagesBlock,
   RecentPagesBlock,
+  LibraryNavBlock,
   StatusBadge,
   PageEmbed,
   PluginBlock,
@@ -1252,8 +1253,12 @@ export const widthStyle = (width: unknown) =>
   Number(width) !== 100
     ? { style: `width: ${Number(width)}%` }
     : {};
-// data-display="full" on a file card shown at full width (#1000).
-const fullDisplay = (display: unknown) => (fileBlockDisplay(display) === "full" ? { "data-display": "full" } : {});
+// data-display on a file card shown at full width (#1000), "pages" on a PDF
+// with all its pages (#2001).
+const displayAttr = (attrs: Record<string, unknown>) => {
+  const display = fileBlockDisplay(attrs.display, attrs.kind);
+  return display === "compact" ? {} : { "data-display": display };
+};
 export const Media = Node.create({
   name: "media",
   group: "block",
@@ -1273,7 +1278,7 @@ export const Media = Node.create({
       // without it stay compact, new ones start at full width.
       display: {
         default: "compact",
-        parseHTML: (el: HTMLElement) => fileBlockDisplay(el.getAttribute("data-display")),
+        parseHTML: (el: HTMLElement) => fileBlockDisplay(el.getAttribute("data-display"), el.hasAttribute("data-pdf") ? "pdf" : ""),
       },
     };
   },
@@ -1469,7 +1474,7 @@ export const Media = Node.create({
           "data-pdf": src,
           "data-title": title || "PDF",
           class: "pdf-block",
-          ...fullDisplay(node.attrs.display),
+          ...displayAttr(node.attrs),
           ...widthStyle(node.attrs.width),
         },
         ["a", { href: src }, title || "PDF"],
@@ -1481,7 +1486,7 @@ export const Media = Node.create({
           "data-model": src,
           "data-title": title || "3D",
           class: "model-block",
-          ...fullDisplay(node.attrs.display),
+          ...displayAttr(node.attrs),
         },
         ["a", { href: src }, title || "3D"],
       ];
@@ -1492,7 +1497,7 @@ export const Media = Node.create({
           "data-html-file": "true",
           "data-title": title || "HTML",
           class: "html-block",
-          ...fullDisplay(node.attrs.display),
+          ...displayAttr(node.attrs),
         },
         ["a", { href: src }, title || "HTML"],
       ];
@@ -1503,7 +1508,7 @@ export const Media = Node.create({
           "data-sheet-file": "true",
           "data-title": title || "CSV",
           class: "sheet-block",
-          ...fullDisplay(node.attrs.display),
+          ...displayAttr(node.attrs),
         },
         ["a", { href: src }, title || "CSV"],
       ];
@@ -1514,7 +1519,7 @@ export const Media = Node.create({
           "data-office-file": "true",
           "data-title": title || "Office",
           class: "office-block",
-          ...fullDisplay(node.attrs.display),
+          ...displayAttr(node.attrs),
         },
         ["a", { href: src }, title || "Office"],
       ];

@@ -19,9 +19,11 @@ A date's **Time format** **Automatic** follows the reader's [time format](/langu
 
 You add a new property in any view with **⋯ → Add property …**, in tables also with **+** at the end of the column headers. {since=0.13.0}
 
+In an open record: **Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.17.2}
+
 A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
 
-If a date needs no time – for example in a form other people fill in – switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and **Remove time** stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only.
+If a date needs no time, switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and **Remove time** stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only.
 
 **URL, email and phone** properties show as links in tables, lists, boards, galleries and records: web addresses open in a new tab (shortened to host and path, the full address in the tooltip), email addresses in your mail app, phone numbers in your phone app. To change one, click the pencil next to the link (on hover or via Tab on a computer, always shown on phones) or the empty part of the cell; <kbd>Enter</kbd> saves, <kbd>Esc</kbd> discards. Only `http://` and `https://` addresses, email addresses and phone numbers become links – anything else stays plain text.
 
@@ -51,7 +53,7 @@ Renaming needs edit access to the property. For the [workspace tags](/database-p
 
 ## Sections in records {since=0.12.3}
 
-If a database has many properties, group them into named sections in the open record – say “Contact”, “Contract” and “Internal”. It takes the same rights as the [order of properties](/databases#records) and applies to all records of the database, in the side panel, the dialog, as a full page and on phones:
+If a database has many properties, group them into named sections in the open record, such as “Contact”. It takes the same rights as the [order of properties](/databases#records) and applies to all records of the database, in the side panel, the dialog, as a full page and on phones:
 
 - **Add:** open **Adjust layout** at the top of the record; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
 - **Put properties in:** drag one by its handle (`⋮⋮`) onto the heading or into the section, tap or click the handle and pick **Move to section**, or use ++⌥ ↑/↓++ on the handle, which also crosses the edge of a section.

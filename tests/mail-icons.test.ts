@@ -256,6 +256,38 @@ test("the limits: fetches per hour, icons per person", async () => {
   assert.equal(await stored(gina.id), icons.ICONS_PER_PERSON);
 });
 
+test("switched off for the instance: no website is asked, nothing is kept, the person's choice stays (#1995)", async () => {
+  const [jana, kim] = [await person("Jana"), await person("Kim")];
+  let calls = 0;
+  const deps = { fetch: async () => (calls++, ICON) };
+  await icons.mailIcons(jana.id, ["example.com"], deps);
+  assert.deepEqual([calls, await stored(jana.id)], [1, 1]);
+  // Two on their way while it is switched off: the one being asked is not
+  // kept, the one waiting behind it (the same domain) asks nothing.
+  let answer = () => {};
+  const first = icons.mailIcons(jana.id, ["example.org"], { fetch: () => (calls++, new Promise((resolve) => (answer = () => resolve(ICON)))) });
+  while (calls < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  const second = icons.mailIcons(kim.id, ["example.org"], deps);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await saveInstanceSettings({ mailClient: true, mailClientIcons: false });
+  assert.equal(await stored(jana.id), 0, "the kept ones are gone");
+  answer();
+  await first;
+  assert.deepEqual((await second).icons, { "example.org": null });
+  assert.deepEqual([calls, await stored(jana.id), await stored(kim.id)], [2, 0, 0]);
+
+  const request = () =>
+    handler.POST(new Request(`${ORIGIN}/api/mail/icons`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN, cookie: jana.cookie }, body: JSON.stringify({ domains: ["example.net"] }) }));
+  const names = asked.length;
+  const refused = await request();
+  assert.equal(refused.status, 403);
+  assert.match(((await refused.json()) as { error: string }).error, /instance/i);
+  assert.equal(asked.length, names, "not even a name was looked up");
+
+  await saveInstanceSettings({ mailClient: false, mailClientIcons: true });
+  assert.equal(await icons.mailIconsOn(jana.id), true);
+});
+
 test("POST /api/mail/icons: signed in, mail on, the switch on, strict input, a limit", async () => {
   const [hugo, ida] = [await person("Hugo"), await person("Ida", false)];
   const post = async (cookie: string, body: unknown, origin = ORIGIN) =>

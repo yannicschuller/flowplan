@@ -16,7 +16,7 @@ Links to pages and records stay valid even if they are renamed or moved. A link 
 
 Below a page, the arrow before **Linked from · 4** folds the list, as for **Related pages** and **Unlinked mentions**, on all pages and devices. {since=0.15.0}
 
-A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere, also in comments, search and published pages. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.
+A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports only the link text.
 
 Links have a thin underline; web links carry a small outward arrow after their text. **Settings → Appearance & language → Icon on external links** switches the arrow off on all devices and for pages you publish; in the **Share** dialog's **Web** tab, **Show ↗ arrow after links** changes it per publication ([Publish on the web](/publishing)). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead.
 
@@ -26,13 +26,15 @@ A page link can also show as a **card** across the full width, with the page's i
 
 ### Coloured mentions {since=0.14.2}
 
-A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's **⋯** menu, choose **Colour mentions by …** and pick a select property there; **No colour** switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the [properties](/database-properties)). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.
+A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's **⋯** menu, choose **Colour mentions by …** and pick a select property there; **No colour** switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the [properties](/database-properties)). Change the value or the colour, and the mentions follow. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain.
 
 ### A record's property in the text {since=0.17.1}
 
-A sentence can show a property's current value, such as a project's status. Find the record with `@`, press <kbd>→</kbd> on the hit (or tap the arrow in its row) and pick the property; <kbd>Esc</kbd> goes back. `/Property of a record` opens the same list.
+A sentence can show a property's current value. Find the record with `@`, press <kbd>→</kbd> on the hit (or tap the arrow in its row) and pick the property; <kbd>Esc</kbd> goes back. `/Property of a record` opens the same list.
 
-When the record changes, the text follows after a moment; a click opens the record. Only the reference is stored: everyone sees the value with their own permissions. Whoever may not read it sees **Not available**, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.
+When the record changes, the text follows; a click opens the record. Everyone sees the value with their own permissions; whoever may not read it sees **Not available**, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.
+
+In a record's own text, `@` also finds the record's properties, under **This record**, once you start typing. Or type `{{Property name}}`: it becomes the value, and undo gives the text back. Unknown names stay. [Templates](/templates#placeholders) use `{{…}}` differently. {since=0.17.2}
 
 Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=0.17.0}
 

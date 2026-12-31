@@ -15,7 +15,7 @@
 // background (components/unsent-sync.ts, #1561).
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { documentStoreName, olderStoreName, storeKnowsFormat } from "@/lib/document-format";
+import { documentStoreName, olderStoreName } from "@/lib/document-format";
 import { deviceLabel } from "@/lib/device-name";
 import { tr } from "@/lib/locale-tag";
 import { api, ApiError } from "./ui";
@@ -51,7 +51,7 @@ export async function rescueOlderGenerations(userId: string, pageId: string, row
     const current = documentStoreName(userId, pageId, rowId, generation);
     names = (await indexedDB.databases())
       .map((d) => d.name || "")
-      .filter((name) => name.startsWith(prefix) && name !== current && (storeKnowsFormat(name) || !name.slice(prefix.length).includes(":")));
+      .filter((name) => name.startsWith(prefix) && name !== current && /^[^:]+(?::\d+)?$/.test(name.slice(prefix.length)));
   } catch {
     return;
   }

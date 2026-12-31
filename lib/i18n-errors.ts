@@ -53,6 +53,16 @@ const exact: Record<string, string> = {
   "Der Server kann sich hier nicht selbst neu starten. Bitte den Container oder Dienst neu starten.": "The server cannot restart itself here. Please restart the container or service.",
   // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
+  // Mail checked by the server (#1981, lib/mail-fetch.ts).
+  "Der Mailserver hat die Anmeldung abgelehnt.": "The mail server refused the sign-in.",
+  "Das Zertifikat des Mailservers wurde abgelehnt.": "The mail server's certificate was refused.",
+  "Der Flowplan-Server darf sich mit diesem Mailserver nicht verbinden.": "The Flowplan server may not connect to this mail server.",
+  "Der Mailserver ist vom Flowplan-Server aus nicht erreichbar.": "The Flowplan server cannot reach the mail server.",
+  "Das Mail-Limit ist gerade ausgeschöpft. Bitte später erneut versuchen.": "The mail limit is used up right now. Please try again later.",
+  "Der Mail-Abruf auf dem Server ist auf dieser Instanz ausgeschaltet.": "Checking mail on the server is switched off on this instance.",
+  "Mehr Mailkonten kann der Server nicht abrufen.": "The server cannot check more mail accounts.",
+  "Schalte zuerst den Mail-Abruf auf dem Server ein.": "Switch on checking for new mail on the server first.",
+  "Website-Symbole neben Mails sind auf dieser Instanz ausgeschaltet.": "Website icons beside messages are switched off on this instance.",
   "Website-Symbole neben Mails sind bei dir ausgeschaltet.": "Website icons beside messages are switched off for you.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",
@@ -1643,7 +1653,7 @@ const exact: Record<string, string> = {
   "Hier können keine Spalten entstehen.": "Columns cannot be created here.",
   "Die Blöcke passen hier nicht in Spalten.": "The blocks do not fit into columns here.",
   "Spalten in Spalten gehen nur eine Ebene tief: In dieser Spalte sind keine weiteren möglich.": "Columns in columns go one level deep only: this column cannot hold any more.",
-  "Dieses Dokument nutzt Spalten, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses columns this window does not know yet. Please reload the page.",
+  "Dieses Dokument nutzt Blöcke, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses blocks this window does not know yet. Please reload the page.",
   "Dokument nicht gefunden.": "Document not found.",
   // Block links (#88, lib/block-links.ts).
   "Ungültiger Blocklink.": "Invalid block link.",
@@ -2702,6 +2712,7 @@ const exact: Record<string, string> = {
   "Dieser Server kann keine PDF-Seiten als Bild zeichnen. Lies die Datei als Text.": "This server cannot draw PDF pages as pictures. Read the file as text.",
   "Diese PDF-Seiten sind zu aufwendig. Lies weniger Seiten auf einmal oder die Datei als Text.": "These PDF pages take too much work. Read fewer pages at once, or the file as text.",
   "Der Text dieser Datei lässt sich nicht lesen; sie ist vielleicht beschädigt, geschützt oder zu groß.": "The text of this file cannot be read; it may be damaged, protected or too large.",
+  "display=pages gibt es in ::file nur für PDFs.": "display=pages in ::file is only for PDFs.",
   "::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).": "::file needs id=<file id> (the id from /api/files/<id>).",
   "Diese Datei gibt es nicht oder du kannst sie nicht lesen.": "This file does not exist or you cannot read it.",
   "Diese Einbettung (url=) gibt es in diesem Text nicht. Eine neue fügst du in Flowplan ein; hier geht ein Link oder ::linkcard.":
@@ -2969,6 +2980,8 @@ const patterns: [RegExp, string][] = [
   [/^Speicherkontingent des Arbeitsbereichs reicht nicht \((.+) von (.+) MB belegt, benötigt zusätzlich (.+)\)\.$/, "The workspace's storage quota is not enough ($1 of $2 MB used, $3 more needed)."],
   [/^Ungültiger Wert für „(.+)“\.$/, "Invalid value for “$1”."],
   [/^„(.+)“ enthält Eigenschaften oder Einträge mit eigenen Rechten\. Nur Besitzer verschieben sie in einen anderen Arbeitsbereich\.$/, "“$1” contains properties or records with their own access rights. Only owners move it to another workspace."],
+  [/^„(.+)“ ist über die Seiteneigenschaft „(.+)“ mit Seiten verknüpft, die nicht mitverschoben werden\. Leere sie dort, bevor du in einen anderen Arbeitsbereich verschiebst\.$/, "“$1” is linked through the page property “$2” to pages that are not moved along. Clear it there before moving to another workspace."],
+  [/^(.+): Verknüpfte Einträge einer Seite setzt die KI nicht\.$/, "$1: the AI does not set the linked records of a page."],
   [/^„(.+)“ ist über die Eigenschaft „(.+)“ mit einer Datenbank verknüpft, die nicht mitverschoben wird\. Löse die Relation, bevor du in einen anderen Arbeitsbereich verschiebst\.$/, "“$1” is linked through the property “$2” to a database that is not moved along. Remove the relation before moving to another workspace."],
   [/^Die Seite konnte nicht geladen werden: (.+)$/, "The page could not be loaded: $1"],
   [/^NetBox antwortet mit Fehler (\d+)\.$/, "NetBox answers with error $1."],

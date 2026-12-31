@@ -75,7 +75,9 @@ export function SaveStatusBadge({ store, online }: { store: SaveStatusStore; onl
     <CrossFade className={`save-status${quiet ? " save-status-quiet" : ""}${alert ? " save-status-alert" : ""}`} value={`${online}:${label}`}>
       {/* The icon after the text, so it stays put while the text
           changes its width. */}
-      <span>{label}</span>
+      {/* "Saved" beside "Offline" said two things at once to a screen reader:
+          the offline status tells it both in one message (#1990). */}
+      <span aria-hidden={(!online && ["saved", "changes-saved"].includes(key)) || undefined}>{label}</span>
       {online && (alert || key === "retrying" ? <CloudWarning size={15} weight="bold" aria-hidden /> : <CloudCheck size={15} aria-hidden />)}
     </CrossFade>
   );

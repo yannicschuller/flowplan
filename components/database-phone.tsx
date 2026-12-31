@@ -865,6 +865,7 @@ export function PhoneQuickAdd({
   titleName,
   editor,
   preview,
+  templates,
   onSave,
 }: {
   fields: { id: string; name: string; icon: ReactNode }[];
@@ -874,7 +875,10 @@ export function PhoneQuickAdd({
   editor: (fieldId: string, value: unknown, onChange: (value: unknown) => void, done: () => void) => ReactNode;
   // A chosen value as the row shows it (null: none yet).
   preview: (fieldId: string, value: unknown) => ReactNode | null;
-  onSave: (title: string, values: Record<string, unknown>) => Promise<unknown>;
+  // The row that chooses a record template (#2004); missing without any.
+  // undefined: the view's default, null: an empty record.
+  templates?: (chosen: string | null | undefined, choose: (templateId: string | null) => void) => ReactNode;
+  onSave: (title: string, values: Record<string, unknown>, template?: string | null) => Promise<unknown>;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -883,6 +887,8 @@ export function PhoneQuickAdd({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(0);
   const [editing, setEditing] = useState<string | null>(null);
+  // Stays for "Save & next".
+  const [template, setTemplate] = useState<string | null>();
   const input = useRef<HTMLInputElement>(null);
   const reset = () => {
     setTitle("");
@@ -891,7 +897,7 @@ export function PhoneQuickAdd({
   const save = async (next: boolean) => {
     if (!title.trim() || busy) return;
     setBusy(true);
-    const result = await onSave(title, values).catch(() => null);
+    const result = await onSave(title, values, template).catch(() => null);
     setBusy(false);
     if (!result) return;
     // A record made: the tick a completed one gets.
@@ -904,6 +910,7 @@ export function PhoneQuickAdd({
   const field = fields.find((f) => f.id === editing);
   useRegisterPhoneNew(() => {
     reset();
+    setTemplate(undefined);
     setSaved(0);
     setOpen(true);
   });
@@ -934,8 +941,9 @@ export function PhoneQuickAdd({
               onChange={(e) => setTitle(e.target.value)}
               enterKeyHint="done"
             />
-            {fields.length > 0 && (
+            {(fields.length > 0 || templates) && (
               <div className="phone-rows" role="group" aria-label={t("Eigenschaften", "Properties")}>
+                {templates?.(template, setTemplate)}
                 {fields.map((f) => {
                   const shown = values[f.id] === undefined ? null : preview(f.id, values[f.id]);
                   return (

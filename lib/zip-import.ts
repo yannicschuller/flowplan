@@ -797,7 +797,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           if (numberedInFrontmatter(data)) await run("UPDATE pages SET caption_numbers=1 WHERE id=?", pid);
           // Tags and properties (#70): known properties by name; other keys
           // become properties when the person manages them.
-          const { meta, consumed } = await frontmatterMeta(data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
+          const { meta, consumed } = await frontmatterMeta(data, workspaceId, people, { createDefinitions: manageProperties, spaceId, reader: user });
           await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
           return consumed;
         });

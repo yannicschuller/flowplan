@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { ArrowSquareOut, Lightbulb } from "@phosphor-icons/react";
 import type { Recommendations } from "@/lib/recommendations-data";
-import { DEFAULT_THRESHOLDS, RECOMMENDATION_IDS, THRESHOLD_LIMITS, type RecommendationId, type Thresholds } from "@/lib/recommendations";
+import { DEFAULT_THRESHOLDS, RECOMMENDATION_IDS, THRESHOLD_LIMITS, type RecommendationId, type Sentence, type Thresholds } from "@/lib/recommendations";
 import { ConfirmButton, CopyButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
@@ -18,6 +18,14 @@ import { dateTime } from "./monitoring-format";
 
 type T = (de: string, en: string) => string;
 
+// A reason's sentence; the name in it (an AI feature) in the reader's language too.
+function sentence(t: T, [de, en, name]: Sentence) {
+  if (!name) return t(de, en);
+  const shown = t(...name);
+  return t(de.replace(name[0], () => shown), en.replace(name[1], () => shown));
+}
+
+// i18n-table: 1 – the rules' names
 const RULE_NAMES: Record<RecommendationId, [string, string]> = {
   "scale-up": ["Mehr Leistung einplanen", "Plan for more capacity"],
   "over-provisioned": ["Limits zu großzügig", "Limits too generous"],
@@ -40,6 +48,7 @@ const RULE_NAMES: Record<RecommendationId, [string, string]> = {
 };
 // Shares are edited in %, the rest as they are.
 const SHARES = new Set<keyof Thresholds>(["cpuHigh", "memHigh", "cpuLow", "memLow", "diskUsed", "aiFeatureShare", "memGrowth"]);
+// i18n-table: 1 – the thresholds' names
 const THRESHOLD_NAMES: Record<keyof Thresholds, [string, string]> = {
   cpuHigh: ["CPU hoch ab (% des Limits)", "CPU high from (% of the limit)"],
   memHigh: ["RAM hoch ab (% des Limits)", "RAM high from (% of the limit)"],
@@ -94,7 +103,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                   <strong>{t(r.title[0], r.title[1])}</strong>
                   <StatusBadge tone={r.level === "warn" ? "warn" : "info"}>{r.level === "warn" ? t("Wichtig", "Important") : t("Tipp", "Tip")}</StatusBadge>
                 </div>
-                <p>{t(r.reason[0], r.reason[1])}</p>
+                <p>{r.reasons.map((s) => sentence(t, s)).join(" ")}</p>
                 <p className="muted">
                   {t(r.action[0], r.action[1])}{" "}
                   <a href={t(r.docs[0], r.docs[1])} target="_blank" rel="noopener noreferrer">
@@ -173,7 +182,7 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
             {RECOMMENDATION_IDS.map((id) => (
               <li key={id}>
                 <span>{t(RULE_NAMES[id][0], RULE_NAMES[id][1])}</span>
-                <Switch checked={!off.includes(id)} label={t(`${RULE_NAMES[id][0]} prüfen`, `Check ${RULE_NAMES[id][1]}`)} onChange={(on) => setOff((o) => (on ? o.filter((x) => x !== id) : [...o, id]))} />
+                <Switch checked={!off.includes(id)} label={t(`${t(...RULE_NAMES[id])} prüfen`, `Check ${t(...RULE_NAMES[id])}`)} onChange={(on) => setOff((o) => (on ? o.filter((x) => x !== id) : [...o, id]))} />
               </li>
             ))}
           </ul>

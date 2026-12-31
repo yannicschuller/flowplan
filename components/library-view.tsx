@@ -8,10 +8,10 @@
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
 import { formatHeaders } from "@/lib/document-format";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
-import { ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
+import { ArrowLeft, BookOpen, Books, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { SearchFailed } from "./load-state";
 import { PageIcon } from "./ui";
@@ -19,6 +19,7 @@ import { EmptyState } from "./ui-kit";
 import { CoverFrame } from "./cover-frame";
 import { SpaceIcon } from "./space-appearance";
 import { ReadOnlyDocument } from "./read-only-document";
+import { BookCard, Contents, ContentsPage, chapterHref, pagesLabel, untitled } from "./library-parts";
 import { LibraryCreateDialog, type LibraryCreate } from "./library-create-dialog";
 import { relativeTime } from "./home/format";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -34,24 +35,15 @@ import {
   opensAsOverview,
   type LibraryBook,
   type LibraryChapter,
-  type LibraryEntry,
 } from "@/lib/library";
 import { titleInField } from "@/lib/untitled";
 import type { Page, Space } from "@/lib/types";
 
 type Hit = { id: string; rowId?: string; title: string; pageTitle?: string; icon: string; kind: string; snippet: string };
-type T = ReturnType<typeof useT>;
 
 const pageHref = (id: string) => pageLocationHash({ pageId: id });
 // A book's or chapter's own text in the editor.
 const editHref = (id: string) => pageLocationHash({ pageId: id, edit: true });
-const untitled = (t: T, title: string) => title || t("Ohne Titel", "Untitled");
-const pagesLabel = (t: T, n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
-// Where a chapter of the contents leads: its overview, or the page itself
-// when it is not a document (a database as a chapter).
-const chapterHref = (spaceId: string, bookId: string, chapter: LibraryChapter<Page>) =>
-  opensAsOverview(chapter.page, 1) ? `#${libraryHash(spaceId, bookId, chapter.page.id)}` : pageHref(chapter.page.id);
-
 export default function LibraryView({
   space,
   pages,
@@ -192,7 +184,11 @@ export default function LibraryView({
           ) : book && chapter ? (
             <ChapterPages chapter={chapter} />
           ) : book ? (
-            <Contents book={book} spaceId={space.id} canEdit={canEdit} onAdd={(c) => setCreate(newPageIn(c))} />
+            <Contents
+              chapters={book.chapters}
+              hrefOf={(c) => chapterHref(space.id, book.page.id, c.page)}
+              onAdd={canEdit ? (c) => setCreate(newPageIn(c as LibraryChapter<Page>)) : undefined}
+            />
           ) : books.length ? (
             <ul className="library-books" aria-label={t("Bücher", "Books")}>
               {books.map((b) => (
@@ -215,32 +211,6 @@ export default function LibraryView({
       )}
       <LibraryCreateDialog create={create} shelf={space.name} onClose={() => setCreate(null)} onCreate={created} />
     </div>
-  );
-}
-
-export function BookCard({ book, spaceId, clock }: { book: LibraryBook<Page>; spaceId: string; clock: number | null }) {
-  const t = useT();
-  const locale = useLocale();
-  const cover = book.page.cover || "";
-  return (
-    <a className="library-book" href={`#${libraryHash(spaceId, book.page.id)}`} data-prefetch-page={book.page.id}>
-      {cover ? (
-        <CoverFrame className="library-book-cover" cover={cover} image={!!imageFileId(cover)} />
-      ) : (
-        <span className="library-book-cover plain" aria-hidden />
-      )}
-      <span className="library-book-icon" aria-hidden>
-        <PageIcon name={shownPageIcon(book.page.icon, book.page.kind)} size={26} />
-      </span>
-      <span className="library-book-title">{untitled(t, book.page.title)}</span>
-      <span className="library-book-meta">
-        <span>{pagesLabel(t, book.pages)}</span>
-        {book.chapters.length > 0 && (
-          <span>{book.chapters.length === 1 ? t("1 Kapitel", "1 chapter") : t(`${book.chapters.length} Kapitel`, `${book.chapters.length} chapters`)}</span>
-        )}
-        {book.updatedAt && <span>{t(`Bearbeitet ${relativeTime(book.updatedAt, clock, locale)}`, `Edited ${relativeTime(book.updatedAt, clock, locale)}`)}</span>}
-      </span>
-    </a>
   );
 }
 
@@ -475,86 +445,6 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   );
 }
 
-// The table of contents: chapters with their pages, each chapter folds.
-function Contents({ book, spaceId, canEdit, onAdd }: { book: LibraryBook<Page>; spaceId: string; canEdit: boolean; onAdd: (chapter: LibraryChapter<Page>) => void }) {
-  const t = useT();
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const baseId = useId();
-  if (!book.chapters.length)
-    return (
-      <EmptyState
-        size="sm"
-        icon={<BookOpen />}
-        title={t("Noch keine Kapitel", "No chapters yet")}
-        text={t("Kapitel ordnen die Seiten des Buchs – erstelle das erste.", "Chapters hold the book's pages – create the first one.")}
-      />
-    );
-  return (
-    <nav aria-label={t("Inhaltsverzeichnis", "Table of contents")}>
-      <h2 className="library-contents-heading">{t("Inhalt", "Contents")}</h2>
-      <ol className="library-contents">
-        {book.chapters.map((chapter, i) => {
-          const open = !closed.has(chapter.page.id);
-          const listId = `${baseId}-${i}`;
-          return (
-            <li key={chapter.page.id} className="library-chapter">
-              <div className="library-chapter-row">
-                {chapter.pages.length > 0 ? (
-                  <button
-                    type="button"
-                    className="icon-button library-fold"
-                    aria-expanded={open}
-                    aria-controls={listId}
-                    aria-label={open ? t(`${untitled(t, chapter.page.title)} zuklappen`, `Collapse ${untitled(t, chapter.page.title)}`) : t(`${untitled(t, chapter.page.title)} aufklappen`, `Expand ${untitled(t, chapter.page.title)}`)}
-                    onClick={() =>
-                      setClosed((prev) => {
-                        const next = new Set(prev);
-                        if (open) next.add(chapter.page.id);
-                        else next.delete(chapter.page.id);
-                        return next;
-                      })
-                    }
-                  >
-                    <CaretRight size={12} className={open ? "open" : undefined} aria-hidden />
-                  </button>
-                ) : (
-                  <span className="library-fold" aria-hidden />
-                )}
-                <span className="library-chapter-number" aria-hidden>
-                  {i + 1}
-                </span>
-                <a className="library-chapter-link" href={chapterHref(spaceId, book.page.id, chapter)} data-prefetch-page={chapter.page.id}>
-                  <PageIcon name={shownPageIcon(chapter.page.icon, chapter.page.kind)} size={16} />
-                  <span>{untitled(t, chapter.page.title)}</span>
-                </a>
-                <span className="library-count">{pagesLabel(t, chapter.below)}</span>
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="icon-button library-add"
-                    title={t(`Seite in ${untitled(t, chapter.page.title)} hinzufügen`, `Add page in ${untitled(t, chapter.page.title)}`)}
-                    aria-label={t(`Seite in ${untitled(t, chapter.page.title)} hinzufügen`, `Add page in ${untitled(t, chapter.page.title)}`)}
-                    onClick={() => onAdd(chapter)}
-                  >
-                    <Plus size={14} />
-                  </button>
-                )}
-              </div>
-              {chapter.pages.length > 0 && open && (
-                <ul id={listId} className="library-pages">
-                  {chapter.pages.map((entry) => (
-                    <ContentsPage key={entry.page.id} entry={entry} />
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
 // A chapter's pages, as in the book's contents.
 function ChapterPages({ chapter }: { chapter: LibraryChapter<Page> }) {
   const t = useT();
@@ -571,19 +461,6 @@ function ChapterPages({ chapter }: { chapter: LibraryChapter<Page> }) {
         ))}
       </ul>
     </nav>
-  );
-}
-
-function ContentsPage({ entry }: { entry: LibraryEntry<Page> }) {
-  const t = useT();
-  return (
-    <li>
-      <a href={pageHref(entry.page.id)} data-prefetch-page={entry.page.id}>
-        <PageIcon name={shownPageIcon(entry.page.icon, entry.page.kind)} size={15} />
-        <span>{untitled(t, entry.page.title)}</span>
-      </a>
-      {entry.below > 0 && <span className="library-count">+{entry.below}</span>}
-    </li>
   );
 }
 

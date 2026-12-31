@@ -42,3 +42,23 @@ test("#1354: what a (hover: hover) block hides stays shown where a touch screen 
   }
   assert.deepEqual(missing, [], "add `and (not (any-pointer: coarse))` to these queries");
 });
+
+// A finger has no hover: after a tap the browser keeps `:hover` on whatever
+// lies there now, so a row of the page that just opened looked chosen. A
+// rule that only highlights under the pointer (colours, borders, shadow)
+// stands in a `(hover: hover)` block; the press itself answers through
+// data-pressing (components/touch-feedback.tsx).
+const HIGHLIGHT = /^(?:background(?:-color)?|color|border(?:-(?:top|right|bottom|left))?-color|box-shadow|text-decoration(?:-color|-line)?|outline-color|fill|stroke)$/;
+test("a highlight under the pointer never applies by touch", () => {
+  const found: string[] = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+    let css = readFileSync(join(dir, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+    for (const { query, body } of mediaBlocks(css)) if (/hover/.test(query)) css = css.replace(body, body.replace(/[^\n]/g, " "));
+    for (const rule of css.matchAll(/([^{}]*:hover[^{}]*)\{([^{}]*)\}/g)) {
+      const selectors = rule[1].split(/,(?![^(]*\))/).filter((s) => s.includes(":hover") && !/:(?:is|not)\([^)]*:hover/.test(s));
+      const props = [...rule[2].matchAll(/(?:^|;)\s*([\w-]+)\s*:/g)].map((m) => m[1]);
+      if (selectors.length && props.length && props.every((p) => HIGHLIGHT.test(p))) found.push(`app/${file}:${css.slice(0, rule.index + rule[1].length).split("\n").length} ${selectors[0].trim()}`);
+    }
+  }
+  assert.deepEqual(found, [], "put these rules into `@media (hover: hover) { … }`");
+});

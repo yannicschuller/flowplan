@@ -35,7 +35,7 @@ import { hasOwnOptions, optionColor, type OptionColor } from "./option-colors";
 import { isTagField } from "./page-properties";
 import { contextTags } from "./page-properties-server";
 import { pageRole } from "./permissions";
-import { isRecordValueField, mapRecordValues, RECORD_VALUES_LIMIT, recordValueKey, recordValuesIn, type RecordValueRef } from "./record-value-node";
+import { mapRecordValues, RECORD_VALUES_LIMIT, recordValueKey, recordValuesIn, suitableProperty, type RecordValueRef } from "./record-value-node";
 import { relatedData, relatedForRows, schemaReader } from "./related-data";
 import { visibleRows } from "./row-access";
 import type { Field, Identity, Page, Row } from "./types";
@@ -63,10 +63,6 @@ export type RecordValueOptions = {
 };
 
 const MAX_TEXT = 300;
-// A line of file names says little in a sentence and names files the text
-// does not carry along.
-const UNSUITABLE = new Set<Field["type"]>(["files"]);
-export const suitableProperty = (field: Pick<Field, "id" | "type">) => !UNSUITABLE.has(field.type) && isRecordValueField(field.id);
 const ELSEWHERE = new Set<Field["type"]>(["relation", "rollup", "formula"]);
 const PEOPLE = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
 const RAW_TEXT = new Set<Field["type"]>(["date", "last_contact", "next_step", "created_at", "updated_at"]);

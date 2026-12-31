@@ -110,8 +110,10 @@
 .sheet-grid td.is-number {
   text-align: right;
 }
-.sheet-grid tbody tr:hover > td {
-  background: var(--hover);
+@media (hover: hover) {
+  .sheet-grid tbody tr:hover > td {
+    background: var(--hover);
+  }
 }
 /* Column letters and the header row stay on top, row numbers on the left. */
 .sheet-letters th,
@@ -162,9 +164,11 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.sheet-letters button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sheet-letters button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sheet-letters button:focus-visible {
   outline: 2px solid var(--blue);
@@ -218,9 +222,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.sheet-tab:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sheet-tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sheet-tab[aria-selected="true"] {
   border-top-color: var(--blue);

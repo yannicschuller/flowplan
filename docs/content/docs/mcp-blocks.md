@@ -31,10 +31,11 @@ Normales Markdown deckt Überschriften, Listen, Aufgaben, Tabellen, Hinweisboxen
 | `::linkcard[Titel]{url="https://…" description="…"}` | Eine Linkkarte (nur https) |
 | `::embed[Seite]{page=<ID> heading="Abschnitt"}` | Eine [eingebettete Seite](/links-and-mentions#seiten-einbetten) oder ein Abschnitt daraus |
 | `![[Seite#Abschnitt]]` | Dasselbe über den Titel, wie in Obsidian |
-| `::file[Plan.pdf]{id=<Datei-ID>}` | Eine hochgeladene Datei, sichtbar in der Seite: PDF, Video, Audio, Tabelle, Office- und 3D-Datei. `display=compact` zeigt die kleine Karte, `width` (25, 50, 75) die Breite {since=0.17.1} |
+| `::file[Plan.pdf]{id=<Datei-ID>}` | Eine hochgeladene Datei, sichtbar in der Seite: PDF, Video, Audio, Tabelle, Office- und 3D-Datei. `display=compact` zeigt die kleine Karte, `width` (25, 50, 75) die Breite {since=0.17.1}, `display=pages` bei PDFs alle Seiten untereinander {since=0.17.2} |
 | `::toc{depth=3}` | Inhaltsverzeichnis bis Überschriftenebene 1–4 |
 | `::subpages{depth=1 sort=tree}` | Die Unterseiten-Liste (`depth` 1–3, `sort` `tree`, `title` oder `updated`) |
 | `::recent{scope=space limit=10}` | Zuletzt geänderte Seiten (`scope` `space` oder `workspace`) |
+| `::library{book=<Seiten-ID>}` | Ein Buch der Bibliothek zum Navigieren, mit `shelf=<Bereichs-ID>` ein Regal, ohne beides das Buch der Seite; `view=covers` zeigt Karten {since=0.17.2} |
 
 Spalten sind ein Behälter: zwei bis vier `:::column`-Blöcke in `::::columns`, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. `width` ist der Anteil in Prozent (20–80):
 

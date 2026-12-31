@@ -119,9 +119,13 @@
   border: 0;
   border-radius: var(--radius-md);
 }
-.inbox .notification-item:hover,
 .inbox .notification-item:focus-within {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .inbox .notification-item:hover {
+    background: var(--hover);
+  }
 }
 .inbox .notification-item.nested {
   margin-left: 28px;

@@ -345,6 +345,8 @@ class Converter {
         return this.unsupported(out, t("Unterseiten", "Sub-pages"));
       case "recentPages":
         return this.unsupported(out, t("Zuletzt geändert", "Recently changed"));
+      case "libraryNav":
+        return this.unsupported(out, t("Buch oder Regal", "Book or shelf"));
       case "tocBlock": {
         const level = tocLevel(a.config);
         const headings = this.headings().filter((h) => h.level <= level);

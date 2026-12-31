@@ -26,9 +26,11 @@
   justify-content: center;
   border-radius: var(--radius-sm);
 }
-.dp-head .dp-nav:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .dp-head .dp-nav:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .dp-head .dp-nav:disabled {
   opacity: var(--disabled-opacity);
@@ -109,8 +111,10 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.dp-day:hover:not([aria-disabled="true"]) {
-  background: var(--hover);
+@media (hover: hover) {
+  .dp-day:hover:not([aria-disabled="true"]) {
+    background: var(--hover);
+  }
 }
 .dp-day.outside {
   color: var(--muted);
@@ -175,9 +179,11 @@
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
 }
-.date-picker-foot .text-button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .date-picker-foot .text-button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .date-picker-popover {
   position: fixed;
@@ -222,10 +228,15 @@
   justify-content: center;
   border-radius: var(--radius-sm);
 }
-.date-picker-button:hover:not(:disabled),
 .date-picker-button[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .date-picker-button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 /* With a mouse the shared picker replaces the browser's: its calendar icon
    goes (Chromium, Safari); typing in the field stays. Touch screens keep
@@ -247,10 +258,15 @@
   align-items: center;
   gap: 4px;
 }
-.date-actions .date-calendar-toggle:hover,
 .date-actions .date-calendar-toggle[aria-expanded="true"] {
   color: var(--accent-strong);
   background: var(--blue-light);
+}
+@media (hover: hover) {
+  .date-actions .date-calendar-toggle:hover {
+    color: var(--accent-strong);
+    background: var(--blue-light);
+  }
 }
 /* Narrow places (a phone, the sidebar): smaller days. */
 @media (max-width: 380px) {

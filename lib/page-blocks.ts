@@ -6,6 +6,7 @@
 //   <div data-toc-block="3"></div>              headings down to level 3
 //   <div data-sub-pages='{"depth":2,…}'></div>  this page's sub-pages
 //   <div data-recent-pages='{"scope":…}'></div> recently updated pages
+//   <div data-library-nav='{"view":…}'></div> a shelf or book of the library (#1980)
 //   <span data-status-badge="green">Done</span> an inline status badge
 //
 // The lists are worked out for whoever reads the page (lib/page-blocks-server.ts);
@@ -53,6 +54,28 @@ export function recentConfig(raw: unknown): RecentConfig {
   };
 }
 export const recentAttribute = (raw: unknown) => JSON.stringify(recentConfig(raw));
+
+// A shelf (a space shown as a library) or one of its books as navigation
+// (#1980). A book is named by its page alone; without either it is the book
+// the page itself is in. Displays: the contents as a list, or cards with covers.
+export const LIBRARY_VIEWS = ["list", "covers"] as const;
+export type LibraryNavConfig = { shelf?: string; book?: string; view: (typeof LIBRARY_VIEWS)[number] };
+const uuid = (value: unknown) => (typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : "");
+export function libraryNavConfig(raw: unknown): LibraryNavConfig {
+  const o = object(raw);
+  const view = pick(LIBRARY_VIEWS, o.view, "list");
+  const book = uuid(o.book),
+    shelf = uuid(o.shelf);
+  return book ? { book, view } : shelf ? { shelf, view } : { view };
+}
+export const libraryNavAttribute = (raw: unknown) => JSON.stringify(libraryNavConfig(raw));
+// In a copy or an import: the copied book or shelf; others stay as they are.
+export function remapLibraryNav(attrs: Record<string, string>, pages: ReadonlyMap<string, string>, spaces?: ReadonlyMap<string, string>) {
+  if (!attrs["data-library-nav"]) return attrs;
+  const { shelf, book, view } = libraryNavConfig(attrs["data-library-nav"]);
+  attrs["data-library-nav"] = libraryNavAttribute({ view, book: book && (pages.get(book) ?? book), shelf: shelf && (spaces?.get(shelf) ?? shelf) });
+  return attrs;
+}
 
 // The deepest heading level the table of contents lists (1–4, default 3).
 export const tocLevel = (raw: unknown) => {

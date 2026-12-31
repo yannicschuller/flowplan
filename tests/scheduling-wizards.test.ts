@@ -132,7 +132,7 @@ test("meeting: the server takes the wizard's payload whole – and leaves nothin
   assert.equal((await all("SELECT id FROM pages WHERE workspace_id=?", wid)).length, before.pages);
 });
 
-test("meeting: a whole day (#1901) – the day alone, without reminder, guest link or page", () => {
+test("meeting: a whole day (#1901) – the day alone, without guest link or page, a reminder only when chosen", () => {
   const d = { ...wizard.defaultMeetingDraft({ start: "2030-01-04T09:00", zone: "Europe/Berlin", spaceId: "s1", allDay: true }), title: "Team day", guestLink: true };
   assert.equal(d.spaceId, "");
   assert.deepEqual(wizard.meetingProblems(d), []);
@@ -142,6 +142,11 @@ test("meeting: a whole day (#1901) – the day alone, without reminder, guest li
   assert.equal(body.duration, 1440);
   assert.equal(body.remindMin, 0);
   assert.equal(body.guestLink, undefined);
+  // Its own reminder (#1994), kept apart from the one of a time.
+  const evening = { ...d, dayRemind: wizard.ALL_DAY_REMIND.evening };
+  const remindOf = (draft: typeof d) => wizard.meetingPayload(draft, { workspaceId: "w", guestLinks: true, mail: true }).remindMin;
+  assert.equal(remindOf(evening), 360);
+  assert.equal(remindOf({ ...evening, allDay: false }), 10);
   // Switched off again it has the time it was opened with; a poll votes on times.
   const timed = wizard.meetingPayload({ ...d, allDay: false }, { workspaceId: "w", guestLinks: true, mail: true });
   assert.deepEqual([timed.start, timed.duration, timed.allDay, timed.guestLink], ["2030-01-04T09:00", 30, undefined, true]);

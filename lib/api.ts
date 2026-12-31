@@ -47,7 +47,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
-import { deviceClock, setUserClock, userClock } from "./user-clock";
+import { deviceClock, deviceZone, setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "./user-postpone-options";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
@@ -290,6 +290,7 @@ import { remapViewReferences } from "./view-references";
 import { remapLinkedAttributes } from "./linked-view-references";
 import { remapRecordValue } from "./record-value-node";
 import { remapFlowletBindings, templateFlowlets } from "./flowlet-copy";
+import { remapLibraryNav } from "./page-blocks";
 import { transformFilterGroup } from "./database-filters";
 import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
@@ -659,6 +660,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // The device clock the server knows for the person (#1276): the page
     // reports its own once per session when it differs (PUT /api/me/device-clock).
     deviceHours24: await deviceClock(user.id),
+    // … and the device's time zone (#1994), reported the same way.
+    deviceZone: await deviceZone(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
     // The postpone options of My tasks (#1031, lib/postpone-options.ts).
@@ -906,7 +909,7 @@ export async function pageData(user: Identity, pid: string, options: { presence?
           lastView: await lastView(user, data.page.id),
         }
       : {};
-  const properties = await pageMetaFor(data.page);
+  const properties = await pageMetaFor(user, data.page);
   // A draft of a saved page template (#461): which one, for its bar.
   const draft = data.page.template_draft ? { templateDraft: await templateDraftInfo(user, data.page) } : {};
   // Whether this person collapsed the bar (#83; null: the default applies),
@@ -2086,7 +2089,7 @@ async function runCommand(
         // frontmatter with nothing else is not repeated in the text.
         const front = b.format === "markdown" ? splitFrontmatter(content) : null;
         const frontMeta = front
-          ? (await frontmatterMeta(front.data, wid(), await memberByName(wid()), { createDefinitions: await canManageScope(user, wid(), sid), spaceId: sid }))
+          ? (await frontmatterMeta(front.data, wid(), await memberByName(wid()), { createDefinitions: await canManageScope(user, wid(), sid), spaceId: sid, reader: user }))
           : null;
         const frontTaken =
           !!front &&
@@ -2194,6 +2197,7 @@ async function runCommand(
               },
             );
             remapFlowletBindings(attrs, mapped);
+            remapLibraryNav(attrs, mapped);
             remapRecordValue(attrs, mapped, rowIds);
             if (attrs.href) {
               // Page links and block links (#88) to copied pages.
@@ -2520,7 +2524,7 @@ async function runCommand(
         if (initialValues && Object.keys(initialValues).length) {
           const page = await requirePage(user, created, true);
           if (await isEncryptedPage(page)) throw new HttpError(409, "Seiten verschlüsselter Bereiche haben keine Tags und Eigenschaften.");
-          await setPageValues(page, initialValues);
+          await setPageValues(user, page, initialValues);
         }
         // Placeholders of a document template, filled once from the new
         // page's title and properties (#653), in the creator's time zone.
@@ -3690,7 +3694,8 @@ async function runCommand(
             for (const t of data.rowTemplates)
               await run(
                 "INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)",
-                id(),
+                // Its own id where it is free: views and automations name it.
+                uuid.safeParse(t.id).success && !(await one("SELECT 1 FROM row_templates WHERE id=?", t.id)) ? t.id : id(),
                 p.id,
                 t.name,
                 JSON.stringify(t.cells),
@@ -4073,12 +4078,13 @@ async function runCommand(
       }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
-        const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
+        const selectedTemplate = await selectedRowTemplate(pid(), b.templateId, b.templateOptional === true);
+        const rid = b.rowId ? uuid.parse(b.rowId) : id();
         // A template opened for editing keeps its placeholders, with the
         // properties' current names (lib/record-template-apply.ts).
         const template =
           selectedTemplate && b.rawTemplate === true
-            ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields) }
+            ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields, rid) }
             : selectedTemplate;
         let given = z.record(z.string(), z.unknown()).parse(b.cells || {});
         // An API token's values are checked like every edit (#1563); not for
@@ -4167,7 +4173,6 @@ async function runCommand(
         if (JSON.stringify(cells).length > 200000)
           throw new HttpError(413, "Datensatz zu groß.");
         // Records created offline bring their own id; a repeat is a no-op.
-        const rid = b.rowId ? uuid.parse(b.rowId) : id();
         if (b.rowId) {
           const existing = await one<{ page_id: string }>(
             "SELECT page_id FROM rows WHERE id=?",
@@ -5130,6 +5135,7 @@ async function runCommand(
       case "tag.merge":
       case "tag.reorder":
       case "property.save":
+      case "property.target":
       case "property.delete":
       case "property.reorder":
         result = await pagePropertiesCommand(user, action, b, write);
@@ -6337,6 +6343,8 @@ async function runCommand(
         "folder.checkTree",
         // Only reads what a template would bring (#653).
         "template.properties",
+        // Only reads the records a page's relation can point to (#1972).
+        "property.target",
         // Only reads what moving pages into a database would change (#926).
         "pages.toRecordsPlan",
         // Written once per import (lib/settings-file.ts); a dry run changes nothing.

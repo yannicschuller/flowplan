@@ -22,6 +22,7 @@ const atomBlock = (name: string, attribute: string, fallback: string) =>
 export const TocBlock = atomBlock("tocBlock", "data-toc-block", "3");
 export const SubPagesBlock = atomBlock("subPages", "data-sub-pages", '{"depth":1,"sort":"tree"}');
 export const RecentPagesBlock = atomBlock("recentPages", "data-recent-pages", '{"scope":"space","limit":10,"journal":false}');
+export const LibraryNavBlock = atomBlock("libraryNav", "data-library-nav", '{"view":"list"}');
 
 // A badge's colour (one of the option colours, lib/option-colors.ts) and text.
 export const badgeColor = (value: unknown) =>

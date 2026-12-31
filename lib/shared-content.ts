@@ -5,6 +5,7 @@ import { withoutPickerFilters } from "./relation-default-filter";
 import { withFlowletData } from "./flowlet-copy";
 import { isTagField } from "./page-properties";
 import { embedPageId } from "./page-embed";
+import { publishedLibraryBlocks } from "./page-blocks-server";
 import { parseAliases } from "./page-aliases";
 import {
   applyHtml,
@@ -259,7 +260,7 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
     title: s.page.title,
     // Editors get placeholders for what they cannot see, so saving keeps it.
     html: await publishedHtml(
-      s.doc?.html || "",
+      s.role === "editor" ? s.doc?.html || "" : publishedLibraryBlocks(s.doc?.html || "", s.page.id, s.pages),
       token,
       s.pages,
       s.role === "editor" ? new Map() : undefined,

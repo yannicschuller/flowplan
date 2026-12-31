@@ -24,10 +24,13 @@ export function namedBy(name: string, term: string) {
 // What stands in the dialog, from the top. An exact date ("morgen") and the
 // journal's day come before all but the people of a task's line; then the
 // people the search names, pages, records, and passages of pages last.
-export type MentionPart = "people" | "dates" | "day" | "pages" | "records" | "passages" | "files";
-export function mentionOrder({ peopleFirst, named, dates }: { peopleFirst: boolean; named: boolean; dates: "first" | "after-journal" | "after-pages" }): MentionPart[] {
+// `own`: in a record's text, its own properties (#2006) above all other hits
+// but the people a task is given to.
+export type MentionPart = "own" | "people" | "dates" | "day" | "pages" | "records" | "passages" | "files";
+export function mentionOrder({ peopleFirst, named, dates, own }: { own?: boolean; peopleFirst: boolean; named: boolean; dates: "first" | "after-journal" | "after-pages" }): MentionPart[] {
   return [
     ...(peopleFirst ? (["people"] as const) : []),
+    ...(own ? (["own"] as const) : []),
     ...(dates === "first" ? (["dates"] as const) : []),
     "day",
     ...(dates === "after-journal" ? (["dates"] as const) : []),
@@ -39,4 +42,17 @@ export function mentionOrder({ peopleFirst, named, dates }: { peopleFirst: boole
     "passages",
     "files",
   ];
+}
+
+// The properties of the record one writes in (#2006) for a search: by name,
+// those that begin with it first. None for a bare "@": people and pages
+// keep their place at the top.
+export function ownProperties<T extends { name: string }>(fields: readonly T[], term: string, limit = 5): T[] {
+  const wanted = term.trim().toLowerCase();
+  if (!wanted) return [];
+  const rank = (name: string) => (name.toLowerCase().startsWith(wanted) ? 0 : namedBy(name, wanted) ? 1 : 2);
+  return fields
+    .filter((f) => f.name.toLowerCase().includes(wanted))
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .slice(0, limit);
 }

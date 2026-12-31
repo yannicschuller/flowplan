@@ -28,9 +28,11 @@
   font: inherit;
   cursor: pointer;
 }
-.flowlet-bind-button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .flowlet-bind-button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .flowlet-unbound {
   display: flex;
@@ -342,8 +344,10 @@
   align-items: center;
   border-radius: var(--radius-sm);
 }
-.flowlet-files li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .flowlet-files li:hover {
+    background: var(--hover);
+  }
 }
 .flowlet-files li.active {
   background: var(--blue-light);

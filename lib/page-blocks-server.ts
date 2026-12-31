@@ -13,7 +13,9 @@ import { isEncryptedPage } from "./e2ee-server";
 import { escaped } from "./document-server";
 import { ct } from "./content-locale";
 import { filterAsync } from "./each-async";
-import { recentConfig, subPagesConfig, tocLevel, type RecentConfig, type SubPagesConfig } from "./page-blocks";
+import { libraryNavConfig, recentConfig, subPagesConfig, tocLevel, type LibraryNavConfig, type RecentConfig, type SubPagesConfig } from "./page-blocks";
+import { libraryIndex } from "./library";
+import { libraryPages } from "./library-server";
 import type { Identity, Page } from "./types";
 
 export type PageListItem = {
@@ -27,11 +29,25 @@ export type PageListItem = {
   // "Recently updated": who changed the page last.
   editor?: string;
 };
-export type PageListResult = { items: PageListItem[] };
+export type PageListResult = { items: PageListItem[]; library?: LibraryNav };
+
+// The library block (#1980): a shelf's books with their chapters, or one
+// book with its chapters and their pages. In the shapes the library's own
+// components draw (components/library-parts.tsx).
+type NavPage = { id: string; title: string; icon: string; kind: string; cover: string };
+type NavEntry = { page: NavPage; below: number };
+export type LibraryNavBook = { page: NavPage; pages: number; updatedAt: string | null; chapters: (NavEntry & { pages: NavEntry[] })[] };
+export type LibraryNav = {
+  workspaceId: string;
+  // null: nothing chosen and the page is in no book, or not there for the reader.
+  found: { spaceId: string; title: string; of: "shelf" | "book"; books: LibraryNavBook[] } | null;
+  // The page the block is on and the way down to it from its book (ids).
+  path: string[];
+};
 
 export const pageListParams = z.object({
   page: z.uuid(),
-  kind: z.enum(["sub-pages", "recent"]),
+  kind: z.enum(["sub-pages", "recent", "library"]),
   config: z.string().max(2000).optional(),
 });
 
@@ -117,17 +133,75 @@ export async function recentPageList(user: Identity, host: Page, config: RecentC
   };
 }
 
+const navPage = (p: Page): NavPage => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, cover: p.cover || "" });
+const navEntry = (e: { page: Page; below: number }): NavEntry => ({ page: navPage(e.page), below: e.below });
+
+// Without archived pages, template drafts and what is below them.
+function listedOnly(pages: Page[]) {
+  const out = new Set(pages.filter((p) => p.archived_at || p.template_draft).map((p) => p.id));
+  if (!out.size) return pages;
+  const parents = new Map(pages.map((p) => [p.id, p.parent_id]));
+  const left = (id: string) => {
+    const seen = new Set<string>();
+    for (let at: string | null | undefined = id; at && !seen.has(at); at = parents.get(at)) {
+      if (out.has(at)) return false;
+      seen.add(at);
+    }
+    return true;
+  };
+  return pages.filter((p) => left(p.id));
+}
+
+export async function libraryNav(user: Identity, host: Page, config: LibraryNavConfig): Promise<LibraryNav> {
+  // The library's own pages for this reader: rights, PIN, protected pages.
+  const { spaces, pages: readable } = await libraryPages(user, host.workspace_id);
+  const pages = listedOnly(readable);
+  const place = (id: string) => {
+    const space = spaces.find((s) => s.id === pages.find((p) => p.id === id)?.space_id);
+    return space && libraryIndex(pages, space.id).places.get(id);
+  };
+  const own = place(host.id);
+  const path = own?.path.map((p) => p.id) ?? [];
+  const spaceId = config.shelf ?? (config.book ? pages.find((p) => p.id === config.book)?.space_id : own?.spaceId);
+  const space = spaces.find((s) => s.id === spaceId);
+  const none = { workspaceId: host.workspace_id, found: null, path };
+  if (!space) return none;
+  const { books } = libraryIndex(pages, space.id);
+  if (config.shelf)
+    return {
+      ...none,
+      found: {
+        spaceId: space.id,
+        title: space.name,
+        of: "shelf",
+        books: books.map((b) => ({ page: navPage(b.page), pages: b.pages, updatedAt: b.updatedAt, chapters: b.chapters.map((c) => ({ ...navEntry(c), pages: [] })) })),
+      },
+    };
+  const book = books.find((b) => b.page.id === (config.book ?? own?.book.id));
+  if (!book) return none;
+  return {
+    ...none,
+    found: {
+      spaceId: space.id,
+      title: book.page.title,
+      of: "book",
+      books: [{ page: navPage(book.page), pages: book.pages, updatedAt: book.updatedAt, chapters: book.chapters.map((c) => ({ ...navEntry(c), pages: c.pages.map(navEntry) })) }],
+    },
+  };
+}
+
 // GET /api/page-list: the list of a block on the page `page` (read rights).
 export async function pageList(user: Identity, params: z.infer<typeof pageListParams>): Promise<PageListResult> {
   const host = await requirePage(user, params.page);
   if (await isEncryptedPage(host)) return { items: [] };
+  if (params.kind === "library") return { items: [], library: await libraryNav(user, host, libraryNavConfig(params.config)) };
   return params.kind === "sub-pages" ? await subPageList(user, host, subPagesConfig(params.config)) : await recentPageList(user, host, recentConfig(params.config));
 }
 
 // ---- exports: static lists ----
 
 const untitled = () => ct("Ohne Titel", "Untitled");
-const link = (item: PageListItem) => `<a href="/#page=${item.id}">${escaped(item.title || untitled())}</a>`;
+const link = (item: { id: string; title: string }) => `<a href="/#page=${item.id}">${escaped(item.title || untitled())}</a>`;
 // Items with a depth as nested lists.
 function nestedList(items: { depth: number; html: string }[]) {
   let html = "",
@@ -158,14 +232,28 @@ export function tocHtml(html: string, level: number) {
   return nestedList(headings.map((h) => ({ depth: h.level - top, html: escaped(h.text) })));
 }
 
-const BLOCK = /<div\b[^>]*\bdata-(toc-block|sub-pages|recent-pages)="([^"]*)"[^>]*>[\s\S]*?<\/div>/g;
+// The books of a library block as links: a shelf's books with their
+// chapters, a book's chapters with their pages.
+function libraryList(of: "shelf" | "book", books: LibraryNavBook[], shown: (page: NavPage) => string = link) {
+  const items: { depth: number; html: string }[] = [];
+  for (const book of books) {
+    if (of === "shelf") items.push({ depth: 0, html: shown(book.page) });
+    for (const chapter of book.chapters) {
+      items.push({ depth: of === "shelf" ? 1 : 0, html: shown(chapter.page) });
+      for (const entry of chapter.pages) items.push({ depth: 1, html: shown(entry.page) });
+    }
+  }
+  return nestedList(items);
+}
+
+const BLOCK = /<div\b[^>]*\bdata-(toc-block|sub-pages|recent-pages|library-nav)="([^"]*)"[^>]*>[\s\S]*?<\/div>/g;
 const unescape = (value: string) =>
   value.replace(/&(quot|amp|lt|gt|#39|#x27|apos);/g, (_, e: string) => ({ quot: '"', amp: "&", lt: "<", gt: ">", "#39": "'", "#x27": "'", apos: "'" })[e] ?? "");
 
 // A document's HTML with the knowledge-base blocks as static lists, for
 // the person exporting. The status badge stays (each exporter writes it).
 export async function expandPageBlocks(user: Identity, host: Page, html: string) {
-  if (!/data-(toc-block|sub-pages|recent-pages)=/.test(html)) return html;
+  if (!/data-(toc-block|sub-pages|recent-pages|library-nav)=/.test(html)) return html;
   const parts: string[] = [];
   let last = 0;
   for (const match of html.matchAll(BLOCK)) {
@@ -177,6 +265,9 @@ export async function expandPageBlocks(user: Identity, host: Page, html: string)
       else if (kind === "sub-pages") {
         const { items } = await subPageList(user, host, subPagesConfig(unescape(raw)));
         parts.push(items.length ? nestedList(items.map((item) => ({ depth: item.depth, html: link(item) }))) : empty(ct("Keine Unterseiten", "No sub-pages")));
+      } else if (kind === "library-nav") {
+        const { found } = await libraryNav(user, host, libraryNavConfig(unescape(raw)));
+        parts.push((found && libraryList(found.of, found.books)) || empty(ct("Keine Seiten", "No pages")));
       } else {
         const { items } = await recentPageList(user, host, recentConfig(unescape(raw)));
         parts.push(
@@ -191,4 +282,36 @@ export async function expandPageBlocks(user: Identity, host: Page, html: string)
   }
   parts.push(html.slice(last));
   return parts.join("");
+}
+
+// A document read through a publication or share link: its library blocks as
+// lists of links to the pages the link serves (`served`, their stored rows)
+// and nothing else. A shelf or book of which nothing is served is not
+// named: the block goes. publishedHtml() then writes the links' addresses.
+export function publishedLibraryBlocks(html: string, hostId: string, served: readonly Page[]) {
+  if (!html.includes("data-library-nav=")) return html;
+  const pages = listedOnly([...served]);
+  const byId = new Map(pages.map((p) => [p.id, p]));
+  const shown = (page: NavPage) => (page.id === hostId ? `<strong>${link(page)}</strong>` : link(page));
+  return html.replace(BLOCK, (whole, kind: string, raw: string) => {
+    if (kind !== "library-nav") return whole;
+    const config = libraryNavConfig(unescape(raw));
+    let id = config.book ?? (config.shelf ? undefined : hostId);
+    // The page's own book: up to the top of its space, as far as served.
+    for (let steps = 0; !config.book && id && byId.get(id)?.parent_id && steps < 64; steps++) id = byId.get(id)!.parent_id!;
+    const spaceId = config.shelf ?? (id && byId.get(id)?.space_id);
+    if (!spaceId) return "";
+    // Only real books: a page whose book the link does not serve is none.
+    const books = libraryIndex(pages, spaceId).books.filter((b) => !b.page.parent_id && (config.shelf || b.page.id === id));
+    return libraryList(
+      config.shelf ? "shelf" : "book",
+      books.map((b) => ({
+        page: navPage(b.page),
+        pages: b.pages,
+        updatedAt: null,
+        chapters: b.chapters.map((c) => ({ ...navEntry(c), pages: config.shelf ? [] : c.pages.map(navEntry) })),
+      })),
+      shown,
+    );
+  });
 }

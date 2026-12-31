@@ -61,7 +61,10 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
     addNodeView() {
       return ({ node, editor, getPos }) => {
         let current = node;
-        if (editor.isEditable) void warmDrawio(drawioEditor(), PAGE_LOCALE, offlineOn);
+        const warm = () => {
+          if (editor.isEditable) void warmDrawio(drawioEditor(), PAGE_LOCALE, offlineOn);
+        };
+        warm();
         const dom = document.createElement("div");
         dom.className = "drawio-block";
         dom.contentEditable = "false";
@@ -116,7 +119,10 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
           }
         });
         render();
-        const unsubscribe = onEditableChange(editor, render);
+        const unsubscribe = onEditableChange(editor, () => {
+          warm();
+          render();
+        });
         return {
           dom,
           update(next) {

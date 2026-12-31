@@ -174,6 +174,11 @@ export const view = z
     groupBy: z.string().optional(),
     // Opens first when the database is opened (otherwise the first view).
     default: z.boolean().optional(),
+    template: z
+      .string()
+      .uuid()
+      .optional()
+      .describe("Since 0.17.2 (#2004): the record template (`rowTemplates`) that \"New\" uses in this view instead of the database's default template. A template that no longer exists counts as none."),
     tree: z.boolean().optional(),
     wip: z
       .record(z.string().max(2000), z.object({ max: z.number().int().min(1).max(999), lock: z.boolean().optional() }))

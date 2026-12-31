@@ -55,6 +55,17 @@ function mailClientOff() {
   }
 }
 
+// Website icons allowed on the instance (the default) or not (#1995).
+function instanceIcons(on: boolean) {
+  const db = database();
+  try {
+    if (on) db.prepare("DELETE FROM instance_settings WHERE key='mailClientIcons'").run();
+    else db.prepare("INSERT INTO instance_settings(key,value) VALUES('mailClientIcons','false') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+  } finally {
+    db.close();
+  }
+}
+
 async function startFake(host: string) {
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
   const ports = HOSTS[host];
@@ -329,6 +340,79 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
   }
 });
 
+// #1985: a click or tap on an attachment. Pictures and PDFs open in the
+// viewers from their bytes in the browser, everything else is saved.
+test("mail: an attachment's name opens pictures and PDFs in the viewer, saves everything else, uploads nothing", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const phone = info.project.name === "mobile";
+  const host = phone ? "mail-files-phone.flowplan.test" : "mail-files.flowplan.test";
+  const { samplePdf } = await import("../helpers/pdf");
+  const pdf = samplePdf(["Plan"]).toString("base64");
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>window.__ran = true</script></svg>').toString("base64");
+  const part = (type: string, name: string, data: string) =>
+    `--files\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data}\n`;
+  const fake = await startFake(host);
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Unterlagen\nDate: ${new Date().toUTCString()}\nMessage-ID: <files-1@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nAnbei.\n${part("image/png", "foto.png", png)}${part("application/octet-stream", "raum.pdf", pdf)}${part("image/svg+xml", "logo.svg", svg)}--files--\n`,
+  );
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await page.locator(".mail-list .mail-row", { hasText: "Unterlagen" }).locator("a").click({ timeout: 60_000 });
+    const files = page.getByRole("region", { name: "Anhänge" });
+    const picture = files.getByRole("button", { name: "foto.png öffnen" });
+    await expect(picture).toBeVisible({ timeout: 30_000 });
+    if (phone) expect((await picture.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const uploads: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/api/files")) uploads.push(request.url());
+    });
+
+    // The picture, by click and by keyboard; Escape closes only the viewer.
+    await picture.click();
+    const image = page.getByRole("dialog", { name: "foto.png" });
+    await expect(image.locator("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(image).toHaveCount(0);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Unterlagen");
+    await expect(picture).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(image).toBeVisible();
+    await image.getByRole("button", { name: "Schließen" }).click();
+    await expect(image).toHaveCount(0);
+
+    // The PDF, sent without a type of its own; Back closes it as well.
+    await files.getByRole("button", { name: "raum.pdf öffnen" }).click();
+    const viewer = page.getByRole("dialog", { name: "raum.pdf" });
+    // Its page (the bar has no room for the counter on a phone).
+    await expect(viewer.locator(".pdf-page-wrap")).toHaveCount(1, { timeout: 30_000 });
+    await expect.poll(() => viewer.locator("canvas.pdf-page").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(300);
+    await expect(viewer.getByRole("button", { name: "Anmerken" })).toHaveCount(0);
+    await page.goBack();
+    await expect(viewer).toHaveCount(0);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Unterlagen");
+
+    // SVG can carry scripts: saved, never opened. The button beside stays.
+    const saved = page.waitForEvent("download");
+    await files.getByRole("button", { name: "logo.svg", exact: true }).click();
+    expect((await saved).suggestedFilename()).toBe("logo.svg");
+    await expect(page.locator(".pdf-viewer, .expand-viewer")).toHaveCount(0);
+    expect(await page.evaluate(() => "__ran" in window)).toBe(false);
+    const again = page.waitForEvent("download");
+    await files.getByRole("button", { name: "raum.pdf herunterladen" }).click();
+    expect((await again).suggestedFilename()).toBe("raum.pdf");
+    expect(uploads).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
 test("mail: a row's own context menu – right-click, the context menu key, mark read and unread, Escape", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The floating menu at the pointer (phones get the same items as a sheet).");
@@ -430,11 +514,20 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
         return [...bar.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().right > edge).map((b) => b.getAttribute("aria-label"));
       });
     await expect.poll(pastTheEdge).toEqual([]);
+    // The list makes room there (#1986): the conversation has the whole width beside the sidebar.
+    const pane = page.getByRole("region", { name: "Posteingang" });
+    const back = thread.getByRole("button", { name: "Zurück zur Liste" });
+    await expect(pane).toBeHidden();
+    await expect(back).toBeVisible();
+    expect((await thread.boundingBox())!.width).toBeGreaterThan(450);
     // The invitation's button stays inside its card.
     const card = await page.locator(".mail-invite").first().boundingBox();
     const add = await page.locator(".mail-invite > button").first().boundingBox();
     expect(add!.x + add!.width).toBeLessThanOrEqual(card!.x + card!.width);
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // With room for both, both are there and nothing leads back.
+    await expect(pane).toBeVisible();
+    await expect(back).toBeHidden();
 
     // Opening the folded one; archiving it leaves the other two.
     await folded.click();
@@ -479,6 +572,15 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     const sent = fake.sent[0].data;
     expect(sent.indexOf("Viele Gr")).toBeGreaterThan(-1);
     expect(sent.indexOf("Beispiel GmbH")).toBeGreaterThan(sent.indexOf("Dienstag um 10 Uhr passt"));
+
+    // Taking turns on an iPad upright (#1986): back to the list, and a row opens again.
+    await page.setViewportSize({ width: 834, height: 1194 });
+    await back.click();
+    await expect(pane).toBeVisible();
+    await expect(page.locator(".mail-reader-pane")).toBeHidden();
+    await offer.locator("a").click();
+    await expect(thread).toBeVisible();
+    await expect(pane).toBeHidden();
     expect(errors, errors.join("\n")).toEqual([]);
   } finally {
     await fake.close();
@@ -1112,7 +1214,24 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Spam" }).getByRole("button").click();
     await expect(rows.filter({ hasText: "Gewonnen" }).locator(".mail-row-avatar")).toHaveText("W");
     expect(asked).not.toContain("spam-domain.test");
+
+    // Switched off for the instance (#1995): no signs, nothing asked, and
+    // the person's switch says why.
+    instanceIcons(false);
+    const before = asked.length;
+    await page.reload();
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.locator("form").getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".mail-row-avatar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    const own = settings.getByLabel("Website-Symbole neben den Mails zeigen");
+    await expect(own).toBeDisabled();
+    await expect(own).not.toBeChecked();
+    await expect(own).toHaveAccessibleDescription(/^Nicht verfügbar: Die Administration hat Website-Symbole/);
+    expect(asked).toHaveLength(before);
   } finally {
+    instanceIcons(true);
     await fake.close();
     mailClientOff();
   }
@@ -1195,6 +1314,77 @@ test("mail: an account collapsed to its chosen folders, the open one always ther
     await expect(folder("Vorhaben")).toHaveCount(0);
     await heading.click();
     await expect(folder("Vorhaben")).toBeVisible();
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+// The server's side runs in tests/mail-fetch.test.ts: here its answers are
+// given, since this server does not know the fake mail server's certificate.
+test("mail: checked by the server – off by default, the sign-in of one account handed over, its count at the locked tab (#1981)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The settings are the same dialog on the phone.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-fetch.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    type Body = { action: string; accountId: string; host?: string; user?: string; password?: string; on?: boolean; workspaceId?: string };
+    const sent: Body[] = [];
+    let account: { accountId: string; state: string; unread: number; checkedAt: number; attachments: boolean; note: string | null; folder: object | null } | null = null;
+    await page.route("**/api/mail/fetch", async (route) => {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON() as Body;
+        sent.push(body);
+        if (body.action === "on") account = { accountId: body.accountId, state: "ok", unread: 7, checkedAt: Date.now(), attachments: false, note: null, folder: null };
+        if (body.action === "attachments" && account) account = { ...account, attachments: !!body.on, folder: body.on ? { id: "f", title: "Mail-Anhänge" } : null };
+        if (body.action === "off") account = null;
+      }
+      await route.fulfill({ json: { accounts: account ? [account] : [] } });
+    });
+    // The workspace's own answer names the same accounts.
+    await page.route("**/api/bootstrap*", async (route) => {
+      const response = await route.fetch();
+      if (response.status() !== 200) return route.fulfill({ response });
+      const boot = await response.json();
+      if (boot.instance?.mailClient?.fetch) boot.instance.mailClient.fetch = account ? [{ accountId: account.accountId, unread: account.unread, checkedAt: account.checkedAt }] : [];
+      await route.fulfill({ response, json: boot });
+    });
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
+    const check = settings.getByLabel("Auf dem Server nach neuen Mails sehen");
+    const attachments = settings.getByLabel("Anhänge auf dem Server speichern");
+    await expect(check).toBeEnabled();
+    await expect(check).not.toBeChecked();
+    await expect(attachments).toHaveCount(0);
+    await expect(settings.getByText("Er und wer ihn betreibt können das Postfach dann lesen.")).toBeVisible();
+    expect(sent).toEqual([]);
+    await check.click();
+    await expect(check).toBeChecked();
+    expect(sent.map(({ action, host: h, user, password }) => ({ action, host: h, user, password }))).toEqual([{ action: "on", host, user: `anna@${host}`, password: PASSWORD }]);
+    await attachments.click();
+    await expect(attachments).toBeChecked();
+    await expect(settings.getByText("Ordner „Mail-Anhänge“")).toBeVisible();
+    expect(sent.at(-1)).toMatchObject({ action: "attachments", on: true });
+
+    // Locked, the browser's own last count stays; a newer check replaces it.
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    const tab = page.getByRole("tab", { name: "Mail" });
+    await expect(tab).toContainText(/, \d ungelesen/);
+    const before = await tab.textContent();
+    // The lock sits in the mail tab's sidebar.
+    await tab.click();
+    await page.getByRole("button", { name: "Mail sperren" }).click();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible();
+    // The open tab shows no count of its own.
+    await page.getByRole("tab", { name: "Seiten" }).click();
+    await expect(tab).toHaveText(before!);
   } finally {
     await fake.close();
     mailClientOff();

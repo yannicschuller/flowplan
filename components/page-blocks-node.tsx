@@ -8,7 +8,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText } from "@/lib/page-blocks-node";
+import { LibraryNavBlock, RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText } from "@/lib/page-blocks-node";
 import { loadView } from "./load-view";
 import { useEditorEditable } from "./editor-editable";
 import type { Editor } from "@tiptap/core";
@@ -39,7 +39,7 @@ function BlockView(props: NodeViewProps) {
   const { node, editor, extension } = props;
   const editable = useEditorEditable(editor);
   const [startOpen] = useState(takeOpen);
-  const kind = node.type.name === "tocBlock" ? "toc" : node.type.name === "subPages" ? "sub-pages" : "recent";
+  const kind = node.type.name === "tocBlock" ? "toc" : node.type.name === "subPages" ? "sub-pages" : node.type.name === "libraryNav" ? "library" : "recent";
   return (
     <NodeViewWrapper className={`page-list-block page-list-${kind}`} contentEditable={false} data-drag-handle="">
       <PageBlockView
@@ -120,6 +120,7 @@ export const pageBlockNodes = (pageId: string) => [
   blockView(TocBlock).configure({ pageId }),
   blockView(SubPagesBlock).configure({ pageId }),
   blockView(RecentPagesBlock).configure({ pageId }),
+  blockView(LibraryNavBlock).configure({ pageId }),
   StatusBadge.extend({
     addNodeView() {
       return ReactNodeViewRenderer(BadgeView, { as: "span", stopEvent: ({ event }) => !!(event.target as HTMLElement)?.closest?.(".status-popover") });

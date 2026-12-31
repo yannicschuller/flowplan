@@ -1,6 +1,7 @@
 import { ct } from "./content-locale";
 import { withoutFlowletData } from "./flowlet-copy";
 import { embedPageId } from "./page-embed";
+import { libraryNavAttribute, libraryNavConfig } from "./page-blocks";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { quotaCheckpoint } from "./instance-ops";
 import { resolve } from "node:path";
@@ -179,6 +180,11 @@ export async function copyPublication(user: Identity, input: unknown) {
           delete attrs["data-embed-block"];
           delete attrs["data-embed-heading"];
         }
+      }
+      // A library block (#1980): of a copied book, the copy; else nothing.
+      if (attrs["data-library-nav"]) {
+        const { book, view } = libraryNavConfig(attrs["data-library-nav"]);
+        attrs["data-library-nav"] = libraryNavAttribute({ view, book: book && pageIds.get(book) });
       }
       // A record's property (#1885) says "Not available" in the copy: the
       // record is not named.

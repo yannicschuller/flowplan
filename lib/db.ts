@@ -43,7 +43,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 226;
+export const SCHEMA_VERSION = 227;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2120,6 +2120,12 @@ function migrate(d: DatabaseSync) {
   // the picture sealed (NULL: the website has none). An older version
   // ignores both (and shows no icons), so no new number.
   migrateMailIcons(d);
+  // Mail fetched by the server (#1981, lib/mail-fetch.ts), off until a
+  // person switches it on for an account: mail_fetch, one row per person and
+  // mail account with its sign-in (sealed, lib/secret-box.ts), the unread
+  // count of the last check and how far attachments were saved. An older
+  // version ignores the table (and fetches nothing), so no new number.
+  migrateMailFetch(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2332,6 +2338,16 @@ function migrate(d: DatabaseSync) {
   // version ignores the table; its rows go with the account and the
   // workspace. No new number.
   migrateTabSets(d);
+  // Schema 227 – relations and rollups as page properties (#1972,
+  // lib/page-property-links.ts): page_property_defs.config, the database a
+  // relation points to or what a rollup reads. An older version would store
+  // a list of records as text, hence the number.
+  if (!(d.prepare("PRAGMA table_info(page_property_defs)").all() as { name: string }[]).some((c) => c.name === "config"))
+    d.exec("ALTER TABLE page_property_defs ADD COLUMN config TEXT");
+  // Schema 227, too – reminders of all-day meetings (#1994): users.device_zone,
+  // the time zone a person's devices last reported, and sched_day_sent.
+  // An older version would refuse and drop the new reminder.
+  migrateAllDayReminders(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2348,6 +2364,18 @@ function migrateIcalSubscriptions(d: DatabaseSync) {
 function migrateTabSets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS tab_sets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,layout TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS tab_sets_user ON tab_sets(user_id,workspace_id);`);
+}
+// Schema 227 (#1994, lib/scheduling/reminders.ts): the reminder of an all-day
+// meeting comes at a time of day where the person is. users.device_zone: the
+// IANA zone their devices last reported (PUT /api/me/device-clock; NULL:
+// none yet). sched_day_sent: the person was reminded of the meeting's day
+// ("2026-12-10") – per person, as the moment differs, and by the day, so that
+// a trip to another zone does not remind twice.
+function migrateAllDayReminders(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "device_zone"))
+    d.exec("ALTER TABLE users ADD COLUMN device_zone TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS sched_day_sent(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,day TEXT NOT NULL,PRIMARY KEY(meeting_id,user_id,day));
+    CREATE INDEX IF NOT EXISTS sched_day_sent_user ON sched_day_sent(user_id);`);
 }
 // Schema 141 – error_digest_state (lib/error-digest.ts): per error
 // signature ("fp-err-v1-…", computed from error_groups when reading) when it
@@ -2849,6 +2877,14 @@ export function migrateMailIcons(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS mail_icons(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,domain_key TEXT NOT NULL,icon TEXT,expires_at INTEGER NOT NULL,PRIMARY KEY(user_id,domain_key));
     CREATE INDEX IF NOT EXISTS mail_icons_expires ON mail_icons(expires_at);`);
 }
+// mail_fetch: state 'ok' | 'auth' (paused: a new sign-in is needed) | 'tls' |
+// 'host' | 'network'; attachments 1: saved from last_uid on (of uid_validity),
+// into folder_id of workspace_id; note: why the last one was not saved.
+// next_at: when it is due (a check in progress moves it ahead first).
+export function migrateMailFetch(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_fetch(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,account_id TEXT NOT NULL,signin TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'ok',failures INTEGER NOT NULL DEFAULT 0,unread INTEGER NOT NULL DEFAULT 0,checked_at INTEGER,next_at INTEGER NOT NULL,attachments INTEGER NOT NULL DEFAULT 0,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,folder_id TEXT REFERENCES pages(id) ON DELETE SET NULL,uid_validity INTEGER,last_uid INTEGER,note TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,account_id));
+    CREATE INDEX IF NOT EXISTS mail_fetch_due ON mail_fetch(next_at);`);
+}
 // record_entries: kind 'call' | 'meeting' | 'note' | 'mail'; `at` the
 // time it happened (ms), `mail` the attached mail card's attributes as JSON
 // (lib/mail-card.ts). No foreign key on the record: a deleted record takes
@@ -3331,7 +3367,8 @@ export function migrateChat(d: DatabaseSync) {
 //   sequence, status 'scheduled' or 'poll' (times are being voted on),
 //   the minutes page of a single meeting (page_id), a calendar record it
 //   came from (db_page_id, row_id), how long before a start members are
-//   reminded (remind_min), the guest link's nonce (guest_nonce: NULL – none;
+//   reminded (remind_min; for a whole day lib/meeting-wizard.ts
+//   ALL_DAY_REMIND), the guest link's nonce (guest_nonce: NULL – none;
 //   a new one ends every link handed out before) and the share link of a
 //   page guests may see (guest_share).
 // sched_attendees – members (user_id) and invited addresses (email, only

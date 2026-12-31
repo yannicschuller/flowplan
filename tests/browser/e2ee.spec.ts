@@ -241,6 +241,19 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   db.prepare("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)").run(open, workspace, "Allgemein", "team", userId);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // Addresses of decrypted files, and which of them were released.
+  await page.addInitScript(() => {
+    const seen = { made: [] as string[], released: [] as string[] };
+    Object.assign(window, { __blobs: seen });
+    const make = URL.createObjectURL.bind(URL),
+      release = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o) => {
+      const url = make(o);
+      seen.made.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => (seen.released.push(url), release(url));
+  });
 
   await page.goto(`${origin}/`);
   await page.locator(".add-space").click();
@@ -259,6 +272,7 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   };
   const papers = await folder(safe, "Papiere"),
     inner = await folder(safe, "Verträge", papers),
+    pdfs = await folder(safe, "PDFs", papers),
     shared = await folder(open, "Für alle");
 
   await page.goto(`${origin}/#page=${papers}`);
@@ -284,6 +298,59 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   await page.getByRole("button", { name: "Kacheln" }).click();
   await expect(entry("Scan.png").locator(".folder-picture img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
   await page.getByRole("button", { name: "Liste", exact: true }).click();
+  await entry("Scan.png").getByRole("button", { name: "Scan.png", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Scan.png" }).locator("img")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Scan.png" })).toHaveCount(0);
+
+  // A PDF in the viewer, without what needs the server; nothing is sent.
+  const { samplePdf } = await import("../helpers/pdf");
+  await page.goto(`${origin}/#page=${pdfs}`);
+  await expect(page.getByText("Der Ordner ist leer")).toBeVisible({ timeout: 20000 });
+  await page.getByTestId("folder-upload-input").setInputFiles({ name: "Vertrag.pdf", mimeType: "application/pdf", buffer: samplePdf(["Seite eins", "Seite zwei"]) });
+  const contract = entry("Vertrag.pdf").getByRole("button", { name: "Vertrag.pdf", exact: true });
+  await expect(contract).toBeVisible({ timeout: 20000 });
+  const { id: fileId } = db.prepare("SELECT id FROM files WHERE page_id=?").get(pdfs) as { id: string };
+  const calls: string[] = [];
+  const called = (request: { url(): string; method(): string }) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/api\/(files|upload|pdf|ocr|ink)/.test(pathname)) calls.push(`${request.method()} ${pathname}`);
+  };
+  page.on("request", called);
+  const viewer = page.getByRole("dialog", { name: "Vertrag.pdf" });
+  await contract.click();
+  await expect(viewer.getByText("Seite 1 von 2")).toBeVisible({ timeout: 20000 });
+  await expect(viewer.locator("canvas").first()).toBeVisible();
+  for (const hidden of ["Anmerken", "Lernkarten erstellen", "Umbenennen", "Versionen"]) await expect(viewer.getByRole("button", { name: hidden })).toHaveCount(0);
+  const address = await viewer.getByRole("link", { name: "Herunterladen" }).getAttribute("href");
+  expect(address).toMatch(/^blob:/);
+  const released = () => page.evaluate((url) => (window as unknown as { __blobs: { released: string[] } }).__blobs.released.includes(url!), address);
+  expect(await released()).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect.poll(released).toBe(true);
+  // Only the ciphertext was fetched.
+  expect(calls).toEqual([`GET /api/files/${fileId}`]);
+  // Locked while a PDF is open: the viewer goes, and so does its address.
+  await contract.click();
+  await expect(viewer.getByText("Seite 1 von 2")).toBeVisible({ timeout: 20000 });
+  const second = await viewer.getByRole("link", { name: "Herunterladen" }).getAttribute("href");
+  await page.evaluate(() => {
+    const now = Date.now;
+    Object.assign(window, { __clock: () => (Date.now = now) });
+    Date.now = () => now() + 7 * 86_400_000;
+  });
+  await expect(viewer).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(() => page.evaluate((url) => (window as unknown as { __blobs: { released: string[] } }).__blobs.released.includes(url!), second)).toBe(true);
+  await page.evaluate(() => (window as unknown as { __clock: () => void }).__clock());
+  await page.locator(".e2ee-gate").getByRole("button", { name: "Entsperren" }).click();
+  const unlock = page.getByRole("dialog", { name: "Verschlüsselte Bereiche entsperren" });
+  await unlock.getByLabel("Passphrase").fill("carla ihr langer satz");
+  await unlock.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(contract).toBeVisible({ timeout: 20000 });
+  page.off("request", called);
+  await page.goto(`${origin}/#page=${papers}`);
+  await expect(entry(name)).toBeVisible({ timeout: 20000 });
 
   // Renamed, a new version, and the earlier one restored.
   const actions = async (file: string, item: string) => {

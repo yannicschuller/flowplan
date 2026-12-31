@@ -11,6 +11,7 @@ import { useMenuKeys } from "../menu-keys";
 import { anchorPoint, anchorSides, endAnchor, type AnchorSide, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { shapePath, sideVector } from "@/lib/whiteboard-geometry";
 import { libraryShapes } from "@/lib/whiteboard-shapes-library";
+import { rotationOf, turnedSide } from "@/lib/whiteboard-turned";
 import { sideMidpoint, type ConnectChoice } from "@/lib/whiteboard-connect";
 import { LibraryPreview } from "./library-shape";
 
@@ -25,14 +26,18 @@ export function ConnectHandles({
   zoom,
   onDown,
 }: {
-  item: Pick<WhiteboardItem, "x" | "y" | "w" | "h">;
+  item: Pick<WhiteboardItem, "type" | "x" | "y" | "w" | "h" | "rotation">;
   zoom: number;
   onDown: (e: ReactPointerEvent, side: AnchorSide) => void;
 }) {
   const t = useT();
+  // Around a turned element they turn with it (#1988); each one stands for
+  // the side it points to then.
+  const rotation = rotationOf(item);
   return (
-    <g data-ui className="wb-connect-handles">
+    <g data-ui className="wb-connect-handles" transform={rotation ? `rotate(${rotation} ${item.x + item.w / 2} ${item.y + item.h / 2})` : undefined}>
       {anchorSides.map((side) => {
+        const toward = turnedSide(side, rotation);
         const v = sideVector(side);
         const x = item.x + item.w / 2 + v.x * (item.w / 2 + HANDLE_OUT / zoom),
           y = item.y + item.h / 2 + v.y * (item.h / 2 + HANDLE_OUT / zoom);
@@ -40,9 +45,9 @@ export function ConnectHandles({
           <g
             key={side}
             className="wb-connect-handle"
-            data-connect-handle={side}
+            data-connect-handle={toward}
             transform={`translate(${x} ${y}) scale(${1 / zoom}) rotate(${ANGLE[side]})`}
-            onPointerDown={(e) => onDown(e, side)}
+            onPointerDown={(e) => onDown(e, toward)}
           >
             <title>
               {t(

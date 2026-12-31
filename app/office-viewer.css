@@ -42,9 +42,11 @@
   text-align: left;
   cursor: pointer;
 }
-.office-outline button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .office-outline button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .office-outline button[aria-current="true"] {
   background: var(--blue-light);

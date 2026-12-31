@@ -342,6 +342,7 @@ test("every node type of the document schema has a form or a name", async () => 
     { type: "queryBlock", attrs: { config: "{}" } },
     { type: "subPages", attrs: { config: "{}" } },
     { type: "recentPages", attrs: { config: "{}" } },
+    { type: "libraryNav", attrs: { config: "{}" } },
     { type: "tocBlock", attrs: { config: "1" } },
     { type: "syncedBlock", attrs: { pageId: synced } },
     { type: "pageEmbed", attrs: { pageId: embedded, sectionId: "", heading: "" } },

@@ -324,6 +324,9 @@ export type View = {
   default?: boolean;
   id: string;
   name: string;
+  // The record template "New" uses in this view (#2004,
+  // lib/view-template.ts); one that is gone counts as none.
+  template?: string;
   type:
     | "table"
     | "board"
@@ -577,6 +580,8 @@ export type Bootstrap = {
   clock?: import("./clock-pref").ClockPref;
   // The clock the person's devices last reported (#1276, lib/user-clock.ts).
   deviceHours24?: boolean | null;
+  // … and their time zone (#1994).
+  deviceZone?: string | null;
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
   myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // The postpone options of My tasks (#1031, lib/postpone-options.ts).

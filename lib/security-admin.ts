@@ -30,6 +30,7 @@ import { connectedAppOf } from "./api-tokens";
 import { dropLiveProjections } from "./shared-live";
 import { ct } from "./content-locale";
 import { proxyAuthConfig, wideTrustedProxies } from "./proxy-auth-config";
+import { revokeWebdavPasswordsOf, webdavPasswordOwners } from "./webdav-passwords";
 
 const HOUR = 3_600_000,
   DAY = 24 * HOUR;
@@ -577,6 +578,7 @@ export async function securityOverview(now = Date.now(), viewer: Identity | null
     addresses: await topAddresses(now),
     sessions: await sessions(now),
     tokens: await tokens(),
+    appPasswords: await webdavPasswordOwners(now),
     links: await links(),
     blocks: (await blockList(now)).map((b) => ({ id: b.id, kind: b.kind, label: b.label, reason: b.reason, createdAt: b.created_at, until: b.until, creator: b.creator })),
     rules: (Object.keys(securityRules) as SecurityRule[]).map((rule) => ({
@@ -618,6 +620,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sessions.end"), userId: z.string().uuid() }),
   z.object({ action: z.literal("user.disable"), userId: z.string().uuid() }),
   z.object({ action: z.literal("token.revoke"), id: z.string().max(100) }),
+  // All app passwords (WebDAV) of a person (#1996).
+  z.object({ action: z.literal("webdav.revoke"), userId: z.string().uuid() }),
   z.object({ action: z.literal("share.revoke"), id: z.string().regex(/^[A-Za-z0-9_-]{6,20}$/) }),
   z.object({ action: z.literal("publication.end"), pageId: z.string().uuid() }),
 ]);
@@ -686,6 +690,11 @@ export async function securityAction(admin: Identity, input: unknown, requestHea
       const app = await connectedAppOf(b.id);
       if ((await run("DELETE FROM api_tokens WHERE id=?", b.id)).changes)
         securityEvent(app ? "account.app_disconnected" : "account.token_revoked", { actorId: admin.id, headers: requestHeaders, detail: `by an administrator ${b.id}` });
+      break;
+    }
+    case "webdav.revoke": {
+      const gone = await revokeWebdavPasswordsOf(b.userId);
+      if (gone) securityEvent("account.webdav_revoked", { actorId: admin.id, headers: requestHeaders, detail: `by an administrator ${b.userId} (${gone})` });
       break;
     }
     case "share.revoke": {

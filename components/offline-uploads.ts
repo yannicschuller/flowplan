@@ -4,7 +4,7 @@
 // (IndexedDB, also in the iPhone/iPad and Android app's web view), the
 // handwriting of a notebook made offline (localStorage) and the names of
 // the IndexedDB stores the editor and the whiteboard keep their content in.
-import { documentStoreName, olderStoreName } from "@/lib/document-format";
+import { documentStoreNames as storesOf } from "@/lib/document-format";
 import type { InkItem } from "@/lib/ink/model";
 
 const DB = "flowplan-offline-uploads";
@@ -65,9 +65,8 @@ export async function keptUploads(userId: string): Promise<Stored[]> {
 // The editor's IndexedDB store of a document (components/editor.tsx; a new
 // document's generation is "1", lib/db.ts) and the whiteboard's of a board
 // made offline.
-// First the name this editor uses, then the one of older editors
+// First the name this editor uses, then those of older editors
 // (lib/document-format.ts): written offline before an update, sent after it.
-const storesOf = (...document: Parameters<typeof documentStoreName>) => [documentStoreName(...document), olderStoreName(...document)];
 export const documentStores = (userId: string, pageId: string) => storesOf(userId, pageId, undefined, "1");
 // A record made offline: its document is created on the server with the
 // record's id as its generation (row.create documentGeneration), so the

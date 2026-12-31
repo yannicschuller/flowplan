@@ -52,7 +52,7 @@ Everything you capture into your own page **Tasks** of My tasks is a task, with 
 
 ## Shorthand in the text
 
-Flowplan reads what you type as you type and shows it as **chips** below the text – for example for “Write offer tomorrow 3pm #client @anna !high”:
+Flowplan shows what it reads as **chips** below the text, for “Write offer tomorrow 3pm #client @anna !high”:
 
 `Due: Tue, Oct 27, 3:00 PM` · `Tags: Client` · `Assignee: Anna Schmidt` · `Priority: High`
 
@@ -74,12 +74,13 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Priority | `!hoch`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | an option of a “Priority” select (or one with priority options) |
 | Linked record | `>094 - Højkant`, `>Højkant`, `>Project: 094 - Højkant` | a record of a relation that you may read {since=0.13.0} |
 
+Korean works too: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.17.2}
+
 A day without a time (`tomorrow`) also fills the end date of the calendar or timeline view with that day: an all-day entry, in calendar sync too. {since=0.14.1}
 
 - The due date goes into the first date property (first one named “Due”, “Fällig”, “Échéance” …). A time counts in your computer's time zone, also when the record is only sent later from the queue.
 - `#27` is a number, not a tag; `name@example.org` stays an e-mail address; an exclamation mark at the end of a sentence stays one, `!` and `!30m` are never priority.
 - Offline the window shows no chips; the shorthand is read when the capture is sent – with the day and time zone of capturing.
-- The server reads the shorthand, for all apps alike.
 
 ### Linking records with >
 

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Seiteneigenschaften vom Typ Relation und Rollup: Verknüpfe Seiten, Bücher und Kapitel mit Einträgen einer Datenbank und rechne über sie.",
+  "en": "Page properties of the type relation and rollup: link pages, books and chapters to records of a database and calculate over them.",
+  "fr": "Propriétés de page de type relation et cumul : reliez pages, livres et chapitres aux entrées d’une base de données et calculez à partir d’elles.",
+  "zh": "页面属性新增关系和汇总类型：将页面、书籍和章节关联到数据库记录，并对其进行计算。",
+  "issues": [
+    1972
+  ]
+}

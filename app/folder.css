@@ -306,8 +306,10 @@ button.folder-file-link {
   color: var(--secondary);
   text-decoration: none;
 }
-.folder-links a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .folder-links a:hover {
+    text-decoration: underline;
+  }
 }
 .folder-links a[aria-current] {
   color: var(--text);

@@ -34,6 +34,7 @@ import { startAiWorker } from "./ai/database";
 import { startMeetingWorker } from "./meetings";
 import { startMeetingReminderWorker } from "./meeting-reminders";
 import { startInboundMailWorker } from "./inbound-mail";
+import { startMailFetchWorker } from "./mail-fetch";
 import { startCalendarSyncWorker } from "./calendar-sync";
 import { startRoomCalendarWorker } from "./rooms/external";
 import { startOpsWorker } from "./admin-ops";
@@ -100,6 +101,8 @@ export async function startWorkers() {
   startMeetingReminderWorker(() => void dispatchPush());
   // E-mail inbound capture over IMAP (INBOUND_IMAP_*), every two minutes.
   startInboundMailWorker();
+  // Mailboxes people let the server check (#1981), each every five minutes.
+  startMailFetchWorker();
   // Google / Microsoft 365 calendar sync (lib/calendar-sync.ts), every ten minutes.
   startCalendarSyncWorker();
   // External calendars of meeting rooms (lib/rooms/external.ts), every 15 seconds.

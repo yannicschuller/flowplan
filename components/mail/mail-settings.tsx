@@ -27,6 +27,7 @@ import { setAccountWatch, useDesktopWatch } from "./desktop-watch";
 import { desktopKind, desktopMailWatch, type MailWatchState } from "@/lib/mail-desktop-watch";
 import { accountLabel, type MailAccount, type MailSettings } from "@/lib/mail-app/accounts";
 import { AppWatchSettings } from "./app-watch";
+import { ServerFetchSection } from "./server-fetch-settings";
 
 const SnippetsEditor = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.SnippetsEditor }))));
 const ContactsSetting = lazy(() => loadView(() => import("./compose-helpers").then((m) => ({ default: m.ContactsSetting }))));
@@ -137,7 +138,8 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
         {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
         <AppWatchSettings />
-        <SiteIconsSection accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void change("icons", { iconAccounts })} />
+        {runtime.boot.fetch && <ServerFetchSection accounts={snapshot.accounts.filter((a) => !snapshot.shares[a.id])} workspaceId={ctx.workspaceId} />}
+        <SiteIconsSection allowed={ctx.boot.icons} accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void change("icons", { iconAccounts })} />
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
@@ -340,13 +342,14 @@ function watchErrorText(error: string | undefined, t: T): string {
 // account's sign-in goes to the app on this computer, never to the server.
 // Website icons beside the messages (#1903), per account and off until
 // switched on: says what the server and the websites learn.
-function SiteIconsSection({ accounts, on, onChange }: { accounts: MailAccount[]; on: string[]; onChange: (accounts: string[]) => void }) {
+// `allowed`: not switched off for the whole instance (#1995); the person's choice stays.
+function SiteIconsSection({ allowed, accounts, on, onChange }: { allowed: boolean; accounts: MailAccount[]; on: string[]; onChange: (accounts: string[]) => void }) {
   const t = useT();
   if (!accounts.length) return null;
   const label = t("Website-Symbole neben den Mails zeigen", "Show website icons beside messages");
   const row = (account: MailAccount, text: string) => (
     <label key={account.id} className="checkbox-label mail-check">
-      <input type="checkbox" checked={on.includes(account.id)} onChange={(e) => onChange(e.target.checked ? [...on, account.id] : on.filter((id) => id !== account.id))} />
+      <input type="checkbox" disabled={!allowed} aria-describedby="mail-site-icons-hint" checked={allowed && on.includes(account.id)} onChange={(e) => onChange(e.target.checked ? [...on, account.id] : on.filter((id) => id !== account.id))} />
       {text}
     </label>
   );
@@ -360,11 +363,13 @@ function SiteIconsSection({ accounts, on, onChange }: { accounts: MailAccount[];
           {accounts.map((account) => row(account, accountLabel(account)))}
         </>
       )}
-      <p className="muted">
-        {t(
-          "Dein Flowplan-Server fragt dafür die Website des Absenders (in „Gesendet“: des Empfängers) nach ihrem Symbol. Sie sieht eine Anfrage vom Server, nicht von dir, und weder die Adresse noch die Mail. Der Server erfährt die Domains der angezeigten Mails.",
-          "For this, your Flowplan server asks the sender's website (in “Sent”: the recipient's) for its icon. The website sees a request from the server, not from you, and neither the address nor the mail. The server learns the domains of the messages shown.",
-        )}
+      <p className="muted" id="mail-site-icons-hint">
+        {allowed
+          ? t(
+              "Dein Flowplan-Server fragt dafür die Website des Absenders (in „Gesendet“: des Empfängers) nach ihrem Symbol. Sie sieht eine Anfrage vom Server, nicht von dir, und weder die Adresse noch die Mail. Der Server erfährt die Domains der angezeigten Mails.",
+              "For this, your Flowplan server asks the sender's website (in “Sent”: the recipient's) for its icon. The website sees a request from the server, not from you, and neither the address nor the mail. The server learns the domains of the messages shown.",
+            )
+          : t("Nicht verfügbar: Die Administration hat Website-Symbole für alle auf dieser Instanz ausgeschaltet.", "Not available: the administrators have switched website icons off for everyone on this instance.")}
       </p>
     </div>
   );

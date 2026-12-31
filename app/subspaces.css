@@ -29,8 +29,10 @@
 }
 /* The fold arrows of the sidebar take the row's own background: no box of
    their own (a tap left the subtasks' hover box behind on phones). */
-.page-nav > .tree-toggle:hover {
-  background: none;
+@media (hover: hover) {
+  .page-nav > .tree-toggle:hover {
+    background: none;
+  }
 }
 
 /* The overview page. */
@@ -216,9 +218,11 @@
   text-align: left;
   cursor: pointer;
 }
-.subspace-link:hover,
-.subspace-inline-link:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .subspace-link:hover,
+  .subspace-inline-link:hover {
+    text-decoration: underline;
+  }
 }
 /* All of the sub-space's own pages (#858). */
 .subspace-page-list {
@@ -363,8 +367,10 @@
   text-align: left;
   cursor: pointer;
 }
-.subspace-tile:hover {
-  border-color: var(--focus-border);
+@media (hover: hover) {
+  .subspace-tile:hover {
+    border-color: var(--focus-border);
+  }
 }
 .subspace-tile-top {
   display: flex;
