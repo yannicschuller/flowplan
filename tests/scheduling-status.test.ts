@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-scheduling-status-"));
-const { all, id, run, transaction } = await import("../lib/db");
+const { all, id, inTransaction, run, transaction } = await import("../lib/db");
 const { command, bootstrap, database } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { freeBusy, busyOfPeople, registerBusySource } = await import("../lib/scheduling/freebusy");
@@ -194,7 +194,7 @@ test("an absence over whole days is found from any time zone of its view", async
   await act(anna, { action: "database.update", pageId: synced, version: current.version, fields: current.fields, views: current.views.map((v) => ({ ...v, calendar: { mode: "month", timeZone: zone } })) });
 });
 
-test("requests for the status at the same time read the calendars once; a failed reading is not kept", async () => {
+test("requests for the status at the same time read the calendars once; a failed reading is not kept", { timeout: 60_000 }, async () => {
   let readings = 0;
   const forget = registerBusySource(async () => (readings++, new Map()));
   const now = berlin(`${day}T10:15`);
@@ -214,6 +214,15 @@ test("requests for the status at the same time read the calendars once; a failed
   // In a transaction: its own reading, which nobody else waits for.
   forgetCalendarStatus();
   await transaction(async () => assert.equal((await calendarStatuses(wid, [ben.id], now)).size, 1));
+  // Nor does it wait for one that began outside, which could wait for the transaction.
   forget();
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const held = registerBusySource(async () => (inTransaction() || (await gate), new Map()));
+  const outside = calendarStatuses(wid, [ben.id], now);
+  await transaction(async () => assert.equal((await calendarStatuses(wid, [ben.id], now)).size, 1));
+  release();
+  assert.equal((await outside).size, 1);
+  held();
   forgetCalendarStatus();
 });

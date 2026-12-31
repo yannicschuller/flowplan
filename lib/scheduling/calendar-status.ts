@@ -53,12 +53,14 @@ export async function calendarStatuses(workspaceId: string, userIds: string[], n
   const out = new Map<string, AutoStatus>();
   if (!userIds.length) return out;
   const key = userIds.join(",");
-  let entry = cache.get(workspaceId);
+  // A transaction's own reading is not shared, and it does not wait for one
+  // outside of it: on SQLite each would wait for the other's end.
+  const own = inTransaction();
+  let entry = own ? undefined : cache.get(workspaceId);
   if (!entry || entry.key !== key || now - entry.at > CACHE_MS || now < entry.at) {
     const reading: Cached = { at: now, key, people: readBusy(workspaceId, userIds, now) };
     entry = reading;
-    // A transaction's own reading is not shared: others would wait for its end.
-    if (!inTransaction()) {
+    if (!own) {
       cache.set(workspaceId, reading);
       // Not read: the next one asks again.
       reading.people.catch(() => cache.get(workspaceId) === reading && cache.delete(workspaceId));
