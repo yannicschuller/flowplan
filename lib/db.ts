@@ -2348,6 +2348,10 @@ function migrate(d: DatabaseSync) {
   // the time zone a person's devices last reported, and sched_day_sent.
   // An older version would refuse and drop the new reminder.
   migrateAllDayReminders(d);
+  // What the sidebar shows of a page, without the time of its last change
+  // (lib/workspace-live.ts). After every column of pages is there. An older
+  // version ignores the name it moves, so no new number.
+  migrateTreeVersions(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2364,6 +2368,18 @@ function migrateIcalSubscriptions(d: DatabaseSync) {
 function migrateTabSets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS tab_sets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,layout TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS tab_sets_user ON tab_sets(user_id,workspace_id);`);
+}
+// "tree:<workspace>" (cache_versions, migrateCacheVersions()) moves with every
+// change of a page or space there, except when a page only got a new
+// updated_at: text being written moves "pages:<workspace>" alone. The trigger
+// names every other column of pages and is made anew when one was added.
+function migrateTreeVersions(d: DatabaseSync) {
+  const tree = `INSERT INTO cache_versions(name,version) SELECT 'tree:'||COALESCE(NEW.workspace_id,''),0 WHERE NOT EXISTS(SELECT 1 FROM cache_versions WHERE name='tree:'||COALESCE(NEW.workspace_id,'')); UPDATE cache_versions SET version=(random() % 9007199254740991) WHERE name='tree:'||COALESCE(NEW.workspace_id,'');`;
+  const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name).filter((name) => name !== "updated_at");
+  const pages = `CREATE TRIGGER cache_tree_pages AFTER UPDATE OF ${columns.join(",")} ON pages BEGIN ${tree} END`;
+  const made = (d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='cache_tree_pages'").get() as { sql: string } | undefined)?.sql;
+  if (made !== pages) d.exec(`DROP TRIGGER IF EXISTS cache_tree_pages; ${pages};`);
+  d.exec(`CREATE TRIGGER IF NOT EXISTS cache_tree_spaces AFTER UPDATE ON spaces BEGIN ${tree} END;`);
 }
 // Schema 227 (#1994, lib/scheduling/reminders.ts): the reminder of an all-day
 // meeting comes at a time of day where the person is. users.device_zone: the
