@@ -11,6 +11,7 @@ import { ArrowCounterClockwise, Monitor, Record, Stop, VideoCamera } from "@phos
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/lib/clip-media";
 import { useT } from "./i18n";
+import { confirmDiscard } from "./confirm-dialog";
 import { Modal } from "./ui";
 
 type Phase = "choose" | "starting" | "recording" | "done";
@@ -84,7 +85,8 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
   return new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...sound]);
 }
 
-export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean; onClose: () => void; onUse: (clip: RecordedClip) => void | Promise<void>; useLabel?: string }) {
+// `aside`: the page shows the upload itself, so the dialog makes way for it.
+export function ClipRecorder({ open, onClose, onUse, useLabel, aside = false }: { open: boolean; onClose: () => void; onUse: (clip: RecordedClip) => void | Promise<void>; useLabel?: string; aside?: boolean }) {
   const t = useT();
   const [source, setSource] = useState<ClipSource>("camera");
   const [phase, setPhase] = useState<Phase>("choose");
@@ -93,6 +95,8 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const [clip, setClip] = useState<RecordedClip | null>(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  // Out of the way while the clip is used; it comes back when that failed.
+  const [away, setAway] = useState(false);
   const preview = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const live = useRef<Live>({ streams: [], timer: null, draw: null, audio: null });
@@ -182,11 +186,17 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const use = async () => {
     if (!clip || busy) return;
     setBusy(true);
+    setAway(aside);
     try {
       await onUse(clip);
     } finally {
       setBusy(false);
+      setAway(false);
     }
+  };
+  const discardText = t("Aufnahme verwerfen?", "Discard the recording?");
+  const again = async () => {
+    if (await confirmDiscard(discardText)) reset();
   };
   const sources: { value: ClipSource; label: string; icon: React.ReactNode }[] = [
     { value: "camera", label: t("Kamera", "Camera"), icon: <VideoCamera size={18} /> },
@@ -194,7 +204,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
     { value: "both", label: t("Beides", "Both"), icon: <span className="clip-both-icon" aria-hidden="true"><Monitor size={18} /><VideoCamera size={11} /></span> },
   ];
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Clip aufnehmen", "Record a clip")} className="clip-recorder-dialog">
+    <Modal sheet open={open && !away} onClose={busy ? () => setAway(true) : onClose} dirty={!busy && (phase === "recording" || phase === "done")} discardText={discardText} title={t("Clip aufnehmen", "Record a clip")} className="clip-recorder-dialog">
       <div className="clip-recorder">
         {phase === "done" && clip ? (
           <>
@@ -203,7 +213,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
               {clipTime(clip.seconds)} · {(clip.file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB
             </small>
             <div className="modal-actions">
-              <button type="button" className="button" disabled={busy} onClick={reset}>
+              <button type="button" className="button" disabled={busy} onClick={() => void again()}>
                 <ArrowCounterClockwise size={16} /> {t("Neu aufnehmen", "Record again")}
               </button>
               <button type="button" className="button primary" disabled={busy} onClick={() => void use()}>

@@ -110,6 +110,12 @@ export function confirmAsk(text: string, confirm: string, options: { dismiss?: s
   return ask("ask", text, confirm, "", undefined, options.dismiss).then((answer) => answer !== null);
 }
 
+// Closing something that still holds what was typed, drawn or recorded:
+// true when it may go. `text` names what is lost where that says more.
+export function confirmDiscard(text = tr("Verwerfen? Was du eingegeben hast, geht verloren.", "Discard? What you entered will be lost.")): Promise<boolean> {
+  return confirmDanger(text, tr("Verwerfen", "Discard"), { dismiss: tr("Weiter bearbeiten", "Continue editing") });
+}
+
 // Somebody else changed a value while this person typed another: which one
 // counts. True for their own. Neither Escape nor a click beside it answers,
 // so what was typed never goes by accident.

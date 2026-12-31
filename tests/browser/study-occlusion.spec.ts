@@ -165,7 +165,15 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
   await expect(again.locator(".occlusion-list li")).toHaveCount(count);
   await expect(again.getByLabel("Beschriftung von Maske 1")).toHaveValue("Nordregion");
   await expect(again.getByLabel("Eine verdecken, Rest sichtbar")).toBeChecked();
-  await again.getByRole("button", { name: "Abbrechen" }).click();
+  // Closing with a change asks first.
+  await again.getByLabel("Alternativtext des Bildes").fill("Anders");
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog");
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(again.getByLabel("Alternativtext des Bildes")).toHaveValue("Anders");
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Verwerfen" }).click();
+  await expect(again).toBeHidden();
   expect(errors).toEqual([]);
 });
 

@@ -205,6 +205,9 @@ export function ImageAnnotator({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const shapes = history.shapes;
+  // Undoing everything gives back the very list it opened with.
+  const [opened] = useState(shapes);
+  const dirty = !busy && ((shapes !== opened && shapes.length + opened.length > 0) || !!typing?.text.trim());
   const current = selected !== null && selected < shapes.length ? selected : null;
   // How the image fits the dialog, and the zoom and pan inside that frame.
   const [layout, setLayout] = useState<Layout>({ fit: 1, width: 0, height: 0 });
@@ -991,7 +994,7 @@ export function ImageAnnotator({
     );
   }
   return (
-    <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
+    <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} dirty={dirty} onEscapeKeyDown={escape}>
       <div className="annotator">
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>

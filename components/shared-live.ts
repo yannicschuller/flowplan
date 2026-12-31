@@ -110,6 +110,8 @@ export function useSharedLive({
       failure.current = (e as Error).message;
       setError(failure.current);
       setState("error");
+      // It did not arrive: the next run sends it again.
+      if (send) dirty.current = true;
     } finally {
       ride?.done(null);
     }
@@ -171,8 +173,12 @@ export function useSharedLive({
   // Sends pending changes before saving the title or properties.
   const flush = useCallback(async () => {
     if (inflight.current) await inflight.current;
-    for (let i = 0; i < 5 && dirty.current; i++) await run();
+    for (let i = 0; i < 5 && dirty.current; i++) {
+      await run();
+      if (failure.current) break;
+    }
     if (failure.current) throw new Error(failure.current);
   }, [run]);
-  return { doc, docKey, state, error, flush, clientId };
+  const unsent = useCallback(() => dirty.current, []);
+  return { doc, docKey, state, error, flush, unsent, clientId };
 }

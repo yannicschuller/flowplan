@@ -172,7 +172,7 @@ export default function FormClient({
         </div>
         {guarded && !done && <FormHoneypot inputRef={honeypot} />}
         {done ? (
-          <FormThanks title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect}>
+          <FormThanks title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect} stay={!!ticket}>
             {ticketLink}
           </FormThanks>
         ) : draft.loaded ? (

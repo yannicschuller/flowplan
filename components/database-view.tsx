@@ -204,6 +204,7 @@ import { RecordTemplateMenu } from "./record-template-menu";
 import { PersonalFilterBar, ViewSortLine } from "./personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
+import { useChanged } from "./use-changed";
 import DatabaseFilterEditor from "./database-filter-editor";
 import {
   effectiveFilterGroup,
@@ -843,6 +844,8 @@ function DatabaseViewBody({
     // "Ansicht konfigurieren": the section shown; every opening starts at "Allgemein".
     [viewSection, setViewSection] = useState<"general" | "date" | "columns">("general"),
     [filterOpen, setFilterOpen] = useState(false),
+    // The filter editor holds changes that are not applied yet.
+    [filterUnsaved, setFilterUnsaved] = useState(false),
     [newField, setNewField] = useState(false),
     [newView, setNewView] = useState(false),
     creatingView = useOnce(),
@@ -955,6 +958,7 @@ function DatabaseViewBody({
   }
   // Another field (or a new one) starts from its saved options.
   useEffect(() => setOptionsText(null), [fieldDraft.id, newField]);
+  const fieldChanged = useChanged(fieldDraft, newField);
   const ownHash = useRef("");
   // A link to a view (#340, "&view=<id>", with "&study=1" its focus mode):
   // the view opens, a study view starts its session (DatabaseStudy). The
@@ -7598,6 +7602,7 @@ function DatabaseViewBody({
         <Modal sheet
           open
           onClose={closeFilters}
+          dirty={filterUnsaved}
           title={t("Filter bearbeiten", "Edit filters")}
           wide
         >
@@ -7615,6 +7620,7 @@ function DatabaseViewBody({
             editable={viewEditable}
             start={filterStart}
             onClose={closeFilters}
+            onDirty={setFilterUnsaved}
             onSave={(filterGroup, version) =>
               updateSchema(
                 fields,
@@ -7634,6 +7640,7 @@ function DatabaseViewBody({
         <Modal sheet
           open
           onClose={() => setPersonalAdvanced(false)}
+          dirty={filterUnsaved}
           title={t("Erweiterter Filter", "Advanced filter")}
           wide
         >
@@ -7656,6 +7663,7 @@ function DatabaseViewBody({
             me={userId}
             editable
             onClose={() => setPersonalAdvanced(false)}
+            onDirty={setFilterUnsaved}
             onSave={async (group) => {
               const index = personalAdvanced;
               const empty = filterCount(group) === 0;
@@ -8617,6 +8625,7 @@ function DatabaseViewBody({
       <Modal
         open={newField}
         onClose={() => setNewField(false)}
+        dirty={fieldChanged && !schemaBusy}
         sheet
         className="field-dialog"
         title={

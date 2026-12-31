@@ -47,6 +47,7 @@ import { moduleLabels } from "@/lib/feature-block-texts";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
+import { useChanged } from "../../use-changed";
 import { Select } from "../../select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, StatusBadge, confirmOf, useSaveButton, type Tone } from "../../settings-ui";
@@ -569,8 +570,9 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
     [created, setCreated] = useState<{ email: string; mailed: boolean; url?: string; confirmed: boolean } | null>(null);
   // Follows the name until it is edited.
   const workspaceName = workspace ?? workspaceNameFor(name, t);
+  const changed = useChanged([name, email, role, withWorkspace, workspace, confirmed]);
   return (
-    <Modal open sheet className="ws-sheet" title={t("Konto erstellen", "Create account")} onClose={() => !busy && onClose()}>
+    <Modal open dirty={changed && !created && !busy} sheet className="ws-sheet" title={t("Konto erstellen", "Create account")} onClose={() => !busy && onClose()}>
       {created ? (
         <div className="ws-form">
           {created.mailed ? (
@@ -1332,7 +1334,7 @@ function UserDrawer({
   const more = [t("Grenzen", "limits"), t("Neuigkeiten", "what’s new"), t("Einstellungsstufe", "settings level"), t("Funktionen", "features"), ai ? t("KI-Zugang", "AI access") : null, local?.totp ? "2FA" : null, t("Anmeldemethoden", "sign-in methods"), t("Zusammenführen", "merging")].filter(Boolean).join(", ");
   const storageMb = usage?.effective.storageMb ?? 0;
   return (
-    <Modal open onClose={onClose} title={u.name} className="modal-side ux-drawer" sheet>
+    <Modal open onClose={onClose} dirty={limitsChanged || !!newEmail?.trim() || (newName !== null && newName.trim() !== u.name)} title={u.name} className="modal-side ux-drawer" sheet>
       <header className="ux-drawer-head">
         <Avatar name={u.name} userId={u.id} />
         <span className="ux-drawer-who">

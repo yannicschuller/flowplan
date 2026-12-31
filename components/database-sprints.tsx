@@ -6,7 +6,9 @@ import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixV
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { Select } from "./select";
+import { useReportDirty } from "./settings-draft";
 import { Modal, api } from "./ui";
+import { useChanged } from "./use-changed";
 import { cellText } from "@/lib/cell-text";
 import { doneRule, isDone, type Sprint } from "@/lib/database-settings-schema";
 import { ticketId } from "@/lib/ticket-ids";
@@ -59,6 +61,7 @@ export function DatabaseSprints({
   const idField = fields.find((f) => f.type === "id");
   const person = fields.find((f) => f.type === "person");
   const [editing, setEditing] = useState<Sprint | null>(null);
+  const [unsaved, setUnsaved] = useState(false);
   const [completing, setCompleting] = useState<Sprint | null>(null);
   const [over, setOver] = useState<string | null>(null);
   // A record lifted with the keyboard and the section it would go to.
@@ -310,11 +313,12 @@ export function DatabaseSprints({
       <p role="status" className="sr-only">
         {status}
       </p>
-      <Modal sheet open={!!editing} onClose={() => setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")}>
+      <Modal sheet open={!!editing} onClose={() => setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")} dirty={unsaved}>
         {editing && (
           <SprintForm
             sprint={editing}
             busy={busy}
+            onDirty={setUnsaved}
             onSave={async (next) => {
               if (await run({ action: "sprint.update", sprintId: editing.id, ...next })) setEditing(null);
             }}
@@ -338,9 +342,10 @@ export function DatabaseSprints({
   );
 }
 
-function SprintForm({ sprint, busy, onSave }: { sprint: Sprint; busy: boolean; onSave: (s: Pick<Sprint, "name" | "start" | "end" | "goal">) => void }) {
+function SprintForm({ sprint, busy, onDirty, onSave }: { sprint: Sprint; busy: boolean; onDirty: (dirty: boolean) => void; onSave: (s: Pick<Sprint, "name" | "start" | "end" | "goal">) => void }) {
   const t = useT();
   const [draft, setDraft] = useState({ name: sprint.name, start: sprint.start, end: sprint.end, goal: sprint.goal });
+  useReportDirty(useChanged(draft) && !busy, onDirty);
   return (
     <form
       onSubmit={(e) => {

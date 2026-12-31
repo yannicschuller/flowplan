@@ -12,6 +12,7 @@
   "mail-thread.flowplan.test": { "993": 25001, "465": 25002 },
   "mail-organise.flowplan.test": { "993": 25011, "465": 25012 },
   "mail-draft.flowplan.test": { "993": 24991, "465": 24992 },
+  "mail-unsaved.flowplan.test": { "993": 24995, "465": 24996 },
   "mail-alias.flowplan.test": { "993": 24993, "465": 24994 },
   "mail-team.flowplan.test": { "993": 25101, "465": 25102 },
   "mail-serial.flowplan.test": { "993": 25021, "465": 25022 },

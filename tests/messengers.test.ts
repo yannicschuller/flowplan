@@ -159,6 +159,18 @@ test("ntfy: JSON publishing with topic, click, priority, tags and the access tok
   const basic = S.buildRequest("ntfy", { server: "https://ntfy.example.test", topic: "t", user: "ben" }, { password: "pw" }, { title: "T", text: "x", url: "https://u", open: "o" }, "1");
   assert.equal(basic.headers.Authorization, `Basic ${Buffer.from("ben:pw").toString("base64")}`);
   assert.equal(basic.url, "https://ntfy.example.test/");
+  // "Change" starts with what is stored, so another topic keeps server, user
+  // and password; the password itself is never sent.
+  assert.deepEqual((await M.messengerOverview(ben)).targets[0].fields, { server: "", topic: "flowplan-ben", auth: "token", user: "" }, "the default server stays an empty field");
+  await M.connectMessenger(ben, { service: "ntfy", server: "https://ntfy.example.test", topic: "t", auth: "basic", user: "ben", password: "pw" });
+  const stored = (await M.messengerOverview(ben)).targets[0];
+  assert.deepEqual(stored.fields, { server: "https://ntfy.example.test", topic: "t", auth: "basic", user: "ben" });
+  await M.connectMessenger(ben, { service: "ntfy", ...stored.fields, topic: "another-topic" });
+  sent = [];
+  await notify(ben, "mention", "Ada hat dich in „Plan“ erwähnt");
+  await flush();
+  assert.equal(sent[0].headers.Authorization, basic.headers.Authorization);
+  assert.equal(sent[0].url, basic.url);
   await M.removeMessenger(ben, { id: (await M.messengerOverview(ben)).targets[0].id });
   await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='account.messenger_removed' AND actor_id=?", ben.id));

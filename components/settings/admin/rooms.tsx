@@ -13,6 +13,7 @@ import { Select } from "../../select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
 import { Modal, api } from "../../ui";
+import { useChanged } from "../../use-changed";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs } from "./parts";
@@ -163,6 +164,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
   const t = useT();
   const [d, setD] = useState(draft);
   const [own, setOwn] = useState(draft.equipment.filter((e) => !data.equipment.includes(e)).join(", "));
+  const changed = useChanged([d, own]);
   const [status, run] = useSaveState();
   const change = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
@@ -173,7 +175,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
       await onSave({ ...d, name: d.name.trim(), equipment: [...data.equipment.filter((e) => d.equipment.includes(e)), ...words] });
     });
   return (
-    <Modal open onClose={onClose} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog">
+    <Modal open onClose={onClose} dirty={changed} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog">
       <form
         onSubmit={(e) => {
           e.preventDefault();

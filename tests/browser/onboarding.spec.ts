@@ -60,7 +60,8 @@ test("the introduction: four steps, with a starter page on request", async ({ pa
 });
 
 // "Einführung überspringen" ends the whole introduction (#1374): on the
-// first screen at once, later only after asking – "Weitermachen" stays.
+// first screen at once, later only after asking – "Weitermachen" stays. So do
+// Escape and the X.
 test("skipping the introduction asks first after the first screen", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -77,6 +78,10 @@ test("skipping the introduction asks first after the first screen", async ({ pag
   const step = dialog.getByRole("heading", { name: "Woher kommst du?" });
   await expect(step).toBeVisible();
   const ask = page.getByRole("alertdialog");
+  await page.keyboard.press("Escape");
+  await expect(ask).toContainText("Einführung beenden?");
+  await ask.getByRole("button", { name: "Weitermachen" }).click();
+  await expect(ask).toBeHidden();
   await dialog.getByRole("button", { name: "Einführung überspringen" }).click();
   await expect(ask).toContainText("Einführung beenden?");
   await expect(ask).toContainText("Einführung ansehen");

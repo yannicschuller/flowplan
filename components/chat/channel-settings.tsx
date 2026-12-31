@@ -13,7 +13,7 @@
 // heading; the name, topic and description save together.
 import { useOnce } from "../use-once";
 import { clockOptions, formatClockTime, formatDateTime } from "@/lib/clock";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, WebhooksLogo, X } from "@phosphor-icons/react";
@@ -105,18 +105,26 @@ export function ChannelSettingsDialog({
     [run, refresh],
   );
   const update = (fields: Record<string, unknown>) => save({ action: "chat.channel.update", channelId: channel.id, ...fields });
+  // "Allgemein": what is typed and not saved yet. Kept here, so another
+  // section and back does not lose it.
+  const [draft, setDraft] = useState<GeneralDraft>({});
+  const dirty =
+    (draft.name !== undefined && draft.name.trim() !== title) ||
+    (draft.topic !== undefined && draft.topic.trim() !== (channel.topic ?? "")) ||
+    (draft.description !== undefined && draft.description.trim() !== (channel.description ?? ""));
 
   return (
     <SettingsDialog
       title={isChannel ? t("Kanaleinstellungen", "Channel settings") : t("Einstellungen der Unterhaltung", "Conversation settings")}
       subtitle={isChannel ? `#${title}` : title}
       onClose={onClose}
+      dirty={dirty}
       sections={sections}
       section={section}
       onSection={setSection}
       className="chat-settings-dialog"
     >
-      {section === "general" && <GeneralSection ctx={ctx} channel={channel} title={title} status={status} update={update} onLeft={onLeft} onClose={onClose} />}
+      {section === "general" && <GeneralSection ctx={ctx} channel={channel} title={title} draft={draft} setDraft={setDraft} dirty={dirty} status={status} update={update} onLeft={onLeft} onClose={onClose} />}
       {section === "members" && <MembersSection ctx={ctx} channel={channel} status={status} save={save} refresh={refresh} onLeft={onLeft} />}
       {section === "rights" && <RightsSection channel={channel} status={status} update={update} />}
       {section === "notify" && <NotifySection ctx={ctx} channel={channel} status={status} save={save} showTyping={list?.showTyping !== false} />}
@@ -131,10 +139,15 @@ type Update = (fields: Record<string, unknown>) => Promise<Record<string, unknow
 
 // ---- Allgemein ----
 
+type GeneralDraft = { name?: string; topic?: string; description?: string };
+
 function GeneralSection({
   ctx,
   channel,
   title,
+  draft,
+  setDraft,
+  dirty,
   status,
   update,
   onLeft,
@@ -143,6 +156,9 @@ function GeneralSection({
   ctx: ChatContext;
   channel: ChannelSummary;
   title: string;
+  draft: GeneralDraft;
+  setDraft: Dispatch<SetStateAction<GeneralDraft>>;
+  dirty: boolean;
   status: SaveStatus;
   update: Update;
   onLeft: () => void;
@@ -152,29 +168,22 @@ function GeneralSection({
   const id = useId();
   const manage = channel.mayManage;
   const encrypted = channel.encrypted;
-  const [name, setName] = useState(channel.general ? "" : title);
-  const [topic, setTopic] = useState(channel.topic ?? "");
-  const [description, setDescription] = useState(channel.description ?? "");
+  const { name = title, topic = channel.topic ?? "", description = channel.description ?? "" } = draft;
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dirty = (!channel.general && name.trim() !== title) || topic.trim() !== (channel.topic ?? "") || description.trim() !== (channel.description ?? "");
-  const reset = () => {
-    setName(channel.general ? "" : title);
-    setTopic(channel.topic ?? "");
-    setDescription(channel.description ?? "");
-  };
   const submit = async () => {
-    if (!dirty || (!channel.general && !name.trim())) return;
+    if (!dirty || !name.trim()) return;
     setBusy(true);
     try {
       const fields: Record<string, unknown> = {};
-      if (!channel.general && name.trim() !== title)
+      if (name.trim() !== title)
         Object.assign(fields, encrypted && channel.spaceId ? { nameCipher: await encryptChat(channel.spaceId, channel.id, NAME_PART, name.trim()) } : { name: name.trim() });
       if (!encrypted) {
         if (topic.trim() !== (channel.topic ?? "")) fields.topic = topic.trim() || null;
         if (description.trim() !== (channel.description ?? "")) fields.description = description.trim() || null;
       }
-      await update(fields);
+      // What was typed while it saved stays.
+      if (await update(fields)) setDraft((now) => (now === draft ? {} : now));
     } catch (e) {
       reportError(e);
     } finally {
@@ -206,21 +215,21 @@ function GeneralSection({
             <input
               id={`${id}-name`}
               className="input"
-              value={channel.general ? title : name}
+              value={name}
               maxLength={80}
               required={!channel.general}
               disabled={!manage || channel.general}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </div>
         </Row>
         {!encrypted ? (
           <>
             <Row label={t("Thema", "Topic")} htmlFor={`${id}-topic`} hint={t("Eine Zeile, oben im Kanal.", "One line, at the top of the channel.")} wide>
-              <input id={`${id}-topic`} className="input" value={topic} maxLength={250} disabled={!manage} onChange={(e) => setTopic(e.target.value)} placeholder={manage ? t("z. B. Launch am 12. März", "e.g. Launch on 12 March") : ""} />
+              <input id={`${id}-topic`} className="input" value={topic} maxLength={250} disabled={!manage} onChange={(e) => setDraft({ ...draft, topic: e.target.value })} placeholder={manage ? t("z. B. Launch am 12. März", "e.g. Launch on 12 March") : ""} />
             </Row>
             <Row label={t("Beschreibung", "Description")} htmlFor={`${id}-description`} hint={t("Wofür der Kanal da ist – für alle, die neu dazukommen.", "What the channel is for – for everyone who joins.")} wide>
-              <textarea id={`${id}-description`} className="input cs-textarea" value={description} maxLength={1000} rows={3} disabled={!manage} onChange={(e) => setDescription(e.target.value)} />
+              <textarea id={`${id}-description`} className="input cs-textarea" value={description} maxLength={1000} rows={3} disabled={!manage} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
             </Row>
           </>
         ) : (
@@ -228,10 +237,10 @@ function GeneralSection({
         )}
         {manage && dirty && (
           <SettingsFooter text={t("Ungespeicherte Änderungen", "Unsaved changes")}>
-            <button type="button" className="button" onClick={reset} disabled={busy}>
+            <button type="button" className="button" onClick={() => setDraft({})} disabled={busy}>
               {t("Abbrechen", "Cancel")}
             </button>
-            <button type="submit" className="button primary" disabled={busy || (!channel.general && !name.trim())}>
+            <button type="submit" className="button primary" disabled={busy || !name.trim()}>
               {t("Speichern", "Save")}
             </button>
           </SettingsFooter>

@@ -198,6 +198,9 @@ function inSet(uid: number, set: string, max: number) {
 export class FakeMailServer {
   readonly mailboxes = new Map<string, FakeMailbox>();
   readonly sent: SentMail[] = [];
+  // Takes no new messages from the client (drafts, copies of what was sent);
+  // a promise: says so only once it is settled.
+  refuseAppend: boolean | Promise<void> = false;
   readonly host: string;
   readonly pki: TestPki;
   readonly user: string;
@@ -433,6 +436,7 @@ export class FakeMailServer {
       case "APPEND": {
         const target = this.mailboxes.get(String(args[0]));
         if (!target) return no("[TRYCREATE] no such mailbox");
+        if (this.refuseAppend) return void Promise.resolve(this.refuseAppend).then(() => no("not now"));
         const flags = Array.isArray(args[1]) ? (args[1] as string[]) : [];
         const raw = command.literals[command.literals.length - 1];
         const message = { uid: target.uidNext++, flags, raw: Buffer.from(raw), internalDate: this.clock() };

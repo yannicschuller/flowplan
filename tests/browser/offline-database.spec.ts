@@ -107,6 +107,11 @@ test("database records are edited offline and conflicts are resolved on reconnec
   await expect(dialog).toBeFocused();
   await expect(dialog).toContainText("Offline-Notiz");
   await expect(dialog).toContainText("Fremd");
+  // Put off: it closes, and the conflict stays within reach.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("status").filter({ hasText: "Offline-Änderungen ist noch offen" }).getByRole("button", { name: "Öffnen" }).click();
+  await expect(dialog).toBeVisible();
   await dialog
     .getByRole("button", { name: "Meine Änderung übernehmen" })
     .click();

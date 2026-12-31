@@ -502,6 +502,7 @@ export function SurveyBuilder({
             fields={previewFields}
             texts={{ ...formTexts, title: formTexts.title || pageTitle }}
             redirect={formTexts.redirectUrl ? { url: formTexts.redirectUrl, delay: formTexts.redirectDelay } : undefined}
+            stay={!!config?.portal}
             preview
             onSubmit={async () => {}}
           />
@@ -541,6 +542,7 @@ export function SurveyBuilder({
             value={formTexts}
             members={members}
             anonymous={share.anonymous}
+            portal={!!config?.portal}
             disabled={!editable}
             onChange={(patch) => (setFormTexts({ ...formTexts, ...patch }), setDirty(true))}
           />

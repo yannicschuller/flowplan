@@ -49,6 +49,14 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
   let dialog = await record(page);
   // Not happy: once more.
   await dialog.getByRole("button", { name: "Neu aufnehmen" }).click();
+  // The recording is gone then: asked first, and Escape keeps it.
+  const question = page.getByRole("alertdialog", { name: "Aufnahme verwerfen?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(dialog.getByLabel("Vorschau des Clips")).toBeVisible();
+  await dialog.getByRole("button", { name: "Neu aufnehmen" }).click();
+  await question.getByRole("button", { name: "Verwerfen" }).click();
   await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toBeVisible();
   dialog = await record(page);
   await dialog.getByRole("button", { name: "Clip anhängen" }).click();
@@ -93,6 +101,11 @@ test("/Clip on a page inserts a clip block that stays one after reloading", asyn
   await expect(page.locator(".slash-menu")).toBeVisible();
   await page.keyboard.press("Enter");
   const dialog = await record(page);
+  // The upload fails: the recorder is back with the clip, for another try.
+  await page.route("**/api/upload", (route) => route.fulfill({ status: 500, json: { error: "Kein Platz" } }), { times: 1 });
+  await dialog.getByRole("button", { name: "Einfügen" }).click();
+  await expect(page.getByText("Kein Platz")).toBeVisible();
+  await expect(dialog.getByLabel("Vorschau des Clips")).toBeVisible();
   await dialog.getByRole("button", { name: "Einfügen" }).click();
   const block = editor.locator(".clip-block");
   await expect(block.locator("video.clip-video")).toBeVisible({ timeout: 30_000 });

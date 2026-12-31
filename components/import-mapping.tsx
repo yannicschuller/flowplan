@@ -52,6 +52,7 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
 import { skippedReasons, summaryLine } from "./import-summary";
+import { confirmDanger } from "./confirm-dialog";
 import { Modal } from "./ui";
 
 // `match`: update records by a key column (#1175) instead of only adding.
@@ -218,6 +219,7 @@ export default function ImportMapping({
   };
   const run = async (mapped: MappedImport) => {
     setBusy(true);
+    setStopping(false);
     const controller = new AbortController();
     stop.current = controller;
     const large = mapped.rows.length > IMPORT_BATCH_ROWS;
@@ -236,6 +238,12 @@ export default function ImportMapping({
     setStopping(true);
     stop.current?.abort();
   };
+  // Closing the progress is no answer yet: only its button stops at once.
+  const askCancel = async () => {
+    if (stopping) return;
+    const text = t("Den Import abbrechen? Was schon importiert ist, bleibt.", "Cancel the import? What is already imported stays.");
+    if (await confirmDanger(text, t("Import abbrechen", "Cancel import"), { dismiss: t("Weiter importieren", "Keep importing") })) cancel();
+  };
   // Every column has its property: nothing to ask (once, also when React
   // runs the effect twice).
   const started = useRef(false);
@@ -249,7 +257,7 @@ export default function ImportMapping({
   if (progress) {
     const count = (n: number) => n.toLocaleString(LOCALE_TAG);
     return (
-      <Modal sheet open onClose={cancel} title={t("Import läuft", "Importing")}>
+      <Modal sheet open onClose={() => void askCancel()} title={t("Import läuft", "Importing")}>
         <div className="import-progress">
           <progress max={progress.total || 1} value={progress.done} aria-label={t("Fortschritt des Imports", "Import progress")} />
           <p role="status">

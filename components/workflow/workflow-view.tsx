@@ -31,6 +31,7 @@ import {
 } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { PublishDialog, useMarketplace } from "../marketplace";
+import { confirmAsk } from "../confirm-dialog";
 import { api } from "../ui";
 import { StatusBadge } from "../settings-ui";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
@@ -449,6 +450,7 @@ function Editor(props: EditorProps) {
     });
   const discard = async () => {
     if (!state.active) return;
+    if (!(await confirmAsk(t("Zurück zur aktiven Version? Der jetzige Entwurf bleibt in den Versionen.", "Back to the active version? The current draft stays in the versions."), t("Verwerfen", "Discard"), { dismiss: t("Weiter bearbeiten", "Continue editing") }))) return;
     try {
       await draft.flush();
       await api("/api/command", { action: "workflow.restore", pageId, versionId: state.active.id });
