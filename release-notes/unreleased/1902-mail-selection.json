@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Mail: Mehrere Mails auf einmal auswählen, mit Strg-Klick (Mac: ⌘), Umschalt-Klick oder X, auf dem Handy durch langes Drücken und Tippen. Dann alle löschen, auf dem Handy auch verschieben. Endgültig gelöscht wird überall nur nach Rückfrage.",
-  "en": "Mail: select several messages at once with Ctrl-click (Mac: ⌘), Shift-click or X, on phones with a long press and taps. Then delete them all, on phones also move them. Deleting for good asks first everywhere.",
-  "fr": "Mail : sélectionnez plusieurs messages à la fois avec Ctrl-clic (Mac : ⌘), Maj-clic ou X, sur téléphone par un appui long puis en touchant. Supprimez-les alors tous, ou déplacez-les sur téléphone. Une suppression définitive demande toujours confirmation.",
-  "zh": "邮件：可用 Ctrl 点击（Mac：⌘）、Shift 点击或 X 一次选择多封邮件，在手机上则长按后点按。然后可一并删除，在手机上还可移动。任何位置的永久删除都会先询问。",
-  "issues": [1902]
-}

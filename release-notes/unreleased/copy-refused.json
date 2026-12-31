@@ -1,7 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Verweigert der Browser das Kopieren, steht der Link oder Text jetzt in einem ruhigen Hinweis zum Markieren, statt in einer roten Fehlermeldung oder gar nicht. Ausgewählte Blöcke kommen beim Kopieren auch als reiner Text vollständig an.",
-  "en": "When the browser refuses to copy, the link or text now stands in a calm note to select, instead of in a red error or nowhere. Chosen blocks are now copied in full as plain text too.",
-  "fr": "Si le navigateur refuse la copie, le lien ou le texte s’affiche désormais dans une note discrète à sélectionner, au lieu d’une erreur rouge ou de rien. Les blocs choisis sont aussi copiés en entier en texte brut.",
-  "zh": "如果浏览器拒绝复制，链接或文本现在会显示在可选中的提示中，而不是红色错误或毫无提示。复制所选块时，纯文本也会完整复制。"
-}

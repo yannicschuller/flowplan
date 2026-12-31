@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Notizbuch: Ein Bild, das es im Arbeitsbereich schon gibt, bleibt beim Einfügen auf dem Blatt und auch, wenn du das Notizbuch oder eine Seite mit Zeichnungen duplizierst. Bisher fehlte es danach.",
-  "en": "Notebooks: a picture that is already in the workspace stays on the sheet when you insert it, and also when you duplicate the notebook or a page with drawings. Before, it was missing afterwards.",
-  "fr": "Carnets : une image déjà présente dans l’espace de travail reste sur la feuille quand on l’insère, et aussi quand on duplique le carnet ou une page avec des dessins. Jusqu’ici, elle manquait ensuite.",
-  "zh": "笔记本：插入工作区中已有的图片后，图片会保留在纸张上；复制笔记本或含有绘图的页面时也是如此。此前图片会丢失。",
-  "issues": []
-}

@@ -1,7 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Mail: Nach dem Verschieben, Archivieren und Löschen holt „Rückgängig“ die Mails zurück. Rechtsklick und E gelten bei einer Auswahl für alle gewählten Mails.",
-  "en": "Mail: after moving, archiving or deleting, “Undo” brings the mails back. With several mails selected, right-click and E apply to all of them.",
-  "fr": "Mail : après un déplacement, un archivage ou une suppression, « Annuler » ramène les e-mails. Avec plusieurs e-mails sélectionnés, le clic droit et E s’appliquent à tous.",
-  "zh": "邮件：移动、归档或删除后，可通过“撤销”找回邮件。选中多封邮件时，右键菜单和 E 键会作用于全部所选邮件。"
-}

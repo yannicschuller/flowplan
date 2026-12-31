@@ -1,0 +1,971 @@
+{
+  "date": "2026-12-31",
+  "security": [
+    {
+      "de": "Rechte: Jede Aktion von Flowplan wird jetzt automatisch mit allen Rollen geprüft. Einige dabei gefundene Lücken sind geschlossen, ein Update ist empfohlen.",
+      "en": "Permissions: every action in Flowplan is now checked automatically with all roles. Some gaps found this way are closed; updating is recommended.",
+      "fr": "Droits : chaque action de Flowplan est désormais vérifiée automatiquement avec tous les rôles. Quelques failles trouvées ainsi sont corrigées ; la mise à jour est recommandée.",
+      "zh": "权限：现在会自动以所有角色检查 Flowplan 的每个操作。由此发现的一些漏洞已修复，建议更新。",
+      "issues": []
+    },
+    {
+      "de": "Berechtigungen eines Flowlets geben nur noch Mitglieder des Arbeitsbereichs frei, keine Gäste.",
+      "en": "Only members of the workspace approve a Flowlet's permissions, no longer guests.",
+      "fr": "Seuls les membres de l’espace de travail approuvent les autorisations d’un Flowlet, plus les invités.",
+      "zh": "只有工作区成员才能批准 Flowlet 的权限，访客不再可以。"
+    },
+    {
+      "de": "Wer zum Gast wird, behält seine privaten Bereiche. Sie gehen nicht mehr an den Eigentümer des Arbeitsbereichs über.",
+      "en": "Somebody made a guest keeps their private spaces. They no longer go to the workspace's owner.",
+      "fr": "Une personne qui devient invitée garde ses espaces privés. Ils ne reviennent plus au propriétaire de l’espace de travail.",
+      "zh": "成为访客的人会保留自己的私人空间，不再转给工作区所有者。"
+    },
+    {
+      "de": "Aus einem privaten Bereich verschieben oder umwandeln darf Seiten, Einträge, Dateien und Unterbereiche nur noch, wer den Bereich verwaltet.",
+      "en": "Only whoever manages a private space can move pages, records, files and sub-spaces out of it or convert them.",
+      "fr": "Seule la personne qui gère un espace privé peut en déplacer ou convertir des pages, des entrées, des fichiers et des sous-espaces vers l’extérieur.",
+      "zh": "只有管理私人空间的人才能将其中的页面、记录、文件和子空间移出或转换。"
+    },
+    {
+      "de": "Vorlagen eines privaten Bereichs sieht nur noch, wer den Bereich öffnen darf, auch in der Sicherung des Arbeitsbereichs.",
+      "en": "Templates of a private space are only shown to people who can open it, in the workspace backup too.",
+      "fr": "Les modèles d’un espace privé ne sont visibles que pour les personnes qui peuvent l’ouvrir, y compris dans la sauvegarde de l’espace de travail.",
+      "zh": "私人空间的模板只对能打开该空间的人可见，工作区备份中也是如此。"
+    },
+    {
+      "de": "Ein Seitenlink im Text verrät den Titel einer Seite nicht mehr an Personen, die sie nicht öffnen dürfen. Mitglieder, Gäste und Besucher eines öffentlichen Links lesen dort „Seite ohne Zugriff“, auch nachdem die Seite umbenannt wurde. Wer die Seite öffnen darf, sieht weiter ihren aktuellen Titel.",
+      "en": "A page link in a text no longer reveals the page's title to people who may not open the page. Members, guests and visitors of a public link read “Page without access” there, also after the page was renamed. Whoever may open the page still sees its current title.",
+      "fr": "Un lien vers une page dans un texte ne révèle plus le titre de la page aux personnes qui ne peuvent pas l’ouvrir. Les membres, les invités et les visiteurs d’un lien public y lisent « Page sans accès », même après un renommage de la page. Qui peut ouvrir la page voit toujours son titre actuel.",
+      "zh": "文本中的页面链接不再向无权打开该页面的人透露页面标题。成员、访客以及公开链接的浏览者会看到“无权访问的页面”，页面重命名后也是如此。有权打开该页面的人仍会看到当前标题。"
+    },
+    {
+      "de": "Wer im Arbeitsbereich nur liest, kann keine eigenen Meetings mehr planen. Einladungen beantworten und beitreten geht weiter.",
+      "en": "Viewers of a workspace can no longer plan meetings of their own. They still answer invitations and join.",
+      "fr": "Les personnes qui ne font que lire dans un espace de travail ne peuvent plus planifier leurs propres réunions. Répondre aux invitations et participer reste possible.",
+      "zh": "工作区中只有查看权限的成员不能再自行安排会议，但仍可回复邀请并加入会议。",
+      "issues": []
+    },
+    {
+      "de": "Gäste sehen Workflow-Seiten nirgends mehr, auch nicht im Graphen, in Auswahllisten und im Export, wenn sie unter einer freigegebenen Seite liegen. Ein Update ist empfohlen, wenn du Gäste hast.",
+      "en": "Guests no longer see workflow pages anywhere, including the graph, choosers and the export, when these sit below a page shared with them. Updating is recommended if you have guests.",
+      "fr": "Les invités ne voient plus les pages de workflow nulle part, y compris dans le graphe, les listes de choix et l’export, lorsqu’elles se trouvent sous une page partagée avec eux. Mise à jour recommandée si vous avez des invités.",
+      "zh": "访客不再能在任何地方看到工作流页面，包括图谱、选择列表和导出，即使这些页面位于与其共享的页面之下。如果您有访客，建议更新。",
+      "issues": []
+    }
+  ],
+  "features": [
+    {
+      "de": "Mail: Die nächste App-Version für iPhone, iPad und Android prüft auf Wunsch je Konto im Hintergrund auf neue Mails. Die Zugangsdaten bleiben auf dem Gerät. Wie oft geprüft wird, entscheidet das System; auf dem iPhone oft selten.",
+      "en": "Mail: the next app version for iPhone, iPad and Android can check each account for new mail in the background. The sign-in stays on the device. The system decides how often it checks; on the iPhone often rarely.",
+      "fr": "Mail : la prochaine version de l’app pour iPhone, iPad et Android peut vérifier les nouveaux e-mails en arrière-plan, compte par compte. Les identifiants restent sur l’appareil. Le système décide de la fréquence ; sur iPhone, c’est souvent rare.",
+      "zh": "邮件：下一版 iPhone、iPad 和 Android 应用可按帐户在后台检查新邮件。登录信息只保存在设备上。检查频率由系统决定，iPhone 上通常较少。",
+      "issues": [
+        1428
+      ]
+    },
+    {
+      "de": "ChatGPT und andere KI-Apps verbinden sich jetzt per Anmeldung mit Flowplan, ohne API-Token. Du wählst „Nur lesen“ oder „Lesen und schreiben“ und trennst sie jederzeit unter „Verbundene Apps“.",
+      "en": "ChatGPT and other AI apps now connect to Flowplan by signing in, without an API token. You choose “Read only” or “Read and write” and disconnect them at any time under “Connected apps”.",
+      "fr": "ChatGPT et d’autres applications d’IA se connectent désormais à Flowplan par identification, sans jeton d’API. Vous choisissez « Lecture seule » ou « Lecture et écriture » et les déconnectez à tout moment sous « Applications connectées ».",
+      "zh": "ChatGPT 等 AI 应用现在可以通过登录连接到 Flowplan，无需 API 令牌。你可以选择“只读”或“读与写”，并随时在“已连接的应用”中断开它们。",
+      "issues": [
+        1862
+      ]
+    },
+    {
+      "de": "Datumsfilter mit beweglichem Wert: „vor“, „nach“ oder „ist“ nehmen auch „Heute“, „Heute minus N Tage“ oder „Anfang der Woche“. „Fällig vor Heute“ zeigt jeden Tag alles Überfällige. Auch in Automationen und Workflows.",
+      "en": "Date filters with a moving value: “before”, “after” or “is” also take “Today”, “Today minus N days” or “Start of the week”. “Due before Today” shows what is overdue, every day anew. In automations and workflows too.",
+      "fr": "Filtres de date à valeur mobile : « avant », « après » ou « est » acceptent aussi « Aujourd’hui », « Aujourd’hui moins N jours » ou « Début de la semaine ». Les retards s’affichent ainsi chaque jour. Aussi dans les automatisations et les workflows.",
+      "zh": "日期筛选支持动态值：“早于”“晚于”或“是”也可选择“今天”“今天减 N 天”或“本周开始”。例如“截止日期早于今天”每天自动显示所有逾期内容。自动化和工作流中同样可用。",
+      "issues": [
+        1863
+      ]
+    },
+    {
+      "de": "Zeig den aktuellen Wert einer Eigenschaft mitten im Satz, etwa den Status eines Projekts: den Eintrag mit @ suchen, die Pfeiltaste nach rechts drücken und die Eigenschaft wählen. Ändert sich der Eintrag, ändert sich der Text mit; jede Person sieht nur, was sie lesen darf.",
+      "en": "Show a property's current value in the middle of a sentence, such as a project's status: find the record with @, press the right arrow key and pick the property. When the record changes, the text follows; everyone sees only what they may read.",
+      "fr": "Affichez la valeur actuelle d’une propriété au milieu d’une phrase, comme le statut d’un projet : cherchez l’enregistrement avec @, appuyez sur la flèche droite et choisissez la propriété. Le texte suit l’enregistrement ; chacun ne voit que ce qu’il peut lire.",
+      "zh": "在句子中显示属性的当前值，例如项目状态：用 @ 找到记录，按右方向键并选择属性。记录更改后，文本随之更新；每个人只能看到自己有权阅读的内容。",
+      "issues": [
+        1885
+      ]
+    },
+    {
+      "de": "Kalender haben eine Wochenübersicht: die Tage der Woche als große Felder mit ihren Einträgen, ohne Stundenraster, auf dem Handy in zwei Spalten.",
+      "en": "Calendars have a week overview: the days of the week as large cells with their entries, without an hour grid, in two columns on phones.",
+      "fr": "Les calendriers ont un aperçu de la semaine : les jours en grandes cases avec leurs entrées, sans grille horaire, sur deux colonnes sur téléphone.",
+      "zh": "日历新增周概览：以大格子显示一周各天及其条目，不带小时网格，手机上为两列。",
+      "issues": [
+        1900
+      ]
+    },
+    {
+      "de": "In „Alle Kalender“ planst du ein Meeting direkt am Tag: mit einem Doppelklick auf eine freie Uhrzeit oder dem „+“ eines Tages. Meetings können jetzt auch ganztägig sein.",
+      "en": "In “All calendars” you plan a meeting right on the day: double-click a free time or use a day's “+”. Meetings can now last all day, too.",
+      "fr": "Dans « Tous les calendriers », planifiez une réunion directement sur le jour : double-cliquez sur une heure libre ou utilisez le « + » d’un jour. Une réunion peut aussi durer toute la journée.",
+      "zh": "在“所有日历”中可直接在某一天安排会议：双击空闲时间，或点按当天的“+”。会议现在也可以是全天的。",
+      "issues": [
+        1901
+      ]
+    },
+    {
+      "de": "Kalender zeigen auf Wunsch die Kalenderwochen, einzuschalten in den Optionen der Kalenderansicht.",
+      "en": "Calendars can show week numbers, switched on in the calendar view's options.",
+      "fr": "Les calendriers peuvent afficher les numéros de semaine, à activer dans les options de la vue calendrier.",
+      "zh": "日历可以显示周数，在日历视图的选项中开启。",
+      "issues": [
+        1904
+      ]
+    },
+    {
+      "de": "Mail: Mehrere Mails auf einmal auswählen, mit Strg-Klick (Mac: ⌘), Umschalt-Klick oder X, auf dem Handy durch langes Drücken und Tippen. Dann alle löschen, auf dem Handy auch verschieben. Endgültig gelöscht wird überall nur nach Rückfrage.",
+      "en": "Mail: select several messages at once with Ctrl-click (Mac: ⌘), Shift-click or X, on phones with a long press and taps. Then delete them all, on phones also move them. Deleting for good asks first everywhere.",
+      "fr": "Mail : sélectionnez plusieurs messages à la fois avec Ctrl-clic (Mac : ⌘), Maj-clic ou X, sur téléphone par un appui long puis en touchant. Supprimez-les alors tous, ou déplacez-les sur téléphone. Une suppression définitive demande toujours confirmation.",
+      "zh": "邮件：可用 Ctrl 点击（Mac：⌘）、Shift 点击或 X 一次选择多封邮件，在手机上则长按后点按。然后可一并删除，在手机上还可移动。任何位置的永久删除都会先询问。",
+      "issues": [
+        1902
+      ]
+    },
+    {
+      "de": "Mail: Website-Symbole neben den Mails, je Konto einschaltbar (Standard: aus). Dein eigener Server holt sie, kein fremder Dienst.",
+      "en": "Mail: website icons beside messages, switched on per account (default: off). Your own server fetches them, no third-party service.",
+      "fr": "Mail : icônes de sites web à côté des messages, à activer par compte (désactivées par défaut). Votre propre serveur les récupère, sans service tiers.",
+      "zh": "邮件：可在邮件旁显示网站图标，按账户开启（默认关闭）。图标由您自己的服务器获取，不经过第三方服务。",
+      "issues": [
+        1903
+      ]
+    },
+    {
+      "de": "Mail: Konten lassen sich in der Seitenleiste einklappen, je Konto und Person. Welche Ordner dann sichtbar bleiben, wählst du selbst (Standard: Posteingang).",
+      "en": "Mail: accounts can be collapsed in the sidebar, per account and person. You choose which folders stay visible (default: the inbox).",
+      "fr": "Mail : les comptes peuvent être repliés dans la barre latérale, par compte et par personne. Vous choisissez les dossiers qui restent visibles (par défaut : la boîte de réception).",
+      "zh": "邮件：可在侧边栏中折叠账户，按账户和个人分别保存。你可以选择哪些文件夹保持可见（默认：收件箱）。",
+      "issues": [
+        1911
+      ]
+    },
+    {
+      "de": "Speichere mehrere KI-Anbieter und wechsle mit einem Klick, ohne Adresse, Modell und Schlüssel neu einzugeben: in deinen KI-Einstellungen und in denen der Instanz.",
+      "en": "Save several AI providers and switch with one click, without entering address, model and key again: in your AI settings and in the instance's.",
+      "fr": "Enregistrez plusieurs fournisseurs d’IA et changez en un clic, sans ressaisir adresse, modèle ni clé : dans vos réglages d’IA et dans ceux de l’instance.",
+      "zh": "可以保存多个 AI 提供者并一键切换，无需重新输入地址、模型和密钥：在你的 AI 设置和实例的 AI 设置中均可使用。",
+      "issues": [
+        1912
+      ]
+    },
+    {
+      "de": "Portugiesisch gibt es jetzt in zwei Fassungen: Português (Portugal) und Português (Brasil). Browser auf brasilianischem Portugiesisch bekommen die brasilianische von selbst, die europäische ist sprachlich bereinigt.",
+      "en": "Portuguese now comes in two versions: Português (Portugal) and Português (Brasil). Browsers set to Brazilian Portuguese get the Brazilian one by themselves, and the European one no longer mixes in Brazilian words.",
+      "fr": "Le portugais existe désormais en deux versions : Português (Portugal) et Português (Brasil). Les navigateurs réglés sur le portugais du Brésil reçoivent la version brésilienne, et la version européenne n’est plus mélangée.",
+      "zh": "葡萄牙语现在有两个版本：Português (Portugal) 和 Português (Brasil)。设置为巴西葡萄牙语的浏览器会自动使用巴西版本，欧洲版本也不再混入巴西用词。"
+    },
+    {
+      "de": "Flowplan gibt es jetzt auf Koreanisch (한국어), auch in PDF-Exporten, Besprechungsnotizen und, auf Wunsch, beim Lesen gescannter Dokumente.",
+      "en": "Flowplan now speaks Korean (한국어), also in PDF exports, meeting notes and, on request, when reading scanned documents.",
+      "fr": "Flowplan est désormais disponible en coréen (한국어), y compris dans les exports PDF, les notes de réunion et, sur demande, la lecture de documents numérisés.",
+      "zh": "Flowplan 现已支持韩语（한국어），包括 PDF 导出、会议记录，以及可选的扫描文档识别。",
+      "issues": [
+        1919
+      ]
+    },
+    {
+      "de": "„Schnell erfassen“ hängt eine Aufgabe oder Notiz auf Wunsch an einen vorhandenen Datenbank-Eintrag an, etwa ein Projekt: „In vorhandenen Eintrag …“. Und eine Aufgabe, die du am Handy mit weiterem Text in eine Seite erfasst, verliert diesen Text nicht mehr.",
+      "en": "Quick capture can add a task or note to an existing database record, such as a project: “Into an existing record …”. And a task captured into a page on the phone no longer loses the text below its title.",
+      "fr": "La capture rapide peut ajouter une tâche ou une note à un enregistrement existant, par exemple un projet : « Dans un enregistrement existant … ». Et une tâche saisie sur téléphone dans une page ne perd plus le texte sous son titre.",
+      "zh": "快速记录可以将任务或笔记添加到已有的数据库记录（例如某个项目）：“添加到已有记录…”。此外，在手机上记录到页面中的任务不再丢失标题下方的文本。",
+      "issues": [
+        1930
+      ]
+    },
+    {
+      "de": "KI-Assistenten können über MCP den Inhalt von Dateien lesen: Bilder und Fotos, PDFs als Text oder als Bild der Seite, Office- und Textdateien. Es gelten dieselben Rechte wie beim Öffnen der Datei.",
+      "en": "AI assistants can read the content of files through MCP: pictures and photos, PDFs as text or as a picture of the page, Office and text files. The same rights apply as for opening the file.",
+      "fr": "Les assistants IA peuvent lire le contenu des fichiers via MCP : images et photos, PDF en texte ou en image de la page, documents Office et fichiers texte. Les mêmes droits s’appliquent que pour ouvrir le fichier.",
+      "zh": "AI 助手可以通过 MCP 读取文件内容：图片和照片、PDF（文本或页面图像）、Office 文件和文本文件。权限与打开文件时相同。",
+      "issues": [
+        1932
+      ]
+    },
+    {
+      "de": "„Schnell erfassen“ im Browser setzt mit „+ Eigenschaft“ gleich Eigenschaften des neuen Eintrags, etwa Status, Datum oder eine Verknüpfung, wie schon in der Desktop-App.",
+      "en": "Quick capture in the browser sets properties of the new record right away with “+ Property”, such as a status, a date or a linked record, as the desktop app already does.",
+      "fr": "La capture rapide dans le navigateur définit tout de suite des propriétés du nouvel enregistrement avec « + Propriété », par exemple un statut, une date ou un lien, comme le fait déjà l’application de bureau.",
+      "zh": "浏览器中的快速记录现在可以通过“+ 属性”直接设置新记录的属性，例如状态、日期或关联记录，与桌面应用一致。",
+      "issues": [
+        1936
+      ]
+    },
+    {
+      "de": "„Schnell erfassen“ im Browser lässt dich eine Datensatzvorlage der Datenbank wählen, etwa „NPC aus Crestvale“: Ihre Eigenschaften und ihr Inhalt kommen gleich mit.",
+      "en": "Quick capture in the browser lets you choose a record template of the database, such as “Crestvale NPC”: its properties and content come along right away.",
+      "fr": "La capture rapide dans le navigateur permet de choisir un modèle d’enregistrement de la base de données : ses propriétés et son contenu sont repris aussitôt.",
+      "zh": "浏览器中的快速记录可以选择数据库的记录模板：其属性和内容会立即带入。",
+      "issues": [
+        1937
+      ]
+    },
+    {
+      "de": "Einträge lassen sich als Untereintrag duplizieren: Die Kopie übernimmt Eigenschaften und Text, steht unter dem Original und öffnet sich gleich. Rechtsklick auf den Eintrag, in Datenbanken mit übergeordnetem Eintrag.",
+      "en": "Duplicate a record as its sub-record: the copy takes over properties and text, sits below the original and opens right away. Right-click the record, in databases with a parent record.",
+      "issues": [
+        1939
+      ]
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Menüs einer Seite: Was sich an- und ausschalten lässt, etwa „Schreibgeschützt“, „Mit Passwort schützen“ oder „Volle Breite“, zeigt jetzt einen Schalter statt eines Häkchens.",
+      "en": "Page menus: what you can switch on and off, such as “Read-only”, “Protect with password” or “Full width”, now shows a switch instead of a tick.",
+      "issues": [
+        1833
+      ]
+    },
+    {
+      "de": "Datenbanken: Ein Häkchen in Listen und auf Karten hat seinen Namen daneben, auch am Handy, im Widget und auf veröffentlichten Seiten.",
+      "en": "Databases: a tick in lists and on cards has its name beside it, also on phones, in the widget and on published pages.",
+      "fr": "Bases de données : une case cochée dans les listes et sur les cartes porte son nom à côté, aussi sur téléphone, dans le widget et sur les pages publiées.",
+      "zh": "数据库：列表和卡片中的勾选会在旁边显示其名称，手机、小组件和已发布页面上也是如此。",
+      "issues": []
+    },
+    {
+      "de": "Datenbanken: Formeln mit dem Ergebnis wahr oder falsch zeigen „Ja“ oder „Nein“ statt „true“ und „false“.",
+      "en": "Databases: formulas with a true or false result show “Yes” or “No” instead of “true” and “false”.",
+      "fr": "Bases de données : les formules dont le résultat est vrai ou faux affichent « Oui » ou « Non » au lieu de « true » et « false ».",
+      "zh": "数据库：结果为真或假的公式显示“是”或“否”，不再显示“true”和“false”。",
+      "issues": []
+    },
+    {
+      "de": "Datenbanken: Ein Rollup zeigt Währung und Einheit der Spalte, über die es rechnet, etwa „1.234,50 €“ statt „1.234,5“.",
+      "en": "Databases: a rollup shows the currency and unit of the column it is worked out from, for example “€1,234.50” instead of “1,234.5”.",
+      "fr": "Bases de données : un rollup affiche la devise et l’unité de la colonne dont il est calculé, par exemple « 1 234,50 € » au lieu de « 1 234,5 ».",
+      "zh": "数据库：汇总会显示其所计算列的货币和单位，例如“€1,234.50”，而不是“1,234.5”。",
+      "issues": []
+    },
+    {
+      "de": "Chat-Benachrichtigungen: Zahlen in Nachrichten an Slack, Teams, Matrix und Discord stehen mit Währung und Einheit in der Sprache der Nachrichten. JSON-Webhooks bleiben unverändert.",
+      "en": "Chat notifications: numbers in messages to Slack, Teams, Matrix and Discord carry their currency and unit in the language of the messages. JSON webhooks are unchanged.",
+      "fr": "Notifications de chat : dans les messages vers Slack, Teams, Matrix et Discord, les nombres portent leur devise et leur unité dans la langue des messages. Les webhooks JSON ne changent pas.",
+      "zh": "聊天通知：发送到 Slack、Teams、Matrix 和 Discord 的消息中，数字会按消息语言显示货币和单位。JSON Webhook 保持不变。",
+      "issues": []
+    },
+    {
+      "de": "Lädt eine Seite, eine Ansicht, der Chat oder „Meine Aufgaben“ nicht, steht dort jetzt, was fehlt und warum, mit „Erneut versuchen“; dauert es länger als acht Sekunden, sagt Flowplan auch das.",
+      "en": "When a page, a view, the chat or “My tasks” does not load, it now says what is missing and why, with “Try again”; when it takes longer than eight seconds, Flowplan says that too.",
+      "fr": "Si une page, une vue, la discussion ou « Mes tâches » ne se charge pas, Flowplan indique désormais ce qui manque et pourquoi, avec « Réessayer » ; au-delà de huit secondes, il le signale aussi.",
+      "zh": "如果页面、视图、聊天或“我的任务”无法加载，现在会说明缺少什么以及原因，并提供“重试”；加载超过八秒时也会提示。"
+    },
+    {
+      "de": "Ist die Verbindung zurück, verschwindet die Meldung „Keine Verbindung“, und Flowplan sagt kurz „Wieder online, alles übertragen.“, sobald wirklich nichts mehr wartet, auch keine Chat-Nachricht. Die Erklärung hinter dem Offline-Symbol bleibt am Handy ganz auf dem Bildschirm.",
+      "en": "Once the connection is back, the “No connection” message goes away and Flowplan briefly says “Back online, everything sent.” once nothing is waiting any more, chat messages included. On phones, the note behind the offline icon stays fully on screen.",
+      "fr": "Une fois la connexion rétablie, le message « Pas de connexion » disparaît et Flowplan indique brièvement « De nouveau en ligne, tout est envoyé. » Sur téléphone, la note de l’icône hors ligne reste entièrement à l’écran.",
+      "zh": "恢复连接后，“无连接”提示会消失，并短暂显示“已重新联网，全部已传输。”；在手机上，离线图标的说明会完整显示在屏幕内。"
+    },
+    {
+      "de": "Nach „Link erstellen“ steht beim neuen Link gleich „Link kopieren“; der Link unten im Teilen-Dialog heißt jetzt „Interner Link (nur Mitglieder)“. Ein Link auf die Einstellungen der eigenen Instanz öffnet sie im selben Fenster.",
+      "en": "After “Create link”, the new link offers “Copy link” right away; the link at the bottom of the share dialog is now called “Internal link (members only)”. A link to the settings of your own instance opens them in the same window.",
+      "fr": "Après « Créer un lien », le nouveau lien propose aussitôt « Copier le lien » ; le lien en bas de la fenêtre de partage s’appelle désormais « Lien interne (membres uniquement) ». Un lien vers les paramètres de votre propre instance les ouvre dans la même fenêtre.",
+      "zh": "创建链接后，新链接旁会直接显示“复制链接”；分享对话框底部的链接现名为“内部链接（仅限成员）”。指向本实例设置的链接会在同一窗口中打开。"
+    },
+    {
+      "de": "Import: Ob „1,234“ tausend meint und bei „03/04/2026“ der Tag vorn steht, entscheidet jetzt die ganze Spalte. Neue Spalten mit Werten, die keine Zahl oder kein eindeutiges Datum sind, bleiben Text, auch aus Jira.",
+      "en": "Import: whether “1,234” means a thousand and “03/04/2026” starts with the day is now decided by the whole column. New columns with values that are no number or no clear date stay text, from Jira as well.",
+      "fr": "Import : c’est désormais toute la colonne qui décide si « 1,234 » signifie mille et si « 03/04/2026 » commence par le jour. Les nouvelles colonnes dont des valeurs ne sont ni un nombre ni une date claire restent en texte, aussi depuis Jira.",
+      "zh": "导入：“1,234”是否表示一千多、“03/04/2026”是否日在前，现在由整列的值决定。新列中如有无法识别为数字或明确日期的值，则保留为文本，从 Jira 导入时也是如此。",
+      "issues": []
+    },
+    {
+      "de": "Ein Einladungslink sagt jetzt, wer einlädt und wozu, bietet zuerst „Konto erstellen“ an und führt danach direkt auf die geteilte Seite.",
+      "en": "An invitation link now says who invites you and to what, offers “Create account” first, and then leads straight to the shared page.",
+      "fr": "Un lien d’invitation indique désormais qui vous invite et à quoi, propose d’abord « Créer un compte », puis mène directement à la page partagée.",
+      "zh": "邀请链接现在会说明是谁邀请你以及邀请的内容，首先提供“创建账户”，随后直接打开共享的页面。"
+    },
+    {
+      "de": "Beim Zuweisen einer Aufgabe stehen Kolleginnen und Kollegen, die die Seite nicht sehen, jetzt mit diesem Grund in der Liste, statt „Niemand gefunden.“ Beim Zuweisen mit @ im Text sagt es ein Hinweis.",
+      "en": "When assigning a task, colleagues who can't see the page are now listed with that reason instead of “Nobody found.” Assigning with @ in the text says so too.",
+      "fr": "Lors de l’attribution d’une tâche, les collègues qui ne voient pas la page figurent désormais dans la liste avec cette raison, au lieu de « Personne trouvé ». Avec @ dans le texte, un message le dit aussi.",
+      "zh": "分配任务时，无法查看该页面的同事现在会列出并注明原因，而不再显示“未找到任何人”。在文本中用 @ 分配时也会提示。"
+    },
+    {
+      "de": "Ist der Chat, der Kalender oder „Meetings planen“ ausgeschaltet, erklärt die Seite das jetzt und führt Eigentümer direkt zum Schalter.",
+      "en": "When chat, the calendar or scheduled meetings are switched off, the page now explains it and takes owners straight to the switch.",
+      "fr": "Lorsque le chat, le calendrier ou les réunions planifiées sont désactivés, la page l’explique désormais et mène les propriétaires directement au réglage.",
+      "zh": "当聊天、日历或会议安排被关闭时，页面现在会说明原因，并让所有者直接前往开关。"
+    },
+    {
+      "de": "Auf jeder Seite, die du nur ansehen darfst, steht jetzt oben rechts „Nur lesen“; das graue „+“ am Handy sagt, warum es grau ist.",
+      "en": "Every page you may only view now says “Read only” at the top right, and the grey “+” on phones says why it is grey.",
+      "fr": "Chaque page que vous pouvez seulement consulter indique désormais « Lecture seule » en haut à droite, et le « + » grisé sur téléphone explique pourquoi il l’est.",
+      "zh": "你只能查看的页面现在会在右上角显示“只读”，手机上灰色的“+”也会说明原因。"
+    },
+    {
+      "de": "Datenbanken: Nach jedem Typwechsel einer Eigenschaft bringt „Rückgängig“ alle früheren Werte zurück, auch Verknüpfungen mit Personen und Einträgen. Aus Personen und Relationen werden dabei Namen statt Kennungen, und Flowplan fragt vorher.",
+      "en": "Databases: after every change of a property’s type, “Undo” brings back all earlier values, links to people and records included. People and relations turn into names instead of ids, and Flowplan asks first.",
+      "fr": "Bases de données : après chaque changement de type d’une propriété, « Annuler » rétablit toutes les valeurs précédentes, y compris les liens vers des personnes et des entrées. Les personnes et les relations deviennent des noms au lieu d’identifiants, et Flowplan demande confirmation.",
+      "zh": "数据库：每次更改属性类型后，“撤销”会恢复所有原有的值，包括与人员和记录的关联。人员和关联会变为名称而不是标识符，并且 Flowplan 会先询问。",
+      "issues": []
+    },
+    {
+      "de": "Grauer Text ist besser lesbar, auch auf ausgewählten Zeilen und getönten Flächen, hell wie dunkel.",
+      "en": "Grey text is easier to read, also on selected rows and tinted areas, in light and dark mode.",
+      "fr": "Le texte gris est plus lisible, y compris sur les lignes sélectionnées et les surfaces teintées, en mode clair comme en mode sombre.",
+      "zh": "灰色文字更易阅读，在选中的行和着色区域上也是如此，浅色和深色模式均已改进。"
+    },
+    {
+      "de": "Screenreader und Sprachsteuerung finden sich besser zurecht: Knöpfe, Menüs, Tabellen und Überschriften haben passende Namen und Rollen, und jede Ansicht hat eine Hauptüberschrift.",
+      "en": "Screen readers and voice control get around more easily: buttons, menus, tables and headings have fitting names and roles, and every screen has a main heading.",
+      "fr": "Les lecteurs d’écran et la commande vocale s’y retrouvent mieux : boutons, menus, tableaux et titres ont des noms et des rôles adaptés, et chaque écran a un titre principal.",
+      "zh": "屏幕阅读器和语音控制更易使用：按钮、菜单、表格和标题都有合适的名称和角色，每个界面都有主标题。"
+    },
+    {
+      "de": "Kleine Tippflächen sind größer, zum Beispiel in Meine Aufgaben, in der Seitenleiste und in Tabellen.",
+      "en": "Small tap targets are larger, for example in My tasks, the sidebar and tables.",
+      "fr": "Les petites zones tactiles sont plus grandes, par exemple dans Mes tâches, la barre latérale et les tableaux.",
+      "zh": "较小的点按区域已放大，例如“我的任务”、侧边栏和表格中的区域。"
+    },
+    {
+      "de": "Themes: Im Theme-Editor gibt es bei jeder Schrift „Wie der Arbeitsbereich“. Dein eigenes Theme nimmt dann die Schrift des Arbeitsbereichs, auch eine hochgeladene.",
+      "en": "Themes: each typeface in the theme editor now offers “Same as the workspace”. Your own theme then uses the workspace’s typeface, an uploaded one too.",
+      "fr": "Thèmes : pour chaque police, l’éditeur de thèmes propose « Comme l’espace de travail ». Ton propre thème prend alors la police de l’espace de travail, même importée.",
+      "zh": "主题：主题编辑器的每个字体现在都可以选择“与工作区相同”。你自己的主题会使用工作区的字体，包括上传的字体。",
+      "issues": [
+        1882
+      ]
+    },
+    {
+      "de": "Startseite: Schreibgeschützte Seiten zeigen dort jetzt das Schloss und mit Passwort geschützte den Schlüssel, wie im Seitenbaum, etwa unter „Zuletzt bearbeitet“ und „Favoriten“.",
+      "en": "Home page: read-only pages now show the lock there and password-protected ones the key, as in the page tree, for example under “Recently edited” and “Favourites”.",
+      "fr": "Page d’accueil : les pages en lecture seule y affichent désormais le cadenas et celles protégées par mot de passe la clé, comme dans l’arborescence, par exemple dans les pages récentes et les favoris.",
+      "zh": "主页：只读页面现在会显示锁形图标，受密码保护的页面会显示钥匙图标，与页面树中一致，例如在最近编辑和收藏中。",
+      "issues": [
+        1880
+      ]
+    },
+    {
+      "de": "Unter einem Datenbank-Eintrag legst du jetzt direkt jede Seitenart an, etwa ein Whiteboard, einen Ordner oder ein Dashboard. Auch im Dokument des Eintrags erstellte Whiteboards und Seiten liegen dort statt ganz oben im Bereich.",
+      "en": "You can now add any page type directly below a database record, such as a whiteboard, folder or dashboard. Whiteboards and pages created in the record's document are placed there too, not at the top of the space.",
+      "fr": "Vous pouvez désormais ajouter tout type de page directement sous une entrée de base de données, comme un tableau blanc, un dossier ou un tableau de bord. Les tableaux blancs et pages créés dans son document s’y trouvent aussi.",
+      "zh": "现在可以直接在数据库条目下添加任何类型的页面，例如白板、文件夹或仪表板。在条目文档中创建的白板和页面也会放在该条目下，而不是空间的顶层。",
+      "issues": [
+        1883
+      ]
+    },
+    {
+      "de": "Ein Vokabular kann nur in ausgewählten Bereichen gelten: Seine Begriffe werden dann nur in Texten dieser Bereiche und ihrer Unterbereiche markiert. Voreingestellt bleibt der ganze Arbeitsbereich.",
+      "en": "A vocabulary can apply in chosen spaces only: its terms are then marked just in texts of these spaces and their sub-spaces. The default is still the whole workspace.",
+      "fr": "Un vocabulaire peut ne s’appliquer que dans les espaces choisis : ses termes ne sont alors marqués que dans les textes de ces espaces et de leurs sous-espaces. Par défaut, il reste valable dans tout l’espace de travail.",
+      "zh": "词汇表可以仅在所选空间中适用：其术语只会在这些空间及其子空间的文本中标出。默认仍适用于整个工作区。",
+      "issues": [
+        1879
+      ]
+    },
+    {
+      "de": "Tags aufräumen: Unter „Tags & Eigenschaften“ suchst du Tags, wählst mehrere aus, führst sie zusammen oder löschst sie. Unbenutzte Tags siehst du erst als Liste und löschst sie dann auf einmal. Ein KI-Assistent kann das mit deiner Zustimmung über MCP erledigen.",
+      "en": "Tidy up tags: under “Tags & properties” you can search tags, select several and merge or delete them. Unused tags are listed first and then deleted in one go. An AI assistant can do the same through MCP once you agree.",
+      "fr": "Ranger les étiquettes : sous « Étiquettes et propriétés », recherchez-les, sélectionnez-en plusieurs, fusionnez-les ou supprimez-les. Les étiquettes inutilisées sont d’abord listées, puis supprimées d’un coup. Un assistant IA peut le faire via MCP avec votre accord.",
+      "zh": "整理标签：在“标签与属性”中可以搜索标签、选择多个标签并合并或删除。未使用的标签会先列出，再一次性删除。经你同意后，AI 助手也可以通过 MCP 完成这些操作。",
+      "issues": [
+        1874
+      ]
+    },
+    {
+      "de": "Import aus Notion über die API: Bricht er ab, etwa durch einen Neustart des Servers, macht ein neuer Klick auf „Importieren“ dort weiter, statt alles noch einmal zu lesen.",
+      "en": "Import through the Notion API: if it stops, for example because the server restarts, clicking “Import” again continues from there instead of reading everything once more.",
+      "fr": "Import par l’API de Notion : s’il s’interrompt, par exemple à cause d’un redémarrage du serveur, un nouveau clic sur « Importer » reprend là où il s’était arrêté.",
+      "issues": [
+        1819
+      ]
+    },
+    {
+      "de": "Kalender vom Handy oder Mac können in jeden Bereich, in dem du schreiben darfst, nicht mehr nur in den privaten. Die Auswahl zeigen die Apps ab ihrer nächsten Version.",
+      "en": "Calendars from your phone or Mac can go into any space you may write in, no longer only the private one. The apps offer the choice from their next version on.",
+      "issues": [
+        1887
+      ]
+    },
+    {
+      "de": "Du wählst selbst, welcher Bereich bei neuen Seiten und Datenbanken vorausgewählt ist: Einstellungen → Bereiche → Bereich für neue Seiten.",
+      "en": "You choose which space is preselected for new pages and databases: Settings → Spaces → Space for new pages.",
+      "fr": "Vous choisissez l’espace présélectionné pour les nouvelles pages et bases de données : Paramètres → Espaces → Espace des nouvelles pages.",
+      "zh": "你可以选择新页面和数据库预先选中的空间：设置 → 空间 → 新页面的空间。",
+      "issues": [
+        1889
+      ]
+    },
+    {
+      "de": "Selbst gehostet mit S3: Lokale Kopien lassen sich nach einer Zeit ohne Nutzung automatisch entfernen, etwa nach 7 Tagen. Der Bucket behält alle Dateien.",
+      "en": "Self-hosted with S3: local copies can be removed automatically after a time without use, such as 7 days. The bucket keeps every file.",
+      "fr": "Auto-hébergé avec S3 : les copies locales peuvent être supprimées automatiquement après une période sans utilisation, par exemple 7 jours. Le bucket garde tous les fichiers.",
+      "zh": "使用 S3 自托管：本地副本可在一段时间未使用后自动移除，例如 7 天。存储桶保留所有文件。",
+      "issues": [
+        1896
+      ]
+    },
+    {
+      "de": "Volle Breite für einen Ordner samt allen Unterordnern, auch künftigen: im Ordnermenü Darstellung → Auch in Unterordnern.",
+      "en": "Full width for a folder with all its subfolders, later ones too: Appearance → Subfolders as well in the folder's menu.",
+      "fr": "Pleine largeur pour un dossier et tous ses sous-dossiers, même futurs : Apparence → Aussi dans les sous-dossiers dans le menu du dossier.",
+      "zh": "文件夹及其所有子文件夹（包括以后新建的）都可以全宽显示：文件夹菜单中的“外观 → 同时用于子文件夹”。",
+      "issues": [
+        1899
+      ]
+    },
+    {
+      "de": "Erscheinungsbild des Arbeitsbereichs: Verdeckt dein eigenes Theme oder deine eigene Farbwahl die eingestellten Farben, steht das jetzt dort, und „Für mich anzeigen“ schaltet um.",
+      "en": "Workspace appearance: when your own theme or colour choice hides the workspace’s colours, the page now says so, and “Show it for me” switches over.",
+      "fr": "Apparence de l’espace de travail : si ton thème ou tes couleurs masquent celles de l’espace, la page l’indique désormais, et « Me l’afficher » bascule.",
+      "zh": "工作区外观：如果你自己的主题或颜色选择盖住了工作区的颜色，页面现在会说明，点击“为我显示”即可切换。",
+      "issues": [
+        1905
+      ]
+    },
+    {
+      "de": "Autoren anzeigen: Die Farben der Personen auf einer Seite unterscheiden sich jetzt klar, auch im dunklen Design.",
+      "en": "Show authors: the colours of the people on a page now differ clearly, in dark mode as well.",
+      "fr": "Afficher les auteurs : les couleurs des personnes d’une même page se distinguent désormais nettement, y compris en mode sombre.",
+      "zh": "显示作者：同一页面上各人的颜色现在区分明显，深色模式下也是如此。",
+      "issues": [
+        1915
+      ]
+    },
+    {
+      "de": "„Zum Gast machen“ sagt vorher, was sich ändert. Eine falsche Adresse des KI-Anbieters wird beim Namen genannt. Ein Meeting aus dem Kalender einer Datenbank steht in „Alle Kalender“ nur noch einmal.",
+      "en": "“Make guest” says first what changes. A wrong address of the AI provider is named as such. A meeting planned from a database's calendar shows only once in “All calendars”.",
+      "fr": "« Passer en invité » indique d’abord ce qui change. Une adresse erronée du fournisseur d’IA est signalée comme telle. Une réunion planifiée depuis le calendrier d’une base n’apparaît plus qu’une fois dans « Tous les calendriers ».",
+      "zh": "“设为访客”会先说明将发生的变化。AI 提供商地址有误时会明确指出。从数据库日历安排的会议在“所有日历”中只显示一次。",
+      "issues": []
+    },
+    {
+      "de": "SCIM: Die Antwort zu einem Benutzer sagt jetzt, ob seine E-Mail-Adresse bestätigt ist. Verbundene Dienste können das lesen, aber nicht ändern.",
+      "en": "SCIM: the answer for a user now says whether their e-mail address is confirmed. Connected services can read this but not change it.",
+      "fr": "SCIM : la réponse pour un utilisateur indique désormais si son adresse e-mail est confirmée. Les services connectés peuvent lire cette information, mais pas la modifier.",
+      "zh": "SCIM：用户信息现在会说明其邮箱地址是否已确认。已连接的服务可以读取，但不能更改。"
+    },
+    {
+      "de": "Dokumente: „- [ ] “ macht beim Tippen eine Aufgabe, „Umwandeln in → Seite“ gibt es auch im Text von Einträgen, Links sind deutlicher unterstrichen, und kopierte Listen kommen in anderen Apps mit ihren Punkten, Nummern und Kästchen an, eine Zeile je Punkt.",
+      "en": "Documents: typing “- [ ] ” makes a task, “Turn into → Page” is also there in the text of records, links are underlined more clearly, and copied lists arrive in other apps with their bullets, numbers and checkboxes, one line per item.",
+      "fr": "Documents : saisir « - [ ] » crée une tâche, « Transformer en → Page » existe aussi dans le texte des enregistrements, les liens sont soulignés plus nettement et les listes copiées arrivent dans d’autres apps avec leurs puces, numéros et cases, une ligne par élément.",
+      "zh": "文档：输入“- [ ] ”即可创建任务；记录正文中也可使用“转换为 → 页面”；链接的下划线更清晰；复制的列表粘贴到其他应用时保留项目符号、编号和复选框，每项占一行。",
+      "issues": [
+        1949
+      ]
+    },
+    {
+      "de": "Eine Datenbank öffnet sich in der Ansicht, die du zuletzt offen hattest, auf jedem Gerät. Ein Link auf eine bestimmte Ansicht geht vor.",
+      "en": "A database opens in the view you had open last, on every device. A link to a certain view comes first.",
+      "fr": "Une base de données s’ouvre dans la dernière vue que vous aviez ouverte, sur chaque appareil. Un lien vers une vue précise reste prioritaire.",
+      "zh": "数据库会以你上次打开的视图打开，在每台设备上都一样。指向特定视图的链接优先。"
+    },
+    {
+      "de": "Der Aufnahmeort verschwindet jetzt auch aus importierten Fotos und Videos und beim Hochladen aus TIFF, DNG, MP4 und MOV. Alles andere in der Datei bleibt.",
+      "en": "The place a photo or video was taken at is now also removed from imported files, and on upload from TIFF, DNG, MP4 and MOV. Everything else in the file stays.",
+      "fr": "Le lieu de prise de vue est désormais aussi supprimé des photos et vidéos importées et, à l’envoi, des fichiers TIFF, DNG, MP4 et MOV. Tout le reste du fichier est conservé.",
+      "zh": "拍摄地点现在也会从导入的照片和视频中移除，上传 TIFF、DNG、MP4 和 MOV 文件时同样如此。文件中的其他内容保持不变。",
+      "issues": []
+    },
+    {
+      "de": "CSV- und Excel-Import: Passen Werte nicht zu einer Zahl-, Datums- oder Checkbox-Eigenschaft, nennt Flowplan sie mit Zeile und Eigenschaft und fragt, ob es ohne sie importieren soll. Vorher wurde der ganze Import abgelehnt.",
+      "en": "CSV and Excel import: when values do not fit a number, date or checkbox property, Flowplan names them with their row and property and asks whether to import without them. Before, the whole import was refused.",
+      "fr": "Import CSV et Excel : si des valeurs ne conviennent pas à une propriété nombre, date ou case à cocher, Flowplan les indique avec leur ligne et propose d’importer sans elles. Auparavant, tout l’import était refusé.",
+      "zh": "CSV 和 Excel 导入：如果有值不符合数字、日期或复选框属性，Flowplan 会列出其所在行和属性，并询问是否不带这些值导入。以前整个导入都会被拒绝。",
+      "issues": []
+    },
+    {
+      "issues": [],
+      "de": "Klarer gesagt: Der Zahlenfilter und Workflow-Schritte sagen, was nicht stimmt oder fehlt, und „Mit Passwort schützen“ führt direkt zum Schutzpasswort des Bereichs.",
+      "en": "Said more clearly: number filters and workflow steps say what is wrong or missing, and “Protect with password” leads straight to the space's protection password.",
+      "fr": "Plus clair : les filtres et étapes de workflow disent ce qui manque, et « Protéger par mot de passe » mène au mot de passe de l’espace.",
+      "zh": "提示更清楚：数字筛选和工作流步骤会指出缺少或有误之处，“用密码保护”直接带你设置空间的保护密码。"
+    },
+    {
+      "de": "Kalender: Proton-, Google- oder Feiertagskalender per iCal-Link stehen jetzt in „Alle Kalender“, in der Agenda und in der Seitenleiste, nur für dich sichtbar. Dazu kommen deine Aufgaben mit Datum aus Dokumenten, zum Abhaken direkt im Kalender.",
+      "en": "Calendars: Proton, Google or public holiday calendars by iCal link are now in “All calendars”, the agenda and the sidebar, visible only to you. Your tasks with a date from documents are there too, to tick off right in the calendar.",
+      "fr": "Calendriers : les agendas Proton, Google ou de jours fériés ajoutés par lien iCal apparaissent dans « Tous les calendriers », l’agenda et la barre latérale, visibles par vous seul. Vos tâches datées issues de documents s’y trouvent aussi, à cocher sur place.",
+      "zh": "日历：通过 iCal 链接订阅的 Proton、Google 或节假日日历现在会显示在“所有日历”、日程和侧边栏中，仅您可见。文档中带日期的任务也会显示，可直接在日历中勾选完成。",
+      "issues": [
+        1924
+      ]
+    },
+    {
+      "de": "Die Warnung „S3-Speicher nicht erreichbar“ nennt den Grund, etwa keine Antwort in 3 Sekunden oder HTTP 503. Der genaue Fehler steht im Log.",
+      "en": "The warning “S3 storage not reachable” names the reason, such as no answer within 3 seconds or HTTP 503. The exact error is in the log.",
+      "issues": []
+    },
+    {
+      "de": "KI-Assistenten können über MCP PDFs, Videos, Audio, Tabellen und Office-Dateien sichtbar in eine Seite einfügen. Schreiben sie eine Seite neu, bleiben eingebettete Dateien und Videos erhalten, statt zu einfachen Links zu werden.",
+      "en": "AI assistants can show PDFs, videos, audio, spreadsheets and Office files in a page through MCP. When they rewrite a page, embedded files and videos stay instead of turning into plain links.",
+      "fr": "Les assistants IA peuvent afficher des PDF, vidéos, fichiers audio, tableurs et documents Office dans une page via MCP. Lorsqu’ils réécrivent une page, les fichiers et vidéos intégrés restent au lieu de devenir de simples liens.",
+      "zh": "AI 助手可以通过 MCP 在页面中直接显示 PDF、视频、音频、电子表格和 Office 文件。重写页面时，嵌入的文件和视频会保留，不再变成普通链接。",
+      "issues": [
+        1932
+      ]
+    },
+    {
+      "de": "Eine schreibgeschützte Seite ist es jetzt ganz: Titel, Icon, Darstellung, Aliasse, Verschieben, Archivieren und Papierkorb gehen erst, wenn der Schreibschutz aufgehoben ist. Das Menü graut aus, was so lange nicht geht. Duplizieren geht, die Kopie ist bearbeitbar.",
+      "en": "A read-only page now is read-only throughout: title, icon, appearance, aliases, moving, archiving and the trash work only once read-only is switched off. The menu greys out what does not work until then. Duplicating works, and the copy can be edited.",
+      "issues": [
+        1934
+      ]
+    },
+    {
+      "de": "Uhrzeiten mit 12 Stunden stehen auf Koreanisch und Chinesisch jetzt überall in der eigenen Schreibweise (오후 9:00, 下午9:00) statt mit AM und PM, auch in Kalendern und Datenbanken.",
+      "en": "12-hour times in Korean and Chinese now follow each language's own style everywhere (오후 9:00, 下午9:00) instead of AM and PM, also in calendars and databases.",
+      "issues": [
+        1919
+      ]
+    },
+    {
+      "de": "Bricht die Verbindung kurz ab, während Flowplan lädt, bleibt die Seite stehen und lädt von selbst weiter, statt dauerhaft „Nicht offline verfügbar“ zu zeigen.",
+      "en": "If the connection drops for a moment while Flowplan loads, the page stays and carries on by itself instead of showing “Not available offline” for good."
+    },
+    {
+      "de": "Geöffneter Eintrag: Ein Klick auf einen verknüpften Eintrag öffnet ihn, wie in der Tabelle. Der Rest der Zeile ändert die Auswahl.",
+      "en": "Opened record: a click on a linked record opens it, as in the table. The rest of the row changes the selection.",
+      "issues": [
+        1942
+      ]
+    },
+    {
+      "de": "Tabellen: Beim Verknüpfen von Einträgen bleibt die Liste offen, bis du daneben klickst oder Esc drückst. So wählst du mehrere nacheinander.",
+      "en": "Tables: linking records keeps the list open until you click elsewhere or press Esc, so you can pick several in a row.",
+      "issues": [
+        1941
+      ]
+    },
+    {
+      "de": "Rollups über eine Relation zeigen die Namen der verknüpften Einträge statt ihrer internen Kennung. Ein Klick darauf öffnet den Eintrag.",
+      "en": "Rollups of a relation show the names of the linked records instead of their internal IDs. A click on a name opens that record.",
+      "issues": [
+        1945
+      ]
+    },
+    {
+      "de": "Die Vorschau von Excel-Dateien zeigt Zahlen in ihrem Format, etwa 8.684,63 € statt 8684.629999999999. Der Chat eines verschlüsselten Bereichs lässt sich direkt dort entsperren, und ein Chat mit Bildern öffnet bei der neuesten Nachricht.",
+      "en": "The preview of Excel files shows numbers in their format, such as €8,684.63 instead of 8684.629999999999. The chat of an encrypted space can be unlocked right there, and a chat with pictures opens at the newest message.",
+      "fr": "L’aperçu des fichiers Excel affiche les nombres dans leur format, par exemple 8 684,63 € au lieu de 8684.629999999999. Le chat d’un espace chiffré se déverrouille sur place, et un chat avec images s’ouvre sur le message le plus récent.",
+      "zh": "Excel 文件预览会按单元格格式显示数字，例如 €8,684.63，而不是 8684.629999999999。加密空间的聊天可以直接在原处解锁，含图片的聊天会在最新消息处打开。"
+    },
+    {
+      "de": "iPhone und iPad: Die Kopfzeile mit Zurück-Pfeil bleibt beim Tippen stehen, statt unter die Uhr zu rutschen, auch in Einträgen und bei Kommentaren, am iPad auch die Seitenleiste. Im Chat bleibt das Eingabefeld sichtbar, wenn du das Gerät drehst.",
+      "en": "iPhone and iPad: the top bar with its back arrow stays in place while you type instead of moving under the clock, in records and comments too, on the iPad the sidebar as well. In a chat the message field stays in view when you turn the device.",
+      "fr": "iPhone et iPad : la barre du haut avec la flèche de retour reste en place pendant la saisie au lieu de glisser sous l’heure, aussi dans les enregistrements et les commentaires ; sur iPad, la barre latérale aussi. Dans le chat, le champ de saisie reste visible quand vous tournez l’appareil.",
+      "zh": "iPhone 和 iPad：输入时，带返回箭头的顶部栏会保持原位，不再滑到时钟下方，在记录和评论中也是如此；iPad 上的侧边栏同样如此。旋转设备时，聊天的输入框始终可见。"
+    },
+    {
+      "de": "Mail: Nach dem Verschieben, Archivieren und Löschen holt „Rückgängig“ die Mails zurück. Rechtsklick und E gelten bei einer Auswahl für alle gewählten Mails.",
+      "en": "Mail: after moving, archiving or deleting, “Undo” brings the mails back. With several mails selected, right-click and E apply to all of them.",
+      "fr": "Mail : après un déplacement, un archivage ou une suppression, « Annuler » ramène les e-mails. Avec plusieurs e-mails sélectionnés, le clic droit et E s’appliquent à tous.",
+      "zh": "邮件：移动、归档或删除后，可通过“撤销”找回邮件。选中多封邮件时，右键菜单和 E 键会作用于全部所选邮件。"
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Whiteboards, Workflows und Seitentitel: Eine Änderung, die gerade gespeichert wird, geht nicht mehr verloren, wenn der Tab genau dann geschlossen oder neu geladen wird.",
+      "en": "Whiteboards, workflows and page titles: a change that is being saved is no longer lost when the tab is closed or reloaded at that very moment.",
+      "issues": []
+    },
+    {
+      "de": "Datenbanken: Was du in eine Zelle oder den Titel eines Eintrags tippst, bleibt erhalten, wenn du den Tab direkt danach schließt oder neu lädst. Kommt die Antwort des Servers nicht an, gilt die gespeicherte Änderung nicht mehr als verworfen.",
+      "en": "Databases: what you type into a cell or a record's title is kept when you close or reload the tab right afterwards. When the server's answer gets lost, the saved change is no longer reported as discarded.",
+      "issues": []
+    },
+    {
+      "de": "Datenbanken: Werte stehen überall gleich da. Gruppen, Diagramme, Zeitleiste, Abfrageblock, geteilte Seiten, Widgets und Benachrichtigungen zeigen Namen, Daten und Beträge wie die Tabelle, nicht mehr interne IDs, Rohdaten oder Codes.",
+      "en": "Databases: values read the same everywhere. Groups, charts, the timeline, the query block, shared pages, widgets and notifications show names, dates and amounts as the table does, no longer internal ids, raw data or codes.",
+      "fr": "Bases de données : les valeurs s’affichent partout de la même façon. Groupes, graphiques, chronologie, bloc de requête, pages partagées, widgets et notifications montrent noms, dates et montants comme le tableau, et non plus des identifiants internes, des données brutes ou des codes.",
+      "zh": "数据库：各处的值显示一致。分组、图表、时间线、查询块、共享页面、小组件和通知会像表格一样显示名称、日期和金额，不再显示内部 ID、原始数据或代码。",
+      "issues": [
+        1822,
+        1823,
+        1802
+      ]
+    },
+    {
+      "de": "Datenbanken: Ändert jemand anderes einen Wert, während du ihn gerade tippst, bleibt dein Text stehen. Beim Speichern fragt Flowplan, welcher der beiden Werte zählt.",
+      "en": "Databases: when somebody else changes a value while you are typing it, your text stays. On saving, Flowplan asks which of the two values counts.",
+      "fr": "Bases de données : si quelqu’un modifie une valeur pendant que vous la saisissez, votre texte reste. À l’enregistrement, Flowplan demande laquelle des deux valeurs compte.",
+      "zh": "数据库：当你正在输入某个值时，如果其他人更改了它，你输入的文字会保留。保存时，Flowplan 会询问以哪个值为准。",
+      "issues": []
+    },
+    {
+      "de": "Datenbanken: Einträge und Eigenschaften, die du nur lesen darfst, bieten keine Änderung mehr an. Griffe, Menüs, Terminknöpfe, der Beitragseditor im Feed und „Hinzufügen“ in Gruppen fehlen dort, statt nach dem Versuch eine Fehlermeldung zu zeigen.",
+      "en": "Databases: records and properties you may only read no longer offer changes. Handles, menus, date buttons, the editor in the feed and “Add” in groups are left out there instead of failing with a message.",
+      "fr": "Bases de données : les enregistrements et propriétés que vous pouvez seulement lire ne proposent plus de modification. Poignées, menus, boutons de date, éditeur du flux et « Ajouter » dans les groupes y sont absents au lieu d’afficher une erreur.",
+      "zh": "数据库：你只能读取的记录和属性不再提供修改操作。拖动手柄、菜单、日期按钮、动态中的编辑器以及分组中的“添加”不再显示，而不是在尝试后报错。",
+      "issues": [
+        1836,
+        1837
+      ]
+    },
+    {
+      "de": "Zahlen wie „1.234,56“ oder „1,234.56“ werden überall gleich gelesen: beim Kopieren, aus Markdown-Dateien, in Umfragen, Lernkarten und Filtern. Ändert sich ein Typ, werden die Werte umgewandelt. Was beim Verschieben oder Kopieren im Ziel nicht passt, steht jetzt im Text des Eintrags.",
+      "en": "Numbers such as “1.234,56” or “1,234.56” are read the same everywhere: when copying, from Markdown files, in surveys, study cards and filters. When a type changes, the values are converted. What does not fit after moving or copying records is now in the record's text.",
+      "fr": "Les nombres comme « 1.234,56 » ou « 1,234.56 » sont lus de la même façon partout : copie, fichiers Markdown, sondages, cartes d’étude et filtres. Si un type change, les valeurs sont converties. Ce qui ne convient pas après un déplacement ou une copie passe dans le texte de l’enregistrement.",
+      "zh": "“1.234,56”或“1,234.56”这样的数字在各处的读取方式一致：复制到其他数据库、Markdown 文件、问卷、学习卡片和筛选条件。属性更改类型时，其值会随之转换，而不是保留为文本。移动和复制时，不合适的值会写入记录正文。",
+      "issues": [
+        1410,
+        1411
+      ]
+    },
+    {
+      "de": "Word-Dateien: Beginnen zwei Personen im selben Moment in derselben Datei zu schreiben, bleibt der Text von beiden vollständig erhalten. Auch was direkt vor dem Schließen des Tabs getippt wurde, kommt an.",
+      "en": "Word files: when two people begin to write in the same file at the same moment, the text of both is kept in full. What was typed right before closing the tab arrives, too.",
+      "issues": []
+    },
+    {
+      "de": "Kurze Texte mit einem Namen aus mehreren Wörtern, etwa „Summe von Salaire du mois“ in Diagrammen oder „… öffnen“ in Menüs, erscheinen jetzt in jeder Sprache übersetzt statt auf Englisch.",
+      "en": "Short texts with a name of several words, such as “Sum of Salaire du mois” in charts or “Open …” in menus, are now translated in every language instead of showing in English.",
+      "fr": "Les textes courts contenant un nom de plusieurs mots, comme « Somme de Salaire du mois » dans les graphiques ou « Ouvrir … » dans les menus, sont désormais traduits dans toutes les langues au lieu de s’afficher en anglais.",
+      "zh": "包含多个单词名称的短文本（例如图表中的“Salaire du mois 的总和”或菜单中的“打开 …”）现在会以所选语言显示，而不再显示英文。",
+      "issues": [
+        1804
+      ]
+    },
+    {
+      "de": "Änderungen von anderen kommen auch dort an, wo etwas offen ist: Datenbankansichten auf Dashboards, die Auswahl verknüpfter Eigenschaften, Aufgaben-Automationen, die Kontakte in Mail sowie Vorlagen, Tags und Webhooks im Workflow-Editor. Eine anderswo angelegte Seite lässt sich sofort verschieben.",
+      "en": "Changes made elsewhere now arrive where something is open: database views on dashboards, the choice of linked properties, task automations, the contacts in Mail, and templates, tags and webhooks in the workflow editor. A page made elsewhere can be moved right away.",
+      "fr": "Les modifications faites ailleurs arrivent aussi dans ce qui est ouvert : vues de base de données des tableaux de bord, choix des propriétés liées, automatisations de tâches, contacts dans Mail, modèles, tags et webhooks dans l’éditeur de workflows. Une page créée ailleurs se déplace aussitôt.",
+      "zh": "其他地方所做的更改现在也会同步到已打开的界面：仪表板上的数据库视图、关联属性的选择、任务自动化、邮件中的联系人，以及工作流编辑器中的模板、标签和 Webhook。在其他地方新建的页面可以立即移动。",
+      "issues": [
+        1827
+      ]
+    },
+    {
+      "de": "Whiteboard: Rahmen, Formen und Linien, die du mit einer schnellen Bewegung aufziehst, behalten ihre Größe – bisher bekamen sie vor allem in Safari oft die Größe eines einfachen Klicks.",
+      "en": "Whiteboard: frames, shapes and lines drawn with one quick move keep their size – before, they often got the size of a plain click, above all in Safari.",
+      "fr": "Tableau blanc : les cadres, formes et lignes tracés d’un geste rapide gardent leur taille – jusqu’ici, ils prenaient souvent la taille d’un simple clic, surtout dans Safari.",
+      "zh": "白板：快速拖动绘制的框架、形状和线条会保持其大小——此前它们常常变成单击时的默认大小，在 Safari 中尤其如此。",
+      "issues": []
+    },
+    {
+      "de": "Auf Servern mit PostgreSQL meldet ein Import nicht mehr „unterbrochen“, wenn er genau in dem Moment fertig wird, in dem die Seite nach seinem Stand fragt.",
+      "en": "On servers with PostgreSQL, an import no longer says it was interrupted when it finishes at the very moment the page asks for its progress.",
+      "fr": "Sur les serveurs avec PostgreSQL, un import n’est plus signalé comme interrompu lorsqu’il se termine au moment même où la page demande son avancement.",
+      "zh": "在使用 PostgreSQL 的服务器上，如果导入恰好在页面查询进度时完成，不再误报为“已中断”。"
+    },
+    {
+      "de": "Wörter mit zwei Bedeutungen haben jetzt in jeder Sprache an jeder Stelle die passende Übersetzung, etwa „Fällig“ bei Lernkarten und Aufgaben oder „Ziel“ bei Sicherungen und Diagrammen. Viele kurze Texte mit Namen lesen sich natürlicher, vor allem auf Polnisch und Russisch.",
+      "en": "Words with two meanings now have the right translation in every place and every language, such as “Due” for flashcards and tasks or “Target” for backups and charts. Many short texts with names read more naturally, above all in Polish and Russian.",
+      "fr": "Les mots à double sens ont désormais la bonne traduction à chaque endroit et dans chaque langue, comme « À réviser » pour les cartes et « Échéance » pour les tâches. De nombreux textes courts contenant un nom sont plus naturels, surtout en polonais et en russe.",
+      "zh": "有两种含义的词语现在在每种语言、每个位置都有合适的翻译，例如学习卡片的“待复习”和任务的“到期”。许多包含名称的短文本也更加自然，尤其是波兰语和俄语。",
+      "issues": [
+        1804
+      ]
+    },
+    {
+      "de": "Auf dem Handy und in der App schließt „Zurück“ jetzt auch kleine Fenster: Auswahllisten, Kalender, das Bearbeiten einer Tabellenzelle, Menüs in Whiteboards und Notizbüchern. Bisher verließ es dabei die Seite.",
+      "en": "On phones and in the app, “Back” now also closes small panels: choice lists, calendars, the editor of a table cell, menus in whiteboards and notebooks. Until now it left the page under them.",
+      "fr": "Sur téléphone et dans l’app, « Retour » ferme désormais aussi les petits panneaux : listes de choix, calendriers, édition d’une cellule de tableau, menus des tableaux blancs et des carnets. Jusqu’ici, la page en dessous était quittée.",
+      "zh": "在手机和应用中，“返回”现在也会关闭小面板：选项列表、日历、表格单元格编辑器，以及白板和笔记本中的菜单。此前会直接离开下面的页面。"
+    },
+    {
+      "de": "Auf Tablets und Handys: Menüs schließen sich nicht mehr, wenn die Bildschirmtastatur erscheint, und der Posteingang zeigt sein Menü „⋯“ auch auf Geräten mit Touchscreen und Maus oder Stift.",
+      "en": "On tablets and phones, menus no longer close when the on-screen keyboard appears, and the inbox shows its “⋯” menu on devices with a touch screen and a mouse or pen, too.",
+      "fr": "Sur tablette et téléphone, les menus ne se ferment plus à l’apparition du clavier, et la boîte de réception affiche son menu « ⋯ » aussi sur les appareils tactiles avec souris ou stylet.",
+      "zh": "在平板和手机上，屏幕键盘出现时菜单不再自动关闭；在同时带触摸屏和鼠标或手写笔的设备上，收件箱也会显示“⋯”菜单。",
+      "issues": [
+        1354,
+        1567
+      ]
+    },
+    {
+      "de": "Flowplan in zwei Tabs geöffnet: Offline-Änderungen aus dem einen Tab gehen nicht mehr verloren, wenn der andere gleichzeitig welche speichert. Beide Tabs zeigen dieselben wartenden Änderungen, und jede wird genau einmal übernommen.",
+      "en": "Flowplan open in two tabs: offline changes made in one tab are no longer lost when the other one stores some at the same time. Both tabs show the same waiting changes, and each is applied exactly once.",
+      "issues": []
+    },
+    {
+      "de": "Handy im Querformat: Die Seitenleiste lässt sich ganz scrollen, Kalender und Stift-Menü passen ins Fenster. Der Griff vor einer Aufgabe ist ganz zu sehen, auch auf Tablets. Safari auf iPhone und iPad zoomt beim Tippen in ein Feld nicht mehr hinein.",
+      "en": "Phones held sideways: the whole sidebar scrolls, calendars and the pen menu fit the window. The handle before a task is fully visible, on tablets too. Safari on iPhone and iPad no longer zooms in when you tap a field.",
+      "fr": "Téléphone à l’horizontale : toute la barre latérale défile, les calendriers et le menu du stylo tiennent dans la fenêtre. La poignée devant une tâche est entièrement visible, sur tablette aussi. Safari sur iPhone et iPad ne zoome plus quand on touche un champ.",
+      "zh": "手机横屏时：整个侧边栏可以滚动，日历和画笔菜单不再超出窗口。任务前的拖动手柄完整显示，平板上也是如此。iPhone 和 iPad 上的 Safari 点按输入框时不再自动放大。"
+    },
+    {
+      "de": "Kann ein Dokument, ein Eintrag oder ein Whiteboard nicht gespeichert werden, steht jetzt deutlich dort: „Nicht gespeichert. Dein Text steht noch hier.“ mit „Erneut speichern“ – am Handy auch oben in Worten.",
+      "en": "When a document, a record or a whiteboard cannot be saved, it now says so clearly: “Not saved. Your text is still here.” with “Save again” – on phones also in words at the top.",
+      "fr": "Si un document, une entrée ou un tableau blanc ne peut pas être enregistré, c’est désormais clairement indiqué : « Non enregistré. Votre texte est toujours là. » avec « Enregistrer à nouveau » – aussi en toutes lettres en haut sur téléphone.",
+      "zh": "如果文档、条目或白板无法保存，现在会明确提示：“未保存。你的文字仍在这里。”并提供“重新保存”；手机顶部也会以文字显示。"
+    },
+    {
+      "de": "Am Handy: Eine angefangene E-Mail bleibt als Entwurf erhalten, wenn du die App wechselst, und auf dem iPhone bleiben „Schließen“ und „Senden“ beim Schreiben sichtbar. Auf schmalen Bildschirmen ragen Knöpfe in Datenbanken, Chat und geteilten Seiten nicht mehr über den Rand.",
+      "en": "On phones: an email you started is kept as a draft when you switch to another app, and on iPhone “Close” and “Send” stay in view while you write. On narrow screens, buttons in databases, chat and shared pages no longer run over the edge.",
+      "fr": "Sur téléphone : un e-mail commencé reste en brouillon lorsque vous changez d’app et, sur iPhone, « Fermer » et « Envoyer » restent visibles pendant la saisie. Sur les écrans étroits, les boutons des bases de données, du chat et des pages partagées ne dépassent plus du bord.",
+      "zh": "手机上：切换到其他应用时，正在撰写的邮件会保留为草稿；在 iPhone 上撰写时，“关闭”和“发送”始终可见。在窄屏幕上，数据库、聊天和共享页面中的按钮不再超出边缘。"
+    },
+    {
+      "de": "Verweigert der Browser das Kopieren, steht der Link oder Text jetzt in einem ruhigen Hinweis zum Markieren, statt in einer roten Fehlermeldung oder gar nicht. Ausgewählte Blöcke kommen beim Kopieren auch als reiner Text vollständig an.",
+      "en": "When the browser refuses to copy, the link or text now stands in a calm note to select, instead of in a red error or nowhere. Chosen blocks are now copied in full as plain text too.",
+      "fr": "Si le navigateur refuse la copie, le lien ou le texte s’affiche désormais dans une note discrète à sélectionner, au lieu d’une erreur rouge ou de rien. Les blocs choisis sont aussi copiés en entier en texte brut.",
+      "zh": "如果浏览器拒绝复制，链接或文本现在会显示在可选中的提示中，而不是红色错误或毫无提示。复制所选块时，纯文本也会完整复制。"
+    },
+    {
+      "de": "Schnelle Mausbewegungen gehen nicht mehr verloren: Masken auf Bildern, Klebeband, Links und Bilder im Notizbuch, die Reihenfolge von Rahmen und Folien und das Auswählen auf Folien folgen jetzt immer bis zum Loslassen. Auch ein fast waagerechter Strich klebt jetzt Klebeband auf.",
+      "en": "Quick drags are no longer lost: masks on pictures, tape, links and pictures in notebooks, the order of frames and slides and selecting on slides now always follow the pointer until you let go. An almost level stroke now sticks tape too.",
+      "fr": "Les gestes rapides ne se perdent plus : masques sur les images, ruban, liens et images des carnets, ordre des cadres et des diapositives et sélection sur les diapositives suivent désormais le pointeur jusqu’au relâchement. Un trait presque horizontal colle aussi du ruban.",
+      "zh": "快速拖动不再丢失：图片遮罩、笔记本中的胶带、链接和图片、框架与幻灯片的顺序，以及幻灯片上的框选，现在都会一直跟随指针直到松开。几乎水平的一笔也能贴上胶带。",
+      "issues": []
+    },
+    {
+      "de": "Lange Namen, Adressen und Werte bleiben an ihrem Platz: in Datenbankkarten und Einträgen auf dem Handy, beim Teilen, in Boards, im Chat und in Mitgliederlisten. Eine Tabellenzeile zeigt die ersten Werte und dahinter „+10“, alle stehen im geöffneten Eintrag. Leere Kästchen sind klar zu sehen.",
+      "en": "Long names, addresses and values stay in their place: in database cards and records on a phone, when sharing, on boards, in the chat and in member lists. A table row shows the first values followed by “+10”, the opened record all of them. Empty checkboxes are clear to see.",
+      "fr": "Les noms et valeurs longs restent à leur place : cartes, enregistrements sur téléphone, partage, tableaux, chat, membres. Une ligne de table montre les premières valeurs suivies de « +10 », l’enregistrement ouvert les montre toutes. Les cases vides se voient bien.",
+      "zh": "较长的名称、地址和值现在会留在各自的位置：手机上的卡片和记录、共享、看板、聊天和成员列表。表格行先显示前几个值，后面是“+10”；打开的记录会显示全部。未勾选的复选框清晰可见。",
+      "issues": []
+    },
+    {
+      "de": "Auf dem Handy stehen die Knöpfe eines Dialogs immer sichtbar an seinem unteren Rand, der Posteingang zeigt mehr vom Text, eine neue Aufgabe hat beim Tippen die ganze Zeile, und der Knopf zum Schließen der Tastatur verdeckt in Mail und KI-Chat nichts mehr.",
+      "en": "On a phone the buttons of a dialog always show at its bottom edge, the inbox shows more of the text, a task you add has the whole line while you type, and the button that closes the keyboard no longer covers anything in mail and the AI chat.",
+      "fr": "Sur téléphone, les boutons d’une fenêtre restent visibles en bas, la boîte de réception montre plus de texte, une nouvelle tâche dispose de toute la ligne, et le bouton qui ferme le clavier ne cache plus rien dans les e-mails et le chat IA.",
+      "zh": "在手机上，对话框的按钮始终显示在底部，收件箱会显示更多文字，添加任务时输入的文字占满整行，收起键盘的按钮不再遮挡邮件和 AI 聊天中的内容。",
+      "issues": []
+    },
+    {
+      "de": "Bei „Bewegung reduzieren“ bleiben die Spaltennamen einer langen Tabelle beim Scrollen stehen. „1 Datenbank“ statt „1 Datenbanken“ auf der Startseite, im Import, in der Verwaltung und an weiteren Stellen, und ein Import endet mit denselben Zahlen wie seine Vorschau.",
+      "en": "With “reduce motion”, the column names of a long table stay in place while you scroll. “1 database” instead of “1 databases” on the home page, in the import, in the administration and in further places, and an import ends with the same numbers as its preview.",
+      "fr": "Avec « Réduire les animations », les noms de colonnes d’une longue table restent en place au défilement. « 1 base de données » au singulier sur l’accueil, dans l’import et ailleurs ; un import se termine avec les nombres de son aperçu.",
+      "zh": "开启“减少动态效果”后，滚动长表格时列名仍固定显示。导入结束时的数量与预览一致。",
+      "issues": []
+    },
+    {
+      "de": "Whiteboards: Wird eine frühere Version wiederhergestellt, während noch nicht gesendete Änderungen warten, sichert Flowplan sie als eigene Version. Auch der Stand vor dem Wiederherstellen bleibt als Version erhalten, und von Hand gesicherte Versionen lassen sich wiederherstellen.",
+      "en": "Whiteboards: when an earlier version is restored while unsent changes are waiting, Flowplan keeps them as a version of their own. The board as it was before restoring stays as a version too, and versions saved by hand can be restored.",
+      "fr": "Tableaux blancs : si une version antérieure est restaurée alors que des modifications non envoyées attendent, Flowplan les conserve comme version à part. L’état d’avant la restauration reste aussi une version, et les versions enregistrées à la main peuvent être restaurées.",
+      "zh": "白板：在仍有未发送的更改时恢复早期版本，Flowplan 会将这些更改保存为单独的版本。恢复之前的状态也会保留为一个版本，手动保存的版本也可以恢复了。",
+      "issues": []
+    },
+    {
+      "de": "Chat: Ein getippter, noch nicht gesendeter Text bleibt auf dem Gerät, auch wenn das System die App beendet. In verschlüsselten Bereichen wird nichts gespeichert, beim Abmelden wird er gelöscht. Mit ungelesenen Nachrichten öffnet ein Chat an der Linie „Neu“.",
+      "en": "Chat: text you typed but have not sent stays on the device, even when the system ends the app. Nothing is stored in encrypted spaces, and signing out deletes it. With unread messages, a chat opens at the “New” line.",
+      "fr": "Chat : un texte saisi mais pas encore envoyé reste sur l’appareil, même si le système ferme l’app. Rien n’est enregistré dans les espaces chiffrés, et la déconnexion l’efface. Avec des messages non lus, un chat s’ouvre sur la ligne « Nouveau ».",
+      "zh": "聊天：已输入但未发送的文字会保留在设备上，即使系统结束了应用。加密空间中不会保存任何内容，退出登录时会删除。有未读消息时，聊天会在“新”分隔线处打开。"
+    },
+    {
+      "de": "Tablet und Handy: Langes Drücken öffnet das Menü eines Tabs oder einer Tab-Gruppe und „In der Mitte öffnen“, „Daneben öffnen“ und „Ganz öffnen“ in Übersichten. Bisher ging das nur per Rechtsklick. Auch Themen einer Mindmap haben es, mit „Nur dieses Thema löschen“.",
+      "en": "Tablets and phones: a long press opens the menu of a tab or tab group, and “Open centred”, “Open beside” and “Open full” in overviews. Until now this needed a right-click. Topics of a mind map have one too, with “Delete only this topic”.",
+      "fr": "Tablette et téléphone : un appui long ouvre le menu d’un onglet ou d’un groupe d’onglets, ainsi que les façons d’ouvrir une page dans les aperçus. Il fallait jusqu’ici un clic droit. Les sujets d’une carte mentale en ont un aussi, avec « Supprimer uniquement ce sujet ».",
+      "zh": "平板和手机：长按可打开标签页或标签组的菜单，以及概览中页面的打开方式。此前只能用右键。思维导图的主题也有该菜单，可“仅删除此主题”。"
+    },
+    {
+      "de": "Whiteboards, Tabellen und Präsentationen: Schreiben zwei gleichzeitig denselben Notizzettel, dieselbe Zelle oder denselben Folientitel, bleibt einer der Texte. Wessen Text ersetzt wurde, sieht jetzt einen Hinweis und kann ihn kopieren.",
+      "en": "Whiteboards, spreadsheets and presentations: when two people write the same sticky note, cell or slide title at once, one of the texts stays. Whoever's text was replaced now sees a note and can copy it.",
+      "fr": "Tableaux blancs, feuilles de calcul et présentations : quand deux personnes écrivent en même temps la même note, la même cellule ou le même titre, un seul texte reste. La personne dont le texte a été remplacé voit maintenant un message et peut le copier.",
+      "zh": "白板、表格和演示文稿：两个人同时编辑同一张便签、同一个单元格或同一个幻灯片标题时，只会保留其中一段文字。文字被替换的人现在会看到提示，并可以复制自己的文字。",
+      "issues": []
+    },
+    {
+      "de": "Notizbuch: Ein Bild, das es im Arbeitsbereich schon gibt, bleibt beim Einfügen auf dem Blatt und auch, wenn du das Notizbuch oder eine Seite mit Zeichnungen duplizierst. Bisher fehlte es danach.",
+      "en": "Notebooks: a picture that is already in the workspace stays on the sheet when you insert it, and also when you duplicate the notebook or a page with drawings. Before, it was missing afterwards.",
+      "fr": "Carnets : une image déjà présente dans l’espace de travail reste sur la feuille quand on l’insère, et aussi quand on duplique le carnet ou une page avec des dessins. Jusqu’ici, elle manquait ensuite.",
+      "zh": "笔记本：插入工作区中已有的图片后，图片会保留在纸张上；复制笔记本或含有绘图的页面时也是如此。此前图片会丢失。",
+      "issues": []
+    },
+    {
+      "de": "Präsentieren in Safari: Esc beendet die Präsentation auch dann, wenn das Vollbild gerade erst aufgeht – bei Folien, Dokumenten und Notizbüchern.",
+      "en": "Presenting in Safari: Esc ends the presentation even while full screen is still opening – for slides, documents and notebooks.",
+      "fr": "Présentation dans Safari : Échap termine la présentation même pendant le passage en plein écran – pour les diapositives, les documents et les carnets.",
+      "zh": "在 Safari 中演示：即使全屏仍在打开，按 Esc 也会结束演示，幻灯片、文档和笔记本均如此。",
+      "issues": []
+    },
+    {
+      "de": "Code behält seine Zeilen, wenn du ihn in Text umwandelst oder in eine Zeile einfügst, und Text nach Tabs oder Spalten wird beim Löschen nicht mehr zu einem weiteren Tab oder einer weiteren Spalte.",
+      "en": "Code keeps its lines when you turn it into text or paste it into a line, and text after tabs or columns no longer becomes another tab or column when you press Backspace.",
+      "fr": "Le code garde ses lignes lorsque vous le transformez en texte ou le collez dans une ligne, et le texte placé après des onglets ou des colonnes ne devient plus un onglet ou une colonne de plus avec la touche Retour arrière.",
+      "zh": "把代码转换为文字或粘贴到一行中时会保留换行；在标签页或分栏后按退格键，文字也不再变成新的标签页或分栏。"
+    },
+    {
+      "de": "Was du in ein Dokument einfügst, ersetzt nicht mehr das Bild oder den Block, der gerade noch ausgewählt ist, sondern kommt darunter. „/“, „@“ und Einfügen klappen auch gleich, wenn du aus dem Lesemodus zum Bearbeiten wechselst.",
+      "en": "What you insert into a document no longer replaces the picture or block that is still selected, but goes below it. “/”, “@” and pasting also work right after you switch from reading mode to editing.",
+      "fr": "Ce que vous insérez dans un document ne remplace plus l’image ou le bloc encore sélectionné, mais se place en dessous. « / », « @ » et le collage fonctionnent aussi dès que vous passez du mode lecture à l’édition.",
+      "zh": "在文档中插入内容时，不再替换仍处于选中状态的图片或块，而是放在它的下方。从阅读模式切换到编辑后，“/”、“@”和粘贴也能立即使用。",
+      "issues": [
+        1928
+      ]
+    },
+    {
+      "de": "Aufklappbare Blöcke: Der Titel geht bei Enter, beim Löschen am Rand oder beim Umwandeln nicht mehr verloren, und eingeholte Zeilen bleiben sichtbar. Rückgängig im Titel kürzt in Safari keinen Text und behält den Cursor. Am Handy führt Enter vom Titel in den Inhalt.",
+      "en": "Toggles: the title is no longer lost on Enter, when deleting at the edge or turning text into something else, and lines pulled in stay visible. Undo in the title no longer shortens text in Safari and keeps the caret. On phones, Enter leads from the title into the content.",
+      "fr": "Blocs repliables : le titre ne se perd plus avec Entrée, une suppression au bord ou une transformation, et une ligne ramenée reste visible. Annuler dans le titre ne raccourcit plus le texte dans Safari et garde le curseur. Sur téléphone, Entrée mène du titre au contenu.",
+      "zh": "折叠块：按 Enter、在边缘删除或转换文字时，标题不再丢失，并入的行保持可见。在 Safari 中于标题内撤销不再截短文字，光标也留在原处。在手机上，按 Enter 会从标题进入内容。"
+    },
+    {
+      "de": "Fußnoten, Links, Farben und Änderungen an Bildern landen jetzt auch dann an der richtigen Stelle, wenn andere währenddessen weiter oben schreiben, und das Blockmenü mit / bleibt dabei offen.",
+      "en": "Footnotes, links, colours and changes to pictures now end up in the right place even when others write further up at the same time, and the block menu opened with / stays open.",
+      "fr": "Les notes, liens, couleurs et modifications d’images arrivent désormais au bon endroit même si d’autres écrivent plus haut en même temps, et le menu des blocs ouvert avec / reste ouvert.",
+      "zh": "即使其他人同时在上方书写，脚注、链接、颜色和图片修改现在也会落在正确的位置，用 / 打开的块菜单也会保持打开。"
+    },
+    {
+      "de": "In einem schmalen Fenster wählte das Loslassen der Maustaste manchmal gleich einen Eintrag des Menüs, das sich gerade erst geöffnet hatte.",
+      "en": "In a narrow window, letting go of the mouse button sometimes chose an entry of the menu that had only just opened.",
+      "fr": "Dans une fenêtre étroite, relâcher le bouton de la souris choisissait parfois une entrée du menu qui venait de s’ouvrir.",
+      "zh": "在窄窗口中，松开鼠标按钮有时会直接选中刚刚打开的菜单中的某一项。"
+    },
+    {
+      "de": "Menüs: Ein einfacher Klick auf „⋯“ öffnet nur das Menü. Bisher konnte er gleich einen Eintrag auslösen, z. B. „Drucken / PDF“, wenn der Eintrag gerade noch lud und das Menü dabei unter den Mauszeiger rutschte.",
+      "en": "Menus: a plain click on “⋯” only opens the menu. It could run an entry such as “Print / PDF” at once when the record was still loading and the menu moved under the pointer.",
+      "fr": "Menus : un simple clic sur « ⋯ » ouvre seulement le menu. Il pouvait aussitôt lancer une commande, par exemple « Imprimer / PDF », quand la fiche se chargeait encore et que le menu glissait sous le pointeur.",
+      "zh": "菜单：单击“⋯”现在只会打开菜单。以前，如果记录仍在加载、菜单移到了指针下方，单击可能会直接执行某个命令，例如“打印 / PDF”。",
+      "issues": []
+    },
+    {
+      "de": "Kommentare und Formulare: Wer direkt nach dem Tippen auf Senden drückte, konnte die letzten Buchstaben verlieren. Gesendet wird jetzt immer der ganze Text. Rückgängig nimmt in einem Kommentar jetzt auch die ersten Buchstaben zurück.",
+      "en": "Comments and forms: Pressing Send right after typing could lose the last letters. The whole text is now always sent. Undo in a comment now takes back the first letters too.",
+      "fr": "Commentaires et formulaires : envoyer juste après la frappe pouvait faire perdre les dernières lettres. Tout le texte est désormais toujours envoyé. Annuler dans un commentaire retire désormais aussi les premières lettres.",
+      "zh": "评论和表单：输入后立即点击发送可能会丢失最后几个字符。现在始终会发送完整的文字。在评论中撤销时，现在也会撤销最先输入的几个字符。",
+      "issues": []
+    },
+    {
+      "de": "Nach dem Wiederherstellen einer Sicherung bei der Einrichtung öffnen sich neue Datenbanken sofort, statt „Seite nicht gefunden“ zu zeigen. Nach dem Zusammenführen zweier Konten finden angebundene Dienste (SCIM) die Person auch über die alte Kennung.",
+      "en": "After restoring a backup during setup, new databases open right away instead of showing “Page not found”. After two accounts are merged, connected services (SCIM) still find the person under the old ID.",
+      "fr": "Après la restauration d’une sauvegarde lors de la configuration, les nouvelles bases de données s’ouvrent aussitôt au lieu d’afficher « Page introuvable ». Après la fusion de deux comptes, les services connectés (SCIM) retrouvent la personne sous son ancien identifiant.",
+      "zh": "在初始设置时恢复备份后，新建的数据库可以立即打开，不再显示“找不到页面”。合并两个账户后，已连接的服务（SCIM）仍可通过旧标识找到该用户。"
+    },
+    {
+      "de": "Eine Seite, die ohne Verbindung nicht geladen wurde, lädt jetzt immer von selbst, sobald du wieder online bist. Ein neuer Seitentitel geht nicht mehr verloren, wenn die Verbindung fehlt oder der Server ihn nicht annimmt: Flowplan sendet ihn später.",
+      "en": "A page that couldn't load without a connection now always loads by itself once you're back online. A new page title is no longer lost without a connection or when the server can't take it: Flowplan sends it later.",
+      "fr": "Une page qui n’a pas pu se charger sans connexion se charge maintenant toujours d’elle-même dès que vous êtes de nouveau en ligne. Un nouveau titre de page n’est plus perdu sans connexion ou en cas d’erreur du serveur : Flowplan l’envoie plus tard.",
+      "zh": "因断网未能加载的页面，在恢复联网后现在总会自动加载。没有连接或服务器无法接收时，新的页面标题也不会再丢失：Flowplan 稍后会发送。"
+    },
+    {
+      "de": "Erinnerungen an Seiten in einem Journal mit PIN zeigen den Titel erst nach dem Entsperren. Heißt ein Eintrag wie ein verknüpfter, nennen Benachrichtigungen dessen Titel statt „Ohne Titel“, sofern du ihn lesen darfst.",
+      "en": "Reminders of pages in a journal with a PIN show the title only once it is unlocked. When a record is named after a linked one, notifications say its title instead of “Untitled”, provided you may read it.",
+      "fr": "Les rappels de pages d’un journal protégé par un code PIN n’affichent le titre qu’après le déverrouillage. Si une entrée porte le nom d’une entrée liée, les notifications indiquent son titre au lieu de « Sans titre », si vous pouvez la lire.",
+      "zh": "带 PIN 日记中页面的提醒，只有在解锁后才显示标题。条目以关联条目命名时，如果你有权阅读，通知会显示其标题而非“未命名”。"
+    },
+    {
+      "de": "Auf dem Handy steht der Raum eines Termins wie die anderen Eigenschaften neben seinem Namen, und die Aktionen unter einem Flowlet brechen nicht mehr in schmale Spalten um. Der Name einer nur lesbaren Seite und ein festes Datum im Filter haben dort mehr Platz.",
+      "en": "On a phone, an event's room stands beside its name like the other properties, and the actions below a Flowlet no longer wrap into narrow columns. The name of a read-only page and a fixed date in a filter have more room there.",
+      "fr": "Sur un téléphone, la salle d’un événement se trouve à côté de son nom comme les autres propriétés, et les actions sous un Flowlet ne se répartissent plus en colonnes étroites. Le nom d’une page en lecture seule et une date fixe dans un filtre y ont plus de place.",
+      "zh": "在手机上，日程的会议室与其他属性一样显示在名称旁边，Flowlet 下方的操作也不再挤成狭窄的多列。只读页面的名称和筛选器中的固定日期也有了更多空间。"
+    },
+    {
+      "de": "Datenbanken: Holst du eine gelöschte oder in einen anderen Typ umgewandelte beidseitige Verknüpfung mit „Rückgängig“ zurück, bleiben beide Seiten wieder im Gleichschritt.",
+      "en": "Databases: when you bring back a two-way relation with “Undo”, after removing it or changing its type, both sides follow each other again.",
+      "fr": "Bases de données : quand vous rétablissez avec « Annuler » une relation bidirectionnelle supprimée ou changée de type, les deux côtés restent à nouveau synchronisés.",
+      "zh": "数据库：用“撤销”恢复已删除或已更改类型的双向关联后，两侧会重新保持同步。"
+    },
+    {
+      "de": "Im Chat geht nichts mehr verloren: Was du direkt nach dem Senden weiterschreibst, bleibt im Feld, auch bei langsamer Verbindung. Eine nicht gesendete Nachricht ist nach einem Wechsel oder Neuladen noch da, mit ihren Dateien und zum erneuten Senden oder Verwerfen.",
+      "en": "Nothing gets lost in the chat any more: what you type right after sending stays in the field, also on a slow connection. A message that was not sent is still there after you leave or reload, with its files, to send again or discard.",
+      "fr": "Plus rien ne se perd dans la discussion : ce que vous écrivez juste après l’envoi reste dans le champ, même avec une connexion lente. Un message non envoyé est toujours là après un changement de page ou un rechargement, avec ses fichiers, à renvoyer ou à abandonner.",
+      "zh": "聊天内容不再丢失：发送后立即输入的文字会留在输入框中，网络较慢时也是如此。未发送的消息在离开或刷新后仍会保留（包括附件），可重新发送或放弃。"
+    },
+    {
+      "de": "Beginnen zwei Personen gleichzeitig in derselben leeren Zeile zu schreiben, bleibt der Text beider zusammen. Buchstaben werden nicht mehr vermischt oder verdoppelt. Ändern zwei gleichzeitig die Zahl der Spalten, verschwindet das Layout nicht mehr.",
+      "en": "When two people start typing in the same empty line at the same time, each person’s text stays in one piece. Letters are no longer mixed up or doubled. When two people change the number of columns at once, the layout no longer disappears.",
+      "fr": "Lorsque deux personnes commencent à écrire en même temps dans la même ligne vide, le texte de chacune reste entier. Les lettres ne sont plus mélangées ni doublées. Si deux personnes changent en même temps le nombre de colonnes, la mise en page ne disparaît plus.",
+      "zh": "两个人同时在同一空行开始输入时，各自的文字会保持完整，字母不再混杂或重复。两人同时更改分栏数量时，分栏布局不再消失。"
+    },
+    {
+      "de": "Der Titel einer Seite ohne Namen ist jetzt wirklich leer, statt „Ohne Titel“ als Text zu enthalten. Ein geleerter Titel kommt nach dem Neuladen nicht mehr zurück, und Enter im Titel setzt den Cursor an den Anfang des Textes.",
+      "en": "The title of a page without a name is now really empty instead of holding “Untitled” as text. A title you clear no longer comes back after a reload, and Enter in the title moves the cursor to the start of the text.",
+      "fr": "Le titre d’une page sans nom est désormais vraiment vide au lieu de contenir « Sans titre » comme texte. Un titre effacé ne revient plus après un rechargement, et Entrée dans le titre place le curseur au début du texte.",
+      "zh": "没有名称的页面，其标题栏现在是真正的空白，不再以“未命名”作为文字。清空的标题在重新加载后不会再出现，在标题中按 Enter 会将光标移到正文开头。"
+    },
+    {
+      "de": "Datenbanken: Werden Personen oder Relationen zu einer Auswahl, werden ihre Namen zu Optionen, nicht ihre internen Kennungen, und Flowplan fragt vorher. Text in einer Zahl-Eigenschaft bleibt lesbar, statt als „NaN“ zu erscheinen.",
+      "en": "Databases: when people or relations become a choice, their names become the options, not their internal ids, and Flowplan asks first. Text in a number property stays readable instead of showing as “NaN”.",
+      "fr": "Bases de données : lorsque des personnes ou des relations deviennent un choix, leurs noms deviennent les options, et non leurs identifiants internes, et Flowplan demande d’abord. Le texte dans une propriété numérique reste lisible au lieu d’afficher « NaN ».",
+      "zh": "数据库：人员或关联改为选项时，选项使用其名称而非内部标识，并会事先询问。数字属性中的文字保持可读，不再显示为“NaN”。"
+    },
+    {
+      "de": "Nichts verschwindet mehr wortlos: Passt ein neuer Eintrag nicht zum Filter der Ansicht, sagt Flowplan es und öffnet ihn auf Wunsch. Lehnt der Server einen Wert ab, steht er in der Meldung und lässt sich erneut speichern. Löscht jemand die offene Seite, steht das da.",
+      "en": "Nothing vanishes without a word any more: when a new record does not match the view’s filter, Flowplan says so and opens it if you like. When the server fails to save a value, it stays in the message and can be saved again. When someone deletes the page you have open, it says so.",
+      "fr": "Plus rien ne disparaît sans un mot : une nouvelle entrée hors du filtre de la vue est signalée et peut être ouverte, une valeur que le serveur n’enregistre pas reste dans le message, et la suppression de la page ouverte par quelqu’un d’autre est indiquée.",
+      "zh": "不再有内容悄然消失：新记录不符合视图筛选条件时，Flowplan 会提示并可直接打开；服务器未能保存的值会保留在提示中，可重新保存；他人删除您正在查看的页面时也会说明。"
+    },
+    {
+      "de": "Nimmt jemand, der schon im Arbeitsbereich ist, die Einladung zu einer Seite an, bekommt er jetzt für jede Seite eine Mitteilung und die gewählte Rolle. In der Liste steht „Eingeladen, noch nicht angenommen“ statt „noch kein Konto“.",
+      "en": "When somebody who is already in the workspace accepts the invitation to a page, they now get a notification for every page and the role chosen there. The list says “Invited, not accepted yet” instead of “no account yet”.",
+      "fr": "Quand une personne déjà présente dans l’espace accepte l’invitation à une page, elle reçoit désormais une notification pour chaque page et le rôle choisi. La liste indique « Invitation pas encore acceptée » au lieu de « pas encore de compte ».",
+      "zh": "与已在工作区中但邀请仍待接受的人共享页面时，对方接受邀请后现在会收到每个页面的通知，并获得所选的角色。列表会显示“已邀请，尚未接受”，而不再错误地显示对方没有账户。"
+    },
+    {
+      "de": "Angeboten wird nur noch, was auch geht: Wer keine Seiten anlegen darf, sieht „Neue Seite“ und „Eine erste Seite schreiben“ nicht mehr, und der CSV-Import nennt keine Seiten aus dem Papierkorb mehr als übergeordnete Seite. „Seite verschieben“ zeigt nur erlaubte Ziele.",
+      "en": "Only what works is offered: whoever may not create pages no longer sees “New page” and “Write a first page”, and the CSV import no longer lists pages in the trash as the parent page. “Move page” lists only places that are allowed.",
+      "fr": "Seul ce qui fonctionne est proposé : qui ne peut pas créer de pages ne voit plus « Nouvelle page » ni « Écrire une première page », et l’importation CSV ne propose plus les pages de la corbeille comme page parente. « Déplacer la page » ne montre que les lieux permis.",
+      "zh": "只提供实际可用的选项：无权创建页面的人不再看到“新建页面”和“写第一个页面”，CSV 导入也不再把回收站中的页面列为上级页面。“移动页面”只列出允许的目标。"
+    },
+    {
+      "de": "Ein Doppelklick auf „Seite erstellen“ oder „Bereich erstellen“ legt nur noch eine Seite oder einen Bereich an, auch bei langsamer Verbindung. Dasselbe gilt für Vorlagen, Ansichten, Gruppen, Whiteboards, Webhooks und Umfragen im Anruf.",
+      "en": "A double click on “Create page” or “Create space” now makes only one page or space, also on a slow connection. The same goes for templates, views, groups, whiteboards, webhooks and polls in a call.",
+      "fr": "Un double-clic sur « Créer la page » ou « Créer l’espace » ne crée plus qu’une seule page ou un seul espace, même avec une connexion lente. Il en va de même pour les modèles, les vues, les groupes, les tableaux blancs, les webhooks et les sondages pendant un appel.",
+      "zh": "双击“创建页面”或“创建空间”现在只会创建一个页面或空间，网络较慢时也是如此。模板、视图、群组、白板、Webhook 和通话中的投票同样如此。"
+    },
+    {
+      "de": "„@Ben“ und Enter erwähnt jetzt Ben: Passende Personen stehen vor Seiten, Einträgen und Textstellen. Esc beim Schreiben, etwa nach „/“ ohne Treffer, lässt keine Buchstaben mehr verschwinden, und „@“ gleich nach einer abgebrochenen Erwähnung klappt wieder.",
+      "en": "“@Ben” and Enter now mentions Ben: people whose name matches come before pages, records and passages. Pressing Esc while writing, for example after “/” without matches, no longer makes letters disappear, and “@” right after a cancelled mention works again.",
+      "fr": "« @Ben » puis Entrée mentionne désormais Ben : les personnes correspondantes passent avant les pages, entrées et passages. Échap en écrivant, par exemple après « / » sans résultat, ne fait plus disparaître de lettres, et « @ » juste après une mention annulée fonctionne à nouveau.",
+      "zh": "输入“@Ben”并按 Enter 现在会提及 Ben：姓名匹配的人员排在页面、记录和文段之前。书写时按 Esc（例如“/”没有匹配项之后）不再导致字母丢失，取消提及后立即再次输入“@”也能正常使用。"
+    },
+    {
+      "de": "Code-Blöcke: Eine sehr lange Zeile friert die Seite nicht mehr ein; Zeilen mit mehr als 3.000 Zeichen erscheinen ohne Farben, der Text bleibt vollständig. Die erste Zeile ist auch in Safari und auf langsamen Geräten von Anfang an richtig eingefärbt.",
+      "en": "Code blocks: A very long line no longer freezes the page; lines of more than 3,000 characters appear without colours, with all of their text. The first line is coloured correctly from the start, also in Safari and on slow devices.",
+      "fr": "Blocs de code : une ligne très longue ne fige plus la page ; les lignes de plus de 3 000 caractères s’affichent sans couleurs, avec tout leur texte. La première ligne est bien colorée dès le début, aussi dans Safari et sur les appareils lents.",
+      "zh": "代码块：过长的一行不再导致页面卡死；超过 3,000 个字符的行不着色，但文字完整显示。第一行在 Safari 和较慢的设备上也会从一开始就正确着色。"
+    },
+    {
+      "de": "Offline in Firefox: Die Offline-Kopie startet sofort nach dem Einschalten, statt auf die Antwort zum dauerhaften Speicher zu warten. Einfügen aus dem Rechtsklick-Menü in Firefox: Kopierte Bilder und Texte kommen jetzt auch im Dokument an, nicht nur mit der Tastenkombination.",
+      "en": "Offline in Firefox: The offline copy starts as soon as it is switched on, instead of waiting for the answer about persistent storage. Paste from the right-click menu in Firefox: Copied pictures and text now arrive in the document too, not only with the keyboard shortcut.",
+      "fr": "Firefox : la copie hors ligne démarre dès son activation, sans attendre la réponse sur le stockage persistant. Les images et textes collés depuis le menu du clic droit arrivent désormais aussi dans le document.",
+      "zh": "Firefox 离线使用： 开启后离线副本会立即开始创建。此前它会一直等到您回答 Firefox 关于持久存储的询问。在 Firefox 中通过右键菜单粘贴：复制的图片和文字现在也能进入文档，而不再只能使用键盘快捷键。"
+    },
+    {
+      "de": "Die Vorschau der Seite, auf der du gerade bist, legt sich nicht mehr über ihren Titel. Handy: In „Meine Aufgaben“ verdeckt der Status eines Eintrags nicht mehr den Namen seiner Datenbank. Auf Whiteboards bleibt die Titelkarte neben „Präsentieren“ frei, im Chat das Textfeld unter einer Meldung.",
+      "en": "The preview of the page you are on no longer covers its title. Phone: in “My tasks”, a record’s status no longer covers the name of its database. On whiteboards the title card stays clear of “Present”, in chat the message field of a notice.",
+      "fr": "L’aperçu de la page où vous êtes ne recouvre plus son titre. Téléphone : dans « Mes tâches », le statut d’une entrée ne masque plus le nom de sa base de données. La carte de titre des tableaux et le champ de message du chat restent dégagés.",
+      "zh": "当前所在页面的预览不再遮住它的标题。手机：在“我的任务”中，记录的状态不再遮挡其数据库名称。白板的标题卡和聊天输入框也不再被遮住。"
+    },
+    {
+      "de": "Office-Dateien: Speichern zwei Fenster gleichzeitig, steht nicht mehr „Nicht in der Datei gespeichert“ da. Schließen in der Handy-App führt zurück in den Ordner. Letzte Änderungen kommen auch bei einem Neustart des Servers an, und gleichzeitig begonnener Text in Word-Dateien bleibt erhalten.",
+      "en": "Office files: when two windows save at the same moment, neither says “Not saved to the file” any more. Closing in the phone app takes you back to the folder. The last changes arrive even when the server restarts, and text two people start in a Word file at once is kept.",
+      "fr": "Fichiers Office : si deux fenêtres enregistrent en même temps, aucune n’affiche plus « Non enregistré ». Fermer dans l’app mobile ramène au dossier. Les dernières modifications arrivent même si le serveur redémarre, et le texte commencé à deux dans un fichier Word est conservé.",
+      "zh": "Office 文件：两个窗口同时保存时，不再误报“未保存到文件”。在手机应用中关闭会回到原来的文件夹。服务器重启时最后的更改仍会到达，两人同时在 Word 文件中开始书写的文字也会保留。",
+      "issues": [
+        1891
+      ]
+    },
+    {
+      "de": "Knöpfe wie „Webhook erstellen“, graue Statusangaben in den Einstellungen und Tags in der hellen Vorschau sind wieder gut lesbar. Am Handy blitzt links neben der festen Tabellenspalte nichts mehr durch. Die Exportmenüs nennen jeden Dateityp gleich: „.docx“, „.pdf“, „.epub“.",
+      "en": "Buttons such as “Create webhook”, grey status labels in the settings and tags in the light preview are easy to read again. On phones nothing shines through to the left of a table’s pinned column any more. Export menus name every file type the same way: “.docx”, “.pdf”, “.epub”.",
+      "fr": "Des boutons comme « Créer un webhook », les étiquettes d’état grises des réglages et celles de l’aperçu clair sont à nouveau bien lisibles. Sur téléphone, plus rien ne transparaît à gauche de la colonne figée d’un tableau. Export : chaque type de fichier porte son extension, comme « .docx ».",
+      "zh": "设置中的“创建Webhook”等按钮，以及深色界面下浅色预览中的标签，此前几乎无法看清。浅色主题下，设置中的灰色状态标签重新与背景区分开来；在手机上，表格固定列的左侧也不再透出后面的内容。导出菜单现在以相同方式标注每种文件类型：“.docx”“.pdf”“.epub”。",
+      "issues": [
+        1952
+      ]
+    },
+    {
+      "de": "Datenbankeinträge: Ein gerade angelegter Eintrag bleibt offen, während du schon seinen Titel tippst, und nichts Getipptes geht verloren. Ein geöffneter Eintrag springt beim Laden nicht mehr, ein früher Klick trifft, worauf du zeigst.",
+      "en": "Database records: A record you just created stays open while you already type its title, and nothing you typed is lost. An opened record no longer jumps while it loads, so an early click hits what you point at.",
+      "fr": "Entrées de base de données : une entrée que vous venez de créer reste ouverte pendant que vous saisissez son titre, et rien n’est perdu. Une entrée ouverte ne saute plus pendant le chargement, un clic rapide atteint ce que vous visez.",
+      "zh": "打开的数据库记录在加载内容时不再向上跳动，提前点击也能准确点中目标。刚创建的记录在您输入标题时会保持打开。以前在网络较慢时，窗口可能会短暂关闭，已输入的内容会丢失。"
+    },
+    {
+      "de": "In Workflows lassen sich wieder Tags wählen, und der Rollup-Dialog zeigt neue Eigenschaften sofort. Im Whiteboard schließt „Zurück“ am Handy zuerst das offene Werkzeug. Vokabular: Seitenlinks in der Erklärung öffnen im selben Fenster, und der Titel eines Eintrags geht vor gleichen Aliassen.",
+      "en": "Tags can be chosen in workflows again, and the rollup dialog shows new properties at once. On a whiteboard, going back on the phone closes the open tool first. Vocabulary: page links in an explanation open in the same window, and a record’s title comes before equal aliases.",
+      "fr": "Les étiquettes peuvent de nouveau être choisies dans les workflows, et les agrégations affichent aussitôt les nouvelles propriétés. Au téléphone, « Retour » ferme d’abord l’outil du tableau blanc. Vocabulaire : les liens d’une explication s’ouvrent sur place, et un titre prime sur un alias égal.",
+      "zh": "工作流中又可以选择标签；汇总对话框会立即显示新属性。在手机白板上，“返回”会先关闭打开的工具。词汇表：说明中的页面链接在同一窗口中打开，条目标题优先于相同的别名。",
+      "issues": [
+        1876,
+        1877
+      ]
+    },
+    {
+      "de": "Mit S3-Speicher und SQLite scheitern Hochladen und Importieren nicht mehr, wenn die Datenbank beim Start kurz gesperrt war. War die SQLite-Datenbank beim Start länger gesperrt, holt Flowplan die Einrichtung nach, statt bis zum nächsten Neustart halb gestartet zu bleiben.",
+      "en": "With S3 storage and SQLite, uploads and imports no longer fail when the database was briefly locked at the start. When the SQLite database was locked for longer at the start, Flowplan makes up for the setup instead of staying half started until the next restart.",
+      "fr": "Base SQLite verrouillée au démarrage : avec le stockage S3, les envois et les imports n’échouent plus ensuite, et Flowplan rattrape la configuration au lieu de rester à moitié démarré jusqu’au redémarrage suivant.",
+      "zh": "使用 S3 存储和 SQLite 时，如果数据库在启动时被短暂锁定，上传和导入不再失败。如果 SQLite 数据库在启动时被锁定较长时间，Flowplan 会在之后补做初始化，而不会一直处于半启动状态直到下次重启。"
+    },
+    {
+      "de": "Tastatur: Die Tabulatortaste springt nicht mehr durch die geschlossene Navigation und bleibt in der Fernbedienung einer Präsentation. Vorschauen mit eigenem Bildlauf, etwa bei PDF-Vorlagen und Webhooks, lassen sich mit der Tastatur scrollen.",
+      "en": "Keyboard: The Tab key no longer goes through the closed navigation and stays in the remote of a presentation. Previews that scroll on their own, such as PDF templates and webhooks, can be scrolled with the keyboard.",
+      "fr": "Clavier : la touche Tab ne parcourt plus la navigation fermée et reste dans la télécommande d’une présentation. Les aperçus à défilement propre, comme les modèles PDF et les webhooks, défilent aussi au clavier.",
+      "zh": "键盘：Tab 键不再在已关闭的导航中移动，并会停留在演示文稿遥控器内。带有独立滚动区域的预览（例如 PDF 模板和 Webhook）可以用键盘滚动。"
+    },
+    {
+      "de": "Datenbanken: In der Liste nahm ein langer Text die ganze Zeile ein, und die Eigenschaften danach, zum Beispiel ein Datum, fehlten. Lange Werte sind dort jetzt gekürzt, und viele Werte werden gezählt („+2“).",
+      "en": "Databases: in a list, a long text took the whole line, and the properties after it, such as a date, were missing. Long values are now shortened there, and many values are counted (“+2”).",
+      "fr": "Bases de données : dans une liste, un long texte occupait toute la ligne et les propriétés suivantes, une date par exemple, manquaient. Les longues valeurs y sont désormais abrégées, et les valeurs nombreuses comptées (« +2 »).",
+      "issues": [
+        1822
+      ]
+    }
+  ]
+}

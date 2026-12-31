@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Dokumente: „- [ ] “ macht beim Tippen eine Aufgabe, „Umwandeln in → Seite“ gibt es auch im Text von Einträgen, Links sind deutlicher unterstrichen, und kopierte Listen kommen in anderen Apps mit ihren Punkten, Nummern und Kästchen an, eine Zeile je Punkt.",
-  "en": "Documents: typing “- [ ] ” makes a task, “Turn into → Page” is also there in the text of records, links are underlined more clearly, and copied lists arrive in other apps with their bullets, numbers and checkboxes, one line per item.",
-  "fr": "Documents : saisir « - [ ] » crée une tâche, « Transformer en → Page » existe aussi dans le texte des enregistrements, les liens sont soulignés plus nettement et les listes copiées arrivent dans d’autres apps avec leurs puces, numéros et cases, une ligne par élément.",
-  "zh": "文档：输入“- [ ] ”即可创建任务；记录正文中也可使用“转换为 → 页面”；链接的下划线更清晰；复制的列表粘贴到其他应用时保留项目符号、编号和复选框，每项占一行。",
-  "issues": [1949]
-}

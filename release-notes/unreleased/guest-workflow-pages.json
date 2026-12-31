@@ -1,8 +1,0 @@
-{
-  "section": "security",
-  "de": "Gäste sehen Workflow-Seiten nirgends mehr, auch nicht im Graphen, in Auswahllisten und im Export, wenn sie unter einer freigegebenen Seite liegen. Ein Update ist empfohlen, wenn du Gäste hast.",
-  "en": "Guests no longer see workflow pages anywhere, including the graph, choosers and the export, when these sit below a page shared with them. Updating is recommended if you have guests.",
-  "fr": "Les invités ne voient plus les pages de workflow nulle part, y compris dans le graphe, les listes de choix et l’export, lorsqu’elles se trouvent sous une page partagée avec eux. Mise à jour recommandée si vous avez des invités.",
-  "zh": "访客不再能在任何地方看到工作流页面，包括图谱、选择列表和导出，即使这些页面位于与其共享的页面之下。如果您有访客，建议更新。",
-  "issues": []
-}

@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "issues": [],
-  "de": "Klarer gesagt: Der Zahlenfilter und Workflow-Schritte sagen, was nicht stimmt oder fehlt, und „Mit Passwort schützen“ führt direkt zum Schutzpasswort des Bereichs.",
-  "en": "Said more clearly: number filters and workflow steps say what is wrong or missing, and “Protect with password” leads straight to the space's protection password.",
-  "fr": "Plus clair : les filtres et étapes de workflow disent ce qui manque, et « Protéger par mot de passe » mène au mot de passe de l’espace.",
-  "zh": "提示更清楚：数字筛选和工作流步骤会指出缺少或有误之处，“用密码保护”直接带你设置空间的保护密码。"
-}

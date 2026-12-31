@@ -1,7 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Die Vorschau von Excel-Dateien zeigt Zahlen in ihrem Format, etwa 8.684,63 € statt 8684.629999999999. Der Chat eines verschlüsselten Bereichs lässt sich direkt dort entsperren, und ein Chat mit Bildern öffnet bei der neuesten Nachricht.",
-  "en": "The preview of Excel files shows numbers in their format, such as €8,684.63 instead of 8684.629999999999. The chat of an encrypted space can be unlocked right there, and a chat with pictures opens at the newest message.",
-  "fr": "L’aperçu des fichiers Excel affiche les nombres dans leur format, par exemple 8 684,63 € au lieu de 8684.629999999999. Le chat d’un espace chiffré se déverrouille sur place, et un chat avec images s’ouvre sur le message le plus récent.",
-  "zh": "Excel 文件预览会按单元格格式显示数字，例如 €8,684.63，而不是 8684.629999999999。加密空间的聊天可以直接在原处解锁，含图片的聊天会在最新消息处打开。"
-}

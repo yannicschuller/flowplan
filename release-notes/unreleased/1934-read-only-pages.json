@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Eine schreibgeschützte Seite ist es jetzt ganz: Titel, Icon, Darstellung, Aliasse, Verschieben, Archivieren und Papierkorb gehen erst, wenn der Schreibschutz aufgehoben ist. Das Menü graut aus, was so lange nicht geht. Duplizieren geht, die Kopie ist bearbeitbar.",
-  "en": "A read-only page now is read-only throughout: title, icon, appearance, aliases, moving, archiving and the trash work only once read-only is switched off. The menu greys out what does not work until then. Duplicating works, and the copy can be edited.",
-  "issues": [
-    1934
-  ]
-}
