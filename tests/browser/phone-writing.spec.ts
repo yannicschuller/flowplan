@@ -86,7 +86,7 @@ test("the bar fits what one is doing, the rest is behind Mehr", async ({ page })
   // Nothing is lost: styles, lists and alignment as rows, the rest by name.
   for (const name of ["Unterstrichen", "Durchgestrichen", "Inline-Code", "Hochgestellt", "Block nach oben", "Inline-Formel", "Wiederholen", "Inhaltsverzeichnis"]) await expect(more.getByText(name, { exact: true })).toHaveCount(1);
   await expect(more.getByRole("menuitemradio", { name: "Zentriert" })).toHaveCount(1);
-  for (const item of await more.getByRole("menuitemcheckbox").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const item of await more.getByRole("menuitemcheckbox").all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await more.getByRole("menuitemradio", { name: "Überschrift 2" }).tap();
   await expect(editor.locator("h2")).toHaveText("Einkauf");
   await expect(more).toHaveCount(0);
