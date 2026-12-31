@@ -33,7 +33,9 @@ Planning goes in steps: **What** (title, a fixed time or a poll), **When**, **Wh
 
 ### All-day meetings {since=0.17.1}
 
-With **All day** in the **When** step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call, no guest link and no reminder, and it takes up nobody's time: **Find a time** and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.
+With **All day** in the **When** step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call and no guest link, and it takes up nobody's time: **Find a time** and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.
+
+As the **Reminder**, choose **On the morning of the day** (9:00) or **The evening before** (18:00). It comes at that time wherever each person is: the time zone of the device they last opened Flowplan on counts, otherwise the meeting's. {since=0.17.2}
 
 The quickest way to plan one is [from “All calendars”](/device-calendars#planning-a-meeting-from-the-calendar). When you turn a meeting with a time into an all-day one, its guest link stops working.
 

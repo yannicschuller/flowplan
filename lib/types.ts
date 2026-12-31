@@ -577,6 +577,8 @@ export type Bootstrap = {
   clock?: import("./clock-pref").ClockPref;
   // The clock the person's devices last reported (#1276, lib/user-clock.ts).
   deviceHours24?: boolean | null;
+  // … and their time zone (#1994).
+  deviceZone?: string | null;
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
   myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // The postpone options of My tasks (#1031, lib/postpone-options.ts).

@@ -291,8 +291,14 @@ test("GET /api/me/clock and PUT /api/me/device-clock with a session, an API toke
   assert.equal(await put({ cookie: eve.cookie }, { hours24: true }), 403, "a session needs the app's origin");
   assert.equal(await put({ cookie: eve.cookie, origin: ORIGIN }, { hours24: true }), 204);
   assert.deepEqual((await get({ cookie: eve.cookie })).body, { clock: "auto", hours24: true }, "the remembered device clock");
+  // The device's time zone (#1994): alone or with the clock, each keeps the other.
+  assert.equal(await put({ cookie: eve.cookie, origin: ORIGIN }, { timeZone: "Asia/Tokyo" }), 204);
+  assert.equal((await bootstrap(eve.user, wid)).deviceZone, "Asia/Tokyo");
+  assert.equal((await bootstrap(eve.user, wid)).deviceHours24, true);
+  assert.equal(await put({ cookie: eve.cookie, origin: ORIGIN }, { hours24: true }), 204);
+  assert.equal((await bootstrap(eve.user, wid)).deviceZone, "Asia/Tokyo");
   // Validation.
-  for (const bad of [{}, { hours24: "true" }, { hours24: 1 }, { hours24: true, extra: 1 }, "not json"])
+  for (const bad of [{}, { hours24: "true" }, { hours24: 1 }, { hours24: true, extra: 1 }, { timeZone: "Mars/Base" }, { timeZone: 1 }, "not json"])
     assert.equal(await put({ cookie: eve.cookie, origin: ORIGIN }, bad), 400, JSON.stringify(bad));
   assert.equal((await handler.GET(new Request(url("nope"), { headers: { cookie: eve.cookie } }), params("nope"))).status, 404);
   assert.equal(await put({ cookie: eve.cookie, origin: ORIGIN }, { hours24: true }, "clock"), 404);

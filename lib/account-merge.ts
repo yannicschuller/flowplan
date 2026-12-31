@@ -287,6 +287,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Reminded of an all-day meeting (#1994): nobody is reminded twice.
+  "sched_day_sent.user_id": "move",
   // Booking pages (#1655): one per workspace, so the types join the
   // target's (lib/appointments/lifecycle.ts); the bookings move.
   "appt_pages.user_id": "custom",

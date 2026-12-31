@@ -49,6 +49,7 @@ import { StepDialog, type StepDialogStep } from "../step-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
 import {
+  ALL_DAY_REMIND_CHOICES,
   MEETING_LIMITS,
   REMIND_CHOICES,
   dayStart,
@@ -65,7 +66,7 @@ import {
   type MeetingKind,
   type MeetingProblem,
 } from "@/lib/meeting-wizard";
-import { browserZone, formatWhen, formatWholeDay, localOf, nextHalfHour, timeZones, zonedMs } from "./meeting-format";
+import { browserZone, formatWhen, formatWholeDay, localOf, nextHalfHour, remindText, timeZones, zonedMs } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms } from "../rooms/room-data";
@@ -86,7 +87,6 @@ function problemText(t: T, p: MeetingProblem) {
     until: t("Das Ende der Wiederholung liegt vor dem ersten Termin.", "The repeat ends before the first meeting."),
   }[p];
 }
-const remindText = (t: T, n: number) => (n ? t(`${n} Minuten vorher`, `${n} minutes before`) : t("Keine", "None"));
 function repeatText(t: T, rule: Recurrence | null) {
   if (!rule) return t("Einmalig", "Once");
   const n = rule.interval;
@@ -403,7 +403,7 @@ function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDia
           <input type="checkbox" checked={draft.allDay} onChange={(e) => change({ allDay: e.target.checked })} />
           {t("Ganztägig", "All day")}
         </label>
-        {draft.allDay && <p className="mp-note">{t("Ohne Anruf und Erinnerung; der Tag gilt nicht als belegt.", "Without a call or a reminder; the day does not count as busy.")}</p>}
+        {draft.allDay && <p className="mp-note">{t("Ohne Anruf; der Tag gilt nicht als belegt.", "Without a call; the day does not count as busy.")}</p>}
       </Line>
       <Line icon={<ArrowsClockwise size={18} />} label={t("Wiederholen", "Repeat")}>
         <div className="mp-times">
@@ -609,16 +609,16 @@ function ExtrasStep({ ctx, draft, change }: StepProps & { ctx: MeetingDialogCont
         <span>{t("Agenda (ein Punkt pro Zeile)", "Agenda (one item per line)")}</span>
         <textarea className="input" rows={4} maxLength={MEETING_LIMITS.agenda} value={draft.agenda} onChange={(e) => change({ agenda: e.target.value })} />
       </label>
-      {!isAllDay(draft) && <label className="mp-field">
+      <label className="mp-field">
         <span>{t("Erinnerung", "Reminder")}</span>
-        <Select value={draft.remind} onChange={(e) => change({ remind: Number(e.target.value) })}>
-          {REMIND_CHOICES.map((n) => (
+        <Select value={isAllDay(draft) ? draft.dayRemind : draft.remind} onChange={(e) => change({ [isAllDay(draft) ? "dayRemind" : "remind"]: Number(e.target.value) })}>
+          {(isAllDay(draft) ? ALL_DAY_REMIND_CHOICES : REMIND_CHOICES).map((n) => (
             <option key={n} value={n}>
-              {remindText(t, n)}
+              {remindText(t, n, isAllDay(draft))}
             </option>
           ))}
         </Select>
-      </label>}
+      </label>
       {ctx.calls && !isAllDay(draft) && (
         <p className="mw-info">
           <RecordIcon size={16} aria-hidden="true" />
@@ -654,7 +654,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
     { key: "who", icon: <UsersThree size={15} />, label: t("Eingeladen", "Invited"), value: invited ? t(`${invited} Personen und du`, `${invited} people and you`) : t("Nur du – einladen kannst du auch später", "Only you – you can invite people later too") },
     ...(ctx.guestLinks && !allDay ? [{ key: "guest", icon: <LinkSimple size={15} />, label: t("Gastlink", "Guest link"), value: draft.guestLink ? t("Ja", "Yes") : t("Nein", "No") }] : []),
     { key: "page", icon: <FileText size={15} />, label: t("Agenda und Protokoll", "Agenda and minutes"), value: space ? t(`Seite in „${space}“`, `Page in “${space}”`) : t("Keine Seite", "No page") },
-    ...(allDay ? [] : [{ key: "remind", icon: <Bell size={15} />, label: t("Erinnerung", "Reminder"), value: remindText(t, draft.remind) }]),
+    { key: "remind", icon: <Bell size={15} />, label: t("Erinnerung", "Reminder"), value: remindText(t, allDay ? draft.dayRemind : draft.remind, allDay) },
   ];
   return (
     <aside className={`mw-summary${full ? " full" : ""}`} aria-label={full ? undefined : t("Vorschau des Meetings", "Preview of the meeting")}>

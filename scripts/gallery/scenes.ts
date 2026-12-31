@@ -3565,6 +3565,26 @@ const pages: Scene[] = [
       await dialog.getByRole("checkbox", { name: "All day" }).waitFor();
     },
   },
+  // … and its reminder (#1994): the morning of the day or the evening before.
+  {
+    id: "all-calendars-plan-reminder",
+    group: "Dialogs",
+    title: "All calendars – the reminder of an all-day meeting",
+    covers: ["components/scheduling/meeting-wizard.tsx", "components/scheduling/meeting-format.ts"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await ctx.open("#calendars");
+      const screen = page.locator(".all-calendars");
+      if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+      await screen.getByLabel("Calendar: view", { exact: true }).selectOption("overview");
+      await screen.locator(".calendar-today .calendar-add").click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("Title", { exact: true }).fill("Team day");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "Next", exact: true }).click();
+      await dialog.getByLabel("Reminder", { exact: true }).selectOption("360");
+    },
+  },
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {

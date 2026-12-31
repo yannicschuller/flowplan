@@ -34,8 +34,10 @@ export type MeetingDraft = {
   // Where the agenda and minutes page goes; "": none.
   spaceId: string;
   agenda: string;
-  // Minutes before; 0: no reminder.
+  // Minutes before; 0: no reminder. A whole day has its own (ALL_DAY_REMIND),
+  // so that switching "All day" on and off loses neither.
   remind: number;
+  dayRemind: number;
   // A meeting room for its times (#1472); `partly`: only where it is free.
   room: { id: string; name: string; show: boolean; notes: boolean; partly: boolean } | null;
 };
@@ -45,6 +47,12 @@ export const MEETING_LIMITS = { members: 100, emails: 50, slots: 20, title: 200,
 export const DEFAULT_DURATION = 30;
 export const DEFAULT_REMIND = 10;
 export const REMIND_CHOICES = [0, 5, 10, 15, 30, 60] as const;
+// The reminder of a whole day (#1994), as minutes before its midnight like the
+// others: the morning of the day at 9:00 or the evening before at 18:00. Always
+// that time of day where the person is, also when the clocks change
+// (lib/scheduling/reminders.ts).
+export const ALL_DAY_REMIND = { morning: -9 * 60, evening: 6 * 60 } as const;
+export const ALL_DAY_REMIND_CHOICES = [0, ALL_DAY_REMIND.morning, ALL_DAY_REMIND.evening] as const;
 // A new poll proposes this many times.
 export const DEFAULT_PROPOSALS = 3;
 const DAY_MIN = 24 * 60;
@@ -102,6 +110,7 @@ export function defaultMeetingDraft(o: { start: string; zone: string; spaceId?: 
     spaceId: o.allDay ? "" : (o.spaceId ?? ""),
     agenda: "",
     remind: DEFAULT_REMIND,
+    dayRemind: 0,
     room: null,
   };
 }
@@ -191,7 +200,7 @@ export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; ca
     members: [...new Set(draft.members)].slice(0, MEETING_LIMITS.members),
     // Addresses only where the instance sends mail.
     emails: o.mail ? draft.emails.slice(0, MEETING_LIMITS.emails) : [],
-    remindMin: allDay ? 0 : draft.remind,
+    remindMin: allDay ? draft.dayRemind : draft.remind,
     spaceId: draft.spaceId || null,
     ...(o.calendar ? { calendar: o.calendar } : {}),
     ...(draft.guestLink && o.guestLinks && !allDay ? { guestLink: true as const } : {}),

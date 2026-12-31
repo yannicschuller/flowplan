@@ -18146,7 +18146,8 @@
    "heading": "Ganztägige Meetings",
    "anchor": "ganztaegige-meetings",
    "paragraphs": [
-    "Mit Ganztägig im Schritt Wann (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf, einen Gastlink und eine Erinnerung hat es nicht, und es belegt niemandes Zeit: Zeit finden und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.",
+    "Mit Ganztägig im Schritt Wann (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf und einen Gastlink hat es nicht, und es belegt niemandes Zeit: Zeit finden und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.",
+    "Als Erinnerung wählst du Am Morgen des Tages (9 Uhr) oder Am Abend davor (18 Uhr). Sie kommt um diese Uhrzeit dort, wo jede Person gerade ist: Es gilt die Zeitzone des Geräts, auf dem sie Flowplan zuletzt geöffnet hat, sonst die des Meetings. {since=0.17.2}",
     "Am schnellsten planst du es aus „Alle Kalender“. Machst du aus einem Meeting mit Uhrzeit ein ganztägiges, gilt sein Gastlink nicht mehr."
    ]
   },
@@ -40971,7 +40972,8 @@
    "heading": "All-day meetings",
    "anchor": "all-day-meetings",
    "paragraphs": [
-    "With All day in the When step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call, no guest link and no reminder, and it takes up nobody's time: Find a time and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.",
+    "With All day in the When step (or when editing), a meeting takes a day without a time, such as a team day. It is on that day for everyone, whatever their time zone, and the invitation's calendar file carries only the date. It has no call and no guest link, and it takes up nobody's time: Find a time and your status pass over it. A room, however, is booked for the whole day. It can repeat; polls and booked appointments always have a time.",
+    "As the Reminder, choose On the morning of the day (9:00) or The evening before (18:00). It comes at that time wherever each person is: the time zone of the device they last opened Flowplan on counts, otherwise the meeting's. {since=0.17.2}",
     "The quickest way to plan one is from “All calendars”. When you turn a meeting with a time into an all-day one, its guest link stops working."
    ]
   },
