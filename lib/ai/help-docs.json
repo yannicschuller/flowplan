@@ -10994,7 +10994,7 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du Wert oder Farbe, folgen die Erwähnungen. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
    ]
   },
   {
@@ -11003,8 +11003,9 @@
    "heading": "Eigenschaft eines Eintrags im Text",
    "anchor": "eigenschaft-eines-eintrags-im-text",
    "paragraphs": [
-    "Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen, etwa den Status eines Projekts. Such den Eintrag mit @ und drück → auf dem Treffer (oder tipp auf den Pfeil am Zeilenende), dann wähl die Eigenschaft; Esc führt zurück. /Eigenschaft eines Eintrags öffnet dieselbe Auswahl.",
-    "Ändert sich der Eintrag, ändert sich der Text nach einem Moment mit. Ein Klick öffnet den Eintrag. Gespeichert wird nur der Verweis, nie der Wert: Jede Person sieht ihn mit ihren Rechten. Wer Eintrag oder Eigenschaft nicht lesen darf, sieht Nicht verfügbar, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Dateien lassen sich nicht zeigen. In verschlüsselten Bereichen, Kommentaren, Chat und Whiteboards gibt es die Auswahl nicht.",
+    "Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen. Such den Eintrag mit @ und drück → auf dem Treffer (oder tipp auf den Pfeil am Zeilenende), dann wähl die Eigenschaft; Esc führt zurück. /Eigenschaft eines Eintrags öffnet dieselbe Auswahl.",
+    "Ändert sich der Eintrag, folgt der Text. Ein Klick öffnet den Eintrag. Jede Person sieht den Wert mit ihren Rechten; wer ihn nicht lesen darf, sieht Nicht verfügbar, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Nicht dabei sind Dateien, verschlüsselte Bereiche, Kommentare, Chat und Whiteboards.",
+    "Im Text eines Eintrags findet @ auch dessen eigene Eigenschaften, unter Dieser Eintrag, sobald du zu tippen beginnst. Oder tipp {{Name der Eigenschaft}}: Daraus wird der Wert, Rückgängig holt den Text zurück. Unbekannte Namen bleiben stehen. Vorlagen nutzen {{…}} anders. {since=0.17.2}",
     "Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: Vokabular. {since=0.17.0}"
    ]
   },
@@ -20526,7 +20527,8 @@
     "– {{Bereich}} (auch {{Space}}) ist der Name des Bereichs, in dem die Datenbank liegt. {since=0.12.3}",
     "– Das Symbol { } neben Inhalt eines Eintrags (Platzhalter einfügen) setzt Platzhalter an der Schreibmarke ein und listet alle Eigenschaften der Datenbank.",
     "Werte erscheinen wie in der Tabelle: Datumsangaben in deiner Sprache und im Datumsformat der Eigenschaft, Mehrfachauswahl durch Kommas getrennt, Verknüpfungen als Titel der verknüpften Einträge, Personen mit Namen, Checkboxen als ✓ oder ✗. Leere Eigenschaften ergeben leeren Text; unbekannte Platzhalter bleiben stehen. Werte werden immer als reiner Text eingesetzt, nie als Formatierung oder HTML. Eigenschaften, die nur bestimmte Personen sehen dürfen, bleiben leer – der Text ist für alle sichtbar, die den Eintrag sehen.",
-    "Eigenschaften umbenennen ist kein Problem: Vorlagen merken sich die Eigenschaft, nicht nur ihren Namen. Im Entwurf einer Vorlage bleiben die Platzhalter stehen."
+    "Eigenschaften umbenennen ist kein Problem: Vorlagen merken sich die Eigenschaft, nicht nur ihren Namen. Im Entwurf einer Vorlage bleiben die Platzhalter stehen.",
+    "{{Eigenschaft}} in einer Vorlage wird einmal eingesetzt, beim Erstellen des Eintrags. Soll der Text der Eigenschaft folgen, wähl sie im Entwurf mit @ unter Dieser Eintrag: Jeder neue Eintrag zeigt dann seinen eigenen aktuellen Wert. Schreibst du eine neue Vorlage in einem normalen Eintrag, wird ein getipptes {{Eigenschaft}} ebenfalls zu so einem Wert; den Platzhalter setzt das Symbol { } ein. {since=0.17.2}"
    ]
   },
   {
@@ -33861,7 +33863,7 @@
     "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
     "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions, on all pages and devices. {since=0.15.0}",
-    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere, also in comments, search and published pages. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
+    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports only the link text.",
     "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off on all devices and for pages you publish; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
@@ -33880,7 +33882,7 @@
    "heading": "Coloured mentions",
    "anchor": "coloured-mentions",
    "paragraphs": [
-    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow after a moment, without reloading. The preview on hover stays as it was. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain."
+    "A database can colour the mentions of its records – characters by their role, say, or tasks by their status. Open the database's ⋯ menu, choose Colour mentions by … and pick a select property there; No colour switches it off again. Every page link and @ mention of a record – in documents, in reading mode, in comments and in the chat – then shows the colour of the option the record currently has (you set the options' colours in the properties). Change the value or the colour, and the mentions follow. Anyone who may not read the record or the property sees the mention without a colour; on published pages and in exports mentions stay plain."
    ]
   },
   {
@@ -33889,8 +33891,9 @@
    "heading": "A record's property in the text",
    "anchor": "a-record-s-property-in-the-text",
    "paragraphs": [
-    "A sentence can show a property's current value, such as a project's status. Find the record with @, press → on the hit (or tap the arrow in its row) and pick the property; Esc goes back. /Property of a record opens the same list.",
-    "When the record changes, the text follows after a moment; a click opens the record. Only the reference is stored: everyone sees the value with their own permissions. Whoever may not read it sees Not available, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.",
+    "A sentence can show a property's current value. Find the record with @, press → on the hit (or tap the arrow in its row) and pick the property; Esc goes back. /Property of a record opens the same list.",
+    "When the record changes, the text follows; a click opens the record. Everyone sees the value with their own permissions; whoever may not read it sees Not available, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.",
+    "In a record's own text, @ also finds the record's properties, under This record, once you start typing. Or type {{Property name}}: it becomes the value, and undo gives the text back. Unknown names stay. Templates use {{…}} differently. {since=0.17.2}",
     "Terms that explain themselves without a link: Vocabulary. {since=0.17.0}"
    ]
   },
@@ -43412,7 +43415,8 @@
     "– {{Space}} (also {{Bereich}}) is the name of the space the database is in. {since=0.12.3}",
     "– The { } icon next to a record's Content (Insert placeholder) inserts placeholders at the cursor and lists all properties of the database.",
     "Values appear as in the table: dates in your language and in the property's date format, multi-select joined by commas, relations as the titles of the linked records, people by name, checkboxes as ✓ or ✗. Empty properties give empty text; unknown placeholders stay as written. Values are always inserted as plain text, never as formatting or HTML. Properties only certain people may see stay empty – the text is visible to everyone who sees the record.",
-    "Renaming properties is fine: templates remember the property, not just its name. In the draft of a template the placeholders stay as written."
+    "Renaming properties is fine: templates remember the property, not just its name. In the draft of a template the placeholders stay as written.",
+    "{{Property}} in a template is filled in once, when the record is created. If the text should follow the property, pick it with @ under This record in the draft: each new record then shows its own current value. When you write a new template in an ordinary record, a typed {{Property}} becomes such a live value too; the { } icon inserts the placeholder. {since=0.17.2}"
    ]
   },
   {

@@ -156,6 +156,19 @@ export const viewIcons = {
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 export { SHEET_MEDIA };
+// The element that last had the focus in each dialog: an open dialog keeps
+// the focus until the one above it has mounted, so it takes back what a
+// field there got from autoFocus.
+const focusedIn = new WeakMap<Element, HTMLElement>();
+if (typeof document !== "undefined")
+  document.addEventListener(
+    "focusin",
+    ({ target }) => {
+      const dialog = target instanceof HTMLElement && target.closest(".modal");
+      if (dialog && dialog !== target) focusedIn.set(dialog, target);
+    },
+    true,
+  );
 const swallow = (event: SyntheticEvent) => {
   event.preventDefault();
   event.stopPropagation();
@@ -297,7 +310,15 @@ export function Modal({
           }}
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event);
-            if (event.defaultPrevented || usingKeyboard()) return;
+            if (event.defaultPrevented) return;
+            // A field with autoFocus had it already, and the dialog below (a
+            // record) took it back: what was typed went nowhere (#2006).
+            const field = content.current && focusedIn.get(content.current);
+            if (field?.isConnected) {
+              event.preventDefault();
+              return field.focus();
+            }
+            if (usingKeyboard()) return;
             // Opened by a tap or click: the dialog itself takes the focus
             // (its name is announced, Tab reaches ✕ next) instead of ✕
             // with a focus ring (components/input-modality.ts, #346).

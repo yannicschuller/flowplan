@@ -16,6 +16,7 @@
 // dragging to reorder, Delete to delete (with an undo offer); "+" adds a
 // tab, "⋯" opens the same actions as a menu (for phones), with the tab's
 // icon and text colour (#1954, lib/tab-look.ts).
+import type { Editor } from "@tiptap/core";
 import { DOMSerializer, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "@tiptap/pm/view";
@@ -25,6 +26,7 @@ import { validBlockId } from "./block-ids";
 import { browserStorage, readActiveTabs, writeActiveTabs } from "./tabs-memory";
 import { addTab, deleteTab, moveTab, renameTab, tabsOf } from "./tabs-commands";
 import { tabColor, tabIcon, tabEmoji } from "./tab-look";
+import { onEditableChange } from "./editable-change";
 
 type TabsState = {
   active: ReadonlyMap<string, number>;
@@ -250,6 +252,7 @@ export function tabNodeView(node: PMNode, { drawIcon, dropIcon }: TabIconOptions
 
 export function tabsNodeView({
   node: initial,
+  editor,
   view,
   getPos,
   decorations,
@@ -257,6 +260,7 @@ export function tabsNodeView({
   options = {},
 }: {
   node: PMNode;
+  editor: Editor;
   view: EditorView;
   getPos: () => number | undefined;
   decorations: readonly Decoration[];
@@ -655,6 +659,7 @@ export function tabsNodeView({
   });
 
   render(true);
+  const unsubscribe = onEditableChange(editor, () => render());
 
   return {
     dom,
@@ -674,6 +679,7 @@ export function tabsNodeView({
       return mutation.type === "attributes" && mutation.target === dom;
     },
     destroy() {
+      unsubscribe();
       closeMenu();
       dropIcons();
       window.removeEventListener("pointermove", onMove);

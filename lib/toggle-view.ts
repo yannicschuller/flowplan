@@ -18,7 +18,7 @@
 // lib/toggle-memory.ts), so they stay closed after a reload; a toggle
 // without one (imported, written through the API) gets its id the first
 // time it is closed – a document change like any other, synced and saved.
-import { isMacOS } from "@tiptap/core";
+import { isMacOS, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "@tiptap/pm/view";
@@ -30,6 +30,7 @@ import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { editorUndo, keepNativeRedo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { blockIdsKey } from "./block-ids-plugin";
+import { onEditableChange } from "./editable-change";
 
 // `restoring`: remembered closed toggles not seen in the document yet (it
 // arrives through Yjs after the editor started).
@@ -510,12 +511,14 @@ const SKIPPED_ATTRIBUTES = new Set(["title", "open", "class"]);
 
 export function toggleNodeView({
   node: initial,
+  editor,
   view,
   getPos,
   decorations,
   attributesOf,
 }: {
   node: PMNode;
+  editor: Editor;
   view: EditorView;
   getPos: () => number | undefined;
   decorations: readonly Decoration[];
@@ -593,6 +596,7 @@ export function toggleNodeView({
     }
   };
   syncEditable();
+  const unsubscribe = onEditableChange(editor, syncEditable);
 
   const flip = (focusTitle = false) => {
     const pos = getPos();
@@ -783,6 +787,7 @@ export function toggleNodeView({
       setOpen(!closedIn(decos));
       return true;
     },
+    destroy: unsubscribe,
     stopEvent: (event) => summary.contains(event.target as globalThis.Node),
     ignoreMutation: (mutation: ViewMutationRecord) => {
       if (mutation.type === "selection") return summary.contains(mutation.target);

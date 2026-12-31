@@ -87,6 +87,10 @@ export default function RowDocument({
   // page made offline, also once the record is on the server.
   const [madeOffline] = useState(pending);
   const savingTemplate = useOnce();
+  // For the text's own values (#2006). The database reloads often; the
+  // editor only renders again (its memo) when a property changed.
+  const fieldsKey = fields && JSON.stringify(fields.map(({ id, name, type }) => ({ id, name, type })));
+  const recordFields = useMemo(() => (fieldsKey ? (JSON.parse(fieldsKey) as Pick<Field, "id" | "name" | "type">[]) : undefined), [fieldsKey]);
   useEffect(() => {
     const check = () => setPending(isPendingRow(pageId, rowId));
     check();
@@ -290,6 +294,7 @@ export default function RowDocument({
           generation={data.generation}
           draft={draft}
           templateDraft={!!draftOf}
+          recordFields={recordFields}
           editable={editable}
           readOnlyHint={readOnlyHint}
           onStatus={setStatus}

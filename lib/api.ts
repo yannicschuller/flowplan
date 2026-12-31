@@ -4077,11 +4077,12 @@ async function runCommand(
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
         const selectedTemplate = await selectedRowTemplate(pid(), b.templateId, b.templateOptional === true);
+        const rid = b.rowId ? uuid.parse(b.rowId) : id();
         // A template opened for editing keeps its placeholders, with the
         // properties' current names (lib/record-template-apply.ts).
         const template =
           selectedTemplate && b.rawTemplate === true
-            ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields) }
+            ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields, rid) }
             : selectedTemplate;
         let given = z.record(z.string(), z.unknown()).parse(b.cells || {});
         // An API token's values are checked like every edit (#1563); not for
@@ -4170,7 +4171,6 @@ async function runCommand(
         if (JSON.stringify(cells).length > 200000)
           throw new HttpError(413, "Datensatz zu groß.");
         // Records created offline bring their own id; a repeat is a no-op.
-        const rid = b.rowId ? uuid.parse(b.rowId) : id();
         if (b.rowId) {
           const existing = await one<{ page_id: string }>(
             "SELECT page_id FROM rows WHERE id=?",

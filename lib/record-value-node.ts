@@ -20,6 +20,7 @@
 // Client-safe and free of the DOM apart from the parse rule.
 import { Node } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Field } from "./types";
 
 export const RECORD_VALUE = "recordValue";
 export const RECORD_VALUE_TEXT = "…";
@@ -31,6 +32,11 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const REF = new RegExp(`^/?#page=(${UUID})&row=(${UUID})$`, "i");
 const FIELD = /^[\w-]{1,64}$/;
 const HIDDEN = /^\/share\/[\w-]+\/hidden\/[0-9a-f]{24}$/;
+
+// A line of file names says little in a sentence and names files the text
+// does not carry along.
+const UNSUITABLE = new Set<Field["type"]>(["files"]);
+export const suitableProperty = (field: Pick<Field, "id" | "type">) => !UNSUITABLE.has(field.type) && isRecordValueField(field.id);
 
 export const isRecordValueField = (value: unknown): value is string => typeof value === "string" && FIELD.test(value);
 export const recordValueHref = (ref: Pick<RecordValueRef, "pageId" | "rowId">) => `/#page=${encodeURIComponent(ref.pageId)}&row=${encodeURIComponent(ref.rowId)}`;
@@ -78,6 +84,20 @@ export function mapRecordValues(html: string, replace: (ref: RecordValueRef | nu
 // The element as it is stored; null for one that names no record.
 export const recordValueHtml = (ref: RecordValueRef | null) =>
   `<span class="live-value" data-record-value="${ref ? recordValueHref(ref).replaceAll("&", "&amp;") : ""}"${ref ? ` data-record-field="${ref.fieldId}"` : ""}>${RECORD_VALUE_TEXT}</span>`;
+// "This record" (#2006): the values a record's own text shows of itself. A
+// record template keeps them under this id, which no record has
+// (saveRowTemplate), and every record made from it gets its own
+// (lib/record-template-apply.ts); a copied record's text shows the copy's.
+// `field` renames the property (another database); null leaves the element.
+export const TEMPLATE_RECORD = "00000000-0000-0000-0000-000000000000";
+export function moveRecordValues(html: string, from: string, to: { pageId: string; rowId: string }, field: (id: string) => string | null = (id) => id): string {
+  return mapRecordValues(html, (ref) => {
+    const fieldId = ref?.rowId === from.toLowerCase() ? field(ref.fieldId) : null;
+    return fieldId === null ? null : recordValueHtml({ ...to, fieldId });
+  });
+}
+// The text without the values of its own record: those are no links.
+export const withoutOwnRecordValues = (html: string, rowId: string) => mapRecordValues(html, (ref) => (ref?.rowId === rowId.toLowerCase() ? "" : null));
 // For readers who are told nothing of a record: no reference at all.
 export const withoutRecordValueRefs = (html: string) => mapRecordValues(html, () => recordValueHtml(null));
 // The properties an HTML text shows, each once.

@@ -15,6 +15,7 @@
 // before backlinks are looked up. Schema 108's data step marks them all once.
 import { all, one, run, transaction } from "./db";
 import { readerThread } from "./db-driver/context";
+import { withoutOwnRecordValues } from "./record-value-node";
 
 // The characters of a page or record id (UUIDs); an id with others is
 // looked up by the scan (lib/text-backlinks.ts).
@@ -55,7 +56,7 @@ export async function drainTextLinks() {
               source.row_id,
             ))?.html
           : (await one<{ html: string | null }>("SELECT html FROM documents WHERE page_id=?", source.page_id))?.html;
-        for (const target of linkTargets(html || ""))
+        for (const target of linkTargets(source.row_id ? withoutOwnRecordValues(html || "", source.row_id) : html || ""))
           await run(
             "INSERT INTO text_links(page_id,row_id,target) VALUES(?,?,?) ON CONFLICT DO NOTHING",
             source.page_id,

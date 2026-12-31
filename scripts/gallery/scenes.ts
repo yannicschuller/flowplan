@@ -2109,6 +2109,8 @@ async function recordValueFixture(ctx: SceneContext) {
   const { id: row } = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Harbour bridge", status: "In progress", due: "2026-12-08", cost: 125000 } })) as { id: string };
   const value = (field: string) => `<span class="live-value" data-record-value="/#page=${db}&amp;row=${row}" data-record-field="${field}">…</span>`;
   return {
+    db,
+    row,
     html: `<p>The bridge is ${value("status")} and opens on ${value("due")}. It costs ${value("cost")}, built by ${value("lead")}, checked by ${value("gone")}.</p>`,
   };
 }
@@ -4819,6 +4821,23 @@ const editorScenes: Scene[] = [
       await page.getByRole("option", { name: /^Harbour bridge/ }).first().waitFor();
       await page.locator(".reference-record .reference-more").first().click();
       await page.locator(".reference-property").first().waitFor();
+    },
+  },
+  {
+    // #2006: in a record's own text, its properties above the other hits.
+    id: "mention-picker-own-properties",
+    group: "Documents & editor",
+    title: "Mention picker: this record's properties",
+    covers: ["components/mention-picker.tsx", "components/row-document.tsx"],
+    steps: async (page, ctx) => {
+      const { db, row } = await recordValueFixture(ctx);
+      await ctx.open(`#page=${db}&row=${row}`);
+      await editor(page).waitFor();
+      await editor(page).click();
+      await page.keyboard.type("The bridge costs @");
+      await waitDialog(page, "Mention a page, record or person");
+      await page.keyboard.type("co");
+      await page.locator(".reference-property .reference-property-value").first().waitFor();
     },
   },
   {

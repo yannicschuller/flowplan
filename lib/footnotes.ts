@@ -43,7 +43,7 @@ declare module "@tiptap/core" {
   }
 }
 
-const key = new PluginKey<{ list: FootnoteEntry[]; decorations: DecorationSet }>("footnotes");
+const key = new PluginKey<{ list: FootnoteEntry[]; editable: boolean; decorations: DecorationSet }>("footnotes");
 
 // Shows a note: scrolls to it and lets it light up briefly (the generic
 // jump highlight of lib/motion.ts: an overlay, nothing in the editor DOM).
@@ -147,8 +147,9 @@ export const Footnote = Node.create<FootnoteOptions>({
     return { "Mod-Alt-f": () => this.editor.commands.openFootnote() };
   },
   addProseMirrorPlugins() {
+    const { editor } = this;
     const edit = this.options.edit;
-    const build = (doc: PMNode) => {
+    const build = (doc: PMNode, editable: boolean) => {
       const list = footnoteList(doc);
       const decorations = list.map((entry) =>
         Decoration.node(entry.pos, entry.pos + 1, {
@@ -161,27 +162,32 @@ export const Footnote = Node.create<FootnoteOptions>({
         decorations.push(
           Decoration.widget(
             doc.content.size,
-            (view) => section(view, list, view.editable, edit),
+            (view) => section(view, list, editable, edit),
             {
               side: 1,
               ignoreSelection: true,
               stopEvent: () => true,
               // Drawn again only when a note, the order or editing changes.
-              key: `footnotes:${JSON.stringify(list.map((entry) => entry.note))}`,
+              key: `footnotes:${editable}:${JSON.stringify(list.map((entry) => entry.note))}`,
             },
           ),
         );
-      return { list, decorations: DecorationSet.create(doc, decorations) };
+      return { list, editable, decorations: DecorationSet.create(doc, decorations) };
     };
     return [
       new Plugin({
         key,
         state: {
-          init: (_config, state) => build(state.doc),
-          apply: (transaction, value) => (transaction.docChanged ? build(transaction.doc) : value),
+          init: (_config, state) => build(state.doc, editor.isEditable),
+          apply: (transaction, value) => (transaction.docChanged ? build(transaction.doc, editor.isEditable) : value),
         },
         props: {
-          decorations: (state) => key.getState(state)?.decorations,
+          decorations: (state) => {
+            const value = key.getState(state);
+            // Reading mode on or off (#1991): no transaction says so.
+            if (value && value.editable !== editor.isEditable) Object.assign(value, build(state.doc, editor.isEditable));
+            return value?.decorations;
+          },
           // A click on a marker shows its note; a double click edits it.
           handleClickOn: (view, _pos, node, nodePos, event, direct) => {
             if (!direct || node.type.name !== "footnote") return false;
