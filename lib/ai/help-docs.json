@@ -10229,7 +10229,7 @@
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
     "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
-    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste – in der gezeigten Reihenfolge, auch wenn die Liste eingeklappt ist; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
+    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, auch bei eingeklappter Liste; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
    ]
   },
   {
@@ -10238,7 +10238,7 @@
    "heading": "Eigene Tastenkürzel",
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
-    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
+    "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Neue Kombination drücken, Esc bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.",
     "Das Suchfeld oben filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
@@ -10316,7 +10316,7 @@
    "heading": "Seite verschieben",
    "anchor": "seite-verschieben",
    "paragraphs": [
-    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
+    "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß-/Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen den Zielen bewegen",
     "Enter Die Seite dorthin verschieben – bei einer Datenbank erst den Eintrag wählen (oder keinen)",

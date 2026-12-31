@@ -57,11 +57,11 @@ Zwei Buchstaben nacheinander – erst <kbd>G</kbd>, dann den zweiten – bringen
 
 ++⌘ ⇧ 1++ … ++⌘ ⇧ 9++ öffnet den 1. … 9. Arbeitsbereich in [deiner Reihenfolge](/workspaces-and-permissions#eigene-reihenfolge); hältst du ++⌘ ⇧++, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ++⌃ ⇧++ (macOS nimmt ++⌘ ⇧ 3++ bis ++5++ für Bildschirmfotos).
 
-Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Favoriten** in der Seitenleiste – in der gezeigten Reihenfolge, auch wenn die Liste eingeklappt ist; hältst du ++⌘ ⌥++, stehen die Nummern daneben. Im Editor bleiben ++⌘ ⌥ 1++ bis ++6++ die Überschriften. Unter Windows ist <kbd>Strg</kbd> <kbd>Alt</kbd> zugleich <kbd>AltGr</kbd>: Schreibt eine Ziffer damit ein Zeichen (etwa `{` auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}
+Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Favoriten** in der Seitenleiste, auch bei eingeklappter Liste; hältst du ++⌘ ⌥++, stehen die Nummern daneben. Im Editor bleiben ++⌘ ⌥ 1++ bis ++6++ die Überschriften. Unter Windows ist <kbd>Strg</kbd> <kbd>Alt</kbd> zugleich <kbd>AltGr</kbd>: Schreibt eine Ziffer damit ein Zeichen (etwa `{` auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}
 
 ## Eigene Tastenkürzel
 
-<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
+<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort für dein Konto auf allen Geräten.
 
 Das Suchfeld oben filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
@@ -133,7 +133,7 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 
 ## Seite verschieben {since=0.13.3}
 
-Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter **Zuletzt benutzt** die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).
+Im Dialog **Seite verschieben** (Menü `…` einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß-/Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter **Zuletzt benutzt** die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).
 
 | Kürzel | Wirkung |
 | --- | --- |
