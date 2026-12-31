@@ -218,9 +218,27 @@ test("Custom calendar: an event of the database, a new one by clicking a day, bo
   await app.getByRole("combobox", { name: "Stück 5", exact: true }).selectOption({ label: "Name des Jahres" });
   await app.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie" })).toBeVisible();
+  // An era before it: today's dates stay, the earlier one counts for itself.
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("n. R.");
+  await app.getByRole("button", { name: "Früheres Zeitalter hinzufügen" }).click();
+  await app.getByRole("textbox", { name: "Name von Zeitalter 1" }).fill("v. R.");
+  await app.getByRole("spinbutton", { name: "Erstes Jahr von Zeitalter 1" }).fill("");
+  await app.getByRole("spinbutton", { name: "Letztes Jahr von Zeitalter 1" }).fill("1");
+  await app.getByRole("button", { name: /^Speichern/ }).click();
+  await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie n. R." })).toBeVisible();
+  await app.getByRole("button", { name: "Monat davor" }).click();
+  await expect(app.getByRole("heading", { name: "Monat 15, Jahr 1, v. R." })).toBeVisible();
+  await app.getByRole("button", { name: "Monat danach" }).click();
   // The calendar is the block's state: there after loading the page again.
   await expect(page.getByText("Gespeichert").first()).toBeAttached(SLOW);
   await page.waitForTimeout(2500);
   await page.reload();
   await expect(app.locator(".chip")).toHaveText(["Rat der Neun", "Duell <b>"], SLOW);
+  // Added and opened: the record, for everything the calendar does not ask.
+  await app.locator('[data-focus="day-5"]').click();
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).fill("Vorgeschichte");
+  await app.getByRole("button", { name: "Hinzufügen und öffnen" }).click();
+  await expect(page).toHaveURL(new RegExp(`page=${events}&row=`), SLOW);
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Vorgeschichte", day: 5 }));
 });

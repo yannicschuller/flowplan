@@ -20,6 +20,10 @@ type Module = {
   byWeek(c: Calendar): boolean;
   dayAt(c: Calendar, at: { year: number; month: number; weekday: number; week: number }, near?: boolean): number | null;
   numeral(n: number, style: string): string;
+  shown(c: Calendar, year: number): { number: number; era: string; key?: number; name: string };
+  yearOf(c: Calendar, number: number, key?: number): number | null;
+  anchor(raw: unknown, key: number): { zero: number; first: number } | null;
+  heading(c: Calendar, at: { year: number; month?: number }): string;
   format(c: Calendar, n: number): string;
   period(c: Calendar, start: number, end: number): string;
   shifts(a: Calendar, b: Calendar, n: number): boolean;
@@ -174,4 +178,77 @@ test("a longer month shifts what comes after it, not what was before", () => {
 test("events that overlap get lanes of their own", () => {
   const found = C.lanes([{ id: "b", start: 3, end: 3 }, { id: "a", start: 1, end: 5 }, { id: "c", start: 4, end: 9 }, { id: "x", start: 20, end: 21 }], 0, 9);
   assert.deepEqual(found.map((e) => [e.id, e.lane]), [["a", 0], ["b", 1], ["c", 1]]);
+});
+
+// The history of a world with a stretch of time its people know nothing of.
+const eras = [
+  { k: 1, n: "B.R.", from: "", to: 1 },
+  { k: 2, n: "1st A.A.", from: 1, to: 1041 },
+  { k: 3, n: "T.L.E.", from: 1, to: 2506 },
+  { k: 4, n: "A.A.", from: 1042, to: "" },
+];
+const history = (more: object = {}) => raw(10, [40, 40], { eras, zero: 4, format: [{ p: "month", a: ", " }, { p: "year", a: " " }, { p: "era" }], ...more });
+
+test("eras: every one counts its own years, also backwards, one after the other", () => {
+  const c = C.make(history())!;
+  const at = (number: number, key: number) => C.yearOf(c, number, key)!;
+  const text = (year: number) => C.format(c, C.toNumber(c, { year, month: 0, day: 1 })!);
+  // Day 0 stays the first day of year 1, counted back from today's era.
+  assert.equal(at(2764, 4), 2764);
+  assert.equal(at(1042, 4) - 1, at(2506, 3));
+  assert.equal(at(1, 3) - 1, at(1041, 2));
+  assert.equal(at(1, 2) - 1, at(1, 1));
+  assert.equal(at(1, 1) - at(4867, 1), 4866);
+  assert.deepEqual([at(4867, 1), at(1, 1), at(1005, 2), at(1712, 3), at(1042, 4)].map(text), ["M1, 4867 B.R.", "M1, 1 B.R.", "M1, 1005 1st A.A.", "M1, 1712 T.L.E.", "M1, 1042 A.A."]);
+  // Years an era does not have.
+  assert.deepEqual([C.yearOf(c, 1042, 2), C.yearOf(c, 0, 3), C.yearOf(c, 2507, 3), C.yearOf(c, 1041, 4), C.yearOf(c, 0, 1), C.yearOf(c, 1, 9)], [null, null, null, null, null, null]);
+  for (let year = at(5000, 1); year < at(3000, 4); year += 7) {
+    const y = C.shown(c, year);
+    assert.equal(C.yearOf(c, y.number, y.key), year);
+  }
+});
+
+test("eras: the same calendar whichever of them day 0 is told in", () => {
+  const c = C.make(history())!;
+  for (const { k } of eras) {
+    const other = C.make(history(C.anchor(history(), k)!))!;
+    for (const n of [-900000, -90000, -1, 0, 1, 83360, 200000]) {
+      assert.equal(C.format(other, n), C.format(c, n));
+      assert.equal(C.shifts(c, other, n), false);
+    }
+  }
+  // An era put in between: later dates stay, earlier ones move.
+  const before = C.make(history({ eras: undefined, zero: undefined }))!;
+  assert.equal(C.shifts(before, c, 2764 * 80), false);
+  assert.equal(C.shifts(before, c, 500 * 80), true);
+});
+
+test("eras: names of years belong to one of them, and what is missing is told", () => {
+  const c = C.make(history({ years: [{ y: 851, n: "Pantheon", e: 3 }, { y: 2764, n: "Elemental" }] }))!;
+  const name = (number: number, key: number) => C.shown(c, C.yearOf(c, number, key)!).name;
+  assert.deepEqual([name(851, 3), name(851, 2), name(2764, 4)], ["Pantheon", "", "Elemental"]);
+  const wrong = (list: unknown, more: object = {}) => C.problem(history({ eras: list, ...more }));
+  assert.equal(wrong(eras), null);
+  assert.deepEqual(wrong([]), ["broken"]);
+  assert.deepEqual(wrong(eras, { zero: 9 }), ["broken"]);
+  assert.deepEqual(wrong([eras[3], eras[0]]), ["eraTo", 0]);
+  assert.deepEqual(wrong([eras[1], { ...eras[3], from: "" }]), ["eraFrom", 1]);
+  assert.deepEqual(wrong([{ ...eras[3], n: " " }]), ["era", 0]);
+  assert.deepEqual(wrong([{ ...eras[3], from: "" }]), ["eraFrom", 0]);
+  assert.deepEqual(C.problem(raw(7, [30], { years: [{ y: 5, n: "A", e: 1 }, { y: 5, n: "B", e: 2 }, { y: 5, n: "C", e: 2 }] })), ["yearTwice", 2]);
+});
+
+test("a heading is written like a date, without the day", () => {
+  const head = (format: object[], year = 2764, more: object = {}) => {
+    const c = C.make(raw(10, [40], { before: "on ", years: [{ y: 2764, n: "Year of the Elemental" }], format, ...more }))!;
+    return [C.heading(c, { year, month: 0 }), C.heading(c, { year })];
+  };
+  const day = [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ", " }];
+  assert.deepEqual(head([...day, { p: "yearName" }]), ["M1, Year of the Elemental", "Year of the Elemental"]);
+  assert.deepEqual(head([...day, { p: "yearName" }], 3), ["M1, 3", "3"]);
+  assert.deepEqual(head([...day, { p: "year", a: " the " }, { p: "yearName" }], 3), ["M1, 3", "3"]);
+  assert.deepEqual(head([{ p: "month", a: " " }, { p: "day", s: "th", a: ", year " }, { p: "year" }]), ["on M1 2764", "2764"]);
+  assert.deepEqual(head([{ p: "year", a: "/" }, { p: "monthNumber", a: "/" }, { p: "day" }]), ["on 2764/1", "on 2764"]);
+  assert.deepEqual(head([{ p: "day" }]), ["M1, 2764", "2764"]);
+  assert.deepEqual(head([{ p: "month" }], 2764, { eras, zero: 4 }), ["on M1, 2764 A.A.", "2764 A.A."]);
 });

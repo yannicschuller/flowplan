@@ -105,7 +105,18 @@ legend small { font-weight: 400; }
 .months { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); }
 .settings li .days { flex: none; width: 66px; }
 .years { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.settings .years .numbered { flex: none; width: 84px; }
+.years.wide { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); }
+.years li, .eras li { flex-wrap: wrap; }
+.settings li .numbered, .zero .numbered { flex: none; width: 84px; }
+.settings .years .kit-select { max-width: 120px; }
+.years .fp-input:not(.numbered) { width: auto; min-width: 90px; }
+.years .wrong { flex-basis: 100%; }
+.eras .fp-input:not(.numbered) { min-width: 150px; }
+.settings .eras .span, .settings .eras .tools { display: flex; flex: none; align-items: center; gap: 6px; width: auto; }
+.zero { font-size: 14px; }
+.settings .search { max-width: 320px; margin-bottom: 8px; }
+.add { display: flex; flex-wrap: wrap; gap: 8px; }
+.add .kit-adder { flex: 1 1 260px; }
 .pieces li > span.style, .style { flex: none; width: 62px; }
 .settings .kit-icon:disabled { opacity: .3; cursor: default; }
 .settings .kit-icon { font-size: 15px; }
@@ -122,7 +133,12 @@ legend small { font-weight: 400; }
   .bar > .kit-row { gap: 6px; }
   .bar .fp-button { padding: 4px 8px; font-size: 13px; }
   .unit { display: none; }
-  .months { grid-template-columns: minmax(0, 1fr); }
+  /* The name with its arrows, the years below. */
+  .eras li { padding-bottom: 8px; border-bottom: 1px solid var(--fp-border); }
+  .eras .fp-input:not(.numbered) { flex-basis: calc(100% - 140px); }
+  .eras .tools { order: 1; }
+  .settings .eras .span { order: 2; flex-basis: 100%; }
+  .months, .years.wide { grid-template-columns: minmax(0, 1fr); }
   .chip { margin: 0 2px; font-size: 11px; }
   .chip > span { left: 3px; width: calc(100% - 5px); text-overflow: clip; }
   .chip.after > span { width: calc(var(--run) * (100% + 4px) - 12px); }

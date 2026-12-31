@@ -11,6 +11,8 @@
   const SOURCE = "events";
   const COLOURS = 6;
   const LANES = 3;
+  // From here on the names of years fold up and get a search field.
+  const MANY = 8;
 
   // What is open on this screen; none of it is stored.
   let list = null;
@@ -23,6 +25,8 @@
   let moving = null; // the event whose date is being changed
   let draft = null; // the settings while they are open
   let dragged = null;
+  let namesOpen = false; // the long list of named years
+  let namesFound = null; // those the search found, null: all
   let busy = false;
 
   let cal = null;
@@ -51,8 +55,7 @@
     cursor = null;
     kit.draw();
   };
-  const yearName = (at) => `${at.year}${cal.era ? ` ${cal.era}` : ""}${cal.years.has(at.year) ? `, ${cal.years.get(at.year)}` : ""}`;
-  const monthName = (at) => `${cal.months[at.month].name}, ${t("Jahr", "year")} ${yearName(at)}`;
+  const monthName = (at) => C.heading(cal, at);
 
   // ---- Calendars to start with ----
   const presets = () => [
@@ -166,9 +169,18 @@
       const record = answer?.record ?? answer;
       if (record?.id && !list.rows.some((r) => r.id === record.id)) list.rows.push({ id: record.id, values: { ...record.values } });
       kit.notice(t(`${quoted(kit.clip(title, 60))} eingetragen: ${C.format(cal, n)}`, `Added ${quoted(kit.clip(title, 60))}: ${C.format(cal, n)}`));
+      return record?.id;
     } catch (error) {
       kit.fail(error);
     }
+  }
+  async function addAndOpen(e, n) {
+    const field = e.currentTarget.parentElement.querySelector("input");
+    const title = field.value.trim();
+    if (!title) return field.focus();
+    field.value = "";
+    const id = await create(title, n);
+    if (id) openRecord(id);
   }
   function setToday(n) {
     const before = state.data.today;
@@ -177,9 +189,18 @@
   }
 
   // ---- A date in three fields ----
-  // value: { year, month, day }; year and day as typed, so "" is possible.
+  // value: { year, month, day } as the calendar counts, with the year as it
+  // is written (number, era). What is typed may be missing or not exist.
   const typed = (e) => (e.target.value === "" ? "" : Number(e.target.value));
-  const toFields = (n) => C.toDate(cal, n);
+  function toFields(n) {
+    const date = C.toDate(cal, n);
+    const { number, key } = C.shown(cal, date.year);
+    return { ...date, number, era: key };
+  }
+  const inYear = (value, change) => {
+    const next = { ...value, ...change };
+    return moved({ ...next, year: C.yearOf(cal, next.number, next.era) });
+  };
   const dateFields = (label, value, onchange, focus) =>
     h(
       "div",
@@ -193,7 +214,8 @@
         h("span", null, t("Monat", "Month")),
         h("select", { class: "kit-select", value: value.month, onchange: (e) => onchange(moved({ ...value, month: Number(e.target.value) })) }, cal.months.map((m, i) => h("option", { value: i }, m.name))),
       ),
-      h("label", null, h("span", null, t("Jahr", "Year")), h("input", { class: "fp-input", type: "number", value: value.year, oninput: (e) => onchange(moved({ ...value, year: typed(e) })) })),
+      h("label", null, h("span", null, t("Jahr", "Year")), h("input", { class: "fp-input", type: "number", value: value.number, oninput: (e) => onchange(inYear(value, { number: typed(e) })) })),
+      cal.eras?.length > 1 && h("label", null, h("span", null, t("Zeitalter", "Era")), h("select", { class: "kit-select", value: value.era, onchange: (e) => onchange(inYear(value, { era: Number(e.target.value) })) }, cal.eras.map((x) => h("option", { value: x.key }, x.name)))),
     );
   // "2-ten of 3rd": the weekday and the week of the month instead of the day.
   function weekFields(value, onchange, focus) {
@@ -220,7 +242,11 @@
   }
   const noDate = (value) => {
     const month = cal.months[value.month];
-    if (!Number.isInteger(value.year)) return t("Das Jahr fehlt noch.", "The year is still missing.");
+    if (!Number.isInteger(value.number)) return t("Das Jahr fehlt noch.", "The year is still missing.");
+    if (value.year === null) {
+      const name = cal.eras?.find((e) => e.key === value.era)?.name ?? "";
+      return t(`Das Jahr ${value.number} gibt es in ${quoted(name)} nicht.`, `${quoted(name)} has no year ${value.number}.`);
+    }
     if (C.byWeek(cal) && value.day === null) return t(`Diesen Tag gibt es nicht: In ${month.name} hat Woche ${value.week} kein ${quoted(cal.week[value.weekday])}.`, `There is no such day: week ${value.week} of ${month.name} has no ${quoted(cal.week[value.weekday])}.`);
     return t(`Dieses Datum gibt es nicht: ${month.name} hat ${month.days} Tage.`, `There is no such date: ${month.name} has ${month.days} days.`);
   };
@@ -342,7 +368,7 @@
           },
           h("header", null, h("h3", null, C.format(cal, n)), h("small", { class: "fp-muted" }, t(`Tagesnummer ${n}`, `Day number ${n}`)), kit.remove(t("Schließen", "Close"), close)),
           here.length ? h("ul", { class: "events" }, here.map((e) => eventItem(e, n))) : list && live() ? h("p", { class: "fp-muted kit-small" }, t("Noch kein Ereignis an diesem Tag.", "No event on this day yet.")) : null,
-          canCreate() && kit.adder({ label: t("Neues Ereignis", "New event"), max: 200, focus: "new", onadd: (title) => void create(title, n) }),
+          canCreate() && h("div", { class: "add" }, kit.adder({ label: t("Neues Ereignis", "New event"), max: 200, focus: "new", onadd: (title) => void create(title, n) }), button(t("Hinzufügen und öffnen", "Add and open"), (e) => addAndOpen(e, n), { title: t("Der Eintrag öffnet sich, für seine anderen Eigenschaften und seinen Inhalt", "Opens the record, for its other properties and its content") })),
           !kit.readOnly && h("div", { class: "kit-row" }, isToday ? button(t("Nicht mehr das Heute der Geschichte", "No longer the story's today"), () => setToday(null)) : button(t("Als Heute der Geschichte setzen", "Set as the story's today"), () => setToday(n))),
         ),
       ),
@@ -569,6 +595,9 @@
       namedYear: t(`Der Name in Zeile ${i + 1} braucht ein Jahr.`, `The name in line ${i + 1} needs a year.`),
       yearName: t(`Das Jahr ${draft.years?.[i]?.y} hat noch keinen Namen.`, `Year ${draft.years?.[i]?.y} has no name yet.`),
       yearTwice: t(`Das Jahr ${draft.years?.[i]?.y} steht zweimal da.`, `Year ${draft.years?.[i]?.y} is there twice.`),
+      era: t(`Zeitalter ${i + 1} hat noch keinen Namen.`, `Era ${i + 1} has no name yet.`),
+      eraFrom: t(`Zeitalter ${i + 1} braucht ein erstes Jahr.`, `Era ${i + 1} needs a first year.`),
+      eraTo: t(`Zeitalter ${i + 1} braucht ein letztes Jahr, weil ein anderes folgt.`, `Era ${i + 1} needs a last year, because another one follows.`),
       format: t("Das Datum braucht mindestens ein Stück.", "The date needs at least one piece."),
     })[code] || t("Der Kalender ist noch nicht vollständig.", "The calendar is not complete yet.");
   // Each change is a function of the draft, drawn at once.
@@ -615,7 +644,8 @@
   }
   function openSettings() {
     draft = structuredClone(state.data.cal);
-    selected = going = null;
+    selected = going = namesFound = null;
+    namesOpen = false;
     kit.focus("settings");
     kit.draw();
   }
@@ -626,8 +656,10 @@
   }
   function saveSettings() {
     const next = structuredClone(draft);
-    if (!C.make(next)) return;
-    next.years?.sort((a, b) => a.y - b.y);
+    const made = C.make(next);
+    if (!made) return;
+    const when = (y) => C.yearOf(made, y.y, y.e) ?? Infinity;
+    next.years?.sort((a, b) => (when(a) === when(b) ? a.y - b.y : when(a) - when(b)));
     const before = state.data.cal;
     // Where the calendar stood may be a month that no longer exists.
     if (!state.change((d) => (d.cal = next))) return;
@@ -636,6 +668,106 @@
     closeSettings();
     kit.notice(t("Kalender gespeichert.", "Calendar saved."), before && (() => ((shown = cursor = selected = null), state.change((d) => (d.cal = before)))));
   }
+  // Eras in the order of time. The first one added turns the calendar's
+  // years into an era of their own, so that every date stays where it is.
+  function addEra(earlier) {
+    edit((d) => {
+      if (!d.eras) {
+        d.eras = [{ k: 1, n: d.era || "", from: d.first, to: "" }];
+        d.zero = 1;
+        for (const y of d.years ?? []) y.e = 1;
+        if (!d.format.some((f) => f.p === "era") && d.format.length < C.LIMITS.format) {
+          d.format.at(-1).a ||= " ";
+          d.format.push({ p: "era" });
+        }
+      }
+      const era = { k: Math.max(...d.eras.map((e) => e.k)) + 1, n: "", from: 1, to: "" };
+      if (earlier) d.eras.unshift(era);
+      else d.eras.push(era);
+      kit.focus(`era-${era.k}`);
+    });
+    kit.draw();
+  }
+  function dropEra(i) {
+    edit((d) => {
+      const [gone] = d.eras.slice(i, i + 1);
+      if (gone.k === d.zero) {
+        // Another one carries on the count, at the place it has now.
+        const { k } = d.eras[i + 1] ?? d.eras[i - 1];
+        Object.assign(d, C.anchor(d, k) ?? { zero: k });
+      }
+      d.eras.splice(i, 1);
+    });
+  }
+  const eras = () => [
+    h("p", { class: "fp-muted kit-small" }, t("Der Reihe nach, das früheste zuerst. Jedes zählt seine eigenen Jahre. Von einem hohen Jahr zu einem niedrigen zählt es rückwärts, zum Beispiel von 5000 bis 1.", "One after the other, the earliest first. Each counts its own years. From a high year to a low one it counts backwards, such as from 5000 to 1.")),
+    h(
+      "ol",
+      { class: "eras" },
+      draft.eras.map((e, i) =>
+        h(
+          "li",
+          { key: `era-${e.k}` },
+          input(t(`Name von Zeitalter ${i + 1}`, `Name of era ${i + 1}`), e.n, (d, v) => (d.eras[i].n = v), { placeholder: t("Name", "Name"), "data-focus": `era-${e.k}` }),
+          h("span", { class: "span" }, input(t(`Erstes Jahr von Zeitalter ${i + 1}`, `First year of era ${i + 1}`), e.from, (d, v) => (d.eras[i].from = v), { type: "number", step: 1, class: "fp-input numbered", placeholder: i ? undefined : t("offen", "open") }), h("span", { class: "fp-muted kit-small", "aria-hidden": "true" }, t("bis", "to")), input(t(`Letztes Jahr von Zeitalter ${i + 1}`, `Last year of era ${i + 1}`), e.to, (d, v) => (d.eras[i].to = v), { type: "number", step: 1, class: "fp-input numbered", placeholder: i < draft.eras.length - 1 ? undefined : t("offen", "open") })),
+          h("span", { class: "tools" }, order(t(`Zeitalter ${i + 1}`, `era ${i + 1}`), "eras", i, draft.eras), icon(t(`Zeitalter ${i + 1} löschen`, `Delete era ${i + 1}`), "×", () => dropEra(i), { disabled: draft.eras.length < 2 })),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "kit-row zero" },
+      h("label", { class: "kit-row" }, t("Der erste Tag des Kalenders (Tag 0) liegt im Jahr", "The calendar's first day (day 0) is in year"), input(t("Jahr von Tag 0", "Year of day 0"), draft.first, (d, v) => (d.first = v), { type: "number", step: 1, class: "fp-input numbered" })),
+      kit.select({ value: draft.zero, label: t("Zeitalter von Tag 0", "Era of day 0"), options: eraNames(), onpick: (v) => edit((d) => Object.assign(d, C.anchor(d, Number(v)) ?? { zero: Number(v) })) }),
+    ),
+  ];
+  const eraNames = () => draft.eras.map((e, i) => [e.k, e.n || t(`Zeitalter ${i + 1}`, `Era ${i + 1}`)]);
+
+  // Names of years: the story's year first, then one after the other.
+  function nameYear(next) {
+    const years = draft.years ?? [];
+    const c = next ?? cal;
+    const now = c && storyToday() !== null ? C.shown(c, C.toDate(c, storyToday()).year) : { number: draft.first, key: draft.zero };
+    const era = draft.eras?.some((e) => e.k === now.key) ? now.key : draft.zero;
+    const used = years.filter((y) => !draft.eras || y.e === era).map((y) => y.y).filter(Number.isInteger);
+    const year = { y: used.includes(now.number) || !Number.isInteger(now.number) ? Math.max(...used, 0) + 1 : now.number, n: "", ...(draft.eras ? { e: era } : {}) };
+    namesOpen = true;
+    namesFound?.add(year);
+    kit.focus(`year-name-${years.length}`);
+    edit((d) => (d.years = [...years, year]));
+  }
+  // Found once, when the search changes: a line being edited stays.
+  const nameSearch = (years) =>
+    h("input", {
+      class: "fp-input search",
+      type: "search",
+      placeholder: t("Jahr oder Name suchen", "Search a year or a name"),
+      "aria-label": t("Jahr oder Name suchen", "Search a year or a name"),
+      oninput(e) {
+        const wanted = e.target.value.trim().toLocaleLowerCase(kit.locale());
+        namesFound = wanted ? new Set(years.filter((y) => `${y.y} ${y.n}`.toLocaleLowerCase(kit.locale()).includes(wanted))) : null;
+        kit.draw();
+      },
+    });
+  function nameList(years, next) {
+    const lines = years.map((y, i) => [y, i]).filter(([y]) => years.length <= MANY || !namesFound || namesFound.has(y));
+    if (!lines.length) return h("p", { class: "fp-muted kit-small", role: "status" }, t("Kein Jahr gefunden.", "No year found."));
+    return h(
+      "ol",
+      { class: `years${draft.eras ? " wide" : ""}` },
+      lines.map(([y, i]) =>
+        h(
+          "li",
+          { key: `name-${i}` },
+          input(t(`Jahr in Zeile ${i + 1}`, `Year in line ${i + 1}`), y.y, (d, v) => (d.years[i].y = v), { type: "number", step: 1, class: "fp-input numbered", "data-focus": `year-${i}` }),
+          draft.eras && kit.select({ value: y.e, label: t(`Zeitalter in Zeile ${i + 1}`, `Era in line ${i + 1}`), options: [...(draft.eras.some((e) => e.k === y.e) ? [] : [[y.e, "?"]]), ...eraNames()], onpick: (v) => edit((d) => (d.years[i].e = Number(v))) }),
+          input(t(`Name in Zeile ${i + 1}`, `Name in line ${i + 1}`), y.n, (d, v) => (d.years[i].n = v), { placeholder: t("Jahr der Schreie", "Year of Screams"), "data-focus": `year-name-${i}` }),
+          icon(t(`Name in Zeile ${i + 1} löschen`, `Delete the name in line ${i + 1}`), "×", () => edit((d) => d.years.splice(i, 1))),
+          next?.eras && C.yearOf(next, y.y, y.e) === null && h("small", { class: "wrong", role: "status" }, t("Dieses Jahr gibt es dort nicht.", "There is no such year there.")),
+        ),
+      ),
+    );
+  }
   function settings(dated) {
     const wrong = C.problem(draft);
     const next = C.make(draft);
@@ -643,13 +775,6 @@
     const after = wrong ? [] : consequences(next, dated);
     const names = pieces();
     const years = draft.years ?? [];
-    // The story's year first, then one after the other.
-    const nameYear = () => {
-      const used = years.map((y) => y.y).filter(Number.isInteger);
-      const now = cal && storyToday() !== null ? C.toDate(cal, storyToday()).year : draft.first;
-      kit.focus(`year-name-${years.length}`);
-      edit((d) => (d.years = [...years, { y: used.includes(now) || !Number.isInteger(now) ? Math.max(...used, 0) + 1 : now, n: "" }]));
-    };
     return h(
       "section",
       { key: "settings", class: "settings", "aria-label": t("Kalender einrichten", "Set up the calendar") },
@@ -696,26 +821,22 @@
       h(
         "fieldset",
         { key: "years" },
-        h("legend", null, t("Jahre", "Years")),
-        h("div", { class: "date" }, h("label", null, h("span", null, t("Erstes Jahr", "First year")), input(t("Erstes Jahr", "First year"), draft.first, (d, v) => (d.first = v), { type: "number", step: 1 })), h("label", { class: "wide" }, h("span", null, t("Zeitalter (freiwillig)", "Era (optional)")), input(t("Zeitalter", "Era"), draft.era, (d, v) => (d.era = v)))),
-        years.length > 0 &&
-          h(
-            "ol",
-            { class: "years" },
-            years.map((y, i) =>
-              h(
-                "li",
-                null,
-                input(t(`Jahr in Zeile ${i + 1}`, `Year in line ${i + 1}`), y.y, (d, v) => (d.years[i].y = v), { type: "number", step: 1, class: "fp-input numbered", "data-focus": `year-${i}` }),
-                input(t(`Name in Zeile ${i + 1}`, `Name in line ${i + 1}`), y.n, (d, v) => (d.years[i].n = v), { placeholder: t("Jahr der Schreie", "Year of Screams"), "data-focus": `year-name-${i}` }),
-                icon(t(`Name in Zeile ${i + 1} löschen`, `Delete the name in line ${i + 1}`), "×", () => edit((d) => d.years.splice(i, 1))),
-              ),
-            ),
-          ),
+        h("legend", null, t("Jahre", "Years"), draft.eras && h("small", { class: "fp-muted" }, count(draft.eras.length, t("1 Zeitalter", "1 era"), t("# Zeitalter", "# eras")))),
+        draft.eras ? eras() : h("div", { class: "date" }, h("label", null, h("span", null, t("Erstes Jahr", "First year")), input(t("Erstes Jahr", "First year"), draft.first, (d, v) => (d.first = v), { type: "number", step: 1 })), h("label", { class: "wide" }, h("span", null, t("Zeitalter (freiwillig)", "Era (optional)")), input(t("Zeitalter", "Era"), draft.era, (d, v) => (d.era = v)))),
         h(
           "div",
           { class: "kit-row" },
-          button(t("Einem Jahr einen Namen geben", "Give a year a name"), nameYear, { disabled: years.length >= C.LIMITS.years }),
+          button(t("Früheres Zeitalter hinzufügen", "Add an earlier era"), () => addEra(true), { disabled: draft.eras?.length >= C.LIMITS.eras }),
+          button(t("Späteres Zeitalter hinzufügen", "Add a later era"), () => addEra(false), { disabled: draft.eras?.length >= C.LIMITS.eras }),
+          draft.eras?.length > 1 && !draft.format.some((f) => f.p === "era") && h("small", { class: "fp-muted" }, t("Im Datum steht es mit dem Stück „Zeitalter“.", "Dates show it with the piece “Era”.")),
+        ),
+        years.length > MANY
+          ? h("details", { key: "names", open: namesOpen, ontoggle: (e) => (namesOpen = e.target.open) }, h("summary", null, t(`${years.length} Jahre mit Namen`, `${years.length} years with a name`)), nameSearch(years), nameList(years, next))
+          : years.length > 0 && nameList(years, next),
+        h(
+          "div",
+          { class: "kit-row" },
+          button(t("Einem Jahr einen Namen geben", "Give a year a name"), () => nameYear(next), { disabled: years.length >= C.LIMITS.years }),
           years.length > 0 && !draft.format.some((f) => f.p === "yearName") && h("small", { class: "fp-muted" }, t("Im Datum steht er mit dem Stück „Name des Jahres“.", "Dates show it with the piece “Name of the year”.")),
         ),
       ),
@@ -776,7 +897,7 @@
         "div",
         { class: "where" },
         icon(byYear ? t("Jahr davor", "Previous year") : t("Monat davor", "Previous month"), "‹", step(-1)),
-        h("h2", { "aria-live": "polite", tabindex: "-1", "data-focus": "title" }, byYear ? `${t("Jahr", "Year")} ${yearName(at)}` : monthName(at)),
+        h("h2", { "aria-live": "polite", tabindex: "-1", "data-focus": "title" }, byYear ? C.heading(cal, { year: at.year }) : monthName(at)),
         icon(byYear ? t("Jahr danach", "Next year") : t("Monat danach", "Next month"), "›", step(1)),
       ),
       h(
