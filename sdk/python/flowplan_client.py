@@ -5591,6 +5591,10 @@ UploadFlowletForm = TypedDict("UploadFlowletForm", {
     "file": Required[FormFile],
 }, total=False)
 
+FlowletUpdatesQuery = TypedDict("FlowletUpdatesQuery", {
+    "workspace": Required[str],  # Workspace ID
+}, total=False)
+
 FlowletSnapshotsQuery = TypedDict("FlowletSnapshotsQuery", {
     "page": Required[str],  # Page ID (of a record: its database)
     "row": str,  # Record whose document has the blocks
@@ -6733,6 +6737,14 @@ class FlowplanClient:
     def upload_flowlet(self, form: "UploadFlowletForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Upload a Flowlet bundle (a ZIP) — Workspace owners and members of a group with the permission `flowlets.create`. A ZIP of at most 5 MB with `flowplan-plugin.json` (`manifestVersion: 2`) and the files it serves (at most 200 files, 2 MB each, 10 MB unpacked, known types only). Without `flowletId` a new Flowlet whose version is active at once; with it a new version, activated with `flowlet.activate`. Versions are immutable and named by the SHA-256 of their files. (POST /api/flowlets)"""
         return self._json("POST", "/api/flowlets", form=dict(form), headers=headers)
+
+    def flowlet_updates(self, query: "FlowletUpdatesQuery", headers: Optional[dict[str, str]] = None) -> Optional[dict[str, Any]]:
+        """Newer versions of Flowlets, as last asked — Since 0.18.0. For members; asks nobody. `null` while the Marketplace or Flowlets are off. (GET /api/flowlets/updates)"""
+        return self._json("GET", "/api/flowlets/updates", query=dict(query) if query else None, headers=headers)
+
+    def check_flowlet_updates(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> Optional[dict[str, Any]]:
+        """Ask the Marketplace for newer versions of Flowlets — Since 0.18.0. For whoever may create Flowlets; at most once a minute per instance. With `daily` it sets the daily check instead (owners only). Installs nothing. (POST /api/flowlets/updates)"""
+        return self._json("POST", "/api/flowlets/updates", json_body=body, headers=headers)
 
     def flowlet_snapshots(self, query: "FlowletSnapshotsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Still pictures of a page's Flowlets — What published pages, exports and print show in place of each Flowlet's block: when it was taken and its HTML. For whoever may read the page (with `row`: the record). (GET /api/flowlets/snapshots)"""

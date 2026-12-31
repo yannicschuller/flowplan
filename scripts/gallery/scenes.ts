@@ -7915,9 +7915,31 @@ const databaseScenes: Scene[] = [
         await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
       });
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
-      const updates = page.getByRole("link", { name: "Look for updates" });
-      await updates.waitFor();
-      await updates.scrollIntoViewIfNeeded();
+      const source = page.getByRole("link", { name: "View in the marketplace" });
+      await source.waitFor();
+      await source.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-updates",
+    group: "Settings",
+    title: "Flowlets – looking for updates found a new version",
+    covers: ["components/flowlet-settings.tsx", "lib/flowlet-updates.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      await fixedFlowletDates(page);
+      await page.route("**/api/plugins?workspace=*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: { slug: "task-list", version: 1, publisher: "mara" } });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route("**/api/flowlets/updates?workspace=*", (route) =>
+        route.fulfill({ json: { may: true, daily: true, checkedAt: null, updates: { [flowlet.id]: { version: 2, needs: null } } } }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      await page.getByRole("button", { name: "Get the new version" }).waitFor();
+      await page.getByRole("button", { name: "Look for updates" }).scrollIntoViewIfNeeded();
     },
   },
   // Submitting straight from the publish dialog (#1542): before connecting,

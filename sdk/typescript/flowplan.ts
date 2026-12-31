@@ -10608,6 +10608,19 @@ export class FlowplanClient {
   }>("POST", `/api/flowlets`, { form }, options);
   }
 
+  /** Newer versions of Flowlets, as last asked — Since 0.18.0. For members; asks nobody. `null` while the Marketplace or Flowlets are off. (GET /api/flowlets/updates) */
+  async flowletUpdates(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown> | null> {
+    return this.json<Record<string, unknown> | null>("GET", `/api/flowlets/updates`, { query }, options);
+  }
+
+  /** Ask the Marketplace for newer versions of Flowlets — Since 0.18.0. For whoever may create Flowlets; at most once a minute per instance. With `daily` it sets the daily check instead (owners only). Installs nothing. (POST /api/flowlets/updates) */
+  async checkFlowletUpdates(body: {
+    workspaceId: string;
+    daily?: boolean;
+  }, options?: RequestOptions): Promise<Record<string, unknown> | null> {
+    return this.json<Record<string, unknown> | null>("POST", `/api/flowlets/updates`, { json: body }, options);
+  }
+
   /** Still pictures of a page's Flowlets — What published pages, exports and print show in place of each Flowlet's block: when it was taken and its HTML. For whoever may read the page (with `row`: the record). (GET /api/flowlets/snapshots) */
   async flowletSnapshots(query: { page: string; row?: string }, options?: RequestOptions): Promise<{
     snapshots?: Record<string, unknown>[];

@@ -17,10 +17,18 @@ type Module = {
   toNumber(c: Calendar, date: Fields): number | null;
   addMonths(c: Calendar, at: { year: number; month: number }, by: number): { year: number; month: number };
   rows(c: Calendar, at: { year: number; month: number }): (number | null)[][];
+  byWeek(c: Calendar): boolean;
+  dayAt(c: Calendar, at: { year: number; month: number; weekday: number; week: number }, near?: boolean): number | null;
   numeral(n: number, style: string): string;
+  shown(c: Calendar, year: number): { number: number; era: string; key?: number; name: string };
+  yearOf(c: Calendar, number: number, key?: number): number | null;
+  anchor(raw: unknown, key: number): { zero: number; first: number } | null;
+  heading(c: Calendar, at: { year: number; month?: number }): string;
   format(c: Calendar, n: number): string;
   period(c: Calendar, start: number, end: number): string;
-  shifts(a: Calendar, b: Calendar, n: number): boolean;
+  parts(c: Calendar, n: number): { year: number; era: string; month: number; dayOfMonth: number; week: number; weekday: number };
+  resolve(c: Calendar, values: Record<string, unknown>, linked: string[]): { start: number | null; wrong?: boolean };
+  shifts(a: Calendar, b: Calendar, n: number, m?: number): boolean;
   lanes(events: Range[], from: number, to: number): (Range & { lane: number })[];
 };
 runInThisContext(readFileSync(new URL("../official-flowlets/custom-calendar/calendar.js", import.meta.url), "utf8"));
@@ -117,6 +125,38 @@ test("dates as text: pieces, numerals, the text between them", () => {
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map((n) => C.numeral(n, "th")), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
 });
 
+test("names of years: in the date, and nothing left over without one", () => {
+  const named = (format: object[]) => C.make(raw(10, [40], { first: 2708, years: [{ y: 2709, n: " Year of Screams " }], format }))!;
+  const end = named([{ p: "month", a: ", " }, { p: "year", a: " the " }, { p: "yearName", a: "!" }]);
+  assert.equal(C.format(end, 40), "M1, 2709 the Year of Screams!");
+  assert.equal(C.format(end, 0), "M1, 2708");
+  const middle = named([{ p: "month", a: ", " }, { p: "yearName", a: ", " }, { p: "year" }]);
+  assert.deepEqual([C.format(middle, 40), C.format(middle, 0)], ["M1, Year of Screams, 2709", "M1, 2708"]);
+  assert.equal(C.format(named([{ p: "yearName" }]), 0), "");
+  const wrong = (years: unknown) => C.problem(raw(7, [30], { years }));
+  assert.equal(wrong([]), null);
+  assert.deepEqual([wrong("x"), wrong([{ y: "", n: "A" }]), wrong([{ y: 1, n: " " }]), wrong([{ y: 1, n: "A" }, { y: 1, n: "B" }]), wrong([null])], [["broken"], ["namedYear", 0], ["yearName", 0], ["yearTwice", 1], ["namedYear", 0]]);
+});
+
+test("a date by weekday and week: every day has one, the others do not exist", () => {
+  assert.equal(C.byWeek(tendays), true);
+  assert.equal(C.byWeek(uneven), false);
+  assert.equal(C.dayAt(tendays, { year: 2764, month: 0, weekday: 7, week: 3 }), 28);
+  for (const c of [tendays, uneven, C.make(raw(10, [3, 25]))!])
+    for (let n = -c.length; n < 2 * c.length; n++) {
+      const d = C.toDate(c, n);
+      assert.equal(C.dayAt(c, d), d.day);
+      assert.equal(C.dayAt(c, d, true), d.day);
+    }
+  // The holiday of one day: only its own weekday, but near any other.
+  const holiday = C.toDate(uneven, 31);
+  assert.equal(C.dayAt(uneven, { ...holiday, weekday: (holiday.weekday + 1) % 7 }), null);
+  assert.equal(C.dayAt(uneven, { ...holiday, weekday: (holiday.weekday + 1) % 7, week: 4 }, true), 1);
+  assert.equal(C.dayAt(tendays, { year: 1, month: 0, weekday: 0, week: 5 }), null);
+  assert.equal(C.dayAt(tendays, { year: 1, month: 0, weekday: 0, week: 5 }, true), 31);
+  assert.equal(C.dayAt(tendays, { year: "" as unknown as number, month: 0, weekday: 0, week: 1 }, true), null);
+});
+
 test("what an unusable calendar is missing", () => {
   assert.equal(C.problem(raw(7, [30])), null);
   assert.equal(C.make(undefined), null);
@@ -140,4 +180,123 @@ test("a longer month shifts what comes after it, not what was before", () => {
 test("events that overlap get lanes of their own", () => {
   const found = C.lanes([{ id: "b", start: 3, end: 3 }, { id: "a", start: 1, end: 5 }, { id: "c", start: 4, end: 9 }, { id: "x", start: 20, end: 21 }], 0, 9);
   assert.deepEqual(found.map((e) => [e.id, e.lane]), [["a", 0], ["b", 1], ["c", 1]]);
+});
+
+// The history of a world with a stretch of time its people know nothing of.
+const eras = [
+  { k: 1, n: "B.R.", from: "", to: 1 },
+  { k: 2, n: "1st A.A.", from: 1, to: 1041 },
+  { k: 3, n: "T.L.E.", from: 1, to: 2506 },
+  { k: 4, n: "A.A.", from: 1042, to: "" },
+];
+const history = (more: object = {}) => raw(10, [40, 40], { eras, zero: 4, format: [{ p: "month", a: ", " }, { p: "year", a: " " }, { p: "era" }], ...more });
+
+test("eras: every one counts its own years, also backwards, one after the other", () => {
+  const c = C.make(history())!;
+  const at = (number: number, key: number) => C.yearOf(c, number, key)!;
+  const text = (year: number) => C.format(c, C.toNumber(c, { year, month: 0, day: 1 })!);
+  // Day 0 stays the first day of year 1, counted back from today's era.
+  assert.equal(at(2764, 4), 2764);
+  assert.equal(at(1042, 4) - 1, at(2506, 3));
+  assert.equal(at(1, 3) - 1, at(1041, 2));
+  assert.equal(at(1, 2) - 1, at(1, 1));
+  assert.equal(at(1, 1) - at(4867, 1), 4866);
+  assert.deepEqual([at(4867, 1), at(1, 1), at(1005, 2), at(1712, 3), at(1042, 4)].map(text), ["M1, 4867 B.R.", "M1, 1 B.R.", "M1, 1005 1st A.A.", "M1, 1712 T.L.E.", "M1, 1042 A.A."]);
+  // Years an era does not have.
+  assert.deepEqual([C.yearOf(c, 1042, 2), C.yearOf(c, 0, 3), C.yearOf(c, 2507, 3), C.yearOf(c, 1041, 4), C.yearOf(c, 0, 1), C.yearOf(c, 1, 9)], [null, null, null, null, null, null]);
+  for (let year = at(5000, 1); year < at(3000, 4); year += 7) {
+    const y = C.shown(c, year);
+    assert.equal(C.yearOf(c, y.number, y.key), year);
+  }
+});
+
+test("eras: the same calendar whichever of them day 0 is told in", () => {
+  const c = C.make(history())!;
+  for (const { k } of eras) {
+    const other = C.make(history(C.anchor(history(), k)!))!;
+    for (const n of [-900000, -90000, -1, 0, 1, 83360, 200000]) {
+      assert.equal(C.format(other, n), C.format(c, n));
+      assert.equal(C.shifts(c, other, n), false);
+    }
+  }
+  // An era put in between: later dates stay, earlier ones move.
+  const before = C.make(history({ eras: undefined, zero: undefined }))!;
+  assert.equal(C.shifts(before, c, 2764 * 80), false);
+  assert.equal(C.shifts(before, c, 500 * 80), true);
+});
+
+test("eras: names of years belong to one of them, and what is missing is told", () => {
+  const c = C.make(history({ years: [{ y: 851, n: "Pantheon", e: 3 }, { y: 2764, n: "Elemental" }] }))!;
+  const name = (number: number, key: number) => C.shown(c, C.yearOf(c, number, key)!).name;
+  assert.deepEqual([name(851, 3), name(851, 2), name(2764, 4)], ["Pantheon", "", "Elemental"]);
+  const wrong = (list: unknown, more: object = {}) => C.problem(history({ eras: list, ...more }));
+  assert.equal(wrong(eras), null);
+  assert.deepEqual(wrong([]), ["broken"]);
+  assert.deepEqual(wrong(eras, { zero: 9 }), ["broken"]);
+  assert.deepEqual(wrong([eras[3], eras[0]]), ["eraTo", 0]);
+  assert.deepEqual(wrong([eras[1], { ...eras[3], from: "" }]), ["eraFrom", 1]);
+  assert.deepEqual(wrong([{ ...eras[3], n: " " }]), ["era", 0]);
+  assert.deepEqual(wrong([{ ...eras[3], from: "" }]), ["eraFrom", 0]);
+  assert.deepEqual(C.problem(raw(7, [30], { years: [{ y: 5, n: "A", e: 1 }, { y: 5, n: "B", e: 2 }, { y: 5, n: "C", e: 2 }] })), ["yearTwice", 2]);
+});
+
+test("a heading is written like a date, without the day", () => {
+  const head = (format: object[], year = 2764, more: object = {}) => {
+    const c = C.make(raw(10, [40], { before: "on ", years: [{ y: 2764, n: "Year of the Elemental" }], format, ...more }))!;
+    return [C.heading(c, { year, month: 0 }), C.heading(c, { year })];
+  };
+  const day = [{ p: "weekdayNumber", a: "-ten of " }, { p: "week", s: "th", a: ", " }, { p: "month", a: ", " }];
+  assert.deepEqual(head([...day, { p: "yearName" }]), ["M1, Year of the Elemental", "Year of the Elemental"]);
+  assert.deepEqual(head([...day, { p: "yearName" }], 3), ["M1, 3", "3"]);
+  assert.deepEqual(head([...day, { p: "year", a: " the " }, { p: "yearName" }], 3), ["M1, 3", "3"]);
+  assert.deepEqual(head([{ p: "month", a: " " }, { p: "day", s: "th", a: ", year " }, { p: "year" }]), ["on M1 2764", "2764"]);
+  assert.deepEqual(head([{ p: "year", a: "/" }, { p: "monthNumber", a: "/" }, { p: "day" }]), ["on 2764/1", "on 2764"]);
+  assert.deepEqual(head([{ p: "day" }]), ["M1, 2764", "2764"]);
+  assert.deepEqual(head([{ p: "month" }], 2764, { eras, zero: 4 }), ["on M1, 2764 A.A.", "2764 A.A."]);
+});
+
+test("a date typed into a record counts, whichever numbers it has", () => {
+  const all = [["year", "month", "dayOfMonth"], ["year", "month", "week", "weekday"], ["year", "month", "dayOfMonth", "week", "weekday"]];
+  for (const c of [tendays, uneven])
+    for (const linked of all)
+      for (const n of [-700, -1, 0, 5, 39, 40, 64, 66, 1234]) {
+        const values = { day: n, ...C.parts(c, n) };
+        // Nothing typed: the day number says it, also with empty numbers.
+        assert.deepEqual(C.resolve(c, values, linked), { start: n });
+        assert.deepEqual(C.resolve(c, { day: n, year: null }, linked), { start: n });
+        // A whole other date, for a record with a day and one without.
+        for (const m of [-90, 0, 31, 77, 2000]) {
+          assert.equal(C.resolve(c, { ...values, ...C.parts(c, m) }, linked).start, m);
+          assert.equal(C.resolve(c, { day: null, ...C.parts(c, m) }, linked).start, m);
+        }
+      }
+  const at = { day: 22, ...C.parts(tendays, 22) };
+  assert.deepEqual([at.week, at.weekday, at.month], [3, 3, 1]);
+  assert.equal(C.resolve(tendays, { ...at, week: 4 }, all[1]).start, 32);
+  assert.equal(C.resolve(tendays, { ...at, month: 2 }, all[1]).start, 62);
+  assert.equal(C.resolve(tendays, { ...at, year: 2 }, ["year"]).start, 622);
+  // With a day of the month, week and weekday only show.
+  assert.equal(C.resolve(tendays, { ...at, week: 4 }, all[2]).start, 22);
+  // Not there: the old date stays.
+  assert.deepEqual(C.resolve(tendays, { ...at, month: 16 }, all[0]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, dayOfMonth: 41 }, all[0]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, weekday: 11 }, all[1]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, month: 1.5 }, all[0]), { start: 22, wrong: true });
+  // Not complete yet.
+  assert.deepEqual(C.resolve(tendays, { year: 3, month: 2 }, all[0]), { start: null });
+});
+
+test("a date typed into a record: eras by their names", () => {
+  const c = C.make(raw(10, [40, 40], { eras: [{ k: 1, n: "B.R.", from: "", to: 1 }, { k: 2, n: "1st A.A.", from: 1, to: 1041 }, { k: 3, n: "T.L.E.", from: 1, to: 2506 }, { k: 4, n: "A.A.", from: 1042, to: "" }], zero: 4, first: 2709 }))!;
+  const linked = ["year", "era", "month", "dayOfMonth"];
+  const today = { day: 0, ...C.parts(c, 0) };
+  assert.deepEqual([today.year, today.era], [2709, "A.A."]);
+  const lost = C.resolve(c, { ...today, year: 1712, era: "t.l.e. " }, linked).start!;
+  assert.deepEqual([C.parts(c, lost).year, C.parts(c, lost).era], [1712, "T.L.E."]);
+  assert.deepEqual(C.resolve(c, { ...today, era: "1st A.A." }, linked), { start: 0, wrong: true });
+  assert.deepEqual(C.resolve(c, { ...today, era: "Nobody's" }, linked), { start: 0, wrong: true });
+  // Without an era: the one the event is in, or the latest with this year.
+  assert.equal(C.parts(c, C.resolve(c, { day: lost, year: 5, month: 1, dayOfMonth: 1 }, linked).start!).era, "T.L.E.");
+  assert.equal(C.parts(c, C.resolve(c, { year: 5, month: 1, dayOfMonth: 1 }, linked).start!).era, "T.L.E.");
+  assert.equal(C.parts(c, C.resolve(c, { year: 3000, month: 1, dayOfMonth: 1 }, linked).start!).era, "A.A.");
 });

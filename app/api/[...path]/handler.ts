@@ -21,6 +21,7 @@ import { listPlugins, pinnedFlowlet, pluginsForHome, pluginsForPage, publicPlugi
 import { flowletLive } from "@/lib/flowlet-live";
 import { createDraftFlowlet, deleteDraft, draftRecords, flowletEditorState, previewDraft, publishDraft, saveDraft } from "@/lib/flowlet-drafts";
 import { flowletSnapshots, saveFlowletSnapshot } from "@/lib/flowlet-snapshots";
+import { flowletUpdates, flowletUpdatesAction } from "@/lib/flowlet-updates";
 import { MAX_SNAPSHOT_BYTES } from "@/lib/flowlet-snapshot";
 import { emitFlowletEvent } from "@/lib/flowlet-actions";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/lib/flowlets";
@@ -422,6 +423,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // the context a frame may read (page title, the reader – by grant).
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "versions")
       return NextResponse.json(await flowletVersions(user, z.uuid().parse(url.searchParams.get("plugin"))), { headers: { "Cache-Control": "no-store" } });
+    // Newer versions in the Marketplace, as last asked (lib/flowlet-updates.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "updates")
+      return NextResponse.json(await flowletUpdates(user, z.uuid().parse(url.searchParams.get("workspace"))), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "bindings")
       return NextResponse.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), workspaceId: url.searchParams.get("workspace"), database: url.searchParams.get("database") || undefined }), {
         headers: { "Cache-Control": "no-store" },
@@ -2147,6 +2151,8 @@ async function handlePOST(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "updates")
+      return NextResponse.json(await flowletUpdatesAction(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // The in-app editor (lib/flowlet-drafts.ts): a new Flowlet, saving the
     // caller's draft, its signed preview, the records it reads there,
     // publishing and discarding it.

@@ -85,6 +85,7 @@ import {
   type ZipSummary,
 } from "@/lib/import-wizard";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { packageFile } from "@/lib/marketplace-handover";
 import { counted, importedLine } from "@/lib/counted";
 import { useT } from "./i18n";
 import { ImportBusy, ImportCancelled, importErrorText, importLimitLine, importTooLargeText, importZipFile, refusal, sendImport, waitForJob, warningText, type ImportLimit, type JobStep, type RunningJob } from "./import-client";
@@ -92,6 +93,7 @@ import { ImportRunning, ProgressLine, type Progress } from "./import-running";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { Select } from "./select";
 import { Switch } from "./settings-ui";
+import { openTemplateFile, useMarketplace } from "./marketplace";
 import { needsConnection } from "./ui";
 import { queueDatabaseImport } from "./pending-database-import";
 
@@ -220,6 +222,7 @@ export function ImportWizard({
 }) {
   const t = useT();
   const texts = useMemo(() => sourceTexts(t), [t]);
+  const marketplace = useMarketplace();
   const [step, setStep] = useState(preset ? 1 : 0);
   const [source, setSource] = useState<ImportSourceId | null>(preset ?? null);
   const [query, setQuery] = useState("");
@@ -358,6 +361,13 @@ export function ImportWizard({
   const take = async (list: File[]) => {
     if (!list.length || !canWrite) return;
     setProblem("");
+    // A file from the marketplace has a preview of its own.
+    const fromMarketplace = packageFile(list);
+    if (fromMarketplace) {
+      if (!marketplace) return setProblem(t("Das ist eine Datei aus dem Marketplace. Er ist auf dieser Instanz ausgeschaltet.", "This is a file from the marketplace. It is switched off on this instance."));
+      onClose();
+      return openTemplateFile(fromMarketplace);
+    }
     const single = list.length === 1 ? list[0] : null;
     const entries = single && /\.zip$/i.test(single.name) ? await readZipEntries(single) : null;
     const head = single && /\.(csv|json)$/i.test(single.name) ? await single.slice(0, 65536).text() : "";
@@ -860,6 +870,7 @@ function DropZone({ accept, multiple, label, disabled, onFiles, children }: { ac
   return (
     <label
       className="import-wizard-drop"
+      data-takes-files
       data-over={over || undefined}
       data-disabled={disabled || undefined}
       onDragOver={(e) => {

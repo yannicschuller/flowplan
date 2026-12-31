@@ -5,7 +5,7 @@
 // active, switch it off or remove it. The approval of the grants happens
 // where a block is inserted (components/flowlet-block.ts).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowsClockwise, DownloadSimple, PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger, promptText } from "./confirm-dialog";
@@ -14,11 +14,13 @@ import { showToast } from "./toast";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
 import { grantLabel } from "./flowlet-block";
-import { MarketplaceLink, PublishButton } from "./marketplace";
+import { MarketplaceLink, PublishButton, openFromMarketplace } from "./marketplace";
 import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
 import type { FlowletOrigin } from "@/lib/flowlet-signature";
 import type { ConsentState } from "@/lib/flowlets";
+import type { FlowletUpdates } from "@/lib/flowlet-updates";
 import { counted } from "@/lib/counted";
+import { ago } from "./settings/admin/monitoring-format";
 
 type Flowlet = {
   id: string;
@@ -53,6 +55,8 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
     [state, setState] = useState<{ on: boolean; canCreate: boolean; drafts: Draft[] }>({ on: true, canCreate: false, drafts: [] }),
     [busy, setBusy] = useState(""),
     [versions, setVersions] = useState<Record<string, { active: string | null; canManage: boolean; versions: Version[] }>>({});
+  // Newer versions in the Marketplace, as last asked (lib/flowlet-updates.ts).
+  const [updates, setUpdates] = useState<FlowletUpdates | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const target = useRef<string>("");
   const load = useCallback(async () => {
@@ -64,6 +68,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       const all: typeof versions = {};
       for (const f of list) all[f.id] = await api(`/api/flowlets/versions?plugin=${f.id}`);
       setVersions(all);
+      setUpdates(list.some((f) => f.marketplace) ? await api<FlowletUpdates | null>(`/api/flowlets/updates?workspace=${workspaceId}`) : null);
     } catch (e) {
       onError((e as Error).message);
     }
@@ -104,6 +109,41 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       await load();
     } catch (e) {
       onError((e as Error).message);
+    }
+  };
+  const lookForUpdates = async () => {
+    setBusy("updates");
+    try {
+      const found = await api<FlowletUpdates>("/api/flowlets/updates", { workspaceId });
+      setUpdates(found);
+      const count = Object.keys(found.updates).length;
+      showToast(
+        !found.reached
+          ? { text: t("Der Marketplace ist gerade nicht erreichbar. Versuche es später noch einmal.", "The Marketplace cannot be reached right now. Try again later."), tone: "error" }
+          : { text: !count ? t("Alle Flowlets sind aktuell.", "All Flowlets are up to date.") : count === 1 ? t("Für 1 Flowlet gibt es eine neue Version.", "There is a new version of 1 Flowlet.") : t(`Für ${count} Flowlets gibt es neue Versionen.`, `There are new versions of ${count} Flowlets.`) },
+      );
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  };
+  const setDaily = async (daily: boolean) => {
+    try {
+      setUpdates(await api<FlowletUpdates>("/api/flowlets/updates", { workspaceId, daily }));
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const fetchUpdate = async (flowlet: Flowlet) => {
+    if (!marketplace || !flowlet.marketplace) return;
+    setBusy(`update-${flowlet.id}`);
+    try {
+      await openFromMarketplace(marketplace, flowlet.marketplace.slug);
+    } catch {
+      onError(t("Die neue Version ließ sich nicht laden. Versuche es noch einmal oder öffne sie im Marketplace.", "The new version could not be loaded. Try again or open it in the Marketplace."));
+    } finally {
+      setBusy("");
     }
   };
   const sources: Record<string, string> = { ai: t("mit KI", "with AI") };
@@ -210,6 +250,29 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
             </MarketplaceLink>
           </SettingRow>
         )}
+        {state.on && marketplace && updates?.may && (
+          <SettingRow
+            label={t("Neue Versionen", "New versions")}
+            anchor="flowlet-updates"
+            description={updates.checkedAt ? t(`Zuletzt geprüft: ${ago(updates.checkedAt, t)}`, `Last checked: ${ago(updates.checkedAt, t)}`) : t("Fragt den Marketplace nach neueren Versionen deiner Flowlets.", "Asks the Marketplace for newer versions of your Flowlets.")}
+          >
+            <button type="button" className="button" disabled={!!busy} onClick={() => void lookForUpdates()}>
+              <ArrowsClockwise aria-hidden />
+              {busy === "updates" ? t("Wird geprüft …", "Checking …") : t("Nach Updates suchen", "Look for updates")}
+            </button>
+          </SettingRow>
+        )}
+        {state.on && marketplace && updates && owner && (
+          <SwitchRow
+            label={t("Täglich nachsehen", "Check every day")}
+            description={t(
+              "Der Server fragt einmal am Tag beim Marketplace nach und sagt den Eigentümern im Posteingang Bescheid. Über deine Instanz und deine Flowlets wird dabei nichts übertragen.",
+              "The server asks the Marketplace once a day and tells the owners in their inbox. Nothing about your instance or your Flowlets is sent.",
+            )}
+            checked={updates.daily}
+            onChange={(daily) => void setDaily(daily)}
+          />
+        )}
         {!flowlets.length && (
           <div className="setting-row wide">
             <EmptyState icon={<PuzzlePiece size={20} />} title={t("Noch keine Flowlets", "No Flowlets yet")}>
@@ -223,6 +286,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       {flowlets.map((flowlet) => {
         const info = versions[flowlet.id];
         const manage = !!info?.canManage;
+        const update = updates?.updates[flowlet.id];
         return (
           <SettingGroup
             key={flowlet.id}
@@ -254,12 +318,24 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
             {flowlet.marketplace && (
               <SettingRow
                 label={t("Herkunft", "Source")}
-                description={t("Neue Versionen stehen auf der Seite im Marketplace; „In Flowplan öffnen“ holt sie hierher. Flowplan fragt dort nicht selbst nach.", "New versions are on its page in the Marketplace; “Open in Flowplan” brings them here. Flowplan never asks there by itself.")}
+                description={
+                  update?.needs
+                    ? t(`Die neue Version braucht Flowplan ${update.needs}.`, `The new version needs Flowplan ${update.needs}.`)
+                    : update
+                      ? t("Du siehst erst eine Vorschau. Die neue Version lädt, sobald du sie aktivierst.", "You see a preview first. The new version loads once you activate it.")
+                      : undefined
+                }
               >
                 <span className="flowlet-source">
                   <span className="ws-value">{flowlet.publisher ? t(`Marketplace, von ${flowlet.publisher}`, `Marketplace, by ${flowlet.publisher}`) : t("Die aktive Version wurde hier hochgeladen", "The active version was uploaded here")}</span>
+                  {update && <StatusBadge tone="info">{t("Neue Version verfügbar", "New version available")}</StatusBadge>}
+                  {update && !update.needs && manage && marketplace && (
+                    <button type="button" className="button compact primary" disabled={!!busy} onClick={() => void fetchUpdate(flowlet)}>
+                      <DownloadSimple aria-hidden /> {busy === `update-${flowlet.id}` ? t("Wird geladen …", "Loading …") : t("Neue Version holen", "Get the new version")}
+                    </button>
+                  )}
                   <MarketplaceLink config={marketplace} path={`/t/${flowlet.marketplace.slug}`} className="button compact">
-                    <Storefront aria-hidden /> {t("Nach Updates sehen", "Look for updates")}
+                    <Storefront aria-hidden /> {t("Im Marketplace ansehen", "View in the marketplace")}
                   </MarketplaceLink>
                 </span>
               </SettingRow>

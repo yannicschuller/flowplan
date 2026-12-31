@@ -4,12 +4,19 @@
 // negative. Weeks run on across months and years, every year is as long as
 // the other. A calendar as the block's state keeps it:
 //   { week: [name], start, months: [{ n: name, d: days }], first, era,
-//     before, format: [{ p: piece, s: style, a: text after it }] }
+//     before, format: [{ p: piece, s: style, a: text after it }],
+//     years: [{ y: year, n: name, e: its era's k }],
+//     eras: [{ k, n: name, from: year, to: year }], zero: k }
 // start: the weekday of day 0 (index into week), first: the first year.
+// With eras (in the order of time) every one counts its own years, from
+// `from` to `to`, backwards when `from` is the higher one. The first may
+// leave `from` out (it counts down to `to`), the last `to`. Day 0 is then
+// in the year `first` of the era `zero`. In here a year is always the plain
+// count that goes on through all eras; shown() and yearOf() convert it.
 (function () {
   "use strict";
-  const LIMITS = { week: 40, months: 60, days: 200, format: 12, year: 1000000, day: 1000000000 };
-  const PIECES = ["day", "weekday", "weekdayNumber", "week", "month", "monthNumber", "year", "era"];
+  const LIMITS = { week: 40, months: 60, days: 200, format: 12, years: 500, eras: 40, year: 1000000, day: 1000000000 };
+  const PIECES = ["day", "weekday", "weekdayNumber", "week", "month", "monthNumber", "year", "yearName", "era"];
   // "1", "1st" or "1.": part of the calendar, so everybody reads the same date.
   const NUMBERS = ["day", "weekdayNumber", "week", "monthNumber", "year"];
   const STYLES = ["plain", "th", "dot"];
@@ -31,7 +38,47 @@
     if (!whole(raw.first, -LIMITS.year, LIMITS.year)) return ["first"];
     if (!whole(raw.start, 0, raw.week.length - 1)) return ["start"];
     if (!whole(raw.format.length, 1, LIMITS.format) || raw.format.some((f) => !PIECES.includes(f?.p))) return ["format"];
+    // Names of years came later: a calendar may have none.
+    const named = raw.years ?? [];
+    if (!Array.isArray(named) || named.length > LIMITS.years) return ["broken"];
+    for (const [i, y] of named.entries()) {
+      if (!whole(y?.y, -LIMITS.year, LIMITS.year)) return ["namedYear", i];
+      if (typeof y.n !== "string" || !y.n.trim()) return ["yearName", i];
+      if (named.findIndex((x) => x.y === y.y && x.e === y.e) < i) return ["yearTwice", i];
+    }
+    return raw.eras === undefined ? null : erasProblem(raw);
+  }
+  function erasProblem({ eras, zero }) {
+    if (!Array.isArray(eras) || !whole(eras.length, 1, LIMITS.eras) || !eras.some((e) => e?.k === zero)) return ["broken"];
+    for (const [i, e] of eras.entries()) {
+      const open = (v) => v === "" || v === null || v === undefined;
+      if (typeof e?.n !== "string" || !e.n.trim()) return ["era", i];
+      if (eras.findIndex((x) => x.k === e.k) < i) return ["broken"];
+      if (!whole(e.from, -LIMITS.year, LIMITS.year) && !(open(e.from) && i === 0 && eras.length > 1)) return ["eraFrom", i];
+      if (!whole(e.to, -LIMITS.year, LIMITS.year) && !(open(e.to) && i === eras.length - 1)) return ["eraTo", i];
+    }
     return null;
+  }
+  // The eras with the plain count of their first and last year (begin, end;
+  // the first and the last era have none on their outer side) and `at`, the
+  // plain count of a year they would call 0.
+  function line({ eras, zero, first }) {
+    const list = eras.map((e) => {
+      const from = Number.isInteger(e.from) ? e.from : null;
+      const to = Number.isInteger(e.to) ? e.to : null;
+      return { key: e.k, name: e.n.trim().slice(0, 60), from, to, way: from === null || (to !== null && from > to) ? -1 : 1 };
+    });
+    const base = list.findIndex((e) => e.key === zero);
+    list[base].at = first - list[base].way * first;
+    const begin = (e) => e.at + e.way * e.from;
+    const end = (e) => e.at + e.way * e.to;
+    for (let i = base + 1; i < list.length; i++) list[i].at = end(list[i - 1]) + 1 - list[i].way * list[i].from;
+    for (let i = base - 1; i >= 0; i--) list[i].at = begin(list[i + 1]) - 1 - list[i].way * list[i].to;
+    list.forEach((e, i) => {
+      e.begin = i ? begin(e) : -Infinity;
+      e.end = i < list.length - 1 ? end(e) : Infinity;
+    });
+    return list;
   }
   // A calendar to reckon with, or null when the stored one is unusable.
   function make(raw) {
@@ -51,7 +98,30 @@
       era: text(raw.era, 60).trim(),
       before: text(raw.before, 40),
       format: raw.format.map((f) => ({ piece: f.p, style: STYLES.includes(f.s) ? f.s : "plain", after: text(f.a, 40) })),
+      eras: raw.eras ? line(raw) : null,
+      years: new Map((raw.years ?? []).map((y) => [nameKey(y.y, raw.eras ? (y.e ?? raw.zero) : undefined), y.n.trim().slice(0, 60)])),
     };
+  }
+  const nameKey = (year, era) => (era === undefined ? String(year) : `${era}:${year}`);
+  // A year as people write it: its number, its era ("" without one), its name.
+  function shown(c, year) {
+    const e = c.eras?.find((x) => year <= x.end);
+    const number = e ? (year - e.at) * e.way : year;
+    return { number, era: e ? e.name : c.era, key: e?.key, name: c.years.get(nameKey(number, e?.key)) ?? "" };
+  }
+  // The plain count of year `number` of an era; null when it has none.
+  function yearOf(c, number, key) {
+    if (!whole(number, -2 * LIMITS.year, 2 * LIMITS.year)) return null;
+    if (!c.eras) return number;
+    const e = c.eras.find((x) => x.key === key);
+    const year = e ? e.at + e.way * number : NaN;
+    return year >= e?.begin && year <= e.end ? year : null;
+  }
+  // The same calendar with day 0 told in the years of another era.
+  function anchor(raw, key) {
+    const c = make(raw);
+    const e = c?.eras?.find((x) => x.key === key);
+    return e ? { zero: key, first: (raw.first - e.at) * e.way } : null;
   }
 
   // The day number of a record's value; null when it has none.
@@ -92,6 +162,21 @@
     );
   }
 
+  // Whether dates are given by weekday and week ("2-ten of 3rd"): where they
+  // are written with the week and without the day of the month.
+  const byWeek = (c) => c.format.some((f) => f.piece === "week") && !c.format.some((f) => f.piece === "day");
+  // The day of the month on a weekday (from 0) of a week (from 1); null when
+  // the month has none there. With `near`, the closest day of that week, or
+  // of the last week the month has.
+  function dayAt(c, { year, month, weekday: column, week }, near = false) {
+    if (!whole(year, -2 * LIMITS.year, 2 * LIMITS.year) || !c.months[month]) return null;
+    const grid = rows(c, { year, month });
+    const row = grid[(near ? Math.min(week, grid.length) : week) - 1] ?? [];
+    let n = row[column] ?? null;
+    if (n === null && near) n = row.filter((x) => x !== null).sort((a, b) => Math.abs(weekday(c, a) - column) - Math.abs(weekday(c, b) - column))[0];
+    return n === null ? null : n - firstOf(c, { year, month }) + 1;
+  }
+
   function numeral(n, style) {
     if (style === "dot") return `${n}.`;
     if (style !== "th") return String(n);
@@ -99,17 +184,76 @@
     return n + (last > 10 && last < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[last % 10] || "th");
   }
   function format(c, n) {
-    const d = toDate(c, n);
-    const values = { day: d.day, weekday: c.week[d.weekday], weekdayNumber: d.weekday + 1, week: d.week, month: c.months[d.month].name, monthNumber: d.month + 1, year: d.year, era: c.era };
-    return (c.before + c.format.map(({ piece, style, after }) => (NUMBERS.includes(piece) ? numeral(values[piece], style) : values[piece]) + after).join("")).trim();
+    return written(c, toDate(c, n), PIECES);
+  }
+  // The pieces of a date that are wanted, with the texts between them.
+  function written(c, d, wanted) {
+    const y = shown(c, d.year);
+    const values = { day: d.day, weekday: c.week[d.weekday], weekdayNumber: d.weekday + 1, week: d.week, month: c.months[d.month]?.name, monthNumber: d.month + 1, year: y.number, yearName: y.name, era: y.era };
+    // A year without a name leaves its piece out. The text that leads to a
+    // piece left out at the end goes as well ("2709 the …").
+    const pieces = c.format.filter((f) => wanted.includes(f.piece) && (f.piece !== "yearName" || y.name));
+    const cut = pieces.at(-1) !== c.format.at(-1);
+    return ((pieces[0] === c.format[0] ? c.before : "") + pieces.map(({ piece, style, after }, i) => (NUMBERS.includes(piece) ? numeral(values[piece], style) : values[piece]) + (cut && i === pieces.length - 1 ? "" : after)).join("")).trim();
+  }
+  // A year or a month as a heading: written like a date, without its day.
+  // What dates leave out and a heading needs is added.
+  function heading(c, { year, month }) {
+    const has = (...pieces) => c.format.some((f) => pieces.includes(f.piece));
+    const y = shown(c, year);
+    const wanted = ["year", "yearName", "era", ...(month === undefined ? [] : ["month", "monthNumber"])];
+    let text = written(c, { year, month }, wanted);
+    if (month !== undefined && !has("month", "monthNumber")) text = [c.months[month].name, text].filter(Boolean).join(", ");
+    if (!has("year") && !(has("yearName") && y.name)) text = [text, y.number].filter((x) => x !== "").join(text && month !== undefined ? ", " : " ");
+    if (c.eras?.length > 1 && !has("era")) text += ` ${y.era}`;
+    return text;
   }
   const period = (c, start, end) => (end > start ? `${format(c, start)} – ${format(c, end)}` : format(c, start));
 
-  // Whether a day number gets another date (or weekday) in the other calendar.
-  function shifts(a, b, n) {
+  // A date as numbers a table can hold (and the name of the era): what the
+  // record's optional properties get. Months and weekdays count from 1 there.
+  function parts(c, n) {
+    const d = toDate(c, n);
+    const y = shown(c, d.year);
+    return { year: y.number, era: y.era, month: d.month + 1, dayOfMonth: d.day, week: d.week, weekday: d.weekday + 1 };
+  }
+  // The day of a record: its day number, unless somebody typed another date
+  // into its numbers. `linked`: the ones it has; empty ones count as not
+  // changed. With a day of the month, week and weekday are only shown.
+  // `wrong`: the typed date does not exist, the old one stays.
+  function resolve(c, v, linked) {
+    const old = read(v.day);
+    const was = old === null ? null : parts(c, old);
+    const byDay = linked.includes("dayOfMonth");
+    const typed = {};
+    for (const k of linked) {
+      if (byDay && (k === "week" || k === "weekday")) continue;
+      const value = k === "era" ? text(v.era, 200).trim() : v[k];
+      if (k === "era" ? value : typeof value === "number") typed[k] = value;
+    }
+    const same = (k) => (k === "era" ? typed.era.toLowerCase() === was.era.toLowerCase() : typed[k] === was[k]);
+    const changed = Object.keys(typed).filter((k) => !was || !same(k));
+    if (!changed.length || (changed.length === 1 && changed[0] === "era" && !c.eras)) return { start: old };
+    const d = { ...was, ...typed };
+    const enough = d.year !== undefined && d.month !== undefined && (d.dayOfMonth !== undefined || (d.week !== undefined && d.weekday !== undefined));
+    if (!enough) return { start: old };
+    // Without an era, the latest one that has this year.
+    const eras = c.eras?.filter((e) => (d.era ? e.name.toLowerCase() === d.era.toLowerCase() : yearOf(c, d.year, e.key) !== null));
+    const at = { year: yearOf(c, d.year, eras?.at(-1)?.key), month: d.month - 1 };
+    const byWeek = !byDay && (linked.includes("week") || linked.includes("weekday")) && d.week !== undefined && d.weekday !== undefined;
+    // In another month the weekday and week stay, as far as it has them.
+    const day = at.year === null ? null : byWeek ? dayAt(c, { ...at, week: d.week, weekday: d.weekday - 1 }, !changed.some((k) => k === "week" || k === "weekday")) : d.dayOfMonth;
+    const start = at.year === null || day === null ? null : toNumber(c, { ...at, day });
+    return start === null ? { start: old, wrong: true } : { start };
+  }
+
+  // Whether day n of one calendar has another date (or weekday) than day m,
+  // by default the same number, of the other.
+  function shifts(a, b, n, m = n) {
     const x = toDate(a, n);
-    const y = toDate(b, n);
-    return x.year !== y.year || x.month !== y.month || x.day !== y.day || x.weekday !== y.weekday || a.week.length !== b.week.length;
+    const y = toDate(b, m);
+    const [s, u] = [shown(a, x.year), shown(b, y.year)];
+    return s.number !== u.number || (!!a.eras && !!b.eras && s.key !== u.key) || x.month !== y.month || x.day !== y.day || x.weekday !== y.weekday || a.week.length !== b.week.length;
   }
 
   // The events { start, end } that touch the days from…to, each on a lane of
@@ -127,5 +271,5 @@
       });
   }
 
-  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, numeral, format, period, shifts, lanes };
+  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, shown, yearOf, anchor, format, heading, period, parts, resolve, shifts, lanes };
 })();

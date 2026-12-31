@@ -95,7 +95,7 @@ Kommst du aus Flowplan in den Marketplace – über **Mehr Vorlagen im Marketpla
 
 Workflows kommen immer **pausiert, als Entwurf** an. Prüfe sie, ergänze fehlende Angaben und aktiviere sie selbst.
 
-Eine heruntergeladene `.flowplan-template`-Datei übernimmst du unter **Einstellungen → Import & Export → Vorlage aus dem Marketplace** oder in der Vorlagengalerie über **Vorlage importieren**.
+Eine heruntergeladene `.flowplan-template`-Datei übernimmst du unter **Einstellungen → Import & Export → Vorlage aus dem Marketplace** oder in der Vorlagengalerie über **Vorlage importieren**. Oder zieh sie einfach irgendwo in Flowplan hinein: Die Vorschau öffnet sich, auch für Flowlets. Nur in Chat, Mail und Kommentaren bleibt sie ein Anhang. {since=0.18.0}
 
 Flowplan prüft jede Datei selbst noch einmal: Größe (höchstens 25 MB), Aufbau der Datei, Pfade, Kompression und den Inhalt jeder Art – genau wie beim Import aus einer anderen Instanz.
 
@@ -132,7 +132,9 @@ Ein [Flowlet](/flowlets) ist Code, der in euren Seiten läuft. Deshalb gelten st
 
 **Installieren:** Auf der Seite des Flowlets **In Flowplan öffnen** wählen. Flowplan prüft die Datei selbst und zeigt, wer sie veröffentlicht hat, wonach das Flowlet fragt und was im gewählten Arbeitsbereich passiert. **Installieren** dürfen Eigentümer und Gruppen mit dem Recht **Flowlets erstellen**. Das Flowlet lädt erst, wenn jemand seine Berechtigungen [beim Einfügen freigibt](/flowlets#einfuegen-freigeben-und-verknuepfen); Netzwerkziele muss zusätzlich die Administration erlauben.
 
-**Aktualisieren:** Neue Versionen kommen nie von selbst. **Nach Updates sehen** auf der Karte des Flowlets öffnet seine Seite im Marketplace, von dort holt **In Flowplan öffnen** die neue Version. Sie steht dann mit **Update** in der Liste und lädt, sobald du sie aktivierst. Fragt sie nach mehr als bisher, braucht sie eine neue Freigabe.
+**Aktualisieren:** Neue Versionen kommen nie von selbst. **Nach Updates suchen** {since=0.18.0} über der Liste fragt den Marketplace nach allen Flowlets auf einmal; gibt es etwas, zeigt die Karte **Neue Version verfügbar**, und **Neue Version holen** öffnet die Vorschau. Auch **In Flowplan öffnen** auf der Seite im Marketplace holt sie. Sie steht dann mit **Update** in der Liste und lädt, sobald du sie aktivierst. Fragt sie nach mehr als bisher, braucht sie eine neue Freigabe.
+
+**Täglich nachsehen** {since=0.18.0} ist aus, bis jemand mit der Rolle Eigentümer es einschaltet. Dann fragt der Server einmal am Tag nach und meldet den Eigentümern des Arbeitsbereichs jede neue Version einmal im Posteingang. Er ruft dafür nur die öffentliche Liste aller Flowlets ab: Welche ihr nutzt, erfährt der Marketplace nicht. Beim Holen lädt dein Browser die Datei.
 
 Flowplan lehnt ab:
 
@@ -144,7 +146,7 @@ Flowplan lehnt ab:
 > [!ADMIN]
 > `FLOWPLAN_MARKETPLACE_KEYS` legt fest, welchen Schlüsseln die Instanz vertraut (siehe [Konfiguration](/configuration)). Wechselt der Marketplace seinen Schlüssel, trag für den Übergang beide ein. Ein eigener Marketplace braucht seinen eigenen Schlüssel.
 >
-> Nimmt der Marketplace ein Flowlet zurück, gibt er es nicht mehr heraus; installierte Kopien bleiben, denn Flowplan fragt dort nicht nach. **Sperren** unter **Einstellungen → Instanz → Erweiterungen & Domains → Flowlets** schaltet es in allen Arbeitsbereichen ab und verhindert, dass es neu installiert wird.
+> Nimmt der Marketplace ein Flowlet zurück, gibt er es nicht mehr heraus; installierte Kopien bleiben, denn Flowplan sucht dort nur nach neueren Versionen. **Sperren** unter **Einstellungen → Instanz → Erweiterungen & Domains → Flowlets** schaltet es in allen Arbeitsbereichen ab und verhindert, dass es neu installiert wird.
 
 ### Offizielle Flowlets
 
