@@ -19693,7 +19693,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard.wb-layout-dock .wb-style-bar {
   left: calc(8px + var(--wb-inset-left)) !important;
   right: calc(8px + var(--wb-inset-right));
-  top: calc(56px + var(--wb-inset-top)) !important;
   /* Capped by the board: fit-content alone takes the one-row scroller's
      full length (its min-content), and the row could not scroll. */
   max-width: calc(100% - 16px - var(--wb-inset-left) - var(--wb-inset-right));
@@ -19710,6 +19709,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .whiteboard.wb-layout-dock .wb-style-bar {
   padding: 2px;
+}
+/* Moved: it would cover the selection up there (placeDockBar). */
+.whiteboard.wb-layout-dock .wb-style-bar:not([data-moved]) {
+  top: calc(56px + var(--wb-inset-top)) !important;
 }
 .whiteboard.wb-layout-dock .wb-style-scroll {
   display: flex;
