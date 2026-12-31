@@ -20075,6 +20075,8 @@
     "– Ohne eigene Rechte folgt der Bereich seinem neuen Platz: Es sehen ihn alle, die den übergeordneten Bereich sehen, auf der obersten Ebene das ganze Team. Rechte, die ein Bereich der obersten Ebene an einzelne Personen, Gruppen oder Gäste vergeben hat, ruhen, solange er in einem anderen liegt.",
     "– Mit eigenen Rechten sehen ihn weiterhin nur die Berechtigten.",
     "– Wer den übergeordneten Bereich verwaltet, verwaltet auch den Bereich darin.",
+    "– Ist ein Bereich für KI gesperrt, gilt das auch für die Bereiche darin. Die Frage sagt es, wenn die KI den Bereich nach dem Umzug lesen darf oder nicht mehr lesen darf.",
+    "– Sie nennt auch einen Git-Export am neuen Platz, der den Bereich mitnimmt, und bei deinem eigenen privaten Bereich den Notfallzugriff deiner Vertrauenspersonen, der nur für private Bereiche der obersten Ebene gilt.",
     "Namen stehen in der Frage nur, wenn du die Zugriffslisten beider Bereiche einsehen darfst. Rückgängig in der Meldung danach legt den Bereich zurück. Die Meldung bietet es nur an, wenn du ihn auch zurück verschieben darfst."
    ]
   },
@@ -43032,6 +43034,8 @@
     "– Without access of its own, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.",
     "– With access of its own, still only the people listed see it.",
     "– Whoever manages the parent space also manages the space in it.",
+    "– When a space is closed to AI, so are the spaces in it. The question says so if AI can read the space after the move, or no longer can.",
+    "– It also names a Git export at the new place that takes the space along and, for your own private space, the emergency access of your trusted contacts, which covers only private top-level spaces.",
     "The question shows names only if you may see the access lists of both spaces. Undo in the message afterwards puts the space back. The message offers it only if you may move the space back."
    ]
   },

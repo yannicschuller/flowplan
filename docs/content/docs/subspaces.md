@@ -48,6 +48,8 @@ Nach **Speichern** fragt Flowplan nach und nennt, wer Zugriff bekommt oder verli
 - **Ohne eigene Rechte** folgt der Bereich seinem neuen Platz: Es sehen ihn alle, die den übergeordneten Bereich sehen, auf der obersten Ebene das ganze Team. Rechte, die ein Bereich der obersten Ebene an einzelne Personen, Gruppen oder Gäste vergeben hat, ruhen, solange er in einem anderen liegt.
 - **Mit eigenen Rechten** sehen ihn weiterhin nur die Berechtigten.
 - Wer den übergeordneten Bereich verwaltet, verwaltet auch den Bereich darin.
+- Ist ein Bereich [für KI gesperrt](/ai#seiten-und-bereiche-fuer-die-ki-sperren), gilt das auch für die Bereiche darin. Die Frage sagt es, wenn die KI den Bereich nach dem Umzug lesen darf oder nicht mehr lesen darf.
+- Sie nennt auch einen [Git-Export](/markdown-git-export#git-export-eines-bereichs) am neuen Platz, der den Bereich mitnimmt, und bei deinem eigenen privaten Bereich den Notfallzugriff deiner Vertrauenspersonen, der nur für private Bereiche der obersten Ebene gilt.
 
 Namen stehen in der Frage nur, wenn du die Zugriffslisten beider Bereiche einsehen darfst. **Rückgängig** in der Meldung danach legt den Bereich zurück. Die Meldung bietet es nur an, wenn du ihn auch zurück verschieben darfst.
 

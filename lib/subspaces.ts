@@ -92,10 +92,12 @@ export async function exportedSubspaces(user: Identity, space: Pick<Space, "id" 
 }
 
 // `ids` with every sub-space below a space among them: what is closed to
-// the AI for a space (ai_blocks) is closed in its sub-spaces too.
-export async function withSubspaces(ids: Set<string>): Promise<Set<string>> {
+// the AI for a space (ai_blocks) is closed in its sub-spaces too. `moved`:
+// a space counted where it would lie after a move (lib/space-move.ts).
+export async function withSubspaces(ids: Set<string>, moved?: Pick<Space, "id" | "parent_id">): Promise<Set<string>> {
   const out = new Set(ids);
-  const children = await all<{ id: string; parent_id: string }>("SELECT id,parent_id FROM spaces WHERE parent_id IS NOT NULL");
+  let children = await all<{ id: string; parent_id: string }>("SELECT id,parent_id FROM spaces WHERE parent_id IS NOT NULL");
+  if (moved) children = [...children.filter((c) => c.id !== moved.id), ...(moved.parent_id ? [{ id: moved.id, parent_id: moved.parent_id }] : [])];
   for (let grew = true, round = 0; grew && round <= SUBSPACE_DEPTH + 1; round++) {
     grew = false;
     for (const c of children)

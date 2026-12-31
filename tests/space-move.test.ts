@@ -54,6 +54,8 @@ async function fixture() {
   return { olga, emil, ada, ben, vera, gus, wid, team, board, shelf, book, newSpace, roles, move, check };
 }
 const none = { total: 0, names: [] };
+// Nobody else reads along: no AI, Git export or trusted contact.
+const quiet = { ai: null, git: null, emergency: false };
 const named = (...names: string[]) => ({ total: names.length, names });
 
 test("a team space under a restricted one: the check names who loses it, and moving back restores it", async () => {
@@ -62,13 +64,13 @@ test("a team space under a restricted one: the check names who loses it, and mov
   assert.deepEqual(before, { Ada: "editor", Ben: "editor", Emil: "editor", Gus: "viewer", Olga: "owner", Vera: "viewer" });
   const stored = await space(f.shelf);
   const said = await f.check(f.olga, f.shelf, f.board);
-  assert.deepEqual(said.move, { access: "parent", change: { gains: none, loses: named("Ada", "Ben", "Gus"), writes: none, reads: none }, back: true });
+  assert.deepEqual(said.move, { access: "parent", change: { gains: none, loses: named("Ada", "Ben", "Gus"), writes: none, reads: none }, ...quiet, back: true });
   assert.deepEqual(await space(f.shelf), stored);
   await f.move(f.olga, f.shelf, f.board);
   assert.deepEqual(await f.roles(), { Ada: null, Ben: null, Emil: "editor", Gus: null, Olga: "owner", Vera: "viewer" });
   // Out again: the whole team sees it, and the guest's grant counts again.
   const out = await f.check(f.olga, f.shelf, null);
-  assert.deepEqual(out.move, { access: "team", change: { gains: named("Ada", "Ben", "Gus"), loses: none, writes: none, reads: none }, back: true });
+  assert.deepEqual(out.move, { access: "team", change: { gains: named("Ada", "Ben", "Gus"), loses: none, writes: none, reads: none }, ...quiet, back: true });
   await f.move(f.olga, f.shelf, null);
   assert.deepEqual(await f.roles(), before);
   assert.deepEqual({ ...(await space(f.shelf)), version: 0 }, { ...stored, version: 0 });
@@ -79,7 +81,7 @@ test("own access stays own access, and a change of access counts with the move",
   // Emil's private space under the team's: nobody else sees it.
   const own = await f.newSpace(f.emil, "Emil's", { private: true });
   const said = await f.check(f.emil, own, f.team);
-  assert.deepEqual(said.move, { access: "own", change: { gains: none, loses: none, writes: none, reads: none }, back: true });
+  assert.deepEqual(said.move, { access: "own", change: { gains: none, loses: none, writes: none, reads: none }, ...quiet, back: true });
   await f.move(f.emil, own, f.team);
   assert.equal((await space(own)).visibility, "private");
   await rejects(act(f.ada, { action: "page.create", workspaceId: f.wid, spaceId: own, title: "X" }), 403);
@@ -164,4 +166,71 @@ test("the check is for those who may move the space", async () => {
   // A target one may not write in is refused, not described.
   const secret = await f.newSpace(f.olga, "Secret", { private: true });
   await rejects(f.check(f.emil, f.shelf, secret), 403);
+});
+
+test("the AI: a lock above is named in both directions, as the AI's own check has it", async () => {
+  const f = await fixture();
+  const { aiSpaceOpen } = await import("../lib/ai/access");
+  const open = () => aiSpaceOpen(f.olga, f.shelf, f.wid);
+  const ai = async (parentId: string | null) => (await f.check(f.olga, f.shelf, parentId)).move!.ai;
+  await act(f.olga, { action: "ai.block", targetId: f.board, kind: "space", blocked: true });
+  assert.deepEqual([await open(), await ai(f.team), await ai(f.board)], [true, null, "closes"]);
+  await f.move(f.olga, f.shelf, f.board);
+  assert.equal(await open(), false);
+  assert.deepEqual([await ai(null), await ai(f.team), await ai(f.board)], ["opens", "opens", null]);
+  // Closed by itself too: it stays closed wherever it goes.
+  await act(f.olga, { action: "ai.block", targetId: f.shelf, kind: "space", blocked: true });
+  assert.equal(await ai(null), null);
+  await act(f.olga, { action: "ai.block", targetId: f.shelf, kind: "space", blocked: false });
+  // Not a word where the workspace has no AI.
+  await act(f.olga, { action: "workspace.modules", workspaceId: f.wid, turnOff: ["ai"] });
+  assert.equal(await ai(null), null);
+  await act(f.olga, { action: "workspace.modules", workspaceId: f.wid, turnOn: ["ai"] });
+  await f.move(f.olga, f.shelf, null);
+  assert.equal(await open(), true);
+});
+
+test("a Git export above that would take the space along is named, only when it is new", async () => {
+  const f = await fixture();
+  const { exportedSubspaces } = await import("../lib/subspaces");
+  const inner = await f.newSpace(f.olga, "Inner", { parentId: f.board });
+  const exportOf = (spaceId: string, owner: Identity, subspaces: number) =>
+    run("INSERT INTO space_git_exports(space_id,user_id,url,branch,username,token,frequency,history,subspaces,created_at,updated_at) VALUES(?,?,'https://git.example.org/x.git','main','x','sealed','daily',0,?,1,1)", spaceId, owner.id, subspaces);
+  await exportOf(f.board, f.olga, 1);
+  const git = async (spaceId: string, parentId: string | null, who = f.olga) => (await f.check(who, spaceId, parentId)).move!.git;
+  assert.equal(await git(f.shelf, f.board), null, "the export is off for the instance");
+  process.env.SPACE_GIT_EXPORT = "true";
+  try {
+    assert.deepEqual(await git(f.shelf, f.board), { name: "Board" });
+    assert.deepEqual(await git(f.shelf, inner), { name: "Board" });
+    assert.equal(await git(f.shelf, f.team), null);
+    // What the owner of the export may not read is not copied.
+    const own = await f.newSpace(f.emil, "Emil's", { private: true });
+    assert.equal(await git(own, f.board, f.emil), null);
+    await f.move(f.olga, f.shelf, f.board);
+    assert.ok((await exportedSubspaces(f.olga, await space(f.board))).some((s) => s.space.id === f.shelf));
+    assert.equal(await git(f.shelf, inner), null, "copied before already");
+    await f.move(f.olga, f.shelf, null);
+    await run("UPDATE space_git_exports SET subspaces=0 WHERE space_id=?", f.board);
+    assert.equal(await git(f.shelf, f.board), null);
+  } finally {
+    delete process.env.SPACE_GIT_EXPORT;
+  }
+});
+
+test("one's own private space at the top level: open to trusted contacts, told to its owner only", async () => {
+  const f = await fixture();
+  const own = await f.newSpace(f.emil, "Emil's", { private: true, parentId: f.team });
+  await act(f.emil, { action: "grant.set", resourceId: own, userId: f.olga.id, role: "editor" });
+  const emergency = async (who: Identity, parentId: string | null) => (await f.check(who, own, parentId)).move!.emergency;
+  assert.equal(await emergency(f.emil, null), false);
+  await run("INSERT INTO emergency_contacts(id,holder_id,contact_id,wait_days,status,created_at) VALUES(?,?,?,7,'invited',1)", id(), f.emil.id, f.ada.id);
+  assert.equal(await emergency(f.emil, null), false);
+  await run("UPDATE emergency_contacts SET status='accepted' WHERE holder_id=?", f.emil.id);
+  assert.deepEqual([await emergency(f.emil, null), await emergency(f.emil, f.board), await emergency(f.olga, null)], [true, false, false]);
+  const { emergencySpaces } = await import("../lib/emergency-access");
+  const reads = async () => (await emergencySpaces(f.emil.id)).some((s) => s.id === own);
+  assert.equal(await reads(), false);
+  await f.move(f.emil, own, null);
+  assert.equal(await reads(), true);
 });

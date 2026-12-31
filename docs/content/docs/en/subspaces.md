@@ -48,6 +48,8 @@ After **Save**, Flowplan asks first and names who gets or loses access:
 - **Without access of its own**, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.
 - **With access of its own**, still only the people listed see it.
 - Whoever manages the parent space also manages the space in it.
+- When a space is [closed to AI](/ai#close-pages-and-spaces-to-ai), so are the spaces in it. The question says so if AI can read the space after the move, or no longer can.
+- It also names a [Git export](/markdown-git-export#git-export-of-a-space) at the new place that takes the space along and, for your own private space, the emergency access of your trusted contacts, which covers only private top-level spaces.
 
 The question shows names only if you may see the access lists of both spaces. **Undo** in the message afterwards puts the space back. The message offers it only if you may move the space back.
 

@@ -3115,7 +3115,7 @@ export type CommandSpaceMoveResult = {
   ok: true;
 };
 
-/** Where a space may go and what that changes about access. Same rights as space.move. `spaces`: the possible parents with the `path` of the spaces above that the caller sees; `top`: whether it may lie at the top level. With `parentId` also `move`: `access` (`own` list, as the `parent`, or the whole `team`), `change` (who `gains` or `loses` access, now also `writes`, or only `reads`; a total and at most 5 names each; null when the caller may not see who has access to one of the two spaces) and `back` (whether the caller could move it back). `private`: the visibility to count with, when it is about to change too. Changes nothing. */
+/** Where a space may go and what that changes about access. Same rights as space.move. `spaces`: the possible parents with the `path` of the spaces above that the caller sees; `top`: whether it may lie at the top level. With `parentId` also `move`: `access` (`own` list, as the `parent`, or the whole `team`), `change` (who `gains` or `loses` access, now also `writes`, or only `reads`; a total and at most 5 names each; null when the caller may not see who has access to one of the two spaces), `ai` (whether a space above being closed to AI `opens` or `closes` it to AI there; null without a change or without AI in the workspace), `git` (a Git export of a space above that takes it along from then on, `name` null when the caller does not see that space), `emergency` (the caller's own private space becomes readable to their trusted contacts once these are granted access) and `back` (whether the caller could move it back). `private`: the visibility to count with, when it is about to change too. Changes nothing. */
 export type CommandSpaceMoveCheck = {
   action: "space.moveCheck";
   spaceId: string;
@@ -3150,6 +3150,11 @@ export type CommandSpaceMoveCheckResult = {
         names: string[];
       };
     } | null;
+    ai: "opens" | "closes" | null;
+    git: {
+      name: string | null;
+    } | null;
+    emergency: boolean;
     back: boolean;
   } | null;
 };

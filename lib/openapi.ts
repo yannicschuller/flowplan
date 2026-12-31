@@ -1221,7 +1221,7 @@ export const commandActions: ActionDoc[] = [
     action: "space.moveCheck",
     summary: "Where a space may go and what that changes about access",
     description:
-      "Same rights as space.move. `spaces`: the possible parents with the `path` of the spaces above that the caller sees; `top`: whether it may lie at the top level. With `parentId` also `move`: `access` (`own` list, as the `parent`, or the whole `team`), `change` (who `gains` or `loses` access, now also `writes`, or only `reads`; a total and at most 5 names each; null when the caller may not see who has access to one of the two spaces) and `back` (whether the caller could move it back). `private`: the visibility to count with, when it is about to change too. Changes nothing.",
+      "Same rights as space.move. `spaces`: the possible parents with the `path` of the spaces above that the caller sees; `top`: whether it may lie at the top level. With `parentId` also `move`: `access` (`own` list, as the `parent`, or the whole `team`), `change` (who `gains` or `loses` access, now also `writes`, or only `reads`; a total and at most 5 names each; null when the caller may not see who has access to one of the two spaces), `ai` (whether a space above being closed to AI `opens` or `closes` it to AI there; null without a change or without AI in the workspace), `git` (a Git export of a space above that takes it along from then on, `name` null when the caller does not see that space), `emergency` (the caller's own private space becomes readable to their trusted contacts once these are granted access) and `back` (whether the caller could move it back). `private`: the visibility to count with, when it is about to change too. Changes nothing.",
     input: z.object({
       action: z.literal("space.moveCheck"),
       spaceId: uuid,
@@ -1235,6 +1235,9 @@ export const commandActions: ActionDoc[] = [
         .object({
           access: z.enum(["own", "parent", "team"]),
           change: z.object({ gains: movePeople, loses: movePeople, writes: movePeople, reads: movePeople }).nullable(),
+          ai: z.enum(["opens", "closes"]).nullable(),
+          git: z.object({ name: z.string().nullable() }).nullable(),
+          emergency: z.boolean(),
           back: z.boolean(),
         })
         .nullable(),

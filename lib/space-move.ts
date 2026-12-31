@@ -3,11 +3,15 @@
 // changes about who sees it. Both come from the same checks as the move
 // itself: lib/subspaces.ts checkSpaceMove(), lib/permissions.ts spaceRole().
 import { z } from "zod";
+import { spaceClosedToAi } from "./ai/access";
+import { aiInWorkspace } from "./ai/resolve";
 import { HttpError } from "./auth";
 import { all } from "./db";
-import { isGuest, memberRole, requireMember, spaceRole } from "./permissions";
+import { hasEmergencyContact } from "./emergency-access";
+import { memberRole, requireMember, spaceRole } from "./permissions";
 import { privateSpaceOf } from "./private-spaces";
 import { primeMemo } from "./read-memo";
+import { gitExportsTaking } from "./space-git-export";
 import { checkSpaceMove, requireMovableSpace, storedAncestors } from "./subspaces";
 import { inTreeOrder } from "./subspace-tree";
 import type { Identity, Role, Space } from "./types";
@@ -32,6 +36,15 @@ export type SpaceMoveCheck = {
     // Who gets, loses or changes access. Null: not for this person to know,
     // because the lists of who has access are not open to them.
     change: SpaceMoveChange | null;
+    // Who reads along at the new place, besides the people in `change`.
+    // The AI, by a lock of a space above: null when nothing changes.
+    ai: "opens" | "closes" | null;
+    // The Git export of a space above that copies it to a repository from
+    // then on; its name only for who sees that space.
+    git: { name: string | null } | null;
+    // The caller's own private space gets open to their trusted contacts
+    // (lib/emergency-access.ts: private spaces at the top level).
+    emergency: boolean;
     // Whether the person could move it back.
     back: boolean;
   } | null;
@@ -83,6 +96,19 @@ async function changeOf(user: Identity, before: Space, after: Space): Promise<Sp
   return { gains: people(change.gains), loses: people(change.loses), writes: people(change.writes), reads: people(change.reads) };
 }
 
+// The lock is judged as every AI feature does (lib/ai/access.ts).
+async function aiChange(before: Space, after: Space) {
+  if (!(await aiInWorkspace(before.workspace_id))) return null;
+  const closed = await spaceClosedToAi(before);
+  if (closed === (await spaceClosedToAi(after))) return null;
+  return closed ? "opens" : "closes";
+}
+async function gitChange(user: Identity, before: Space, after: Space) {
+  const already = new Set((await gitExportsTaking(before)).map((s) => s.id));
+  const added = (await gitExportsTaking(after)).find((s) => !already.has(s.id));
+  return added ? { name: (await spaceRole(user, added)) ? added.name : null } : null;
+}
+
 // { spaceId, parentId?, private? }: without `parentId` only the places.
 // `private`: who sees the space as it is about to be saved. Changes nothing.
 export async function spaceMoveCheck(user: Identity, b: Record<string, unknown>): Promise<SpaceMoveCheck> {
@@ -110,6 +136,10 @@ export async function spaceMoveCheck(user: Identity, b: Record<string, unknown>)
     move: {
       access: visibility === "private" ? "own" : parentId ? "parent" : "team",
       change: await changeOf(user, space, after),
+      ai: await aiChange(space, after),
+      git: await gitChange(user, space, after),
+      // Only the owner is told: whose contacts these are is theirs to know.
+      emergency: visibility === "private" && !parentId && !!space.parent_id && space.owner_id === user.id && (await hasEmergencyContact(user.id)),
       back: (await canManageSpace(user, after)) && (await allowed(checkSpaceMove(user, after, space.parent_id ?? null))),
     },
   };

@@ -101,6 +101,15 @@ export async function askSpaceMove(t: T, space: { id: string; name: string }, to
     ].filter((line) => typeof line === "string");
     lines.push(list.length ? list.join("\n") : t("Am Zugriff ändert sich für niemanden etwas.", "Access changes for nobody."));
   }
+  if (move.ai === "opens") lines.push(t("Danach darf die KI diesen Bereich lesen. Bisher sperrt ihn ein übergeordneter Bereich für KI.", "AI can then read this space. Until now it is closed to AI by a space above it."));
+  if (move.ai === "closes") lines.push(t("Danach darf die KI diesen Bereich nicht mehr lesen, denn der neue Platz ist für KI gesperrt.", "AI can then no longer read this space, because its new place is closed to AI."));
+  if (move.git)
+    lines.push(
+      move.git.name
+        ? t(`Der Git-Export von „${move.git.name}“ kopiert dann auch diesen Bereich in sein Repository.`, `The Git export of “${move.git.name}” then copies this space to its repository too.`)
+        : t("Der Git-Export eines übergeordneten Bereichs kopiert dann auch diesen Bereich in sein Repository.", "The Git export of a space above then copies this space to its repository too."),
+    );
+  if (move.emergency) lines.push(t("Deine Vertrauenspersonen können ihn dann lesen, sobald ihr Notfallzugriff freigegeben ist.", "Your trusted contacts can then read it once their emergency access is granted."));
   if (to.id) lines.push(t(`Wer „${to.name}“ verwaltet, verwaltet dann auch diesen Bereich.`, `Whoever manages “${to.name}” then manages this space too.`));
   if (!move.back) lines.push(t("Zurück verschieben kannst du ihn danach nicht selbst.", "You cannot move it back yourself afterwards."));
   return (await confirmAsk(lines.join("\n\n"), t("Verschieben", "Move"))) ? { back: move.back } : null;
