@@ -156,19 +156,20 @@ export const viewIcons = {
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/lib/sheet-media";
 export { SHEET_MEDIA };
-// The element that last had the focus in each dialog: an open dialog keeps
-// the focus until the one above it has mounted, so it takes back what a
-// field there got from autoFocus.
+// The element that last had the focus in each dialog, or was about to get
+// it: an open dialog keeps the focus until the one above it has mounted, so
+// it takes back what a field there gets from autoFocus. Radix does so on
+// "focusin", or already on the "focusout" before it, which names the field
+// (browsers then never send its "focusin").
 const focusedIn = new WeakMap<Element, HTMLElement>();
-if (typeof document !== "undefined")
-  document.addEventListener(
-    "focusin",
-    ({ target }) => {
-      const dialog = target instanceof HTMLElement && target.closest(".modal");
-      if (dialog && dialog !== target) focusedIn.set(dialog, target);
-    },
-    true,
-  );
+if (typeof document !== "undefined") {
+  const remember = (target: EventTarget | null) => {
+    const dialog = target instanceof HTMLElement && target.closest(".modal");
+    if (dialog && dialog !== target) focusedIn.set(dialog, target);
+  };
+  document.addEventListener("focusin", (event) => remember(event.target), true);
+  document.addEventListener("focusout", (event) => remember(event.relatedTarget), true);
+}
 const swallow = (event: SyntheticEvent) => {
   event.preventDefault();
   event.stopPropagation();
