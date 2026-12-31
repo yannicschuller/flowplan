@@ -100,7 +100,7 @@ const cs = [await record(C, { name: "c1", y: 5, unused: "u", toD: ds }), await r
 const bs = [
   await record(B, { title: "b1", estimate: 2, x: 1, notes: "n1", done: true, toC: cs, toE: es }, { content: "<p>legacy text</p>", icon: "star" }),
   await record(B, { title: "b2", estimate: 5, x: 4, notes: "n2", done: false, toC: [cs[1]] }),
-  await record(B, { title: "b3", estimate: 1, x: 0, notes: "n3" }),
+  await record(B, { title: "third", estimate: 1, x: 0, notes: "n3" }),
 ];
 const as = [await record(A, { title: "a1", toB: [bs[0], bs[1]] }), await record(A, { title: "a2", toB: [bs[2]], self: [] })];
 await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "a2", toB: [bs[2]], self: [as[0]] }), as[1]);
@@ -160,10 +160,11 @@ test("a query reads the records its answer links to, not every database relation
   );
   assert.deepEqual(await Promise.all(filtered.result.rows.map(async (r) => r.cells)), await Promise.all(own.filter((r) => r.id === as[0]).map(expected)));
   assert.equal(wholeReads(filtered.statements), 5, "A, and A, B, C, D for the computed values");
-  // Sorted by the names of linked records, found by the name of one.
+  // Sorted by the names of linked records, found by the name of one (a
+  // word no id contains: the ids of linked records are searched too).
   const sorted = await queryDatabaseRows(owner, root, fieldsA, { filters: [], sorts: [{ field: "toB", direction: "desc" }] } as never);
   assert.deepEqual(sorted.rows.map((r) => r.id), [as[1], as[0]]);
-  assert.deepEqual((await queryDatabaseRows(owner, root, fieldsA, noRules, { query: "b3" })).rows.map((r) => r.id), [as[1]]);
+  assert.deepEqual((await queryDatabaseRows(owner, root, fieldsA, noRules, { query: "third" })).rows.map((r) => r.id), [as[1]]);
 });
 
 test("a single record over MCP reads the records it links to", async () => {
@@ -232,7 +233,7 @@ test("a formula with a computed prop() reads all properties; changes keep the va
   // c1 has two subtasks, one of them done.
   const c3 = await record(C, { name: "c3", y: 1, parent: [cs[0]] });
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ name: "c2", y: 7, state: "Done", parent: [cs[0]], toD: [ds[0]] }), cs[1]);
-  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "b3", estimate: 1, x: 0, notes: "n3", toC: [cs[0], c3] }), bs[2]);
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "third", estimate: 1, x: 0, notes: "n3", toC: [cs[0], c3] }), bs[2]);
   const { full } = await compare("progress");
   const progressOf = computedCells(full.related[C].find((r) => r.id === cs[0])!, full.relatedSchemas[C], full.related, full.relatedSchemas).progress;
   assert.equal(progressOf, 0.5, "the fixture has progress to compare");
