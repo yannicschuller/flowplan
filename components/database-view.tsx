@@ -198,6 +198,7 @@ import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRu
 import { CHECKLIST_META_MAX } from "@/lib/checklist-schema";
 import type { FeedFolds } from "@/lib/feed-folds";
 import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/lib/personal-filters";
+import { recordNames } from "@/lib/rollup-records";
 import { PersonalFilterBar, ViewSortLine } from "./personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
@@ -5886,7 +5887,7 @@ function DatabaseViewBody({
           setPhoneSheet(next);
         }}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
-        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
+        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
@@ -5920,7 +5921,9 @@ function DatabaseViewBody({
             <PersonalFilterBar
               view={view}
               fields={fields}
+              rows={data.rows}
               related={related}
+              relatedSchemas={data.relatedSchemas}
               members={members}
               personal={personal && !paging.window ? personal : undefined}
               onChange={changePersonal}
@@ -5938,6 +5941,7 @@ function DatabaseViewBody({
               relatedSchemas={data.relatedSchemas}
               members={members}
               me={userId}
+              partial={!!data.rowsPaged}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
               onAdvanced={() => {
@@ -6240,7 +6244,9 @@ function DatabaseViewBody({
         <PersonalFilterBar
           view={view}
           fields={fields}
+          rows={data.rows}
           related={related}
+          relatedSchemas={data.relatedSchemas}
           members={members}
           personal={personal && !paging.window ? personal : undefined}
           onChange={changePersonal}
@@ -6260,6 +6266,7 @@ function DatabaseViewBody({
               relatedSchemas={data.relatedSchemas}
               members={members}
               me={userId}
+              partial={!!data.rowsPaged}
               editable={viewEditable}
               groupSettings={groupSettings}
               updateView={updateView}
@@ -7555,6 +7562,7 @@ function DatabaseViewBody({
             relatedSchemas={data.relatedSchemas}
             members={members}
             me={userId}
+            partial={!!data.rowsPaged}
             editable={viewEditable}
             start={filterStart}
             onClose={closeFilters}

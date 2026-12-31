@@ -35,6 +35,7 @@ import {
 } from "@/lib/database-filters";
 import { canGroupField } from "@/lib/database-groups";
 import { filterSentence } from "@/lib/database-phone";
+import { recordNames } from "@/lib/rollup-records";
 import {
   filterChipLabel,
   groupChipLabel,
@@ -73,6 +74,7 @@ export function DatabaseToolbarChips({
   onFilterOpenChange,
   filterStart,
   me,
+  partial,
 }: {
   view: View;
   fields: Field[];
@@ -96,6 +98,8 @@ export function DatabaseToolbarChips({
   filterStart?: string;
   // The reader: "Ich" in person filters (lib/me-filter.ts).
   me?: string;
+  // Only some of the records are loaded (a large database).
+  partial?: boolean;
 }) {
   const t = useT();
   const filter = filterChipLabel(view, t),
@@ -145,6 +149,7 @@ export function DatabaseToolbarChips({
             relatedSchemas={relatedSchemas}
             members={members}
             me={me}
+            partial={partial}
             editable={editable}
             save={saveFilters}
             start={filterStart}
@@ -234,6 +239,7 @@ export function FilterChipBody({
   phone,
   me,
   start,
+  partial,
 }: {
   view: View;
   fields: Field[];
@@ -250,10 +256,11 @@ export function FilterChipBody({
   me?: string;
   // Opens with a new condition on this property (#1793).
   start?: string;
+  partial?: boolean;
 }) {
   const t = useT();
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  const [draft, setDraft] = useState<FilterGroup>(() => withStartCondition(JSON.parse(remote), fields, start));
+  const [draft, setDraft] = useState<FilterGroup>(() => withStartCondition(JSON.parse(remote), fields, start, relatedSchemas));
   // The new condition is a change of ours, saved once it is edited.
   const dirty = useRef(!!start),
     edited = useRef(false),
@@ -415,7 +422,7 @@ export function FilterChipBody({
           return (
             <div key={index} role="group" aria-label={label} className="phone-condition">
               <div className="phone-condition-head">
-                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members)}</strong>
+                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members, recordNames(node.field, { fields, related, schemas: relatedSchemas }, t))}</strong>
                 {removeButton}
               </div>
               <div className="chip-condition">
@@ -423,7 +430,9 @@ export function FilterChipBody({
                   compact
                   node={node}
                   fields={fields}
+                  rows={partial ? null : rows}
                   related={related}
+                  relatedSchemas={relatedSchemas}
                   members={members}
                   zones={zones}
                   filterNow={filterNow}
@@ -444,7 +453,9 @@ export function FilterChipBody({
               compact
               node={node}
               fields={fields}
+              rows={partial ? null : rows}
               related={related}
+              relatedSchemas={relatedSchemas}
               members={members}
               zones={zones}
               filterNow={filterNow}
@@ -479,7 +490,7 @@ export function FilterChipBody({
             type="button"
             className="phone-add-condition"
             disabled={!editable || draft.rules.length + 1 >= MAX_FILTER_NODES}
-            onClick={() => change({ ...draft, rules: [...draft.rules, newFilterCondition(fields)] })}
+            onClick={() => change({ ...draft, rules: [...draft.rules, newFilterCondition(fields, relatedSchemas)] })}
           >
             <Plus size={16} />
             {t("Bedingung hinzufügen", "Add condition")}
@@ -496,7 +507,7 @@ export function FilterChipBody({
           type="button"
           className="button compact"
           disabled={!editable || draft.rules.length + 1 >= MAX_FILTER_NODES}
-          onClick={() => change({ ...draft, rules: [...draft.rules, newFilterCondition(fields)] })}
+          onClick={() => change({ ...draft, rules: [...draft.rules, newFilterCondition(fields, relatedSchemas)] })}
         >
           <Plus size={14} />
           {t("Bedingung hinzufügen", "Add condition")}

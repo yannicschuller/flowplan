@@ -5292,13 +5292,14 @@
    "anchor": "filtern-sortieren-gruppieren",
    "paragraphs": [
     "Jede Ansicht hat eigene Einstellungen:",
-    "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich selbst aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
+    "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
     "– Bewegliches Datum: „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}",
+    "– Rollup mit Einträgen: Auswahl aus einer Liste, wie bei einer Relation. {since=0.17.2}",
     "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
     "– Sortierung nach mehreren Eigenschaften. Personen und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags.",
     "– Gruppierung nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).",
     "– Suche innerhalb der Datenbank, auch in den Texten der Einträge, siehe In einer Datenbank suchen. {since=0.15.0}",
-    "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr."
+    "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten …"
    ]
   },
   {
@@ -28130,13 +28131,14 @@
    "anchor": "filter-sort-group",
    "paragraphs": [
     "Every view has its own settings:",
-    "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update themselves every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
+    "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
     "– Moving dates: “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}",
+    "– Rollups of records: choose them from a list, as for a relation. {since=0.17.2}",
     "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.",
     "– Sorting by several properties. People and sprints sort by name, relations by the linked record's title.",
     "– Grouping by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).",
     "– Search within the database, record texts included, see Search in a database. {since=0.15.0}",
-    "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more."
+    "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates …"
    ]
   },
   {

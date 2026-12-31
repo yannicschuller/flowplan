@@ -36,7 +36,6 @@ import {
   MAX_FILTER_NODES,
   movedByOperator,
   operatorNames,
-  operatorsFor,
   multiValueOperators,
   usesMovingDate,
   valuelessOperators,
@@ -52,12 +51,13 @@ import type {
   User,
   View,
 } from "@/lib/types";
+import { comparesText, conditionOperators, recordTitle, rollupChoices, rollupDatabase } from "@/lib/rollup-records";
 import { serverMessage } from "@/lib/server-message";
 // A fresh condition on the first property (or the one named), with its first
 // operator.
-export function newFilterCondition(fields: Field[], fieldId?: string): Filter & { kind: "condition" } {
+export function newFilterCondition(fields: Field[], schemas?: Record<string, Field[]>, fieldId?: string): Filter & { kind: "condition" } {
   const field = fields.find((f) => f.id === fieldId) ?? fields[0],
-    op = operatorsFor(field)[0],
+    op = conditionOperators(field, { fields, schemas })[0],
     timeZone = conditionTimeZone({ op }, field, browserZone());
   return {
     kind: "condition",
@@ -69,9 +69,9 @@ export function newFilterCondition(fields: Field[], fieldId?: string): Filter & 
 }
 // "Add filter" in a column header's menu (#1793): the filters open with one
 // more condition, on that column.
-export function withStartCondition(group: FilterGroup, fields: Field[], start?: string): FilterGroup {
+export function withStartCondition(group: FilterGroup, fields: Field[], start?: string, schemas?: Record<string, Field[]>): FilterGroup {
   if (!start || filterNodeCount(group) >= MAX_FILTER_NODES) return group;
-  return { ...group, rules: [...group.rules, newFilterCondition(fields, start)] };
+  return { ...group, rules: [...group.rules, newFilterCondition(fields, schemas, start)] };
 }
 // Time zones for relative conditions: the browser's and UTC first.
 export function useTimeZones() {
@@ -94,7 +94,9 @@ export function useTimeZones() {
 export function FilterConditionFields({
   node,
   fields,
+  rows = null,
   related,
+  relatedSchemas,
   members,
   zones,
   filterNow,
@@ -105,7 +107,11 @@ export function FilterConditionFields({
 }: {
   node: Filter;
   fields: Field[];
+  // The view's records, for the ones a rollup lists (#2003,
+  // lib/rollup-records.ts); null while only some of them are loaded.
+  rows?: Row[] | null;
   related: Record<string, Row[]>;
+  relatedSchemas?: Record<string, Field[]>;
   members: Pick<User, "id" | "name">[];
   zones: string[];
   filterNow: number;
@@ -136,7 +142,9 @@ export function FilterConditionFields({
     zoned = isZonedDateCondition(node, field) || moving,
     isEmpty = valuelessOperators.has(node.op),
     multi = multiValueOperators.has(node.op),
-    operators = operatorsFor(field);
+    records = { fields, related, schemas: relatedSchemas },
+    listed = rollupDatabase(field, records),
+    operators = conditionOperators(field, records);
   // "Dieser Eintrag" (#649): in a linked view in a record's content, a
   // relation to the record's database can stand for the record the view
   // sits in. Elsewhere a condition that has it keeps showing it.
@@ -153,7 +161,11 @@ export function FilterConditionFields({
         ]
       : [];
   const choices =
-    field?.type === "relation"
+    field && listed
+      ? comparesText(node)
+        ? null
+        : rollupChoices(field, node, rows, records).map((r) => ({ value: r.id, name: recordTitle(r, listed, relatedSchemas) || t("Ohne Titel", "Untitled") }))
+      : field?.type === "relation"
       ? [
           ...selfChoice,
           ...(related[field.relationPage || ""] || []).map((r) => ({
@@ -194,7 +206,7 @@ export function FilterConditionFields({
             const f = fields.find((f) => f.id === e.target.value);
             patch({
               field: e.target.value,
-              op: operatorsFor(f)[0],
+              op: conditionOperators(f, records)[0],
               value: "",
               timeZone: undefined,
               days: undefined,
@@ -222,9 +234,12 @@ export function FilterConditionFields({
             const op = e.target.value as Filter["op"];
             // A period and a moving date turn into each other (#1863).
             const moved = movedByOperator(node, op),
-              value = moved?.value ?? node.value;
+              // A text typed for a rollup of records names none of them.
+              typed = !!listed && comparesText(node) && !comparesText({ op, value: "" }),
+              value = typed ? "" : (moved?.value ?? node.value);
             patch({
               op,
+              ...(typed ? { value } : {}),
               values: multiValueOperators.has(op)
                 ? node.values || (value ? [value] : [])
                 : undefined,
@@ -438,6 +453,7 @@ export default function DatabaseFilterEditor({
   onClose,
   me,
   start,
+  partial,
   rule = false,
 }: {
   // The conditions of a required property (#1953,
@@ -457,9 +473,11 @@ export default function DatabaseFilterEditor({
   me?: string;
   // Opens with a new condition on this property (#1793).
   start?: string;
+  // Only some of the records are loaded (a large database).
+  partial?: boolean;
 }) {
   const t = useT();
-  const [draft, setDraft] = useState(() => withStartCondition(effectiveFilterGroup(view), fields, start)),
+  const [draft, setDraft] = useState(() => withStartCondition(effectiveFilterGroup(view), fields, start, relatedSchemas)),
     [baseVersion, setBaseVersion] = useState(version),
     [dirty, setDirty] = useState(() => !!start),
     [busy, setBusy] = useState(false),
@@ -530,7 +548,9 @@ export default function DatabaseFilterEditor({
         <FilterConditionFields
           node={node}
           fields={fields}
+          rows={partial ? null : rows}
           related={related}
+          relatedSchemas={relatedSchemas}
           members={members}
           zones={zones}
           filterNow={filterNow}
@@ -616,7 +636,7 @@ export default function DatabaseFilterEditor({
                       ...n,
                       rules: [
                         ...n.rules,
-                        newFilterCondition(fields),
+                        newFilterCondition(fields, relatedSchemas),
                       ],
                     }
                   : n,
@@ -640,7 +660,7 @@ export default function DatabaseFilterEditor({
                         {
                           kind: "group",
                           join: node.join === "and" ? "or" : "and",
-                          rules: [newFilterCondition(fields)],
+                          rules: [newFilterCondition(fields, relatedSchemas)],
                         },
                       ],
                     }

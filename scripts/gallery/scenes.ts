@@ -6130,6 +6130,40 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // A rollup that shows linked records: its filter offers them (#2003).
+    id: "database-filter-rollup",
+    group: "Databases",
+    title: "Filter by a rollup of records",
+    covers: ["lib/rollup-records.ts", "components/database-filter-editor.tsx", "components/database-toolbar.tsx"],
+    steps: async (page, ctx) => {
+      const make = async (title: string, more: Record<string, unknown>[], rule?: Record<string, unknown>) => {
+        const db = await ctx.fixture({ kind: "database", title });
+        const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+        const filterGroup = { kind: "group", join: "and", rules: rule ? [{ kind: "condition", ...rule }] : [] };
+        await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, ...more], views: [{ id: "table", name: "All", type: "table", filters: [], sorts: [], default: true, filterGroup }] });
+        return db;
+      };
+      const add = async (pageId: string, cells: Record<string, unknown>) => (await ctx.command({ action: "row.create", pageId, cells })) as { id: string };
+      const customers = await make("Customers", []);
+      const harbour = await add(customers, { title: "Harbour Coffee" }), nordlight = await add(customers, { title: "Nordlight Studio" });
+      const projects = await make("Projects", [{ id: "customer", name: "Customer", type: "relation", relationPage: customers }]);
+      const website = await add(projects, { title: "Website", customer: [harbour.id] }), brand = await add(projects, { title: "Brand refresh", customer: [nordlight.id] });
+      const invoices = await make(
+        "Invoices",
+        [
+          { id: "project", name: "Project", type: "relation", relationPage: projects },
+          { id: "customer", name: "Customer", type: "rollup", relationField: "project", rollupField: "customer", aggregate: "show_unique" },
+        ],
+        { field: "customer", op: "any_of", value: "", values: [harbour.id] },
+      );
+      await add(invoices, { title: "Invoice 12", project: [website.id] });
+      await add(invoices, { title: "Invoice 13", project: [brand.id] });
+      await ctx.open(`#page=${invoices}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByRole("checkbox", { name: "Harbour Coffee" }).waitFor();
+    },
+  },
+  {
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",

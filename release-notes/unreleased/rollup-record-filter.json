@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Zeigt ein Rollup verknüpfte Einträge, wählst du sie im Filter aus einer Liste, wie bei einer Relation.",
+  "en": "When a rollup shows linked records, its filter offers them in a list, as for a relation.",
+  "fr": "Quand un cumul affiche des enregistrements liés, son filtre les propose dans une liste, comme pour une relation.",
+  "zh": "汇总显示关联记录时，筛选器会像关联属性一样以列表提供这些记录。",
+  "issues": [
+    2003
+  ]
+}

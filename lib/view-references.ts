@@ -7,8 +7,9 @@ export function remapViewReferences(
   mapping: Map<string, string>,
   scope?: { id: string }[],
 ): View[] {
+  // A rollup can list records too (#2003).
   const relations = new Set(
-    fields.filter((f) => f.type === "relation").map((f) => f.id),
+    fields.filter((f) => f.type === "relation" || f.type === "rollup").map((f) => f.id),
   );
   const remap = (f: Filter) =>
     relations.has(f.field)
