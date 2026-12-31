@@ -7,8 +7,9 @@
 // lib/recommendations-data.ts; this file does no I/O, so every rule is
 // tested on its own (tests/recommendations.test.ts).
 //
-// Texts are German and English side by side ([de, en]); the browser picks
-// one (t(de, en)).
+// Texts are German and English side by side ([de, en]) from say(de, en),
+// whose English is a key of the catalogues (scripts/i18n.mjs): the browser
+// translates each sentence as a whole (t(de, en), numbers as {0}, {1} …).
 import type { RouteStat } from "./metrics";
 
 const DAY = 86_400_000;
@@ -181,18 +182,22 @@ export type RecommendationInput = {
     cost: [number | null, number | null];
     tokens: [number, number];
     currency: string;
-    topFeature: { feature: string; share: number } | null;
+    topFeature: { feature: [string, string]; share: number } | null;
   };
   errors: { requests: number; errors: number; previous: { requests: number; errors: number } | null };
   statisticsOn: boolean;
 };
 
+// A sentence in German and English, and a name in it that is translated too.
+export type Sentence = [de: string, en: string, name?: [string, string]];
 export type Recommendation = {
   id: RecommendationId;
   group: RecommendationGroup;
   level: "warn" | "info";
   title: [string, string];
+  // The whole reason, and its sentences: each is translated on its own.
   reason: [string, string];
+  reasons: Sentence[];
   action: [string, string];
   // A page of docs.flowplan.org: German, English.
   docs: [string, string];
@@ -238,32 +243,27 @@ const money = (v: number, currency: string): [string, string] => {
   };
   return [f("de-DE"), f("en-US")];
 };
-type Part = string | [string, string];
-// A sentence from fixed text and numbers: de(…) and en(…) side by side.
-// Given two (template) strings instead, say(de, en) is a catalogue key
-// (scripts/i18n.mjs), so the other languages translate the whole sentence –
-// numbers as {0}, {1} … – rather than leaving English words inside it.
-function say(de: string, en: string): [string, string];
-function say(de: Part[], en: Part[]): [string, string];
-function say(de: Part[] | string, en: Part[] | string): [string, string] {
-  if (typeof de === "string" || typeof en === "string") return [String(de), String(en)];
-  const join = (parts: Part[], i: 0 | 1) => parts.map((p) => (typeof p === "string" ? p : p[i])).join("");
-  return [join(de, 0), join(en, 1)];
-}
+// A sentence from fixed text and numbers. The English (template) string is a
+// catalogue key, so always write both out here, never put them together.
+const say = (de: string, en: string): [string, string] => [de, en];
 
 /* ---------- The rules ---------- */
 
 type Rule = (x: RecommendationInput, t: Thresholds) => Recommendation | null;
-const make = (id: RecommendationId, level: Recommendation["level"], title: [string, string], reason: [string, string], action: [string, string], link: [string, string], debug?: Record<string, unknown>): Recommendation => ({
-  id,
-  group: RECOMMENDATION_GROUP[id],
-  level,
-  title,
-  reason,
-  action,
-  docs: link,
-  ...(debug ? { debug } : {}),
-});
+const make = (id: RecommendationId, level: Recommendation["level"], title: [string, string], reason: [string, string] | Sentence[], action: [string, string], link: [string, string], debug?: Record<string, unknown>): Recommendation => {
+  const reasons = typeof reason[0] === "string" ? [reason as [string, string]] : (reason as Sentence[]);
+  return {
+    id,
+    group: RECOMMENDATION_GROUP[id],
+    level,
+    title,
+    reason: [reasons.map((s) => s[0]).join(" "), reasons.map((s) => s[1]).join(" ")],
+    reasons,
+    action,
+    docs: link,
+    ...(debug ? { debug } : {}),
+  };
+};
 
 // CPU or memory near the limit at peak times on several days, or answers
 // getting slower on the days with more people.
@@ -283,27 +283,29 @@ export const scaleUp: Rule = (x, t) => {
     if (low > 0 && high / low >= 1.5 && high >= 500 && peopleHigh >= peopleLow * 1.3) slower = { ratio: high / low, few: low, many: high };
   }
   if (cpuDays < t.highDays && memDays < t.highDays && !(slower && (cpuDays || memDays))) return null;
-  const reasons: [string, string][] = [];
+  const reasons: Sentence[] = [];
+  const high = [pct(t.cpuHigh), pct(t.memHigh)];
   if (cpuDays >= t.highDays || (slower && cpuDays))
-    reasons.push(say(["CPU über ", pct(t.cpuHigh), " des Limits an ", n(cpuDays), " der letzten ", n(days.length), " Tage zu Stoßzeiten"], ["CPU above ", pct(t.cpuHigh), " of the limit on ", n(cpuDays), " of the last ", n(days.length), " days at peak times"]));
-  if (memDays >= t.highDays || (slower && memDays))
-    reasons.push(say(["Arbeitsspeicher über ", pct(t.memHigh), " an ", n(memDays), " Tagen"], ["memory above ", pct(t.memHigh), " on ", n(memDays), " days"]));
-  if (slower) reasons.push(say(["an Tagen mit mehr Personen antwortet Flowplan langsamer (p95 ", seconds(slower.many), " statt ", seconds(slower.few), ")"], ["on days with more people Flowplan answers more slowly (p95 ", seconds(slower.many), " instead of ", seconds(slower.few), ")"]));
+    reasons.push(say(`CPU über ${high[0][0]} des Limits an ${cpuDays} der letzten ${days.length} Tage zu Stoßzeiten.`, `CPU above ${high[0][1]} of the limit on ${cpuDays} of the last ${days.length} days at peak times.`));
+  if (memDays >= t.highDays || (slower && memDays)) reasons.push(say(`Arbeitsspeicher über ${high[1][0]} des Limits an ${memDays} der letzten ${days.length} Tage.`, `Memory above ${high[1][1]} of the limit on ${memDays} of the last ${days.length} days.`));
+  if (slower) {
+    const [many, few] = [seconds(slower.many), seconds(slower.few)];
+    reasons.push(say(`An Tagen mit mehr Personen antwortet Flowplan langsamer (p95 ${many[0]} statt ${few[0]}).`, `On days with more people, Flowplan answers more slowly (p95 ${many[1]} instead of ${few[1]}).`));
+  }
   const big = x.days.some((d) => (d.activePeak ?? 0) >= t.sqliteActive);
   return make(
     "scale-up",
     "warn",
-    ["Mehr Leistung einplanen", "Plan for more capacity"],
-    [reasons.map((r) => r[0]).join("; ") + ".", capitalize(reasons.map((r) => r[1]).join("; ")) + "."],
+    say("Mehr Leistung einplanen", "Plan for more capacity"),
+    reasons,
     big
-      ? ["Erhöhe das CPU- und Speicherlimit – bei dieser Größe lohnen sich PostgreSQL und mehrere Instanzen.", "Raise the CPU and memory limit – at this size PostgreSQL and several instances pay off."]
+      ? say("Erhöhe das CPU- und Speicherlimit – bei dieser Größe lohnen sich PostgreSQL und mehrere Instanzen.", "Raise the CPU and memory limit – at this size PostgreSQL and several instances pay off.")
       : x.limits.cpuLimited || x.limits.memoryLimited
-        ? ["Erhöhe das CPU- und Speicherlimit des Containers.", "Raise the container's CPU and memory limit."]
-        : ["Gib dem Rechner mehr CPU und Arbeitsspeicher.", "Give the machine more CPU and memory."],
+        ? say("Erhöhe das CPU- und Speicherlimit des Containers.", "Raise the container's CPU and memory limit.")
+        : say("Gib dem Rechner mehr CPU und Arbeitsspeicher.", "Give the machine more CPU and memory."),
     big ? docs("kubernetes") : docs("sizing"),
   );
 };
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const overProvisioned: Rule = (x, t) => {
   if (!x.limits.cpuLimited && !x.limits.memoryLimited) return null;
@@ -312,15 +314,13 @@ export const overProvisioned: Rule = (x, t) => {
   const cpu = Math.max(...days.map((d) => d.cpuPeak)),
     mem = Math.max(...days.map((d) => d.memPeak));
   if (cpu >= t.cpuLow || mem >= t.memLow) return null;
+  const [peakCpu, peakMem] = [pct(cpu), pct(mem)];
   return make(
     "over-provisioned",
     "info",
-    ["Limits sind großzügig", "Limits are generous"],
-    say(
-      ["An ", n(days.length), " Tagen höchstens ", pct(cpu), " CPU und ", pct(mem), " Arbeitsspeicher des Limits, auch zu Stoßzeiten."],
-      ["On ", n(days.length), " days at most ", pct(cpu), " CPU and ", pct(mem), " memory of the limit, at peak times too."],
-    ),
-    ["Du kannst die Limits senken und Ressourcen sparen.", "You can lower the limits and save resources."],
+    say("Limits sind großzügig", "Limits are generous"),
+    say(`An ${days.length} Tagen höchstens ${peakCpu[0]} CPU und ${peakMem[0]} Arbeitsspeicher des Limits, auch zu Stoßzeiten.`, `On ${days.length} days at most ${peakCpu[1]} CPU and ${peakMem[1]} memory of the limit, at peak times too.`),
+    say("Du kannst die Limits senken und Ressourcen sparen.", "You can lower the limits and save resources."),
     docs("sizing"),
   );
 };
@@ -332,19 +332,22 @@ export const disk: Rule = (x, t) => {
   const daysLeft = growthPerDay && growthPerDay > 0 ? free / growthPerDay : null;
   const soon = daysLeft !== null && daysLeft <= t.diskDaysLeft;
   if (!soon && used < t.diskUsed) return null;
-  const extras: [string, string][] = [];
-  if (x.disk.uploads && x.disk.uploads > total * 0.3) extras.push(say(["Uploads belegen ", size(x.disk.uploads)], ["uploads take ", size(x.disk.uploads)]));
-  if (x.disk.versions >= 50_000) extras.push(say([n(x.disk.versions), " alte Versionen"], [n(x.disk.versions), " old versions"]));
-  if (x.disk.trashedPages >= 1000) extras.push(say([n(x.disk.trashedPages), " Seiten im Papierkorb"], [n(x.disk.trashedPages), " pages in the trash"]));
-  const head = soon
-    ? say(["Wachsen Flowplans Daten weiter um ", size(growthPerDay!), " pro Tag, ist der Speicherplatz in etwa ", n(Math.max(0, Math.floor(daysLeft!))), " Tagen voll (", pct(used), " belegt)"], ["If Flowplan's data keeps growing by ", size(growthPerDay!), " a day, the disk is full in about ", n(Math.max(0, Math.floor(daysLeft!))), " days (", pct(used), " used)"])
-    : say(["Der Speicherplatz ist zu ", pct(used), " belegt (", size(free), " frei)"], ["The disk is ", pct(used), " used (", size(free), " free)"]);
+  const [share, room, grows, left] = [pct(used), size(free), size(growthPerDay ?? 0), n(Math.max(0, Math.floor(daysLeft ?? 0)))];
+  const reasons: Sentence[] = [
+    soon
+      ? say(`Wachsen Flowplans Daten weiter um ${grows[0]} pro Tag, ist der Speicherplatz in etwa ${left[0]} Tagen voll (${share[0]} belegt).`, `If Flowplan's data keeps growing by ${grows[1]} a day, the disk is full in about ${left[1]} days (${share[1]} used).`)
+      : say(`Der Speicherplatz ist zu ${share[0]} belegt (${room[0]} frei).`, `The disk is ${share[1]} used (${room[1]} free).`),
+  ];
+  const [uploads, versions, trashed] = [size(x.disk.uploads ?? 0), n(x.disk.versions), n(x.disk.trashedPages)];
+  if (x.disk.uploads && x.disk.uploads > total * 0.3) reasons.push(say(`Uploads belegen ${uploads[0]}.`, `Uploads take ${uploads[1]}.`));
+  if (x.disk.versions >= 50_000) reasons.push(say(`Es sind ${versions[0]} alte Versionen gespeichert.`, `${versions[1]} old versions are stored.`));
+  if (x.disk.trashedPages >= 1000) reasons.push(say(`Im Papierkorb liegen ${trashed[0]} Seiten.`, `${trashed[1]} pages are in the trash.`));
   return make(
     "disk",
     soon && daysLeft! <= 7 ? "warn" : used >= 0.95 ? "warn" : "info",
-    ["Speicherplatz wird knapp", "Disk space is running out"],
-    [[head[0], ...extras.map((e) => e[0])].join("; ") + ".", [head[1], ...extras.map((e) => e[1])].join("; ") + "."],
-    ["Räum auf (Papierkorb, Versionen, große Uploads), vergrößere das Volume oder lagere Dateien auf S3 aus.", "Clean up (trash, versions, large uploads), grow the volume or move files to S3."],
+    say("Speicherplatz wird knapp", "Disk space is running out"),
+    reasons,
+    say("Räum auf (Papierkorb, Versionen, große Uploads), vergrößere das Volume oder lagere Dateien auf S3 aus.", "Clean up (trash, versions, large uploads), grow the volume or move files to S3."),
     docs("configuration-storage"),
   );
 };
@@ -355,16 +358,17 @@ export const sqlitePostgres: Rule = (x, t) => {
   const slowWrites = x.database.commandP95 !== null && x.database.commandP95 >= 1000;
   const longLocks = x.database.transactionMaxSeconds !== null && x.database.transactionMaxSeconds >= 2;
   if (peak < t.sqliteActive && !(slowWrites && peak >= t.sqliteActive / 2) && !longLocks) return null;
-  const parts: [string, string][] = [];
-  if (peak) parts.push(say(["bis zu ", n(peak), " Personen gleichzeitig aktiv"], ["up to ", n(peak), " people active at once"]));
-  if (slowWrites) parts.push(say(["Änderungen brauchen bis zu ", seconds(x.database.commandP95!), " (p95)"], ["changes take up to ", seconds(x.database.commandP95!), " (p95)"]));
-  if (longLocks) parts.push(say(["eine Schreibsperre von SQLite hielt ", seconds(x.database.transactionMaxSeconds! * 1000)], ["a SQLite write lock was held ", seconds(x.database.transactionMaxSeconds! * 1000)]));
+  const reasons: Sentence[] = [];
+  if (peak) reasons.push(say(`Bis zu ${n(peak)[0]} Personen sind gleichzeitig aktiv.`, `Up to ${n(peak)[1]} people are active at once.`));
+  if (slowWrites) reasons.push(say(`Änderungen brauchen bis zu ${seconds(x.database.commandP95!)[0]} (p95).`, `Changes take up to ${seconds(x.database.commandP95!)[1]} (p95).`));
+  if (longLocks) reasons.push(say(`Eine Schreibsperre von SQLite hielt ${seconds(x.database.transactionMaxSeconds! * 1000)[0]}.`, `A SQLite write lock was held for ${seconds(x.database.transactionMaxSeconds! * 1000)[1]}.`));
+  reasons.push(say("SQLite lässt immer nur einen Schreibvorgang zu.", "SQLite allows only one write at a time."));
   return make(
     "sqlite-postgres",
     "info",
-    ["Wechsel zu PostgreSQL erwägen", "Consider moving to PostgreSQL"],
-    [capitalize(parts.map((p) => p[0]).join(", ")) + " – SQLite lässt immer nur einen Schreibvorgang zu.", capitalize(parts.map((p) => p[1]).join(", ")) + " – SQLite allows only one write at a time."],
-    ["Mit PostgreSQL laufen Schreibvorgänge parallel, und später auch mehrere Instanzen.", "With PostgreSQL writes run in parallel, and later several instances too."],
+    say("Wechsel zu PostgreSQL erwägen", "Consider moving to PostgreSQL"),
+    reasons,
+    say("Mit PostgreSQL laufen Schreibvorgänge parallel, und später auch mehrere Instanzen.", "With PostgreSQL writes run in parallel, and later several instances too."),
     docs("postgresql"),
   );
 };
@@ -373,18 +377,18 @@ export const backup: Rule = (x, t) => {
   const b = x.setup.backup;
   if (x.setup.litestream && b.enabled && !b.error) return null;
   if (!b.enabled && !x.setup.litestream)
-    return make("backup", "warn", ["Keine Sicherung eingerichtet", "No backup set up"], ["Weder die geplante Sicherung noch Litestream ist eingeschaltet.", "Neither the scheduled backup nor Litestream is switched on."], ["Schalte die geplante Sicherung ein oder richte Litestream mit S3 ein.", "Switch on the scheduled backup or set up Litestream with S3."], docs("storage-and-backups"));
+    return make("backup", "warn", say("Keine Sicherung eingerichtet", "No backup set up"), say("Weder die geplante Sicherung noch Litestream ist eingeschaltet.", "Neither the scheduled backup nor Litestream is switched on."), say("Schalte die geplante Sicherung ein oder richte Litestream mit S3 ein.", "Switch on the scheduled backup or set up Litestream with S3."), docs("storage-and-backups"));
   if (!b.enabled) return null;
   const age = b.lastAt === null ? null : (x.now - b.lastAt) / DAY;
   if (b.error)
-    return make("backup", "warn", ["Die letzte Sicherung ist fehlgeschlagen", "The last backup failed"], say(["Fehler: ", b.error.slice(0, 120)], ["Error: ", b.error.slice(0, 120)]), ["Prüf das Ziel der Sicherung und starte sie von Hand.", "Check the backup's target and start it by hand."], docs("storage-and-backups"));
+    return make("backup", "warn", say("Die letzte Sicherung ist fehlgeschlagen", "The last backup failed"), say(`Fehler: ${b.error.slice(0, 120)}`, `Error: ${b.error.slice(0, 120)}`), say("Prüf das Ziel der Sicherung und starte sie von Hand.", "Check the backup's target and start it by hand."), docs("storage-and-backups"));
   if (age === null || age >= t.backupAgeDays)
     return make(
       "backup",
       "warn",
-      ["Sicherung ist alt", "Backup is old"],
-      age === null ? ["Es gibt noch keine Sicherung.", "There is no backup yet."] : say(["Die letzte Sicherung ist ", n(Math.floor(age)), " Tage alt."], ["The last backup is ", n(Math.floor(age)), " days old."]),
-      ["Prüf, ob die geplante Sicherung läuft.", "Check that the scheduled backup runs."],
+      say("Sicherung ist alt", "Backup is old"),
+      age === null ? say("Es gibt noch keine Sicherung.", "There is no backup yet.") : say(`Die letzte Sicherung ist ${n(Math.floor(age))[0]} Tage alt.`, `The last backup is ${n(Math.floor(age))[1]} days old.`),
+      say("Prüf, ob die geplante Sicherung läuft.", "Check that the scheduled backup runs."),
       docs("storage-and-backups"),
     );
   return null;
@@ -393,7 +397,7 @@ export const backup: Rule = (x, t) => {
 export const mail: Rule = (x) =>
   x.setup.mail
     ? null
-    : make("mail", "info", ["Kein E-Mail-Versand", "No e-mail delivery"], ["SMTP ist nicht eingerichtet: Einladungen, Passwort-Links und Warnungen gehen nicht per E-Mail raus.", "SMTP is not set up: invitations, password links and alerts are not sent by e-mail."], ["Trag einen SMTP-Server ein.", "Enter an SMTP server."], docs("configuration-integrations"));
+    : make("mail", "info", say("Kein E-Mail-Versand", "No e-mail delivery"), say("SMTP ist nicht eingerichtet: Einladungen, Passwort-Links und Warnungen gehen nicht per E-Mail raus.", "SMTP is not set up: invitations, password links and alerts are not sent by e-mail."), say("Trag einen SMTP-Server ein.", "Enter an SMTP server."), docs("configuration-integrations"));
 
 export const update: Rule = (x) => {
   if (!x.setup.latest || !x.setup.version) return null;
@@ -402,21 +406,21 @@ export const update: Rule = (x) => {
   return make(
     "update",
     behind >= 2 ? "warn" : "info",
-    ["Neue Version verfügbar", "New version available"],
-    say(["Hier läuft ", x.setup.version, ", aktuell ist ", x.setup.latest, "."], ["This runs ", x.setup.version, ", the current one is ", x.setup.latest, "."]),
-    ["Aktualisiere das Image – Sicherheitskorrekturen kommen nur mit neuen Versionen.", "Update the image – security fixes only come with new versions."],
+    say("Neue Version verfügbar", "New version available"),
+    say(`Hier läuft ${x.setup.version}, aktuell ist ${x.setup.latest}.`, `This runs ${x.setup.version}, the current one is ${x.setup.latest}.`),
+    say("Aktualisiere das Image – Sicherheitskorrekturen kommen nur mit neuen Versionen.", "Update the image – security fixes only come with new versions."),
     docs("operations"),
   );
 };
 
 export const https: Rule = (x) =>
   x.setup.plainHttp
-    ? make("https", "warn", ["Ohne HTTPS erreichbar", "Reachable without HTTPS"], ["APP_URL ist eine http-Adresse: Passwörter gehen unverschlüsselt durchs Netz, Passkeys und die Apps funktionieren nicht.", "APP_URL is an http address: passwords cross the network unencrypted, passkeys and the apps do not work."], ["Setz einen Reverse Proxy mit TLS davor und stell APP_URL auf https.", "Put a reverse proxy with TLS in front and set APP_URL to https."], docs("coolify-and-proxy"))
+    ? make("https", "warn", say("Ohne HTTPS erreichbar", "Reachable without HTTPS"), say("APP_URL ist eine http-Adresse: Passwörter gehen unverschlüsselt durchs Netz, Passkeys und die Apps funktionieren nicht.", "APP_URL is an http address: passwords cross the network unencrypted, passkeys and the apps do not work."), say("Setz einen Reverse Proxy mit TLS davor und stell APP_URL auf https.", "Put a reverse proxy with TLS in front and set APP_URL to https."), docs("coolify-and-proxy"))
     : null;
 
 export const metricsToken: Rule = (x) =>
   x.setup.metricsToken !== null && x.setup.metricsToken.length < 24
-    ? make("metrics-token", "warn", ["Schwacher Token für /api/metrics", "Weak token for /api/metrics"], say(["FLOWPLAN_METRICS_TOKEN hat nur ", n(x.setup.metricsToken.length), " Zeichen."], ["FLOWPLAN_METRICS_TOKEN has only ", n(x.setup.metricsToken.length), " characters."]), ["Nimm einen zufälligen Token mit mindestens 32 Zeichen.", "Use a random token of at least 32 characters."], docs("monitoring"))
+    ? make("metrics-token", "warn", say("Schwacher Token für /api/metrics", "Weak token for /api/metrics"), say(`FLOWPLAN_METRICS_TOKEN hat nur ${x.setup.metricsToken.length} Zeichen.`, `FLOWPLAN_METRICS_TOKEN has only ${x.setup.metricsToken.length} characters.`), say("Nimm einen zufälligen Token mit mindestens 32 Zeichen.", "Use a random token of at least 32 characters."), docs("monitoring"))
     : null;
 
 // Calls that could not connect, and no TURN server to relay: people
@@ -427,9 +431,9 @@ export const callsTurn: Rule = (x) =>
     ? make(
         "calls-turn",
         "warn",
-        ["Anrufe ohne TURN-Server", "Calls without a TURN server"],
+        say("Anrufe ohne TURN-Server", "Calls without a TURN server"),
         say(`In den letzten 7 Tagen kamen ${x.calls.failed} Verbindungen in Anrufen nicht zustande – meist hinter strengen Firewalls, die nur ein TURN-Server überbrückt.`, `In the last 7 days, ${x.calls.failed} connections in calls did not come about – mostly behind strict firewalls that only a TURN server bridges.`),
-        ["Richte einen TURN-Server ein (coturn im Compose-Profil „calls“) und setz TURN_URLS und TURN_SECRET.", "Set up a TURN server (coturn in the Compose profile “calls”) and set TURN_URLS and TURN_SECRET."],
+        say("Richte einen TURN-Server ein (coturn im Compose-Profil „calls“) und setz TURN_URLS und TURN_SECRET.", "Set up a TURN server (coturn in the Compose profile “calls”) and set TURN_URLS and TURN_SECRET."),
         docs("calls"),
         { failed: x.calls.failed },
       )
@@ -443,21 +447,21 @@ export const callsStun: Rule = (x) =>
     ? make(
         "calls-stun",
         "info",
-        ["Anrufe über Googles STUN-Server", "Calls through Google's STUN server"],
-        ["Calls nutzen Googles STUN-Server; dabei sieht Google die IP-Adressen der Teilnehmenden.", "Calls use Google's STUN server; Google sees the IP addresses of the participants."],
-        ["Richte einen eigenen TURN/STUN ein (Compose-Profil „calls“) oder schalte es mit STUN_URLS=none ab.", "Set up your own TURN/STUN (Compose profile “calls”) or switch it off with STUN_URLS=none."],
+        say("Anrufe über Googles STUN-Server", "Calls through Google's STUN server"),
+        say("Calls nutzen Googles STUN-Server; dabei sieht Google die IP-Adressen der Teilnehmenden.", "Calls use Google's STUN server; Google sees the IP addresses of the participants."),
+        say("Richte einen eigenen TURN/STUN ein (Compose-Profil „calls“) oder schalte es mit STUN_URLS=none ab.", "Set up your own TURN/STUN (Compose profile “calls”) or switch it off with STUN_URLS=none."),
         docs("calls"),
       )
     : null;
 
 // A known cause per kind of route, for the reason.
-function routeCause(route: string, backlog: number): [string, string] {
-  if (/\/search|search\./.test(route) && backlog >= 500) return say([" – der Suchindex wird gerade neu aufgebaut (", n(backlog), " Einträge warten)"], [" – the search index is being rebuilt (", n(backlog), " entries waiting)"]);
-  if (/rows|database|views|collection/.test(route)) return [" – meist eine sehr große Datenbankansicht (Filter, Gruppen oder Formeln über viele Einträge)", " – usually a very large database view (filters, groups or formulas over many records)"];
-  if (/export|archive|backup/.test(route)) return [" – Exporte und Sicherungen dauern bei großen Bereichen lange", " – exports and backups take long for large spaces"];
-  if (/import/.test(route)) return [" – ein großer Import", " – a large import"];
-  if (/\(pages\)/.test(route)) return [" – das erste Laden der Seiten (Rendern auf dem Server)", " – the first load of pages (rendering on the server)"];
-  return ["", ""];
+function routeCause(route: string, backlog: number): [string, string] | null {
+  if (/\/search|search\./.test(route) && backlog >= 500) return say(`Der Suchindex wird gerade neu aufgebaut (${n(backlog)[0]} Einträge warten).`, `The search index is being rebuilt (${n(backlog)[1]} entries waiting).`);
+  if (/rows|database|views|collection/.test(route)) return say("Der Grund ist meist eine sehr große Datenbankansicht (Filter, Gruppen oder Formeln über viele Einträge).", "The reason is usually a very large database view (filters, groups or formulas over many records).");
+  if (/export|archive|backup/.test(route)) return say("Exporte und Sicherungen dauern bei großen Bereichen lange.", "Exports and backups take long for large spaces.");
+  if (/import/.test(route)) return say("Der Grund ist ein großer Import.", "The reason is a large import.");
+  if (/\(pages\)/.test(route)) return say("Gemessen ist das erste Laden der Seiten (Rendern auf dem Server).", "This is the first load of pages (rendering on the server).");
+  return null;
 }
 // Requests to the AI provider are left out: their time is the model's,
 // mostly streamed while the person already reads the answer, and the AI
@@ -468,15 +472,17 @@ export const slowEndpoints: Rule = (x, t) => {
   if (!slow.length) return null;
   const top = slow[0];
   const cause = routeCause(top.route, x.searchBacklog);
+  const [took, limit, more] = [seconds(top.p95!), n(t.slowRouteMs / 1000, 1), slow.length - 1];
+  const reasons: Sentence[] = [say(`${top.route} braucht p95 ${took[0]} bei ${n(top.requests)[0]} Anfragen.`, `${top.route} takes p95 ${took[1]} over ${n(top.requests)[1]} requests.`)];
+  if (cause) reasons.push(cause);
+  if (more === 1) reasons.push(say(`Ein weiterer Endpunkt liegt über ${limit[0]} s.`, `One more endpoint is above ${limit[1]} s.`));
+  else if (more) reasons.push(say(`${more} weitere Endpunkte liegen über ${limit[0]} s.`, `${more} more endpoints are above ${limit[1]} s.`));
   return make(
     "slow-endpoints",
     (top.p95 ?? 0) >= t.slowRouteMs * 3 ? "warn" : "info",
-    ["Langsame Endpunkte", "Slow endpoints"],
-    say(
-      [top.route, " braucht p95 ", seconds(top.p95!), " bei ", n(top.requests), " Anfragen", cause, slow.length > 1 ? [`; ${slow.length - 1} weitere über ${n(t.slowRouteMs / 1000, 1)[0]} s`, ""] : "", "."],
-      [top.route, " takes p95 ", seconds(top.p95!), " over ", n(top.requests), " requests", cause, slow.length > 1 ? ["", `; ${slow.length - 1} more above ${n(t.slowRouteMs / 1000, 1)[1]} s`] : "", "."],
-    ),
-    ["Sieh dir unter Überwachung → Server an, was die Zeit braucht.", "See under Monitoring → Server what takes the time."],
+    say("Langsame Endpunkte", "Slow endpoints"),
+    reasons,
+    say("Sieh dir unter Überwachung → Server an, was die Zeit braucht.", "See under Monitoring → Server what takes the time."),
     docs("monitoring"),
   );
 };
@@ -489,9 +495,12 @@ export const documentsPerPerson: Rule = (x, t) => {
   return make(
     "documents-per-person",
     "info",
-    ["Viele offene Dokumente je Person", "Many open documents per person"],
-    say([n(x.live.documents), " Dokumente sind live geöffnet bei ", n(people), " aktiven Personen (", n(per, 1), " je Person, ", n(x.live.connections), " Verbindungen)."], [n(x.live.documents), " documents are open live with ", n(people), " active people (", n(per, 1), " per person, ", n(x.live.connections), " connections)."]),
-    ["Jedes offene Dokument hält eine Verbindung und Speicher – viele Tabs mit Seiten sind der übliche Grund.", "Every open document holds a connection and memory – many tabs with pages are the usual reason."],
+    say("Viele offene Dokumente je Person", "Many open documents per person"),
+    say(
+      `${n(x.live.documents)[0]} Dokumente sind live geöffnet bei ${n(people)[0]} aktiven Personen (${n(per, 1)[0]} je Person, ${n(x.live.connections)[0]} Verbindungen).`,
+      `${n(x.live.documents)[1]} documents are open live with ${n(people)[1]} active people (${n(per, 1)[1]} per person, ${n(x.live.connections)[1]} connections).`,
+    ),
+    say("Jedes offene Dokument hält eine Verbindung und Speicher – viele Tabs mit Seiten sind der übliche Grund.", "Every open document holds a connection and memory – many tabs with pages are the usual reason."),
     docs("sizing"),
   );
 };
@@ -512,12 +521,12 @@ export const aiLatency: Rule = (x, t) => {
   return make(
     "ai-latency",
     "info",
-    ["KI antwortet langsam", "AI answers slowly"],
+    say("KI antwortet langsam", "AI answers slowly"),
     say(
       `KI-Antworten im Schreibassistenten, auf Fragen, in Datenbanken und zu Handschrift brauchten p95 ${p95de} (${countDe} Anfragen in den letzten 7 Tagen; Zusammenfassungen, Pläne und andere lange Aufgaben nicht mitgezählt).`,
       `AI answers in the writing assistant, to questions, in databases and for handwriting took p95 ${p95en} (${countEn} requests in the last 7 days; summaries, plans and other long tasks not counted).`,
     ),
-    ["Ein kleineres oder schnelleres Modell (oder mehr Leistung für Ollama) hilft.", "A smaller or faster model (or more power for Ollama) helps."],
+    say("Ein kleineres oder schnelleres Modell (oder mehr Leistung für Ollama) hilft.", "A smaller or faster model (or more power for Ollama) helps."),
     docs("ai"),
   );
 };
@@ -526,19 +535,24 @@ export const aiCosts: Rule = (x, t) => {
   if (!x.ai.enabled) return null;
   const [costNow, costBefore] = x.ai.cost;
   const [tokNow, tokBefore] = x.ai.tokens;
-  const parts: [string, string][] = [];
-  if (costNow !== null && costBefore !== null && costBefore > 0 && costNow / costBefore >= t.aiGrowth && costNow >= 1)
-    parts.push(say(["die Kosten der letzten 7 Tage sind auf ", money(costNow, x.ai.currency), " gestiegen (das ", n(costNow / costBefore, 1), "-Fache der 7 Tage davor)"], ["the cost of the last 7 days rose to ", money(costNow, x.ai.currency), " (", n(costNow / costBefore, 1), " times the 7 days before)"]));
-  else if (costNow === null && tokBefore > 0 && tokNow / tokBefore >= t.aiGrowth && tokNow >= 100_000)
-    parts.push(say(["die Tokens der letzten 7 Tage sind auf das ", n(tokNow / tokBefore, 1), "-Fache gestiegen"], ["the tokens of the last 7 days rose to ", n(tokNow / tokBefore, 1), " times"]));
-  if (!parts.length) return null;
-  if (x.ai.topFeature && x.ai.topFeature.share >= t.aiFeatureShare) parts.push(say(["„", x.ai.topFeature.feature, "“ braucht ", pct(x.ai.topFeature.share), " davon"], ["“", x.ai.topFeature.feature, "” uses ", pct(x.ai.topFeature.share), " of it"]));
+  const reasons: Sentence[] = [];
+  if (costNow !== null && costBefore !== null && costBefore > 0 && costNow / costBefore >= t.aiGrowth && costNow >= 1) {
+    const [cost, times] = [money(costNow, x.ai.currency), n(costNow / costBefore, 1)];
+    reasons.push(say(`Die Kosten der letzten 7 Tage sind auf ${cost[0]} gestiegen (das ${times[0]}-Fache der 7 Tage davor).`, `The cost of the last 7 days rose to ${cost[1]} (${times[1]} times the 7 days before).`));
+  } else if (costNow === null && tokBefore > 0 && tokNow / tokBefore >= t.aiGrowth && tokNow >= 100_000) {
+    const times = n(tokNow / tokBefore, 1);
+    reasons.push(say(`Die Tokens der letzten 7 Tage sind auf das ${times[0]}-Fache gestiegen.`, `The tokens of the last 7 days rose to ${times[1]} times.`));
+  }
+  if (!reasons.length) return null;
+  const top = x.ai.topFeature;
+  if (top && top.share >= t.aiFeatureShare) reasons.push([...say(`„${top.feature[0]}“ braucht ${pct(top.share)[0]} davon.`, `“${top.feature[1]}” uses ${pct(top.share)[1]} of it.`), top.feature]);
+  reasons.push(say("Grenzen je Arbeitsbereich gibt es nicht.", "There are no limits per workspace."));
   return make(
     "ai-costs",
     "warn",
-    ["KI-Kosten steigen", "AI costs are rising"],
-    [capitalize(parts.map((p) => p[0]).join("; ")) + ". Grenzen je Arbeitsbereich gibt es nicht.", capitalize(parts.map((p) => p[1]).join("; ")) + ". There are no limits per workspace."],
-    ["Senk das Limit je Person und Stunde (FLOWPLAN_AI_REQUESTS_PER_HOUR), schalte die teuerste Funktion ab oder nimm ein günstigeres Modell.", "Lower the limit per person and hour (FLOWPLAN_AI_REQUESTS_PER_HOUR), switch off the most expensive feature or use a cheaper model."],
+    say("KI-Kosten steigen", "AI costs are rising"),
+    reasons,
+    say("Senk das Limit je Person und Stunde (FLOWPLAN_AI_REQUESTS_PER_HOUR), schalte die teuerste Funktion ab oder nimm ein günstigeres Modell.", "Lower the limit per person and hour (FLOWPLAN_AI_REQUESTS_PER_HOUR), switch off the most expensive feature or use a cheaper model."),
     docs("ai"),
   );
 };
@@ -556,15 +570,16 @@ export const memoryGrowth: Rule = (x, t) => {
   const morePeople = peopleThen > 0 ? peopleNow / peopleThen - 1 : peopleNow > 0 ? 1 : 0;
   // A restart in between resets the memory: no steady growth then.
   if (!steady || growth < t.memGrowth || morePeople >= growth / 2 || days.some((d) => d.gaps > 0)) return null;
+  const [from, to, plus] = [size(first.rssFirst), size(last.rssLast), pct(growth)];
   return make(
     "memory-growth",
     "warn",
-    ["Arbeitsspeicher wächst ohne mehr Nutzung", "Memory grows without more use"],
+    say("Arbeitsspeicher wächst ohne mehr Nutzung", "Memory grows without more use"),
     say(
-      ["Flowplan belegt seit ", n(days.length), " Tagen immer mehr Arbeitsspeicher (", size(first.rssFirst), " → ", size(last.rssLast), ", +", pct(growth), "), die Zahl der Personen blieb gleich – vielleicht ein Speicherleck."],
-      ["Flowplan has used more and more memory for ", n(days.length), " days (", size(first.rssFirst), " → ", size(last.rssLast), ", +", pct(growth), "), while the number of people stayed the same – possibly a memory leak."],
+      `Flowplan belegt seit ${days.length} Tagen immer mehr Arbeitsspeicher (${from[0]} → ${to[0]}, +${plus[0]}), die Zahl der Personen blieb gleich – vielleicht ein Speicherleck.`,
+      `Flowplan has used more and more memory for ${days.length} days (${from[1]} → ${to[1]}, +${plus[1]}), while the number of people stayed the same – possibly a memory leak.`,
     ),
-    ["Kopier die Debug-Daten in einen Fehlerbericht; ein Neustart gibt den Speicher bis dahin frei.", "Copy the debug data into a bug report; a restart frees the memory until then."],
+    say("Kopier die Debug-Daten in einen Fehlerbericht; ein Neustart gibt den Speicher bis dahin frei.", "Copy the debug data into a bug report; a restart frees the memory until then."),
     docs("monitoring"),
     { rss: days.map((d) => ({ day: new Date(d.day).toISOString().slice(0, 10), first: d.rssFirst, last: d.rssLast, activePeak: d.activePeak })) },
   );
@@ -579,9 +594,9 @@ export const errorJump: Rule = (x, t) => {
   return make(
     "error-jump",
     "warn",
-    ["Fehlerquote gesprungen", "Error rate jumped"],
-    say(["", pct(now), " der Anfragen der letzten 24 Stunden endeten mit einem Serverfehler (5xx), am Tag davor ", pct(before), "."], ["", pct(now), " of the requests of the last 24 hours ended in a server error (5xx), the day before ", pct(before), "."]),
-    ["Sieh in die Ereignisse und das Log des Containers; die Debug-Daten helfen in einem Fehlerbericht.", "Check the events and the container's log; the debug data help in a bug report."],
+    say("Fehlerquote gesprungen", "Error rate jumped"),
+    say(`${pct(now)[0]} der Anfragen der letzten 24 Stunden endeten mit einem Serverfehler (5xx), am Tag davor ${pct(before)[0]}.`, `${pct(now)[1]} of the requests of the last 24 hours ended in a server error (5xx), the day before ${pct(before)[1]}.`),
+    say("Sieh in die Ereignisse und das Log des Containers; die Debug-Daten helfen in einem Fehlerbericht.", "Check the events and the container's log; the debug data help in a bug report."),
     docs("monitoring"),
     { requests: x.errors.requests, errors: x.errors.errors, previous: p },
   );
@@ -593,11 +608,11 @@ export const restarts: Rule = (x, t) => {
   return make(
     "restarts",
     "warn",
-    ["Häufige Neustarts", "Frequent restarts"],
+    say("Häufige Neustarts", "Frequent restarts"),
     count === 1
       ? say("Flowplan war in den letzten 7 Tagen einmal für mehr als 5 Minuten weg (Neustarts oder Ausfälle).", "Flowplan was gone for more than 5 minutes once in the last 7 days (restarts or outages).")
       : say(`Flowplan war in den letzten 7 Tagen ${n(count)[0]} Mal für mehr als 5 Minuten weg (Neustarts oder Ausfälle).`, `Flowplan was gone for more than 5 minutes ${n(count)[1]} times in the last 7 days (restarts or outages).`),
-    ["Prüf, ob der Container wegen zu wenig Arbeitsspeicher beendet wird (OOM); die Debug-Daten helfen in einem Fehlerbericht.", "Check whether the container is stopped for lack of memory (OOM); the debug data help in a bug report."],
+    say("Prüf, ob der Container wegen zu wenig Arbeitsspeicher beendet wird (OOM); die Debug-Daten helfen in einem Fehlerbericht.", "Check whether the container is stopped for lack of memory (OOM); the debug data help in a bug report."),
     docs("monitoring"),
     { gaps: x.days.map((d) => ({ day: new Date(d.day).toISOString().slice(0, 10), gaps: d.gaps, memPeak: Math.round(d.memPeak * 100) / 100 })) },
   );
