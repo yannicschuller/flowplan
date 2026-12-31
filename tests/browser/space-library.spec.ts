@@ -245,7 +245,9 @@ test("sub-spaces as shelves inside one space (#2014)", async ({ page }, info) =>
   await page.goto(`/#page=${leaf}`);
   await expect(page.getByRole("navigation", { name: "Im Buch" }).getByRole("link", { name: "Norden", exact: true })).toBeVisible();
   if (!mobile) {
-    await page.locator(".breadcrumb-path").getByRole("link", { name, exact: true }).click();
+    // Five levels: the path folds its middle into "…".
+    await page.locator(".breadcrumb-path .breadcrumb-more-button").click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#library/${shelf}$`));
   }
 
