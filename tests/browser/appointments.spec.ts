@@ -200,7 +200,9 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     expect(state()).toBe("confirmed");
 
     // The member sees who booked, with the answer.
+    // Away from the settings and back, so they load what was booked meanwhile.
     await own.goto(`${origin}/#meetings`);
+    await expect(own.getByRole("heading", { name: "Terminbuchung", exact: true })).toHaveCount(0);
     await own.goto(`${origin}/#settings/appointments`);
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
