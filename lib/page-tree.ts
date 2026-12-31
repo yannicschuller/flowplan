@@ -167,6 +167,8 @@ export async function duplicatePages(
       );
       sourceRows.set(p.id, rs);
       for (const r of rs) rowIds.set(r.id, id());
+      // Views name record templates too (#2004).
+      for (const t of await all<{ id: string }>("SELECT id FROM row_templates WHERE page_id=?", p.id)) rowIds.set(t.id, id());
       // For linked views of it in the copied documents (read ahead: the
       // HTML is rewritten synchronously below).
       const d = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", p.id);
@@ -397,7 +399,7 @@ export async function duplicatePages(
           html: string;
           is_default: number;
         }>("SELECT * FROM row_templates WHERE page_id=? ORDER BY created_at", p.id)) {
-          templates.set(t.id, id());
+          templates.set(t.id, rowIds.get(t.id) || id());
           await run(
             "INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)",
             templates.get(t.id)!,

@@ -926,6 +926,8 @@ export type View = {
   })[];
   groupBy?: string;
   default?: boolean;
+  /** Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
+  template?: string;
   tree?: boolean;
   wip?: Record<string, {
     max: number;
@@ -5575,6 +5577,8 @@ export type CommandDatabaseUpdate = {
     })[];
     groupBy?: string;
     default?: boolean;
+    /** Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
+    template?: string;
     tree?: boolean;
     wip?: Record<string, {
       max: number;
@@ -5648,6 +5652,8 @@ export type CommandRowCreate = {
   cells?: Record<string, unknown>;
   /** Record template to start from */
   templateId?: string;
+  /** Since 0.17.2 (#2004): a `templateId` that no longer exists counts as not given instead of answering 404 */
+  templateOptional?: boolean;
   /** Own ID (idempotent: repeating the call is a no-op) */
   rowId?: string;
   /** IANA time zone for the day of `now` defaults and template placeholders (default UTC) */

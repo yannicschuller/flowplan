@@ -110,6 +110,8 @@ Through the [API](/openapi), `page.create` takes the values in the `properties` 
 
 In a database, **Record templates** opens the templates for records: property values and content are applied to every new record. One template can be the default, so that **New** uses it automatically.
 
+The arrow next to **New** lists the templates (with search from eight on). The pin beside a template makes it the default of this view: **New** uses it there, also in a [linked view](/views), instead of the database's default. On phones, choose under **Template** when adding a record. {since=0.17.2}
+
 A template is made from a record: write the content, then **Save as template**. To change a template, choose **Edit** next to it in **Record templates** – a draft opens as a record; save it with **Save as template** and, under **Save as**, **Replace “…”**. The template keeps its role as default template and in automations. You can delete the draft record afterwards.
 
 ### Placeholders

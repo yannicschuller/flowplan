@@ -324,6 +324,9 @@ export type View = {
   default?: boolean;
   id: string;
   name: string;
+  // The record template "New" uses in this view (#2004,
+  // lib/view-template.ts); one that is gone counts as none.
+  template?: string;
   type:
     | "table"
     | "board"

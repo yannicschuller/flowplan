@@ -44,6 +44,8 @@ export function remapViewReferences(
   };
   return remapViewRows(views, mapping, scope).map((v) => ({
     ...v,
+    // Its record template, where the mapping has the copied ones (#2004).
+    ...(v.template ? { template: mapping.get(v.template) ?? v.template } : {}),
     filters: v.filters.map(remap),
     ...(v.groupSettings &&
     ((v.groupBy && relations.has(v.groupBy)) ||

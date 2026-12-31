@@ -110,6 +110,8 @@ Bringt die gewählte Vorlage [Eigenschaften](/page-tags#tags-und-eigenschaften) 
 
 In einer Datenbank öffnet **Datensatzvorlagen** die Vorlagen für Einträge: Eigenschaftswerte und Inhalt werden bei jedem neuen Eintrag übernommen. Eine Vorlage kann Standard sein, sodass **Neu** sie automatisch nutzt.
 
+Der Pfeil neben **Neu** zeigt die Vorlagen, ab acht mit Suchfeld. Die Nadel neben einer Vorlage macht sie zum Standard dieser Ansicht: **Neu** nutzt sie dort statt der Standardvorlage der Datenbank, auch in einer [verknüpften Ansicht](/views). Ein zweiter Klick hebt das auf. Auf dem Handy wählst du sie beim Anlegen unter **Vorlage**. {since=0.17.2}
+
 Eine Vorlage entsteht aus einem Eintrag: Inhalt schreiben, dann **Als Vorlage speichern**. Zum Ändern wählst du in **Datensatzvorlagen** bei der Vorlage **Bearbeiten** – ein Entwurf öffnet sich als Eintrag; speichere ihn mit **Als Vorlage speichern** und unter **Speichern als** mit **„…“ ersetzen**. Die Vorlage behält dabei ihre Rolle als Standardvorlage und in Automationen. Den Entwurfseintrag kannst du danach löschen.
 
 ### Platzhalter

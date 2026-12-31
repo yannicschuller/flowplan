@@ -2434,6 +2434,7 @@ export const commandActions: ActionDoc[] = [
       pageId: uuid.describe("Page ID of the database"),
       cells: cells.optional(),
       templateId: z.string().max(100).optional().describe("Record template to start from"),
+      templateOptional: z.boolean().optional().describe("Since 0.17.2 (#2004): a `templateId` that no longer exists counts as not given instead of answering 404"),
       rowId: uuid.optional().describe("Own ID (idempotent: repeating the call is a no-op)"),
       timeZone: z.string().max(100).optional().describe("IANA time zone for the day of `now` defaults and template placeholders (default UTC)"),
       match: z

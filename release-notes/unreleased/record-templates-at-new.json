@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Ein Pfeil neben „Neu“ zeigt die Datensatzvorlagen, ab acht mit Suchfeld. Jede Ansicht kann eine eigene Standardvorlage haben.",
+  "en": "An arrow next to “New” lists the record templates, with a search field from eight on. Each view can have its own default template.",
+  "fr": "Une flèche à côté de « Nouveau » affiche les modèles d’enregistrement, avec un champ de recherche à partir de huit. Chaque vue peut avoir son propre modèle par défaut.",
+  "zh": "“新建”旁的箭头会列出记录模板，达到八个时带搜索框。每个视图都可以有自己的默认模板。",
+  "issues": [
+    2004
+  ]
+}

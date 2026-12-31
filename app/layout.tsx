@@ -96,6 +96,7 @@ import "./ui-theme.css";
 import "./command-palette.css";
 import "./public-site.css";
 import "./moving-date.css";
+import "./record-template-menu.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";

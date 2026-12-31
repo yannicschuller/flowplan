@@ -1482,7 +1482,8 @@ async function importEntries(
       const pageMap = new Map(data.pages.map((p) => [p.id, id()])),
         rowMap = new Map(
           data.pages.flatMap(
-            (p) => p.database?.rows.map((r) => [r.id, id()] as const) || [],
+            // Views name record templates too (#2004).
+            (p) => [...(p.database?.rows || []), ...(p.database?.templates || [])].flatMap((r) => (r.id ? [[r.id, id()] as const] : [])),
           ),
         ),
         fileMap = new Map(data.files.map((f) => [f.id, id()])),
@@ -1771,7 +1772,7 @@ async function importEntries(
           }
           const templateIds = new Map<string, string>();
           for (const t of d.templates) {
-            const tid = id();
+            const tid = (t.id && rowMap.get(t.id)) || id();
             if (t.id) templateIds.set(t.id, tid);
             await run(
               "INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)",
@@ -1905,6 +1906,7 @@ async function importEntries(
                   .parse(payload.rowTemplates)
                   .map((t) => ({
                     ...t,
+                    id: t.id && rowMap.get(t.id),
                     cells: rewriteCells(t.cells, fields),
                     html: rewriteHtml(t.html),
                   }));
@@ -2051,6 +2053,8 @@ async function importEntries(
             );
             for (const row of parsed.rows)
               if (!rowMap.has(row.id)) rowMap.set(row.id, id());
+            for (const t of parsed.rowTemplates || [])
+              if (t.id && !rowMap.has(t.id)) rowMap.set(t.id, id());
             // A template can survive its source page. Keep a virtual source ID
             // so self-relations can still be rebound when it is applied later.
             const sourcePage = parsed.database.page_id;
@@ -2096,6 +2100,7 @@ async function importEntries(
               })),
               rowTemplates: parsed.rowTemplates?.map((t) => ({
                 ...t,
+                id: t.id && rowMap.get(t.id),
                 cells: rewriteCells(t.cells, fields),
                 html: templateHtml(t.html),
               })),
