@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-event-stream-"));
-const { eventStream, MAX_WAITING, UNREAD_MS } = await import("../lib/event-stream");
+const { eventStream, MAX_WAITING, MOST_WAITING, UNREAD_MS } = await import("../lib/event-stream");
 type EventStream = import("../lib/event-stream").EventStream;
 const next = createRequire(import.meta.url);
 const { pipeToNodeResponse } = next("next/dist/server/pipe-readable") as { pipeToNodeResponse: (body: ReadableStream, res: object) => Promise<void> };
@@ -180,6 +180,29 @@ test("one large event, and a slow but steady reader, are no reason", async (t) =
   mock.timers.tick(UNREAD_MS + 1);
   seen.stream!.send(": ping\n\n");
   assert.equal(seen.closed, 1, "it stopped reading");
+});
+
+test("read for ever more slowly than events come: what waits has an end", async () => {
+  const { seen, answer } = watched();
+  const reader = answer(new Request("http://localhost/")).body!.getReader();
+  const event = `data: ${"x".repeat(100_000)}\n\n`;
+  await reader.read();
+  // One event of its own may be larger than all that may wait.
+  seen.stream!.send(`data: ${"x".repeat(MOST_WAITING)}\n\n`);
+  assert.equal(seen.closed, 0);
+  await reader.read();
+  // Three come while one is read.
+  let sent = 0;
+  while (!seen.closed && sent < 3 * MOST_WAITING) {
+    for (let i = 0; i < 3 && !seen.closed; i++) {
+      seen.stream!.send(event);
+      sent += event.length;
+    }
+    if (!seen.closed) await reader.read();
+  }
+  assert.equal(seen.closed, 1);
+  assert.ok(sent > MOST_WAITING && sent < 2 * MOST_WAITING, `cut after ${sent} bytes`);
+  await assert.rejects(reader.read(), { name: "AbortError" });
 });
 
 test("every live channel is opened with it", () => {

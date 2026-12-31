@@ -13,10 +13,13 @@
 //   UNREAD_MS, the stream is cut and what waited is dropped. The browser
 //   opens it again when it is back (components/live-source.ts), and the
 //   page then catches up on what it missed, as after any lost connection.
+//   The same for a connection that is read, but always more slowly than
+//   events come: once MOST_WAITING bytes wait, it starts afresh.
 import { onShutdown } from "./cluster/runtime";
 
 export const MAX_WAITING = 1_000_000;
 export const UNREAD_MS = 30_000;
+export const MOST_WAITING = 16_000_000;
 
 export type EventStream = {
   // One or more events as text. Throws once the stream has ended.
@@ -69,7 +72,9 @@ export function eventStream(req: Request, open: (stream: EventStream) => () => v
           controller.enqueue(bytes);
           sent += bytes.byteLength;
           const waiting = -(controller.desiredSize ?? 0);
-          if (waiting <= 0 || sent - waiting > read) {
+          // Without this event: a single large one is no backlog.
+          if (waiting - bytes.byteLength > MOST_WAITING) end(true);
+          else if (waiting <= 0 || sent - waiting > read) {
             read = sent - waiting;
             readAt = Date.now();
           } else if (waiting > MAX_WAITING && Date.now() - readAt > UNREAD_MS) end(true);
