@@ -11979,6 +11979,32 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-row-avatar img").first().waitFor();
     },
   },
+  // Mail checked by the server (#1981): both switches on, the server's
+  // answers given here (nothing is handed over).
+  {
+    id: "mail-server-fetch",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail settings: checking for new mail on the server",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/server-fetch-settings.tsx", "components/mail/server-fetch.ts", "components/mail/mail-settings.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      let account: object | null = null;
+      await page.route("**/api/mail/fetch", async (route) => {
+        const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { action: string; accountId: string }) : null;
+        if (body) account = { accountId: body.accountId, state: "ok", unread: 3, checkedAt: Date.now(), attachments: body.action === "attachments", note: null, folder: body.action === "attachments" ? { id: "f", title: "Mail attachments" } : null };
+        await route.fulfill({ json: { accounts: account ? [account] : [] } });
+      });
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      const settings = dialog(page, "Mail settings");
+      await settings.getByLabel("Check for new mail on the server").click();
+      await settings.getByLabel("Save attachments on the server").click();
+      await settings.getByText("Folder “Mail attachments”").waitFor();
+      await settings.getByTestId("mail-server-fetch").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "mail-reader",
     instanceSettings: MAIL_ON,

@@ -154,6 +154,10 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
+/* A switch that belongs to the one above it (./server-fetch-settings.tsx). */
+.mail-check-under {
+  margin-inline-start: var(--space-6);
+}
 .mail-actions-row {
   display: flex;
   flex-wrap: wrap;

@@ -182,6 +182,8 @@ export async function deleteMailVault(user: Pick<Identity, "id">) {
   // vault by someone who has them).
   await run("DELETE FROM mail_share_keys WHERE user_id=?", user.id);
   await run("DELETE FROM mail_icons WHERE user_id=?", user.id);
+  // The sign-ins handed to the server (#1981, lib/mail-fetch.ts) go along.
+  await run("DELETE FROM mail_fetch WHERE user_id=?", user.id);
   return { deleted: Number((await run("DELETE FROM mail_vault WHERE user_id=?", user.id)).changes) > 0 };
 }
 

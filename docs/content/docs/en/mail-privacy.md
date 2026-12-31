@@ -14,8 +14,8 @@ Browsers cannot talk to a mail server themselves. Flowplan therefore passes the 
 
 | | Visible to the server |
 | --- | --- |
-| Content of the mails, subject, sender, recipients, attachments | no |
-| Passwords and sign-in tokens of the mail accounts | no |
+| Content of the mails, subject, sender, recipients, attachments | no, unless the person lets [the server check](#new-mail-checked-by-the-server) the account |
+| Passwords and sign-in tokens of the mail accounts | no, with the same exception |
 | That a person uses the mail client | yes |
 | When a connection is open and how many bytes flow | yes |
 | Which mail server (host name) is connected to | yes, while connecting – in memory, not stored per person |
@@ -38,6 +38,32 @@ In the app for iPhone, iPad and Android (newer than 1.6.2) you switch on **Check
 - **When it is deleted:** when you untick the setting, remove the account, delete the vault, sign out or remove the profile.
 - **New password or Microsoft:** the app gets the new sign-in when you open and unlock Mail. A Microsoft sign-in lasts only about a day; after that the check pauses until then.
 - **Not possible:** mail servers with a private address, and more than 10 inboxes per device.
+
+## New mail checked by the server {since=0.17.2}
+
+While Mail is locked, nobody but you can open your accounts, so the Mail tab has no number then. If you want one, tick **Check for new mail on the server** in the mail settings, per account (default: off). The server then checks the inbox about every five minutes, and the tab shows the unread mails even while Mail is locked. Once you unlock it, your browser counts itself again.
+
+> [!WARNING]
+> This gives up the encryption for this one account. The server gets its sign-in and could use it to read the whole mailbox, and so could whoever runs the server. All your other accounts stay encrypted in the vault.
+
+- **What the server gets:** mail server, user name and password of the account, from your unlocked vault.
+- **What it reads:** the number of unread mails in the inbox. It marks nothing as read, stores no mails, subjects or senders, and logs none of this.
+- **How it keeps the sign-in:** encrypted with the instance's key, in the database and so in backups too. No page and no API shows it again, not even to you or an admin.
+- **How it connects:** encrypted, with the certificate checked, and only to servers the [relay](#limits-of-the-relay) allows. This data counts towards your daily limit.
+- **When the sign-in is deleted:** when you untick the setting, remove or share the account or delete the vault, and when your Flowplan account is disabled, merged or deleted. Backups made before still contain it. If in doubt, change the password or revoke the app password at your provider.
+- **When it pauses:** if the mail server refuses the sign-in, for example after a password change, the mail settings say so. Change the password in the account and it goes on. If the server cannot be reached, it tries again, less and less often.
+
+Only you can switch it on, in your browser; admins and API tokens cannot. It is not available for **shared mailboxes** or for accounts with **Sign in with Microsoft**: Microsoft ends such a sign-in after about a day and changes it with every use.
+
+Admins forbid it for the whole instance with `FLOWPLAN_MAIL_FETCH=off` ([Configuration](/configuration#operations)); the server then deletes the sign-ins it has. If they switch off the mail client in the settings, the checks only pause.
+
+### Saving attachments
+
+Below it you can tick **Save attachments on the server**. The server then saves the attachments of mails that arrive from then on in the inbox as files in the folder **Mail attachments** in your private space, in the workspace you are in at that moment. Only you see the folder. If you share it or its space, the next attachments go to a new private folder.
+
+- The files count towards your storage, and the size limit for uploads applies. If an attachment is too large, it is left out; if your storage is full, new attachments wait until there is room. The mail settings show both.
+- Each file is saved once. Pictures that belong to the text, such as logos in signatures, are left out.
+- When you switch it off, the files stay. They are normal files, not encrypted like the mail vault.
 
 ## Website icons beside messages {since=0.17.1}
 

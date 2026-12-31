@@ -78,7 +78,7 @@ const MESSAGES: Record<RelayErrorCode, string> = {
 // ---- Test hooks (never in production) ----
 
 type Lookup = (host: string) => Promise<string[]>;
-type TestOptions = { allowLoopback?: boolean; ports?: number[]; lookup?: Lookup; timeouts?: Partial<typeof RELAY_TIMEOUTS> };
+type TestOptions = { allowLoopback?: boolean; ports?: number[]; lookup?: Lookup; timeouts?: Partial<typeof RELAY_TIMEOUTS>; ca?: string };
 let testOptions: TestOptions = {};
 // Lets tests reach a local echo server (loopback, another port) and answer
 // DNS without the network. Refused in a production build, where nothing
@@ -497,6 +497,63 @@ class Relay {
       else active.delete(this.userId);
     }
   }
+}
+
+// ---- The server's own connection (#1981, lib/mail-fetch.ts) ----
+
+// For an account whose sign-in a person handed to the server: the same
+// ports, host lists, address checks and per-person limits as the relay, and
+// also connected to exactly the address that was checked. `count` takes the
+// bytes that pass (false: the daily limit is used up), `release` ends it.
+// `ca`: the tests' certificate authority, never set in production.
+export type MailServerConnection = { socket: Socket; host: string; ca?: string; count: (bytes: number) => boolean; release: () => void };
+export async function openMailServer(userId: string, policy: MailClientPolicy, rawHost: string, port: number): Promise<MailServerConnection | RelayErrorCode> {
+  if (!isMailRelayPort(port)) return "port_not_allowed";
+  const host = normalHost(rawHost);
+  // The certificate is checked for a name, so no bare address here.
+  if (!host || isIP(host) || (localName(host) && !testOptions.allowLoopback)) return "host_invalid";
+  // Counted beside the browser's own, so a check never takes a connection
+  // the open mail client needs.
+  const key = `server:${userId}`;
+  if ((active.get(key) || 0) >= policy.connections) return "limit_connections";
+  if (policy.dailyBytes && usedToday(userId) >= policy.dailyBytes) return "limit_bytes";
+  active.set(key, (active.get(key) || 0) + 1);
+  let held = true;
+  const release = () => {
+    if (!held) return;
+    held = false;
+    const n = (active.get(key) || 1) - 1;
+    if (n > 0) active.set(key, n);
+    else active.delete(key);
+  };
+  const refused = (code: RelayErrorCode) => {
+    release();
+    return code;
+  };
+  const fake = e2eMailRoutes()?.[host]?.[String(port)] ?? null;
+  let addresses: string[];
+  try {
+    addresses = fake ? ["127.0.0.1"] : await resolve(host);
+  } catch {
+    return refused("dns_failed");
+  }
+  const verdict = judgeHost(host, addresses, policy, { allowLoopback: testOptions.allowLoopback || !!fake });
+  if (!verdict.ok) return refused(verdict.code);
+  const socket = await connectFirst(verdict.addresses, fake ?? testOptions.ports?.[0] ?? port, timeout("connect"));
+  if (typeof socket === "string") return refused(socket);
+  return {
+    socket,
+    host,
+    ca: testOptions.ca,
+    count: (bytes) => {
+      const used = addUsage(userId, bytes);
+      return !policy.dailyBytes || used <= policy.dailyBytes;
+    },
+    release: () => {
+      socket.destroy();
+      release();
+    },
+  };
 }
 
 async function resolve(host: string): Promise<string[]> {

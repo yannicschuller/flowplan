@@ -2120,6 +2120,12 @@ function migrate(d: DatabaseSync) {
   // the picture sealed (NULL: the website has none). An older version
   // ignores both (and shows no icons), so no new number.
   migrateMailIcons(d);
+  // Mail fetched by the server (#1981, lib/mail-fetch.ts), off until a
+  // person switches it on for an account: mail_fetch, one row per person and
+  // mail account with its sign-in (sealed, lib/secret-box.ts), the unread
+  // count of the last check and how far attachments were saved. An older
+  // version ignores the table (and fetches nothing), so no new number.
+  migrateMailFetch(d);
   // Device calendars (lib/device-calendars.ts): device_calendar_links (a
   // calendar of a person's phone or Mac → its database) and
   // device_calendar_items (an event → its record). An older version ignores
@@ -2848,6 +2854,14 @@ export function migrateMailIcons(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(mail_vault)").all() as { name: string }[]).some((c) => c.name === "icons")) d.exec("ALTER TABLE mail_vault ADD COLUMN icons INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS mail_icons(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,domain_key TEXT NOT NULL,icon TEXT,expires_at INTEGER NOT NULL,PRIMARY KEY(user_id,domain_key));
     CREATE INDEX IF NOT EXISTS mail_icons_expires ON mail_icons(expires_at);`);
+}
+// mail_fetch: state 'ok' | 'auth' (paused: a new sign-in is needed) | 'tls' |
+// 'host' | 'network'; attachments 1: saved from last_uid on (of uid_validity),
+// into folder_id of workspace_id; note: why the last one was not saved.
+// next_at: when it is due (a check in progress moves it ahead first).
+export function migrateMailFetch(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mail_fetch(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,account_id TEXT NOT NULL,signin TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'ok',failures INTEGER NOT NULL DEFAULT 0,unread INTEGER NOT NULL DEFAULT 0,checked_at INTEGER,next_at INTEGER NOT NULL,attachments INTEGER NOT NULL DEFAULT 0,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,folder_id TEXT REFERENCES pages(id) ON DELETE SET NULL,uid_validity INTEGER,last_uid INTEGER,note TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,account_id));
+    CREATE INDEX IF NOT EXISTS mail_fetch_due ON mail_fetch(next_at);`);
 }
 // record_entries: kind 'call' | 'meeting' | 'note' | 'mail'; `at` the
 // time it happened (ms), `mail` the attached mail card's attributes as JSON

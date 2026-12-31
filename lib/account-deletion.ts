@@ -174,6 +174,7 @@ const PERSONAL = [
   // The mail client's encrypted vault (docs/specs/mail.md).
   "mail_vault",
   "mail_icons",
+  "mail_fetch",
   "mail_share_keys",
   "mail_share_people",
   // Device calendars (lib/device-calendars.ts): the databases stay.
@@ -224,7 +225,11 @@ const PERSONAL = [
 // sign-in. Enabling clears the flag and its reason.
 export async function setUserDisabled(userId: string, disabled: boolean) {
   await run("UPDATE users SET disabled=?,disabled_reason=? WHERE id=?", disabled ? 1 : 0, disabled ? "admin" : null, userId);
-  if (disabled) await run("DELETE FROM sessions WHERE user_id=?", userId);
+  if (disabled) {
+    await run("DELETE FROM sessions WHERE user_id=?", userId);
+    // Mail sign-ins the server kept to check for new mail (#1981).
+    await run("DELETE FROM mail_fetch WHERE user_id=?", userId);
+  }
   // Enabled again by an admin: the account is wanted, a pending deletion
   // ends and the days without use count from now (lib/inactive-accounts.ts).
   else await run("UPDATE users SET last_active_at=?,deletion_notice_at=NULL,deletion_reminder_at=NULL,deletion_due_at=NULL WHERE id=?", Date.now(), userId);

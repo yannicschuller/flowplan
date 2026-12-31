@@ -86,6 +86,7 @@ export const appRoutes: Routes = {
   "GET banners": mine({ ownerSeesNothingPrivate: "a notice for everybody" }),
   "GET openapi.json": mine({ ownerSeesNothingPrivate: "the description of the API", guestSees: { text: /Shown once/, why: "words of the description" } }),
   "GET mail/vault": gate(EVERYONE, 404, OFF),
+  "GET mail/fetch": gate(EVERYONE, 404, OFF),
   "GET mail/shares": gate(EVERYONE, 404, OFF),
   "GET mail/serial": [read("page=[plan]&row=[first]"), own("page=[plan]&row=[locked]")],
   "GET ai/status": gate(EVERYONE, 404, NOT_THERE),
