@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { fakeIosKeyboard, keyboard } from "./ios-keyboard";
 
 // #648: on a phone the formatting toolbar of a record's content docks at the
 // bottom of the screen like a document's – not between "Inhalt" and the
@@ -98,4 +99,59 @@ test("a record's toolbar docks at the bottom of the screen while one writes, and
   await dialog.getByRole("button", { name: "Tastatur ausblenden" }).tap();
   await expect.poll(() => focusIn(page, ".ProseMirror")).toBe(false);
   await expect(toolbar).toHaveCount(0);
+});
+
+// iOS moves the visible area down the page to show the caret: the record's bar
+// went out of view and its content lay under the clock.
+test("a record's bar stays at the top of what is visible while one writes on an iPhone", async ({ page }) => {
+  test.setTimeout(120_000);
+  await fakeIosKeyboard(page);
+  const { dialog, editor } = await recordWithContent(page);
+  await editor.tap();
+  await keyboard(page, 336, 300);
+  const bar = dialog.locator(":scope > .modal-heading");
+  await expect.poll(async () => Math.round((await box(bar)).y)).toBeGreaterThanOrEqual(299);
+  await expect.poll(async () => Math.round((await box(bar)).y)).toBeLessThanOrEqual(302);
+  await page.keyboard.type("Noch etwas");
+  // The line one writes in lies between the bar and the toolbar.
+  await expect
+    .poll(async () => {
+      const line = await editor.evaluate((el) => {
+        const node = window.getSelection()!.focusNode!;
+        const at = (node.nodeType === 1 ? (node as Element) : node.parentElement!).closest("p") ?? el;
+        const r = at.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom };
+      });
+      const top = await box(bar);
+      const tools = await box(dialog.getByRole("toolbar", { name: "Textformatierung" }));
+      return line.top >= top.y + top.height - 1 && line.bottom <= tools.y + 1;
+    })
+    .toBe(true);
+});
+
+test("the page's bar stays over the comments while one writes one on an iPhone", async ({ page }) => {
+  test.setTimeout(120_000);
+  await fakeIosKeyboard(page);
+  const boot = await signIn(page);
+  const doc = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${Date.now()}`, kind: "document" });
+  await page.goto(`/#page=${doc.id}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
+  // The rule, on a panel of the same class: how it is opened is not the point.
+  await page.evaluate(() => {
+    const panel = document.createElement("aside");
+    panel.className = "comments-panel";
+    const field = document.createElement("textarea");
+    panel.append(field);
+    document.querySelector(".page-layout")!.append(panel);
+    field.focus();
+  });
+  await keyboard(page, 336, 300);
+  const bar = page.locator(".main > .topbar");
+  await expect.poll(async () => Math.round((await box(bar)).y)).toBe(300);
+  expect(
+    await bar.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }),
+  ).toBe(true);
 });
