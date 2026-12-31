@@ -65,7 +65,9 @@ test("a view's default template, set in the list at New", async ({ page }, info)
   }
   await expect.poll(kinds).toEqual(["Idee"]);
 
-  // Another one, chosen for once.
+  // Another one, chosen for once. (Stored before the phone's sheet is gone:
+  // still closing, it would be taken for an open one.)
+  await expect(sheet).toHaveCount(0);
   await page.goto("/#");
   await page.goto(`/#page=${db}`);
   await openList();

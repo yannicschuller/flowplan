@@ -7,6 +7,7 @@ import { CaretLeft, CaretRight, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { useBackLayer } from "./use-back-layer";
+import { markFocus, returnFocus } from "./dialog-focus";
 import type { ContextMenuItem, ContextMenuLevel } from "./context-menu";
 import { nextMenuIndex } from "@/lib/menu-keys";
 
@@ -28,11 +29,12 @@ function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
  * comes after it. A second level ("Mehr …") takes the sheet's place, with a
  * way back at its top, as in the page's menu (components/page-menu.tsx).
  */
-export function ContextMenuSheet({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
+export function ContextMenuSheet({ title, items, onClose, onlyOpener }: { title: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState<string | null>(null);
   const level = items.find((item): item is ContextMenuLevel => item !== "separator" && !!item.items && item.label === open);
   const list = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => (onlyOpener ? markFocus().slice(-1) : null));
   // Back leaves the level first.
   useBackLayer(!!level, () => setOpen(null));
   // The pressed entry is gone: the focus goes to the way back, and after it
@@ -48,7 +50,17 @@ export function ContextMenuSheet({ title, items, onClose }: { title: string; ite
   // No separator at either end or twice in a row.
   const rows = shown.filter((item, i) => item !== "separator" || (i > 0 && i < shown.length - 1 && shown[i - 1] !== "separator"));
   return (
-    <Modal open title={level?.label ?? title} onClose={onClose} className="context-menu-sheet">
+    <Modal
+      open
+      title={level?.label ?? title}
+      onClose={onClose}
+      className="context-menu-sheet"
+      onCloseAutoFocus={(event) => {
+        if (!opener) return;
+        event.preventDefault();
+        returnFocus(opener, event.target as Element | null);
+      }}
+    >
       <div ref={list} className="menu-sheet-list" role="menu" aria-label={level?.label ?? title} onKeyDown={moveFocus}>
         {level && (
           <>

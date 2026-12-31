@@ -81,6 +81,7 @@ export function MailSelectBar({
           x={menu.x}
           y={menu.y}
           label={t("Verschieben nach …", "Move to …")}
+          onlyOpener
           onClose={() => {
             setMenu(null);
             if (menu.from.isConnected) menu.from.focus({ preventScroll: true });

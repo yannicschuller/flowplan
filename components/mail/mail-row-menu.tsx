@@ -108,5 +108,5 @@ export function MailRowMenu({
       : undefined,
     remove: inList ? { final: finalRemoval(messages, snapshot.folders), run: () => act(remove) } : undefined,
   });
-  return <ContextMenu x={x} y={y} label={label} items={items} onClose={onClose} />;
+  return <ContextMenu x={x} y={y} label={label} items={items} onClose={onClose} onlyOpener={!!chosen} />;
 }

@@ -35,7 +35,10 @@ export async function toggleReadingMode(page: Page, name: "Lesemodus" | "Bearbei
 export async function menuLevel(page: Page, level = "Mehr") {
   if ((page.viewportSize()?.width ?? 1440) <= 600) return page.getByRole("menuitem", { name: `${level} …`, exact: true }).click();
   // With the keys: after a click the pointer's jump to an entry may leave
-  // the area that keeps a submenu open.
+  // the area that keeps a submenu open. Off the menu first: one that opened
+  // upwards lies under the pointer, and leaving its entry takes the focus
+  // out of the submenu, which closes it.
+  await page.mouse.move(0, 0);
   await page.getByRole("menuitem", { name: level, exact: true }).focus();
   await page.keyboard.press("ArrowRight");
 }

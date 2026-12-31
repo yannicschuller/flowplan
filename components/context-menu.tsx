@@ -33,7 +33,10 @@ export type ContextMenuItem = ContextMenuAction | ContextMenuLevel | "separator"
 export const moreItems = (t: (de: string, en: string) => string, items: ContextMenuItem[]): ContextMenuItem[] =>
   items.length > 1 ? [{ icon: <DotsThreeOutline />, label: t("Mehr", "More"), items }] : items;
 
-type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void };
+// `onlyOpener`: the focus goes back only to what opened the menu. When the
+// chosen entry took that away, the caller finds the place itself; an older
+// one would look to it as if someone had gone there.
+type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean };
 
 // A small menu at the pointer (right-click, a long press): on phones the
 // one sheet of dialogs and menus (#1354) – the same items as rows, the
@@ -43,7 +46,7 @@ export function ContextMenu(props: ContextMenuProps) {
   if (sheet)
     return (
       <Suspense fallback={null}>
-        <ContextMenuSheet title={props.label} items={props.items} onClose={props.onClose} />
+        <ContextMenuSheet title={props.label} items={props.items} onClose={props.onClose} onlyOpener={props.onlyOpener} />
       </Suspense>
     );
   return <FloatingContextMenu {...props} />;
@@ -53,7 +56,7 @@ export function ContextMenu(props: ContextMenuProps) {
 // click elsewhere close it. The focus goes back to where it was, unless the
 // chosen entry or the caller moved it. A second level opens on pointing at
 // its entry, a click, Right or Enter; Left and Escape close it alone.
-function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) {
+function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: ContextMenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -78,7 +81,7 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
     if (el) menuItems(el)[0]?.focus();
     return () => {
       window.clearTimeout(hover.current);
-      returnFocus(opener, el);
+      returnFocus(onlyOpener ? opener.slice(-1) : opener, el);
       document.removeEventListener("mousedown", away, true);
       document.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scrolled, true);

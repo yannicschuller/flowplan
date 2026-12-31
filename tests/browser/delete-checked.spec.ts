@@ -101,8 +101,9 @@ test("the handle menu deletes the checked items of one checklist after a questio
   // Milch, Koffer, Socken and Eier; Hemden is open and stays.
   await expect(question).toContainText("4 erledigte Aufgaben löschen?");
   await expect(question).toContainText("Offene Unteraufgaben bleiben");
-  await closeBlockMenu(page);
+  await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
+  await closeBlockMenu(page);
   expect(await outline(page)).toEqual(BEFORE);
 
   await openHandleMenu(page, "Brot", mobile);
