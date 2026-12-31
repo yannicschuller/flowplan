@@ -120,7 +120,7 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { one } from "@/lib/db";
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { watchCall } from "@/lib/calls/hub";
 import { SDP_MAX } from "@/lib/calls/signal";
 import { noteCallFailure } from "@/lib/calls/failures";
@@ -237,46 +237,24 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       const session = app ? "" : hash((await cookies()).get(cookieName)?.value || "");
       // The session (a browser) or the call token (the app) still valid.
       const alive = async () => (app ? await callTokenAlive(app.token) : await sessionAlive(session));
-      const encoder = new TextEncoder();
-      let stop = () => {};
-      const stream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-          const unwatch = watchCall(callId, user.id, clientId, send);
-          send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
-          // The instance stops: the browser reconnects to another one.
-          const forget = onShutdown(() => stop());
-          const ping = setInterval(async () => {
-            try {
-              if (!(await alive()) || !(await keepalive(user, callId, clientId))) {
-                send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
-                return stop();
-              }
-              send(": ping\n\n");
-            } catch {
-              stop();
+      return eventStream(req, ({ send, stop }) => {
+        const unwatch = watchCall(callId, user.id, clientId, send);
+        send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
+        const ping = setInterval(async () => {
+          try {
+            if (!(await alive()) || !(await keepalive(user, callId, clientId))) {
+              send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+              return stop();
             }
-          }, KEEPALIVE_MS);
-          stop = () => {
-            clearInterval(ping);
-            unwatch();
-            forget();
-            try {
-              controller.close();
-            } catch {}
-          };
-          req.signal.addEventListener("abort", () => stop());
-        },
-        cancel() {
-          stop();
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          "X-Accel-Buffering": "no",
-        },
+            send(": ping\n\n");
+          } catch {
+            stop();
+          }
+        }, KEEPALIVE_MS);
+        return () => {
+          clearInterval(ping);
+          unwatch();
+        };
       });
     }
     throw new HttpError(404, "Nicht gefunden.");

@@ -29,7 +29,7 @@ import { checkOrigin, HttpError } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
-import { onShutdown } from "@/lib/cluster/runtime";
+import { eventStream } from "@/lib/event-stream";
 import { allow } from "@/lib/action-limits";
 import { SDP_MAX } from "@/lib/calls/signal";
 import { watchCall } from "@/lib/calls/hub";
@@ -78,40 +78,25 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
         const clientId = uuid.parse(q("client"));
         if (!(await guestKeepalive(auth, callId, clientId))) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
         const { guest } = await requireGuest(auth.t, auth.guest, auth.key);
-        const encoder = new TextEncoder();
-        let stop = () => {};
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
-            const unwatch = watchCall(callId, guest.id, clientId, send);
-            send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
-            const forget = onShutdown(() => stop());
-            const ping = setInterval(async () => {
-              try {
-                if (!(await guestKeepalive(auth, callId, clientId))) {
-                  send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
-                  return stop();
-                }
-                send(": ping\n\n");
-              } catch {
-                stop();
+        return eventStream(req, ({ send, stop }) => {
+          const unwatch = watchCall(callId, guest.id, clientId, send);
+          send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
+          const ping = setInterval(async () => {
+            try {
+              if (!(await guestKeepalive(auth, callId, clientId))) {
+                send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+                return stop();
               }
-            }, KEEPALIVE_MS);
-            stop = () => {
-              clearInterval(ping);
-              unwatch();
-              forget();
-              try {
-                controller.close();
-              } catch {}
-            };
-            req.signal.addEventListener("abort", () => stop());
-          },
-          cancel() {
-            stop();
-          },
+              send(": ping\n\n");
+            } catch {
+              stop();
+            }
+          }, KEEPALIVE_MS);
+          return () => {
+            clearInterval(ping);
+            unwatch();
+          };
         });
-        return new Response(stream, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" } });
       }
     }
     throw new HttpError(404, "Nicht gefunden.");
