@@ -390,6 +390,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // a start under way void – what it still opens is stopped at once.
   const turns: Record<LocalDevice, number> = { mic: 0, cam: 0, screen: 0 };
   const starts: Record<LocalDevice, number> = { mic: 0, cam: 0, screen: 0 };
+  // The start under way, by its turn: it still counts when that is the newest.
+  const opening: Record<LocalDevice, number> = { mic: 0, cam: 0, screen: 0 };
+  const comes = (device: LocalDevice) => starts[device] > 0 && opening[device] === turns[device];
   // The effect's notice is said once per effect.
   let effectNoticed: EffectNotice = null;
   let ended = false;
@@ -434,15 +437,17 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // Longer with every try, and not everybody's at the same moment.
   const pause = (tries: number, most: number) => new Promise<void>((resolve) => later(resolve, Math.min(most, 1000 * 2 ** tries) * (0.5 + Math.random())));
 
-  // While a device starts: a second click does nothing (`starts`), and its
+  // While a device starts: a second click does nothing (`comes`), and its
   // button shows it when it takes longer.
-  const starting = async <R>(device: LocalDevice, start: () => Promise<R>): Promise<R> => {
+  const starting = async <R>(device: LocalDevice, start: (turn: number) => Promise<R>): Promise<R> => {
+    const turn = ++turns[device];
+    opening[device] = turn;
     starts[device]++;
     later(() => {
       if (starts[device] && !view.starting[device]) set({ starting: { ...view.starting, [device]: true } });
     }, STARTING_MS);
     try {
-      return await start();
+      return await start(turn);
     } finally {
       starts[device]--;
       if (!starts[device] && view.starting[device]) set({ starting: { ...view.starting, [device]: false } });
@@ -519,20 +524,27 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     effects?.stop();
     effects = null;
   };
-  const stopCamera = () => {
-    turns.cam++;
+  const closeCamera = () => {
     stopEffects();
     rawCamera?.stop();
     rawCamera = null;
     tracks.camera = null;
   };
-  const stopMic = () => {
-    turns.mic++;
+  const closeMic = () => {
     denoised?.stop();
     denoised = null;
     rawMic?.stop();
     rawMic = null;
     tracks.audio = null;
+  };
+  // Off, and what still starts as well.
+  const stopCamera = () => {
+    turns.cam++;
+    closeCamera();
+  };
+  const stopMic = () => {
+    turns.mic++;
+    closeMic();
   };
   const stopScreen = () => {
     turns.screen++;
@@ -618,14 +630,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // void meanwhile: the call ended, it was switched off or another start
   // came later, or the person may no longer send.
   const openMic = (deviceId?: string) =>
-    starting("mic", async () => {
-      const turn = ++turns.mic;
+    starting("mic", async (turn) => {
       const raw = await acquire("microphone", () => microphone(deviceId));
       if (ended || turn !== turns.mic || !view.speaker) {
         raw.stop();
         return false;
       }
-      stopMic();
+      closeMic();
       rawMic = raw;
       raw.addEventListener("ended", () => void micGone(raw).catch(fail));
       const sent = await micTrack(raw);
@@ -634,14 +645,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       return true;
     });
   const openCamera = (deviceId?: string) =>
-    starting("cam", async () => {
-      const turn = ++turns.cam;
+    starting("cam", async (turn) => {
       const raw = await acquire("camera", () => camera(view.mode, deviceId));
       if (ended || turn !== turns.cam || !view.speaker || !videoAllowed(view.mode)) {
         raw.stop();
         return false;
       }
-      stopCamera();
+      closeCamera();
       rawCamera = raw;
       raw.addEventListener("ended", () => void cameraGone(raw).catch(fail));
       const sent = await cameraTrack(raw);
@@ -756,7 +766,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       ).map((d) => ({ id: d.id, speaker: d.person.speaker, camStream: d.media.camStream, screenStream: d.media.screenStream })),
       speaker,
     );
-    if (roomChanged && !moving)
+    // (Between two connections it waits for the new one: `renew`.)
+    if (roomChanged && !moving && transport)
       moving = moveRoom(room)
         .catch(fail)
         .finally(() => (moving = null));
@@ -765,7 +776,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     if (lost) {
       stopAll();
       await publishMedia().catch(() => {});
-    } else if (!videoAllowed(mode) && (tracks.camera || tracks.screen)) {
+    } else if (!videoAllowed(mode) && (rawCamera || tracks.screen)) {
       stopCamera();
       stopScreen();
       await publishMedia().catch(() => {});
@@ -932,6 +943,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // media server until it is made: `access` is asked for a token each time.
   // The newest one counts (promoted while an earlier one is still tried).
   let renewal = 0;
+  // Whose cameras the screen shows: it says so only when that changes.
+  let watched: [userIds: string[], large: string | null] | null = null;
   async function renew(change: Partial<SessionView>, access: (tries: number) => Promise<MediaAccess | undefined>) {
     const old = transport;
     const turn = ++renewal;
@@ -967,6 +980,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       next.setMode(view.mode);
       if (view.audioOnly) next.setReceiveVideo?.(false);
       if (view.lowered) next.setLowered?.(true);
+      if (watched) next.setVisible?.(...watched);
       if (view.call) await applyState(view.call);
       waiting = null;
       for (const s of buffer.splice(0)) next.receive(s.from, s.data);
@@ -992,8 +1006,12 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       for (let tries = 0; !ended && transport === lost; tries++) {
         await pause(tries, 15_000);
         if (transport !== lost || lost.connected?.()) return;
-        // The server first; and a move to another room makes a connection itself.
-        if (awaySince || moving) continue;
+        // The server first; and a move to another room makes a connection
+        // itself. Nothing was asked for: the pauses do not grow.
+        if (awaySince || moving) {
+          tries = 0;
+          continue;
+        }
         try {
           const access = await post<MediaAccess>("token", {});
           if (transport !== lost || access.kind !== "livekit") return;
@@ -1286,10 +1304,12 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     if (view.audioOnly === on) return;
     set({ audioOnly: on, suggestAudioOnly: false });
     transport?.setReceiveVideo?.(!on);
-    if (on && (tracks.camera || tracks.screen)) {
+    if (on) {
+      // Also a camera or a screen that only starts.
+      const video = rawCamera || tracks.screen;
       stopCamera();
       stopScreen();
-      await publishMedia();
+      if (video) await publishMedia();
     }
   }
   void join();
@@ -1327,14 +1347,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     },
     toggleMic: guarded(async () => {
       if (tracks.audio || view.mic) stopMic();
-      else if (starts.mic || !(await openMic(view.choice.audioinput))) return;
+      else if (comes("mic") || !(await openMic(view.choice.audioinput))) return;
       await publishMedia();
       void listDevices().then((devices) => set({ devices }));
     }),
     toggleCam: guarded(async () => {
       if (tracks.camera || view.cam) stopCamera();
       else {
-        if (starts.cam) return;
+        if (comes("cam")) return;
         // "Nur Ton" ends with the camera switched on.
         if (view.audioOnly) await setAudioOnly(false);
         if (!(await openCamera(view.choice.videoinput))) return;
@@ -1345,17 +1365,18 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     toggleScreen: guarded(async () => {
       if (tracks.screen) stopScreen();
       else {
-        if (starts.screen) return;
+        if (comes("screen")) return;
         if (view.audioOnly) await setAudioOnly(false);
-        const turn = ++turns.screen;
-        const captured = await starting("screen", () => acquire("screen", () => screen(view.mode, view.shareAudio)));
+        const captured = await starting("screen", async (turn) => {
+          const got = await acquire("screen", () => screen(view.mode, view.shareAudio));
+          if (!ended && turn === turns.screen && view.speaker && videoAllowed(view.mode)) return got;
+          // The picker was open while the call ended, or video was no longer possible.
+          got.video.stop();
+          got.audio?.stop();
+          return null;
+        });
+        if (!captured) return;
         const track = captured.video;
-        // The picker was open while the call ended, or video was no longer possible.
-        if (ended || turn !== turns.screen || !view.speaker || !videoAllowed(view.mode)) {
-          track.stop();
-          captured.audio?.stop();
-          return;
-        }
         // Ended from the browser's own bar.
         track.addEventListener("ended", () => {
           if (tracks.screen !== track) return;
@@ -1473,9 +1494,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       set({ choice });
       try {
         // A microphone or camera that runs or just starts switches at once.
-        if (kind === "audioinput" && (tracks.audio || starts.mic)) {
+        if (kind === "audioinput" && (tracks.audio || comes("mic"))) {
           if (await openMic(choice.audioinput)) await publishMedia();
-        } else if (kind === "videoinput" && (rawCamera || starts.cam)) {
+        } else if (kind === "videoinput" && (rawCamera || comes("cam"))) {
           if (await openCamera(choice.videoinput)) await publishMedia();
         }
       } catch (e) {
@@ -1510,7 +1531,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }),
     answer: guarded2(async (questionId: string, on: boolean) => void (await post("question-answer", { question: questionId, on }))),
     removeQuestion: guarded2(async (questionId: string) => void (await post("question-remove", { question: questionId }))),
-    setVisible: (userIds, large) => transport?.setVisible?.(userIds, large),
+    setVisible: (userIds, large) => {
+      watched = [userIds, large];
+      transport?.setVisible?.(userIds, large);
+    },
     dismissBroadcast: (id) => set({ broadcasts: view.broadcasts.filter((b) => b.id !== id) }),
     chooseDevice: (choice) => {
       if (ended || view.status !== "choose") return;
@@ -1526,7 +1550,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     talk: guarded2(async (down: boolean) => {
       if (!view.speaker) return;
       if (down) {
-        if (tracks.audio || talkWanted || starts.mic) return;
+        if (tracks.audio || talkWanted || comes("mic")) return;
         talkWanted = true;
         set({ talking: true });
         if (await openMic(view.choice.audioinput)) await publishMedia();

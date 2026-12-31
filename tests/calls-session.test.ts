@@ -207,6 +207,8 @@ beforeEach(() => {
   Connection.all = [];
   Room.all = [];
   Room.away = false;
+  Room.slow = null;
+  Room.others.clear();
   server = { call: callOf([person(ME), person(EVA)]), stream: 200, answer: {}, hold: new Map() };
 });
 afterEach(() => mock.timers.reset());
@@ -313,6 +315,63 @@ test("the space bar let go before the microphone is there leaves it off", async 
   assert.equal(view().mic, true);
   await session.talk(false);
   assert.deepEqual(running(), []);
+  await session.leave();
+});
+
+test("the space bar let go and pressed again at once: the second time counts", async () => {
+  const { session, view } = await inCall();
+  held = [];
+  const first = session.talk(true);
+  await settle();
+  await session.talk(false);
+  const second = session.talk(true);
+  await release();
+  await Promise.all([first, second]);
+  assert.equal(view().mic, true);
+  assert.equal(running().length, 1);
+  await session.talk(false);
+  assert.deepEqual(running(), []);
+  // Muted by a moderator while it starts: a click switches it on again.
+  held = [];
+  const click = session.toggleMic();
+  await settle();
+  Source.last.say({ type: "mute", by: "Eva" });
+  const again = session.toggleMic();
+  await release();
+  await Promise.all([click, again]);
+  assert.equal(view().mic, true);
+  assert.equal(running().length, 1);
+  await session.leave();
+});
+
+test("audio only chosen while the camera or the screen starts: neither comes on", async () => {
+  const { session, view } = await inCall();
+  for (const toggle of ["toggleCam", "toggleScreen"] as const) {
+    held = [];
+    const starting = session[toggle]();
+    await settle();
+    await session.setAudioOnly(true);
+    await release();
+    await starting;
+    assert.deepEqual(running(), [], toggle);
+    assert.deepEqual([view().audioOnly, view().cam, view().screen], [true, false, false]);
+    await session.setAudioOnly(false);
+  }
+  // The camera is there already, its picture still being prepared.
+  const plain = Track.prototype.applyConstraints;
+  let prepared = () => {};
+  (Track.prototype as unknown as { getCapabilities?: () => Json }).getCapabilities = () => ({ backgroundBlur: [true, false] });
+  Track.prototype.applyConstraints = () => new Promise<void>((resolve) => (prepared = resolve));
+  const starting = session.toggleCam();
+  await settle();
+  assert.equal(running().length, 1);
+  await session.setAudioOnly(true);
+  prepared();
+  await starting;
+  assert.deepEqual(running(), []);
+  assert.equal(view().cam, false);
+  Track.prototype.applyConstraints = plain;
+  delete (Track.prototype as unknown as { getCapabilities?: () => Json }).getCapabilities;
   await session.leave();
 });
 
@@ -697,6 +756,120 @@ test("into a breakout room and back, the microphone goes along", async () => {
   await session.leave();
 });
 
+test("switched on while the media server's client reconnects by itself: sent once it is back", async () => {
+  viaMediaServer();
+  const { session } = await inCall();
+  const room = Room.all[0];
+  room.stumble();
+  await session.toggleMic();
+  assert.deepEqual(room.sent, []);
+  room.recover();
+  await settle();
+  assert.deepEqual(room.sent, running());
+  assert.equal(room.sent.length, 1);
+  // It breaks off with the camera on its way: muting is told at once all the same.
+  Room.slow = [];
+  const cam = session.toggleCam();
+  await settle();
+  room.stumble();
+  const mute = session.toggleMic();
+  await settle();
+  assert.equal((sent("media").at(-1)!.media as Json).mic, false);
+  room.recover();
+  Room.publish();
+  await Promise.all([cam, mute]);
+  await settle();
+  assert.deepEqual(room.sent, running());
+  assert.equal(room.sent.length, 1);
+  await session.leave();
+});
+
+test("each device is sent once, however slow the media server takes it", async () => {
+  viaMediaServer();
+  const { session } = await inCall();
+  const room = Room.all[0];
+  // Two changes while the first is still on its way.
+  Room.slow = [];
+  const mic = session.toggleMic(),
+    cam = session.toggleCam();
+  await settle();
+  Room.publish();
+  await Promise.all([mic, cam]);
+  assert.deepEqual(new Set(room.sent), new Set(running()));
+  assert.equal(room.sent.length, 2);
+  await session.toggleMic();
+  assert.deepEqual(room.sent, running(), "muted: nothing of it is left");
+  // The connection breaks off in the middle: on the new one everything once.
+  Room.slow = [];
+  const again = session.toggleMic();
+  await settle();
+  room.lose();
+  Room.publish();
+  await again;
+  await tick(5000);
+  assert.equal(room.state, "connected");
+  assert.deepEqual(new Set(room.sent), new Set(running()));
+  assert.equal(room.sent.length, 2);
+  await session.leave();
+});
+
+test("a new connection to the media server knows whose cameras the screen shows", async () => {
+  viaMediaServer();
+  const asks: [boolean, number | null][] = [];
+  const camera = { kind: "video", source: "camera", setSubscribed: (on: boolean) => void asks.push([on, null]), setVideoQuality: (q: number) => void (asks.at(-1)![1] = q) };
+  Room.others.set(EVA, { identity: EVA, trackPublications: new Map([["cam", camera]]), getTrackPublication: () => undefined });
+  const { session } = await inCall();
+  session.setVisible([EVA], EVA);
+  assert.deepEqual(asks.at(-1), [true, 2]);
+  const join = server.answer.join;
+  server.answer.stream = () => no(409);
+  server.answer.join = (body) => {
+    delete server.answer.stream;
+    return join(body);
+  };
+  Source.last.fail(true);
+  await tick(3000);
+  assert.equal(Room.all.length, 2);
+  assert.deepEqual(asks.at(-1), [true, 2], "large as before");
+  await session.leave();
+});
+
+test("into a breakout room while the connection is made anew: not left behind in the old one", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: false });
+  // The new connection takes a while; the rooms open meanwhile.
+  const join = server.answer.join;
+  server.answer.stream = () => no(409);
+  server.answer.join = (body) => {
+    delete server.answer.stream;
+    return join(body);
+  };
+  Room.away = true;
+  Source.last.fail(true);
+  await settle();
+  let give = () => {};
+  const token = server.answer.token;
+  server.answer.token = async (body) => {
+    const answer = await token(body);
+    await new Promise<void>((resolve) => (give = resolve));
+    return answer;
+  };
+  await tick(2000);
+  server.answer.token = token;
+  Room.away = false;
+  const tokens = sent("token").length;
+  Source.last.say({ type: "state", call: { ...server.call!, people: [person(ME, { room: 1 }), person(EVA)] } });
+  give();
+  await tick(2000);
+  assert.equal(view().room, 1);
+  assert.equal(view().mediaLost, false);
+  assert.ok(sent("token").length > tokens, "a token for the new room");
+  const connected = Room.all.filter((r) => r.state === "connected");
+  assert.equal(connected.length, 1);
+  assert.deepEqual(connected[0].sent, running());
+  await session.leave();
+});
+
 test("a tab the browser froze sends again with a new microphone; its camera is off and says so", async () => {
   viaMediaServer();
   const { session, view } = await inCall({ mic: true, cam: true });
@@ -746,6 +919,23 @@ test("server and media server both restart: back into the call first, sound when
   await session.leave();
   assert.ok(Room.all.every((r) => r.state === "disconnected"));
   assert.deepEqual(running(), []);
+});
+
+test("both away for a minute: sound comes back shortly after the server", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: false });
+  Room.all[0].lose();
+  await restart();
+  await tick(60_000);
+  assert.deepEqual([view().reconnecting, view().mediaLost], [true, true]);
+  assert.equal(sent("token").length, 0, "nothing is asked for meanwhile");
+  server.stream = 200;
+  for (let i = 0; i < 40 && view().reconnecting; i++) await tick(250);
+  assert.equal(view().reconnecting, false);
+  await tick(4000);
+  assert.equal(view().mediaLost, false);
+  assert.deepEqual(Room.all[0].sent, running());
+  await session.leave();
 });
 
 test("an added device takes over while the media server is away: one connection, as the main device", async () => {

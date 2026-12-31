@@ -12,10 +12,19 @@ export class Room {
   static all: Room[] = [];
   // The media server is away: no connection comes about.
   static away = false;
+  // Publishing takes until `publish` is called (null: it is done at once).
+  static slow: (() => void)[] | null = null;
+  // Who else is in the room, by identity.
+  static others = new Map<string, unknown>();
+  static publish() {
+    const waiting = Room.slow ?? [];
+    Room.slow = null;
+    for (const go of waiting) go();
+  }
   state = "disconnected";
   tokens: string[] = [];
   sent: LocalTrack[] = [];
-  remoteParticipants = new Map();
+  remoteParticipants = new Map(Room.others);
   activeSpeakers = [];
   serverInfo = undefined;
   private handlers = new Map<string, (() => void)[]>();
@@ -38,6 +47,16 @@ export class Room {
   async disconnect(stopTracks = true) {
     this.gone(stopTracks);
   }
+  // The client restores a connection that broke off by itself.
+  stumble() {
+    this.state = "reconnecting";
+    this.emit("ConnectionStateChanged");
+  }
+  recover() {
+    this.state = "connected";
+    this.emit("ConnectionStateChanged");
+    this.emit("Reconnected");
+  }
   // The connection breaks off, and its own tries to restore it are over.
   lose() {
     this.gone(this.options.stopLocalTrackOnUnpublish ?? true);
@@ -53,9 +72,15 @@ export class Room {
   localParticipant = {
     connectionQuality: "unknown",
     trackPublications: new Map(),
-    publishTrack: async (track: LocalTrack) => void this.sent.push(track),
+    publishTrack: async (track: LocalTrack) => {
+      if (Room.slow) await new Promise<void>((resolve) => Room.slow!.push(resolve));
+      if (this.state !== "connected") throw new Error("engine closed");
+      this.sent.push(track);
+    },
     unpublishTrack: async (track: LocalTrack, stop = true) => {
-      this.sent = this.sent.filter((t) => t !== track);
+      // One publication of it, as the client does.
+      const at = this.sent.indexOf(track);
+      if (at >= 0) this.sent.splice(at, 1);
       if (stop) track.stop();
     },
     getTrackPublication: () => undefined,
