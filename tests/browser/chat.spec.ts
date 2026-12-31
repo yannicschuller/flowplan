@@ -161,7 +161,8 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     for (let i = 0; i < 40; i++)
       expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "chat.send", channelId: dm, messageId: randomUUID(), text: `Nachtrag ${i}` } })).ok()).toBe(true);
     await b.page.reload();
-    await b.page.goto(`${origin}/#chat/${dm}`);
+    await expect(dmRow.locator(".chat-nav-count")).toHaveText("40", { timeout: 30_000 });
+    await dmRow.click();
     const newLine = b.page.locator(".chat-new-line");
     await expect(newLine).toBeInViewport({ ratio: 1, timeout: 30_000 });
     expect(
