@@ -1333,6 +1333,19 @@ export default function NotebookView({
                       void move(moving, at > from ? at - 1 : at);
                     }}
                   >
+                    {/* Beside the button, whose area covers it: what is written on the sheet is not its label. */}
+                    <span className="notebook-thumb-frame" aria-hidden="true">
+                      <SheetPicture
+                        sheet={sheet}
+                        size={size}
+                        layout={look.layout}
+                        dark={look.paper.color === "dark" && !sheet.background}
+                        doc={editor.doc}
+                        width={120}
+                        label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
+                      />
+                      {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
+                    </span>
                     <button
                       type="button"
                       className="notebook-thumb-open"
@@ -1356,18 +1369,6 @@ export default function NotebookView({
                         void move(sheet.id, index + (e.key === "ArrowUp" ? -1 : 1));
                       }}
                     >
-                      <span className="notebook-thumb-frame">
-                        <SheetPicture
-                          sheet={sheet}
-                          size={size}
-                          layout={look.layout}
-                          dark={look.paper.color === "dark" && !sheet.background}
-                          doc={editor.doc}
-                          width={120}
-                          label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
-                        />
-                        {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
-                      </span>
                       <span className="notebook-thumb-number">
                         {index + 1}
                         {sheet.title && <span className="notebook-thumb-title">{sheet.title}</span>}

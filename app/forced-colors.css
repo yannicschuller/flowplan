@@ -54,6 +54,13 @@
   input.sd-switch:checked {
     background-image: radial-gradient(circle at 27px 50%, HighlightText 7.5px, transparent 8.5px);
   }
+  /* The browser paints a filled button in these colours anyway; said here,
+     its text colour is also the one that is read out of the page. */
+  .ui-button-primary,
+  .ui-button-danger {
+    background: ButtonFace;
+    color: ButtonText;
+  }
   /* A colour to choose is the colour. */
   [class*="-swatch"]:not([class*="-swatches"]),
   .icon-color,

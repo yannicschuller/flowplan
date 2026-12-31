@@ -742,7 +742,7 @@ test("text: edit an existing box's look while typing and for a lasso selection (
   await expect(float).toBeVisible();
   await float.getByRole("button", { name: "Fett" }).click();
   await expect(page.locator(".ink-text-input")).toBeFocused();
-  await float.getByRole("button", { name: "Schrift", exact: true }).click();
+  await float.getByRole("button", { name: /^Schrift:/ }).click();
   await page.getByRole("radio", { name: /Instrument Serif/ }).click();
   await page.locator(".ink-text-input").focus();
   await page.keyboard.press("Enter");

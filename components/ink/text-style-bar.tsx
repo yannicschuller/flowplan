@@ -294,8 +294,7 @@ export function TextStyleBar({
         className="ink-text-size"
         button={
           <span className="ink-text-size-label">
-            {sizeShown}
-            <small>pt</small>
+            {sizeShown} <small>pt</small>
           </span>
         }
       >

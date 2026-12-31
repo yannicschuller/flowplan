@@ -57,7 +57,7 @@ export function Video({ stream, mirrored = false, className = "", label }: { str
     if (el.srcObject !== stream) el.srcObject = stream;
     void el.play().catch(() => {});
   }, [stream]);
-  return <video ref={ref} className={`call-video${mirrored ? " mirrored" : ""} ${className}`.trim()} role={label ? "img" : undefined} aria-label={label} autoPlay playsInline muted />;
+  return <video ref={ref} className={`call-video${mirrored ? " mirrored" : ""} ${className}`.trim()} aria-label={label} autoPlay playsInline muted />;
 }
 
 // Whether the others may point on a share (the sharer's "Andere dürfen zeigen").

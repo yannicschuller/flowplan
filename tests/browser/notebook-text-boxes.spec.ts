@@ -193,7 +193,7 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   const field = page.getByRole("textbox", { name: "Text auf der Seite" });
   await expect(field).toHaveValue("Styled");
   const bar = page.getByRole("group", { name: "Textstil" });
-  await bar.getByRole("button", { name: "Schrift", exact: true }).click();
+  await bar.getByRole("button", { name: /^Schrift:/ }).click();
   await page.getByRole("radio", { name: /^Caveat/ }).click();
   await field.press("Enter");
   await expect(sheetText(page)).toHaveAttribute("font-family", /Caveat/);
@@ -206,7 +206,7 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   await page.getByRole("toolbar", { name: "Schreibwerkzeuge" }).getByRole("radio", { name: "Text", exact: true }).click();
   const again = (await sheetText(page).boundingBox())!;
   await page.mouse.click(again.x + 4, again.y + again.height / 2);
-  await expect(bar.getByRole("button", { name: "Schrift", exact: true })).toHaveAttribute("title", /Caveat/);
+  await expect(bar.getByRole("button", { name: /^Schrift:/ })).toHaveAttribute("title", /Caveat/);
 });
 
 test("notebook text on the phone: its size from the ⋯ menu of the selection", async ({ page }, info) => {

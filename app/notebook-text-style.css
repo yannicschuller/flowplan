@@ -50,9 +50,9 @@
   font-variant-numeric: tabular-nums;
 }
 .ink-text-size-label small {
-  margin-left: 2px;
   font-size: var(--badge-text);
   font-weight: 500;
+  color: inherit;
   opacity: 0.7;
 }
 .ink-text-sep {
@@ -241,6 +241,9 @@
   }
 }
 /* "Mehr" in the bars over a selection (components/ink/ink-size-menu.tsx). */
+.ink-selection-bar .ink-menu [role="menuitem"] {
+  justify-content: flex-start;
+}
 @media (pointer: coarse) {
   .ink-selection-bar .ink-menu [role="menuitem"] {
     min-height: 44px;

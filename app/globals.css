@@ -19953,6 +19953,9 @@ html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
   min-width: 40px;
   justify-content: center;
 }
+.whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange-menu > button {
+  justify-content: flex-start;
+}
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
   position: relative;
   width: 28px;
@@ -27230,6 +27233,7 @@ h3 .block-reactions {
   color: var(--muted);
 }
 .wb-arrange-menu > button {
+  justify-content: flex-start;
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   text-align: left;
@@ -44572,6 +44576,10 @@ label.ws-search input {
 }
 .notebook-thumb {
   position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px;
   border-radius: var(--radius-md);
 }
 .notebook-thumb.is-dragging {
@@ -44596,13 +44604,25 @@ label.ws-search input {
 .notebook-thumb-open {
   display: grid;
   justify-items: center;
-  gap: 4px;
   width: 100%;
-  padding: 6px;
+  padding: 0;
+}
+/* The whole entry is the button, the sheet's picture included. */
+.notebook-thumb-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius-md);
 }
+.notebook-thumb-open:focus-visible {
+  outline: none;
+}
+html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 @media (hover: hover) {
-  .notebook-thumb-open:hover {
+  .notebook-thumb:has(.notebook-thumb-open:hover) {
     background: var(--hover);
   }
 }
@@ -49457,8 +49477,24 @@ html.native-app body {
   height: 100%;
   opacity: 0.35;
 }
-.ink-image-bar {
+/* From the picture's left edge, further left where the bar would stick out
+   of the sheet. Without a transform: its menu is placed by the window. */
+.ink-image-bar-row {
+  position: absolute;
+  right: 4px;
+  left: 4px;
   z-index: 2;
+  display: flex;
+  pointer-events: none;
+}
+.ink-image-bar-row::before {
+  content: "";
+  flex: 0 1 var(--bar-left);
+}
+.ink-selection-bar.ink-image-bar {
+  position: relative;
+  flex: none;
+  max-width: 100%;
 }
 .ink-selection-bar .ink-image-text {
   display: inline-flex;

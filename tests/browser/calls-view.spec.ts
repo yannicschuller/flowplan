@@ -199,7 +199,7 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     const shared = otherPanel.locator(".call-view-stage .call-screen");
     const zoomed = () => shared.locator(".call-screen-inner").evaluate((el) => ["--call-zoom", "--call-pan-x"].map((name) => parseFloat((el as HTMLElement).style.getPropertyValue(name))));
     const zoomIn = otherPanel.getByRole("button", { name: "Vergrößern" });
-    await expect(shared.getByRole("img", { name: /^Bildschirm von / })).toBeVisible();
+    await expect(shared.getByLabel(/^Bildschirm von /)).toBeVisible();
     await expect(otherPanel.getByRole("button", { name: "Verkleinern" })).toHaveAttribute("aria-disabled", "true");
     await zoomIn.focus();
     await other.keyboard.press("Enter");
