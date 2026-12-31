@@ -63,9 +63,9 @@ Der Entwurf einer Unterhaltung bleibt im Tab erhalten, wenn du zwischendurch woa
 
 ## Lesen und ungelesen {since=0.14.0}
 
-Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie **Neu** über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort, ohne neu zu laden.
+Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie **Neu** über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort. Weiter oben führt **Zur neuesten Nachricht** zurück {since=0.17.2}.
 
-Die Seitenleiste zeigt pro Unterhaltung, was auf dich wartet: eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf **Alle Nachrichten** für jede neue Nachricht), einen Punkt für neue Nachrichten ohne Erwähnung. Ist der Abschnitt **Chat** eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab **Chat** {since=0.14.3}.
+Die Seitenleiste zeigt pro Unterhaltung eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf **Alle Nachrichten** für jede neue Nachricht), einen Punkt für andere neue Nachrichten. Ist der Abschnitt **Chat** eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab **Chat** {since=0.14.3}.
 
 Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga schreibt …“ – nur die Namen, nie Text; wer das nicht möchte, schaltet im Zahnrad einer Unterhaltung **Anzeigen, wenn ich schreibe** aus. {since=0.14.0}
 

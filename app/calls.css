@@ -1004,6 +1004,26 @@
   visibility: visible;
 }
 
+/* The same menus on a phone: the bottom sheet's rows (app/mobile-ux.css). */
+.call-menu-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.call-menu-sheet-list .call-reactions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--control-touch), 1fr));
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.call-menu-sheet-list .call-reaction {
+  justify-content: center;
+  width: auto;
+  height: 48px;
+  font-size: var(--text-xl);
+  text-align: center;
+}
+
 /* Microphone and camera with the arrow to their settings beside them. */
 .call-split {
   display: flex;

@@ -2712,6 +2712,23 @@ const pages: Scene[] = [
       await ctx.open(`#chat/${general.id}`);
     },
   },
+  // Reading further up: the way back to the newest message.
+  {
+    id: "chat-to-latest",
+    group: "Pages",
+    title: "Chat – further up, with the button to the latest message",
+    covers: ["components/chat/chat-conversation.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await chatChannel(ctx, "launch-notes", "What happens until the launch", async (channelId) => {
+        for (let i = 1; i <= 24; i++) await ctx.command({ action: "chat.send", channelId, text: `Step ${i}: checked and ticked off.` });
+      });
+      await ctx.open(`#chat/${id}`);
+      const list = page.locator(".chat-main .chat-messages");
+      await list.getByText("Step 24:").waitFor();
+      await list.evaluate((el) => el.scrollTo(0, 0));
+      await page.locator(".chat-latest-button").waitFor();
+    },
+  },
   {
     id: "chat-pasted-picture",
     group: "Pages",
@@ -3076,6 +3093,25 @@ const pages: Scene[] = [
       const dialog = page.getByRole("dialog", { name: /^(Devices and settings|Geräte und Einstellungen)$/ });
       await dialog.getByRole("tab", { name: /^(Video and background|Video und Hintergrund)$/ }).click();
       await dialog.locator(".call-settings-preview").waitFor();
+    },
+  },
+  // "React" above the bar, on phones a sheet from the bottom.
+  {
+    id: "call-react",
+    group: "Dialogs",
+    title: "Call – react or raise your hand",
+    covers: ["components/calls/call-panel.tsx", "app/calls.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Weekly meeting" });
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open(`#page=${pageId}`);
+      // Phones do not show the button (they join from a meeting or a chat).
+      await page.locator(".call-start").first().dispatchEvent("click");
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
     },
   },
   // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
@@ -7234,6 +7270,40 @@ const databaseScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Next", exact: true }).click();
       await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
       await wizard.getByLabel("Name of the database").waitFor();
+    },
+  },
+  {
+    id: "record-checklist",
+    group: "Databases",
+    title: "A record's checklist, its items renamed and removed in place",
+    covers: ["components/checklist-input.tsx", "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Packing lists", kind: "database" });
+      const { database } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: id,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "list", name: "To pack", type: "checklist" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+      });
+      const row = await ctx.command({
+        action: "row.create",
+        pageId: id,
+        cells: {
+          title: "Weekend in the mountains",
+          list: [
+            { text: "Rain jacket", done: true },
+            { text: "Head torch with spare batteries, and the small stove if the hut has no kitchen", done: false },
+            { text: "Map", done: false },
+          ],
+        },
+      });
+      await ctx.open(`#page=${id}&row=${row.id}`);
+      await page.locator(".cell-check-item").nth(2).waitFor();
     },
   },
   {

@@ -15,7 +15,7 @@ A database's property types at a glance, colours for select options, formatted t
 | Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.16.0} |
 | Date | With or without time and end date, time zone, personal reminders, recurrence |
 | Select, multi-select | Options with a colour each ([see below](#option-colours)), e.g. for status or tags |
-| Checkbox, checklist | Tick off; checklists with several items and progress |
+| Checkbox, checklist | Tick off; checklists with editable items {since=0.17.2} |
 | URL, e-mail, phone | Clickable |
 | Person | Members of the workspace; assigning someone notifies them |
 | Files | Attachments and images right on the record |

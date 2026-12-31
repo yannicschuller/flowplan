@@ -13,7 +13,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { copyOrShow } from "../copy-refused";
 import { MenuContent } from "../menu-sheet";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
@@ -27,7 +27,7 @@ import { useChatWords } from "./chat-names";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
-import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
+import { PENDING_SEQ, chatHash, conversationTitle, countSince, dayKey, firstUnread, lastStoredSeq, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -38,6 +38,7 @@ import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useCo
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 import { uploadToChat } from "./chat-upload";
 import { safeCollisionPadding } from "../safe-area";
+import { usingKeyboard } from "../input-modality";
 
 const ChannelSettingsDialog = dynamic(() => loadView(() => import("./channel-settings").then((m) => ({ default: m.ChannelSettingsDialog }))), { ssr: false });
 const MessageToDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog }))), { ssr: false });
@@ -140,6 +141,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const list = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
+  // The newest message when the end was left (null: one is there), so the
+  // button back can say how many came since.
+  const [left, setLeft] = useState<number | null>(null);
+  const setAtEnd = (now: boolean) => {
+    atEnd.current = now;
+    setLeft((seq) => (now ? null : (seq ?? lastStoredSeq(conv.messages) ?? 0)));
+  };
   const lastTop = useRef(0);
   const anchor = useRef<{ height: number; top: number } | null>(null);
   const placed = useRef<string | null>(null);
@@ -168,6 +176,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       // Known at once, not only with the scroll event: the observer below
       // would take a message in the middle for the end.
       atEnd.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+      setLeft(atEnd.current ? null : (lastStoredSeq(conv.messages) ?? 0));
       lastTop.current = box.scrollTop;
       return;
     }
@@ -205,6 +214,17 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     io.observe(el);
     return () => io.disconnect();
   }, [conv.hasOlder, conv.loadOlder, conv.loaded]);
+
+  const arrived = left === null ? 0 : countSince(conv.messages, left, me);
+  const toLatest = () => {
+    const box = list.current;
+    if (!box) return;
+    setAtEnd(true);
+    box.scrollTop = box.scrollHeight;
+    // The button goes: on to the message it led to (a finger would only bring
+    // up that message's tools).
+    if (usingKeyboard()) [...box.querySelectorAll<HTMLElement>("[data-chat-message]")].at(-1)?.focus({ preventScroll: true });
+  };
 
   // Read marks: the newest message while the end is in view and the tab shown.
   const readSent = useRef(0);
@@ -276,7 +296,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         };
     // Shown from there, also after leaving the conversation (lib/chat-outbox.ts).
     keepUnsent(me, pending, keepsDrafts);
-    atEnd.current = true;
+    setAtEnd(true);
     setNewSince(null);
     try {
       const body = await contentOf(id, existing ? (existing.text ?? "") : text);
@@ -605,7 +625,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             // got its height moves the end away as well, and this event can
             // come before the observer above has followed it.
             if (!near && atEnd.current && box.scrollTop >= lastTop.current) box.scrollTop = box.scrollHeight;
-            else atEnd.current = near;
+            else if (near !== atEnd.current) setAtEnd(near);
             lastTop.current = box.scrollTop;
             if (atEnd.current) markRead();
           }}
@@ -632,6 +652,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </p>
           )}
         </div>
+        {conv.loaded && left !== null && (
+          <div className="chat-latest">
+            <button type="button" className="chat-latest-button" onClick={toLatest}>
+              <ArrowDown size={16} aria-hidden="true" />
+              {arrived === 0 ? t("Zur neuesten Nachricht", "To the latest message") : arrived === 1 ? t("1 neue Nachricht", "1 new message") : t(`${arrived} neue Nachrichten`, `${arrived} new messages`)}
+            </button>
+          </div>
+        )}
         {scheduled.length > 0 && (
           <details className="chat-scheduled">
             <summary>{scheduled.length === 1 ? t("1 Nachricht geplant", "1 message scheduled") : t(`${scheduled.length} Nachrichten geplant`, `${scheduled.length} messages scheduled`)}</summary>
