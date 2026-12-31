@@ -38,6 +38,17 @@ export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRe
   };
 }
 
+// Images opened for reading get no handles, and get them once one writes
+// (#1991). Tiptap's view does so when the editor's state changes, but always
+// starts with handles: it is asked once where it was made for reading.
+export function handlesWhileEditable(render: NodeViewRenderer): NodeViewRenderer {
+  return (props) => {
+    const view = render(props);
+    if (!props.editor.options.editable) (view as { handleEditorUpdate?: () => void }).handleEditorUpdate?.();
+    return view;
+  };
+}
+
 // The box view; with `resize` the editor's handles (as Tiptap's image).
 export function viewedImageNodeView(resize: Resize, extraAttributes: Record<string, unknown> = {}): NodeViewRenderer {
   return ({ node, getPos, HTMLAttributes, editor }) => {

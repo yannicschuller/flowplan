@@ -110,6 +110,47 @@ test("a page opened for reading has the / menu and the block handles once one ed
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
+// The handles were made once, when the document opened (#1991).
+test("images of a page opened for reading get their resize handles once one edits it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Handles under the mouse are for a computer.");
+  const { boot, command } = await setup(page);
+  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Bild lesen ${Date.now()}`, kind: "document" })).id as string;
+  await page.goto("about:blank");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 200;
+    canvas.getContext("2d")!.fillRect(0, 0, 400, 200);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId: id, file: { name: "plan.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") } } });
+  const { url } = await upload.json();
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${id}`)).json();
+  await command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(`<p>Plan</p><img src="${url}" alt="Plan">`)).toString("base64") });
+  await command({ action: "profile.pageMode", pageMode: "read" });
+  await page.goto(`/#page=${id}`);
+  await expect(content(page)).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
+  const image = content(page).locator('img[alt="Plan"]');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);
+  const handles = content(page).locator("[data-resize-handle]");
+  await expect(handles).toHaveCount(0);
+  await toggleReadingMode(page, "Bearbeiten");
+  await expect(content(page)).toHaveAttribute("contenteditable", "true");
+  await expect(handles).toHaveCount(4);
+  await image.hover();
+  const before = (await image.boundingBox())!.width;
+  const box = (await content(page).locator('[data-resize-handle="right"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 150, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await image.boundingBox())!.width).toBeLessThan(before - 100);
+  // Reading again takes them away.
+  await toggleReadingMode(page);
+  await expect(handles).toHaveCount(0);
+});
+
 test("records follow their database's space; a switch beats it", async ({ page }, info) => {
   test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "The record dialog is the same on phones; once is enough.");

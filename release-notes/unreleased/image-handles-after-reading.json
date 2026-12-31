@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Bilder lassen sich wieder in der Größe ziehen, wenn du ein Dokument zum Lesen geöffnet hast und dann bearbeitest.",
+  "en": "Images can be resized again after you opened a document for reading and then switched to editing.",
+  "fr": "Les images peuvent de nouveau être redimensionnées lorsque vous ouvrez un document en lecture, puis passez à la modification.",
+  "zh": "以阅读方式打开文档后再切换到编辑时，图片又可以调整大小了。",
+  "issues": [
+    1991
+  ]
+}

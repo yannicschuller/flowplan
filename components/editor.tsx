@@ -332,7 +332,7 @@ import { PageBreak } from "@/lib/page-break-node";
 import { compressImage } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
-import { LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
+import { handlesWhileEditable, LAZY_IMAGE, viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
 import { boardFileName } from "@/lib/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
 import { authorColor, authorColors } from "@/lib/authorship";
@@ -1221,24 +1221,24 @@ function DocumentEditor({
           addNodeView() {
             const render = this.parent?.();
             const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
-            return viewedImageNodeViews(
+            // The handles come and go with writing (#1991): a page opened
+            // for reading is written in later, with the same views.
+            return handlesWhileEditable(viewedImageNodeViews(
               imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
               commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
-            );
+            ));
           },
         }).configure({
           allowBase64: false,
           // Loaded when they come near the screen, decoded off the main
           // thread (components/image-view-node.ts LAZY_IMAGE).
           HTMLAttributes: LAZY_IMAGE,
-          resize: editable
-            ? {
-                enabled: true,
-                directions: ["left", "right", "bottom-left", "bottom-right"],
-                minWidth: 60,
-                alwaysPreserveAspectRatio: true,
-              }
-            : false,
+          resize: {
+            enabled: true,
+            directions: ["left", "right", "bottom-left", "bottom-right"],
+            minWidth: 60,
+            alwaysPreserveAspectRatio: true,
+          },
         }),
         // Captions below images, tables and code (lib/block-captions.ts),
         // numbered when the page says so.
