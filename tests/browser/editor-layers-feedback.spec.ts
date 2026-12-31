@@ -170,7 +170,7 @@ test("Escape that closes a menu keeps focus mode on (#709)", async ({ page }, in
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByLabel("Suchen oder Befehl").fill(">fokus");
   await page.getByLabel("Suchen oder Befehl").press("Enter");
-  const bar = page.getByRole("group", { name: "Fokusmodus" });
+  const bar = page.getByRole("region", { name: "Fokusmodus" });
   await expect(bar).toBeVisible();
   await expect(page.locator(".sidebar")).toBeHidden();
 

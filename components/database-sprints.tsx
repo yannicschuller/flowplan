@@ -80,7 +80,7 @@ export function DatabaseSprints({
     return (
       <div className="sprint-setup">
         <Flag size={28} aria-hidden />
-        <h3>{t("Sprints für diese Datenbank", "Sprints for this database")}</h3>
+        <h2>{t("Sprints für diese Datenbank", "Sprints for this database")}</h2>
         <p className="muted">
           {t(
             "Plane Arbeit in Zeitabschnitten: Einträge aus dem Backlog in einen Sprint ziehen, den Sprint starten und am Ende abschließen – Offenes wandert in den nächsten. Burndown und Velocity zeigen den Verlauf.",
@@ -267,10 +267,10 @@ export function DatabaseSprints({
           <section key={s.id} className={`sprint-section sprint-${s.state}${over === s.id ? " drop" : ""}`} aria-label={s.name} {...dropZone(s.id)}>
             <header>
               <div>
-                <h3>
+                <h2>
                   {s.name}
                   {s.state === "active" && <span className="sprint-chip sprint-active">{t("läuft", "active||sprint")}</span>}
-                </h3>
+                </h2>
                 <p className="muted">
                   {date(s.start)} – {date(s.end)} · {sum(finished)}/{sum(items)} {unit} {t("erledigt", "done")}
                 </p>
@@ -312,7 +312,7 @@ export function DatabaseSprints({
       <section className={`sprint-section sprint-backlog${over === "backlog" ? " drop" : ""}`} aria-label={t("Backlog", "Backlog")} {...dropZone("backlog")}>
         <header>
           <div>
-            <h3>{t("Backlog", "Backlog")}</h3>
+            <h2>{t("Backlog", "Backlog")}</h2>
             <p className="muted">
               {backlog.length === 1 ? t("1 Eintrag", "1 record") : `${backlog.length} ${t("Einträge", "records")}`}
               {pointsField ? ` · ${sum(backlog)} ${pointsField.name}` : ""}
@@ -475,7 +475,7 @@ function Velocity({ sprints, unit }: { sprints: Sprint[]; unit: string }) {
     <section className="sprint-section sprint-velocity" aria-label={t("Velocity", "Velocity")}>
       <header>
         <div>
-          <h3>{t("Velocity", "Velocity")}</h3>
+          <h2>{t("Velocity", "Velocity")}</h2>
           <p className="muted">
             {t("Durchschnitt", "Average")} {Math.round(average * 10) / 10} {unit} {t("pro Sprint", "per sprint")}
           </p>
