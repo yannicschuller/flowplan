@@ -283,11 +283,11 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   await expect(missing).toHaveCount(0);
   await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
   await expect.poll(cells, SLOW).toMatchObject({ day: 12, era: "n. R." });
-  // Typed into the record: the event moves, the rest follows by itself.
+  // Typed into the record: the event moves, the rest follows by itself, and
+  // so does the month shown, as nobody has turned the page yet.
   await change({ month: 2, week: 4 });
-  await expect(app.locator(".chip")).toHaveCount(0, SLOW);
+  await expect(app.getByRole("heading", { name: "Monat 2, Jahr 1" })).toBeVisible(SLOW);
   await expect.poll(cells, SLOW).toMatchObject({ day: 72, month: 2, week: 4, weekday: 3, text: "3-ten of 4th, Monat 2, Jahr 1" });
-  await app.getByRole("button", { name: "Monat danach" }).click();
   await expect(app.locator(".chip")).toHaveText("Rat der Neun");
   // A date the calendar does not have changes nothing, and is said.
   await change({ month: 16 });
