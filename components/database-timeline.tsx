@@ -11,8 +11,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ArrowLineRight, ArrowsInLineVertical, ArrowsOutLineVertical, CalendarBlank, Info, SlidersHorizontal, Warning, X } from "@phosphor-icons/react";
-import { Modal } from "./ui";
+import { ApiError, Modal } from "./ui";
 import { cellText } from "@/lib/database";
+import { changedMeanwhile } from "@/lib/row-patch";
 import {
   dateDay,
   dayKey,
@@ -163,6 +164,9 @@ export default function DatabaseTimeline({
       // The end date was set up in the dialog (#1021): saved against the
       // properties as they are now.
       setUp?: boolean;
+      // The server said that someone else changed the record: the next press
+      // saves this period knowingly.
+      told?: boolean;
     } | null>(null);
   const [measured, setMeasured] = useState<{ links: MeasuredLink[]; obstacles: ArrowObstacle[] }>({ links: [], obstacles: [] });
   const [, setMeasureTick] = useState(0);
@@ -502,6 +506,7 @@ export default function DatabaseTimeline({
       if (close) setDraft(null);
     } catch (error) {
       setError((error as Error).message);
+      if (close && error instanceof ApiError && error.status === 409) setDraft((d) => d && { ...d, told: true });
     } finally {
       // The reloaded rows are in place by now (or the change failed).
       setLanding(null);
@@ -941,6 +946,17 @@ export default function DatabaseTimeline({
           ? String(row.cells[end?.id || ""]).slice(0, 10)
           : "",
     });
+  }
+  // The record's dates moved while its dialog was open (someone else's change,
+  // shown behind it by now): the period typed here was made on the old ones.
+  // Said first, as the server does for a change not shown yet
+  // (lib/row-schedule.ts); the next press saves it over them.
+  function movedMeanwhile(open: NonNullable<typeof draft>) {
+    const now = rows.find((r) => r.id === open.row.id);
+    if (open.told || !now || !changedMeanwhile(now.cells, open.row.cells, { ...(start ? { [start.id]: open.start } : {}), ...(end ? { [end.id]: open.end } : {}) }).length) return false;
+    setDraft({ ...open, row: now });
+    setError(t("Datensatz wurde inzwischen geändert. Dein Entwurf bleibt erhalten.", "The record was changed in the meantime. Your draft is kept."));
+    return true;
   }
   // Links that a longer way already implies (a hint in the settings).
   const redundant = settingsOpen && dependencyField ? redundantLinks(timelineDependencies(rows, dependencyField, start, end, dependencyType).links, 20) : [];
@@ -1865,6 +1881,7 @@ export default function DatabaseTimeline({
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (movedMeanwhile(draft)) return;
               void apply(
                 draft.row,
                 draft.setUp ? version : draft.version,

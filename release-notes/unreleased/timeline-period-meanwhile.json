@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Zeitleiste: Verschiebt jemand einen Eintrag, während du seinen Zeitraum im Dialog bearbeitest, weist Flowplan dich beim Speichern darauf hin. Bisher wurden die neuen Daten ohne Hinweis überschrieben.",
+  "en": "Timeline: when somebody moves a record while you edit its dates in the dialog, Flowplan tells you on saving. Until now, their dates were overwritten without a word.",
+  "fr": "Chronologie : si quelqu’un déplace un enregistrement pendant que vous modifiez sa période dans la fenêtre, Flowplan vous le signale à l’enregistrement. Jusqu’ici, les nouvelles dates étaient écrasées sans avertissement.",
+  "zh": "时间线：当你在对话框中编辑某条记录的时间段时，如果有人移动了该记录，保存时 Flowplan 会提醒你。此前，对方的新日期会被直接覆盖而没有任何提示。",
+  "issues": []
+}
