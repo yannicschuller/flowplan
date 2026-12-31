@@ -216,7 +216,8 @@ export function CallNetworkNotice({ view, session }: { view: SessionView; sessio
         {t("Du sprichst – lass die Leertaste los, um wieder stumm zu sein.", "You're talking – let go of Space to be muted again.")}
       </p>
     );
-  if (view.reconnecting)
+  // The server or the media server is away: the call comes back by itself.
+  if (view.reconnecting || view.mediaLost)
     return (
       <p className="call-hint subtle call-connecting" role="status">
         <CircleNotch size={14} aria-hidden /> {t("Verbindung wird wiederhergestellt …", "Reconnecting …")}

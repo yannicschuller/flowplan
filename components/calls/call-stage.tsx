@@ -312,9 +312,9 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
   // This tab's own camera when it is the main device (or an added one that shows its camera).
   const own = me && (!view.added || view.cam);
   const camera = own ? (view.cam ? view.preview : null) : person.media.cam && person.speaker && !view.audioOnly ? (remote?.camera ?? null) : null;
-  const connecting = !me && person.speaker && remote && remote.state !== "connected";
+  const connecting = !me && person.speaker && (view.mediaLost || (remote && remote.state !== "connected"));
   // No connection after a while (#1020): say so instead of "connecting …" forever.
-  const stalled = connecting && view.stalled.includes(remote.userId);
+  const stalled = connecting && !!remote && view.stalled.includes(remote.userId);
   const devices = 1 + (person.devices?.length ?? 0);
   const mic = person.media.mic || !!person.devices?.some((d) => d.media.mic);
   const hand = !!person.hand || !!person.devices?.some((d) => d.hand);

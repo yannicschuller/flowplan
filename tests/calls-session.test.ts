@@ -5,7 +5,11 @@
 // still joins is not left in it.
 import { afterEach, beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 
+// The media server's client is the test's (tests/helpers/fake-livekit.ts).
+const fakeLiveKit = new URL("./helpers/fake-livekit.ts", import.meta.url).href;
+registerHooks({ resolve: (name, from, next) => (name === "livekit-client" ? { url: fakeLiveKit, shortCircuit: true } : next(name, from)) });
 type Json = Record<string, unknown>;
 const ME = "00000000-0000-4000-8000-000000000001",
   EVA = "00000000-0000-4000-8000-000000000002",
@@ -169,6 +173,7 @@ Object.assign(globalThis, {
 });
 const { startCallSession } = await import("../components/calls/call-session");
 const { closeCall, joinCall, activeCall } = await import("../components/calls/call-store");
+const { Room } = (await import(fakeLiveKit)) as typeof import("./helpers/fake-livekit");
 
 // Everything that is ready runs (never the clock: `tick` moves it).
 async function settle() {
@@ -200,6 +205,8 @@ beforeEach(() => {
   store.clear();
   Source.all = [];
   Connection.all = [];
+  Room.all = [];
+  Room.away = false;
   server = { call: callOf([person(ME), person(EVA)]), stream: 200, answer: {}, hold: new Map() };
 });
 afterEach(() => mock.timers.reset());
@@ -614,4 +621,148 @@ test("what happened while the stream was away is caught up on", async () => {
   await tick(5000);
   assert.equal(Connection.all.length, count + 1);
   await session.leave();
+});
+
+// ---- With a media server ----
+const viaMediaServer = () => {
+  let tokens = 0;
+  const media = () => ({ kind: "livekit", url: "wss://livekit.test", room: CALL, token: `token-${++tokens}` });
+  server.call = { ...server.call!, media: "livekit" };
+  server.answer.join = () => Response.json(joinedAs({ media: media() }));
+  server.answer.token = () => Response.json(media());
+};
+
+test("the media server's connection breaks off: a fresh token, the same microphone, and the call goes on", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: true });
+  const room = Room.all[0],
+    tracks = running();
+  assert.equal(room.sent.length, 2);
+  Room.away = true;
+  room.lose();
+  await settle();
+  assert.equal(view().mediaLost, true);
+  assert.equal(view().status, "joined");
+  assert.deepEqual(running(), tracks, "microphone and camera go on");
+  await tick(30_000);
+  assert.equal(view().mediaLost, true);
+  assert.ok(room.tokens.length > 3 && room.tokens.length < 12, String(room.tokens.length));
+  Room.away = false;
+  await tick(25_000);
+  assert.equal(view().mediaLost, false);
+  assert.equal(room.state, "connected");
+  assert.equal(new Set(room.tokens).size, room.tokens.length, "a new token each time");
+  assert.deepEqual(room.sent, tracks);
+  assert.equal(asked, 2);
+  // Leaving is no broken connection: over, and everything off.
+  const made = room.tokens.length;
+  await session.leave();
+  await tick(30_000);
+  assert.equal(room.state, "disconnected");
+  assert.equal(room.tokens.length, made);
+  assert.deepEqual(running(), []);
+});
+
+test("no token any more: the media connection is not tried again and again", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall();
+  server.answer.token = () => no(409);
+  Room.all[0].lose();
+  await tick(60_000);
+  assert.equal(sent("token").length, 1);
+  assert.equal(view().mediaLost, false);
+  await session.leave();
+});
+
+test("into a breakout room and back, the microphone goes along", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: false });
+  const room = Room.all[0],
+    tracks = running();
+  Source.last.say({ type: "state", call: { ...server.call!, people: [person(ME, { room: 1 }), person(EVA)] } });
+  await settle();
+  assert.equal(view().room, 1);
+  assert.deepEqual(running(), tracks);
+  assert.deepEqual(room.sent, tracks);
+  // The media server away at that moment: made up for.
+  Room.away = true;
+  Source.last.say({ type: "state", call: server.call! });
+  await settle();
+  assert.equal(view().mediaLost, true);
+  Room.away = false;
+  await tick(5000);
+  assert.equal(view().mediaLost, false);
+  assert.equal(view().room, 0);
+  assert.deepEqual(room.sent, tracks);
+  await session.leave();
+});
+
+test("a tab the browser froze sends again with a new microphone; its camera is off and says so", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: true });
+  // The client's own handler for a frozen page.
+  await Room.all[0].disconnect();
+  await tick(5000);
+  assert.deepEqual(
+    running().map((t) => t.kind),
+    ["audio"],
+  );
+  assert.deepEqual(Room.all[0].sent, running());
+  assert.deepEqual([view().mic, view().cam, view().mediaLost], [true, false, false]);
+  await session.leave();
+  assert.deepEqual(running(), []);
+});
+
+test("server and media server both restart: back into the call first, sound when the media server answers", async () => {
+  viaMediaServer();
+  const { session, view } = await inCall({ mic: true, cam: false });
+  const tracks = running();
+  const join = server.answer.join;
+  Room.away = true;
+  Room.all[0].lose();
+  await restart();
+  await tick(5000);
+  server.answer.stream = () => no(409);
+  server.answer.join = (body) => {
+    delete server.answer.stream;
+    server.stream = 200;
+    return join(body);
+  };
+  await tick(10_000);
+  assert.equal(sent("join").length, 2);
+  assert.deepEqual([view().status, view().reconnecting, view().mediaLost], ["joined", false, true]);
+  // The stream breaks once more before the media server is there: not left at that.
+  const streams = Source.all.length;
+  Source.last.fail(true);
+  await tick(5000);
+  assert.ok(Source.all.length > streams, "opened again");
+  assert.equal(view().status, "joined");
+  Room.away = false;
+  await tick(25_000);
+  assert.deepEqual([view().status, view().reconnecting, view().mediaLost], ["joined", false, false]);
+  const connected = Room.all.filter((r) => r.state === "connected");
+  assert.equal(connected.length, 1, "one connection, no second self");
+  assert.deepEqual(connected[0].sent, tracks);
+  await session.leave();
+  assert.ok(Room.all.every((r) => r.state === "disconnected"));
+  assert.deepEqual(running(), []);
+});
+
+test("an added device takes over while the media server is away: one connection, as the main device", async () => {
+  viaMediaServer();
+  const join = server.answer.join;
+  server.answer.join = async (body) => Response.json({ ...((await (await join(body)).json()) as Json), me: { speaker: true, moderator: false, id: ME, name: "Mara", device: "added-1", added: true } });
+  const { session, view } = await inCall();
+  assert.equal(view().added, true);
+  Room.away = true;
+  Source.last.say({ type: "promoted" });
+  await settle();
+  assert.deepEqual([view().added, view().peer, view().mediaLost], [false, ME, true]);
+  await tick(10_000);
+  Room.away = false;
+  await tick(25_000);
+  assert.equal(view().mediaLost, false);
+  assert.equal(Room.all.filter((r) => r.state === "connected").length, 1);
+  await session.leave();
+  assert.ok(Room.all.every((r) => r.state === "disconnected"));
 });

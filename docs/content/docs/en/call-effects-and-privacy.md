@@ -37,6 +37,7 @@ Whoever shares decides whether the others point at it: below their own picture i
 
 - **The server is away for a moment** (an update, a network problem): the call goes on. You hear and see each other as before, because sound and picture do not run through the Flowplan server; only the chat, reactions and new people wait. When it takes longer than a few seconds, the call says **Reconnecting …**. Once the server is back, the call catches up by itself.
 - **It stays away:** after a minute and a half the call ends on this device, with microphone and camera off.
+- **The media server is away:** until it answers, you do not hear each other. The call says **Reconnecting …** meanwhile and connects again by itself; microphone and camera stay as they are.
 - **Microphone unplugged:** the default microphone takes over; without one you are muted. An unplugged **camera** goes off, and no other one switches itself on. The call tells you about both.
 
 ## How big a call can get {since=0.14.0}

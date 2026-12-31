@@ -148,6 +148,8 @@ export type SessionView = {
   pointersAllowed: boolean;
   // The server has been away for a moment; what runs here goes on.
   reconnecting: boolean;
+  // The connection to the media server broke off and is made again.
+  mediaLost: boolean;
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -367,6 +369,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     talking: false,
     pointersAllowed: false,
     reconnecting: false,
+    mediaLost: false,
   };
   let notice: Notice | null = null;
   // Listeners of the events this module leaves to others (captions, requests).
@@ -703,7 +706,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     if (statsTimer) window.clearInterval(statsTimer);
     statsTimer = 0;
     window.removeEventListener("pagehide", onPageHide);
-    set({ status, error, starting: { mic: false, cam: false, screen: false }, reconnecting: false, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
+    set({ status, error, starting: { mic: false, cam: false, screen: false }, reconnecting: false, mediaLost: false, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
     onEnd();
   }
   // The others see at once that this tab is gone.
@@ -722,9 +725,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // it, or – peer to peer – only the others of the room as peers.
   let moving: Promise<void> | null = null;
   async function moveRoom(room: number) {
-    if (transport?.move && callId) {
+    const current = transport;
+    if (current?.move && callId) {
       const access = await post<MediaAccess>("token", {});
-      if (access.kind === "livekit") await transport.move(access);
+      if (access.kind === "livekit") await current.move(access).catch(() => void mendMedia(current));
     }
     // The server forgot this person's media state with the move.
     if (callId && !ended) await post("media", { media: media() });
@@ -857,8 +861,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // the administrators get a recommendation to set one up
   // (lib/calls/failures.ts). The person sees the hint in the call.
   const reported = new Set<string>();
+  let via: CallTransport["kind"] | null = null;
   async function connect(access: MediaAccess | undefined, peer: string): Promise<CallTransport> {
     let next: CallTransport;
+    via = access?.kind === "livekit" ? "livekit" : "mesh";
     if (access?.kind === "livekit") {
       // Loaded only for a call through the media server.
       const { livekitTransport } = await import("./livekit-transport");
@@ -867,6 +873,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         url: access.url,
         token: access.token,
         onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
+        onLost: () => void mendMedia(next),
       });
     } else next = meshTransport({ selfId: peer, iceServers, send });
     next.onChange(() => {
@@ -917,13 +924,18 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   };
   let waiting: { from: string; data: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null } }[] | null = null;
   async function promoteHere() {
-    const kind = transport?.kind;
+    const kind = via;
     if (ended || !callId || !kind) return;
     await renew({ peer: self.id, added: false, handedOver: true, promoted: !view.sound || (view.speaker && !view.mic) }, async () => (kind === "livekit" ? await post<MediaAccess>("token", {}) : { kind: "mesh" }));
   }
-  // Another connection to the others in place of the one so far.
-  async function renew(change: Partial<SessionView>, access: () => Promise<MediaAccess | undefined>) {
+  // Another connection to the others in place of the one so far. To the
+  // media server until it is made: `access` is asked for a token each time.
+  // The newest one counts (promoted while an earlier one is still tried).
+  let renewal = 0;
+  async function renew(change: Partial<SessionView>, access: (tries: number) => Promise<MediaAccess | undefined>) {
     const old = transport;
+    const turn = ++renewal;
+    const over = () => ended || turn !== renewal;
     const buffer: NonNullable<typeof waiting> = [];
     waiting = buffer;
     transport = null;
@@ -935,11 +947,23 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       hushed = false;
     }
     try {
-      const to = await access();
-      if (ended) return;
-      const next = await connect(to, view.peer);
-      if (ended) return next.close();
+      let next: CallTransport | null = null;
+      for (let tries = 0; !next; tries++) {
+        try {
+          const to = await access(tries);
+          if (over()) return;
+          next = await connect(to, view.peer);
+        } catch (e) {
+          if (over()) return;
+          if (via !== "livekit" || refused(e)) throw e;
+          set({ mediaLost: true });
+          await pause(tries, 15_000);
+          if (over()) return;
+        }
+      }
+      if (over()) return next.close();
       transport = next;
+      if (view.mediaLost) set({ mediaLost: false });
       next.setMode(view.mode);
       if (view.audioOnly) next.setReceiveVideo?.(false);
       if (view.lowered) next.setLowered?.(true);
@@ -949,7 +973,51 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // The new transport's stream ids go out with the media state.
       await publishMedia();
     } finally {
-      waiting = null;
+      if (turn === renewal) {
+        waiting = null;
+        if (!ended && view.mediaLost && !mending) set({ mediaLost: false });
+      }
+    }
+  }
+
+  // The media server's connection broke off (it restarted, or the network was
+  // away for longer than its client tries): a fresh token and a new
+  // connection, with growing pauses.
+  let mending = false;
+  async function mendMedia(lost: CallTransport) {
+    if (mending || ended || transport !== lost) return;
+    mending = true;
+    set({ mediaLost: true });
+    try {
+      for (let tries = 0; !ended && transport === lost; tries++) {
+        await pause(tries, 15_000);
+        if (transport !== lost || lost.connected?.()) return;
+        // The server first; and a move to another room makes a connection itself.
+        if (awaySince || moving) continue;
+        try {
+          const access = await post<MediaAccess>("token", {});
+          if (transport !== lost || access.kind !== "livekit") return;
+          await lost.move?.(access);
+          if (!ended) await revive();
+          if (lost.connected?.()) return;
+        } catch (e) {
+          // Not in the call any more: the event stream tells why.
+          if (refused(e)) return;
+        }
+      }
+    } finally {
+      mending = false;
+      if (!ended) set({ mediaLost: false });
+    }
+  }
+  // A tab the browser froze: the media server's client stopped what it sent.
+  async function revive() {
+    const over = (track: MediaStreamTrack | null) => track?.readyState === "ended";
+    if (over(rawMic) || over(tracks.audio)) await micGone(rawMic);
+    if (over(rawCamera) || over(tracks.camera)) await cameraGone(rawCamera);
+    if (over(tracks.screen)) {
+      stopScreen();
+      await publishMedia();
     }
   }
 
@@ -1087,13 +1155,18 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     rejoinedAt = Date.now();
     iceServers = joined.ice.iceServers as RTCIceServer[];
     const me = joined.call.people.find((p) => p.id === self.id);
-    let stands = false;
-    await renew({ call: joined.call, right: joined.right, peer: joined.me.device ?? self.id, added: !!joined.me.added, room: me?.room ?? 0, turn: joined.ice.turn }, async () => {
-      // As on joining: the stream first, then the connections.
-      stands = await openStream();
-      return joined.media;
-    }).catch(fail);
-    return stands;
+    // Settled with the stream; the media server may take longer.
+    return await new Promise<boolean>((settled) => {
+      const change = { call: joined.call, right: joined.right, peer: joined.me.device ?? self.id, added: !!joined.me.added, room: me?.room ?? 0, turn: joined.ice.turn };
+      void renew(change, async (tries) => {
+        if (tries) return await post<MediaAccess>("token", {});
+        // As on joining: the stream first, then the connections.
+        settled(await openStream());
+        return joined.media;
+      })
+        .catch(fail)
+        .finally(() => settled(false));
+    });
   }
 
   // The connections' quality, every few seconds (lib/calls/quality.ts):
