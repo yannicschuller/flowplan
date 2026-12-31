@@ -159,6 +159,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-28: monitoring at 1071.4 KB, 0.4 KB over its budget; main was at 1068.6. The fixes of the last check before 0.17.1 add 2.8 KB to every signed-in page: one loader for the parts that come on demand (components/load-view.tsx), the chat's unsent messages, creating once, link texts without access and the empty title - no library slipped in, compared module by module with main. Home and push status still had values from before the phone fixes: measured home 1010.2, monitoring 1071.4, push status 1059.5 KB.
 // 2026-12-30: a settings section at 1094.1 KB, 0.1 KB over its budget; main was at 1093.4. Its value was still that of 2026-12-16. The third test round adds 0.7 KB to every signed-in page (whose encryption keys these are, known from the start; the start of the quiet hours' report to the phone app, which loads only there; the language of dates in the inbox) - no library slipped in. Measured settings section 1094.1 KB.
 // 2026-12-31: a document at 1613.9 KB, 1.9 KB over its budget; main was at 1609.1. Its value was still that of 2026-12-27. Of the nine changes of #2005, columns inside columns (#1955), icons and colours of tabs (#1954), conditions of required properties (#1953) and the tab sets' start (#1961) add 4.8 KB to a document and 2.6 to 3.5 KB to the other pages; the tab sets' menu, the icon choice and the graph's options load when they open - no library slipped in.
+// 2026-12-31: a database at 1264.0 KB, settings at 1069.1 and the instance at 1068.5 KB, up to 1 KB over their budgets; the last merged state was at 1254.1, 1061.6 and 1061.0. Their values were still those of 2026-12-27. The changes of 0.17.2 add 7 to 10 KB to the signed-in pages, spread over some 28 of them (rollups of records, relations and record templates in the database); no new library. The workflow moves with them (1313.3).
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -210,7 +211,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1237.3 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1264.0 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -220,17 +221,17 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1288.1, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1313.3, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 1010.2, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1047.6, ready: ".sv-side-home a:visible" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1069.1, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1094.1, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1047.0, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1068.5, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
   { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1071.4, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
