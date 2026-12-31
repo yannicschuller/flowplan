@@ -115,6 +115,7 @@ export function NotebookPresentation({
   sizes,
   layouts,
   doc,
+  recognized,
   start,
   follow,
   onPoint,
@@ -128,6 +129,8 @@ export function NotebookPresentation({
   sizes: Map<string, PageSize>;
   layouts: Map<string, { paper: Paper; layout: PaperLayout | null }>;
   doc: InkDoc;
+  // Recognised handwriting by sheet, for screen readers.
+  recognized?: Record<string, string>;
   start: string;
   // Following someone: their sheet and pointer; without, this person presents.
   follow: Presenter | null;
@@ -198,6 +201,10 @@ export function NotebookPresentation({
     const key = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
       const k = shortcutLetter(event);
+      // Buttons of the bar and links on the sheet keep Enter and Space; the
+      // button that started it, behind the presentation, still has the focus.
+      const pressable = (event.target as HTMLElement | null)?.closest?.("button, a");
+      if ((k === "Enter" || k === " ") && pressable && root.current?.contains(pressable)) return wake();
       if (k === "Escape") {
         event.preventDefault();
         event.stopPropagation();
@@ -337,11 +344,11 @@ export function NotebookPresentation({
         onContextMenu={(e) => e.preventDefault()}
       >
         {sheet.background ? (
-          <PdfBackground key={sheet.id} src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager />
+          <PdfBackground key={sheet.id} src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager text />
         ) : look?.layout ? (
           <PaperSvg layout={look.layout} />
         ) : null}
-        <InkLayer page={sheet.id} size={size} doc={doc} label={t(`Handschrift auf Blatt ${shownIndex + 1}`, `Handwriting on sheet ${shownIndex + 1}`)} />
+        <InkLayer page={sheet.id} size={size} doc={doc} recognized={recognized?.[sheet.id]} label={t(`Handschrift auf Blatt ${shownIndex + 1}`, `Handwriting on sheet ${shownIndex + 1}`)} />
         <PointerLayer size={size} laser={ink.laser} strokes={ink.strokes} scale={scale} />
         <SheetLinks links={sheet.links || []} size={size} editable={false} areas={tool === "hand" || !!follow} sheetName={sheetName} onFollow={followLink} />
       </div>

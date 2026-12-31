@@ -104,6 +104,9 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const lastPage = useRef<string>("1");
   // The size of each page shown (InkLayer fills it in): pastes stay on the page.
   const pageSizes = useRef(new Map<string, PageSize>());
+  // Opens an empty text box on a page shown, for the keys (InkLayer fills
+  // it in as well).
+  const typeAt = useRef(new Map<string, (at: { x: number; y: number }) => void>());
   // Choices remembered on this device.
   useEffect(() => {
     const stored = loadFavorites();
@@ -448,6 +451,7 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     duplicateSelection,
     textStyle: text,
     pageSizes,
+    typeAt,
     paste,
     clipboard,
     lastPage,

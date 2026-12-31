@@ -242,6 +242,9 @@ export default function ExpandViewer({
     }
     const root = dialog.current;
     if (!root) return;
+    // Renaming the file opens a dialog above: its field and its Tab are its own.
+    const above = event.target instanceof Element ? event.target.closest("input, textarea, [contenteditable='true'], [role='dialog'], [role='alertdialog'], dialog") : null;
+    if (above && above !== root && !above.contains(root)) return;
     if (event.key === "Tab") {
       const focusable = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.hidden);
       if (!focusable.length) return;

@@ -2,7 +2,7 @@
 // picker's grid (#771).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { columnsFromTops, nextGridIndex, nextMenuIndex } from "../lib/menu-keys";
+import { columnsFromTops, nextGridIndex, nextHourSlot, nextMenuIndex } from "../lib/menu-keys";
 
 test("menus: Up/Down wrap, Home/End jump, other keys are left alone", () => {
   assert.equal(nextMenuIndex("ArrowDown", 0, 3), 1);
@@ -56,4 +56,20 @@ test("grids: the columns come from the options' top edges", () => {
   assert.equal(columnsFromTops([0]), 1);
   assert.equal(columnsFromTops([0, 0, 0.5, 72, 72]), 3);
   assert.equal(columnsFromTops([0, 72, 144]), 1);
+});
+
+test("calendar hours: up and down in the day, left and right to the same hour of another day", () => {
+  const week = [24, 24, 24];
+  assert.deepEqual(nextHourSlot("ArrowDown", { day: 1, hour: 8 }, week), { day: 1, hour: 9 });
+  assert.deepEqual(nextHourSlot("ArrowUp", { day: 1, hour: 0 }, week), { day: 1, hour: 0 }, "midnight stays");
+  assert.deepEqual(nextHourSlot("ArrowRight", { day: 1, hour: 8 }, week), { day: 2, hour: 8 });
+  assert.deepEqual(nextHourSlot("ArrowRight", { day: 2, hour: 8 }, week), { day: 2, hour: 8 }, "the last day stays");
+  assert.deepEqual(nextHourSlot("Home", { day: 0, hour: 8 }, week), { day: 0, hour: 0 });
+  assert.deepEqual(nextHourSlot("End", { day: 0, hour: 8 }, week), { day: 0, hour: 23 });
+  assert.equal(nextHourSlot("Enter", { day: 0, hour: 8 }, week), null);
+  // The clocks change on the second day; nothing can be made on the third.
+  const odd = [24, 23, 0, 24];
+  assert.deepEqual(nextHourSlot("ArrowRight", { day: 0, hour: 23 }, odd), { day: 1, hour: 22 });
+  assert.deepEqual(nextHourSlot("ArrowRight", { day: 1, hour: 5 }, odd), { day: 3, hour: 5 }, "over the day in between");
+  assert.deepEqual(nextHourSlot("ArrowRight", { day: 1, hour: 5 }, [24, 23, 0]), { day: 1, hour: 5 });
 });

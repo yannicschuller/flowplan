@@ -27,7 +27,7 @@ import { useMedia } from "./use-media";
 import { useBackLayer } from "./use-back-layer";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-const shownFocusable = (root: ParentNode) =>
+export const shownFocusable = (root: ParentNode) =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
 
 export function CellPopover({

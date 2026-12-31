@@ -5400,7 +5400,6 @@ tr:hover .row-open,
   transition: opacity var(--motion-fast);
 }
 .timeline-range:hover .timeline-link-handle,
-.timeline-link-handle:focus-visible,
 .timeline-link-handle:active {
   opacity: 1;
 }
@@ -26211,7 +26210,24 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+.graph-frame {
+  position: relative;
+}
+/* As on the whiteboard (.wb-zoom). */
+.graph-zoom {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
 .graph-canvas {
+  display: block;
   width: 100%;
   height: min(72vh, 760px);
   border: 1px solid var(--border);

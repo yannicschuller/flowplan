@@ -60,7 +60,7 @@ export const SheetPicture = memo(function SheetPicture({
             {layout.image && <PaperImageLayer image={layout.image} size={size} width={width} />}
           </>
         ) : null)}
-      {seen && <InkLayer page={sheet.id} size={size} doc={doc} label={label} />}
+      {seen && <InkLayer page={sheet.id} size={size} doc={doc} label={label} words={false} />}
     </span>
   );
 });

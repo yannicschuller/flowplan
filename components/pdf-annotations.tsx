@@ -23,6 +23,7 @@ import { fileIdOf } from "@/lib/file-cells";
 import { confirmDanger } from "./confirm-dialog";
 import { fileContentChanged, useFileContent } from "./file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
+import { PdfPageText } from "./pdf-page-text";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
@@ -64,6 +65,7 @@ export function ViewerPage({
   // The proportions until the page's own are known (useFirstPageSize).
   placeholder?: PageSize | null;
 }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(number <= 2);
   const [size, setSize] = useState<PageSize | null>(null);
@@ -115,8 +117,9 @@ export function ViewerPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, number, visible]);
   return (
-    <div className="pdf-page-wrap" data-page={number} style={{ width }}>
-      <canvas ref={canvas} className="pdf-page" data-page={number} style={{ width, aspectRatio: aspectOf(size ?? placeholder) }} />
+    <div className="pdf-page-wrap" data-page={number} role="group" aria-label={t(`Seite ${number} von ${doc.numPages}`, `Page ${number} of ${doc.numPages}`)} style={{ width }}>
+      {visible && <PdfPageText source={doc} page={number} sayEmpty />}
+      <canvas ref={canvas} aria-hidden="true" className="pdf-page" data-page={number} style={{ width, aspectRatio: aspectOf(size ?? placeholder) }} />
       {size && ink.show && (
         <InkLayer
           page={String(number)}

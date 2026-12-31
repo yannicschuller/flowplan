@@ -6791,7 +6791,7 @@
    "heading": "HTML-Dateien",
    "anchor": "html-dateien",
    "paragraphs": [
-    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
+    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Mit Tab kommst du in die Vorschau und scrollst sie mit den Pfeiltasten, ⇧ Tab führt zurück. {since=0.17.2} Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
    ]
   },
   {
@@ -9920,7 +9920,7 @@
    "anchor": "ueberblick-auf-der-journalseite",
    "paragraphs": [
     "– Serie: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.",
-    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag.",
+    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag. Mit der Tastatur wandern ↑/↓ von Eintrag zu Eintrag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.17.2}",
     "– An diesem Tag: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.",
     "– Letzte 30 Tage: der Verlauf jedes Trackers.",
     "– Liste oder Kalender: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.",
@@ -10404,7 +10404,7 @@
     "⌘ Z / ⇧ ⌘ Z Rückgängig / Wiederholen",
     "↑ / ↓ Ausgewähltes Gerät im Rack um eine HE verschieben (mit ⇧ um fünf)",
     "⌥ ↑ / ↓ Höhe des ausgewählten Geräts um eine HE ändern",
-    "Enter Bei Rack, Gerät oder Kabel: die Details öffnen"
+    "Enter Ausgewähltes Element öffnen; mehr zur Tastatur {since=0.17.2}"
    ]
   },
   {
@@ -11064,10 +11064,10 @@
     "– mit ⌘ ⇧ L (Windows/Linux: Strg Umschalt L) für den Block, in dem der Cursor steht.",
     "Kopiert wird die Adresse; in andere Programme eingefügt (Mail, Chat, Word) erscheint sie als Link mit dem Text „Seite › Anfang des Blocks“.",
     "Link einfügen",
-    "Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (⌘ V): Er wird zu einem Link wie ein Seitenlink, mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über @ lassen sich auch Überschriften und Blöcke anderer Seiten suchen: @Projekt › Ziele (oder @Projekt#Ziele) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.",
+    "Einen kopierten Blocklink einfach in ein Dokument oder einen Eintrag desselben Arbeitsbereichs einfügen (⌘ V): Er wird zu einem Seitenlink mit dem Text „Seite › Anfang des Blocks“. Ist vorher Text markiert, wird dieser Text zum Link. Über @ lassen sich auch Überschriften und Blöcke anderer Seiten suchen: @Projekt › Ziele (oder @Projekt#Ziele) zeigt die Überschriften der Seite „Projekt“, die „Ziele“ enthalten; ein Suchwort allein findet auch Absätze mit diesem Text. Überschriften der eigenen Seite stehen als „Diese Seite › …“ dabei.",
     "Wird die verlinkte Seite (oder der Eintrag) umbenannt, ändert sich der Seitentitel im Linktext mit; der Teil hinter „›“ bleibt, wie er ist. Beim Darüberfahren zeigt die Vorschau den aktuellen Text des Blocks.",
     "Link öffnen",
-    "Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit dem Hinweis „Diesen Block gibt es nicht mehr – die Seite ist geöffnet.“",
+    "Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt zum Block und hebt ihn kurz hervor. Ein Block in einem eingeklappten Abschnitt wird dabei aufgeklappt. Gibt es den Block nicht mehr, öffnet sich die Seite mit einem Hinweis.",
     "Gut zu wissen",
     "– Ein Block behält seinen Link beim Bearbeiten, Verschieben (auch Ausschneiden und Einfügen) und Umwandeln. Kopien – Duplizieren oder Kopieren und Einfügen im selben Dokument – bekommen einen eigenen Link. Wird ein Block mit Enter geteilt, bleibt der Link beim ersten Teil.",
     "– Vorschau und Linktext zeigen nur, was du lesen darfst: Für eine Seite ohne Leserecht erscheint nur „Verlinkter Block“, ohne Text.",
@@ -11084,7 +11084,7 @@
     "Seite einbetten zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie ![[Notiz]] in Obsidian. Tippe /einbetten (oder wähle im Blockmenü Block darunter einfügen und dann Seite einbetten), suche die Seite und wähle unter Abschnitt Ganze Seite oder eine Überschrift; Einbetten fügt den Block ein. Schneller geht es mit ![[Titel]] oder ![[Titel#Überschrift]] allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.",
     "– Immer aktuell: Der Block zeigt den Inhalt, wie er gerade ist. Ändert jemand die Quelle, folgt die Einbettung nach wenigen Sekunden, ohne Neuladen.",
     "– Ein Abschnitt reicht von seiner Überschrift bis zur nächsten Überschrift derselben oder einer höheren Ebene. Benennst du die Überschrift um, bleibt der Abschnitt eingebettet.",
-    "– Nur lesbar: Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf Öffnen führt dorthin. Direkt in der Einbettung schreiben geht (noch) nicht.",
+    "– Nur lesbar: Bearbeitet wird an der Quelle – ein Klick auf den Kopf mit Titel und Abschnitt oder auf Öffnen führt dorthin.",
     "– Rechte: Jeder sieht den Inhalt mit seinen eigenen Rechten. Wer die Quelle nicht lesen darf, sieht nur Kein Zugriff – ohne Titel und Inhalt. Liegt die Quelle im Papierkorb, im Archiv, hinter einer Journal-PIN oder in einem verschlüsselten Bereich, steht dort ein Hinweis.",
     "– Grenzen: Einbetten lassen sich Dokumente; gezeigt werden höchstens 300 Blöcke, der Rest steht auf der Seite. Eine Einbettung in einer Einbettung erscheint noch, eine Ebene tiefer nur als Link. Eine Seite, die sich selbst einbettet, zeigt einen Hinweis.",
     "– Verlinkt von: Eine Einbettung zählt als Link auf die Quelle – unter Verlinkt von und im Graphen.",
@@ -11098,8 +11098,8 @@
    "heading": "Graph der Verlinkungen",
    "anchor": "graph-der-verlinkungen",
    "paragraphs": [
-    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
-    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet Seite oder Eintrag.",
+    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen, sobald ein Link sie verbindet. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
+    "– Ziehen verschiebt, Mausrad, zwei Finger oder die Knöpfe unten links zoomen, ein Klick öffnet Seite oder Eintrag. Mit der Tastatur wandern Pfeiltasten von Punkt zu Punkt, +/− zoomen, 0 zeigt alles. {since=0.17.2}",
     "– Überfahren hebt eine Seite und ihre Nachbarn hervor; Hervorheben markiert Seiten nach Titel.",
     "– Unterseiten verbinden zeigt zusätzlich die Seitenhierarchie (gestrichelt), Seiten ohne Verbindung blendet einzelne Seiten ein oder aus.",
     "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen.",
@@ -14883,6 +14883,8 @@
     "⇧ ⌘ ↵ Neues Blatt nach dem aktuellen",
     "⌥ ↓ / ⌥ ↑ Nächstes / voriges Blatt",
     "⌘ S Sofort speichern",
+    "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.17.2}",
+    "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.17.2}",
     "Unter Windows und Linux Strg statt ⌘ und Alt statt ⌥. Auf dem iPad mit Tastatur gelten dieselben Kürzel."
    ]
   },
@@ -15344,7 +15346,7 @@
    "heading": "Tabellen",
    "anchor": "tabellen",
    "paragraphs": [
-    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht.",
+    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. Tab geht von Zelle zu Zelle, Esc und dann Tab verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.17.2}",
     "Im Menü Daten stehen:",
     "– Aufsteigend sortieren und Absteigend sortieren: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit Erste Zeile ist Überschrift bleibt die Kopfzeile oben.",
     "– Bedingte Formatierung …: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.",
@@ -21146,7 +21148,7 @@
     "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
     "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
     "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
-    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag.",
+    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.17.2}",
     "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
   },
@@ -21820,6 +21822,23 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagramme, Mindmaps und Prototypen",
+   "heading": "Board mit der Tastatur",
+   "anchor": "board-mit-der-tastatur",
+   "paragraphs": [
+    "Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux Strg statt ⌘):",
+    "Taste Wirkung",
+    "⌘ + Pfeiltaste Nächstes oder voriges Element auswählen, Rahmen zusammen mit ihrem Inhalt",
+    "⌘ Pos1 / Ende Erstes / letztes Element",
+    "Enter Das ausgewählte Element öffnen: Text schreiben, Kommentar, Karte, Tabelle oder die Details eines Geräts",
+    "Werkzeugtaste, dann Enter Das Element in der Mitte der Ansicht einfügen; Stempel und Kommentar auf dem Element, das du nach der Werkzeugtaste auswählst",
+    "⇧ F10 Zur Leiste des ausgewählten Elements, Esc führt zurück",
+    "Esc, dann Tab Auswahl aufheben und das Board verlassen",
+    "Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagramme, Mindmaps und Prototypen",
    "heading": "Diagramme: Formenbibliotheken",
    "anchor": "diagramme-formenbibliotheken",
    "paragraphs": [
@@ -22182,7 +22201,7 @@
     "– Rückgängig ⌘ Z, Wiederholen ⇧ ⌘ Z; auf iPhone und iPad auch mit den Rückgängig-Gesten des Systems. {since=0.16.0}",
     "– Dunkle Fläche (im Menü … der Leiste unten, Ansicht und Aktionen, nur im Dunkelmodus): Im Dunkelmodus liegt das Board auf einer dunklen Fläche. Schwarze Striche, Texte und Umrisse erscheinen hell, helle Notizen und Formen gedämpft, Text darauf bleibt gut lesbar; Bilder, Einbettungen und PDFs bleiben unverändert. Nur die Anzeige ändert sich: die Farben werden unverändert gespeichert, andere sehen das Board nach ihrer Einstellung, Exporte sind immer hell. Auch unter Einstellungen → Darstellung & Sprache → Whiteboard-Fläche. {since=0.11.0} Dort gibt es dieselben drei Möglichkeiten wie beim Design: Wie das Gerät (dunkel im Dunkelmodus), Hell und Dunkel – dunkel auch im hellen Modus; dann zeigt das Menü … die Dunkle Fläche ebenfalls. {since=0.16.0}",
     "– Minikarte (im Menü … der Leiste unten, Ansicht und Aktionen): eine kleine Übersicht aller Elemente mit dem sichtbaren Ausschnitt. Klicken oder Ziehen springt dorthin; mit dem Fokus auf der Minikarte verschieben die Pfeiltasten die Ansicht.",
-    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche.",
+    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche und wählt den Treffer aus {since=0.17.2}.",
     "Weit herausgezoomt bleibt das Punktraster sichtbar: Es zeigt dann nur jeden 5. (später jeden 25.) Punkt und blendet weich zwischen den Stufen über. {since=0.13.4}"
    ]
   },
@@ -29684,7 +29703,7 @@
    "heading": "HTML files",
    "anchor": "html-files",
    "paragraphs": [
-    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
+    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Tab takes you into the preview, where the arrow keys scroll it; ⇧ Tab leads back. {since=0.17.2} Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
    ]
   },
   {
@@ -32812,7 +32831,7 @@
    "anchor": "overview-on-the-journal-page",
    "paragraphs": [
     "– Streak: how many days in a row you have written, plus the longest streak, entries and words.",
-    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day.",
+    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day. With the keyboard, ↑/↓ go from entry to entry, ←/→ by a week, Home/End to the first and last one. {since=0.17.2}",
     "– On this day: entries from a week, a month, half a year and whole years ago.",
     "– Last 30 days: the course of every tracker.",
     "– List or calendar: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.",
@@ -33294,7 +33313,7 @@
     "⌘ Z / ⇧ ⌘ Z Undo / redo",
     "↑ / ↓ Move the selected device in its rack by one unit (with ⇧ by five)",
     "⌥ ↑ / ↓ Change the selected device's height by one unit",
-    "Enter On a rack, device or cable: open its details"
+    "Enter Open the selected element; more on the keyboard {since=0.17.2}"
    ]
   },
   {
@@ -33954,10 +33973,10 @@
     "– with ⌘ ⇧ L (Windows/Linux: Ctrl Shift L) for the block the cursor is in.",
     "The address is copied; pasted into other apps (mail, chat, Word) it shows as a link with the text \"Page › start of the block\".",
     "Pasting a link",
-    "Paste a copied block link into a document or record of the same workspace (⌘ V): it becomes a link styled like a page link, with the text \"Page › start of the block\". If text is selected, that text becomes the link. @ also finds headings and blocks of other pages: @Project › Goals (or @Project#Goals) shows the headings of the page \"Project\" that contain \"Goals\"; a single search word also finds paragraphs with that text. Headings of the current page are listed as \"This page › …\".",
+    "Paste a copied block link into a document or record of the same workspace (⌘ V): it becomes a page link with the text \"Page › start of the block\". If text is selected, that text becomes the link. @ also finds headings and blocks of other pages: @Project › Goals (or @Project#Goals) shows the headings of the page \"Project\" that contain \"Goals\"; a single search word also finds paragraphs with that text. Headings of the current page are listed as \"This page › …\".",
     "When the linked page (or record) is renamed, the page title in the link text changes along; the part after \"›\" stays as it is. On hover, the preview shows the block's current text.",
     "Opening a link",
-    "A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with the notice \"This block no longer exists – the page is open.\"",
+    "A click opens the page (for a record, the record in its dialog), scrolls to the block and briefly highlights it. A block in a collapsed section is expanded. If the block no longer exists, the page opens with a notice.",
     "Good to know",
     "– A block keeps its link when it is edited, moved (also cut and pasted) or turned into another kind. Copies – Duplicate or copy and paste within the same document – get a link of their own. When Enter splits a block, the link stays with the first part.",
     "– Preview and link text only show what you may read: for a page you cannot read, only \"Linked block\" appears, without text.",
@@ -33974,7 +33993,7 @@
     "Embed page shows another page or one of its sections live in a document – like ![[Note]] in Obsidian. Type /embed (or choose Add block below in the block menu and then Embed page), search for the page and choose Whole page or a heading under Section; Embed inserts the block. It is quicker with ![[Title]] or ![[Title#Heading]] alone on a line – typed or pasted: when there is a document of that title, it becomes the embed.",
     "– Always current: the block shows the content as it is right now. When someone changes the source, the embed follows within seconds, without reloading.",
     "– A section runs from its heading to the next heading of the same or a higher level. Renaming the heading keeps the section embedded.",
-    "– Read-only: you edit at the source – a click on the header with title and section, or on Open, takes you there. Writing directly in the embed is not possible (yet).",
+    "– Read-only: you edit at the source – a click on the header with title and section, or on Open, takes you there.",
     "– Permissions: everyone sees the content with their own permissions. Whoever may not read the source sees only No access – no title, no content. When the source is in the trash or the archive, behind a journal PIN or in an encrypted space, a note says so.",
     "– Limits: documents can be embedded; at most 300 blocks are shown, the rest is on the page. An embed inside an embed still shows, one level deeper only as a link. A page that embeds itself shows a note.",
     "– Linked from: an embed counts as a link to its source – under Linked from and in the graph.",
@@ -33988,8 +34007,8 @@
    "heading": "Graph of links",
    "anchor": "graph-of-links",
    "paragraphs": [
-    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
-    "– Drag to pan, scroll or use two fingers to zoom, click to open a page or record.",
+    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear once a link connects them. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
+    "– Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, +/− zoom, 0 shows everything. {since=0.17.2}",
     "– Hovering highlights a page and its neighbours; Highlight marks pages by title.",
     "– Connect sub-pages also shows the page hierarchy (dashed), Pages without connections shows or hides single pages.",
     "– Journal days controls the days of journals: hide, one dot per month (default; it gathers the links of all its days, a click opens the journal) or show each day.",
@@ -37774,6 +37793,8 @@
     "⇧ ⌘ ↵ New sheet after the current one",
     "⌥ ↓ / ⌥ ↑ Next / previous sheet",
     "⌘ S Save now",
+    "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.17.2}",
+    "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.17.2}",
     "On Windows and Linux use Ctrl instead of ⌘ and Alt instead of ⌥. On an iPad with a keyboard the same shortcuts apply."
    ]
   },
@@ -38235,7 +38256,7 @@
    "heading": "Spreadsheets",
    "anchor": "spreadsheets",
    "paragraphs": [
-    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language.",
+    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. Tab goes from cell to cell, Esc and then Tab leaves the grid. A screen reader reads the chosen cell and its value. {since=0.17.2}",
     "The Data menu holds:",
     "– Sort ascending and Sort descending: whole rows are ordered by the column of the chosen cell. With First row is a heading, that row stays on top.",
     "– Conditional formatting …: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.",
@@ -44034,7 +44055,7 @@
     "– A click on an hour creates an appointment, All day + an all-day record.",
     "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
     "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
-    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day.",
+    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.17.2}",
     "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
@@ -44708,6 +44729,23 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagrams, mind maps and prototypes",
+   "heading": "Board by keyboard",
+   "anchor": "board-by-keyboard",
+   "paragraphs": [
+    "While the board itself has the focus (on Windows and Linux, use Ctrl instead of ⌘):",
+    "Key Effect",
+    "⌘ + arrow key Select the next or previous element, frames together with what lies in them",
+    "⌘ Home / End First / last element",
+    "Enter Open the selected element: write its text, open a comment, card or table, or the details of a device",
+    "Tool key, then Enter Insert the element in the middle of the view; stamps and comments on the element you select after the tool key",
+    "⇧ F10 To the bar of the selected element, Esc leads back",
+    "Esc, then Tab Clear the selection and leave the board",
+    "Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagrams, mind maps and prototypes",
    "heading": "Diagrams: shape libraries",
    "anchor": "diagrams-shape-libraries",
    "paragraphs": [
@@ -45070,7 +45108,7 @@
     "– Undo ⌘ Z, redo ⇧ ⌘ Z; on iPhone and iPad also the system's undo gestures. {since=0.16.0}",
     "– Dark canvas (in the … menu of the bottom bar, View and actions, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under Settings → Appearance & language → Whiteboard canvas. {since=0.11.0} It offers the same three choices as the theme: Follow device (dark in dark mode), Light and Dark – dark in light mode too; the … menu then shows Dark canvas as well. {since=0.16.0}",
     "– Minimap (in the … menu of the bottom bar, View and actions): a small overview of all elements with the visible part. Click or drag to go there; focused, it moves the view with the arrow keys.",
-    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it.",
+    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it and selects the match {since=0.17.2}.",
     "Zoomed far out, the dot grid stays visible: it shows only every 5th (later every 25th) dot, fading smoothly between steps. {since=0.13.4}"
    ]
   },

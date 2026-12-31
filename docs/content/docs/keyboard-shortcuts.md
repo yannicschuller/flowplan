@@ -204,7 +204,7 @@ Im Browser gehören ++⌘ W++, ++⌃ Tab++ und ++⌘ 1++ … ++⌘ 9++ den Tabs 
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Rückgängig / Wiederholen |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Ausgewähltes Gerät im Rack um eine HE verschieben (mit <kbd>⇧</kbd> um fünf) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Höhe des ausgewählten Geräts um eine HE ändern |
-| <kbd>Enter</kbd> | Bei Rack, Gerät oder Kabel: die Details öffnen |
+| <kbd>Enter</kbd> | Ausgewähltes Element öffnen; [mehr zur Tastatur](/whiteboard-diagrams#board-mit-der-tastatur) {since=0.17.2} |
 
 ## Datenbanken
 

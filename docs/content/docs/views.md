@@ -67,7 +67,7 @@ Monat, Woche und Tag nach einem Datumsfeld.
 - Klick auf eine Stunde legt einen Termin an, **Ganztägig +** einen ganztägigen.
 - Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet **Zeitzone** bei den Optionen das Feld. {since=0.11.0}
 - **Wochenbeginn** (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in [English (US)](/languages), sonst Montag.
-- Tastatur: ++Alt ↑/↓++ verschiebt um 15 Minuten, ++Alt ←/→++ um einen Tag.
+- Tastatur: ++Alt ↑/↓++ verschiebt um 15 Minuten, ++Alt ←/→++ um einen Tag. Pfeiltasten wechseln die Stunde, <kbd>Enter</kbd> legt einen Termin an. {since=0.17.2}
 - **Auf dem Smartphone** {since=0.11.0}: Das Symbol neben dem Monat (**Kalenderoptionen**) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und **+ Neu**. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen.
 
 ### Kalender abonnieren

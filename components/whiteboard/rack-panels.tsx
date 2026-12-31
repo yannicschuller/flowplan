@@ -17,6 +17,7 @@ import { saveFile, exportFileName } from "./board-export";
 import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/lib/whiteboard-model";
 import { serverMessage } from "@/lib/server-message";
+import { nextMenuIndex } from "@/lib/menu-keys";
 import {
   RACK_HEADER,
   RACK_MAX_U,
@@ -1279,8 +1280,20 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
     board.select([id]);
     if (port) setRackFocus({ device: id, port });
     board.fit([item]);
-    if (board.dock) onClose();
+    // The dialog would lie over the place it shows.
+    onClose();
   };
+  // The rows are one Tab stop; arrow keys, Home and End go through them.
+  const [stop, setStop] = useState(0);
+  const rowKeys = (e: React.KeyboardEvent<HTMLTableSectionElement>) => {
+    const buttons = [...e.currentTarget.querySelectorAll("button")];
+    const next = nextMenuIndex(e.key, buttons.indexOf(e.target as HTMLButtonElement), buttons.length);
+    if (next === null) return;
+    e.preventDefault();
+    setStop(next);
+    buttons[next].focus();
+  };
+  const rowStop = (index: number, count: number) => (index === Math.min(stop, count - 1) ? 0 : -1);
   const csv = () => {
     const text = tab === "ports" ? portsCsv(shownPorts, t) : cablesCsv(shownCables, t);
     saveFile(new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }), exportFileName(`${title} – ${tab === "ports" ? t("Ports", "Ports") : t("Kabel", "Cables")}`, "csv"));
@@ -1329,11 +1342,16 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                   {head("vlan", "VLAN")}
                 </tr>
               </thead>
-              <tbody>
-                {shownPorts.slice(0, 2000).map((p) => (
-                  <tr key={`${p.deviceId}:${p.portId}`} tabIndex={0} onClick={() => go(p.deviceId, p.portId)} onKeyDown={(e) => e.key === "Enter" && go(p.deviceId, p.portId)}>
+              <tbody onKeyDown={rowKeys}>
+                {shownPorts.slice(0, 2000).map((p, i, rows) => (
+                  <tr key={`${p.deviceId}:${p.portId}`} onClick={() => go(p.deviceId, p.portId)}>
                     <td>{p.rack}</td>
-                    <td>{p.device}</td>
+                    <td>
+                      {/* Its click is the row's. */}
+                      <button type="button" tabIndex={rowStop(i, rows.length)} aria-label={`${p.device}, ${p.port}`}>
+                        {p.device}
+                      </button>
+                    </td>
                     <td>
                       {p.port}
                       {p.label && <small> · {p.label}</small>}
@@ -1369,11 +1387,13 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
                 <th>VLAN</th>
               </tr>
             </thead>
-            <tbody>
-              {shownCables.map((c) => (
-                <tr key={c.id} tabIndex={0} onClick={() => go(c.id)} onKeyDown={(e) => e.key === "Enter" && go(c.id)}>
+            <tbody onKeyDown={rowKeys}>
+              {shownCables.map((c, i, rows) => (
+                <tr key={c.id} onClick={() => go(c.id)}>
                   <td>
-                    <span className="wb-rack-cable-chip" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
+                    <button type="button" tabIndex={rowStop(i, rows.length)} aria-label={c.label || `${c.from} – ${c.to}`}>
+                      <span className="wb-rack-cable-chip" style={{ background: c.color }} aria-hidden="true" /> {c.label || <span className="muted">–</span>}
+                    </button>
                   </td>
                   <td>{c.type === "power" ? t("Strom", "Power||supply") : c.type === "other" ? t("Sonstiges", "Other") : cableTypeNames[c.type]}</td>
                   <td>{c.from}</td>

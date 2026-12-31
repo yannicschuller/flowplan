@@ -596,6 +596,12 @@ test("page overview: bookmark, filter, select and delete with undo, contents, pr
   await expect(show.locator(".notebook-presentation-count")).toHaveText("1 / 6");
   await page.keyboard.press("PageDown");
   await expect(show.locator(".notebook-presentation-count")).toHaveText("2 / 6");
+  // Space turns the sheet, but presses a button of the bar that has the focus.
+  await page.keyboard.press("Space");
+  await expect(show.locator(".notebook-presentation-count")).toHaveText("3 / 6");
+  await show.getByRole("button", { name: "Vorheriges Blatt" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(show.locator(".notebook-presentation-count")).toHaveText("2 / 6");
   await page.keyboard.press("Escape");
   await expect(show).toHaveCount(0);
 });

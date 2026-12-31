@@ -29,6 +29,21 @@ Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Au
 
 Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus Vorlagen und aus Mermaid bleiben normale Formen ohne Ebenen.
 
+## Board mit der Tastatur {since=0.17.2}
+
+Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux <kbd>Strg</kbd> statt <kbd>⌘</kbd>):
+
+| Taste | Wirkung |
+| --- | --- |
+| <kbd>⌘</kbd> + Pfeiltaste | Nächstes oder voriges Element auswählen, Rahmen zusammen mit ihrem Inhalt |
+| <kbd>⌘</kbd> <kbd>Pos1</kbd> / <kbd>Ende</kbd> | Erstes / letztes Element |
+| <kbd>Enter</kbd> | Das ausgewählte Element öffnen: Text schreiben, Kommentar, Karte, Tabelle oder die Details eines Geräts |
+| Werkzeugtaste, dann <kbd>Enter</kbd> | Das Element in der Mitte der Ansicht einfügen; Stempel und Kommentar auf dem Element, das du nach der Werkzeugtaste auswählst |
+| <kbd>⇧</kbd> <kbd>F10</kbd> | Zur Leiste des ausgewählten Elements, <kbd>Esc</kbd> führt zurück |
+| <kbd>Esc</kbd>, dann <kbd>Tab</kbd> | Auswahl aufheben und das Board verlassen |
+
+Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl.
+
 ## Diagramme: Formenbibliotheken
 
 **Formenbibliothek** unter **+** (oder **Weitere Formen …** im Formmenü) öffnet ein durchsuchbares Seitenfeld, auf dem Telefon als Blatt von unten. Ein Klick oder <kbd>Enter</kbd> legt die Form in die Mitte der Ansicht, oder du ziehst sie an die gewünschte Stelle; Pfeiltasten wandern durch die Formen. Gesucht wird auf Deutsch und Englisch („Raute“, „decision“, „Gateway“ …). Die Bibliothek bleibt offen, wenn du zu einer anderen Seite wechselst und zurückkommst – mit der gewählten Kategorie und an derselben Stelle; die Suche beginnt leer. Auf dem Telefon öffnet sie sich nicht von selbst. {since=0.14.0}

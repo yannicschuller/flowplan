@@ -4,7 +4,8 @@ import { isAutoDayTitle } from "@/lib/journal-title";
 import { todayRollFailure } from "@/lib/journal-offline";
 import { monthGrid, weekdayOrder } from "@/lib/journal-nav";
 import { LOCALE_TAG, WEEK_START, tr } from "@/lib/locale-tag";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { nextEntryDay } from "@/lib/date-grid";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   ArrowRight,
   CalendarBlank,
@@ -552,16 +553,33 @@ function Heatmap({
     const date = shiftDay(start, i);
     cells.push({ date, day: byDate.get(date) });
   }
+  // One stop for Tab, the latest entry first; the arrow keys move from there.
+  const [picked, setPicked] = useState<string | null>(null);
+  const stop = cells.some((c) => c.day && c.date === picked) ? picked : cells.findLast((c) => c.day)?.date;
+  const move = (e: ReactKeyboardEvent<HTMLElement>) => {
+    const from = (e.target as HTMLElement).dataset.date;
+    if (!from || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Phones leave out the first half of the year.
+    const shown = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-date]")].filter((el) => el.offsetParent);
+    const next = nextEntryDay(e.key, from, shown.map((el) => el.dataset.date!));
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    shown.find((el) => el.dataset.date === next)?.focus();
+  };
   return (
-    <div className="journal-heatmap" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
+    <div className="journal-heatmap" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")} onKeyDown={move}>
       {cells.map(({ date, day }) =>
         day ? (
           <button
             key={date}
             type="button"
             className={`level-${level(day.words || 0)}`}
+            data-date={date}
+            tabIndex={date === stop ? 0 : -1}
+            onFocus={() => setPicked(date)}
             title={t(`${longDate.format(utc(date))} · ${(day.words || 0).toLocaleString(LOCALE_TAG)} Wörter`, `${longDate.format(utc(date))} · ${(day.words || 0).toLocaleString(LOCALE_TAG)} words`)}
-            aria-label={t(`${longDate.format(utc(date))} öffnen`, `Open ${longDate.format(utc(date))}`)}
+            aria-label={`${t(`${longDate.format(utc(date))} öffnen`, `Open ${longDate.format(utc(date))}`)}, ${day.words === 1 ? t("1 Wort", "1 word") : t(`${(day.words || 0).toLocaleString(LOCALE_TAG)} Wörter`, `${(day.words || 0).toLocaleString(LOCALE_TAG)} words`)}`}
             onClick={() => onOpen(day.id)}
           />
         ) : (
