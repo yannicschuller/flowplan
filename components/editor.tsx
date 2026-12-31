@@ -1936,7 +1936,10 @@ function DocumentEditor({
       // and goes out after the next unlock.
       if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
       else {
-        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away || !unsaved ? "retrying" : "failed");
+        // Offline with nothing of one's own waiting: only the check failed,
+        // the server has everything ("Gespeichert", #1990).
+        const waiting = unsaved || marked.current || pending.current.length > 0 || !!draftRef.current;
+        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : waiting ? "saved-offline" : "saved") : away || !unsaved ? "retrying" : "failed");
         if (!away && unsaved) notSaved.show("text", (e as Error).message, () => saveAgain.current());
         else if (!away) onError((e as Error).message);
       }

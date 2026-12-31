@@ -95,8 +95,8 @@ test("names of properties, tags and placeholders are recognised in Korean", () =
   const dates = [{ id: "s", name: "시작일", type: "date" }, { id: "d", name: "마감일", type: "date" }];
   assert.deepEqual(guessFieldMap([...people, ...dates], "tasks"), { assignee: "b", due: "d" });
   assert.deepEqual(["파란색", "빨강", "녹색", "회색", "회의"].map(tagColorForName), ["blue", "red", "green", "gray", null]);
-  for (const word of ["수식", "관계형", "롤업", "수식 필드"]) assert.ok(isDatabaseOnlyTypeQuery(word), word);
-  assert.ok(!isDatabaseOnlyTypeQuery("날짜"));
+  for (const word of ["수식", "수식 필드"]) assert.ok(isDatabaseOnlyTypeQuery(word), word);
+  for (const word of ["날짜", "관계형", "롤업"]) assert.ok(!isDatabaseOnlyTypeQuery(word), word);
   // Every built-in placeholder by its Korean name; a property of that name wins.
   for (const { key, token } of BUILTINS) {
     assert.deepEqual(placeholderTarget(token.ko, []), { builtin: key }, token.ko);
