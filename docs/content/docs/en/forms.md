@@ -59,7 +59,7 @@ Under **After sending**, **Confirmation by e-mail** and **Notify the team** – 
 
 ### Fixed suggestion lists {since=0.11.0}
 
-For a short text question that should offer set answers – places, departments, items –, enter them in **Design form** at the question with **Enter fixed suggestions**, **one per line**. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, <kbd>↓</kbd> shows the list from the top. The answer stays free – anyone who needs something else just types it.
+For a short text question that should offer set answers – places, departments, items –, enter them in **Design form** at the question with **Enter fixed suggestions**, **one per line**. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, <kbd>↓</kbd> shows the list from the top. The answer stays free: anything else can be typed.
 
 - The list works in **every** form, public and anonymous ones too: it only holds what you entered yourself, no answers of other people.
 - Spaces at the start and end and empty lines are dropped, duplicate entries (also in other upper and lower case) count once.
@@ -126,7 +126,7 @@ Every answer is a normal record: it appears in all views and can be filtered, as
 
 **Turn into a survey** makes a form a survey – or create a new page from the **Survey** template. The builder has five tabs: **Questions**, **Preview**, **Settings**, **Share** and **Results**.
 
-On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types grouped into choice, rating, and text and details. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
+On the left is the flow with questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types in groups. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
 
 ### Question types
 

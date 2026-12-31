@@ -11208,7 +11208,7 @@
    "heading": "Mehrere Mails auswählen",
    "anchor": "mehrere-mails-auswaehlen",
    "paragraphs": [
-    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; Tastatur: X, Umschalt+X. Entf/#, E, S und U gelten der Auswahl, sonst der Zeile mit dem Fokus, sonst der offenen Mail. Esc hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage.",
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; Tastatur: X, Umschalt+X. Entf/#, E, S und U gelten der Auswahl, sonst der Zeile mit dem Fokus, sonst der offenen Mail. Esc hebt die Auswahl auf. Endgültiges Löschen fragt nach.",
     "Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: Verschieben, Mehr und In den Papierkorb. Zurück beendet die Auswahl.",
     "Siehe auch: Neue Mails trotz Sperre, Website-Symbole."
    ]
@@ -31561,7 +31561,7 @@
    "heading": "Fixed suggestion lists",
    "anchor": "fixed-suggestion-lists",
    "paragraphs": [
-    "For a short text question that should offer set answers – places, departments, items –, enter them in Design form at the question with Enter fixed suggestions, one per line. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, ↓ shows the list from the top. The answer stays free – anyone who needs something else just types it.",
+    "For a short text question that should offer set answers – places, departments, items –, enter them in Design form at the question with Enter fixed suggestions, one per line. While typing, the matching entries appear under the field from the first letter on: those starting with the typed letters first, then those containing them, each in your order. In an empty field, ↓ shows the list from the top. The answer stays free: anything else can be typed.",
     "– The list works in every form, public and anonymous ones too: it only holds what you entered yourself, no answers of other people.",
     "– Spaces at the start and end and empty lines are dropped, duplicate entries (also in other upper and lower case) count once.",
     "– At most 200 suggestions per question, each at most 200 characters long. Below the field it says how many there are; with too many or too long ones the form cannot be saved.",
@@ -31640,7 +31640,7 @@
    "anchor": "surveys",
    "paragraphs": [
     "Turn into a survey makes a form a survey – or create a new page from the Survey template. The builder has five tabs: Questions, Preview, Settings, Share and Results.",
-    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its https://, saving waits and says why."
+    "On the left is the flow with questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types in groups. Everything is saved automatically; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its https://, saving waits and says why."
    ]
   },
   {
@@ -33128,7 +33128,7 @@
    "heading": "Your own shortcuts",
    "anchor": "your-own-shortcuts",
    "paragraphs": [
-    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? in the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button, then press the new combination – Esc cancels. It applies at once, for your account on all devices.",
+    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? in the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, press Change beside an action, then the new combination (Esc cancels). It applies at once for your account on all devices.",
     "The search field at the top filters by action or keys – Ctrl, Cmd and ⌘ are the same, as are Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
