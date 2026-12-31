@@ -119,6 +119,10 @@
   margin-left: auto;
   padding-left: 12px;
 }
+/* An entry with an indicator of its own (Radix ItemIndicator) has its check. */
+.dropdown-item[role="menuitemradio"][aria-checked="true"]:has(> [data-state="checked"])::after {
+  content: none;
+}
 .record-menu .dropdown-item[role="menuitemradio"] {
   justify-content: flex-start;
 }

@@ -411,7 +411,7 @@ import { templateCategories, templateKindLabel } from "@/lib/template-categories
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, e2eeUser, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, Key, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, ArrowsClockwise, ArrowsDownUp, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, EnvelopeSimple, FilePdf, FunnelSimple, Key, ListChecks, LockKey, Storefront, Tabs } from "@phosphor-icons/react";
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
@@ -507,6 +507,8 @@ import { isUndoSink } from "@/lib/system-undo";
 // The theme's style element (lib/ui-theme-css.ts and the font list) in a chunk of
 // its own: loaded only when a theme other than Flowplan's is active.
 const FeatureOff = dynamic(() => loadView(() => import("./feature-off")), { ssr: false });
+// Tab sets (#1961): the button at the end of the tab bar.
+const TabSetsMenu = dynamic(() => loadView(() => import("./tab-sets").then((m) => m.TabSetsMenu), { quiet: true }), { ssr: false });
 const VocabularyHost = dynamic(() => loadView(() => import("./vocabulary-host").then((m) => m.VocabularyHost), { quiet: true }), { ssr: false });
 const UiThemeStyle = dynamic(() => loadView(() => import("./ui-theme-style").then((m) => m.UiThemeStyle), { quiet: true }));
 // Shown while the parts load, in the shape of the part (#1354): the
@@ -766,6 +768,7 @@ type PageData = DatabaseData & {
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (lib/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
+const NO_TAB_SETS: NonNullable<Bootstrap["tabSets"]> = [];
 // One tab's content in the sidebar (#1082): a tabpanel while there are
 // tabs – hidden, not unmounted, when another tab shows (the page tree keeps
 // its state) –, else its content as part of the one list.
@@ -2657,6 +2660,10 @@ export default function WorkspaceApp({
   // The open page behind a protection or a journal PIN shows its lock
   // screen once the unlock ends, without a reload (components/unlock-watch.ts).
   useUnlockWatch(data, () => refresh({ boot: false }));
+  // Tab sets (#1961, components/tab-sets.tsx): what the menu at the end of
+  // the tab bar and the quick search work with.
+  const tabSets = { tabs, sets: boot.tabSets ?? NO_TAB_SETS, workspaceId: boot.workspace.id, act };
+  const tabSetAction = (run: (m: typeof import("./tab-sets")) => unknown) => void import("./tab-sets").then(run).catch((e) => notifyError(e));
   // Collections (#86): open, create, duplicate, delete (with undo), order.
   const openCollection = (id: string) => {
     location.hash = `collection/${id}`;
@@ -6715,6 +6722,17 @@ export default function WorkspaceApp({
               : { label: t("Seite daneben öffnen …", "Open a page beside it …"), keywords: t("split geteilte ansicht nebeneinander zwei seiten", "split geteilte ansicht nebeneinander zwei seiten view side by side two pages"), icon: SquareSplitHorizontal, run: () => setTimeout(openSplitSearch) },
           ]
         : []),
+      // Tab sets (#1961): with a single tab, without a tab bar, the only way to them.
+      ...(tabs.on
+        ? [
+            { label: t("Offene Tabs als Tab-Set speichern …", "Save open tabs as a tab set …"), keywords: t("tabs merken sitzung ansicht sichern", "tabs merken sitzung ansicht sichern remember session layout"), icon: Tabs, run: () => tabSetAction((m) => m.saveTabSet(tabSets)) },
+            ...tabSets.sets.map((set) => ({ label: t(`Tab-Set öffnen: ${set.name}`, `Open tab set: ${set.name}`), keywords: "tabs wechseln switch", icon: Tabs, run: () => tabSetAction((m) => m.openTabSet(tabSets, set)) })),
+            // Renaming and deleting are in the button's menu only.
+            ...tabSets.sets
+              .filter((set) => set.id === tabs.tabSet)
+              .map((set) => ({ label: t(`Tab-Set aktualisieren: ${set.name}`, `Update tab set: ${set.name}`), keywords: "tabs offene übernehmen open", icon: ArrowsClockwise, run: () => tabSetAction((m) => m.updateTabSet(tabSets, set)) })),
+          ]
+        : []),
       ...(openPageData
         ? [
             { label: t("Fokusmodus", "Focus mode"), keywords: "schreiben ablenkungsfrei zen wortziel", icon: TextAa, run: () => setFocusMode(true) },
@@ -9187,6 +9205,7 @@ export default function WorkspaceApp({
             wide={wide}
             describe={describeTab}
             panelId="frame-panel-0"
+            end={<TabSetsMenu {...tabSets} />}
           />
         )}
         <div

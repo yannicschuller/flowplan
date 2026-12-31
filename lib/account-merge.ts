@@ -333,6 +333,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "device_calendar_links.user_id": "move",
   // Calendars by iCal link (#1924, lib/ical-calendars.ts).
   "ical_subscriptions.user_id": "move",
+  // Tab sets (#1961, lib/tab-sets-server.ts).
+  "tab_sets.user_id": "move",
   "page_ink.updated_by": "move",
   "page_ink_versions.created_by": "move",
   "notebook_recordings.created_by": "move",

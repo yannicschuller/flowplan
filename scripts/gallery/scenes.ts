@@ -8473,6 +8473,39 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // Tab sets (#1961): opened from the quick search with one tab, then the
+    // menu at the end of the tab bar. The sets are added to the answer, so
+    // the account of the other scenes has none.
+    id: "tab-sets-menu",
+    group: "Dialogs",
+    title: "Tab sets: the menu at the end of the tab bar",
+    devices: ["desktop"],
+    covers: ["components/tab-sets.tsx", "components/frame-tabs.tsx", "lib/tab-sets.ts"],
+    steps: async (page, ctx) => {
+      const tab = (id: string) => ({ stack: [`page=${id}`], index: 0 });
+      const { documentId, databaseId, whiteboardId } = ctx.ids;
+      const design = { v: 1, focused: 0, frames: [{ active: 0, tabs: [{ ...tab(databaseId), pinned: true }, { ...tab(documentId), group: 0 }, { ...tab(whiteboardId), group: 0 }], groups: [{ name: "Sketches", color: "green" }] }] };
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          const response = await route.fetch();
+          if (response.status() !== 200) return route.fulfill({ response });
+          const boot = await response.json();
+          boot.tabSets = ["Design", "Development", "Weekly planning"].map((name, i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name, layout: design }));
+          await route.fulfill({ response, json: boot });
+        },
+      );
+      await ctx.open("#home");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">Open tab set: Design");
+      await page.getByRole("option", { name: "Open tab set: Design" }).waitFor();
+      await page.getByLabel("Search or command").press("Enter");
+      await loaded(page);
+      await button(page, "Tab sets").click();
+      await menu(page).waitFor();
+    },
+  },
+  {
     // A feature the person has hidden is found by name and switched on
     // right there (a new account starts with the everyday ones).
     id: "command-palette-hidden-feature",

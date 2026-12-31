@@ -16,7 +16,6 @@
     "components/dead-man-switch.tsx",
     "components/expand-viewer.tsx",
     "components/focus-bar.tsx",
-    "components/frame-tabs.tsx",
     "components/html-viewer-dialog.tsx",
     "components/image-annotator.tsx",
     "components/inbox-sort.tsx",
