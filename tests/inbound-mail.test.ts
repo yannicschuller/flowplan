@@ -593,6 +593,29 @@ test("IMAP: a server that never answers the TLS handshake does not hold the mail
   }
 });
 
+test("IMAP: a server that closes the connection in the middle ends the poll", async () => {
+  const server = createServer((socket) => {
+    socket.on("error", () => {});
+    socket.write("* OK ready\r\n");
+    socket.on("data", (data) => {
+      const [tag, command] = data.toString().split(" ");
+      if (command === "LOGIN") socket.write(`${tag} OK logged in\r\n`);
+      else socket.end("* BYE going down\r\n");
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as { port: number }).port;
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const poll = inbound.pollInboundMailbox({ host: "127.0.0.1", port, user: "inbox", password: "x", tls: false, timeoutMs: 200 });
+    const never = new Promise((_, reject) => (limit = setTimeout(() => reject(new Error("still waiting")), 5000)));
+    await assert.rejects(Promise.race([poll, never]), /IMAP connection closed/);
+  } finally {
+    clearTimeout(limit);
+    server.close();
+  }
+});
+
 test("the IMAP poller does not connect while the instance is read-only for a move", async () => {
   const { id: addressId } = await save({ pageId: inboxPage, senders: ["example.org"] });
   const token = await tokenOf(addressId);

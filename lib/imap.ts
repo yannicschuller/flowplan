@@ -29,6 +29,8 @@ export class ImapClient {
   private arrived = 0;
   private waiting: ((r: Response | Error) => void) | null = null;
   private queue: (Response | Error)[] = [];
+  // Why the connection ended: no answer comes after that.
+  private ended: Error | null = null;
   private tag = 0;
 
   constructor(private options: ImapOptions) {}
@@ -53,6 +55,7 @@ export class ImapClient {
   }
 
   private push(item: Response | Error) {
+    if (item instanceof Error) this.ended ??= item;
     if (this.waiting) {
       const w = this.waiting;
       this.waiting = null;
@@ -62,6 +65,7 @@ export class ImapClient {
   private next(): Promise<Response> {
     const item = this.queue.shift();
     if (item) return item instanceof Error ? Promise.reject(item) : Promise.resolve(item);
+    if (this.ended) return Promise.reject(this.ended);
     return new Promise((resolve, reject) => {
       this.waiting = (r) => (r instanceof Error ? reject(r) : resolve(r));
     });
