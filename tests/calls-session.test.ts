@@ -1,0 +1,341 @@
+// A call of this tab from its first click to its end (components/calls/
+// call-session.ts), with the browser and the server played by the test: a
+// microphone, camera or screen that starts after the call is over never
+// stays on, one click starts one device, and who closes the call while it
+// still joins is not left in it.
+import { afterEach, beforeEach, mock, test } from "node:test";
+import assert from "node:assert/strict";
+
+type Json = Record<string, unknown>;
+const ME = "00000000-0000-4000-8000-000000000001",
+  EVA = "00000000-0000-4000-8000-000000000002",
+  CALL = "00000000-0000-4000-8000-0000000000c1";
+
+// ---- The browser ----
+class Track extends EventTarget {
+  readyState: "live" | "ended" = "live";
+  id = crypto.randomUUID();
+  constructor(
+    readonly kind: "audio" | "video",
+    readonly device = "default",
+  ) {
+    super();
+  }
+  stop() {
+    this.readyState = "ended";
+  }
+  // Unplugged, or its permission withdrawn: the browser ends it.
+  unplug() {
+    this.readyState = "ended";
+    this.dispatchEvent(new Event("ended"));
+  }
+  async applyConstraints() {}
+}
+class Stream {
+  id = crypto.randomUUID();
+  constructor(readonly tracks: Track[] = []) {}
+  addTrack(track: Track) {
+    this.tracks.push(track);
+  }
+  getAudioTracks = () => this.tracks.filter((t) => t.kind === "audio");
+  getVideoTracks = () => this.tracks.filter((t) => t.kind === "video");
+}
+// Every device ever opened: at the end of a call none may still run.
+let opened: Track[] = [];
+const running = () => opened.filter((t) => t.readyState === "live");
+const domError = (name: string) => Object.assign(new Error(name), { name });
+// How the browser answers a device request; `hold` keeps it waiting (the
+// permission question, a slow start) until `release`.
+let held: (() => void)[] | null = null;
+let missing = new Set<string>();
+const release = async () => {
+  const waiting = held ?? [];
+  held = null;
+  for (const go of waiting) go();
+  await settle();
+};
+const open = async (tracks: Track[]) => {
+  if (held) await new Promise<void>((resolve) => held!.push(resolve));
+  for (const t of tracks) if (missing.has(t.device) || missing.has(t.kind)) throw domError("NotFoundError");
+  opened.push(...tracks);
+  return new Stream(tracks);
+};
+type Constraint = { deviceId?: { exact: string } };
+let asked = 0;
+const mediaDevices = {
+  getUserMedia: (c: { audio?: Constraint; video?: Constraint }) => {
+    asked++;
+    return open([new Track(c.audio ? "audio" : "video", (c.audio ?? c.video)!.deviceId?.exact)]);
+  },
+  getDisplayMedia: () => {
+    asked++;
+    return open([new Track("video", "screen"), new Track("audio", "screen")]);
+  },
+  enumerateDevices: async () => [],
+};
+class Connection {
+  static all: Connection[] = [];
+  connectionState = "new";
+  signalingState = "stable";
+  localDescription = null;
+  closed = false;
+  constructor() {
+    Connection.all.push(this);
+  }
+  addTransceiver() {
+    return { direction: "sendonly", sender: { track: null, replaceTrack: async () => {} } };
+  }
+  getTransceivers = () => [];
+  close() {
+    this.closed = true;
+  }
+}
+class Source {
+  static readonly CLOSED = 2;
+  static all: Source[] = [];
+  static get last() {
+    return Source.all.at(-1)!;
+  }
+  readyState = 0;
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(readonly url: string) {
+    Source.all.push(this);
+    queueMicrotask(() => {
+      if (this.readyState === 2) return;
+      if (server.stream !== 200) return this.fail(server.stream !== 0);
+      this.readyState = 1;
+      this.say({ type: "ready" });
+      if (server.call) this.say({ type: "state", call: server.call });
+    });
+  }
+  say(data: Json) {
+    if (this.readyState === 1) this.onmessage?.({ data: JSON.stringify(data) });
+  }
+  // The stream breaks: the browser tries again by itself, or (an answer
+  // that is no stream) gives up for good.
+  fail(closed: boolean) {
+    this.readyState = closed ? 2 : 0;
+    this.onerror?.();
+  }
+  close() {
+    this.readyState = 2;
+  }
+}
+
+// ---- The server ----
+const person = (id: string, more: Json = {}) => ({ id, name: id === ME ? "Mara" : "Eva", speaker: true, admitted: false, hand: null, media: {}, joinedAt: 1, room: 0, moderator: false, ...more });
+const callOf = (people: Json[]) => ({ id: CALL, context: "page:p", startedAt: 1, startedBy: ME, people, media: "mesh", features: {} });
+const joinedAs = (more: Json = {}) => ({ right: "speak", call: server.call, me: { speaker: true, moderator: false, id: ME, name: "Mara", device: ME, added: false }, ice: { iceServers: [], turn: false }, media: { kind: "mesh" }, ...more });
+// `stream`: what the event stream answers (0: nobody there, 200, 4xx, 502);
+// `hold`: paths whose answer waits.
+let server: { call: ReturnType<typeof callOf> | null; stream: number; answer: Record<string, (body: Json) => Response | Promise<Response>>; hold: Map<string, () => void> };
+let requests: { path: string; body: Json }[] = [];
+const sent = (path: string) => requests.filter((r) => r.path === path).map((r) => r.body);
+const html = (status = 502) => new Response("<html>Bad Gateway</html>", { status, headers: { "Content-Type": "text/html" } });
+const no = (status: number, more: Json = {}) => Response.json({ error: "nein", ...more }, { status });
+async function serve(input: string, init?: { body?: string }): Promise<Response> {
+  const url = new URL(input, "https://flowplan.test"),
+    path = url.pathname.split("/").at(-1)!;
+  const body = init?.body ? (JSON.parse(init.body) as Json) : {};
+  requests.push({ path, body });
+  if (server.hold.has(path)) await new Promise<void>((resolve) => server.hold.set(path, resolve));
+  if (server.answer[path]) return await server.answer[path](body);
+  if (path === "stream") {
+    if (server.stream === 0) throw new TypeError("Failed to fetch");
+    if (server.stream === 200) return new Response(new ReadableStream(), { headers: { "Content-Type": "text/event-stream; charset=utf-8" } });
+    return server.stream >= 500 ? html(server.stream) : no(server.stream);
+  }
+  if (path === "join") return Response.json(joinedAs());
+  return Response.json({ ok: true });
+}
+
+const page = new EventTarget();
+let beacons: string[] = [];
+const store = new Map<string, string>();
+Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaDevices, sendBeacon: (url: string) => !!beacons.push(url), userAgent: "test", language: "de" } });
+Object.assign(globalThis, {
+  window: Object.assign(globalThis, {}),
+  document: Object.assign(new EventTarget(), { visibilityState: "visible", querySelector: () => null, documentElement: { lang: "de" }, cookie: "" }),
+  localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  location: new URL("https://flowplan.test/"),
+  addEventListener: page.addEventListener.bind(page),
+  removeEventListener: page.removeEventListener.bind(page),
+  dispatchEvent: page.dispatchEvent.bind(page),
+  EventSource: Source,
+  MediaStream: Stream,
+  RTCPeerConnection: Connection,
+  fetch: serve,
+});
+const { startCallSession } = await import("../components/calls/call-session");
+const { closeCall, joinCall, activeCall } = await import("../components/calls/call-store");
+
+// Everything that is ready runs (never the clock: `tick` moves it).
+async function settle() {
+  for (let i = 0; i < 30; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+}
+async function tick(ms: number) {
+  // In steps, so that what one timer sets off can start the next.
+  for (let left = ms; left > 0; left -= 250) {
+    mock.timers.tick(Math.min(250, left));
+    await settle();
+  }
+}
+const context = { kind: "page" as const, id: "00000000-0000-4000-8000-0000000000aa" };
+async function inCall(start?: Parameters<typeof startCallSession>[5]) {
+  let ends = 0;
+  const session = startCallSession(context, { id: ME, name: "Mara" }, () => ends++, undefined, undefined, start);
+  await settle();
+  assert.equal(session.snapshot().status, "joined", session.snapshot().error ?? "");
+  return { session, view: () => session.snapshot(), ends: () => ends };
+}
+beforeEach(() => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_800_000_000_000 });
+  opened = [];
+  held = null;
+  missing = new Set();
+  asked = 0;
+  requests = [];
+  beacons = [];
+  store.clear();
+  Source.all = [];
+  Connection.all = [];
+  server = { call: callOf([person(ME), person(EVA)]), stream: 200, answer: {}, hold: new Map() };
+});
+afterEach(() => mock.timers.reset());
+
+test("a device that starts after the call ended is switched off at once", async () => {
+  for (const toggle of ["toggleMic", "toggleCam", "toggleScreen"] as const) {
+    const { session, view } = await inCall();
+    held = [];
+    const starting = session[toggle]();
+    await settle();
+    await session.leave();
+    await release();
+    await starting;
+    assert.ok(opened.length > 0, toggle);
+    assert.deepEqual(running(), [], `${toggle}: still running after the call`);
+    assert.equal(view().status, "ended");
+  }
+});
+
+test("a second click while a device starts does nothing; muting is always possible", async () => {
+  const { session, view } = await inCall();
+  held = [];
+  const first = session.toggleMic(),
+    second = session.toggleMic(),
+    talking = session.talk(true);
+  await settle();
+  assert.equal(asked, 1);
+  // Quick starts show no loading state, longer ones do.
+  assert.equal(view().starting.mic, false);
+  await tick(250);
+  assert.equal(view().starting.mic, true);
+  await release();
+  await Promise.all([first, second, talking]);
+  assert.equal(view().mic, true);
+  assert.equal(view().starting.mic, false);
+  assert.equal(running().length, 1);
+  await session.toggleMic();
+  assert.equal(view().mic, false);
+  assert.deepEqual(running(), []);
+  await session.leave();
+});
+
+test("changed twice, the last choice counts, and only one microphone runs", async () => {
+  const { session, view } = await inCall();
+  await session.toggleMic();
+  held = [];
+  const one = session.choose("audioinput", "headset"),
+    two = session.choose("audioinput", "desk");
+  await release();
+  await Promise.all([one, two]);
+  assert.deepEqual(
+    running().map((t) => t.device),
+    ["desk"],
+  );
+  assert.equal(view().choice.audioinput, "desk");
+  // Muted while the next one starts: it stays off.
+  held = [];
+  const three = session.choose("audioinput", "headset");
+  await settle();
+  await session.toggleMic();
+  await release();
+  await three;
+  assert.deepEqual(running(), []);
+  assert.equal(view().mic, false);
+  await session.leave();
+});
+
+test("no longer allowed to speak while a device starts: it stays off", async () => {
+  const { session, view } = await inCall();
+  held = [];
+  const starting = session.toggleCam();
+  await settle();
+  Source.last.say({ type: "state", call: callOf([person(ME, { speaker: false }), person(EVA)]) });
+  await release();
+  await starting;
+  assert.equal(opened.length, 1);
+  assert.deepEqual(running(), []);
+  assert.equal(view().cam, false);
+  // Muted by a moderator the same way.
+  Source.last.say({ type: "state", call: callOf([person(ME), person(EVA)]) });
+  await settle();
+  held = [];
+  const mic = session.toggleMic();
+  await settle();
+  Source.last.say({ type: "mute", by: "Eva" });
+  await release();
+  await mic;
+  assert.deepEqual(running(), []);
+  assert.equal(view().mic, false);
+  await session.leave();
+});
+
+test("the space bar let go before the microphone is there leaves it off", async () => {
+  const { session, view } = await inCall();
+  held = [];
+  const down = session.talk(true);
+  await settle();
+  await session.talk(false);
+  await release();
+  await down;
+  assert.deepEqual(running(), []);
+  assert.equal(view().mic, false);
+  await session.talk(true);
+  assert.equal(view().mic, true);
+  await session.talk(false);
+  assert.deepEqual(running(), []);
+  await session.leave();
+});
+
+test("closed while it still joins, nobody stays in the call", async () => {
+  server.hold.set("join", () => {});
+  await joinCall(context, { id: ME, name: "Mara" }, undefined, undefined, { start: { mic: true, cam: true } });
+  await settle();
+  assert.equal(activeCall()?.session?.snapshot().status, "joining");
+  await closeCall();
+  const answer = server.hold.get("join")!;
+  server.hold.clear();
+  answer();
+  await settle();
+  assert.deepEqual(
+    sent("leave").map((b) => b.call),
+    [CALL],
+  );
+  assert.equal(sent("leave")[0].client, sent("join")[0].client);
+  assert.equal(asked, 0, "neither microphone nor camera is asked for");
+  assert.equal(Source.all.length, 0);
+});
+
+test("a page put away takes itself out and switches everything off", async () => {
+  const { session, view } = await inCall({ mic: true, cam: true });
+  assert.equal(running().length, 2);
+  page.dispatchEvent(new Event("pagehide"));
+  assert.deepEqual(beacons, ["/api/calls/leave"]);
+  assert.deepEqual(running(), []);
+  assert.equal(view().status, "ended");
+  assert.equal(Source.last.readyState, Source.CLOSED);
+  assert.ok(Connection.all.every((c) => c.closed));
+  void session;
+});
