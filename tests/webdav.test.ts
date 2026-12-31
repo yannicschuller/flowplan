@@ -623,3 +623,37 @@ test("the settings name what is chosen", async () => {
   assert.ok(settings.passwords.some((p) => p.spaces?.[0] === "Archiv"), JSON.stringify(settings.passwords));
   assert.ok(!JSON.stringify(settings).includes("token_hash"));
 });
+
+// #1996: the administration sees per person how many there are and when one
+// was last used, never the passwords, and takes them all away.
+test("the security overview counts app passwords per person and revokes them", async () => {
+  const { securityAction, securityOverview } = await import("../lib/security-admin");
+  const paula = await person("Paula"),
+    admin = { ...(await person("Admin")), isAdmin: true } as Person;
+  await run("INSERT INTO members VALUES(?,?,?)", wid, paula.id, "editor");
+  const first = await drive(paula),
+    second = await drive(paula, "read"),
+    others = await drive(editor);
+  const old = await drive(paula);
+  await run("UPDATE webdav_passwords SET expires_at=?,last_used_at=? WHERE id=?", Date.now() - 1000, Date.now() + 99_000, old.passwordId);
+  const of = async (who: Person) => (await securityOverview(Date.now(), admin)).appPasswords.find((p) => p.userId === who.id);
+  // The expired one opens nothing and does not count.
+  assert.deepEqual(await of(paula), { userId: paula.id, owner: "Paula", email: "paula@example.test", count: 2, lastUsedAt: null });
+  const used = Date.now() - 5000;
+  await run("UPDATE webdav_passwords SET last_used_at=? WHERE id=?", used, second.passwordId);
+  assert.equal((await of(paula))!.lastUsedAt, used);
+  const told = JSON.stringify((await securityOverview(Date.now(), admin)).appPasswords);
+  const { token_hash } = (await one<{ token_hash: string }>("SELECT token_hash FROM webdav_passwords WHERE id=?", first.passwordId))!;
+  for (const secret of [first.password, second.password, token_hash, first.passwordId]) assert.ok(!told.includes(secret));
+
+  assert.equal((await first("PROPFIND", "/")).status, 207);
+  const after = await securityAction(admin, { action: "webdav.revoke", userId: paula.id }, new Headers());
+  assert.ok(!after.appPasswords.some((p) => p.userId === paula.id));
+  assert.equal((await first("PROPFIND", "/")).status, 401);
+  // Gone in the person's own settings too, and nobody else's touched.
+  assert.deepEqual((await webdavSettings(paula)).passwords, []);
+  assert.equal((await others("PROPFIND", "/")).status, 207);
+  const event = await one<{ actor_id: string; detail: string }>("SELECT actor_id,detail FROM security_events WHERE kind='account.webdav_revoked' AND actor_id=?", admin.id);
+  assert.equal(event?.detail, `by an administrator ${paula.id} (3)`);
+  await assert.rejects(securityAction(admin, { action: "webdav.revoke", userId: "x" }, new Headers()));
+});

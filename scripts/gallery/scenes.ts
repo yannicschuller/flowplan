@@ -3962,6 +3962,32 @@ const pages: Scene[] = [
       await card.scrollIntoViewIfNeeded();
     },
   },
+  // Open ways in: app passwords per person (#1996).
+  {
+    id: "admin-threats-app-passwords",
+    group: "Admin",
+    title: "Security: app passwords per person",
+    covers: ["components/settings/admin/security-center.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/admin/security" && !url.search,
+        async (route) => {
+          if (route.request().method() !== "GET") return await route.fallback();
+          const response = await route.fetch();
+          const d = await response.json();
+          d.appPasswords = [
+            { userId: "00000000-0000-4000-8000-000000001996", owner: "Anna Berg", email: "anna@example.com", count: 3, lastUsedAt: Date.UTC(2026, 9, 14, 9) },
+            { userId: "00000000-0000-4000-8000-000000001997", owner: "Ben Hoffmann", email: "ben@example.com", count: 1, lastUsedAt: null },
+          ];
+          await route.fulfill({ response, json: d });
+        },
+      );
+      await ctx.open("#settings/instance/threats/access");
+      const heading = page.getByRole("heading", { name: "App passwords (WebDAV)" });
+      await heading.waitFor({ timeout: 20_000 });
+      await heading.scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "admin-create-account",
     group: "Admin",
