@@ -175,9 +175,9 @@ test("start page: widgets offer another try, and a full choice cannot be added t
   await page.getByRole("button", { name: "Anpassen" }).click();
   await page.getByRole("toolbar", { name: "Startseite anpassen" }).getByRole("button", { name: "Widget hinzufügen" }).click();
   await page.getByRole("dialog", { name: "Widget hinzufügen" }).getByRole("button", { name: /^Datenbankansicht/ }).click();
-  await page.locator('[data-widget-kind="database"]').last().getByRole("button", { name: /einstellen$/ }).click();
+  // It needs a database: its settings open by themselves.
   const settings = page.getByRole("dialog", { name: /einstellen$/ });
-  await settings.getByRole("combobox", { name: "Datenbank", exact: true }).selectOption(database.id);
+  await settings.getByRole("combobox", { name: "Datenbank" }).selectOption(database.id);
   for (const name of ["Eins", "Zwei", "Drei"]) await settings.getByRole("checkbox", { name, exact: true }).check();
   await expect(settings.getByRole("checkbox", { name: "Vier" })).toBeDisabled();
   await settings.getByRole("checkbox", { name: "Zwei" }).uncheck();
