@@ -75,7 +75,7 @@ Annotations belong to the PDF's page, not the screen: they stay in place at any 
 
 To write in a PDF page by page and add sheets, open it as a [notebook](/notebooks#creating-a-notebook): every PDF page becomes a sheet.
 
-**Download** still downloads the original. **Download with annotations** (next to it once there are annotations) creates a new PDF with the same pages and the annotations on top as vector graphics that stay sharp when zooming in. Protected (encrypted) PDFs can only be downloaded without annotations; text appears in Helvetica, characters outside the Western European character set as “?”.
+**Download** still downloads the original. **Download with annotations** (next to it once there are annotations; also in the side panel {since=0.17.2}) creates a new PDF with the annotations on top as sharp vector graphics. Protected (encrypted) PDFs can only be downloaded without annotations; text appears in Helvetica, characters outside the Western European character set as “?”.
 
 ### PDF in the side panel {since=0.11.0}
 

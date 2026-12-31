@@ -1945,6 +1945,20 @@ const fileVersionScenes: Scene[] = [
     },
   },
   {
+    id: "pdf-side-panel",
+    group: "Dialogs",
+    title: "PDF side panel with annotations",
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (side panel)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Open in side panel" }).click();
+      const panel = page.locator(".side-panel-pdf");
+      await panel.getByRole("button", { name: "Download with annotations" }).waitFor();
+      await panel.locator("canvas").first().waitFor();
+    },
+  },
+  {
     id: "folder-same-names",
     group: "Dialogs",
     title: "Files a folder already has: new version, keep both or skip",

@@ -9,7 +9,7 @@
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ClockCounterClockwise, FloppyDisk, X } from "@phosphor-icons/react";
+import { Check, ClockCounterClockwise, FileArrowDown, FloppyDisk, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, ApiError, downloadBlob } from "./ui";
 import { InkLayer } from "./ink/ink-layer";
@@ -411,6 +411,19 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
         </button>
       )}
     </InkToolbar>
+  );
+}
+
+// "Mit Anmerkungen herunterladen" beside the plain download, once there are
+// annotations: in the viewer's bar and in the side panel's (#1993).
+export function AnnotatedDownload({ ann, doc, size = 18 }: { ann: PdfAnnotations; doc: PdfDocument | null; size?: number }) {
+  const t = useT();
+  if (!ann.annotated || !doc) return null;
+  const label = t("Mit Anmerkungen herunterladen", "Download with annotations");
+  return (
+    <button type="button" className="icon-button" aria-label={label} title={label} disabled={ann.exporting} onClick={() => void ann.downloadAnnotated(doc)}>
+      <FileArrowDown size={size} />
+    </button>
   );
 }
 
