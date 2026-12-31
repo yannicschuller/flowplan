@@ -4,7 +4,7 @@
 // once something waits. One window at a time where the browser has locks; two
 // at once do no harm.
 import type { UnsentEntry } from "@/lib/unsent";
-import { reasonOf, sendUnsent, type SendResult } from "@/lib/unsent-sender";
+import { oneRound, reasonOf, sendUnsent, type SendResult } from "@/lib/unsent-sender";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER } from "@/lib/idempotency-key";
 import { ACCOUNT_CHANGED, ACCOUNT_HEADER } from "@/lib/account-header";
 import { formatHeaders, storeKnowsFormat } from "@/lib/document-format";
@@ -150,7 +150,6 @@ async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult>
   }
 }
 
-let sending: Promise<void> | null = null;
 async function round(userId: string, force: boolean) {
   const notes = unsentStorage();
   if (!notes || !navigator.onLine || sessionEnded()) return;
@@ -184,18 +183,13 @@ async function round(userId: string, force: boolean) {
       duration: 12_000,
     });
 }
-export function sendUnsentNow(userId: string, force = false) {
-  sending ??= (async () => {
-    const locks = (navigator as { locks?: LockManager }).locks;
-    if (locks) await locks.request(`flowplan:unsent:${userId}`, { ifAvailable: true }, async (lock) => void (lock && (await round(userId, force))));
-    else await round(userId, force);
-  })()
-    .catch(() => {})
-    .finally(() => {
-      sending = null;
-    });
-  return sending;
-}
+// Another window at it: what is due is its business, "Jetzt senden" waits for
+// it to finish.
+export const sendUnsentNow = oneRound(async (userId, force) => {
+  const locks = (navigator as { locks?: LockManager }).locks;
+  if (locks) await locks.request(`flowplan:unsent:${userId}`, { ifAvailable: !force }, async (lock) => void (lock && (await round(userId, force))));
+  else await round(userId, force);
+});
 
 // The text of a document that can not be sent, for the person to copy.
 export async function unsentText(name: string): Promise<string> {

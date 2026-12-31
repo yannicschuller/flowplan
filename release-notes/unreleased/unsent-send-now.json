@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "„Nicht gesendet“: „Jetzt senden“ wirkt jetzt auch, wenn Flowplan im selben Moment von selbst sendet. Bisher passierte dann nichts.",
+  "en": "“Not sent”: “Send now” now also works when Flowplan is sending by itself at that very moment. Until now, nothing happened.",
+  "fr": "« Non envoyé » : « Envoyer maintenant » fonctionne désormais aussi lorsque Flowplan envoie de lui-même au même moment. Jusqu’ici, rien ne se passait.",
+  "zh": "“未发送”：当 Flowplan 恰好正在自动发送时，“立即发送”现在也会生效。此前点击后没有任何反应。",
+  "issues": []
+}
