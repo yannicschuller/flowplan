@@ -95,7 +95,7 @@ When you come to the marketplace from Flowplan – via **More templates in the m
 
 Workflows always arrive **paused, as a draft**. Check them, fill in what's missing and activate them yourself.
 
-Take over a downloaded `.flowplan-template` file under **Settings → Import & export → Template from the marketplace**, or in the template gallery with **Import template**. Or just drop it anywhere in Flowplan: the preview opens, for Flowlets too. Only in chat, mail and comments it stays an attachment. {since=0.17.2}
+Take over a downloaded `.flowplan-template` file under **Settings → Import & export → Template from the marketplace**, or in the template gallery with **Import template**. Or just drop it anywhere in Flowplan: the preview opens, for Flowlets too. Only in chat, mail and comments it stays an attachment. {since=0.18.0}
 
 Flowplan checks every file again itself: size (25 MB at most), the file's structure, paths, compression and the content of each kind – just like an import from another instance.
 
@@ -132,9 +132,9 @@ A [Flowlet](/flowlets) is code that runs in your pages, so the rules are stricte
 
 **Installing:** choose **Open in Flowplan** on the Flowlet's page. Flowplan checks the file itself and shows who published it, what the Flowlet asks for and what happens in the chosen workspace. Owners and groups with the permission **Create Flowlets** may **Install** it. The Flowlet loads only once someone [approves its permissions when inserting it](/flowlets#insert-approve-and-bind); network origins also need the administrators' permission.
 
-**Updating:** new versions never come by themselves. **Look for updates** {since=0.17.2} above the list asks the marketplace about all Flowlets at once; when there is something, the card shows **New version available**, and **Get the new version** opens the preview. **Open in Flowplan** on its page in the marketplace gets it too. It is then in the list, marked **Update**, and loads once you activate it. If it asks for more than before, it needs a new approval.
+**Updating:** new versions never come by themselves. **Look for updates** {since=0.18.0} above the list asks the marketplace about all Flowlets at once; when there is something, the card shows **New version available**, and **Get the new version** opens the preview. **Open in Flowplan** on its page in the marketplace gets it too. It is then in the list, marked **Update**, and loads once you activate it. If it asks for more than before, it needs a new approval.
 
-**Check every day** {since=0.17.2} is off until an owner switches it on. The server then asks once a day and tells the workspace's owners about each new version once, in their inbox. It only fetches the public list of all Flowlets: the marketplace does not learn which ones you use. When you get a version, your browser downloads the file.
+**Check every day** {since=0.18.0} is off until an owner switches it on. The server then asks once a day and tells the workspace's owners about each new version once, in their inbox. It only fetches the public list of all Flowlets: the marketplace does not learn which ones you use. When you get a version, your browser downloads the file.
 
 Flowplan refuses:
 

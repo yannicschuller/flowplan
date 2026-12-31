@@ -9,13 +9,13 @@ Streak, heatmap and tracker history on the journal page, and the review of a wee
 ## Overview on the journal page
 
 - **Streak**: how many days in a row you have written, plus the longest streak, entries and words.
-- **Heatmap**: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry. {since=0.17.2}
+- **Heatmap**: your days as squares, the darker the more you wrote. It starts at the first entry and grows to a year; once the journal is older, the arrows take you to earlier years. A click opens the day or – as in the calendar – creates a past day without an entry. {since=0.18.0}
 - **On this day**: entries from a week, a month, half a year and whole years ago.
 - **Last 30 days**: the course of every tracker.
 - **List or calendar**: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.
 - **Fill in a day from the calendar:** if you may write in the journal, clicking a past day without an entry creates it (**Create entry**) – as in a [day page's month calendar](/journal#from-day-to-day). Days after today stay locked. {since=0.12.3}
 
-### Set up the overview {since=0.17.2}
+### Set up the overview {since=0.18.0}
 
 Under **Set up journal → Overview** you decide for the whole journal what its page shows. Everything is on by default:
 
@@ -25,7 +25,7 @@ Under **Set up journal → Overview** you decide for the whole journal what its 
 
 Anyone who may write in the journal can change this. **Set up journal → Day bar → Heatmap** (off by default) also puts the heatmap above every day: one row to unfold that takes you to any day.
 
-### Days by month and year {since=0.17.2}
+### Days by month and year {since=0.18.0}
 
 The list is grouped by month, and by year as well from the second year on. A click on a heading folds or unfolds it; at first the topmost months are open. **Jump to …** takes you to a month or year, and next to it you choose **Newest first** or **Oldest first** – the device remembers that.
 

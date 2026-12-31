@@ -26,7 +26,7 @@ In the same dialog you choose for each vocabulary:
 - **Colour:** one of the option colours, or none.
 - **Colour of each term by:** a select property, such as **Area**. Each term then takes the colour of its option; terms without a value keep the vocabulary's colour.
 
-## Mark plurals with an -s {since=0.17.2}
+## Mark plurals with an -s {since=0.18.0}
 
 Switch on **Also mark with an -s at the end** in the same dialog: “APIs” then belongs to “API” and “Teams” to “Team”, without aliases of their own. It covers every title and alias of the vocabulary and is off at first.
 

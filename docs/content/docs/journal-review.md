@@ -9,13 +9,13 @@ Serie, Heatmap und Tracker-Verlauf auf der Journalseite, dazu der Rückblick auf
 ## Überblick auf der Journalseite
 
 - **Serie**: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.
-- **Heatmap**: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an. {since=0.17.2}
+- **Heatmap**: deine Tage als Kästchen, je dunkler, desto mehr geschrieben. Sie beginnt beim ersten Eintrag und wächst bis auf ein Jahr; ist das Journal älter, blätterst du mit den Pfeilen zu früheren Jahren. Ein Klick öffnet den Tag oder legt – wie im Kalender – einen vergangenen Tag ohne Eintrag an. {since=0.18.0}
 - **An diesem Tag**: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.
 - **Letzte 30 Tage**: der Verlauf jedes Trackers.
 - **Liste oder Kalender**: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.
 - **Einen Tag im Kalender nachtragen:** Darfst du im Journal schreiben, legt ein Klick auf einen vergangenen Tag ohne Eintrag ihn an (**Eintrag erstellen**) – wie im [Monatskalender einer Tagesseite](/journal#von-tag-zu-tag). Tage nach heute bleiben gesperrt. {since=0.12.3}
 
-### Übersicht einrichten {since=0.17.2}
+### Übersicht einrichten {since=0.18.0}
 
 Unter **Journal einrichten → Übersicht** legst du für das ganze Journal fest, was seine Seite zeigt. Alles ist voreingestellt an:
 
@@ -25,7 +25,7 @@ Unter **Journal einrichten → Übersicht** legst du für das ganze Journal fest
 
 Ändern kann das, wer im Journal schreiben darf. **Journal einrichten → Tagesleiste → Heatmap** (voreingestellt aus) stellt die Heatmap außerdem über jeden Tag: eine Zeile zum Aufklappen, mit der du zu jedem Tag kommst.
 
-### Tage nach Monat und Jahr {since=0.17.2}
+### Tage nach Monat und Jahr {since=0.18.0}
 
 Die Liste steht nach Monaten, ab dem zweiten Jahr auch nach Jahren. Ein Klick auf die Überschrift klappt sie auf oder zu; zu Beginn sind die obersten Monate offen. **Springen zu …** bringt dich zu einem Monat oder Jahr, daneben wählst du **Neueste zuerst** oder **Älteste zuerst** – das merkt sich das Gerät.
 

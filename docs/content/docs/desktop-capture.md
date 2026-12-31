@@ -78,7 +78,7 @@ Was ein Chip übernimmt, verschwindet aus dem Titel. Ein **×** am Chip lässt d
 - `#27` ist eine Nummer, kein Schlagwort; `name@example.org` bleibt eine E-Mail-Adresse; ein Ausrufezeichen am Satzende bleibt eines, `!` und `!30m` nie Priorität.
 - Ohne Verbindung zeigt das Fenster keine Chips; die Kürzel werden beim Senden ausgewertet – mit dem Tag und der Zeitzone des Erfassens.
 
-Auch Koreanisch: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.17.2}
+Auch Koreanisch: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.18.0}
 
 Ein Tag ohne Uhrzeit (`morgen`) füllt auch das Enddatum der Kalender- oder Timeline-Ansicht mit demselben Tag – ein ganztägiger Eintrag, auch in der Kalender-Synchronisierung. Ist das Fälligkeitsdatum das Ende, bekommt der Beginn den Tag. Genauso in „Aufgabe hinzufügen“ von Meine Aufgaben. {since=0.14.1}
 

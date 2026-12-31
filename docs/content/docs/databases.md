@@ -53,7 +53,7 @@ Ein Eintrag kann eigene Seiten enthalten, etwa Notizen und Flussdiagramme:
 - **Unterseite hinzufügen** unter dem Dokument des Eintrags (im Dialog und als ganze Seite) legt eine Seite unter dem Eintrag an.
 - **Alle Seitenarten** {since=0.17.1}, etwa Whiteboard, Ordner oder Dashboard. Auch im Dokument des Eintrags Angelegtes liegt unter dem Eintrag.
 - **Layout anpassen → Position der Unterseiten** {since=0.11.4}: **Über dem Inhalt** zeigt sie direkt unter den Eigenschaften, vor dem Dokument – überall, auch geteilt; ohne Unterseiten steht dort nur **Unterseite hinzufügen**.
-- **Auch verknüpfte Einträge** {since=0.17.2}: Schalte in den Einstellungen einer [Relation](/properties-and-formulas#relationen) **Bei den Unterseiten zeigen** ein. Ihre Einträge stehen dann nach den Unterseiten, einklappbar unter dem Namen der Eigenschaft. Sie bleiben mit eigenen Rechten in ihrer Datenbank; die Liste änderst du über die Relation. **Nur nicht verlinkte** in der [Unterseiten-Liste](/pages-and-spaces) gilt auch für sie.
+- **Auch verknüpfte Einträge** {since=0.18.0}: Schalte in den Einstellungen einer [Relation](/properties-and-formulas#relationen) **Bei den Unterseiten zeigen** ein. Ihre Einträge stehen dann nach den Unterseiten, einklappbar unter dem Namen der Eigenschaft. Sie bleiben mit eigenen Rechten in ihrer Datenbank; die Liste änderst du über die Relation. **Nur nicht verlinkte** in der [Unterseiten-Liste](/pages-and-spaces) gilt auch für sie.
 - Vorhandene Seiten kommen per **Seitenaktionen → Verschieben** dorthin (Datenbank als übergeordnete Seite, dann **Unter Eintrag** wählen) oder gezogen auf die Unterseiten des Eintrags oder den Eintrag in der Seitenleiste, auch mehrere zugleich.
 - In der **Seitenleiste** erscheinen unter der aufgeklappten Datenbank die Einträge mit Unterseiten. Die Kopfzeile zeigt Datenbank → Eintrag → Unterseite.
 - Unterseiten folgen den **Rechten des Eintrags**: Ein privater Eintrag verbirgt sie mit, ein schreibgeschützter macht sie für Bearbeitende schreibgeschützt. Anlegen und Hineinverschieben braucht Bearbeitungsrechte am Eintrag.
@@ -123,7 +123,7 @@ Jede Ansicht hat eigene Einstellungen:
 
 - **Filter** mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich aktualisieren. Bei Personen steht der Wert **Ich** für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}
 - **Bewegliches Datum:** „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}
-- **Rollup mit Einträgen:** Auswahl aus einer Liste, wie bei einer Relation. {since=0.17.2}
+- **Rollup mit Einträgen:** Auswahl aus einer Liste, wie bei einer Relation. {since=0.18.0}
 - **Datum und Zeitzone:** Bei **Erstellt am**, **Bearbeitet am** und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.
 - **Sortierung** nach mehreren Eigenschaften. Personen und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags.
 - **Gruppierung** nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).

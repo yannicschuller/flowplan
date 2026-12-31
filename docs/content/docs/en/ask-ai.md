@@ -71,7 +71,7 @@ Only what you may read is shown – no private spaces of others, no hidden recor
 
 Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.15.0}
 
-## Filter and arrange backlinks {since=0.17.2}
+## Filter and arrange backlinks {since=0.18.0}
 
 **Settings → Appearance & language → Related pages and backlinks** decides what **Related pages**, **Linked from** and **Unlinked mentions** show. The choice applies to your account on all devices; until you change something, all stays as it was.
 

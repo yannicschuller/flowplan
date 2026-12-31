@@ -10,7 +10,7 @@ import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlet-updates-"));
 delete process.env.FLOWPLAN_MARKETPLACE_URL;
-process.env.FLOWPLAN_VERSION = "0.17.2";
+process.env.FLOWPLAN_VERSION = "0.18.0";
 const { all, id, one, run } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { saveInstanceSettings } = await import("../lib/instance-settings");

@@ -12,7 +12,7 @@ Für Wissen mit Hunderten Seiten – Handbücher, Richtlinien, Dokumentation –
 
 Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek**: `…` neben dem Bereich → **Bereich bearbeiten …** → **Als Bibliothek anzeigen**. Eine zweite Ordnung gibt es nicht: Die Seiten oben im Bereich sind die **Bücher**, ihre Unterseiten die **Kapitel**, deren Unterseiten die **Seiten**.
 
-- **Seitenleiste:** Der Bereich bleibt zugeklappt. Ein Klick auf seinen Namen öffnet die Bibliothek, der Pfeil davor klappt den Seitenbaum auf und zu, zum Umsortieren. {since=0.17.2}
+- **Seitenleiste:** Der Bereich bleibt zugeklappt. Ein Klick auf seinen Namen öffnet die Bibliothek, der Pfeil davor klappt den Seitenbaum auf und zu, zum Umsortieren. {since=0.18.0}
 - **Übersicht:** Jedes Buch ist eine Kachel mit Symbol, Cover, Zahl der Seiten und letzter Bearbeitung, in der Reihenfolge des Seitenbaums. Ein Klick zeigt das Inhaltsverzeichnis mit zuklappbaren Kapiteln, **Lesen beginnen** und **Weiterlesen** (die Seite des Buchs, die du zuletzt geöffnet hast).
 - **Lesen:** Über jeder Seite stehen Buch und Kapitel und Pfeile zur vorherigen und nächsten Seite in Lesereihenfolge, unten führt **Weiter** zur nächsten.
 - **Suchen:** Das Suchfeld der Bibliothek sucht nur in diesem Bereich.
@@ -20,7 +20,7 @@ Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek
 
 Du siehst nur Seiten, die du sehen darfst; Journaltage stehen nicht in der Bibliothek. Über die API schaltet `space.update` mit `library` die Ansicht um, `GET /api/spaces/{spaceId}/library` liefert Bücher und Kapitel.
 
-## Regale in einem Bereich sammeln {since=0.17.2}
+## Regale in einem Bereich sammeln {since=0.18.0}
 
 Auch ein [Unterbereich](/subspaces) kann eine Bibliothek sein. So stehen viele Regale in der Seitenleiste zusammen in einem Bereich, zum Beispiel „Bibliotheken“:
 
@@ -84,7 +84,7 @@ Unter jedem Treffer steht sein Weg: Regal › Buch › Kapitel. Bei Titeln komme
 
 Du findest nur, was du auch sonst finden würdest: Die Bibliothek nutzt den Suchindex und dieselben Rechteprüfungen wie die normale Suche.
 
-## Buch oder Regal in einer Seite {since=0.17.2}
+## Buch oder Regal in einer Seite {since=0.18.0}
 
 Mit `/regal` oder `/buch` fügst du in eine Seite den Block **Buch oder Regal** ein: die Navigation der Bibliothek mitten im Text, zum Beispiel oben auf jeder Seite eines Kapitels oder auf einer Startseite. Das Zahnrad oben rechts im Block öffnet zwei Einstellungen:
 
