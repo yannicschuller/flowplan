@@ -11,8 +11,8 @@
 // kept backup may refer to them (lib/deleted-uploads.ts).
 // One run at a time, across a cluster too (lib/run-lock.ts): "Back up now"
 // while one is going on is refused (409), the worker skips its round.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { moveFile } from "./move-file";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { storeFile } from "./move-file";
 import { resolve } from "node:path";
 import { one, run, CONTENT_IN_USE } from "./db";
 import { instanceSettings } from "./instance-settings";
@@ -34,6 +34,7 @@ const HOUR_MS = 3600_000;
 // Plain and encrypted copies count alike when old ones are removed, SQLite
 // copies and pg_dump archives as well (they sort by time all the same).
 const BACKUP_NAME = /flowplan-[\d-]+\.(sqlite|dump)(\.enc)?$/;
+const BACKUP_PART = /^flowplan-[\d-]+\.(sqlite|dump)(\.enc)?\.\d+\.part$/;
 
 // ms: how long the run took (#1390; runs before that have none).
 export type BackupRun = { at: number; target: "s3" | "local"; name: string; bytes: number; error: string | null; ms?: number };
@@ -164,9 +165,11 @@ async function backupOnce(now: number): Promise<BackupOutcome> {
     } else {
       const folder = resolve(dataDir(), "backups");
       mkdirSync(folder, { recursive: true });
+      // Half a copy a killed run left (this run holds the lock).
+      for (const file of readdirSync(folder).filter((f) => BACKUP_PART.test(f))) rmSync(resolve(folder, file), { force: true });
       // A copy, not a move, when the SFTP target below still sends this one.
       // A move that also works onto a mounted share (#161).
-      ((await sftpBackupActive()) ? copyFileSync : moveFile)(copy, resolve(folder, name));
+      await storeFile(copy, resolve(folder, name), { keep: await sftpBackupActive() });
       for (const file of beyondKeep(readdirSync(folder).filter((f) => BACKUP_NAME.test(f)), keep)) rmSync(resolve(folder, file));
       result = { at: now, target: "local", name, bytes, error: null, ms: Date.now() - started };
     }

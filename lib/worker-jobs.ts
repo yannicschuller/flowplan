@@ -17,6 +17,7 @@ import { openedDatabaseJson } from "./page-open";
 import { importedDocument } from "./document-import";
 import { storedCleanDocument } from "./document-server";
 import { checkBackupDatabase } from "./instance-backup";
+import { sqliteSnapshot } from "./db-snapshot";
 
 export const workerJobs = {
   "export.markdown": exportMarkdown,
@@ -44,5 +45,7 @@ export const workerJobs = {
   // The check of a backup's database (PRAGMA integrity_check reads every
   // page) before a restore or on "Prüfen" (lib/backup-catalog.ts, #1390).
   "backup.check": checkBackupDatabase,
+  // The copy of the database for backups and moves (lib/db-snapshot.ts).
+  "db.snapshot": sqliteSnapshot,
 } as const;
 export type WorkerJobName = keyof typeof workerJobs;

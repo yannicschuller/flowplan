@@ -14,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
 import { id, one, run } from "./db";
 import { encryptionEnabled, sealStream } from "./encryption";
+import { retryWhenBusy } from "./worker-pool";
 
 const dataDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
 // A backup file of its own (flowplan-2026-11-06-03-00.sqlite[.enc], on
@@ -67,7 +68,7 @@ export function sweepCopies(owner: CopyOwner, now = Date.now()) {
   for (const name of names) {
     const path = resolve(tmpDir(), name);
     try {
-      const mine = name.startsWith(`backup-${owner}-`) && /\.sqlite(\.enc)?$/.test(name);
+      const mine = name.startsWith(`backup-${owner}-`) && /\.sqlite(\.enc|-journal)?$/.test(name);
       const legacy = LEGACY_COPY.test(name) && now - statSync(path).mtimeMs > LEGACY_AGE_MS;
       if (!mine && !legacy) continue;
       rmSync(path, { force: true });
@@ -116,7 +117,8 @@ export async function databaseCopy(now: number, copy: string) {
   if (!roomForCopy(size, encrypted, free))
     throw new Error(`Zu wenig Speicherplatz für die Kopie: ${gb(free!)} frei, nötig sind etwa ${gb(size! * (encrypted ? 2 : 1) + MARGIN)}.`);
   if (format === "pg_dump") await dumpDatabase(copy);
-  else await snapshotDatabase(copy);
+  // The worker threads all taken: a backup waits rather than fails.
+  else await retryWhenBusy(() => snapshotDatabase(copy));
   // Sealed as a stream (#1054): the copy is the whole database – read
   // into memory and sealed there it took twice its size for a moment.
   if (encrypted) {

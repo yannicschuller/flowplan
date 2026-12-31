@@ -232,12 +232,18 @@ export async function createSnapshot() {
   const id = randomUUID(),
     name = `move-snapshot-${id}.sqlite`,
     path = resolve(snapshotDir(), name);
-  await snapshotDatabase(path);
-  const copy = new DatabaseSync(path);
   try {
-    copy.prepare("DELETE FROM instance_settings WHERE key IN (?,?)").run(MOVE_KEY, INCOMING_KEY);
-  } finally {
-    copy.close();
+    await snapshotDatabase(path);
+    const copy = new DatabaseSync(path);
+    try {
+      copy.prepare("DELETE FROM instance_settings WHERE key IN (?,?)").run(MOVE_KEY, INCOMING_KEY);
+    } finally {
+      copy.close();
+    }
+  } catch (error) {
+    // Not half a copy of the database.
+    rmSync(path, { force: true });
+    throw error;
   }
   removeSnapshots(name);
   return { id, size: statSync(path).size, sha256: await fileSha256(path) };
