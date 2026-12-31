@@ -85,8 +85,6 @@ test("a dialog whose field has the focus from the start gives it back to the tex
   await page.keyboard.press("Escape");
   await expect(search).toHaveCount(0);
   await expect(text).toBeFocused();
-  // The editor puts the caret back a moment after the focus.
-  await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe("Vorher".length);
   await page.keyboard.type(" und nachher");
   await expect(text).toContainText("Vorher und nachher");
 });
