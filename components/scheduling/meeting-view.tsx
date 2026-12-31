@@ -6,15 +6,16 @@
 // minutes page (a series' occurrence gets its own when opened); action
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
-import { Avatar, api, reportError } from "../ui";
+import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
+import { useLoad } from "../use-load";
 import { ListSkeleton } from "../skeleton";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -69,25 +70,22 @@ function dayLabel(t: ReturnType<typeof useT>, ms: number, now: number) {
 export default function MeetingScreen({ ctx, selected, databases, navigate, openPage }: MeetingScreenProps) {
   const t = useT();
   const hidden = useHiddenModules();
-  const [items, setItems] = useState<MeetingListItem[] | null>(null);
-  const [failed, setFailed] = useState<unknown>(null);
   const mayPlan = useContext(MayPlanMeetings);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
   const rooms = useRooms(ctx.workspaceId);
   const [roomsOpen, setRoomsOpen] = useState(false);
-  const load = useCallback(async () => {
-    try {
+  const {
+    data: items,
+    error: failed,
+    reload: load,
+  } = useLoad(
+    async () => {
       const from = Date.now() - DAY_MS;
       const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
-      setItems((await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings);
-      setFailed(null);
-    } catch (e) {
-      setFailed(e);
-    }
-  }, [ctx.workspaceId]);
-  useEffect(() => {
-    void load();
-  }, [load]);
+      return (await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings;
+    },
+    { key: ctx.workspaceId },
+  );
   // A meeting's call started or ended (#1126): the list asks again, so a
   // meeting whose call runs past its end stays with "Beitreten" – and goes
   // once the call is over. A moment later: several changes come together.
@@ -215,13 +213,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           {/* The list loads: the same rows as the screen's placeholder
               (components/page-skeleton.tsx MeetingsLoading). */}
           {items === null && !selected && (
-            <LoadState
-              error={failed}
-              onRetry={() => {
-                setFailed(null);
-                void load();
-              }}
-            >
+            <LoadState error={failed} onRetry={() => void load()}>
               <ListSkeleton rows={4} />
             </LoadState>
           )}
@@ -258,7 +250,6 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           )}
         </div>
       )}
-      {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
       {roomsOpen && <RoomsDay workspaceId={ctx.workspaceId} onClose={() => setRoomsOpen(false)} />}
       {creating && (
         <MeetingWizard
@@ -303,17 +294,25 @@ function MeetingDetailView({
 }) {
   const t = useT();
   const [m, setM] = useState<MeetingDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [editing, setEditing] = useState(false);
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const request = ++asked.current;
     try {
-      setM(await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
+      const next = await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`);
+      if (request !== asked.current) return;
+      setM(next);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (request !== asked.current) return;
+      // Asked every few seconds: one missed answer leaves the meeting shown,
+      // unless the server says that it is gone.
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) setM(null);
+      setError(e);
     }
   }, [id]);
   useEffect(() => {
@@ -346,8 +345,18 @@ function MeetingDetailView({
       return null;
     }
   };
-  if (error) return <p className="loading-content">{error}</p>;
-  if (!m) return <p className="muted">{t("Lädt …", "Loading …")}</p>;
+  if (!m)
+    return (
+      <LoadState
+        error={error}
+        onRetry={() => {
+          setError(null);
+          void load();
+        }}
+      >
+        <ListSkeleton rows={4} />
+      </LoadState>
+    );
   const when = m.next ?? m.startsAt;
   // The server checks the switches of the meeting's own workspace (and the
   // instance): the open workspace's switches don't apply to a meeting of
@@ -655,11 +664,19 @@ function MeetingDetailView({
                     let pageId = m.pageId!;
                     if (series) {
                       const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
-                      if (opened?.pageId) pageId = opened.pageId as string;
+                      if (!opened) return;
+                      if (opened.pageId) pageId = opened.pageId as string;
                     }
                     const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId, databaseId: database });
-                    const n = ((result?.created as unknown[]) ?? []).length;
-                    showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
+                    if (!result) return;
+                    const n = ((result.created as unknown[]) ?? []).length;
+                    showToast({
+                      text: !n
+                        ? t("Keine neuen offenen Aufgaben.", "No new open tasks.")
+                        : n === 1
+                          ? t("1 Aufgabe übernommen.", "1 action item taken over.")
+                          : t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`),
+                    });
                   }}
                 >
                   {t("Übernehmen", "Take over")}

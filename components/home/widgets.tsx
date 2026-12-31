@@ -38,6 +38,7 @@ import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
 import { WidgetSkeleton } from "../skeleton";
+import { LoadFailed, LoadState, SearchFailed } from "../load-state";
 import { PageMarks } from "../page-marks";
 import { api, PageIcon } from "../ui";
 import { Sparkline } from "../sparkline";
@@ -83,6 +84,8 @@ export type HomeEnv = {
   canCreate: boolean;
   editing: boolean;
   data: Record<string, WidgetResult | undefined>;
+  // The last request for them failed (a widget without data says so).
+  dataError: unknown;
   openPage: (id: string, target?: PageLocation) => void;
   addPage: (kind?: PageKind) => void;
   openCapture: () => void;
@@ -285,11 +288,14 @@ export function WidgetBody({ widget }: { widget: HomeWidget }) {
 
 function ServerWidget({ widget }: { widget: HomeWidget }) {
   const result = useResult(widget);
+  const { dataError, reload } = useEnv();
   if (!result)
     return (
       <>
         <Heading widget={widget} />
-        <Loading />
+        <LoadState error={dataError} onRetry={reload} size="sm">
+          <Loading />
+        </LoadState>
       </>
     );
   if (!result.ok)
@@ -1343,6 +1349,11 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         : null;
   const failed = answer === "failed" || (!!day && fresh.days[day] === "failed");
 
+  const again = () => {
+    const kept = <T,>(all: Record<string, T | "failed">) => Object.fromEntries(Object.entries(all).filter(([, found]) => found !== "failed")) as Record<string, T>;
+    remember((c) => ({ months: kept(c.months), days: kept(c.days) }));
+  };
+
   const weeks = monthGrid(Number(month.slice(0, 4)), Number(month.slice(5, 7)), WEEK_START).weeks;
   const monthDaysShown = weeks.flat().filter((d): d is string => !!d);
   const tabStop = focusDay && monthDaysShown.includes(focusDay) ? focusDay : (day ?? monthDaysShown[0]);
@@ -1439,7 +1450,7 @@ function CalendarMonth({ widget, config, data }: DataProps<"calendar">) {
         <div className="home-agenda-day home-month-list" aria-live="polite">
           {day && <h3>{dayHeading(day, env.today, t)}</h3>}
           {failed ? (
-            <Empty>{t("Der Kalender konnte nicht geladen werden.", "The calendar could not be loaded.")}</Empty>
+            <LoadFailed size="sm" error={null} onRetry={again} />
           ) : !day ? (
             <Empty>{t("Wähle einen Tag, um seine Termine zu sehen.", "Pick a day to see its events.")}</Empty>
           ) : !dayItems ? (
@@ -1795,12 +1806,15 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
   const env = useEnv();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TimeTarget[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [round, setRound] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const workspaceId = env.boot.workspace.id;
   useEffect(() => input.current?.focus(), []);
   useEffect(() => {
     const q = query.trim();
+    setFailed(false);
     if (!q) {
       setResults(null);
       return;
@@ -1809,13 +1823,17 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
     const timer = setTimeout(() => {
       api<{ targets: TimeTarget[] }>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind: "time", q })}`)
         .then((r) => current && setResults(r.targets))
-        .catch(() => current && setResults([]));
+        .catch(() => {
+          if (!current) return;
+          setResults(null);
+          setFailed(true);
+        });
     }, 250);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [query, workspaceId]);
+  }, [query, workspaceId, round]);
   const buttons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
   return (
     <div
@@ -1852,6 +1870,7 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
           <X size={14} />
         </button>
       </div>
+      {failed && <SearchFailed onRetry={() => setRound((n) => n + 1)} />}
       {results !== null &&
         (results.length ? (
           <ul ref={list} className="home-track-results" aria-label={t("Gefundene Einträge", "Records found")}>

@@ -1513,6 +1513,8 @@ function BookStackChoice({
   );
 }
 
+// The parent pages offered at most.
+const PARENTS_SHOWN = 300;
 function Target({
   workspace,
   spaces,
@@ -1552,13 +1554,21 @@ function Target({
           {t("Übergeordnete Seite", "Parent page")}
           <Select value={parent} onChange={(e) => onParent(e.target.value)}>
             <option value="">{t("Oberste Ebene des Bereichs", "Top level of the space")}</option>
-            {pages.slice(0, 300).map((p) => (
+            {pages.slice(0, PARENTS_SHOWN).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title || t("Ohne Titel", "Untitled")}
               </option>
             ))}
           </Select>
         </label>
+      )}
+      {pages && pages.length > PARENTS_SHOWN && (
+        <p className="import-wizard-workspace small">
+          {t(
+            `Zur Auswahl stehen ${PARENTS_SHOWN} von ${pages.length} Seiten. Fehlt deine, importiere auf die oberste Ebene und verschiebe die Seiten danach.`,
+            `${PARENTS_SHOWN} of ${pages.length} pages are offered. If yours is missing, import to the top level and move the pages afterwards.`,
+          )}
+        </p>
       )}
     </fieldset>
   );

@@ -145,9 +145,17 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await guest.goto(`${origin}/book/${slug}`);
     await expect(guest.getByRole("heading", { level: 1, name: "Mara Termin" })).toBeVisible();
     await picture(guest, "2-page");
+    // Times that do not load are not "nothing free" (#2027).
+    await guest.route("**/slots?*", (route) => route.abort("connectionreset"));
     await guest.getByRole("link", { name: /Kennenlernen/ }).click();
     await expect(guest.getByLabel("Zeitzone")).toHaveValue("America/New_York");
     const times = guest.locator(".booking-times");
+    const again = guest.getByRole("button", { name: "Erneut versuchen" });
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await expect(guest.locator("main")).not.toContainText(/nichts frei|Keine freien Zeiten/);
+    await guest.unroute("**/slots?*");
+    await again.click();
+    await expect(again).toHaveCount(0);
     await expect(times.getByRole("button").first()).toBeVisible({ timeout: 15_000 });
     // The calendar with the keyboard: the next free day.
     const grid = guest.getByRole("grid", { name: "Tag wählen" });

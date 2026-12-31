@@ -60,6 +60,21 @@ test("pins: who may post pins, the list comes with the messages", async () => {
   assert.deepEqual((await act(ed, { action: "chat.pin", messageId: m.id, on: false })).pinned, []);
 });
 
+test("a pinned message comes with its text however far back it is, only to who may read the conversation", async () => {
+  const g = await general(ed);
+  const old = await send(ed, g.id, "Alt und wichtig");
+  await act(ed, { action: "chat.pin", messageId: old.id });
+  for (let i = 0; i < 3; i++) await send(ed, g.id, `Danach ${i}`);
+  const latest = await chat.channelMessages(vera, { channelId: g.id, limit: 2 });
+  assert.deepEqual(latest.pinned, [old.id]);
+  assert.ok(!latest.messages.some((m) => m.id === old.id));
+  assert.deepEqual((await chat.pinnedMessages(vera, g.id)).messages.map((m) => m.text), ["Alt und wichtig"]);
+  const outsider = await account("pins-fremd");
+  await assert.rejects(chat.pinnedMessages(outsider, g.id));
+  await act(ed, { action: "chat.pin", messageId: old.id, on: false });
+  assert.deepEqual((await chat.pinnedMessages(vera, g.id)).messages, []);
+});
+
 test("messages sent later go as their writer, once, and lapse without the right", async () => {
   const g = await general(ed);
   const now = Date.now();

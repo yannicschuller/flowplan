@@ -107,7 +107,7 @@ E-Mails an Adressen aus Platzhaltern und die Hosts von HTTP-Anfragen haben eigen
 
 ## Läufe und Versionen
 
-Der Reiter **Läufe** listet jeden Lauf mit Status, Dauer und Version; filtern nach fehlgeschlagen, wartend, offen und Tests, suchen nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). **Wiederholen ab fehlgeschlagenem Knoten** und **Abbrechen** stehen dort.
+Der Reiter **Läufe** listet die neuesten 100 Läufe mit Status, Dauer und Version; ältere findest du über die Filter (fehlgeschlagen, wartend, offen, Tests) und die Suche nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). **Wiederholen ab fehlgeschlagenem Knoten** und **Abbrechen** stehen dort.
 
 Ein- und Ausgaben eines Laufs sieht nur die Person, als die er lief; Kolleginnen sehen Status und Fehler und debuggen mit einem eigenen Testlauf.
 

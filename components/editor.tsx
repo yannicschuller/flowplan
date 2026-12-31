@@ -14,7 +14,7 @@ import { reveal } from "@/lib/motion";
 import { nativeScan, nativeScanAvailable } from "@/lib/native-app";
 import { useLocale, useT } from "./i18n";
 import { layerHost } from "./layer-host";
-import { MentionPicker, linkJournalDay, type MentionChoice, type ReferenceOptionProps } from "./mention-picker";
+import { MentionPicker, linkJournalDay, useServerHits, type MentionChoice, type ReferenceOptionProps } from "./mention-picker";
 import { DateChipDialog } from "./date-chip-dialog";
 import { DATE_CHIP, DateChip, chipValue } from "@/lib/date-chip-node";
 import type { DateChipValue } from "@/lib/date-chip";
@@ -688,7 +688,15 @@ function DocumentEditor({
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
     [embed, setEmbed] = useState(false),
-    [embedUrl, setEmbedUrl] = useState("");
+    [embedUrl, setEmbedUrl] = useState(""),
+    [embedBusy, setEmbedBusy] = useState(false);
+  // The embed being looked up; closing the dialog gives it up.
+  const embedRun = useRef(0);
+  const closeEmbed = () => {
+    embedRun.current++;
+    setEmbedBusy(false);
+    setEmbed(false);
+  };
   // The mention dialog was opened by typing "@" (not from the "/" menu):
   // Escape, or Enter without a hit, types the "@" and the search instead.
   const referenceByAt = useRef(false);
@@ -3779,10 +3787,10 @@ function DocumentEditor({
   };
   // The mention dialog's hits in the order they are shown; mouse and
   // keyboard pick through the same list.
-  const referenceBlockHits = useBlockReferences(workspaceId, references ? referenceQuery : "", pageId);
+  const referenceBlockSearch = useBlockReferences(workspaceId, references ? referenceQuery : "", pageId);
   const referenceBlocks = [
     ...ownHeadingReferences(rowId ? [] : headings, referenceQuery, pageId, pages.find((p) => p.id === pageId)?.title || ""),
-    ...referenceBlockHits,
+    ...referenceBlockSearch.hits,
   ];
   const pickBlock = async (hit: BlockHit) => {
     try {
@@ -5298,6 +5306,7 @@ function DocumentEditor({
         selfId={userId}
         extra={{
           items: referenceBlockItems,
+          search: referenceBlockSearch,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,
         }}
       />
@@ -5325,12 +5334,15 @@ function DocumentEditor({
           editor?.commands.focus();
         }}
         open={embed}
-        onClose={() => setEmbed(false)}
+        onClose={closeEmbed}
         title={t("Inhalt einbetten", "Embed content")}
       >
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (embedBusy) return;
+            const run = ++embedRun.current;
+            setEmbedBusy(true);
             try {
               // A Nextcloud share link of a listed server (#1274): its card.
               const cloud = nextcloudShareOf(embedUrl, nextcloudConsentState().servers ?? []);
@@ -5339,7 +5351,7 @@ function DocumentEditor({
                 const selection = editor?.state.selection;
                 if (selection instanceof NodeSelection) editor?.chain().focus().insertContentAt(selection.to, node).run();
                 else editor?.chain().focus().insertContent(node).run();
-                setEmbed(false);
+                closeEmbed();
                 return;
               }
               const known = embedFromUrl(embedUrl);
@@ -5357,6 +5369,7 @@ function DocumentEditor({
                         image: string;
                       }
                   >(`/api/embed?url=${encodeURIComponent(embedUrl)}`);
+              if (run !== embedRun.current || editor?.isDestroyed) return;
               if (resolved.kind === "card") {
                 const { kind: _kind, ...card } = resolved;
                 const selection = editor?.state.selection;
@@ -5368,7 +5381,7 @@ function DocumentEditor({
                     .insertContentAt(selection.to, node)
                     .run();
                 else editor?.chain().focus().insertContent(node).run();
-                setEmbed(false);
+                closeEmbed();
                 return;
               }
               const embedded = {
@@ -5393,8 +5406,10 @@ function DocumentEditor({
                   .insertContentAt(selection.to, media)
                   .run();
               else editor?.chain().focus().insertContent(media).run();
-              setEmbed(false);
+              closeEmbed();
             } catch (err) {
+              if (run !== embedRun.current) return;
+              setEmbedBusy(false);
               onError((err as Error).message);
             }
           }}
@@ -5406,10 +5421,13 @@ function DocumentEditor({
               type="text"
               inputMode="url"
               value={embedUrl}
+              readOnly={embedBusy}
               onChange={(e) => setEmbedUrl(e.target.value)}
             />
           </label>
-          <button className="button primary">{t("Einbetten", "Embed")}</button>
+          <button className="button primary" disabled={embedBusy}>
+            {embedBusy ? t("Wird geladen …", "Loading …") : t("Einbetten", "Embed")}
+          </button>
         </form>
       </Modal>
       <Modal sheet
@@ -5503,25 +5521,12 @@ function ownHeadingReferences(
     : [];
 }
 function useBlockReferences(workspaceId: string, query: string, pageId: string) {
-  const [hits, setHits] = useState<BlockHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
-    if (!workspaceId || [...term].length < 2) {
-      setHits([]);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      api<BlockHit[]>(`/api/blocks?workspace=${workspaceId}&q=${encodeURIComponent(term)}&exclude=${pageId}`)
-        .then((found) => active && setHits(found.slice(0, 20)))
-        .catch(() => active && setHits([]));
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [workspaceId, term, pageId]);
-  return hits;
+  return useServerHits(
+    workspaceId && [...term].length >= 2 ? `/api/blocks?workspace=${workspaceId}&q=${encodeURIComponent(term)}&exclude=${pageId}` : null,
+    250,
+    (found: BlockHit[]) => found.slice(0, 20),
+  );
 }
 function BlockReferences({
   hits,

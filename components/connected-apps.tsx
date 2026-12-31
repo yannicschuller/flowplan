@@ -1,29 +1,22 @@
 "use client";
 // Settings → API & KI-Assistenten → Verbundene Apps (#1862, lib/oauth.ts):
 // the apps this person connected by signing in, and how to end that.
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { PlugsConnected } from "@phosphor-icons/react";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { ConnectedApps } from "@/lib/oauth";
 import { useT } from "./i18n";
-import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge } from "./settings-ui";
+import { EmptyState, GroupLoading, ResponsiveTable, SettingGroup, StatusBadge } from "./settings-ui";
 import { api } from "./ui";
+import { useLoad } from "./use-load";
 
 export function useConnectedApps(onError: (message: string) => void) {
-  const [state, setState] = useState<ConnectedApps | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setState(await api<ConnectedApps>("/api/oauth/apps"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => void load(), [load]);
-  return { state, load };
+  const { data: state, error, reload: load } = useLoad(() => api<ConnectedApps>("/api/oauth/apps"), { onError });
+  return { state, error, load };
 }
 
-export function ConnectedAppsSettings({ state, load, onError }: ReturnType<typeof useConnectedApps> & { onError: (message: string) => void }) {
+export function ConnectedAppsSettings({ state, error, load, onError }: ReturnType<typeof useConnectedApps> & { onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState("");
   const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" })) : t("nie", "never"));
@@ -33,7 +26,12 @@ export function ConnectedAppsSettings({ state, load, onError }: ReturnType<typeo
     await load();
     setBusy("");
   };
-  if (!state) return null;
+  if (!state)
+    return (
+      <SettingGroup id="connected-apps" title={t("Verbundene Apps", "Connected apps")}>
+        <GroupLoading error={error} onRetry={load} />
+      </SettingGroup>
+    );
   return (
     <SettingGroup
       id="connected-apps"

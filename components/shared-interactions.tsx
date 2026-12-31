@@ -1,6 +1,6 @@
 "use client";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { isFormattedText } from "@/lib/inline-markdown";
-import { serverMessage } from "@/lib/server-message";
 import { titleInField } from "@/lib/untitled";
 import { useT } from "./i18n";
 import { useRef, useState } from "react";
@@ -75,13 +75,7 @@ export function SharedInteractions({
     form.set("pageId", data.pageId);
     form.set("file", file);
     try {
-      const response = await fetch(`/api/share/${token}/files`, {
-        method: "POST",
-        body: form,
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
-      const file = result as CellFile;
+      const file = await serverJson<CellFile>(t, `/api/share/${token}/files`, { method: "POST", body: form });
       setUploaded((list) => [...list, file]);
       return file;
     } catch (e) {
@@ -94,19 +88,9 @@ export function SharedInteractions({
     setError("");
     setStatus("");
     try {
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...payload,
-          pageId: data.pageId,
-          rowId: data.rowId,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      const result = await serverJson<Content>(t, `/api/share/${token}`, jsonPost({ ...payload, pageId: data.pageId, rowId: data.rowId }));
       setData(result);
-      return result as Content;
+      return result;
     } catch (e) {
       setError((e as Error).message);
       return null;
@@ -122,11 +106,7 @@ export function SharedInteractions({
         pageId: data.pageId,
         ...(data.rowId ? { rowId: data.rowId } : {}),
       });
-      const response = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      const result = await serverJson<Content>(t, `/api/share/${token}?${query}`, { cache: "no-store" });
       setData(result);
       setTitle(titleInField(result.title));
       setHtml(result.html);

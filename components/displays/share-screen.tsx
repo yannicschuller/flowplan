@@ -6,7 +6,8 @@
 // it into a call the room joins. The ticket lives in this tab's memory only.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle, MonitorArrowUp, XCircle } from "@phosphor-icons/react";
-import { serverMessage } from "@/lib/server-message";
+import { tr } from "@/lib/locale-tag";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "../i18n";
 import type { ScreenMedia, ScreenTransport } from "./screen-transport";
 import "@/app/scheduling.css";
@@ -15,12 +16,7 @@ type Step = "code" | "ready" | "starting" | "sharing" | "ended";
 type Refused = Error & { status: number };
 const ALIVE_MS = 5000;
 
-async function ask<T>(action: string, body: Record<string, unknown>): Promise<T> {
-  const r = await fetch(`/api/share-screen/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || `HTTP ${r.status}`), { status: r.status });
-  return data;
-}
+const ask = <T extends object>(action: string, body: Record<string, unknown>) => serverJson<T>(tr, `/api/share-screen/${action}`, jsonPost(body));
 const letters = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 const spaced = (code: string) => letters(code).replace(/^(.{4})(.+)$/, "$1 $2");
 

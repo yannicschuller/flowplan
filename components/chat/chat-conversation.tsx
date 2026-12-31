@@ -24,6 +24,7 @@ import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
+import { useLoad } from "../use-load";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
@@ -44,6 +45,41 @@ const MessageToDialog = dynamic(() => loadView(() => import("./chat-dialogs").th
 const RemindDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog }))), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => loadView(() => import("../e2ee").then((m) => ({ default: m.E2eeUnlockDialog }))), { ssr: false });
 
+
+// The list under the pin: the messages themselves, also from further back
+// than what the conversation has loaded.
+function PinnedMessages({ channelId, pinned, spaceId }: { channelId: string; pinned: string[]; spaceId: string | null }) {
+  const t = useT();
+  const { data: messages, error, reload } = useLoad(async () => (await api<{ messages: ChatMessage[] }>(`/api/chat/pins?channel=${channelId}`)).messages, { key: channelId });
+  const ids = pinned.join();
+  const seen = useRef(ids);
+  useEffect(() => {
+    if (seen.current === ids) return;
+    seen.current = ids;
+    void reload();
+  }, [ids, reload]);
+  useE2ee();
+  useEffect(() => {
+    if (spaceId && messages) void decryptChats(spaceId, channelId, messages);
+  }, [spaceId, channelId, messages]);
+  return (
+    <div className="chat-pins" role="group" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
+      {messages ? (
+        messages
+          .filter((m) => pinned.includes(m.id))
+          .map((m) => (
+            <a key={m.id} href={`#${chatHash(channelId, m.id)}`} className="chat-pin">
+              <PushPin size={12} aria-hidden="true" /> <strong>{m.author?.name}</strong> <span>{((m.cipher ? decryptedChat(m.id, m.cipher) : m.text) ?? "").slice(0, 120)}</span>
+            </a>
+          ))
+      ) : (
+        <LoadState error={error} onRetry={() => void reload()} size="sm">
+          <p className="muted">{t("Lädt …", "Loading …")}</p>
+        </LoadState>
+      )}
+    </div>
+  );
+}
 
 export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
   const t = useT();
@@ -482,7 +518,6 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         </LoadFailed>
       </div>
     );
-  const pinnedMessages = conv.messages.filter((m) => conv.pinned.includes(m.id));
   // Read receipts of a direct conversation: who read one's own last message.
   const lastStored = [...conv.messages].reverse().find((m) => !m.pending && !m.deleted);
   const seenBy =
@@ -573,15 +608,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         {channel && !channel.rules.voice && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
         {/* A voice room (schema 187): its call always open, one click in. */}
         {channel && channel.rules.voice && !channel.archived && <VoiceRoomBar ctx={ctx} channelId={channelId} mayStart={channel.mayCall} call={call} />}
-        {showPins && pinnedMessages.length > 0 && (
-          <div className="chat-pins" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
-            {pinnedMessages.map((m) => (
-              <a key={m.id} href={`#${chatHash(channelId, m.id)}`} className="chat-pin">
-                <PushPin size={12} aria-hidden="true" /> <strong>{m.author?.name}</strong> <span>{(textOf(m) ?? "").slice(0, 120)}</span>
-              </a>
-            ))}
-          </div>
-        )}
+        {showPins && conv.pinned.length > 0 && <PinnedMessages key={channelId} channelId={channelId} pinned={conv.pinned} spaceId={keyOpen ? spaceId : null} />}
         {encrypted && !keyOpen && (
           <div className="chat-locked" role="status">
             <Lock size={14} aria-hidden="true" />

@@ -652,6 +652,14 @@ export default function DatabaseForm({
             anonymous={!!form?.anonymous}
             onChange={(patch) => setDraft({ ...draft, ...patch })}
           />
+          {/* Why "save" waits; the field itself says it too, further up. */}
+          {(listsInvalid || !validRedirect(draft.redirectUrl)) && (
+            <p className="error small">
+              {listsInvalid
+                ? t("Noch nicht speicherbar: Eine Liste fester Vorschläge ist zu lang.", "Cannot be saved yet: a list of fixed suggestions is too long.")
+                : t("Die Weiterleitung braucht eine Adresse mit https://.", "The redirect needs an address starting with https://.")}
+            </p>
+          )}
           <button className="button primary" disabled={busy || listsInvalid || !validRedirect(draft.redirectUrl)}>
             {busy ? t("Wird gespeichert …", "Saving …") : t("Formular speichern", "Save form")}
           </button>

@@ -29,6 +29,8 @@ test("a query block from the slash menu shows matching pages, live and after a r
   const mark = `Spec808${info.project.name}${Date.now()}`;
   const host = await create(`Abfrage ${mark}`);
   await create(`${mark} Alpha`);
+  let failing = true;
+  await page.route("**/api/query-block/options?*", (route) => (failing ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }) : route.continue()));
   await page.goto(`/#page=${host}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
@@ -40,6 +42,12 @@ test("a query block from the slash menu shows matching pages, live and after a r
   // The settings are open: the filter as text.
   const settings = block.locator(".query-settings");
   await expect(settings).toBeVisible({ timeout: 20_000 });
+  // The choices failed to load: said with another try, not as empty lists.
+  const failed = settings.locator(".load-failed");
+  await expect(failed).toContainText("Konnte nicht geladen werden.");
+  failing = false;
+  await failed.getByRole("button", { name: "Erneut versuchen" }).click();
+  await expect(failed).toHaveCount(0);
   await expect(block.locator(".query-block-note")).toContainText("Wähle eine Sammlung");
   // Nothing chosen yet: no "0 Treffer", and the settings say the same (#1646).
   await expect(block.locator(".query-block-count")).toHaveCount(0);

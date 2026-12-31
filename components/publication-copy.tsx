@@ -1,7 +1,8 @@
 "use client";
 import { useT } from "./i18n";
+import { LoadState } from "./load-state";
 import { Select } from "./select";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "./ui";
 import type { Bootstrap } from "@/lib/types";
 
@@ -18,6 +19,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
     [space, setSpace] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [failed, setFailed] = useState<unknown>(null),
     // Copied, with pages a copy cannot hold left out (#1414): said before
     // the copy opens.
     [done, setDone] = useState<{ id: string; skipped: { title: string; kind: string }[] } | null>(null);
@@ -27,20 +29,22 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
     void load();
     // Once, when the page opens.
   }, []);
+  const asked = useRef(0);
   async function load(workspaceId?: string) {
+    const request = ++asked.current;
     setError("");
-    const response = await fetch(
-      `/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`,
-    );
-    if (response.status === 401) {
-      setSignedOut(true);
+    setFailed(null);
+    let next: Bootstrap;
+    try {
+      next = await api<Bootstrap>(`/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`);
+    } catch (e) {
+      if (request !== asked.current) return;
+      if ((e as { status?: number }).status === 401) setSignedOut(true);
+      else if (boot) setError((e as Error).message);
+      else setFailed(e);
       return;
     }
-    if (!response.ok) {
-      setError(t("Arbeitsbereiche konnten nicht geladen werden. Lade die Seite neu.", "Workspaces could not be loaded. Reload the page."));
-      return;
-    }
-    const next = (await response.json()) as Bootstrap;
+    if (request !== asked.current) return;
     setBoot(next);
     setWorkspace(next.workspace.id);
     setSpace(
@@ -147,7 +151,9 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
           </p>
         </form>
       ) : (
-        !error && <p className="muted">{t("Arbeitsbereiche werden geladen …", "Loading workspaces …")}</p>
+        <LoadState size="sm" error={failed} onRetry={() => void load()}>
+          <p className="muted">{t("Arbeitsbereiche werden geladen …", "Loading workspaces …")}</p>
+        </LoadState>
       )}
       {error && (
         <p role="alert" className="error">

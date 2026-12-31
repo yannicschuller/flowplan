@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { PublicBooking } from "@/lib/appointments/book";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { formatWhen } from "../scheduling/meeting-format";
 import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
@@ -24,15 +25,18 @@ export function BookingManage({ token }: { token: string }) {
   const [round, setRound] = useState(0);
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  const open = useCallback(() => {
+    setFailed(null);
     ask<PublicBooking>(`booking?t=${encodeURIComponent(token)}`)
       .then((booking) => {
         setB(booking);
         setZone(booking.timeZone);
       })
-      .catch((e) => setError((e as Error).message));
+      .catch(setFailed);
   }, [token]);
+  useEffect(open, [open]);
   const load = useCallback(async (from: number, to: number) => (await ask<{ starts: number[] }>(`move-slots?t=${encodeURIComponent(token)}&from=${from}&to=${to}`)).starts, [token]);
   const change = async (path: "confirm" | "move" | "cancel", body: Record<string, unknown>, text: string) => {
     if (busy) return;
@@ -60,7 +64,9 @@ export function BookingManage({ token }: { token: string }) {
     return (
       <>
         <h1>{t("Dein Termin", "Your appointment")}</h1>
-        <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+        <LoadState size="sm" error={failed} onRetry={open}>
+          <p role="status">{t("Lädt …", "Loading …")}</p>
+        </LoadState>
       </>
     );
   const minutes = Math.round((b.end - b.start) / 60_000);

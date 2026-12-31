@@ -10,11 +10,13 @@ import { ArrowLeft, CaretRight } from "@phosphor-icons/react";
 import { parseSettingsHash, settingsHash, settingsRouteFor, type SettingsArea, type SettingsRoute, type Text } from "@/lib/settings-sections";
 import { anchorLevel, hiddenEntries, higherLevel, sectionMinLevel, withinLevel, type SettingsLevel } from "@/lib/settings-level";
 import { LevelDot, LevelMore, LevelNotice, LevelViewProvider } from "../settings-level";
+import { LoadState } from "../load-state";
 import { SettingsSkeleton } from "../skeleton";
 import { useT } from "../i18n";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
 import type { SectionDef } from "./registry";
+import { useAdmin } from "./admin-context";
 import { useSettingsBack } from "../settings-back";
 import { isSettingsOverview } from "@/lib/settings-back";
 
@@ -83,6 +85,16 @@ export function AdminLoading() {
     <div className="settings-loading">
       <SettingsSkeleton />
     </div>
+  );
+}
+
+// An instance section until the parts of /api/admin it shows are there.
+export function AdminPending() {
+  const { failed, refresh } = useAdmin();
+  return (
+    <LoadState error={failed} onRetry={refresh}>
+      <AdminLoading />
+    </LoadState>
   );
 }
 

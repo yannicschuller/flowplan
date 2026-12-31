@@ -3,8 +3,10 @@
 // which chat apps people may connect for notifications, the instance's
 // Telegram bot (token checked with getMe, stored sealed, shown as "…abcd"),
 // which server addresses people may use, and the deliveries of 24 hours.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, type MessengerAdminStatus, type MessengerService } from "@/lib/messenger-services";
+import { LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
@@ -17,19 +19,7 @@ export default function MessengersSection() {
   const t = useT();
   const docs = useDocs();
   const { onError } = useAdmin();
-  const [status, setStatus] = useState<MessengerAdminStatus | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setStatus(await api<MessengerAdminStatus>("/api/admin/messengers"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const { data: status, error, reload, set: setStatus } = useLoad(() => api<MessengerAdminStatus>("/api/admin/messengers"), { onError });
   const [saveState, run] = useSaveState();
   const [token, setToken] = useState("");
   const [apiUrl, setApiUrl] = useState<string | null>(null);
@@ -37,7 +27,12 @@ export default function MessengersSection() {
   const [removal, runRemoval] = useSaveState();
   const [hosts, setHosts] = useState<string | null>(null);
   const [hostState, runHosts] = useSaveButton();
-  if (!status) return <AdminLoading />;
+  if (!status)
+    return (
+      <LoadState error={error} onRetry={reload}>
+        <AdminLoading />
+      </LoadState>
+    );
 
   const post = async (body: Record<string, unknown>) => setStatus(await api<MessengerAdminStatus>("/api/admin/messengers", body));
   const allowed = messengerServices.filter((s) => status.services[s]);

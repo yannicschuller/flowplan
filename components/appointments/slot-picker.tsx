@@ -10,6 +10,7 @@ import { addMonths } from "@/lib/date-grid";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarGrid } from "../calendar-grid";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { localOf, timeZones } from "../scheduling/meeting-format";
 
 const DAY = 86_400_000;
@@ -23,48 +24,46 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
   const [now] = useState(() => Date.now());
   const [months, setMonths] = useState<Record<string, number[]>>({});
   const asked = useRef(new Set<string>());
+  // Months whose times could not be loaded: not "nothing free".
+  const [failed, setFailed] = useState<Record<string, unknown>>({});
+  const [month, setMonth] = useState<string | null>(null);
   const [first, setFirst] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const today = dayIn(now, zone),
     last = dayIn(lastDay, zone);
   const fetchMonth = useCallback(
     async (month: string) => {
       asked.current.add(month);
+      setFailed(({ [month]: _, ...others }) => others);
       try {
         const { from, to } = spanOf(month);
         const starts = await load(from, to);
         setMonths((m) => ({ ...m, [month]: starts }));
-        setError(null);
         return starts;
       } catch (e) {
         asked.current.delete(month);
-        setError((e as Error).message);
+        setFailed((f) => ({ ...f, [month]: e }));
         return null;
       }
     },
     [load],
   );
-  // Opens on the first month with a free time.
+  // Opens on the first month with a free time; a month that could not be
+  // loaded is asked again from there.
+  const search = useRef(0);
+  const findFirst = async (from: string) => {
+    const run = ++search.current;
+    const until = dayIn(lastDay, "UTC").slice(0, 7);
+    for (let month = from; month <= until; month = addMonths(`${month}-01`, 1).slice(0, 7)) {
+      const starts = await fetchMonth(month);
+      if (starts === null || run !== search.current) return;
+      if (starts.length) return setFirst(new Date(starts[0]).toISOString());
+    }
+    setFirst(`${dayIn(now, "UTC").slice(0, 7)}-01`);
+  };
   useEffect(() => {
-    let gone = false;
-    void (async () => {
-      const from = dayIn(Date.now(), "UTC").slice(0, 7);
-      const until = dayIn(lastDay, "UTC").slice(0, 7);
-      let found = `${from}-01`;
-      for (let month = from; month <= until && !gone; month = addMonths(`${month}-01`, 1).slice(0, 7)) {
-        const starts = await fetchMonth(month);
-        if (starts === null) break;
-        if (starts.length) {
-          found = new Date(starts[0]).toISOString();
-          break;
-        }
-      }
-      if (!gone) setFirst(found);
-    })();
-    return () => {
-      gone = true;
-    };
+    void findFirst(dayIn(now, "UTC").slice(0, 7));
+    return () => void search.current++;
     // Once: the months after come as they are shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -82,7 +81,16 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
   const zones = useMemo(() => [...new Set([zone, ...timeZones()])], [zone]);
   const dayName = shown && new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${shown}T00:00:00Z`));
   const clock = useMemo(() => new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ timeStyle: "short", timeZone: zone })), [zone]);
-  if (!first) return <p role={error ? "alert" : "status"}>{error ?? t("Freie Zeiten werden geladen …", "Loading free times …")}</p>;
+  const loading = <p role="status">{t("Freie Zeiten werden geladen …", "Loading free times …")}</p>;
+  if (!first) {
+    const [stuck] = Object.keys(failed);
+    return (
+      <LoadState size="sm" error={stuck ? failed[stuck] : null} onRetry={() => void findFirst(stuck ?? dayIn(now, "UTC").slice(0, 7))}>
+        {loading}
+      </LoadState>
+    );
+  }
+  const open = month !== null && !months[month];
   return (
     <div className="booking-picker">
       <div className="booking-calendar">
@@ -96,6 +104,7 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
           outsideDays="hide"
           onSelect={setDay}
           onMonthChange={(month) => {
+            setMonth(month);
             if (!asked.current.has(month)) void fetchMonth(month);
           }}
           dayState={(d) => (days.has(d) ? { className: "booking-day" } : { disabled: true })}
@@ -115,9 +124,14 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
       </div>
       <section className="booking-times" aria-labelledby={`${id}-day`}>
         <h2 id={`${id}-day`} aria-live="polite">
-          {dayName ?? t("Keine freien Zeiten", "No free times")}
+          {dayName ?? (open ? t("Freie Zeiten", "Free times") : t("Keine freien Zeiten", "No free times"))}
         </h2>
-        {!shown && <p className="muted">{t("Hier ist gerade nichts frei. Schau später noch einmal vorbei.", "Nothing is free here right now. Please look again later.")}</p>}
+        {open && (
+          <LoadState size="sm" error={failed[month] ?? null} onRetry={() => void fetchMonth(month)}>
+            {loading}
+          </LoadState>
+        )}
+        {!shown && !open && <p className="muted">{t("Hier ist gerade nichts frei. Schau später noch einmal vorbei.", "Nothing is free here right now. Please look again later.")}</p>}
         <ul>
           {times.map((ms) => (
             <li key={ms}>
@@ -127,7 +141,6 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
             </li>
           ))}
         </ul>
-        {error && <p role="alert">{error}</p>}
       </section>
     </div>
   );

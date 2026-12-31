@@ -5,15 +5,16 @@
 // ready-made starts (the apps, the community), and pause, show again and
 // delete for banners that already went out.
 import { clockOptions } from "@/lib/clock";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { AdminBanner, Banner } from "@/lib/instance-banners";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
-import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
+import { EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
 import { InstanceBanners } from "../../instance-banners";
 
 type Draft = {
@@ -37,27 +38,19 @@ const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOption
 
 export function BannersSection() {
   const t = useT();
-  const [banners, setBanners] = useState<AdminBanner[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
   const [status, run] = useSaveState();
+  const ask = async (body: Record<string, unknown>) => (await api<{ banners: AdminBanner[] }>("/api/admin/operations", body)).banners;
+  const { data: banners, error: failed, reload, set: setBanners } = useLoad(() => ask({ action: "banners.list" }), { onError: setError });
   const act = async (body: Record<string, unknown>) => {
     setError("");
     try {
-      const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", body);
-      setBanners(answer.banners);
-      return true;
+      setBanners(await ask(body));
     } catch (e) {
       setError((e as Error).message);
-      return false;
     }
   };
-  const loaded = useRef(false);
-  useEffect(() => {
-    if (loaded.current) return;
-    loaded.current = true;
-    void act({ action: "banners.list" });
-  }, []);
   const presets: { label: string; draft: Draft }[] = [
     {
       label: t("Vorlage: Apps", "Template: apps"),
@@ -93,26 +86,29 @@ export function BannersSection() {
     ) : (
       <StatusBadge tone="off">{t("Beendet", "Ended")}</StatusBadge>
     );
+  // What failed stands at the button (SaveState), not over the form as well.
   const save = (d: Draft) =>
     run(async () => {
-      const ok = await act({
-        action: "banners.save",
-        banner: {
-          id: d.id,
-          title: d.title,
-          message: d.message,
-          linkUrl: d.linkUrl,
-          linkLabel: d.linkLabel,
-          tone: d.tone,
-          audience: d.audience,
-          surface: d.surface,
-          startsAt: fromInput(d.start),
-          endsAt: fromInput(d.end),
-          paused: d.paused,
-        },
-      });
-      if (ok) setDraft(null);
-      return ok;
+      setError("");
+      setBanners(
+        await ask({
+          action: "banners.save",
+          banner: {
+            id: d.id,
+            title: d.title,
+            message: d.message,
+            linkUrl: d.linkUrl,
+            linkLabel: d.linkLabel,
+            tone: d.tone,
+            audience: d.audience,
+            surface: d.surface,
+            startsAt: fromInput(d.start),
+            endsAt: fromInput(d.end),
+            paused: d.paused,
+          },
+        }),
+      );
+      setDraft(null);
     });
   return (
     <SettingGroup
@@ -224,7 +220,9 @@ export function BannersSection() {
             </button>
           </div>
         </form>
-      ) : banners === null ? null : banners.length === 0 ? (
+      ) : banners === null ? (
+        <GroupLoading error={failed} onRetry={reload} />
+      ) : banners.length === 0 ? (
         <div className="setting-row wide">
           <EmptyState icon={<Megaphone size={18} />} title={t("Noch keine Banner", "No banners yet")}>
             {t("Etwa für die Apps oder euren Discord-Server – mit „Neuer Banner“ oder einer Vorlage.", "For instance for the apps or your Discord server – with “New banner” or a template.")}

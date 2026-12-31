@@ -93,7 +93,9 @@ import { streamAiFrom } from "@/lib/ai/client";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { AnchoredPopover } from "./meeting-popover";
 import { layerHost } from "./layer-host";
+import { LoadState } from "./load-state";
 import { Avatar, Modal } from "./ui";
+import { useLoad } from "./use-load";
 import { AiMarkdown } from "./ai-markdown";
 import { AiResultsPanel, type AiResultsRequest } from "./ai-results";
 import { useAiAvailability } from "./ai-context";
@@ -227,7 +229,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [silent, setSilent] = useState<MeetingTrack | null>(null);
   const [notice, setNotice] = useState("");
   const [upload, setUpload] = useState<number | null>(null);
-  const [events, setEvents] = useState<DayEvent[] | null>(null);
   const [hover, setHover] = useState<{ text: string; label: string; x: number; y: number } | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<{ text: string; sids: string[] } | null>(null);
@@ -602,8 +603,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
 
   // ---- "Frag diese Besprechung" ----
   const ask = async () => {
-    if (!question.trim()) return;
+    if (!question.trim() || asking) return;
     setAsking(true);
+    // The answer below belongs to the question above it.
+    setAnswer(null);
     let sids: string[] = [];
     try {
       const text = await streamAiFrom(
@@ -649,18 +652,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
 
   // ---- Calendar event ----
   const date = String(node.attrs.date || "");
-  const openEvents = async () => {
-    if (picker === "events") return setPicker("");
-    setPicker("events");
-    setEvents(null);
-    try {
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      setEvents((await getJson<{ events: DayEvent[] }>(`/api/meetings/events?workspaceId=${context.workspaceId}&date=${date || todayIso()}&zone=${encodeURIComponent(zone)}`)).events);
-    } catch (error) {
-      setEvents([]);
-      handle(error);
-    }
-  };
   const chooseEvent = (event: DayEvent) => {
     const byMail = new Map(context.members.filter((m) => m.email).map((m) => [m.email.toLowerCase(), m]));
     const people: Attendee[] = [...attendees];
@@ -854,7 +845,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             ref={calendar}
             type="button"
             className="meeting-event"
-            onClick={() => void openEvents()}
+            onClick={() => setPicker(picker === "events" ? "" : "events")}
             disabled={!canEdit}
             title={t("Termin aus dem Kalender wählen", "Choose an event from the calendar")}
             aria-label={t("Termin aus dem Kalender wählen", "Choose an event from the calendar")}
@@ -1083,18 +1074,21 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 void ask();
               }}
             >
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t("z. B. „Was wurde zum Budget entschieden?“", "e.g. “What was decided about the budget?”")} />
+              <input value={question} aria-label={t("Frage zur Besprechung", "Question about the meeting")} onChange={(e) => setQuestion(e.target.value)} placeholder={t("z. B. „Was wurde zum Budget entschieden?“", "e.g. “What was decided about the budget?”")} />
               <button className="button primary" disabled={asking || !question.trim()}>
                 {t("Fragen", "Ask")}
               </button>
             </form>
-            {answer && (
-              // The answer is Markdown like the other AI answers: bold, lists and
-              // paragraphs render, its [S1] citations stay the transcript chips.
-              <div className="meeting-answer">
-                <AiMarkdown text={answer.text} renderText={(text, key) => <Fragment key={key}>{answerParts(text, answer.sids)}</Fragment>} />
-              </div>
-            )}
+            <div aria-live="polite" aria-busy={asking}>
+              {asking && !answer?.text && <p className="ai-ask-thinking">{t("Liest das Transkript …", "Reading the transcript …")}</p>}
+              {answer && (
+                // The answer is Markdown like the other AI answers: bold, lists and
+                // paragraphs render, its [S1] citations stay the transcript chips.
+                <div className="meeting-answer">
+                  <AiMarkdown text={answer.text} renderText={(text, key) => <Fragment key={key}>{answerParts(text, answer.sids)}</Fragment>} />
+                </div>
+              )}
+            </div>
           </div>
         )}
         {tab === "summary" && summaryEmpty && (
@@ -1224,7 +1218,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       )}
       {picker === "events" && (
         <AnchoredPopover anchor={calendar.current} label={t("Termin wählen", "Choose an event")} className="meeting-picker meeting-event-picker" onClose={() => setPicker("")}>
-          <EventPicker events={events} dateLabel={dateLabel} onPick={chooseEvent} />
+          <EventPicker workspaceId={context.workspaceId} date={date || todayIso()} dateLabel={dateLabel} onPick={chooseEvent} />
         </AnchoredPopover>
       )}
       <Modal sheet
@@ -1412,15 +1406,22 @@ function AttendeePicker({ members, taken, onPick }: { members: User[]; taken: At
 // #229 C: the day's appointments – of calendars only, grouped by calendar,
 // the time on the left; dated records of other databases under a closed
 // "Weitere Einträge dieses Tages".
-function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] | null; dateLabel: string; onPick: (event: DayEvent) => void }) {
+export function EventPicker({ workspaceId, date, dateLabel, onPick }: { workspaceId: string; date: string; dateLabel: string; onPick: (event: DayEvent) => void }) {
   const t = useT();
   const locale = useLocale();
   const [others, setOthers] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const url = `/api/meetings/events?workspaceId=${workspaceId}&date=${date}&zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
+  const { data: events, error, reload } = useLoad(async () => (await getJson<{ events: DayEvent[] }>(url)).events, { key: url });
   useEffect(() => {
     if (events) list.current?.querySelector<HTMLElement>("[role=option], .meeting-more")?.focus({ preventScroll: true });
   }, [events]);
-  if (!events) return <p className="muted meeting-picker-empty">{t("Wird geladen …", "Loading …")}</p>;
+  if (!events)
+    return (
+      <LoadState size="sm" error={error} onRetry={reload}>
+        <p className="muted meeting-picker-empty">{t("Wird geladen …", "Loading …")}</p>
+      </LoadState>
+    );
   const { calendars, others: rest } = groupEvents(events);
   const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(localeTag(locale), clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
   const row = (e: DayEvent, i: number) => (

@@ -11,7 +11,7 @@ import { LanguageSwitch, useLocale, useT } from "./i18n";
 import { LegalFooter } from "./legal-footer";
 import type { LegalLinks } from "@/lib/legal-links";
 import { GITHUB_URL, LICENSE_URL } from "@/lib/about";
-import { serverMessage } from "@/lib/server-message";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 
 // The footer of the sign-in and the other pages before it.
 export function AuthFooter({ legal, sourceUrl = GITHUB_URL }: { legal?: LegalLinks; sourceUrl?: string }) {
@@ -96,32 +96,8 @@ export function AuthScreen({
 type Translate = (de: string, en: string) => string;
 // A request of these pages: the server's message on a refusal, and a
 // readable one when the request does not get through – offline, or the
-// server not answering (#733). Throws; the caller shows the message.
+// server not answering (#733, lib/server-fetch.ts). Throws; the caller shows the message.
 // path: below /api/auth/, or a whole one ("/api/oauth/consent").
 export async function authRequest<T extends object>(t: Translate, path: string, body?: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path.startsWith("/") ? path : `/api/auth/${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new Error(
-      typeof navigator !== "undefined" && navigator.onLine === false
-        ? t("Du bist offline. Prüfe die Verbindung und versuch es noch einmal.", "You are offline. Check the connection and try again.")
-        : t("Der Server ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.", "The server cannot be reached right now. Please try again in a moment."),
-    );
-  }
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) {
-    const message = serverMessage(data.error);
-    if (message) throw new Error(message);
-    throw new Error(
-      response.status >= 500
-        ? t(`Fehler auf dem Server (${response.status}). Versuch es gleich noch einmal.`, `Server error (${response.status}). Try again in a moment.`)
-        : response.statusText || t(`Anfrage abgelehnt (${response.status}).`, `Request refused (${response.status}).`),
-    );
-  }
-  return data;
+  return serverJson<T>(t, path.startsWith("/") ? path : `/api/auth/${path}`, jsonPost(body));
 }

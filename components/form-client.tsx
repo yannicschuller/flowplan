@@ -1,4 +1,5 @@
 "use client";
+import { serverFetch } from "@/lib/server-fetch";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useMemo, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { formSuggestSource } from "./form-suggest-input";
 import { api } from "./ui";
 import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
+import { NoScriptNote } from "./no-script-note";
 import { FormFlow, FormThanks, useFormDraft } from "./form-flow";
 import { FormHoneypot, useFormProof } from "./form-proof";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, type FormConfig } from "@/lib/form-settings";
@@ -74,7 +76,7 @@ export default function FormClient({
     body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([key]) => !files.some(([id]) => id === key))), ...extra }));
     for (const [key, list] of files) for (const file of list as File[]) body.append(`file:${key}`, file);
     for (const [key, list] of pictures) for (const file of list) body.append(`image:${key}`, file);
-    const response = await fetch(`/api/forms/${token}`, { method: "POST", body });
+    const response = await serverFetch(t, `/api/forms/${token}`, { method: "POST", body });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden. Versuche es noch einmal.", "The answer could not be saved. Try again."));
     spam.done(proof);
@@ -127,6 +129,7 @@ export default function FormClient({
                 </div>
               )}
               {guarded && <FormHoneypot inputRef={honeypot} />}
+              <NoScriptNote />
               {draft.loaded ? (
                 <SurveyRunner
                   titled
@@ -171,6 +174,7 @@ export default function FormClient({
           </p>
         </div>
         {guarded && !done && <FormHoneypot inputRef={honeypot} />}
+        <NoScriptNote />
         {done ? (
           <FormThanks title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect}>
             {ticketLink}

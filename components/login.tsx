@@ -18,6 +18,8 @@ import type { LoginOptions } from "@/lib/local-auth";
 import { joinRefusalText } from "./join-refusal";
 import type { LegalLinks } from "@/lib/legal-links";
 import { GITHUB_URL } from "@/lib/about";
+import { tr } from "@/lib/locale-tag";
+import { jsonPost, serverFetch } from "@/lib/server-fetch";
 import { AppProfilesLink } from "./app-profiles-link";
 import { startAppSignIn } from "@/lib/app-sign-in";
 import { appDeviceKey, desktopOnMac, desktopPasskeySignIn, markSignedIn } from "@/lib/native-app";
@@ -33,6 +35,7 @@ import {
   type PasskeyPlace,
   type SignInWay,
 } from "@/lib/sign-in-ways";
+import { NoScriptNote } from "./no-script-note";
 import { PasswordInput } from "./password-input";
 import { isAccountTabKey } from "@/lib/tab-storage";
 
@@ -88,11 +91,7 @@ const DEVICE_PATHS = new Set(["password", "totp-login", "register", "passkey"]);
 async function post(path: string, body?: unknown) {
   const device = DEVICE_PATHS.has(path) ? appDeviceKey() : null;
   const payload = device && body && typeof body === "object" ? { ...body, device } : body;
-  const response = await fetch(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-  });
+  const response = await serverFetch(tr, `/api/auth/${path}`, jsonPost(payload));
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     // The table of server messages is large and only needed after a failure:
@@ -698,6 +697,7 @@ export default function Login({
           ) : null}
         </header>
         <div className="login-body">
+          <NoScriptNote />
           {message && (
             <div role="alert" className="error">
               {message}

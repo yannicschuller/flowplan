@@ -89,11 +89,19 @@ test("a whole space published from its menu", async ({ page }, testInfo) => {
   const name = `Website ${Date.now()}`;
   const space = (await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: true })).id as string;
   for (const title of ["Willkommen", "Anleitungen", "Kontakt"]) await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space, title });
+  // The state fails to load once: the dialog says so and tries again.
+  let refused = 0;
+  await page.route("**/api/command", (route) => {
+    if (refused || !route.request().postData()?.includes('"space.publication"')) return route.continue();
+    refused++;
+    return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' });
+  });
   await page.goto("/#home");
   await page.getByRole("button", { name: `Bereich ${name} verwalten` }).click();
   await page.getByRole("menuitem", { name: "Im Web veröffentlichen …" }).click();
   const dialog = page.getByRole("dialog", { name: "Bereich im Web veröffentlichen" });
   await expect(dialog).toBeVisible();
+  await dialog.locator(".load-failed").getByRole("button", { name: "Erneut versuchen" }).click();
   await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
   const link = dialog.getByRole("textbox", { name: "Öffentlicher Link" });
   await expect(link).toHaveValue(/\/share\//);

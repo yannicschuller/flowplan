@@ -196,6 +196,20 @@ test("reading mode: filters of one's own, highlighted, kept and not seen by othe
   await tools.getByRole("button", { name: "Sortierung", exact: true }).click();
   await expect(block.locator(".view-sort-line")).toContainText("Noch keine Sortierung");
   expect(await f.saved()).toBe(before);
+  // Without a hit: the empty view names the filter as the reason, not an
+  // empty database, and takes it away.
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "row.delete", pageId: f.source.id, rowId: f.rows.Beta } });
+  await page.reload();
+  await expect(block.locator("tbody tr")).toHaveCount(1, { timeout: LOAD });
+  await filter.click();
+  await bar.getByRole("button", { name: "Filter hinzufügen", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Gepackt", exact: true }).click();
+  await page.keyboard.press("Escape");
+  const nothing = block.locator(".database-empty");
+  await expect(nothing).toContainText("Passe deine Suche oder Filter an.");
+  await nothing.getByRole("button", { name: "Eigene Filter entfernen" }).click();
+  await expect(block.locator("tbody tr")).toHaveCount(1);
+  await expect.poll(async () => JSON.stringify((await f.linked()).personalFilters), { timeout: 15_000 }).toBe("{}");
   await toggleReadingMode(page, "Bearbeiten");
   expect(errors).toEqual([]);
 });

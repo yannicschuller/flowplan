@@ -380,7 +380,7 @@ function PrintDialog({
         className="print-dialog-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!naming) print();
+          print();
         }}
       >
         {templates.length > 0 && (

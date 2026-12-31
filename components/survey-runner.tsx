@@ -162,6 +162,8 @@ export function SurveyRunner({
           {current?.title && <h2 className="survey-page-title">{current.title}</h2>}
           <form
             ref={invalid.root}
+            method="post"
+            action="/api/auth/no-script"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();

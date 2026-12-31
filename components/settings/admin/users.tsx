@@ -56,7 +56,7 @@ import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
 import { NAME_MAX, useNameLockText } from "../../member-rename";
-import { AdminLoading } from "../shell";
+import { AdminPending } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
@@ -140,7 +140,7 @@ export default function UsersSection() {
     if (u) setQuery(u.email || u.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
-  if (!data) return <AdminLoading />;
+  if (!data) return <AdminPending />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
   const liveNow = live.now || now;
@@ -1177,7 +1177,7 @@ function UserDrawer({
   onCancelMark: () => void;
 }) {
   const t = useT();
-  const { act, mutate, load } = useAdminData("base", "people");
+  const { act, mutate, load, onError } = useAdminData("base", "people");
   const local = data.localAccounts?.[u.id];
   const identities = (data.identities || []).filter((i) => i.user_id === u.id);
   const ssoGroups = data.ssoGroups?.find((r) => r.userId === u.id);
@@ -1817,7 +1817,7 @@ function UserDrawer({
           </PanelRow>
           {ai && (
             <PanelRow label={t("KI-Funktionen", "AI features")} hint={t("Nur ausgewählte Personen dürfen KI nutzen (Einstellungen → Instanz → KI).", "Only selected people may use AI (Settings → Instance → AI).")}>
-              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} />
+              <AiUserSwitch userId={u.id} name={u.name} allowed={ai.allowed} onChange={() => void load()} onError={onError} />
             </PanelRow>
           )}
           {local?.totp && (

@@ -191,8 +191,15 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     await expect(other.locator("[data-chat-message]").filter({ hasText: "hat einen Anruf gestartet" })).toBeVisible({ timeout: 15_000 });
 
     // The call's chat is the conversation's.
+    // Not loaded yet is not "read only": it says so and offers another try.
     const otherPanel = other.locator(".side-panel-call");
+    let failing = true;
+    await other.route(/\/api\/chat\/messages\?.*limit=40$/, (route) => (failing ? route.fulfill({ status: 500, json: { error: "boom" } }) : route.continue()));
     await otherPanel.getByRole("tab", { name: /^Chat/ }).click();
+    await expect(otherPanel.locator(".load-failed")).toContainText("Konnte nicht geladen werden.");
+    await expect(otherPanel.getByText("Du kannst hier nur lesen.")).toHaveCount(0);
+    failing = false;
+    await otherPanel.getByRole("button", { name: "Erneut versuchen" }).click();
     await otherPanel.getByRole("textbox", { name: "Nachricht an die Unterhaltung" }).fill("Aus dem Anruf");
     await other.keyboard.press("Enter");
     await expect(page.locator("[data-chat-message]").filter({ hasText: "Aus dem Anruf" })).toBeVisible({ timeout: 30_000 });

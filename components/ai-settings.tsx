@@ -7,13 +7,14 @@
 // switch). API keys are only ever sent, never shown:
 // the server answers with "stored · ends in …abcd" at most (lib/ai).
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkle } from "@phosphor-icons/react";
+import { useLoad } from "./use-load";
 import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
-import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
+import { EmptyState, GroupLoading, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
 import { AdminStatus, FixLink, type StatusItem } from "./settings/admin/parts";
 import { aiLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -258,29 +259,31 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
 // saves the whole settings with its own changes.
 export function AdminAi({ onError, onChange, part = "provider" }: { onError: (message: string) => void; onChange?: () => void; part?: "provider" | "prices" }) {
   const t = useT();
-  const [view, setView] = useState<AdminView | null>(null),
-    [draft, setDraft] = useState<InstanceAi | null>(null),
+  const [draft, setDraft] = useState<InstanceAi | null>(null),
     [name, setName] = useState(""),
     [keyChange, setKeyChange] = useState<KeyChange>({}),
     [busy, setBusy] = useState(false),
     [formKey, setFormKey] = useState(0);
-  const load = async () => {
-    try {
+  // "Aktualisieren" keeps unsaved changes: they are discarded with their own button.
+  const unsaved = useRef(false);
+  const {
+    data: view,
+    error,
+    reload: load,
+  } = useLoad(
+    async () => {
       const next = await api<AdminView>("/api/ai/admin");
-      setView(next);
       setDraft(next.settings);
       setName(next.providers?.active.name ?? "");
       setKeyChange({});
       setFormKey((k) => k + 1);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  };
-  useEffect(() => {
-    void load();
-  }, []);
+      return next;
+    },
+    { onError, hold: () => unsaved.current },
+  );
   const savedName = view?.providers?.active.name ?? "";
   const dirty = !!view && (JSON.stringify(draft) !== JSON.stringify(view.settings) || "apiKey" in keyChange || name.trim() !== savedName);
+  unsaved.current = dirty;
   const providers = useSavedProviders({
     view: view?.providers,
     active: view?.settings.provider ?? null,
@@ -309,12 +312,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
     },
     onError,
   });
-  if (!view || !draft)
-    return (
-      <p className="settings-loading" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
-    );
+  if (!view || !draft) return <GroupLoading error={error} onRetry={load} />;
   const several = !!view.providers?.others.length;
   const saved = view.settings;
   const items: StatusItem[] = [saved.enabled ? { tone: "ok", label: t("KI an", "AI on") } : { tone: "off", label: t("KI aus", "AI off") }];
@@ -611,7 +609,7 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
 }
 
 // Administration → Benutzer: may this person use AI ("selected people").
-export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: string; name: string; allowed: boolean; onChange: () => void }) {
+export function AiUserSwitch({ userId, name, allowed, onChange, onError }: { userId: string; name: string; allowed: boolean; onChange: () => void; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   return (
@@ -626,6 +624,8 @@ export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: stri
           try {
             await api("/api/command", { action: "admin.aiUser", userId, allowed: on });
             onChange();
+          } catch (e) {
+            onError((e as Error).message);
           } finally {
             setBusy(false);
           }
@@ -649,17 +649,7 @@ type UserView = {
 
 export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; onError: (message: string) => void; onRefresh: () => Promise<unknown> }) {
   const t = useT();
-  const [view, setView] = useState<UserView | null>(null);
-  const load = async () => {
-    try {
-      setView(await api<UserView>(`/api/ai/settings?workspace=${boot.workspace.id}`));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  };
-  useEffect(() => {
-    void load();
-  }, [boot.workspace.id]);
+  const { data: view, error, reload: load } = useLoad(() => api<UserView>(`/api/ai/settings?workspace=${boot.workspace.id}`), { key: boot.workspace.id, onError });
   // Changes save at once; the state shows next to the cards' titles.
   const [saving, run] = useSaveState();
   const command = async (body: Record<string, unknown>) =>
@@ -676,12 +666,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
         {view && <DeviceAiSettings view={view} command={command} saving={saving} readOnly />}
       </>
     );
-  if (!view)
-    return (
-      <p className="settings-loading" role="status">
-        {t("Wird geladen …", "Loading …")}
-      </p>
-    );
+  if (!view) return <GroupLoading error={error} onRetry={load} />;
   const { status, settings, instance } = view;
   if (!instance.enabled)
     return (

@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Plugs } from "@phosphor-icons/react";
 import { ConfirmButton } from "./confirm-button";
 import { useT } from "./i18n";
-import { SettingGroup, SettingRow, StatusBadge, CONTROL } from "./settings-ui";
+import { SaveState, SettingGroup, SettingRow, StatusBadge, CONTROL, useSaveState } from "./settings-ui";
 import { when } from "./settings/admin/format";
 import type { ContactsLdapStatus } from "@/lib/contacts-ldap";
 import { counted } from "@/lib/counted";
@@ -32,14 +32,18 @@ export function AdminContactsLdap({
   const [baseDn, setBaseDn] = useState(status.baseDnSource === "admin" ? status.baseDn : "");
   const [filter, setFilter] = useState(status.filterSource === "admin" ? status.filter : "");
   const [interval, setInterval_] = useState(status.intervalMinutes);
-  const [attributes, setAttributes] = useState(status.attributes.join(", "));
+  const attributesText = status.attributes.join(", ");
+  const [attributes, setAttributes] = useState(attributesText);
+  const [allowed, saveAllowed] = useSaveState();
   const [test, setTest] = useState<{ ok: boolean; ms: number; error: string; at: number } | null>(null);
   useEffect(() => {
     setBaseDn(status.baseDnSource === "admin" ? status.baseDn : "");
     setFilter(status.filterSource === "admin" ? status.filter : "");
     setInterval_(status.intervalMinutes);
-    setAttributes(status.attributes.join(", "));
-  }, [status.baseDn, status.baseDnSource, status.filter, status.filterSource, status.intervalMinutes, status.attributes]);
+    setAttributes(attributesText);
+    // By their text: every answer brings a new list, and "Aktualisieren"
+    // must not take away what is being typed.
+  }, [status.baseDn, status.baseDnSource, status.filter, status.filterSource, status.intervalMinutes, attributesText]);
   const tone = !status.server || !status.enabled ? "off" : status.lastSync && !status.lastSync.ok ? "error" : "ok";
   const source = (s: string) =>
     s === "admin" ? t("hier gesetzt", "set here") : s === "env" ? t("aus der Umgebung", "from the environment") : s === "sign-in" ? t("wie die Anmeldung (LDAP_BASE_DN)", "as for sign-in (LDAP_BASE_DN)") : t("Standard", "default");
@@ -60,8 +64,20 @@ export function AdminContactsLdap({
       {status.server && (
         <>
           <SettingRow label={t("Kontakte aus dem Verzeichnis", "Contacts from the directory")} description={t("Ausgeschaltet können keine Personen importiert werden und der Abgleich ruht.", "Switched off, nobody can import people and the sync rests.")}>
+            {allowed.state !== "idle" && <SaveState status={allowed} />}
             <label className="checkbox-label">
-              <input type="checkbox" checked={status.enabled} disabled={!!busy} onChange={(e) => void act("contacts.ldap.save", { settings: { enabled: e.target.checked } })} />
+              <input
+                type="checkbox"
+                checked={status.enabled}
+                disabled={!!busy}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  void saveAllowed(async () => {
+                    // A refusal was said already (components/admin-directory.tsx act).
+                    if (!(await act("contacts.ldap.save", { settings: { enabled } }))) throw new Error("");
+                  });
+                }}
+              />
               {t("Erlaubt", "Allowed")}
             </label>
           </SettingRow>

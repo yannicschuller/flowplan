@@ -4,7 +4,6 @@
 // cards (components/settings-ui.tsx). The authenticator app is in
 // components/two-factor.tsx; SSO accounts are managed by their provider.
 import { clockOptions } from "@/lib/clock";
-import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { appPasskeysInBrowser, desktopApp, desktopPasskeyLink, desktopPasskeysInBrowser, desktopPasskeysInWindow, nativeApp } from "@/lib/native-app";
 import { APP_PASSKEY_WAIT_MS, appAddsPasskey, passkeyName, waitForAppPasskey, waitForDesktopPasskey, type DesktopPasskeyPoll } from "@/lib/app-passkey";
@@ -12,22 +11,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Fingerprint, Plus, Trash } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { useT } from "./i18n";
+import { LoadFailed } from "./load-state";
+import { useLoad } from "./use-load";
 import { CONTROL, SaveState, SettingRow, StatusBadge, useSaveState } from "./settings-ui";
 import { PasswordInput } from "./password-input";
 import { StepUpDialog, post as postStep, type Confirm } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 
 type Passkey = { id: string; name: string; created_at: number; last_used_at: number | null };
-async function post<T = { ok: true; passkeys: Passkey[]; confirm?: StepUpMethods }>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage((data as { error?: string }).error) || response.statusText);
-  return data as T;
-}
+const post = <T extends object = { ok: true; passkeys: Passkey[]; confirm?: StepUpMethods }>(path: string, body?: unknown) => postStep<T>(path, body);
 
 // A short note next to a control: what just happened or what went wrong.
 function Note({ text, error }: { text: string; error?: boolean }) {
@@ -51,7 +43,9 @@ export function ProfileNameRow({ name, onRenamed }: { name: string; onRenamed: (
   useEffect(() => setValue(name), [name]);
   const save = () => {
     const next = value.trim();
-    if (!next || next === name) return;
+    // A name is needed: an emptied field shows the one that still counts.
+    if (!next) return setValue(name);
+    if (next === name) return;
     void run(async () => {
       await post("profile", { name: next });
       await onRenamed();
@@ -161,7 +155,11 @@ export function PasswordRow() {
 // Passkeys: how many, "add", and the list under the row.
 export function PasskeysRow() {
   const t = useT();
-  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
+  const { data: passkeys, error: failed, reload, set: setPasskeys } = useLoad(async () => {
+    const r = await post("passkeys");
+    if (r.confirm) setMethods(r.confirm);
+    return r.passkeys;
+  });
   const [supported, setSupported] = useState(true);
   // The desktop app on macOS and Linux: its window has no authenticator, so
   // "add" would wait forever – passkeys are added in the browser there.
@@ -194,9 +192,6 @@ export function PasskeysRow() {
     setDesktopLink(desktopPasskeyLink());
     setInWindow(desktopPasskeysInWindow());
     setInApp(appAddsPasskey(nativeApp()) ? "sheet" : appPasskeysInBrowser());
-    post("passkeys")
-      .then(listed)
-      .catch(() => setPasskeys([]));
   }, []);
   const run = async (key: string, action: () => Promise<string>) => {
     setBusy(key);
@@ -406,6 +401,11 @@ export function PasskeysRow() {
               {t("Nur in dieser App (Touch ID)", "Only in this app (Touch ID)")}
             </button>
           </div>
+        </div>
+      )}
+      {!passkeys && failed !== null && (
+        <div className="setting-row wide">
+          <LoadFailed size="sm" error={failed} name={t("Deine Passkeys", "Your passkeys")} onRetry={reload} />
         </div>
       )}
       {count > 0 && (

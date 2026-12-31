@@ -6,6 +6,7 @@
 // FLOWPLAN_SETUP_TOKEN is set) goes along with every request.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle, CloudArrowDown, ShieldCheck, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
@@ -96,10 +97,11 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
   };
 
   const post = async (body: Record<string, unknown>) => {
-    const r = await fetch(ENDPOINT, { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(serverMessage(data.error) || r.statusText), { needsKey: !!data.needsKey });
-    return data;
+    try {
+      return await serverJson<{ fingerprint?: string; progress: RestoreProgress | null }>(t, ENDPOINT, { ...jsonPost(body), headers: headers({ "Content-Type": "application/json" }) });
+    } catch (e) {
+      throw Object.assign(e as Error, { needsKey: !!(e as { data?: { needsKey?: boolean } }).data?.needsKey });
+    }
   };
   const target = (form: HTMLFormElement) => {
     const value = (name: string) => String(new FormData(form).get(name) ?? "");

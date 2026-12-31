@@ -13,6 +13,7 @@
 import { useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { showNotice } from "./ui";
 import { usePhoneGroupFolds } from "./database-phone";
 import { cellText } from "@/lib/cell-text";
 import {
@@ -275,6 +276,9 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (title: string) => vo
           if (lines.length < 2) return;
           e.preventDefault();
           for (const title of lines.slice(0, PASTE_MAX)) onAdd(title);
+          const left = lines.length - PASTE_MAX;
+          if (left > 0)
+            showNotice(t(`${PASTE_MAX} von ${lines.length} Zeilen hinzugefügt, ${left} nicht: Höchstens ${PASTE_MAX} gehen auf einmal.`, `${PASTE_MAX} of ${lines.length} lines added, ${left} left out: at most ${PASTE_MAX} go in at once.`));
         }}
       />
     </form>

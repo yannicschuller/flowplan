@@ -2703,6 +2703,7 @@ const pages: Scene[] = [
     id: "chat-general",
     group: "Pages",
     title: "Chat – a space's General channel with a message",
+    covers: ["components/chat/chat-conversation.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
@@ -7912,6 +7913,18 @@ const databaseScenes: Scene[] = [
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
     },
   },
+  // What the server did not answer is not an empty list (#2027).
+  {
+    id: "members-load-failed",
+    group: "Settings",
+    title: "Members – the invitations did not load",
+    covers: ["components/load-state.tsx", "components/settings-ui.tsx", "components/settings/user-context.tsx", "components/settings/user/members.tsx"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/settings?workspace=*", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await ctx.open("#settings/members");
+      await button(page, "Try again").scrollIntoViewIfNeeded();
+    },
+  },
   // Settings → Freigaben (#1232): the seeded publications, link and form,
   // plus a page with a protected edit link, a viewer link with an end date
   // and an open invitation – seeded once, every variant reuses it.
@@ -9961,6 +9974,7 @@ const dialogScenes: Scene[] = [
     title: "Workflow: activate",
     devices: ["desktop"],
     path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/workflow/workflow-view.tsx", "components/workflow/canvas.tsx"],
     steps: async (page) => {
       await button(page, "Activate").click();
       await waitDialog(page, "Activate the workflow");
@@ -10858,7 +10872,7 @@ const presentScenes: Scene[] = [
     group: "Pages",
     title: "The remote of a presentation on a display",
     instanceSettings: { displays: true },
-    covers: ["components/displays/present-remote.tsx", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
+    covers: ["components/displays/present-remote.tsx", "components/displays/present-alive.ts", "components/displays/remote-page.tsx", "components/displays/render-blocks.tsx", "app/remote/[id]/page.tsx", "app/present-remote.css"],
     steps: async (page, ctx) => {
       const display = await onDisplay(page, ctx);
       await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
@@ -10866,6 +10880,20 @@ const presentScenes: Scene[] = [
       await page.locator(".present-remote-forward").click();
       await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
       await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+    },
+  },
+  {
+    id: "present-remote-left",
+    group: "Pages",
+    title: "A presentation on a display goes on while its remote is left",
+    instanceSettings: { displays: true },
+    covers: ["components/displays/present-bar.tsx", "components/displays/present-host.tsx", "app/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page.getByRole("button", { name: "Back to Flowplan" }).click();
+      await page.getByRole("button", { name: "Go on controlling" }).waitFor();
     },
   },
   {
@@ -11171,7 +11199,7 @@ const appointmentScenes: Scene[] = [
 ];
 
 const authScenes: Scene[] = [
-  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
+  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx", "components/auth-screen.tsx", "app/login/page.tsx"] },
   // The language menu of the sign-in page: a popover, a sheet on phones.
   {
     id: "sign-in-language",
@@ -11305,6 +11333,28 @@ const publicScenes: Scene[] = [
       await page.getByText(/^New time:/).waitFor();
     },
   },
+  // The free times did not load (#2027): not "no free times".
+  {
+    id: "appointment-load-failed",
+    group: "Public",
+    title: "Appointment: the free times did not load",
+    signedOut: true,
+    covers: [...appointmentCovers, "components/appointments/slot-picker.tsx", "components/appointments/ask.ts", "components/load-state.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointment(page, ctx, "confirmed");
+      await page.route("**/api/book/move-slots?*", (route) => route.fulfill({ status: 500, json: { error: "Internal error" } }));
+      await button(page, "Move").click();
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    id: "reset-link-expired",
+    group: "Auth",
+    title: "Password reset: a link that no longer works",
+    path: "/reset?token=gallery-expired",
+    signedOut: true,
+    covers: ["app/reset/page.tsx", "components/reset-password.tsx"],
+  },
   {
     // The HTML reference of the OpenAPI document (/api/docs) at an upload:
     // its Idempotency-Key parameter and error answers are shared
@@ -11325,6 +11375,7 @@ const publicScenes: Scene[] = [
     id: "meet-guest-start",
     group: "Public",
     title: "Meeting guest link: start page",
+    covers: ["components/scheduling/guest-meeting.tsx"],
     signedOut: true,
     realTime: true,
     steps: openGuestPage,
