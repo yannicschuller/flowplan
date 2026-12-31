@@ -18,6 +18,7 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
+import { prefersReducedMotion } from "@/lib/motion";
 import { addDays, endOfWeek, moveFocus, startOfWeek } from "@/lib/date-grid";
 import { agendaDays, dayOf, entryTime, meetingLive, monthGrid, shiftMonth, weekdayOrder, type AgendaDay, type AgendaEntry } from "@/lib/sidebar-month";
 import { localDay, localZone } from "./home/format";
@@ -241,7 +242,7 @@ export default function SidebarCalendar({
     setPicked(day === today ? null : day);
     setWeek(startOfWeek(day, WEEK_START));
     if (day === today || (inAgenda(day) && agendaHas(day)))
-      requestAnimationFrame(() => document.getElementById(headingId(day))?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      requestAnimationFrame(() => document.getElementById(headingId(day))?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }));
   };
   const toToday = () => {
     setPicked(null);

@@ -5,6 +5,7 @@
 // them, members see them; a tester shows what a sample text becomes.
 import { useMemo, useState } from "react";
 import { LinkSimple, Plus, Trash } from "@phosphor-icons/react";
+import { focusAdded } from "../../focus-after";
 import { useT } from "../../i18n";
 import { EmptyState, SaveBar, SettingGroup, Switch } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
@@ -104,7 +105,11 @@ export default function LinkRulesSection() {
               {boot.instance?.marketplace && base.length > 0 && !dirty && (
                 <PublishButton config={boot.instance.marketplace} source={{ kind: "link-rules", workspaceId: boot.workspace.id }} />
               )}
-              <button type="button" className="button compact" disabled={draft.length >= AUTO_LINK_LIMITS.rules} onClick={() => setDraft((list) => [...list, newRule()])}>
+              <button type="button" className="button compact" disabled={draft.length >= AUTO_LINK_LIMITS.rules} onClick={(e) => {
+                const form = e.currentTarget.form;
+                focusAdded(() => form?.querySelectorAll(".link-rule"));
+                setDraft((list) => [...list, newRule()]);
+              }}>
                 <Plus aria-hidden /> {t("Regel hinzufügen", "Add rule")}
               </button>
             </>

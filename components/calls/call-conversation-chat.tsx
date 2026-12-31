@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { api, reportError } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 import { ChatText, NO_REFS, type ChatRefs } from "../chat/chat-text";
+import { useLiveWhen } from "../focus-after";
 
 const SHOWN = 40;
 const NO_PEOPLE: ReadonlyMap<string, string> = new Map();
@@ -41,6 +42,7 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
     window.addEventListener(CHAT_CHANGED_EVENT, changed);
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
   }, [channelId, load]);
+  const live = useLiveWhen(!!page);
   const shown = (page?.messages ?? []).filter((m) => !m.deleted && (m.text || m.attachments.length));
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
@@ -68,16 +70,18 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
   return (
     <section className="call-chat" aria-label={t("Chat im Anruf", "Chat in the call")}>
       <p className="call-hint subtle">{t("Geht in die Unterhaltung – alle, die sie lesen dürfen, sehen es.", "Goes into the conversation – everyone who may read it sees it.")}</p>
-      <ol ref={list} className="call-chat-list">
-        {shown.map((m) => (
-          <li key={m.id} className={m.author?.id === self.id ? "mine" : undefined}>
-            <span className="call-chat-name">{m.author?.id === self.id ? t("Du", "You") : (m.author?.name ?? t("Gelöschtes Konto", "Deleted account"))}</span>
-            <span className="call-chat-text">
-              {m.text ? <ChatText text={m.text} refs={page?.refs ?? NO_REFS} me={self.id} people={NO_PEOPLE} pages={NO_PAGES} /> : t(`${m.attachments.length} Datei(en)`, `${m.attachments.length} file(s)`)}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div role="log" aria-live={live} aria-label={t("Nachrichten", "Messages")}>
+        <ol ref={list} className="call-chat-list">
+          {shown.map((m) => (
+            <li key={m.id} className={m.author?.id === self.id ? "mine" : undefined}>
+              <span className="call-chat-name">{m.author?.id === self.id ? t("Du", "You") : (m.author?.name ?? t("Gelöschtes Konto", "Deleted account"))}</span>
+              <span className="call-chat-text">
+                {m.text ? <ChatText text={m.text} refs={page?.refs ?? NO_REFS} me={self.id} people={NO_PEOPLE} pages={NO_PAGES} /> : t(`${m.attachments.length} Datei(en)`, `${m.attachments.length} file(s)`)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
       {mayWrite && page?.channel.mayPost ? (
         <form
           className="call-chat-form"

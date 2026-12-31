@@ -63,6 +63,7 @@ const key = new PluginKey("remoteSelection");
 // also the own one, announced as the editor gets the focus.
 // Only after a click or key in the text, though: given the focus by the app
 // (a closed dialog), the browser's caret stands at the start for a moment.
+// A key from before the focus went there (⌘K for the quick search) is none.
 const HEARD_WITHIN = 1000;
 export function clickedSelection(view: EditorView): TextSelection | null {
   const { state, dom } = view;
@@ -105,8 +106,13 @@ export const RemoteSelection = Extension.create({
           };
           const events = ["pointerdown", "pointerup", "keydown"] as const;
           for (const event of events) dom.addEventListener(event, use, true);
+          const left = () => {
+            used = 0;
+          };
+          dom.addEventListener("blur", left);
           const release = () => {
             for (const event of events) dom.removeEventListener(event, use, true);
+            dom.removeEventListener("blur", left);
             if (own === view) own = null;
           };
           const doc: Y.Doc | undefined = ySyncPluginKey.getState(view.state)?.doc;

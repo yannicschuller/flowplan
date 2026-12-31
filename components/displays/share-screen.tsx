@@ -183,7 +183,7 @@ export function ShareScreen({ initial }: { initial: string }) {
             >
               {step === "code" ? (
                 <>
-                  <label className="meet-name">
+                  <label key="code" className="meet-name">
                     <span>{t("Code auf dem Display", "Code on the display")}</span>
                     <input className="input share-screen-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" required placeholder="7K4M 2QXP" value={code} onChange={(e) => setCode(spaced(e.target.value))} />
                   </label>
@@ -191,7 +191,8 @@ export function ShareScreen({ initial }: { initial: string }) {
                 </>
               ) : (
                 <>
-                  <label className="meet-name">
+                  {/* Keys: the name is a field of its own and takes the focus. */}
+                  <label key="name" className="meet-name">
                     <span>{t("Dein Name", "Your name")}</span>
                     <input className="input" value={name} maxLength={60} required autoComplete="name" autoFocus placeholder={t("So steht er auf dem Display", "As the display shows it")} onChange={(e) => setName(e.target.value)} />
                   </label>

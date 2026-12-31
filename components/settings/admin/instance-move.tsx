@@ -267,10 +267,10 @@ function ProgressView({ progress, kind }: { progress: MoveProgress | null; kind:
   const eta = progress?.etaSeconds ?? null;
   const left = eta === null || eta <= 0 ? "" : eta >= 3600 ? `${Math.floor(eta / 3600)} h ${Math.round((eta % 3600) / 60)} min` : eta >= 60 ? `${Math.round(eta / 60)} min` : `${eta} s`;
   return (
-    <div className="move-progress" role="status" aria-live="polite">
+    <div className="move-progress">
       <div className="move-progress-head">
         <strong>{kind === "copy" ? t("Erste Kopie", "First copy") : t("Letzter Stand", "Last state")}</strong>
-        <span>{phase}</span>
+        <span role="status">{phase}</span>
       </div>
       <span className="admin-usage-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Fortschritt", "Progress")}>
         <span style={{ width: `${Math.max(2, share * 100)}%` }} />

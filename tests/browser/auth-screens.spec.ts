@@ -256,7 +256,7 @@ async function accentColours(browser: Browser, url: string, colorScheme: "light"
     const button = visitor.getByRole("link", { name: "Anmelden, um zu kopieren" });
     await expect(button).toBeVisible();
     return await visitor.evaluate(() => {
-      const button = [...document.querySelectorAll<HTMLElement>(".publication-copy .button.primary")][0];
+      const button = [...document.querySelectorAll<HTMLElement>(".publication-copy-dialog .button.primary")][0];
       const page = getComputedStyle(document.body).backgroundColor;
       const probe = document.createElement("a");
       probe.style.color = "var(--blue)";

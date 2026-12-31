@@ -1,9 +1,12 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
-import { Fragment, useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
+import { announce } from "@/lib/announce";
+import { focusSoon } from "./focus-after";
+import { Modal } from "./ui";
 
 export type PublicCalendarEntry = {
   rowId: string;
@@ -66,8 +69,21 @@ export function PublicCalendarGrid({
     // the visitor's time zone, and the marker must not differ on hydration.
     [today, setToday] = useState("");
   useEffect(() => setToday(localToday()), []);
+  // The moved entry is drawn anew on its day: its button has the focus again.
+  const moved = useRef<string | null>(null);
+  // Closing, the dialog keeps its words.
+  const last = useRef(moving);
+  if (moving) last.current = moving;
+  const shown = last.current;
+  useEffect(() => {
+    if (!moved.current) return;
+    const button = `[data-move-row="${CSS.escape(moved.current)}"]`;
+    moved.current = null;
+    // The dialog may still be closing, with the focus in it.
+    focusSoon(() => document.querySelector(button), document.activeElement?.closest('[role="dialog"][data-state="closed"]') ? document.activeElement : document.body);
+  }, [entries]);
   async function move(entry: PublicCalendarEntry, day: string) {
-    if (entry.occurrence || day === entry.start) return;
+    if (entry.occurrence || day === entry.start) return setMoving(null);
     setBusy(true);
     setError("");
     try {
@@ -100,6 +116,8 @@ export function PublicCalendarGrid({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(serverMessage(result.error));
+      announce(t(`„${entry.title}“ verschoben`, `Moved “${entry.title}”`));
+      moved.current = entry.rowId;
       setMoving(null);
       router.refresh();
     } catch (e) {
@@ -175,10 +193,14 @@ export function PublicCalendarGrid({
                     <button
                       type="button"
                       className="public-calendar-move"
+                      data-move-row={e.rowId}
                       aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
                       title={t("Verschieben", "Move")}
                       disabled={busy}
-                      onClick={() => setMoving(e)}
+                      onClick={() => {
+                        setError("");
+                        setMoving(e);
+                      }}
                     >
                       <ArrowsLeftRight size={14} aria-hidden="true" />
                     </button>
@@ -189,39 +211,42 @@ export function PublicCalendarGrid({
           </Fragment>
         ))}
       </div>
-      {moving && (
-        <form
-          className="public-calendar-dialog"
-          role="dialog"
-          aria-label={t(`${moving.title} verschieben`, `Move ${moving.title}`)}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const value = new FormData(e.currentTarget).get("day");
-            if (typeof value === "string" && value) void move(moving, value);
-          }}
-        >
-          <label>
-            {t("Neuer Beginn", "New start")}
-            <input
-              type="date"
-              name="day"
-              defaultValue={moving.start}
-              required
-            />
-          </label>
-          <button className="button primary" disabled={busy}>
-            {t("Verschieben", "Move")}
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => setMoving(null)}
+      <Modal open={!!moving} onClose={() => setMoving(null)} title={shown ? t(`${shown.title} verschieben`, `Move ${shown.title}`) : ""}>
+        {shown && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = new FormData(e.currentTarget).get("day");
+              if (typeof value === "string" && value) void move(shown, value);
+            }}
           >
-            {t("Abbrechen", "Cancel")}
-          </button>
-        </form>
-      )}
-      {error && (
+            <label>
+              {t("Neuer Beginn", "New start")}
+              <input
+                type="date"
+                name="day"
+                defaultValue={shown.start}
+                autoFocus
+                required
+              />
+            </label>
+            {error && (
+              <p role="alert" className="field-error">
+                {error}
+              </p>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={() => setMoving(null)}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+              <button className="button primary" disabled={busy}>
+                {t("Verschieben", "Move")}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {error && !moving && (
         <p role="alert" className="field-error">
           {error}
         </p>

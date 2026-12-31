@@ -6,6 +6,7 @@
 // Inside AuthLayout: the panel on the left from 960 px.
 import type { ReactNode } from "react";
 import { BrandLogo, useBrand } from "./brand-logo";
+import { useFocusOnChange } from "./focus-after";
 import { AuthLayout } from "./auth-layout";
 import { LanguageSwitch, useLocale, useT } from "./i18n";
 import { LegalFooter } from "./legal-footer";
@@ -74,6 +75,9 @@ export function AuthScreen({
 }) {
   // A domain profile's name over the instance's (#1127).
   const shownName = useBrand().name || instanceName;
+  // A step that replaced the one before ("Passwort geändert."): the button
+  // pressed went with it.
+  const heading = useFocusOnChange<HTMLHeadingElement>(title, true);
   return (
     <AuthLayout instanceName={instanceName} signedOut={signedOut}>
       <div className="login-column auth-screen" data-screen={screen}>
@@ -81,7 +85,7 @@ export function AuthScreen({
           <span className="login-head-mark">
             <BrandLogo size={72} />
           </span>
-          <h1 data-long={title.length > LONG_TITLE ? "" : undefined}>{title}</h1>
+          <h1 ref={heading} tabIndex={-1} data-long={title.length > LONG_TITLE ? "" : undefined}>{title}</h1>
           {shownName && <p className="login-instance">{shownName}</p>}
           {intro}
         </header>

@@ -91,7 +91,7 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
             )}
           </span>
         )}
-        {room && (room.without.length > 0 || room.checkin) && <RoomState room={room} minutes={minutes} zone={zone} name={false} onChanged={() => void load()} />}
+        {room && (room.without.length > 0 || room.checkin) && <RoomState room={room} minutes={minutes} zone={zone} name={false} onChanged={load} />}
       </span>
     </div>
   );

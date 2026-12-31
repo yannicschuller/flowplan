@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, CalendarPlus, CaretDown, Database, FileText, Gavel, ListChecks, Sparkle, Table, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
+import { useNextRow } from "./focus-after";
 import { Select } from "./select";
 import { AiProviderFooter } from "./ai-context";
 import { proposeAiResults, runAiResults, type ResultRunItem, type ResultSourceInput, type ResultsProposal } from "@/lib/ai/client";
@@ -103,6 +104,8 @@ export function AiResultsPanel({
       for (const id of ids) on ? next.add(id) : next.delete(id);
       return next;
     });
+  const from = useRef<HTMLParagraphElement>(null);
+  const nextItem = useNextRow(() => from.current?.closest(".ai-results")?.querySelectorAll(".ai-results-row > .icon-button"));
   const discard = (id: string) => {
     setItems((list) => list.filter((i) => i.id !== id));
     toggle([id], false);
@@ -370,7 +373,7 @@ export function AiResultsPanel({
       )}
       {(phase === "review" || phase === "running") && proposal && (
         <>
-          <p className="ai-results-from muted">
+          <p className="ai-results-from muted" ref={from}>
             <span>{t(`Aus „${proposal.source.title}“ vom ${proposal.source.date}`, `From “${proposal.source.title}” of ${proposal.source.date}`)}</span>
             {proposal.prepared && (
               <button type="button" className="button compact" onClick={() => void load(true)} disabled={phase === "running"}>
@@ -419,13 +422,13 @@ export function AiResultsPanel({
                       <div className="ai-results-row">
                         <input
                           type="checkbox"
-                          aria-label={t("Annehmen", "Accept")}
+                          aria-label={t(`Annehmen: ${item.text}`, `Accept: ${item.text}`)}
                           checked={usable(item) && accepted.has(item.id)}
                           disabled={!usable(item) || phase === "running"}
                           onChange={(e) => toggle([item.id], e.target.checked)}
                         />
                         {itemEditor(item)}
-                        <button type="button" className="icon-button" aria-label={t("Verwerfen", "Discard")} title={t("Verwerfen", "Discard")} disabled={phase === "running"} onClick={() => discard(item.id)}>
+                        <button type="button" className="icon-button" aria-label={t(`Verwerfen: ${item.text}`, `Discard: ${item.text}`)} title={t("Verwerfen", "Discard")} disabled={phase === "running"} onClick={(e) => (nextItem(e.currentTarget.closest("li")), discard(item.id))}>
                           <X size={14} />
                         </button>
                       </div>

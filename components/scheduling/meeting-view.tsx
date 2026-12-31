@@ -393,7 +393,7 @@ function MeetingDetailView({
                 <small>{m.allDay ? t("Ganztägig", "All day") : zone}</small>
               </p>
             )}
-            {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={() => void load()} />}
+            {m.room && <RoomState room={m.room} minutes={m.duration} zone={zone} onChanged={load} />}
           </div>
           {((callsShown && m.status === "scheduled") || m.pageId) && (
             <div className="mv-top-actions">

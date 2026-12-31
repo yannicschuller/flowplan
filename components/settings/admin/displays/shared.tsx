@@ -3,13 +3,14 @@
 // member paired themselves (../../user/displays.tsx, #1516) share: loading
 // and changing them, pairing with the code a screen shows (also from its QR
 // code), and the list. `view.own` tells the two apart.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type Ref } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import type { AdminDisplay, AdminDisplays } from "@/lib/displays/admin";
 import type { PendingDisplay } from "@/lib/displays/pairing";
 import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { parseSettingsHash, settingsHash, type SettingsArea } from "@/lib/settings-sections";
+import { useInlineForm } from "../../../focus-after";
 import { useT } from "../../../i18n";
 import { Select } from "../../../select";
 import { SaveState, SettingRow, StatusBadge, useSaveState } from "../../../settings-ui";
@@ -151,6 +152,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
   const fieldId = useId();
   const [code, setCode] = useState(linkedCode);
   const [device, setDevice] = useState<PendingDisplay | null>(null);
+  const inline = useInlineForm<HTMLFormElement>(!!device, () => document.getElementById(fieldId));
   const [status, run] = useSaveState();
   // Another QR code scanned while the page is open.
   useEffect(() => {
@@ -202,6 +204,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
       </form>
     ) : (
       <PairForm
+        root={inline.form}
         view={view}
         device={device}
         busy={status.state === "saving"}
@@ -225,6 +228,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
 }
 
 function PairForm({
+  root,
   view,
   device,
   busy,
@@ -232,6 +236,7 @@ function PairForm({
   onDecline,
   onCancel,
 }: {
+  root: Ref<HTMLFormElement>;
   view: AdminDisplays;
   device: PendingDisplay;
   busy: boolean;
@@ -264,6 +269,7 @@ function PairForm({
   const kinds = kindNames(t);
   return (
     <form
+      ref={root}
       onSubmit={(e) => {
         e.preventDefault();
         const existing = view.displays.find((d) => d.id === displayId);

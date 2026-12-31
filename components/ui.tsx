@@ -26,6 +26,7 @@ import { keepDialogForLayer } from "./layer-host";
 import { noteCreated } from "@/lib/page-mode-client";
 import { noteLocked } from "@/lib/unlock-signal";
 import { usingKeyboard } from "./input-modality";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   X,
@@ -227,7 +228,8 @@ export function Modal({
     [notice, setNotice] = useState<{ text: string; copy?: string } | null>(null),
     content = useRef<HTMLDivElement>(null),
     alertRef = useRef<HTMLDivElement>(null),
-    overlay = useRef<HTMLDivElement>(null);
+    overlay = useRef<HTMLDivElement>(null),
+    opener = useRef<FocusMark>([]);
   // One message at a time: the newer one replaces the other.
   const showAlert = useCallback((e: ShownError | null) => {
     setAlert(e);
@@ -237,6 +239,9 @@ export function Modal({
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const contentRef = useCallback((node: HTMLDivElement | null) => {
     content.current = node;
+    // Here already: with a field that has autoFocus, onOpenAutoFocus is
+    // never called.
+    if (node) opener.current = markFocus(node);
     setElement(node);
   }, []);
   useSheetDrag(element, sheet && open, { onDismiss: onClose, media: SHEET_MEDIA, backdrop: () => overlay.current });
@@ -308,8 +313,12 @@ export function Modal({
             // one: taken from it, what is typed went into the page.
             if (content.current && content.current !== event.target) return event.preventDefault();
             onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            returnFocus(opener.current, event.target as Element | null);
           }}
           onOpenAutoFocus={(event) => {
+            opener.current = markFocus(content.current);
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented) return;
             // A field with autoFocus had it already, and the dialog below (a
@@ -330,7 +339,8 @@ export function Modal({
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
-            if (event.target instanceof Element && event.target.closest(".toast")) event.preventDefault();
+            // The find bar is drawn into the dialog from outside of it.
+            if (event.target instanceof Element && event.target.closest(".toast, .find-bar")) event.preventDefault();
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);

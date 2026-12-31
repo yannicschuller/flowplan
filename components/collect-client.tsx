@@ -237,6 +237,11 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
 
   const sent = items.filter((i) => i.state === "sent").length;
   const arrived = sent === 1 ? t("1 Datei ist angekommen", "1 file has arrived") : t(`${sent} Dateien sind angekommen`, `${sent} files have arrived`);
+  // Said as soon as it is known, before the others have arrived.
+  const lost = items.filter((i) => i.state === "refused" || i.state === "failed");
+  const missing = lost.length
+    ? `${lost.length === 1 ? t("Eine Datei ist nicht angekommen", "One file did not arrive") : t(`${lost.length} Dateien sind nicht angekommen`, `${lost.length} files did not arrive`)}: ${lost.map((i) => `${i.name} – ${i.error}`).join(" ")}`
+    : "";
   const problem = error && (
     <p role="alert" className="field-error">
       {error}
@@ -365,7 +370,7 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
             </ul>
           )}
           <p role="status" className="sr-only">
-            {sent > 0 && !sending ? arrived : ""}
+            {[missing, sent > 0 && !sending ? arrived : ""].filter(Boolean).join(" ")}
           </p>
           {sent > 0 && (
             <button type="button" className="button primary collect-finish" disabled={busy || sending} onClick={() => void finish()}>

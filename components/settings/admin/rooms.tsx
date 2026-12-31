@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CalendarBlank, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import type { AdminRoom } from "@/lib/rooms/types";
+import { useAfterMove } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { equipmentLabel, roomDetails, seats } from "../../rooms/room-data";
@@ -36,6 +37,7 @@ export default function RoomsSection() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [calendarRoom, setCalendarRoom] = useState<string | null>(null);
   const [saveState, run] = useSaveState();
+  const moved = useAfterMove();
   const load = useCallback(async () => {
     try {
       setData(await api<Data>("/api/rooms/admin"));
@@ -47,13 +49,17 @@ export default function RoomsSection() {
     void load();
   }, [load]);
   if (!data) return <AdminLoading />;
-  const post = (body: Record<string, unknown>) => run(async () => setData(await api<Data>("/api/rooms/admin", body)));
+  const post = (body: Record<string, unknown>) =>
+    run(async () => {
+      setData(await api<Data>("/api/rooms/admin", body));
+      return true;
+    });
   const add = () =>
     setDraft({ id: null, name: "", capacity: 6, equipment: ["screen"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: browserZone(), checkin: false, checkinMin: 10, spontaneousMax: 60, guestQr: [] });
-  const move = (index: number, by: number) => {
+  const move = async (index: number, by: number, pressed: Element) => {
     const ids = data.rooms.map((r) => r.id);
     [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
-    void post({ action: "order", ids });
+    if (await post({ action: "order", ids })) moved(pressed, data.rooms[index].name, index + by, ids.length);
   };
   const n = data.rooms.length;
   const troubled = data.rooms.filter((r) => r.calendar && calendarNote(t, r.calendar)).length;
@@ -100,10 +106,10 @@ export default function RoomsSection() {
                   {r.calendar && calendarNote(t, r.calendar) && <small className="room-taken">{calendarNote(t, r.calendar)}</small>}
                 </div>
                 <div className="ws-item-controls">
-                  <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={() => move(i, -1)}>
+                  <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={(e) => void move(i, -1, e.currentTarget)}>
                     <ArrowUp size={16} aria-hidden />
                   </button>
-                  <button type="button" className="icon-button" disabled={i === n - 1} aria-label={t(`${r.name} nach unten`, `Move ${r.name} down`)} onClick={() => move(i, 1)}>
+                  <button type="button" className="icon-button" disabled={i === n - 1} aria-label={t(`${r.name} nach unten`, `Move ${r.name} down`)} onClick={(e) => void move(i, 1, e.currentTarget)}>
                     <ArrowDown size={16} aria-hidden />
                   </button>
                   <button type="button" className="icon-button" aria-label={t(`Externer Kalender von ${r.name}`, `External calendar of ${r.name}`)} title={t("Externer Kalender", "External calendar")} onClick={() => setCalendarRoom(r.id)}>

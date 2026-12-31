@@ -256,6 +256,11 @@ button:disabled {
     background: var(--hover);
   }
 }
+/* A heading (or a part of the page) that script moved the focus to is where
+   one goes on, not a control. */
+:is(h1, h2, h3, section)[tabindex="-1"]:focus {
+  outline: none;
+}
 button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--blue);
@@ -6760,21 +6765,11 @@ kbd.shortcut-badge {
   margin: 4px 0 18px;
   font-size: var(--text-md);
 }
-.publication-copy form {
-  display: grid;
-  gap: 8px;
-  max-width: 360px;
-}
-.publication-copy p {
-  font-size: var(--text-sm);
-  margin: 0;
-}
 /* Copied with pages left out (#1414): the note, then "Open the copy". */
 .publication-copy-done {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
-  max-width: 360px;
 }
 .admin-page meter {
   display: block;
@@ -7174,16 +7169,6 @@ td:hover .link-cell-edit,
 }
 .public-calendar-day.drop {
   background: var(--blue-light);
-}
-.public-calendar-dialog {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 .public-embed-search {
   width: 100%;
@@ -31811,8 +31796,8 @@ h3 .block-reactions {
   display: flex;
   align-items: end;
   gap: 14px;
-  height: 140px;
-  padding: 0 4px 22px;
+  height: 158px;
+  padding: 0 4px 40px;
 }
 .velocity-bar {
   position: relative;
@@ -31837,11 +31822,12 @@ h3 .block-reactions {
 }
 .velocity-bar small {
   position: absolute;
-  bottom: -20px;
+  top: calc(100% + 4px);
   overflow: hidden;
   max-width: 64px;
   color: var(--muted);
   font-size: var(--text-xs);
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -32603,6 +32589,10 @@ h3 .block-reactions {
 }
 .survey-slider input {
   accent-color: var(--survey);
+}
+/* Not answered: the handle in the middle is no answer yet. */
+.survey-slider input[data-empty] {
+  opacity: 0.45;
 }
 .survey-slider output {
   font-variant-numeric: tabular-nums;
@@ -45426,6 +45416,7 @@ label.ws-search input {
 /* Presenting */
 .notebook-presentation {
   position: fixed;
+  outline: none;
   z-index: 2147483000;
   inset: 0;
   display: flex;

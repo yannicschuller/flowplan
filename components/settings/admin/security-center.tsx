@@ -566,7 +566,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
   }, [id, version, listed?.count, listed?.lastAt, listed?.resolvedAt]);
   useEffect(() => {
     document.getElementById("incident-title")?.focus({ preventScroll: false });
-  }, [id]);
+  }, [id, d?.incident.id]);
   // Actions answer with the overview; the page then loads the incident again.
   const actHere: Act = async (body, question, done) => {
     await act(body, question, done);

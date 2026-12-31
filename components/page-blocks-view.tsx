@@ -24,6 +24,7 @@ import { relativeTime } from "./home/format";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { shownText } from "@/lib/shown-text";
+import { prefersReducedMotion } from "@/lib/motion";
 import { RECENT_LIMITS, libraryNavAttribute, recentAttribute, recentConfig, subPagesAttribute, subPagesConfig, tocLevel } from "@/lib/page-blocks";
 import type { PageListItem, PageListResult } from "@/lib/page-blocks-server";
 
@@ -52,7 +53,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
           found.push({
             level,
             text,
-            go: () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
+            go: () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }),
           });
         return false;
       });
@@ -61,7 +62,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
     if (!root) return [];
     return Array.from(root.querySelectorAll<HTMLElement>("h1,h2,h3,h4"))
       .filter((h) => !self?.contains(h) && Number(h.tagName[1]) <= max && h.textContent?.trim())
-      .map((h) => ({ level: Number(h.tagName[1]), text: h.textContent!.trim(), go: () => h.scrollIntoView({ block: "start", behavior: "smooth" }) }));
+      .map((h) => ({ level: Number(h.tagName[1]), text: h.textContent!.trim(), go: () => h.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }) }));
   }, [editor, root, self, max]);
   const [headings, setHeadings] = useState<Heading[]>(read);
   // Who may read what is behind a link in a heading.

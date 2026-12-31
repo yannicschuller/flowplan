@@ -10,6 +10,9 @@ import { CheckCircle, Circle, Copy, Info, Warning, XCircle, type Icon } from "@p
 import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 
+// Ties a field to what is wrong with it, said elsewhere in the step (`id`).
+export const invalid = (id: string, wrong: boolean) => (wrong ? { "aria-invalid": true, "aria-describedby": id } : {});
+
 export type Tile<V extends string> = { value: V; label: string; description?: string; icon: Icon };
 // Radio tiles (the feature assistant's look, app/feature-assistant.css).
 export function SetupTiles<V extends string>({ legend, tiles, value, onChange }: { legend: string; tiles: Tile<V>[]; value: V; onChange: (value: V) => void }) {

@@ -33,9 +33,13 @@ export function ProgressLine({ progress }: { progress: Progress }) {
             ? t(`Wird verarbeitet … ${percent} %`, `Processing … ${percent} %`)
             : t("Wird verarbeitet …", "Processing …");
   return (
-    <div className="import-wizard-progress" role="status">
-      <progress max={1} value={progress.share ?? undefined} />
+    <div className="import-wizard-progress">
+      <progress max={1} value={progress.share ?? undefined} aria-label={t("Fortschritt", "Progress")} />
       <span>{text}</span>
+      {/* Only the phase is read out, not every page and percent. */}
+      <span className="sr-only" role="status">
+        {progress.phase === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Wird verarbeitet …", "Processing …")}
+      </span>
     </div>
   );
 }

@@ -17,7 +17,8 @@ const dayIn = (ms: number, zone: string) => localOf(ms, zone).slice(0, 10);
 // A month with a day around it, whatever the zone.
 const spanOf = (month: string) => ({ from: Math.max(0, Date.parse(`${month}-01T00:00:00Z`) - DAY), to: Date.parse(`${addMonths(`${month}-01`, 1)}T00:00:00Z`) + DAY });
 
-export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; onPick: (start: number) => void }) {
+// `takeFocus`: come back to, so the focus goes to the chosen time or the day's heading.
+export function SlotPicker({ load, zone, onZone, lastDay, start, takeFocus, onPick }: { load: (from: number, to: number) => Promise<number[]>; zone: string; onZone: (zone: string) => void; lastDay: number; start: number | null; takeFocus?: boolean; onPick: (start: number) => void }) {
   const t = useT();
   const id = useId();
   const [now] = useState(() => Date.now());
@@ -25,7 +26,7 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
   const asked = useRef(new Set<string>());
   const [first, setFirst] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [day, setDay] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(() => (start === null ? null : dayIn(start, zone)));
   const today = dayIn(now, zone),
     last = dayIn(lastDay, zone);
   const fetchMonth = useCallback(
@@ -82,6 +83,12 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
   const zones = useMemo(() => [...new Set([zone, ...timeZones()])], [zone]);
   const dayName = shown && new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${shown}T00:00:00Z`));
   const clock = useMemo(() => new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ timeStyle: "short", timeZone: zone })), [zone]);
+  const part = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (first && takeFocus && document.activeElement === document.body) (part.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? part.current?.querySelector("h2"))?.focus();
+    // Once, when the times are there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first]);
   if (!first) return <p role={error ? "alert" : "status"}>{error ?? t("Freie Zeiten werden geladen …", "Loading free times …")}</p>;
   return (
     <div className="booking-picker">
@@ -113,8 +120,8 @@ export function SlotPicker({ load, zone, onZone, lastDay, start, onPick }: { loa
           </select>
         </div>
       </div>
-      <section className="booking-times" aria-labelledby={`${id}-day`}>
-        <h2 id={`${id}-day`} aria-live="polite">
+      <section ref={part} className="booking-times" aria-labelledby={`${id}-day`}>
+        <h2 id={`${id}-day`} tabIndex={-1} aria-live="polite">
           {dayName ?? t("Keine freien Zeiten", "No free times")}
         </h2>
         {!shown && <p className="muted">{t("Hier ist gerade nichts frei. Schau später noch einmal vorbei.", "Nothing is free here right now. Please look again later.")}</p>}

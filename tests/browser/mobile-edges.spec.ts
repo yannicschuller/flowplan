@@ -71,7 +71,7 @@ test("toast, save pill and focus bar keep above the tab bar and the home indicat
   // Focus mode: no tab bar; the bar above the home indicator, the toast
   // above the bar, the pill above the home indicator.
   await page.keyboard.press("ControlOrMeta+Alt+z");
-  const focusBar = page.getByRole("status", { name: "Fokusmodus" });
+  const focusBar = page.getByRole("group", { name: "Fokusmodus" });
   await expect(focusBar).toBeVisible();
   await expect(page.locator(".mobile-tab-bar")).toBeHidden();
   await showNotes(page);
@@ -102,7 +102,7 @@ test("the comments panel pads the home indicator once", async ({ page }, info) =
   expect(await panel()).toEqual({ bottom: 56 + SAFE_BOTTOM, padding: 20 });
   // Without the bar (focus mode) it reaches the edge and pads for it.
   await page.keyboard.press("ControlOrMeta+Alt+z");
-  await expect(page.getByRole("status", { name: "Fokusmodus" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Fokusmodus" })).toBeVisible();
   expect(await panel()).toEqual({ bottom: 0, padding: 20 + SAFE_BOTTOM });
 });
 

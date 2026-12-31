@@ -49,6 +49,13 @@ test("a publication with sub-pages: tree, search, drawer and the publisher's swi
     await menu.click();
   } else await expect(menu).toBeHidden();
   await expect(nav).toBeVisible();
+  if (!phone) {
+    // Past the tree with the first Tab stop (#2025).
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Zum Inhalt", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Unterseite Alpha", level: 1 })).toBeFocused();
+  }
   // The current page, two levels down: marked, its parents open.
   await expect(nav.getByRole("link", { name: "Unterseite Alpha" })).toHaveAttribute("aria-current", "page");
   const caret = nav.getByRole("button", { name: "Kapitel A zuklappen" });

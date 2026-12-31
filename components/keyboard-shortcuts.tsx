@@ -139,6 +139,8 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Textkommentar", "Text comment"), keys: [k("Mod+Alt+M")] },
         { label: t("Zeile zur Aufgabe machen, dann Status wechseln: offen → in Arbeit → erledigt", "Turn the line into a task, then change its status: open → in progress → done"), keys: [k("Mod+L")] },
         { label: t("Block verschieben", "Move the block"), keys: [k("Mod+Shift+ArrowUp"), k("Mod+Shift+ArrowDown")] },
+        // Tab alone indents (WCAG 2.1.2: the way out is told).
+        { label: t("Den Text verlassen", "Leave the text"), keys: ["Esc, Esc, Tab"] },
         { label: t("Abschnitt (in der Überschrift) oder aufklappbaren Block ein- oder ausklappen", "Collapse or expand the section (in the heading) or the toggle"), keys: [k("Mod+Alt+Enter")] },
         // Formulas (#446).
         { label: t("Formel im Satz: zwischen Dollarzeichen schreiben", "Inline formula: write it between dollar signs"), keys: ["$x^2$"] },
@@ -289,6 +291,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Sprechen, solange du stumm bist (halten)", "Talk while muted (hold)"), keys: [t("Leertaste", "Space||key")] },
         { label: t("Vollbild (in „Groß anzeigen“)", "Full screen (in “Show large”)"), keys: ["F"] },
         { label: t("Zurück neben die Seite", "Back beside the page"), keys: ["Esc"] },
+        { label: t("Anruf ablehnen (Fokus in der Karte des Anrufs)", "Decline a call (focus in the call's card)"), keys: ["Esc"] },
       ],
     },
     {

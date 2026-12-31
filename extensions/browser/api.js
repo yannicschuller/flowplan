@@ -152,11 +152,27 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
     box.append(body, close);
     shadow.append(box);
     (document.body || document.documentElement).append(host);
-    // "Saving …" stays until the result replaces it (at most a minute).
-    const wait = kind === "error" ? 9000 : kind === "busy" ? 60000 : 4500;
-    let timer = setTimeout(() => host.remove(), wait);
-    box.addEventListener("mouseenter", () => clearTimeout(timer));
-    box.addEventListener("mouseleave", () => (timer = setTimeout(() => host.remove(), wait)));
+    // "Saving …" stays until the result replaces it (at most a minute), a
+    // link long enough to reach it with the keyboard. Under the pointer or
+    // with the focus in it, it stays.
+    const wait = kind === "error" ? 9000 : kind === "busy" ? 60000 : link ? 10000 : 4500;
+    const held = { mouse: false, focus: false };
+    let timer = 0;
+    const hold = (what, on) => {
+      held[what] = on;
+      clearTimeout(timer);
+      if (!held.mouse && !held.focus) timer = setTimeout(() => host.remove(), wait);
+    };
+    hold("mouse", false);
+    box.addEventListener("mouseenter", () => hold("mouse", true));
+    box.addEventListener("mouseleave", () => hold("mouse", false));
+    box.addEventListener("focusin", () => hold("focus", true));
+    box.addEventListener("focusout", () => hold("focus", false));
+    box.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      host.remove();
+    });
   }
   // Shows it in the tab; false where the browser keeps extensions out
   // (its own pages, the web stores).

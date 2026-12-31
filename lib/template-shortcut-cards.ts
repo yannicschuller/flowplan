@@ -279,6 +279,14 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
+        "title": "Den Text verlassen",
+        "mac": "Esc, Esc, Tab",
+        "pc": "Esc, Esc, Tab",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
         "title": "Abschnitt (in der Überschrift) oder aufklappbaren Block ein- oder ausklappen",
         "mac": "⌥ ⌘ ↵",
         "pc": "Ctrl + Alt + Enter",
@@ -668,6 +676,14 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
         "title": "Move the block",
         "mac": "⇧ ⌘ ↑ / ⇧ ⌘ ↓",
         "pc": "Ctrl + Shift + ↑ / Ctrl + Shift + ↓",
+        "area": "Editor"
+      }
+    },
+    {
+      "cells": {
+        "title": "Leave the text",
+        "mac": "Esc, Esc, Tab",
+        "pc": "Esc, Esc, Tab",
         "area": "Editor"
       }
     },

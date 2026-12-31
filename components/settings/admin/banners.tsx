@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { AdminBanner, Banner } from "@/lib/instance-banners";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
@@ -39,6 +40,7 @@ export function BannersSection() {
   const t = useT();
   const [banners, setBanners] = useState<AdminBanner[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const inline = useInlineForm<HTMLFormElement>(draft && (draft.id ?? "new"));
   const [error, setError] = useState("");
   const [status, run] = useSaveState();
   const act = async (body: Record<string, unknown>) => {
@@ -137,6 +139,7 @@ export function BannersSection() {
       )}
       {draft ? (
         <form
+          ref={inline.form}
           className="admin-banner-form"
           aria-label={t("Banner bearbeiten", "Edit banner")}
           onSubmit={(e) => {

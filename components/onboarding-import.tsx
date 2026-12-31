@@ -147,15 +147,11 @@ export function ImportPanel({
         <p className="muted">{t("Importieren dürfen nur Mitglieder mit Bearbeitungsrechten. Du kannst diesen Schritt überspringen.", "Only members who may edit can import. You can skip this step.")}</p>
       )}
       {progress && (
-        <div className="import-sources-progress" role="status">
-          <progress max={1} value={progress.share ?? undefined} />
-          <span>
-            {progress.phase === "upload"
-              ? t(`Hochladen … ${Math.round((progress.share || 0) * 100)} %`, `Uploading … ${Math.round((progress.share || 0) * 100)} %`)
-              : progress.share
-                ? t(`Wird verarbeitet … ${Math.round(progress.share * 100)} %`, `Processing … ${Math.round(progress.share * 100)} %`)
-                : t("Wird verarbeitet …", "Processing …")}
-          </span>
+        <div className="import-sources-progress">
+          <progress max={1} value={progress.share ?? undefined} aria-label={t("Fortschritt", "Progress")} />
+          {/* Only the phase is read out, not every percent. */}
+          <span role="status">{progress.phase === "upload" ? t("Wird hochgeladen …", "Uploading …") : t("Wird verarbeitet …", "Processing …")}</span>
+          {(progress.phase === "upload" || !!progress.share) && <span>{Math.round((progress.share || 0) * 100)} %</span>}
         </div>
       )}
       {done && !busy && (

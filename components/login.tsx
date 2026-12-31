@@ -23,6 +23,7 @@ import { startAppSignIn } from "@/lib/app-sign-in";
 import { appDeviceKey, desktopOnMac, desktopPasskeySignIn, markSignedIn } from "@/lib/native-app";
 import { AuthLayout } from "./auth-layout";
 import { AuthFooter } from "./auth-screen";
+import { useFocusOnChange } from "./focus-after";
 import {
   availableSignInWays,
   chooseSignInWays,
@@ -260,13 +261,16 @@ export default function Login({
     return () => window.removeEventListener("hashchange", update);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // The form opened with "Mit E-Mail und Passwort": the cursor in the address.
+  // The form opened with "Mit E-Mail und Passwort", "Konto erstellen" or
+  // "Vergessen?": the cursor in its first field.
   useEffect(() => {
-    if (formOpen && focusEmail.current) {
+    if ((formOpen || mode !== "signin") && focusEmail.current) {
       focusEmail.current = false;
-      emailRef.current?.focus();
+      emailRef.current?.form?.querySelector<HTMLInputElement>("input:not([readonly])")?.focus();
     }
-  }, [formOpen]);
+  }, [formOpen, mode]);
+  // Any other step at its heading.
+  const heading = useFocusOnChange<HTMLHeadingElement>(restoring ? "restore" : mode, true);
   // Signed in: back to where the visitor wanted to go. A new account keeps
   // the invitation link it came with: signed in, the page takes the
   // invitation over (app/page.tsx), as the address is not confirmed yet.
@@ -420,6 +424,7 @@ export default function Login({
     if (how === "bridge") event.preventDefault();
   };
   const switchTo = (next: Mode) => {
+    focusEmail.current = next === "register" || next === "forgot";
     setMode(next);
     setMessage("");
     setNotice("");
@@ -668,7 +673,7 @@ export default function Login({
           <p className="sr-only" role="status" aria-live="polite">
             {entering ? (busy === "register" ? t("Konto wird erstellt …", "Creating account …") : t("Anmeldung läuft …", "Signing in …")) : ""}
           </p>
-          <h1>
+          <h1 ref={heading} tabIndex={-1}>
             {title[0]}
             {title[1] && (
               <>

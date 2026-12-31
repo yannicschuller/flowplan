@@ -198,7 +198,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           connect: t("Verbindet …", "Connecting …"),
           download: t("Lädt die Sicherung …", "Downloading the backup …"),
           check: t("Wird geprüft …", "Checking …"),
-          files: t(`Dateien ${progress.filesDone} / ${progress.filesTotal}`, `Files ${progress.filesDone} / ${progress.filesTotal}`),
+          files: t("Dateien", "Files"),
           apply: t("Wird übernommen …", "Applying …"),
           done: t("Fertig", "Done||state"),
           error: t("Fehlgeschlagen", "Failed"),
@@ -358,9 +358,13 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
         </form>
       )}
       {(uploaded || running) && (
-        <div className="move-progress" role="status" aria-live="polite">
+        <div className="move-progress">
           <div className="move-progress-head">
-            <span>{phase}</span>
+            {/* Only the phase is read out, not the numbers. */}
+            <span>
+              <span role="status">{phase}</span>
+              {!uploaded && progress?.phase === "files" && ` ${progress.filesDone} / ${progress.filesTotal}`}
+            </span>
             {uploaded ? <span>{`${size(uploaded.done)} / ${size(uploaded.total)}`}</span> : progress && progress.bytesTotal ? <span>{`${size(progress.bytesDone)} / ${size(progress.bytesTotal)}`}</span> : null}
           </div>
           <span className="admin-usage-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label={t("Fortschritt", "Progress")}>

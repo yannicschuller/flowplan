@@ -87,7 +87,7 @@ Was aus einer Nachricht entstanden ist, steht als Verweis unter ihr.
 
 ## Threads {since=0.14.0}
 
-**Im Thread antworten** öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle. Antworten erscheinen nur dort, außer du setzt **Auch in den Kanal senden**. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt.
+**Im Thread antworten** öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; <kbd>Esc</kbd> schließt ihn {since=0.17.2}. Antworten erscheinen nur dort, außer du setzt **Auch in den Kanal senden**. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt.
 
 ## Benachrichtigungen {since=0.14.0}
 

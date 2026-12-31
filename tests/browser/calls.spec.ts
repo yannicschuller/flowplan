@@ -186,6 +186,8 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     // The ring: accepted from the toast, the conversation opens beside the call.
     const ring = other.getByRole("alert").filter({ hasText: "ruft dich an" });
     await expect(ring).toBeVisible({ timeout: 30_000 });
+    // The card takes no focus by itself (someone may be writing).
+    expect(await ring.evaluate((el) => el.contains(document.activeElement))).toBe(false);
     await ring.getByRole("button", { name: "Annehmen" }).click();
     await expect(other.locator(".side-panel-call .call-tile")).toHaveCount(2, { timeout: 15_000 });
     await expect(other.locator("[data-chat-message]").filter({ hasText: "hat einen Anruf gestartet" })).toBeVisible({ timeout: 15_000 });

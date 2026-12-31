@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
+import { focusSoon } from "../focus-after";
 import { useT } from "../i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
@@ -118,6 +119,7 @@ export function GuestMeeting({ token }: { token: string }) {
     return () => window.removeEventListener("pagehide", bye);
   }, [me, token]);
 
+  const waiting = useRef<HTMLHeadingElement>(null);
   async function knock() {
     setBusy(true);
     setError(null);
@@ -125,6 +127,7 @@ export function GuestMeeting({ token }: { token: string }) {
       const answer = await ask<Me>("/api/meet/guest/knock", { t: token, name });
       setMe(answer);
       setState("waiting");
+      focusSoon(() => waiting.current);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -205,17 +208,17 @@ export function GuestMeeting({ token }: { token: string }) {
             </form>
           )}
           {me && state === "waiting" && (
-            <div className="meet-state" data-tone="wait" role="status">
+            <div className="meet-state" data-tone="wait">
               <span className="meet-pulse" aria-hidden>
                 <span />
                 <span />
                 <span />
               </span>
-              <h2>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
+              <h2 ref={waiting}>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
               <p>{t("Gleich lässt dich jemand herein. Lass diese Seite offen.", "Someone will let you in shortly. Keep this page open.")}</p>
-              {position !== null && (
-                <p className="meet-position">{position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}</p>
-              )}
+              <p className={position === null ? "sr-only" : "meet-position"} role="status">
+                {position === null ? "" : position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}
+              </p>
             </div>
           )}
           {me && (state === "admitted" || state === "incall") && !callRuns && (
