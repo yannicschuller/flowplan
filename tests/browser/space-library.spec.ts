@@ -267,7 +267,17 @@ test("dragging a library's name reorders, it does not open it (#2014)", async ({
   const first = page.locator(".sidebar .nav-section[data-space-id]").first();
   await expect(section.locator("a.space-open")).toBeVisible();
   await expect(first).not.toHaveAttribute("data-space-id", f.spaceId);
-  await section.locator("a.space-open").dragTo(first.locator(".nav-section-title"), { targetPosition: { x: 60, y: 3 } });
+  // The first move starts the drag before the target scrolls into view: with
+  // many spaces of other specs the sidebar is longer than the window, and the
+  // browser picks up what then lies under the pointer.
+  await section.locator("a.space-open").hover();
+  await page.mouse.down();
+  const box = (await section.locator("a.space-open").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 + 8, box.y + box.height / 2 + 4, { steps: 3 });
+  const title = first.locator(".nav-section-title");
+  await title.hover({ position: { x: 60, y: 6 }, force: true });
+  await title.hover({ position: { x: 60, y: 3 }, force: true });
+  await page.mouse.up();
   await expect(first).toHaveAttribute("data-space-id", f.spaceId);
   await expect(page).not.toHaveURL(/#library/);
   await section.locator("a.space-open").click();
