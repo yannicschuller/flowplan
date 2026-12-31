@@ -431,7 +431,7 @@ test("the order of a view compared by computed cells comes from a worker thread,
     views: [...schema.views, { id: "twice", name: "Doppelt", type: "table", filters: [], sorts: [{ field: "twice", direction: "desc" }] }],
   });
   await exportJira(owner, { pageId: child });
-  const window = async (offset: number) => (await windowRows(owner, table, { view: "twice", offset, limit: 3 })) as { total: number; rows: { id: string }[] };
+  const window = async (offset: number) => (await windowRows(owner, table, { view: "twice", offset, limit: 3 })) as unknown as { total: number; rows: { id: string }[] };
   const here = [await inThread(() => window(0)), await inThread(() => window(3))];
   assert.ok(here[1].rows.length);
   assert.deepEqual(await inWorker(() => window(0)), here[0]);
