@@ -9718,6 +9718,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Manage space");
     },
   },
+  // "Parent space" in a space's settings and its question about access (#2014).
+  ...["", "-question"].map((part) => ({
+    id: `space-parent${part}`,
+    group: "Dialogs" as const,
+    title: part ? "Move a space into another: who gets or loses access" : "Space settings: parent space",
+    covers: ["components/space-parent.tsx", ...(part ? [] : ["components/space-manager.tsx"])],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const name = `Travel guides ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", ...at, name });
+      const parent = (await ctx.command({ action: "space.create", ...at, name: `Libraries ${ctx.variant.id}`, private: true })).id as string;
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await openSpaceMenu(page, name);
+      await page.getByRole("menuitem", { name: "Edit space …" }).click();
+      const settings = dialog(page, "Manage space").first();
+      const choice = settings.getByRole("combobox", { name: "Parent space" });
+      await choice.locator(`option[value="${parent}"]`).waitFor({ state: "attached" });
+      await choice.selectOption(parent);
+      if (!part) return void (await choice.scrollIntoViewIfNeeded());
+      await settings.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Move", exact: true }).waitFor();
+    },
+  })),
   // Git export of a space (#35) with its switch for sub-spaces (#1708).
   {
     id: "space-git-export",

@@ -10878,7 +10878,7 @@
     "– Lege im übergeordneten Bereich über ⋯ → Unterbereich hinzufügen für jedes Regal einen Unterbereich an.",
     "– Schalte in seinen Einstellungen unter Lesen und Bibliothek die Option Als Bibliothek anzeigen ein.",
     "Ein Klick auf den Unterbereich öffnet dann sein Regal statt der Übersichtsseite. In Bibliothek steht es neben allen anderen Regalen, direkt nach dem Bereich, in dem es liegt; Suche, Weiterlesen und die Navigation im Buch gelten auch dort. Der übergeordnete Bereich muss selbst keine Bibliothek sein. Ist er eine, gehören die Seiten eines Unterbereichs trotzdem nicht zu seinen Büchern: Unterbereiche stehen in seiner Übersicht unter Unterbereiche und sind nur dann eigene Regale, wenn du sie dafür einschaltest.",
-    "Einen vorhandenen obersten Bereich in einen anderen zu legen geht bisher nur über die API (space.move mit parentId). In der App legst du den Unterbereich neu an und verschiebst die Bücher dorthin: Seiten auswählen am alten Bereich, dann Verschieben."
+    "Einen vorhandenen Bereich legst du in seinen Einstellungen unter Allgemein → Übergeordneter Bereich in einen anderen, mit allen Büchern und Unterbereichen. Vorher steht dort, was sich am Zugriff ändert."
    ]
   },
   {
@@ -20038,7 +20038,7 @@
    "heading": "Reihenfolge und Menü",
    "anchor": "reihenfolge-und-menue",
    "paragraphs": [
-    "Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs Nach oben oder Nach unten. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht bisher nur über die API (space.move).",
+    "Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs Nach oben oder Nach unten. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das machst du in den Einstellungen.",
     "Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit ⋯ an seiner Zeile, mit der Kontextmenü-Taste oder auf dem Handy durch langes Drücken. Es zeigt nur, was du darfst:",
     "– Öffnen und Einstellungen … (wie das Zahnrad auf der Übersichtsseite)",
     "– Neue Seite und Unterbereich hinzufügen in diesem Unterbereich",
@@ -20046,6 +20046,20 @@
     "– Alle aufklappen / Alle zuklappen: seine Seiten und Unterbereiche darunter",
     "– Link kopieren, Offline behalten, Als Markdown exportieren … und Im Web veröffentlichen … (einen ganzen Bereich veröffentlichen) {since=0.16.0}",
     "– Löschen (für alle, die ihn verwalten), mit derselben Rückfrage wie unten"
+   ]
+  },
+  {
+   "slug": "subspaces",
+   "page": "Unterbereiche",
+   "heading": "In einen anderen Bereich verschieben",
+   "anchor": "in-einen-anderen-bereich-verschieben",
+   "paragraphs": [
+    "Unter ⋯ → Bereich bearbeiten … → Allgemein → Übergeordneter Bereich legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit Kein übergeordneter Bereich auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.",
+    "Nach Speichern fragt Flowplan nach und nennt, wer Zugriff bekommt oder verliert:",
+    "– Ohne eigene Rechte folgt der Bereich seinem neuen Platz: Es sehen ihn alle, die den übergeordneten Bereich sehen, auf der obersten Ebene das ganze Team. Rechte, die ein Bereich der obersten Ebene an einzelne Personen, Gruppen oder Gäste vergeben hat, ruhen, solange er in einem anderen liegt.",
+    "– Mit eigenen Rechten sehen ihn weiterhin nur die Berechtigten.",
+    "– Wer den übergeordneten Bereich verwaltet, verwaltet auch den Bereich darin.",
+    "Namen stehen in der Frage nur, wenn du die Zugriffslisten beider Bereiche einsehen darfst. Rückgängig in der Meldung danach legt den Bereich zurück. Die Meldung bietet es nur an, wenn du ihn auch zurück verschieben darfst."
    ]
   },
   {
@@ -33805,7 +33819,7 @@
     "– In the parent space, create a sub-space for each shelf with ⋯ → Add sub-space.",
     "– In its settings, switch on Show as library under Reading and library.",
     "A click on the sub-space then opens its shelf instead of the overview page. Library lists it beside all other shelves, right after the space it sits in; search, Continue reading and the navigation in a book work there as well. The parent space does not have to be a library itself. If it is one, the pages of a sub-space still do not belong to its books: its overview lists them under Sub-spaces, and each is a shelf of its own only when you switch it on.",
-    "Putting an existing top-level space into another one is only possible through the API so far (space.move with parentId). In the app, create the sub-space and move the books there: Select pages on the old space, then Move."
+    "You put an existing space into another one in its settings under General → Parent space, with all its books and sub-spaces. Before that, Flowplan says what changes about access."
    ]
   },
   {
@@ -42965,7 +42979,7 @@
    "heading": "Order and menu",
    "anchor": "order-and-menu",
    "paragraphs": [
-    "The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use Move up or Move down in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; so far only the API does that (space.move).",
+    "The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use Move up or Move down in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; you do that in its settings.",
     "Open the menu by right-clicking the sub-space, with ⋯ on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:",
     "– Open and Settings… (like the gear on the overview page)",
     "– New page and Add sub-space in this sub-space",
@@ -42973,6 +42987,20 @@
     "– Expand all / Collapse all: its pages and the sub-spaces below",
     "– Copy link, Keep offline, Export as Markdown … and Publish on the web … (publish a whole space) {since=0.16.0}",
     "– Delete (for whoever manages it), with the same question as below"
+   ]
+  },
+  {
+   "slug": "subspaces",
+   "page": "Sub-spaces",
+   "heading": "Move into another space",
+   "anchor": "move-into-another-space",
+   "paragraphs": [
+    "Under ⋯ → Edit space … → General → Parent space you put a space into another one, a sub-space into another parent, or with No parent space at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.",
+    "After Save, Flowplan asks first and names who gets or loses access:",
+    "– Without access of its own, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.",
+    "– With access of its own, still only the people listed see it.",
+    "– Whoever manages the parent space also manages the space in it.",
+    "The question shows names only if you may see the access lists of both spaces. Undo in the message afterwards puts the space back. The message offers it only if you may move the space back."
    ]
   },
   {

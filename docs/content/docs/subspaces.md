@@ -28,7 +28,7 @@ Zeig einen Unterbereich in seinen Einstellungen unter **Lesen und Bibliothek** a
 
 ## Reihenfolge und Menü {since=0.13.2}
 
-Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs **Nach oben** oder **Nach unten**. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht bisher nur über die API (`space.move`).
+Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs **Nach oben** oder **Nach unten**. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das machst du [in den Einstellungen](#in-einen-anderen-bereich-verschieben).
 
 Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an seiner Zeile, mit der Kontextmenü-Taste oder auf dem Handy durch langes Drücken. Es zeigt nur, was du darfst:
 
@@ -38,6 +38,18 @@ Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an
 - **Alle aufklappen** / **Alle zuklappen**: seine Seiten und Unterbereiche darunter
 - **Link kopieren**, [Offline behalten](/what-works-offline#offline-behalten), **Als Markdown exportieren …** und **Im Web veröffentlichen …** ([einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)) {since=0.16.0}
 - **Löschen** (für alle, die ihn verwalten), mit derselben Rückfrage wie unten
+
+## In einen anderen Bereich verschieben {since=0.17.2}
+
+Unter **⋯ → Bereich bearbeiten … → Allgemein → Übergeordneter Bereich** legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit **Kein übergeordneter Bereich** auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.
+
+Nach **Speichern** fragt Flowplan nach und nennt, wer Zugriff bekommt oder verliert:
+
+- **Ohne eigene Rechte** folgt der Bereich seinem neuen Platz: Es sehen ihn alle, die den übergeordneten Bereich sehen, auf der obersten Ebene das ganze Team. Rechte, die ein Bereich der obersten Ebene an einzelne Personen, Gruppen oder Gäste vergeben hat, ruhen, solange er in einem anderen liegt.
+- **Mit eigenen Rechten** sehen ihn weiterhin nur die Berechtigten.
+- Wer den übergeordneten Bereich verwaltet, verwaltet auch den Bereich darin.
+
+Namen stehen in der Frage nur, wenn du die Zugriffslisten beider Bereiche einsehen darfst. **Rückgängig** in der Meldung danach legt den Bereich zurück. Die Meldung bietet es nur an, wenn du ihn auch zurück verschieben darfst.
 
 ## Wer was sieht {since=0.13.0}
 

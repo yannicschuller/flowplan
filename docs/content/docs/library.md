@@ -29,7 +29,7 @@ Auch ein [Unterbereich](/subspaces) kann eine Bibliothek sein. So stehen viele R
 
 Ein Klick auf den Unterbereich öffnet dann sein Regal statt der Übersichtsseite. In **Bibliothek** steht es neben allen anderen Regalen, direkt nach dem Bereich, in dem es liegt; Suche, **Weiterlesen** und die Navigation im Buch gelten auch dort. Der übergeordnete Bereich muss selbst keine Bibliothek sein. Ist er eine, gehören die Seiten eines Unterbereichs trotzdem nicht zu seinen Büchern: Unterbereiche stehen in seiner Übersicht unter **Unterbereiche** und sind nur dann eigene Regale, wenn du sie dafür einschaltest.
 
-Einen vorhandenen obersten Bereich in einen anderen zu legen geht bisher nur über die API (`space.move` mit `parentId`). In der App legst du den Unterbereich neu an und verschiebst die Bücher dorthin: **Seiten auswählen** am alten Bereich, dann **Verschieben**.
+Einen vorhandenen Bereich legst du in seinen Einstellungen unter **Allgemein → Übergeordneter Bereich** in einen anderen, mit allen Büchern und Unterbereichen. Vorher steht dort, [was sich am Zugriff ändert](/subspaces#in-einen-anderen-bereich-verschieben).
 
 ## Arbeitsbereich als Bibliothek {since=0.12.0}
 

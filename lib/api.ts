@@ -264,6 +264,7 @@ import {
 import { saveSpaceGitExport, sweepSpaceGitCopies } from "./space-git-export";
 import { reorderChildSpaces, reorderSpaces, SPACE_ORDER, visibleSpaces } from "./space-order";
 import { moveSubspace, saveSpaceOverview, subspaceParent } from "./subspaces";
+import { spaceMoveCheck } from "./space-move";
 import {
   coverSchema,
   appearanceSchema,
@@ -2357,6 +2358,10 @@ async function runCommand(
         result = await moveSubspace(user, s, b.parentId === null ? null : uuid.parse(b.parentId));
         break;
       }
+      // Where it may go and who gets or loses access there (lib/space-move.ts).
+      case "space.moveCheck":
+        result = await spaceMoveCheck(user, b);
+        break;
       // The order of the spaces in the sidebar (lib/space-order.ts).
       case "space.reorder":
         result = await reorderSpaces(user, b);
@@ -6349,6 +6354,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads where a space may go (#2014).
+        "space.moveCheck",
         // Only reads what a folder has before an upload into it (#1660).
         "folder.checkTree",
         // Only reads what a template would bring (#653).

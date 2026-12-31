@@ -28,7 +28,7 @@ Show a sub-space as a [library](/library#gather-shelves-in-one-space) in its set
 
 ## Order and menu {since=0.13.2}
 
-The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; so far only the API does that (`space.move`).
+The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; you do that [in its settings](#move-into-another-space).
 
 Open the menu by right-clicking the sub-space, with **⋯** on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:
 
@@ -38,6 +38,18 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 - **Expand all** / **Collapse all**: its pages and the sub-spaces below
 - **Copy link**, [Keep offline](/what-works-offline#keep-offline), **Export as Markdown …** and **Publish on the web …** ([publish a whole space](/publishing#publish-a-whole-space)) {since=0.16.0}
 - **Delete** (for whoever manages it), with the same question as below
+
+## Move into another space {since=0.17.2}
+
+Under **⋯ → Edit space … → General → Parent space** you put a space into another one, a sub-space into another parent, or with **No parent space** at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.
+
+After **Save**, Flowplan asks first and names who gets or loses access:
+
+- **Without access of its own**, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.
+- **With access of its own**, still only the people listed see it.
+- Whoever manages the parent space also manages the space in it.
+
+The question shows names only if you may see the access lists of both spaces. **Undo** in the message afterwards puts the space back. The message offers it only if you may move the space back.
 
 ## Who sees what {since=0.13.0}
 

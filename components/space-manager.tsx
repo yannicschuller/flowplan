@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { SpaceAppearance } from "./space-appearance";
 import { SpaceGitExport } from "./space-git-export";
+import { SpaceParentRow, askSpaceMove, type SpaceParent } from "./space-parent";
 import { useId, useState } from "react";
 import { loadView } from "./load-view";
 import { BookOpen, GearSix, PaintBrush, Trash, UsersThree } from "@phosphor-icons/react";
@@ -29,8 +30,10 @@ export function SpaceManager({
   manageAccess = false,
   parentName,
   pages = [],
+  mayMove = false,
   onClose,
   onDone,
+  onMoved,
 }: {
   space: Space;
   // A sub-space (#818): the name of the space it sits in, and its pages
@@ -49,6 +52,10 @@ export function SpaceManager({
   counts?: { pages: number; days: number };
   onClose: () => void;
   onDone: () => Promise<unknown>;
+  // Whether the caller manages the space and sees it: shows "Übergeordneter
+  // Bereich" (#2014). `back`: whether they could move it back.
+  mayMove?: boolean;
+  onMoved?: (to: SpaceParent, back: boolean) => void;
 }) {
   const t = useT();
   const [removing, setRemoving] = useState(purge || remove),
@@ -63,6 +70,11 @@ export function SpaceManager({
     // "Seiten in diesem Bereich öffnen zum" (#938, lib/page-mode.ts).
     [pageMode, setPageMode] = useState<SpacePageMode>(spacePageModeOf(space.page_mode) ?? "personal"),
     [confirmation, setConfirmation] = useState(""),
+    // The space it lies in, moved with "Speichern".
+    [current] = useState<SpaceParent>({ id: space.parent_id ?? null, name: parentName ?? "" }),
+    [parent, setParent] = useState(current),
+    // Goes up with a saved change when what follows it is refused.
+    [version, setVersion] = useState(space.version || 1),
     // A sub-space's overview page and where its pages go when it is deleted.
     [description, setDescription] = useState(space.description ?? ""),
     [overview, setOverview] = useState(space.overview || "wiki"),
@@ -84,15 +96,15 @@ export function SpaceManager({
       options={[
         {
           value: "team",
-          title: t(`Wie „${parentName ?? ""}“`, `Like “${parentName ?? ""}”`),
+          title: t(`Wie „${parent.name}“`, `Like “${parent.name}”`),
           hint: t("Alle, die den übergeordneten Bereich sehen – Änderungen dort gelten auch hier", "Everyone who sees the parent space – changes there apply here too"),
         },
         {
           value: "private",
           title: t("Eigene Rechte", "Own access"),
           hint: t(
-            `Nur die unten Genannten – auch wer „${parentName ?? ""}“ sieht, sieht „${space.name}“ nicht`,
-            `Only those listed below – even someone who sees “${parentName ?? ""}” does not see “${space.name}”`,
+            `Nur die unten Genannten – auch wer „${parent.name}“ sieht, sieht „${space.name}“ nicht`,
+            `Only those listed below – even someone who sees “${parent.name}” does not see “${space.name}”`,
           ),
         },
       ]}
@@ -118,12 +130,16 @@ export function SpaceManager({
   async function submit() {
     setBusy(true);
     setError("");
+    let updated = false;
     try {
+      const moving = managing && parent.id !== current.id;
+      const move = moving ? await askSpaceMove(t, space, parent, visibility === "private" ? "private" : "team") : null;
+      if (moving && !move) return;
       if ((removing && !purge) || duplicating) await flushOpenDocuments();
       await api("/api/command", {
         action: duplicating ? "space.duplicate" : purge ? "space.purge" : removing ? "space.delete" : "space.update",
         spaceId: space.id,
-        version: space.version || 1,
+        version,
         name: name.trim(),
         private: visibility === "private",
         visibility,
@@ -134,13 +150,23 @@ export function SpaceManager({
         confirmName: confirmation,
         ...(sub && removing && !purge ? { pagesTo } : {}),
       });
+      if (managing) {
+        updated = true;
+        setVersion(version + 1);
+      }
       // The overview of a sub-space (#818), when changed.
       if (sub && !removing && !duplicating && (description !== (space.description ?? "") || overview !== (space.overview || "wiki") || (overview === "page" && overviewPage !== space.overview_page)))
         await api("/api/command", { action: "space.overview", spaceId: space.id, description, overview, ...(overview === "page" ? { overviewPage } : {}) });
+      if (move) {
+        await api("/api/command", { action: "space.move", workspaceId: space.workspace_id, spaceId: space.id, parentId: parent.id });
+      }
       await onDone();
       onClose();
+      if (move) onMoved?.(parent, move.back);
     } catch (error) {
       setError((error as Error).message);
+      // Saved, but not moved: what is behind the dialog shows the former.
+      if (updated) void onDone();
     } finally {
       setBusy(false);
     }
@@ -310,6 +336,7 @@ export function SpaceManager({
                     )}
                   </>
                 )}
+                {mayMove && <SpaceParentRow spaceId={space.id} current={current} value={parent} disabled={busy} onChange={setParent} onError={setError} />}
               </SettingsGroup>
               <SettingsGroup className="sd-embed">
                 <SettingsBlock>
@@ -371,7 +398,7 @@ export function SpaceManager({
               hint={t("Wer den Bereich sieht, der Schutz seiner Seiten und was KI darin darf.", "Who sees the space, the protection of its pages and what AI may do in it.")}
             >
               {errorLine}
-              {sub ? (
+              {parent.id ? (
                 <SettingsGroup title={t("Wer hat Zugriff?", "Who has access?")}>
                   <SettingsBlock>{visibilityCards}</SettingsBlock>
                   {visibility === "private" && space.visibility !== "private" && (

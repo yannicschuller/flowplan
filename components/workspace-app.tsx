@@ -4444,6 +4444,22 @@ export default function WorkspaceApp({
   // A library (#329) starts folded: its tree opens by hand (so:<space>).
   const foldSpace = (id: string, fold: boolean) =>
     folds.change(boot.spaces.find((sp) => sp.id === id)?.library ? { [`so:${id}`]: !fold } : { [`s:${id}`]: fold });
+  // A space put into another one in its settings (#2014): its new place is
+  // unfolded, with undo for whoever may move it back.
+  const spaceMoved = (space: Space, to: { id: string | null; name: string }, back: boolean) => {
+    const reveal = (parentId: string | null | undefined) => {
+      const parent = boot.spaces.find((sp) => sp.id === parentId);
+      if (!parent) return;
+      const chain = [parent, ...spaceAncestors(boot.spaces, parent)];
+      folds.change(Object.fromEntries(chain.map((sp) => (sp.parent_id ? [`so:${sp.id}`, true] : [`s:${sp.id}`, false]))));
+    };
+    reveal(to.id);
+    const text = to.id ? t(`„${space.name}“ liegt jetzt in „${to.name}“.`, `“${space.name}” is now in “${to.name}”.`) : t(`„${space.name}“ liegt jetzt auf der obersten Ebene.`, `“${space.name}” is now at the top level.`);
+    if (!back) return void showToast({ text });
+    showUndo(text, async () => {
+      if (await act({ action: "space.move", workspaceId: boot.workspace.id, spaceId: space.id, parentId: space.parent_id ?? null })) reveal(space.parent_id);
+    });
+  };
   const journalFolders = useMemo(() => journalFolds(folds.keys), [folds.keys]);
   // The way to the open page unfolds, for this visit only (not stored):
   // nothing else folds. Folding one of those pages by hand closes it.
@@ -10276,8 +10292,10 @@ export default function WorkspaceApp({
           manageAccess={boot.workspace.role === "owner"}
           parentName={spaceManager.space.parent_id ? boot.spaces.find((sp) => sp.id === spaceManager.space.parent_id)?.name : undefined}
           pages={activePages.filter((p) => p.space_id === spaceManager.space.id && !p.parent_id && !p.parent_row_id).map((p) => ({ id: p.id, title: p.title }))}
+          mayMove={manageableSpaces.has(spaceManager.space.id) && boot.spaces.some((sp) => sp.id === spaceManager.space.id)}
           onClose={() => setSpaceManager(null)}
           onDone={refresh}
+          onMoved={(to, back) => spaceMoved(spaceManager.space, to, back)}
         />
       )}
       <Modal sheet

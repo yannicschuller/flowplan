@@ -29,7 +29,7 @@ A [sub-space](/subspaces) can be a library too. That way many shelves sit togeth
 
 A click on the sub-space then opens its shelf instead of the overview page. **Library** lists it beside all other shelves, right after the space it sits in; search, **Continue reading** and the navigation in a book work there as well. The parent space does not have to be a library itself. If it is one, the pages of a sub-space still do not belong to its books: its overview lists them under **Sub-spaces**, and each is a shelf of its own only when you switch it on.
 
-Putting an existing top-level space into another one is only possible through the API so far (`space.move` with `parentId`). In the app, create the sub-space and move the books there: **Select pages** on the old space, then **Move**.
+You put an existing space into another one in its settings under **General → Parent space**, with all its books and sub-spaces. Before that, Flowplan says [what changes about access](/subspaces#move-into-another-space).
 
 ## A workspace as a library {since=0.12.0}
 

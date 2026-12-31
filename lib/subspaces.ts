@@ -133,31 +133,41 @@ export async function subspaceParent(user: Identity, workspaceId: string, parent
   return parent;
 }
 
-// "space.move" { spaceId, parentId }: a sub-space into another space of the
-// workspace (or a sub-space to the top level with parentId null) – by its
-// managers who can see it and may write in the new parent. Never below
-// itself, never deeper than SUBSPACE_DEPTH.
-export async function moveSubspace(user: Identity, space: Space, parentId: unknown) {
+// What a space must be to be moved at all (canManageSpace() comes first).
+export async function requireMovableSpace(user: Identity, space: Space) {
   if (space.deleted_at) throw new HttpError(409, "Den Bereich zuerst wiederherstellen.");
   if ((space as { encrypted?: number }).encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
   if (!(await spaceRole(user, space))) throw new HttpError(403, "Nur wer den Bereich sehen darf, kann ihn verschieben.");
+}
+
+// Whether `space` may go into `parentId` (null: to the top level), and the
+// new parent: for its managers who can see it and may write there. Never
+// below itself, never deeper than SUBSPACE_DEPTH. lib/space-move.ts asks the
+// same for the places it offers, also for a space as it would be after a move.
+export async function checkSpaceMove(user: Identity, space: Space, parentId: string | null): Promise<Space | null> {
+  await requireMovableSpace(user, space);
   // Out of a private space it inherits from: by who manages that one.
   const { requireTakeOut } = await import("./private-spaces");
   if (parentId === null) {
-    if (!space.parent_id) return { ok: true };
-    await requireTakeOut(user, space, null);
-    // At the top level it keeps who sees it: its own access stays private,
-    // an inherited one becomes the team's – only for who manages the workspace.
-    await run("UPDATE spaces SET parent_id=NULL,version=version+1 WHERE id=?", space.id);
-    return { ok: true };
+    if (space.parent_id) await requireTakeOut(user, space, null);
+    return null;
   }
   const parent = await subspaceParent(user, space.workspace_id, parentId);
-  if (parent.id === space.id || (await storedAncestors(parent)).some((s) => s.id === space.id))
-    throw new HttpError(400, "Ein Bereich kann nicht in sich selbst liegen.");
+  const above = await storedAncestors(parent);
+  if (parent.id === space.id || above.some((s) => s.id === space.id)) throw new HttpError(400, "Ein Bereich kann nicht in sich selbst liegen.");
   if (space.visibility === "team") await requireTakeOut(user, space, parent);
-  const depth = (await storedAncestors(parent)).length + 1;
-  if (depth + (await storedHeight(space.id)) > SUBSPACE_DEPTH) throw new HttpError(409, "Unterbereiche gehen höchstens drei Ebenen tief.");
-  await run("UPDATE spaces SET parent_id=?,version=version+1 WHERE id=?", parent.id, space.id);
+  if (above.length + 1 + (await storedHeight(space.id)) > SUBSPACE_DEPTH) throw new HttpError(409, "Unterbereiche gehen höchstens drei Ebenen tief.");
+  return parent;
+}
+
+// "space.move" { spaceId, parentId }: a space into another one of the
+// workspace, or a sub-space to the top level with parentId null. At the top
+// level it keeps who sees it: its own access stays private, an inherited
+// one becomes the team's.
+export async function moveSubspace(user: Identity, space: Space, parentId: string | null) {
+  const parent = await checkSpaceMove(user, space, parentId);
+  if (!parent && !space.parent_id) return { ok: true };
+  await run("UPDATE spaces SET parent_id=?,version=version+1 WHERE id=?", parent?.id ?? null, space.id);
   return { ok: true };
 }
 

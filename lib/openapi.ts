@@ -152,7 +152,7 @@ export const commandActionNames = [
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "tabSet.create", "tabSet.update", "tabSet.delete",
   "account.deletePlan", "account.delete", "account.keepLink",
-  "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
+  "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move", "space.moveCheck",
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "folder.checkTree", "folder.createTree", "file.move", "file.moveCheck", "file.copy",
   // Links to collect files (#1661, lib/collect-links.ts).
   "collect.create", "collect.update", "collect.renew", "collect.delete", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.movePlaces", "page.import",
@@ -290,6 +290,7 @@ const collectLink = z.object({
 const teamHosts = z.array(z.object({ id: uuid, priority: z.number().int().min(0).max(2).optional() })).max(APPOINTMENT_LIMITS.people);
 const teamType = appointmentType.extend({ together: z.boolean().optional(), hosts: teamHosts.optional(), open: z.boolean().optional() });
 type ActionDoc = { action: string; summary: string; description?: string; input: z.ZodObject; result?: z.ZodType };
+const movePeople = z.object({ total: z.number().int(), names: z.array(z.string()) });
 const okResult = z.object({ ok: z.literal(true) });
 // Several tags at once (#1874, lib/tag-bulk-server.ts).
 const tagUses = { pages: z.number().int(), records: z.number().int(), elsewhere: z.number().int(), below: z.number().int() };
@@ -1197,15 +1198,38 @@ export const commandActions: ActionDoc[] = [
   },
   {
     action: "space.move",
-    summary: "Move a sub-space into another space",
+    summary: "Move a space into another space or to the top level",
     description:
-      "Space owners (also of a space it sits in) and workspace owners, who can see the sub-space and have editor rights in the new parent. `parentId: null` makes it a top-level space. Never into itself or below itself, and at most 3 levels below a top-level space (409). A sub-space with inherited access then follows the new parent's access.",
+      "Space owners (also of a space it sits in) and workspace owners, who can see the space and have editor rights in the new parent. Moves a sub-space or a top-level space; `parentId: null` makes it a top-level space. Never into itself or below itself, and at most 3 levels below a top-level space (409). With inherited access (`visibility: team`) it then follows the new parent's access, and grants of its own rest until it is a top-level space again; with own access nothing changes about who sees it. space.moveCheck says beforehand who gets or loses access.",
     input: z.object({
       action: z.literal("space.move"),
       spaceId: uuid,
       parentId: uuid.nullable(),
     }),
     result: okResult,
+  },
+  {
+    action: "space.moveCheck",
+    summary: "Where a space may go and what that changes about access",
+    description:
+      "Same rights as space.move. `spaces`: the possible parents with the `path` of the spaces above that the caller sees; `top`: whether it may lie at the top level. With `parentId` also `move`: `access` (`own` list, as the `parent`, or the whole `team`), `change` (who `gains` or `loses` access, now also `writes`, or only `reads`; a total and at most 5 names each; null when the caller may not see who has access to one of the two spaces) and `back` (whether the caller could move it back). `private`: the visibility to count with, when it is about to change too. Changes nothing.",
+    input: z.object({
+      action: z.literal("space.moveCheck"),
+      spaceId: uuid,
+      parentId: uuid.nullable().optional(),
+      private: z.boolean().optional(),
+    }),
+    result: z.object({
+      top: z.boolean(),
+      spaces: z.array(z.object({ id: uuid, name: z.string(), path: z.array(z.string()) })),
+      move: z
+        .object({
+          access: z.enum(["own", "parent", "team"]),
+          change: z.object({ gains: movePeople, loses: movePeople, writes: movePeople, reads: movePeople }).nullable(),
+          back: z.boolean(),
+        })
+        .nullable(),
+    }),
   },
   {
     action: "space.update",
