@@ -9670,6 +9670,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 .cell-check-text::after,
 .cell-check-text > textarea {
   grid-area: 1 / 1;
+  box-sizing: border-box;
   min-width: 0;
   min-height: 30px;
   margin: 0;
@@ -9680,6 +9681,9 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: 20px;
+  /* Not a field's own: both break their lines at the same place. */
+  letter-spacing: inherit;
+  text-rendering: inherit;
   overflow-wrap: anywhere;
 }
 .cell-check-text > textarea {

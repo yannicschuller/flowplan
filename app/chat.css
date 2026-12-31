@@ -430,6 +430,8 @@
 }
 .chat-message-gutter time {
   visibility: hidden;
+  /* "7:32 PM" in two lines would push the messages apart. */
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--muted);
   line-height: 22px;

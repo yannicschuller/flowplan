@@ -36,6 +36,16 @@ test("a checklist's items are renamed, removed and kept without Enter", async ({
   const list = page.getByRole("group", { name: "Liste" });
   await expect(list).toBeVisible({ timeout: 30_000 });
 
+  // One line beside its tick, a long text in full: the field is as high as
+  // its lines.
+  const long = "Brot vom Bäcker am Markt, dazu die kleinen Brötchen, falls es noch welche gibt";
+  await list.getByRole("textbox", { name: "Punkt „Eier“" }).fill(long);
+  const fields = await list.locator(".cell-check-text > textarea").evaluateAll((all) => all.map((el) => ({ inside: el.clientHeight, text: el.scrollHeight, line: parseFloat(getComputedStyle(el).lineHeight), padding: parseFloat(getComputedStyle(el).paddingTop) * 2 })));
+  for (const f of fields) expect(f.text, JSON.stringify(f)).toBeLessThanOrEqual(f.inside);
+  expect(fields[0].inside, "one line").toBeLessThan(fields[0].line * 2 + fields[0].padding);
+  expect(fields[2].inside, "several lines").toBeGreaterThanOrEqual(fields[0].inside);
+  await list.getByRole("textbox", { name: "Punkt „Eier“" }).fill("Eier");
+
   // A typo, saved with Enter; the tick stays.
   const milk = list.getByRole("textbox", { name: "Punkt „Milhc“" });
   await milk.fill("Milch");
