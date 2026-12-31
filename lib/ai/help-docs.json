@@ -2332,7 +2332,7 @@
     "Mikrofon an / Stummschalten Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist. Der Pfeil daneben öffnet Geräte und Einstellungen bei Audio. {since=0.17.0}",
     "Kamera an / Kamera aus Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht. Der Pfeil daneben öffnet Video und Hintergrund. {since=0.17.0}",
     "Bildschirm teilen Teilt einen Bildschirm, ein Fenster oder einen Tab – wo der Browser es kann, mit Ton. Bis zu drei Personen teilen gleichzeitig (Bildschirm mit Ton teilen).",
-    "Reagieren (Smiley) Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und Hand heben / Hand senken: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1}",
+    "Reagieren (Smiley) Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und Hand heben / Hand senken: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1} Auf dem Handy öffnen Reagieren und Mehr von unten. {since=0.17.2}",
     "Mehr (⋯) Hintergrund weichzeichnen (oder Virtueller Hintergrund) ein und aus (Hintergrund weichzeichnen), Nur Ton, Geräte und Einstellungen und Werkzeuge. {since=0.14.1}",
     "Auflegen (rot, rechts) Verlässt den Anruf. Geht die letzte Person, ist der Anruf zu Ende.",
     "Geräte und Einstellungen öffnet einen Dialog über der Seite; Personen, Chat und Werkzeuge bleiben an ihrem Platz. Er hat drei Bereiche: {since=0.17.0}",
@@ -2606,8 +2606,8 @@
    "heading": "Lesen und ungelesen",
    "anchor": "lesen-und-ungelesen",
    "paragraphs": [
-    "Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie Neu über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort, ohne neu zu laden.",
-    "Die Seitenleiste zeigt pro Unterhaltung, was auf dich wartet: eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf Alle Nachrichten für jede neue Nachricht), einen Punkt für neue Nachrichten ohne Erwähnung. Ist der Abschnitt Chat eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab Chat {since=0.14.3}.",
+    "Ältere Nachrichten laden beim Hochscrollen nach. Beim Öffnen steht eine Linie Neu über der ersten ungelesenen Nachricht; gelesen ist, was du bis zum Ende gesehen hast. Neue Nachrichten, Änderungen und Reaktionen erscheinen sofort. Weiter oben führt Zur neuesten Nachricht zurück {since=0.17.2}.",
+    "Die Seitenleiste zeigt pro Unterhaltung eine Zahl für Erwähnungen (in Direktnachrichten und Kanälen auf Alle Nachrichten für jede neue Nachricht), einen Punkt für andere neue Nachrichten. Ist der Abschnitt Chat eingeklappt, steht die Summe an seinem Titel, bei Tabs am Tab Chat {since=0.14.3}.",
     "Während jemand schreibt, steht unter der Unterhaltung (und im Thread) „Olga schreibt …“ – nur die Namen, nie Text; wer das nicht möchte, schaltet im Zahnrad einer Unterhaltung Anzeigen, wenn ich schreibe aus. {since=0.14.0}"
    ]
   },
@@ -4864,7 +4864,7 @@
     "Zahl Zahlen mit Format: Währung, Prozent, Dezimalstellen, Tausendertrennzeichen, eigene Einheit (kg, m …); mit Dezimalkomma oder -punkt getippt {since=0.16.0}",
     "Datum Mit oder ohne Uhrzeit und Enddatum, Zeitzone, persönliche Erinnerungen, Wiederholung",
     "Auswahl, Mehrfachauswahl Optionen mit eigener Farbe (siehe unten), z. B. für Status oder Schlagworte",
-    "Checkbox, Checkliste Abhaken; Checklisten mit mehreren Punkten und Fortschritt",
+    "Checkbox, Checkliste Abhaken; Checkliste mit umbenennbaren Punkten {since=0.17.2}",
     "URL, E-Mail, Telefon Anklickbar",
     "Person Mitglieder des Arbeitsbereichs; Zuweisung benachrichtigt",
     "Dateien Anhänge und Bilder direkt am Eintrag",
@@ -25225,7 +25225,7 @@
     "Unmute / Mute Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens Devices and settings at Audio. {since=0.17.0}",
     "Camera on / Camera off Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens Video and background. {since=0.17.0}",
     "Share screen Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once (Sharing a screen with sound).",
-    "React (smiley) A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and Raise hand / Lower hand: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1}",
+    "React (smiley) A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and Raise hand / Lower hand: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} On phones React and More open from the bottom. {since=0.17.2}",
     "More (⋯) Blur background (or Virtual background) on and off (Blurring the background), Audio only, Devices and settings and Tools. {since=0.14.1}",
     "Leave (red, on the right) Leaves the call. When the last person leaves, the call is over.",
     "Devices and settings opens a dialog over the page; people, chat and tools stay where they are. It has three sections: {since=0.17.0}",
@@ -25499,9 +25499,9 @@
    "heading": "Reading and unread",
    "anchor": "reading-and-unread",
    "paragraphs": [
-    "Older messages load as you scroll up. A New line sits above the first unread message; what you saw down to the end counts as read. New messages, edits and reactions appear at once.",
-    "The sidebar shows what waits for you per conversation: a number for mentions (in direct messages and channels set to All messages for every new message), a dot for new messages without a mention. With the Chat section folded, the total shows at its title, with tabs on the Chat tab {since=0.14.3}.",
-    "While someone is writing, \"Olga is typing …\" shows under the conversation (and in the thread) – only names, never text; to hide it, switch off Show when I'm typing in a conversation's gear. {since=0.14.0}"
+    "Older messages load as you scroll up. A New line sits above the first unread message; what you saw to the end is read. New messages, edits and reactions appear at once. Further up, To the latest message leads back down {since=0.17.2}.",
+    "The sidebar shows per conversation a number for mentions (in direct messages and channels set to All messages for every new message), a dot for other new messages. With Chat folded, the total shows at its title, with tabs on the tab {since=0.14.3}.",
+    "While someone is writing, \"Olga is typing …\" shows under the conversation (and in the thread) – names only; to hide it, switch off Show when I'm typing in a conversation's gear. {since=0.14.0}"
    ]
   },
   {
@@ -27757,7 +27757,7 @@
     "Number Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.16.0}",
     "Date With or without time and end date, time zone, personal reminders, recurrence",
     "Select, multi-select Options with a colour each (see below), e.g. for status or tags",
-    "Checkbox, checklist Tick off; checklists with several items and progress",
+    "Checkbox, checklist Tick off; checklists with editable items {since=0.17.2}",
     "URL, e-mail, phone Clickable",
     "Person Members of the workspace; assigning someone notifies them",
     "Files Attachments and images right on the record",

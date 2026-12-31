@@ -5390,8 +5390,8 @@ function DatabaseViewBody({
                   value={r.cells[f.id]}
                   members={members}
                   related={related}
-                  // A multi-select's search stays open for more (#423), several people (#535) and linked records (#1941) too.
-                  onChange={(v, from) => updateCell(r, f, v, from, (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
+                  // A multi-select's search stays open for more (#423), several people (#535), linked records (#1941) and a checklist too.
+                  onChange={(v, from) => updateCell(r, f, v, from, f.type === "checklist" || (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
                   keepRequired={requiredIn(f, r.cells, fields)}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}

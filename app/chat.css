@@ -315,6 +315,46 @@
   overscroll-behavior: contain;
   padding: 8px 0 12px;
 }
+/* Back to the newest message, over the end of the list. */
+.chat-latest {
+  position: relative;
+  z-index: 1;
+  height: 0;
+}
+.chat-latest-button {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  max-width: calc(100% - var(--space-6));
+  padding: 0 var(--space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chat-latest-button > svg {
+  flex: none;
+  color: var(--blue);
+}
+@media (hover: hover) {
+  .chat-latest-button:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .chat-latest-button {
+    min-height: var(--control-touch);
+  }
+}
 .chat-top {
   min-height: 1px;
 }
@@ -390,6 +430,8 @@
 }
 .chat-message-gutter time {
   visibility: hidden;
+  /* "7:32 PM" in two lines would push the messages apart. */
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--muted);
   line-height: 22px;
