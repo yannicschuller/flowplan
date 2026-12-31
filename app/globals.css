@@ -26091,7 +26091,11 @@ h3 .block-reactions {
   display: grid;
   margin-bottom: var(--space-3);
 }
-.graph-sheet .graph-option {
+.graph-days {
+  white-space: nowrap;
+}
+.graph-sheet .graph-option,
+.graph-sheet .graph-places > button {
   min-height: 44px;
 }
 .graph-sheet .graph-days {
