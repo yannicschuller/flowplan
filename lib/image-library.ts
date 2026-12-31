@@ -57,6 +57,12 @@ export const providerOf = (id: ProviderId) => providers[id];
 
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
 const THUMB_MAX_BYTES = 1024 * 1024;
+// What a picture request accepts. "Anything" as the last choice is needed:
+// Openverse's API offers JSON and HTML only and answers a header with
+// nothing but picture types with 406, for its thumbnails too (#1960). What
+// comes is checked by its bytes all the same (pictureType).
+const PICTURE_ACCEPT = "image/webp,image/jpeg,image/png,*/*;q=0.1";
+const COVER_ACCEPT = "image/jpeg,image/png,image/webp,*/*;q=0.1";
 
 /* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts, tests/image-providers-mock.ts) ---------- */
 
@@ -339,7 +345,7 @@ export async function libraryThumbnail(user: Identity, input: { pageId: string; 
   const url = provider.thumbnailUrl(z.string().max(1000).parse(input.src ?? ""));
   if (!url) throw new HttpError(400, "Ungültiges Vorschaubild.");
   const headers = provider.pictureHeaders ? await provider.pictureHeaders(ctx, url) : {};
-  const answer = await ctx.get(url, { headers, maxBytes: THUMB_MAX_BYTES, timeout: 8000, accept: "image/webp,image/jpeg,image/png" });
+  const answer = await ctx.get(url, { headers, maxBytes: THUMB_MAX_BYTES, timeout: 8000, accept: PICTURE_ACCEPT });
   return { type: pictureType(answer, url), data: answer.data };
 }
 const pictureTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -359,7 +365,7 @@ async function download(provider: ImageProvider, ctx: ProviderContext, photo: Pr
   for (const url of photo.downloads) {
     try {
       const headers = provider.pictureHeaders ? await provider.pictureHeaders(ctx, url) : {};
-      const answer = await ctx.get(url, { headers, maxBytes, timeout: 20_000, accept: "image/jpeg,image/png,image/webp" });
+      const answer = await ctx.get(url, { headers, maxBytes, timeout: 20_000, accept: COVER_ACCEPT });
       return { answer, mime: pictureType(answer, url) };
     } catch (error) {
       failure = error;
