@@ -27,6 +27,9 @@ async function fixture(page: Page, title: string) {
   return { host, command, read };
 }
 
+// Read in the page: the locator's allTextContents() crashes the tab of
+// Playwright's Firefox here, on an untouched page too.
+const paragraphs = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.ProseMirror[aria-label="Dokumentinhalt"] p')].map((p) => p.textContent));
 
 test("undo in a toggle's title takes back the title, not the text around it", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Keys of a computer.");
@@ -46,7 +49,7 @@ test("undo in a toggle's title takes back the title, not the text around it", as
   await editor.getByText("Geheim", { exact: true }).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" und lang", { delay: 20 });
-  const texts = () => editor.locator("p").allTextContents();
+  const texts = () => paragraphs(page);
   const typed = ["Intro", "Geheim und lang", "Zweite Zeile", "Ende gut, alles gut"];
   await expect.poll(texts).toEqual(typed);
   // A step of its own in the history.
@@ -92,7 +95,7 @@ test("the menu's undo and redo work in the text and in a toggle's title", async 
     await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F13", commands: [command] });
     await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F13" });
   };
-  const texts = () => editor.locator("p").allTextContents();
+  const texts = () => paragraphs(page);
 
   await editor.getByText("Ende", { exact: true }).click();
   await page.keyboard.press("End");
@@ -159,5 +162,5 @@ test("the toolbar's undo leaves the caret in the title", async ({ page }) => {
   await expect(title).toHaveText("Mehr");
   await page.keyboard.type(" neu");
   await expect(title).toHaveText("Mehr neu");
-  expect(await editor.locator("p").allTextContents()).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
+  expect(await paragraphs(page)).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
 });
