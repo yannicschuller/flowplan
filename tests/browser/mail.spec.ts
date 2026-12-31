@@ -329,6 +329,77 @@ test("mail on a phone: the list, then the reader as its own screen, writing in f
   }
 });
 
+// #1985: a click or tap on an attachment. Pictures and PDFs open in the
+// viewers from their bytes in the browser, everything else is saved.
+test("mail: an attachment's name opens pictures and PDFs in the viewer, saves everything else, uploads nothing", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const phone = info.project.name === "mobile";
+  const host = phone ? "mail-files-phone.flowplan.test" : "mail-files.flowplan.test";
+  const { samplePdf } = await import("../helpers/pdf");
+  const pdf = samplePdf(["Plan"]).toString("base64");
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>window.__ran = true</script></svg>').toString("base64");
+  const part = (type: string, name: string, data: string) =>
+    `--files\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data}\n`;
+  const fake = await startFake(host);
+  fake.deliver(
+    "INBOX",
+    `From: Lena Hoffmann <lena@partner.test>\nTo: anna@${host}\nSubject: Unterlagen\nDate: ${new Date().toUTCString()}\nMessage-ID: <files-1@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nAnbei.\n${part("image/png", "foto.png", png)}${part("application/octet-stream", "raum.pdf", pdf)}${part("image/svg+xml", "logo.svg", svg)}--files--\n`,
+  );
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await page.locator(".mail-list .mail-row", { hasText: "Unterlagen" }).locator("a").click({ timeout: 60_000 });
+    const files = page.getByRole("region", { name: "Anhänge" });
+    const picture = files.getByRole("button", { name: "foto.png öffnen" });
+    await expect(picture).toBeVisible({ timeout: 30_000 });
+    if (phone) expect((await picture.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const uploads: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname.startsWith("/api/files")) uploads.push(request.url());
+    });
+
+    // The picture, by click and by keyboard; Escape closes only the viewer.
+    await picture.click();
+    const image = page.getByRole("dialog", { name: "foto.png" });
+    await expect(image.locator("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(image).toHaveCount(0);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Unterlagen");
+    await expect(picture).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(image).toBeVisible();
+    await image.getByRole("button", { name: "Schließen" }).click();
+    await expect(image).toHaveCount(0);
+
+    // The PDF, sent without a type of its own; Back closes it as well.
+    await files.getByRole("button", { name: "raum.pdf öffnen" }).click();
+    const viewer = page.getByRole("dialog", { name: "raum.pdf" });
+    await expect(viewer.getByText("Seite 1 von 1")).toBeVisible({ timeout: 30_000 });
+    await expect(viewer.getByRole("button", { name: "Anmerken" })).toHaveCount(0);
+    await page.goBack();
+    await expect(viewer).toHaveCount(0);
+    await expect(page.locator("#mail-reader-subject")).toHaveText("Unterlagen");
+
+    // SVG can carry scripts: saved, never opened. The button beside stays.
+    const saved = page.waitForEvent("download");
+    await files.getByRole("button", { name: "logo.svg", exact: true }).click();
+    expect((await saved).suggestedFilename()).toBe("logo.svg");
+    await expect(page.locator(".pdf-viewer, .expand-viewer")).toHaveCount(0);
+    expect(await page.evaluate(() => "__ran" in window)).toBe(false);
+    const again = page.waitForEvent("download");
+    await files.getByRole("button", { name: "raum.pdf herunterladen" }).click();
+    expect((await again).suggestedFilename()).toBe("raum.pdf");
+    expect(uploads).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
 test("mail: a row's own context menu – right-click, the context menu key, mark read and unread, Escape", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The floating menu at the pointer (phones get the same items as a sheet).");

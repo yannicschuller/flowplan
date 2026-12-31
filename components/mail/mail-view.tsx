@@ -674,6 +674,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;
+      // An attachment open over the mail (#1985), the focus on the page behind.
+      if (document.querySelector(".pdf-viewer, .expand-viewer")) return;
       const s = stateRef.current;
       if (s.busy) return;
       const index = s.rows.findIndex((r) => s.selected && r.messages.some((m) => envelopeKey(m) === envelopeKey(s.selected!)));

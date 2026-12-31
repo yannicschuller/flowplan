@@ -12046,6 +12046,32 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-attachment").first().waitFor();
     },
   },
+  // A PDF attachment open in the viewer after a click on its name (#1985);
+  // the mail lies in the archive, so the inbox stays as other scenes know it.
+  {
+    id: "mail-attachment-viewer",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a PDF attachment open in the viewer",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/attachment-viewer.tsx", "components/mail/mail-reader.tsx", "components/pdf-viewer-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      const file = (type: string, name: string, data: Buffer) =>
+        `--files\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data.toString("base64")}\n`;
+      const mail = galleryMailOnce(
+        "attachments",
+        "Archive",
+        `From: Lena Hoffmann <lena@partner.test>\nTo: Ada Lovelace <ada@mail-gallery.flowplan.test>\nSubject: Floor plan\nDate: ${new Date().toUTCString()}\nMessage-ID: <files-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nHi Ada,\n\nhere is the floor plan with a picture.\n${file("image/png", "Room.png", diagramPng(320, 200))}${file("application/pdf", "Floor plan.pdf", samplePdf(["Floor plan, first floor", "Floor plan, second floor"]))}--files--\n`,
+        ["\\Seen"],
+      );
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Archive/${uid}`), mail.uid);
+      await page.getByRole("button", { name: "Open Floor plan.pdf" }).click({ timeout: 20_000 });
+      await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
+    },
+  },
   // Conversations (docs/specs/mail.md "Conversations"): the offer's two
   // mails in one row with its count; opened, the older one folded to a
   // line, the newest open with its own actions.

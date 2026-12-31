@@ -127,6 +127,22 @@ export async function loadPdfFile(file: Blob): Promise<PdfDocument> {
 export function primePdf(src: string, doc: PdfDocument) {
   if (!documents.has(src)) documents.set(src, Promise.resolve(doc));
 }
+// A PDF that exists only in this browser (a mail's attachment, #1985), for
+// the viewer: read from its bytes, never fetched. `release` once it is
+// closed; a moment later, for pages still being drawn.
+export function holdPdf(file: Blob) {
+  const src = URL.createObjectURL(file);
+  const doc = loadPdfFile(file);
+  documents.set(src, doc);
+  doc.catch(() => {}); // The viewer says so.
+  const release = () =>
+    void setTimeout(() => {
+      documents.delete(src);
+      URL.revokeObjectURL(src);
+      void doc.then((d) => d.loadingTask.destroy()).catch(() => {});
+    }, 1000);
+  return { src, release };
+}
 // A canvas draws one page at a time: a new size (zoom) cancels the
 // drawing still in progress.
 const drawing = new WeakMap<HTMLCanvasElement, { cancel: () => void }>();
