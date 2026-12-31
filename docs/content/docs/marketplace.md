@@ -95,7 +95,7 @@ Kommst du aus Flowplan in den Marketplace – über **Mehr Vorlagen im Marketpla
 
 Workflows kommen immer **pausiert, als Entwurf** an. Prüfe sie, ergänze fehlende Angaben und aktiviere sie selbst.
 
-Eine heruntergeladene `.flowplan-template`-Datei übernimmst du unter **Einstellungen → Import & Export → Vorlage aus dem Marketplace** oder in der Vorlagengalerie über **Vorlage importieren**.
+Eine heruntergeladene `.flowplan-template`-Datei übernimmst du unter **Einstellungen → Import & Export → Vorlage aus dem Marketplace** oder in der Vorlagengalerie über **Vorlage importieren**. Oder zieh sie einfach irgendwo in Flowplan hinein: Die Vorschau öffnet sich, auch für Flowlets. Nur in Chat, Mail und Kommentaren bleibt sie ein Anhang. {since=0.17.2}
 
 Flowplan prüft jede Datei selbst noch einmal: Größe (höchstens 25 MB), Aufbau der Datei, Pfade, Kompression und den Inhalt jeder Art – genau wie beim Import aus einer anderen Instanz.
 

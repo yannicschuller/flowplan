@@ -116,6 +116,7 @@ export function PageCommentField({
               setText(e.target.value);
               start();
             }}
+            data-takes-files
             onDragOver={(e) => {
               if (e.dataTransfer.types.includes("Files")) e.preventDefault();
             }}

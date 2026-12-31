@@ -702,6 +702,7 @@ export function CommentComposer({
   const drop = (
     <div
       className="comment-drop"
+      data-takes-files
       onDragOver={(e) => {
         if (attachments && !disabled && e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}

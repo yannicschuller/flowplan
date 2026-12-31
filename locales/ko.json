@@ -21454,6 +21454,7 @@
   "This invite link has expired. Please ask for a new one.": "초대 링크가 만료되었습니다. 새 링크를 요청하세요.",
   "This invite link is not valid.": "올바르지 않은 초대 링크입니다.",
   "This invite link was revoked.": "취소된 초대 링크입니다.",
+  "This is a file from the marketplace. It is switched off on this instance.": "Marketplace에서 받은 파일입니다. 이 인스턴스에서는 Marketplace가 꺼져 있습니다.",
   "This is a folder. Flowplan shows single files; link a file inside it.": "폴더입니다. Flowplan은 개별 파일만 표시하므로 폴더 안의 파일을 링크하세요.",
   "This is a limits file – import it under Limits & retention → Export / import, or put it into a settings file here as “limits”.": "한도 파일입니다. 한도 및 보존 → 내보내기/가져오기에서 가져오거나, 설정 파일에 “limits”로 넣어 여기에서 가져오세요.",
   "This is an internal address. OFFICE_ALLOW_PRIVATE=true allows internal office servers.": "내부 주소입니다. OFFICE_ALLOW_PRIVATE=true로 설정하면 내부 오피스 서버를 허용합니다.",

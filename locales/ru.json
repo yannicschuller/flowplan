@@ -21454,6 +21454,7 @@
   "This invite link has expired. Please ask for a new one.": "Срок действия этой ссылки-приглашения истёк. Попросите новую.",
   "This invite link is not valid.": "Эта ссылка-приглашение недействительна.",
   "This invite link was revoked.": "Эта ссылка-приглашение отозвана.",
+  "This is a file from the marketplace. It is switched off on this instance.": "Это файл из Marketplace, который отключён на этом экземпляре.",
   "This is a folder. Flowplan shows single files; link a file inside it.": "Это папка. Flowplan показывает отдельные файлы; дайте ссылку на файл в ней.",
   "This is a limits file – import it under Limits & retention → Export / import, or put it into a settings file here as “limits”.": "Это файл лимитов – импортируйте его в разделе «Лимиты и хранение → Экспорт / импорт» или поместите его здесь в файл настроек как «limits».",
   "This is an internal address. OFFICE_ALLOW_PRIVATE=true allows internal office servers.": "Это внутренний адрес. OFFICE_ALLOW_PRIVATE=true разрешает внутренние серверы Office.",

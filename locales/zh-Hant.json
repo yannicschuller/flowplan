@@ -21454,6 +21454,7 @@
   "This invite link has expired. Please ask for a new one.": "此邀請連結已過期。請索取一個新連結。",
   "This invite link is not valid.": "此邀請連結無效。",
   "This invite link was revoked.": "此邀請連結已被撤銷。",
+  "This is a file from the marketplace. It is switched off on this instance.": "這是來自 Marketplace 的檔案，此執行個體已關閉 Marketplace。",
   "This is a folder. Flowplan shows single files; link a file inside it.": "這是一個資料夾。Flowplan 只顯示單一檔案；請連結其中的某個檔案。",
   "This is a limits file – import it under Limits & retention → Export / import, or put it into a settings file here as “limits”.": "這是一個限制檔案 – 請在「限制與保留 → 匯出 / 匯入」中匯入，或將其作為 「limits」 放入此處的設定檔案。",
   "This is an internal address. OFFICE_ALLOW_PRIVATE=true allows internal office servers.": "這是內部位址。OFFICE_ALLOW_PRIVATE=true 允許內部 Office 伺服器。",

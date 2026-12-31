@@ -21454,6 +21454,7 @@
   "This invite link has expired. Please ask for a new one.": "यह आमंत्रण लिंक समाप्त हो गया है। कृपया नया माँगें।",
   "This invite link is not valid.": "यह आमंत्रण लिंक मान्य नहीं है।",
   "This invite link was revoked.": "यह आमंत्रण लिंक रद्द कर दिया गया।",
+  "This is a file from the marketplace. It is switched off on this instance.": "यह फ़ाइल Marketplace से है, जो इस इंस्टेंस पर बंद है।",
   "This is a folder. Flowplan shows single files; link a file inside it.": "यह एक फ़ोल्डर है। Flowplan एकल फ़ाइलें दिखाता है; इसके अंदर की किसी फ़ाइल का लिंक दें।",
   "This is a limits file – import it under Limits & retention → Export / import, or put it into a settings file here as “limits”.": "यह एक सीमा फ़ाइल है – इसे सीमाएँ और अवधारण → एक्सपोर्ट / इंपोर्ट के अंतर्गत इंपोर्ट करें, या इसे यहाँ किसी सेटिंग फ़ाइल में “limits” के रूप में डालें।",
   "This is an internal address. OFFICE_ALLOW_PRIVATE=true allows internal office servers.": "यह एक आंतरिक पता है। OFFICE_ALLOW_PRIVATE=true आंतरिक Office सर्वरों की अनुमति देता है।",

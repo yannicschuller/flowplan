@@ -21454,6 +21454,7 @@
   "This invite link has expired. Please ask for a new one.": "Ce lien d’invitation a expiré. Veuillez en demander un nouveau.",
   "This invite link is not valid.": "Ce lien d’invitation n’est pas valide.",
   "This invite link was revoked.": "Ce lien d’invitation a été révoqué.",
+  "This is a file from the marketplace. It is switched off on this instance.": "Ce fichier vient du Marketplace, qui est désactivé sur cette instance.",
   "This is a folder. Flowplan shows single files; link a file inside it.": "C’est un dossier. Flowplan affiche des fichiers individuels ; liez un fichier qu’il contient.",
   "This is a limits file – import it under Limits & retention → Export / import, or put it into a settings file here as “limits”.": "C’est un fichier de limites – importez-le sous Limites et conservation → Export / import, ou placez-le ici dans un fichier de paramètres sous « limits ».",
   "This is an internal address. OFFICE_ALLOW_PRIVATE=true allows internal office servers.": "C’est une adresse interne. OFFICE_ALLOW_PRIVATE=true autorise les serveurs Office internes.",

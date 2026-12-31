@@ -95,7 +95,7 @@ When you come to the marketplace from Flowplan – via **More templates in the m
 
 Workflows always arrive **paused, as a draft**. Check them, fill in what's missing and activate them yourself.
 
-Take over a downloaded `.flowplan-template` file under **Settings → Import & export → Template from the marketplace**, or in the template gallery with **Import template**.
+Take over a downloaded `.flowplan-template` file under **Settings → Import & export → Template from the marketplace**, or in the template gallery with **Import template**. Or just drop it anywhere in Flowplan: the preview opens, for Flowlets too. Only in chat, mail and comments it stays an attachment. {since=0.17.2}
 
 Flowplan checks every file again itself: size (25 MB at most), the file's structure, paths, compression and the content of each kind – just like an import from another instance.
 

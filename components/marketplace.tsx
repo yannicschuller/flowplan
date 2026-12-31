@@ -35,6 +35,7 @@ import {
   instanceReady,
   isImportHash,
   isSubmitReady,
+  packageFile,
   packageFileName,
   packageMessage,
   packageTitle,
@@ -828,6 +829,34 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
     window.addEventListener(FILE_EVENT, onFile);
     return () => window.removeEventListener(FILE_EVENT, onFile);
   }, [config, t]);
+
+  // A package dropped anywhere in the app opens the same preview. Fields that
+  // send files on (`data-takes-files`: chat, mail, comments, the import)
+  // keep it as a file.
+  const drops = !!config && signedIn && !guest;
+  useEffect(() => {
+    if (!drops) return;
+    // Without this the browser opens the file where nothing takes one.
+    const over = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    const drop = (event: DragEvent) => {
+      const file = packageFile(event.dataTransfer?.files ?? []);
+      const target = event.target instanceof Element ? event.target : null;
+      if (!file || target?.closest("[data-takes-files]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // What marked itself as a place to drop on lets go of the mark.
+      for (const type of ["dragleave", "dragend"]) target?.dispatchEvent(new DragEvent(type, { bubbles: true, dataTransfer: event.dataTransfer }));
+      openTemplateFile(file);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop, true);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop, true);
+    };
+  }, [drops]);
 
   if (!config) return null;
   if (!signedIn)
