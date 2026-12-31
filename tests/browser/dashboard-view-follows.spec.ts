@@ -64,6 +64,7 @@ test("a removed tile is offered back, with what was set up in it and at its plac
   await page.goto(`/#page=${board}`);
   const headings = page.locator(".dashboard-tile h2");
   await expect(headings).toHaveText(["Eins", "Zwei", "Drei"], { timeout: 30_000 });
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await page.getByRole("button", { name: "Kachel-Menü" }).nth(1).click();
   await page.getByRole("menuitem", { name: "Entfernen" }).click();
   await expect(headings).toHaveText(["Eins", "Drei"]);
