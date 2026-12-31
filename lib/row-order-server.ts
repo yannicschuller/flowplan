@@ -5,7 +5,7 @@ import { isGuest, requirePage } from "./permissions";
 import { databaseSettings } from "./database-settings";
 import { assertRowAccess, visibleRows } from "./row-access";
 import { hiddenFieldsFor, HIDDEN_FIELD_MESSAGE, stripCells } from "./field-access";
-import { relatedData } from "./related-data";
+import { relatedForView } from "./related-data";
 import { queryRows } from "./database";
 import { cellColumns } from "./database-query";
 import {
@@ -131,9 +131,9 @@ export function swimlane(
 async function sortData(user: Identity, page: Page, fields: Field[], view: View, rows: Row[]) {
   const reads = view.sorts.some((s) => ["relation", "rollup", "formula", "progress"].includes(fields.find((f) => f.id === s.field)?.type || ""));
   if (!reads) return { related: {}, relatedSchemas: {} };
-  const data = await relatedData(user, page, { rootRows: false });
-  if (data.related[page.id]) data.related[page.id] = (await visibleRows(user, page, rows)) as Row[];
-  return data;
+  const { related, relatedSchemas } = await relatedForView(user, page, { fields });
+  if (relatedSchemas[page.id]) related[page.id] = (await visibleRows(user, page, rows)) as Row[];
+  return { related, relatedSchemas };
 }
 export async function moveRow(
   user: Identity,

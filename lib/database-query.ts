@@ -36,7 +36,7 @@ import { isFormattedText } from "./inline-markdown";
 import { ticketId } from "./ticket-ids";
 import { belowPattern } from "./tag-paths";
 import { isTagField } from "./page-properties";
-import { relatedData } from "./related-data";
+import { relatedForQuery, relatedForRows } from "./related-data";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import { pageRole } from "./permissions";
@@ -367,9 +367,10 @@ export type DatabaseQuery = {
   limit?: number;
   now?: Date;
   labels?: QueryLabels;
-  // Related data already read (relatedData()), e.g. for an answer that
+  // Related data already read (relatedForQuery()), e.g. for an answer that
   // sends it along; otherwise read only when a rollup, subtask progress or a
-  // sort or search by a relation needs it.
+  // sort or search by a relation needs it, and only for the records of the
+  // answer where nothing is filtered, sorted or searched by it.
   related?: Related;
   // Properties left out besides those hidden from the person: no values,
   // and nothing filtered or sorted by them.
@@ -449,7 +450,9 @@ export async function queryDatabaseRows(
       return rowRole ? [{ ...r, cells: stripCells(JSON.parse(r.cells) as Row["cells"], hidden), role: rowRole }] : [];
     });
   let related = options.related;
-  const loadRelated = async () => (related ??= needsRelatedRows(fields, view, query) ? await relatedData(user, page) : { related: {}, relatedSchemas: {} });
+  // Linked records by name are for a search and for sorting by a relation.
+  const named = query ? undefined : new Set(fields.filter((f) => f.type !== "relation" || sorts.some((s) => s.field === f.id)).map((f) => f.id));
+  const loadRelated = async () => (related ??= needsRelatedRows(fields, view, query) ? await relatedForQuery(user, page, fields, named) : { related: {}, relatedSchemas: {} });
   // The search (#1170): the records whose cells contain the text, from the
   // index; what it cannot answer stays with queryRows() (`search`).
   let search = query;
@@ -486,8 +489,8 @@ export async function queryDatabaseRows(
   const condition = where ? ` AND (${where.sql})` : "";
   const compute = async (rows: (Row & { role: Role })[]) => {
     if (options.stored) return rows;
-    const { related: rel, relatedSchemas } = await loadRelated();
     const only = options.computeOnly ? new Set(options.computeOnly) : undefined;
+    const { related: rel, relatedSchemas } = related ?? (await relatedForRows(user, page, fields, rows, { only }));
     return rows.map((r) => ({ ...r, cells: computedCells(r, fields, rel, relatedSchemas, now, only) }));
   };
   const slice = <T>(rows: T[]) => (options.limit === undefined ? rows.slice(offset) : rows.slice(offset, offset + options.limit));

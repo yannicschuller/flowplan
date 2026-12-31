@@ -11,7 +11,7 @@
 // back only into properties they may write. Addresses are never logged.
 import { all, one } from "./db";
 import { unwritableFieldIds, visibleFields } from "./field-access";
-import { relatedData } from "./related-data";
+import { readableRecords, schemaReader } from "./related-data";
 import { cellText } from "./cell-text";
 import {
   MAX_ATTENDEES,
@@ -82,12 +82,13 @@ export async function eventExtras(user: Identity, page: Page, fields: Field[], v
   // first e-mail property (only records and properties the person may read).
   let contacts = new Map<string, Guest[]>();
   if (sources.some((f) => f.type === "relation")) {
-    const { related, relatedSchemas } = await relatedData(user, page);
-    for (const field of sources.filter((f) => f.type === "relation" && f.relationPage)) {
-      const schema = relatedSchemas[field.relationPage!] || [];
+    const schemaOf = schemaReader(user, page);
+    for (const target of new Set(sources.flatMap((f) => (f.type === "relation" && f.relationPage ? [f.relationPage] : [])))) {
+      const there = await schemaOf(target);
+      const schema = there?.fields || [];
       const mail = schema.find((f) => f.type === "email");
-      if (!mail) continue;
-      for (const r of related[field.relationPage!] || []) {
+      if (!there || !mail) continue;
+      for (const r of await readableRecords(user, there.page)) {
         const name = nameText(cellText(r.cells[schema[0]?.id || "title"]));
         contacts.set(
           r.id,
