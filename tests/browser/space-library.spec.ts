@@ -231,7 +231,7 @@ test("sub-spaces as shelves inside one space (#2014)", async ({ page }, info) =>
   // The sidebar: the name opens the shelf, the arrow the tree.
   await page.goto("/#home");
   await openNavigation(page, mobile);
-  const row = page.locator(`.sidebar .subspace-row[aria-label="${name}"]`);
+  const row = page.locator(`.sidebar .subspace-row[aria-label^="${name}, "]`);
   const tree = page.locator(".sidebar").getByRole("treeitem", { name: "Norden" });
   await row.getByRole("button", { name: `${name} öffnen`, exact: true }).click();
   await expect(tree).toBeVisible();
