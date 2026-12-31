@@ -39,11 +39,11 @@ import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
+import { useLocalFileViewer } from "../local-file-viewer";
 import { MenuContent, MenuSubContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import { downloadBlob } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
-import { useAttachmentViewer } from "./attachment-viewer";
 import { confirmRemoval } from "./confirm-removal";
 import { FolderIcon, folderName } from "./folder-icon";
 import { moving } from "./undo-move";
@@ -403,12 +403,13 @@ export function MailReader({
 // else (#1985).
 function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onFetch: (file: OmittedAttachment, use: (bytes: Uint8Array) => unknown) => void }) {
   const t = useT();
-  const { show, viewer } = useAttachmentViewer();
+  const { show, viewer } = useLocalFileViewer();
   const save = (file: ParsedAttachment | OmittedAttachment, name: string, bytes: Uint8Array) =>
     downloadBlob(name, new Blob([bytes as BlobPart], { type: file.mimeType || "application/octet-stream" }));
   // The name with its preview or icon, one button.
   const opener = (file: ParsedAttachment | OmittedAttachment, name: string, picture: ReactNode, withBytes: (use: (bytes: Uint8Array) => unknown) => void) => {
-    const viewable = !!attachmentView(file);
+    const view = attachmentView(file),
+      viewable = !!view;
     return (
       <button
         type="button"
@@ -417,7 +418,7 @@ function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; o
         title={viewable ? t(`${name} öffnen`, `Open ${name}`) : t(`${name} herunterladen`, `Download ${name}`)}
         onClick={(event) => {
           const from = event.currentTarget;
-          withBytes((bytes) => (viewable ? show(file, name, bytes, from) : save(file, name, bytes)));
+          withBytes((bytes) => (view ? show(view, name, bytes, from) : save(file, name, bytes)));
         }}
       >
         {picture}

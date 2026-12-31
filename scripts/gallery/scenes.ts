@@ -12070,7 +12070,7 @@ const mailScenes: Scene[] = [
     title: "Mail: a PDF attachment open in the viewer",
     e2eBuild: true,
     realTime: true,
-    covers: ["components/mail/attachment-viewer.tsx", "components/mail/mail-reader.tsx", "components/pdf-viewer-dialog.tsx", ...MAIL_FILES],
+    covers: ["components/local-file-viewer.tsx", "components/mail/mail-reader.tsx", "components/pdf-viewer-dialog.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       const { samplePdf } = await import("../../tests/helpers/pdf");
@@ -13167,6 +13167,19 @@ const secretScenes: Scene[] = [
     covers: secretCovers,
     instanceSettings: {},
     steps: (page, ctx) => openSecretFolder(page, ctx, "tiles"),
+  },
+  {
+    // Decrypted here: the viewer without what needs the server.
+    id: "encrypted-folder-pdf",
+    group: "Pages",
+    title: "A PDF of an encrypted folder open in the viewer",
+    covers: ["components/encrypted-folder.tsx", "components/local-file-viewer.tsx", "components/pdf-viewer-dialog.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      await openSecretFolder(page, ctx, "list");
+      await page.getByRole("button", { name: "Tax return 2025.pdf", exact: true }).click();
+      await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
+    },
   },
   {
     id: "encrypted-folder-versions",

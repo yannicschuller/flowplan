@@ -34,6 +34,7 @@ import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { promptText } from "./confirm-dialog";
+import { useLocalFileViewer } from "./local-file-viewer";
 import { SecretPreview, SecretVersionsDialog, type Preview } from "./encrypted-folder-dialogs";
 import { loadPictures, loadSecretFolder, pictureOf, readSecretFile, renameSecretFile, saveBlob, uploadSecretVersion, zipSecretFolder, type SecretListing } from "./encrypted-files";
 import { FileThumb } from "./file-thumb";
@@ -126,6 +127,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
   // With a finger a long press opens the menu instead of starting a drag.
   const [drags] = useState(() => matchMedia("(pointer: fine)").matches);
   const [picksFolders] = useState(canPickFolders);
+  const pdf = useLocalFileViewer();
   const { menu, setMenu, menuHandlers } = useItemMenu<SecretFile>();
   const input = useRef<HTMLInputElement>(null),
     treeInput = useRef<HTMLInputElement>(null),
@@ -215,10 +217,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
       const bytes = await readSecretFile(spaceId, file.id);
       const blob = (type: string) => new Blob([bytes], { type });
       if (file.kind === "pdf") {
-        const { loadPdfFile, openPdf, primePdf } = await import("./pdf-viewer");
-        const url = URL.createObjectURL(blob("application/pdf"));
-        primePdf(url, await loadPdfFile(blob("application/pdf")));
-        openPdf(url, file.name);
+        await pdf.show({ kind: "pdf", mime: "application/pdf" }, file.name, bytes, null);
       } else if (drawable(file.mime)) setPreview({ kind: "image", name: file.name, url: URL.createObjectURL(blob(file.mime)) });
       else if (file.kind === "video" || file.kind === "audio") setPreview({ kind: file.kind, name: file.name, url: URL.createObjectURL(blob(file.mime)) });
       else if (readableText(file.name, file.mime) && bytes.length <= TEXT_PREVIEW_MAX) setPreview({ kind: "text", name: file.name, text: new TextDecoder().decode(bytes) });
@@ -671,6 +670,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
           </span>
         </p>
       )}
+      {pdf.viewer}
       {preview && <SecretPreview preview={preview} onClose={() => setPreview(null)} />}
       {versions && <SecretVersionsDialog file={versions} folderId={folderId} spaceId={spaceId} canEdit={canEdit} onUpload={(version) => pickVersion({ ...versions, version })} onClose={() => setVersions(null)} />}
       {target && (
