@@ -1,6 +1,7 @@
 // Custom calendar: the months and years of an invented world, with the
-// events of a database on them. The records only hold day numbers
-// (calendar.js); every date people see or type is converted here. The
+// events of a database on them. The records hold day numbers (calendar.js)
+// and, where people want to change dates in the record itself, the same date
+// as year, month and day; what is typed there counts. The
 // block's state is { cal: the calendar, today: the story's today }, so
 // everybody on the page sees the same one. Without a database it is a
 // calendar on its own.
@@ -28,6 +29,8 @@
   let namesOpen = false; // the long list of named years
   let namesFound = null; // those the search found, null: all
   let busy = false;
+  let writing = false; // typed dates on their way into the other properties
+  const written = new Map(); // id → what was written last, never tried twice
 
   let cal = null;
   let calOf = null;
@@ -114,10 +117,13 @@
     const dated = [];
     const undated = [];
     for (const { id, values: v } of list.rows) {
-      const event = { id, title: String(v.title || "").trim() || t("Ohne Titel", "Untitled"), type: v.category || "", start: C.read(v.day), text: v.dateText };
+      const { start, wrong } = C.resolve(cal, v, linked());
+      const event = { id, title: String(v.title || "").trim() || t("Ohne Titel", "Untitled"), type: v.category || "", start, wrong, values: v };
       if (event.start === null) undated.push(event);
       else {
-        const end = C.read(v.end);
+        // A date changed in the record takes the last day along.
+        const last = C.read(v.end);
+        const end = last === null ? null : last + start - (C.read(v.day) ?? start);
         dated.push({ ...event, end: end !== null && end > event.start ? end : event.start });
       }
     }
@@ -127,8 +133,11 @@
   let types = [];
   const colour = (type) => (type ? `var(--kit-${(types.indexOf(type) % COLOURS) + 1})` : "var(--fp-accent)");
   const openRecord = (id) => flowlet.openRecord(SOURCE, id).catch(kit.fail);
-  // The day numbers, and with them the date as text where it is wanted.
-  const values = (start, end) => ({ day: start, ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}) });
+  // The day numbers, and with them the date as numbers and as text where
+  // they are wanted.
+  const LINKED = ["year", "era", "month", "dayOfMonth", "week", "weekday"];
+  const linked = () => LINKED.filter((k) => mapped(k) && (k !== "era" || C.parts(cal, 0).era));
+  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, C.parts(cal, start)[k]])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}) });
   const mapped = (property) => !!kit.info.bindings[SOURCE]?.properties.includes(property);
 
   // Shown at once, taken back when Flowplan refuses it.
@@ -155,7 +164,7 @@
     // An end the record does not have is only written when it is one.
     const stored = list.rows.find((r) => r.id === event.id)?.values.end;
     const last = end > start || C.read(stored) !== null ? end : null;
-    if (start === event.start && end === event.end) return;
+    if (start === event.start && end === event.end && !event.wrong) return;
     try {
       const before = await update(event.id, values(start, last));
       kit.notice(`${kit.clip(event.title, 60)}: ${C.period(cal, start, end)}`, () => update(event.id, before).catch(kit.fail));
@@ -626,17 +635,23 @@
   // What saving does to the dates that are there: said before it happens.
   function consequences(next, dated) {
     if (!cal || !next) return [];
-    const moved = dated.filter((e) => C.shifts(cal, next, e.start));
+    // Dates that are in the record as year, month and day stay as written.
+    const after = (e) => C.resolve(next, e.values, linked()).start ?? e.start;
+    const moved = dated.filter((e) => C.shifts(cal, next, e.start, after(e)));
+    const free = linked().some((k) => k !== "era");
     const lines = [];
     if (moved.length) {
       const e = moved[0];
       lines.push(
-        t(
+        free ? t(
+          `${moved.length === 1 ? "1 Ereignis bekommt" : `${kit.number(moved.length)} Ereignisse bekommen`} ein anderes Datum, zum Beispiel ${quoted(kit.clip(e.title, 60))}: bisher ${C.format(cal, e.start)}, danach ${C.format(next, after(e))}.`,
+          `${moved.length === 1 ? "1 event gets" : `${kit.number(moved.length)} events get`} another date, for example ${quoted(kit.clip(e.title, 60))}: ${C.format(cal, e.start)} until now, ${C.format(next, after(e))} afterwards.`,
+        ) : t(
           `Die Tagesnummern bleiben, deshalb ${moved.length === 1 ? "bekommt 1 Ereignis" : `bekommen ${kit.number(moved.length)} Ereignisse`} ein anderes Datum, zum Beispiel ${quoted(kit.clip(e.title, 60))}: bisher ${C.format(cal, e.start)}, danach ${C.format(next, e.start)}.`,
           `Day numbers stay the same, so ${moved.length === 1 ? "1 event gets" : `${kit.number(moved.length)} events get`} another date, for example ${quoted(kit.clip(e.title, 60))}: ${C.format(cal, e.start)} until now, ${C.format(next, e.start)} afterwards.`,
         ),
       );
-    } else if ([0, cal.length, -1, cal.length * 7 + 3].some((n) => C.shifts(cal, next, n)))
+    } else if (!free && [0, cal.length, -1, cal.length * 7 + 3].some((n) => C.shifts(cal, next, n)))
       lines.push(t("Die Tagesnummern bleiben. Ereignisse, die in einer Datenbank stehen, zeigen danach ein anderes Datum.", "Day numbers stay the same. Events kept in a database will show another date afterwards."));
     const n = storyToday();
     if (n !== null && C.shifts(cal, next, n)) lines.push(t(`Das Heute der Geschichte ist danach: ${C.format(next, n)}.`, `The story's today will be: ${C.format(next, n)}.`));
@@ -921,6 +936,9 @@
     ["End day", t("freiwillig: letzter Tag (Zahl)", "optional: the last day (number)")],
     ["Kind", t("freiwillig: Auswahl für die Farbe", "optional: a select for the colour")],
     ["Date as text", t("freiwillig: Text, bekommt das fertige Datum für deine Tabellen", "optional: a text that gets the written date, for your tables")],
+    ["Year, Month, Day of month", t("freiwillig: Zahlen, um das Datum im Eintrag oder in der Tabelle zu ändern", "optional: numbers, to change the date in the record or the table")],
+    ["Week, Weekday", t("freiwillig: Zahlen, statt „Day of month“", "optional: numbers, instead of “Day of month”")],
+    ["Era", t("freiwillig: Auswahl mit den Namen deiner Zeitalter", "optional: a select with the names of your eras")],
   ];
   function source() {
     if (!list) {
@@ -932,24 +950,52 @@
     if (list.loading && !list.rows.length) return h("p", { key: "loading", class: "fp-muted", role: "status" }, t("Ereignisse werden geladen …", "Loading events …"));
     return list.more ? h("p", { key: "more", class: "fp-muted kit-small" }, t(`${kit.number(list.more)} weitere Einträge sind nicht dabei: Es zählen die ersten 1.000. Eine Ansicht mit Filter grenzt sie ein.`, `${kit.number(list.more)} more entries are left out: the first 1,000 count. A view with a filter narrows them down.`)) : null;
   }
-  // Dates as text that no longer say what the calendar says: after its
-  // settings changed, or a day number was typed into the table.
+  // What a record holds besides its day no longer says what the calendar
+  // says: after a date was typed into it or the calendar changed.
+  function stale(e) {
+    if (e.wrong) return null;
+    const wanted = values(e.start, C.read(e.values.end) === null ? null : e.end);
+    const old = Object.entries(wanted).filter(([k, v]) => (typeof v === "string" ? String(e.values[k] ?? "").trim() !== v : e.values[k] !== v));
+    return old.length ? Object.fromEntries(old) : null;
+  }
+  // A date typed into a record goes into its other properties by itself. A
+  // whole table of them (after new settings) waits for the button.
+  const BY_ITSELF = 10;
+  function follow(old) {
+    const typed = old.filter(({ e }) => C.read(e.values.day) !== e.start);
+    const next = typed.filter(({ e, change }) => written.get(e.id) !== JSON.stringify(change));
+    if (writing || busy || !next.length || typed.length > BY_ITSELF) return;
+    writing = true;
+    setTimeout(async () => {
+      for (const { e, change } of next) {
+        written.set(e.id, JSON.stringify(change));
+        await update(e.id, change).catch(kit.fail);
+      }
+      writing = false;
+      kit.draw();
+    });
+  }
   function outdated(dated) {
-    if (!mapped("dateText") || !canChange()) return null;
-    const old = dated.filter((e) => String(e.text ?? "").trim() !== kit.clip(C.period(cal, e.start, e.end), 480));
-    if (!old.length) return null;
+    const wrong = dated.filter((e) => e.wrong);
+    const hints = wrong.slice(0, 3).map((e) => h("div", { key: `wrong-${e.id}`, class: "kit-row hint" }, h("span", null, t(`Das Datum im Eintrag ${quoted(kit.clip(e.title, 60))} gibt es nicht. Im Kalender bleibt es bei: ${C.format(cal, e.start)}.`, `The date in the record ${quoted(kit.clip(e.title, 60))} does not exist. The calendar keeps: ${C.format(cal, e.start)}.`)), button(t("Eintrag öffnen", "Open the record"), () => openRecord(e.id))));
+    if (!canChange()) return hints;
+    const old = dated.map((e) => ({ e, change: stale(e) })).filter((x) => x.change);
+    follow(old);
+    // Those that are on their way need no button.
+    if (!old.length || (writing && old.length <= BY_ITSELF)) return hints;
     const run = async () => {
       busy = true;
+      kit.draw();
       try {
-        for (const e of old) await update(e.id, { dateText: kit.clip(C.period(cal, e.start, e.end), 480) });
-        kit.notice(t("Die Daten als Text stimmen wieder.", "The dates as text are right again."));
+        for (const { e, change } of old) await update(e.id, change);
+        kit.notice(t("Die Einträge stimmen wieder mit dem Kalender überein.", "The records match the calendar again."));
       } catch (error) {
         kit.fail(error);
       }
       busy = false;
       kit.draw();
     };
-    return h("div", { key: "outdated", class: "kit-row hint" }, h("span", null, t(`Bei ${count(old.length, "1 Ereignis", "# Ereignissen")} fehlt das Datum als Text oder es passt nicht zum Kalender.`, `The date as text of ${count(old.length, "1 event", "# events")} is missing or does not match the calendar.`)), button(busy ? t("Wird übernommen …", "Updating …") : t("Text schreiben", "Write the text"), run, { disabled: busy }));
+    return [...hints, h("div", { key: "outdated", class: "kit-row hint" }, h("span", null, t(`Bei ${count(old.length, "1 Ereignis", "# Ereignissen")} fehlt das Datum im Eintrag oder es passt nicht zum Kalender.`, `The date in the record of ${count(old.length, "1 event", "# events")} is missing or does not match the calendar.`)), button(busy ? t("Wird übernommen …", "Updating …") : t("Datum eintragen", "Write the date"), run, { disabled: busy }))];
   }
   function draws() {
     if (!current()) {
@@ -974,7 +1020,7 @@
       view === "year" ? year(at, found.dated) : month(at, found.dated),
       legend.length ? h("ul", { key: "legend", class: "legend", "aria-label": t("Farben", "Colours") }, legend.map((x) => h("li", { style: { "--c": colour(x) } }, x))) : null,
       found.undated.length ? h("details", { key: "undated" }, h("summary", null, count(found.undated.length, t("1 Eintrag ohne Tag", "1 entry without a day"), t("# Einträge ohne Tag", "# entries without a day"))), h("ul", { class: "events" }, found.undated.slice(0, 50).map((e) => eventItem(e, around)))) : null,
-      outdated(found.dated),
+      ...outdated(found.dated),
       source(),
       kit.meter(),
     ];

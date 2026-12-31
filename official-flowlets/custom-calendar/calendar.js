@@ -210,10 +210,48 @@
   }
   const period = (c, start, end) => (end > start ? `${format(c, start)} – ${format(c, end)}` : format(c, start));
 
-  // Whether a day number gets another date (or weekday) in the other calendar.
-  function shifts(a, b, n) {
+  // A date as numbers a table can hold (and the name of the era): what the
+  // record's optional properties get. Months and weekdays count from 1 there.
+  function parts(c, n) {
+    const d = toDate(c, n);
+    const y = shown(c, d.year);
+    return { year: y.number, era: y.era, month: d.month + 1, dayOfMonth: d.day, week: d.week, weekday: d.weekday + 1 };
+  }
+  // The day of a record: its day number, unless somebody typed another date
+  // into its numbers. `linked`: the ones it has; empty ones count as not
+  // changed. With a day of the month, week and weekday are only shown.
+  // `wrong`: the typed date does not exist, the old one stays.
+  function resolve(c, v, linked) {
+    const old = read(v.day);
+    const was = old === null ? null : parts(c, old);
+    const byDay = linked.includes("dayOfMonth");
+    const typed = {};
+    for (const k of linked) {
+      if (byDay && (k === "week" || k === "weekday")) continue;
+      const value = k === "era" ? text(v.era, 200).trim() : v[k];
+      if (k === "era" ? value : typeof value === "number") typed[k] = value;
+    }
+    const same = (k) => (k === "era" ? typed.era.toLowerCase() === was.era.toLowerCase() : typed[k] === was[k]);
+    const changed = Object.keys(typed).filter((k) => !was || !same(k));
+    if (!changed.length || (changed.length === 1 && changed[0] === "era" && !c.eras)) return { start: old };
+    const d = { ...was, ...typed };
+    const enough = d.year !== undefined && d.month !== undefined && (d.dayOfMonth !== undefined || (d.week !== undefined && d.weekday !== undefined));
+    if (!enough) return { start: old };
+    // Without an era, the latest one that has this year.
+    const eras = c.eras?.filter((e) => (d.era ? e.name.toLowerCase() === d.era.toLowerCase() : yearOf(c, d.year, e.key) !== null));
+    const at = { year: yearOf(c, d.year, eras?.at(-1)?.key), month: d.month - 1 };
+    const byWeek = !byDay && (linked.includes("week") || linked.includes("weekday")) && d.week !== undefined && d.weekday !== undefined;
+    // In another month the weekday and week stay, as far as it has them.
+    const day = at.year === null ? null : byWeek ? dayAt(c, { ...at, week: d.week, weekday: d.weekday - 1 }, !changed.some((k) => k === "week" || k === "weekday")) : d.dayOfMonth;
+    const start = at.year === null || day === null ? null : toNumber(c, { ...at, day });
+    return start === null ? { start: old, wrong: true } : { start };
+  }
+
+  // Whether day n of one calendar has another date (or weekday) than day m,
+  // by default the same number, of the other.
+  function shifts(a, b, n, m = n) {
     const x = toDate(a, n);
-    const y = toDate(b, n);
+    const y = toDate(b, m);
     const [s, u] = [shown(a, x.year), shown(b, y.year)];
     return s.number !== u.number || (!!a.eras && !!b.eras && s.key !== u.key) || x.month !== y.month || x.day !== y.day || x.weekday !== y.weekday || a.week.length !== b.week.length;
   }
@@ -233,5 +271,5 @@
       });
   }
 
-  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, shown, yearOf, anchor, format, heading, period, shifts, lanes };
+  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, shown, yearOf, anchor, format, heading, period, parts, resolve, shifts, lanes };
 })();

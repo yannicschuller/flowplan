@@ -26,7 +26,9 @@ type Module = {
   heading(c: Calendar, at: { year: number; month?: number }): string;
   format(c: Calendar, n: number): string;
   period(c: Calendar, start: number, end: number): string;
-  shifts(a: Calendar, b: Calendar, n: number): boolean;
+  parts(c: Calendar, n: number): { year: number; era: string; month: number; dayOfMonth: number; week: number; weekday: number };
+  resolve(c: Calendar, values: Record<string, unknown>, linked: string[]): { start: number | null; wrong?: boolean };
+  shifts(a: Calendar, b: Calendar, n: number, m?: number): boolean;
   lanes(events: Range[], from: number, to: number): (Range & { lane: number })[];
 };
 runInThisContext(readFileSync(new URL("../official-flowlets/custom-calendar/calendar.js", import.meta.url), "utf8"));
@@ -251,4 +253,50 @@ test("a heading is written like a date, without the day", () => {
   assert.deepEqual(head([{ p: "year", a: "/" }, { p: "monthNumber", a: "/" }, { p: "day" }]), ["on 2764/1", "on 2764"]);
   assert.deepEqual(head([{ p: "day" }]), ["M1, 2764", "2764"]);
   assert.deepEqual(head([{ p: "month" }], 2764, { eras, zero: 4 }), ["on M1, 2764 A.A.", "2764 A.A."]);
+});
+
+test("a date typed into a record counts, whichever numbers it has", () => {
+  const all = [["year", "month", "dayOfMonth"], ["year", "month", "week", "weekday"], ["year", "month", "dayOfMonth", "week", "weekday"]];
+  for (const c of [tendays, uneven])
+    for (const linked of all)
+      for (const n of [-700, -1, 0, 5, 39, 40, 64, 66, 1234]) {
+        const values = { day: n, ...C.parts(c, n) };
+        // Nothing typed: the day number says it, also with empty numbers.
+        assert.deepEqual(C.resolve(c, values, linked), { start: n });
+        assert.deepEqual(C.resolve(c, { day: n, year: null }, linked), { start: n });
+        // A whole other date, for a record with a day and one without.
+        for (const m of [-90, 0, 31, 77, 2000]) {
+          assert.equal(C.resolve(c, { ...values, ...C.parts(c, m) }, linked).start, m);
+          assert.equal(C.resolve(c, { day: null, ...C.parts(c, m) }, linked).start, m);
+        }
+      }
+  const at = { day: 22, ...C.parts(tendays, 22) };
+  assert.deepEqual([at.week, at.weekday, at.month], [3, 3, 1]);
+  assert.equal(C.resolve(tendays, { ...at, week: 4 }, all[1]).start, 32);
+  assert.equal(C.resolve(tendays, { ...at, month: 2 }, all[1]).start, 62);
+  assert.equal(C.resolve(tendays, { ...at, year: 2 }, ["year"]).start, 622);
+  // With a day of the month, week and weekday only show.
+  assert.equal(C.resolve(tendays, { ...at, week: 4 }, all[2]).start, 22);
+  // Not there: the old date stays.
+  assert.deepEqual(C.resolve(tendays, { ...at, month: 16 }, all[0]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, dayOfMonth: 41 }, all[0]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, weekday: 11 }, all[1]), { start: 22, wrong: true });
+  assert.deepEqual(C.resolve(tendays, { ...at, month: 1.5 }, all[0]), { start: 22, wrong: true });
+  // Not complete yet.
+  assert.deepEqual(C.resolve(tendays, { year: 3, month: 2 }, all[0]), { start: null });
+});
+
+test("a date typed into a record: eras by their names", () => {
+  const c = C.make(raw(10, [40, 40], { eras: [{ k: 1, n: "B.R.", from: "", to: 1 }, { k: 2, n: "1st A.A.", from: 1, to: 1041 }, { k: 3, n: "T.L.E.", from: 1, to: 2506 }, { k: 4, n: "A.A.", from: 1042, to: "" }], zero: 4, first: 2709 }))!;
+  const linked = ["year", "era", "month", "dayOfMonth"];
+  const today = { day: 0, ...C.parts(c, 0) };
+  assert.deepEqual([today.year, today.era], [2709, "A.A."]);
+  const lost = C.resolve(c, { ...today, year: 1712, era: "t.l.e. " }, linked).start!;
+  assert.deepEqual([C.parts(c, lost).year, C.parts(c, lost).era], [1712, "T.L.E."]);
+  assert.deepEqual(C.resolve(c, { ...today, era: "1st A.A." }, linked), { start: 0, wrong: true });
+  assert.deepEqual(C.resolve(c, { ...today, era: "Nobody's" }, linked), { start: 0, wrong: true });
+  // Without an era: the one the event is in, or the latest with this year.
+  assert.equal(C.parts(c, C.resolve(c, { day: lost, year: 5, month: 1, dayOfMonth: 1 }, linked).start!).era, "T.L.E.");
+  assert.equal(C.parts(c, C.resolve(c, { year: 5, month: 1, dayOfMonth: 1 }, linked).start!).era, "T.L.E.");
+  assert.equal(C.parts(c, C.resolve(c, { year: 3000, month: 1, dayOfMonth: 1 }, linked).start!).era, "A.A.");
 });

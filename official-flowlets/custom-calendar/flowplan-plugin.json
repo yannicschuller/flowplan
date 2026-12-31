@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Custom calendar",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Ein Kalender für erfundene Welten: eigene Wochen, Monate und Jahre, mit Ereignissen aus einer Datenbank. / A calendar for invented worlds: weeks, months and years of your own, with events from a database.",
   "entry": "index.html",
   "blocks": [
@@ -16,7 +16,13 @@
         "day": { "name": "Day", "type": "number", "required": true },
         "end": { "name": "End day", "type": "number" },
         "category": { "name": "Kind", "type": "select" },
-        "dateText": { "name": "Date as text", "type": "text" }
+        "dateText": { "name": "Date as text", "type": "text" },
+        "year": { "name": "Year", "type": "number" },
+        "month": { "name": "Month", "type": "number" },
+        "dayOfMonth": { "name": "Day of month", "type": "number" },
+        "week": { "name": "Week", "type": "number" },
+        "weekday": { "name": "Weekday", "type": "number" },
+        "era": { "name": "Era", "type": "select" }
       }
     }
   },
