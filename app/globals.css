@@ -18089,6 +18089,12 @@ textarea {
 ::view-transition {
   pointer-events: none;
 }
+/* Only the main pane is a picture meanwhile. With the root captured as well,
+   the picture lay over the sidebar and the top bar: a press there reached
+   <html> instead of the button, and the click was lost (#1249). */
+html[data-view-transition="page"] {
+  view-transition-name: none;
+}
 html[data-view-transition="page"] .split-primary > .main-scroll {
   view-transition-name: fp-main;
 }
