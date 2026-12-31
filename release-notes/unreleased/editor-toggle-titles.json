@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Aufklappbare Blöcke: Der Titel geht nicht mehr verloren, wenn du danach zweimal Enter drückst, am Rand löschst oder Text darin umwandelst. Rückgängig im Titel kürzt in Safari den Text der Seite nicht mehr, und eine in einen eingeklappten Block geholte Zeile bleibt sichtbar.",
-  "en": "Toggles: the title is no longer lost when you press Enter twice after it, delete at the edge or turn text inside into something else. Undo in the title no longer shortens the text of the page in Safari, and a line you pull into a collapsed toggle stays visible.",
-  "fr": "Blocs repliables : le titre ne se perd plus après deux appuis sur Entrée, une suppression au bord ou une transformation du texte. Annuler dans le titre ne raccourcit plus le texte de la page dans Safari, et une ligne ramenée dans un bloc replié reste visible.",
-  "zh": "折叠块：在标题后按两次 Enter、在边缘删除内容或转换其中的文字时，标题不再丢失。在 Safari 中于标题内撤销不再截短页面文字；并入已折叠块的一行也会保持可见。"
+  "de": "Aufklappbare Blöcke: Der Titel geht bei Enter, beim Löschen am Rand oder beim Umwandeln nicht mehr verloren, und eingeholte Zeilen bleiben sichtbar. Rückgängig im Titel kürzt in Safari keinen Text und behält den Cursor. Am Handy führt Enter vom Titel in den Inhalt.",
+  "en": "Toggles: the title is no longer lost on Enter, when deleting at the edge or turning text into something else, and lines pulled in stay visible. Undo in the title no longer shortens text in Safari and keeps the caret. On phones, Enter leads from the title into the content.",
+  "fr": "Blocs repliables : le titre ne se perd plus avec Entrée, une suppression au bord ou une transformation, et une ligne ramenée reste visible. Annuler dans le titre ne raccourcit plus le texte dans Safari et garde le curseur. Sur téléphone, Entrée mène du titre au contenu.",
+  "zh": "折叠块：按 Enter、在边缘删除或转换文字时，标题不再丢失，并入的行保持可见。在 Safari 中于标题内撤销不再截短文字，光标也留在原处。在手机上，按 Enter 会从标题进入内容。"
 }
