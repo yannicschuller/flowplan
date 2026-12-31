@@ -27,7 +27,7 @@ import { browserStorage, readClosedToggles, writeClosedToggles } from "./toggle-
 import { emptyTitleToParagraph, titleToParagraph, toggleAfter } from "./toggle-commands";
 import { nestToggle } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
-import { editorUndo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
+import { editorUndo, keepNativeRedo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { blockIdsKey } from "./block-ids-plugin";
 
@@ -635,7 +635,9 @@ export function toggleNodeView({
   title.addEventListener("beforeinput", (e) => {
     const step = nativeUndoStep(e.inputType);
     if (step || !editable()) e.preventDefault();
-    if (step && title.ownerDocument.activeElement === title) takeBack(step);
+    if (!step || title.ownerDocument.activeElement !== title) return;
+    takeBack(step);
+    if (step === "undo") keepNativeRedo(view);
   });
   title.addEventListener("input", (e) => {
     if ((e as InputEvent).isComposing) return;

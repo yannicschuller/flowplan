@@ -29,6 +29,41 @@ export function editorUndo(view: EditorView, step: UndoStep) {
   else (step === "undo" ? undo : redo)(view.state, view.dispatch);
 }
 
+/** Chrome and Electron: "Edit → Redo" exists only while the browser itself has
+ *  a step to redo. An undo handled here leaves it none, so the menu did
+ *  nothing (no beforeinput came). One step of its own then: a letter typed and
+ *  taken back in an element that is gone again, so redoing it changes nothing
+ *  even where nobody handles it. */
+export function keepNativeRedo(view: EditorView) {
+  const doc = view.dom.ownerDocument;
+  const agent = doc.defaultView?.navigator.userAgent ?? "";
+  if (!/Chrom(e|ium)\//.test(agent) || /\bAndroid\b/.test(agent)) return;
+  const field = doc.activeElement;
+  const selection = doc.getSelection();
+  if (!(field instanceof HTMLElement) || !field.isContentEditable || !selection?.rangeCount || doc.queryCommandEnabled("redo")) return;
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  const quiet = (event: Event) => event.stopImmediatePropagation();
+  const events = ["beforeinput", "input"];
+  const scratch = doc.createElement("span");
+  scratch.textContent = "x";
+  // Out of the text's flow at the window's corner: nothing scrolls to it.
+  scratch.style.cssText = "position:fixed;top:0;left:0";
+  // ProseMirror takes every change of its DOM for typing.
+  const { domObserver } = view as unknown as { domObserver: { stop: () => void; start: () => void } };
+  domObserver.stop();
+  for (const type of events) doc.defaultView!.addEventListener(type, quiet, true);
+  try {
+    field.append(scratch);
+    selection.collapse(scratch.firstChild, 1);
+    if (doc.execCommand("insertText", false, "x")) doc.execCommand("undo");
+  } finally {
+    scratch.remove();
+    for (const type of events) doc.defaultView!.removeEventListener(type, quiet, true);
+    if (anchorNode && focusNode) selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    domObserver.start();
+  }
+}
+
 export const NativeUndo = Extension.create({
   name: "nativeUndo",
   addProseMirrorPlugins() {
@@ -43,7 +78,10 @@ export const NativeUndo = Extension.create({
               if (!step || (event.target as Element | null)?.closest?.("input, textarea")) return false;
               event.preventDefault();
               // Aimed at another field: nothing here may change.
-              if (view.hasFocus() && view.editable) editorUndo(view, step);
+              if (view.hasFocus() && view.editable) {
+                editorUndo(view, step);
+                if (step === "undo") keepNativeRedo(view);
+              }
               return true;
             },
           },
