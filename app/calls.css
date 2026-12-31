@@ -493,7 +493,7 @@
   cursor: pointer;
 }
 .call-effect-own label.button:focus-within {
-  outline: 2px solid var(--focus-border);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .call-effect-own label.button.disabled {

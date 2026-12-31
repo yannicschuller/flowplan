@@ -223,6 +223,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
                 </span>
                 <Button
                   variant="ghost"
+                  aria-label={`${t("Entfernen", "Remove")}: ${d.label || t("App", "App")}`}
                   loading={busy === `app-${d.id}`}
                   onClick={() =>
                     void run(`app-${d.id}`, async () => {

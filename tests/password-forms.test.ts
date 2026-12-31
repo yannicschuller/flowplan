@@ -32,7 +32,7 @@ function passwordForms(file: string, text = readFileSync(file, "utf8")) {
   const ast = parse(text, { sourceType: "module", plugins: ["jsx", "typescript"], errorRecovery: true }) as unknown as Node;
   const found: { line: number; post: boolean; action: boolean }[] = [];
   const isPasswordInput = (opening: Node) => {
-    if (tagName(opening) === "PasswordInput") return true;
+    if (["PasswordInput", "PasswordField"].includes(tagName(opening))) return true;
     const value = tagName(opening) === "input" ? attribute(opening, "type")?.value : null;
     return !!value && /["'`]password["'`]/.test(text.slice(value.start, value.end));
   };

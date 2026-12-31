@@ -1,6 +1,7 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { tr } from "@/lib/locale-tag";
+import { FileButton } from "./file-button";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { useEffect, useState, useCallback } from "react";
@@ -314,23 +315,19 @@ export default function SavedTemplates({
           <option value="">{t("Ohne Kategorie", "No category")}</option>
         </Select>
         {canCreate && (
-          <label className="button compact">
+          <FileButton
+            className="button compact"
+            accept={marketplace ? `.zip,${PACKAGE_EXTENSION},application/zip` : ".zip,application/zip"}
+            inputLabel={t("Vorlagendatei importieren", "Import template file")}
+            disabled={busy}
+            onFiles={([file]) => {
+              // A marketplace package (.flowplan-template): the preview first.
+              if (marketplace && file.name.toLowerCase().endsWith(PACKAGE_EXTENSION)) openTemplateFile(file);
+              else void importFile(file);
+            }}
+          >
             {t("Vorlage importieren", "Import template")}
-            <input
-              type="file"
-              accept={marketplace ? `.zip,${PACKAGE_EXTENSION},application/zip` : ".zip,application/zip"}
-              hidden
-              aria-label={t("Vorlagendatei importieren", "Import template file")}
-              disabled={busy}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                // A marketplace package (.flowplan-template): the preview first.
-                if (file && marketplace && file.name.toLowerCase().endsWith(PACKAGE_EXTENSION)) openTemplateFile(file);
-                else if (file) void importFile(file);
-              }}
-            />
-          </label>
+          </FileButton>
         )}
       </div>
       <label className="checkbox-label">

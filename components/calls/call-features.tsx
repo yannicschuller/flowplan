@@ -115,7 +115,6 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
           <button
             type="button"
             className="button compact"
-            aria-pressed={hidden}
             onClick={() => {
               writeFlag(HIDDEN_KEY, !hidden);
               setHidden(!hidden);

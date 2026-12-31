@@ -18,6 +18,7 @@ import { CopyButton } from "./confirm-button";
 import { CommentComposer, CommentBody } from "./comment-composer";
 import { CommentQuote } from "./comment-quote";
 import { useT } from "./i18n";
+import { focusKeys, tabStop } from "./choice-keys";
 import { Avatar } from "./ui";
 
 export type ThreadEditing = { message: InlineMessage; body: string; content?: CommentNode | null };
@@ -432,15 +433,16 @@ export function CommentColorPicker({
               e.preventDefault();
               e.stopPropagation();
               setOpen(false);
-            }
+            } else focusKeys(e);
           }}
         >
-          {COMMENT_COLORS.map((color) => (
+          {COMMENT_COLORS.map((color, i) => (
             <button
               key={color}
               type="button"
               role="radio"
               aria-checked={color === value}
+              tabIndex={tabStop(i, COMMENT_COLORS.indexOf(value))}
               aria-label={labels[color]}
               title={labels[color]}
               className="comment-color-choice"

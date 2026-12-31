@@ -149,7 +149,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                     </button>
                   )}
                   {moderate && !p.guest && p.speaker && (co || !p.moderator) && (
-                    <button type="button" className="icon-button" aria-pressed={co} title={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} aria-label={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} onClick={() => void run("co-moderator", { user: p.id, on: !co })}>
+                    <button type="button" className="icon-button" title={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} aria-label={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} onClick={() => void run("co-moderator", { user: p.id, on: !co })}>
                       <Crown size={16} weight={co ? "fill" : "regular"} />
                     </button>
                   )}

@@ -28,6 +28,7 @@ import { CopyButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
+import { Select } from "../../select";
 import { Sparkline } from "../../sparkline";
 import { EmptyState, ResponsiveTable, SaveState, SettingRow, StatusBadge, Switch, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
@@ -154,10 +155,10 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
               )}
               <label className="mon-range">
                 <span>{t("Sortieren", "Sort")}</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
+                <Select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
                   <option value="last">{t("zuletzt aufgetreten", "last seen")}</option>
                   <option value="count">{t("Anzahl", "count")}</option>
-                </select>
+                </Select>
               </label>
             </div>
             {!groups.length ? (
@@ -347,13 +348,13 @@ function ErrorGroup({
             ) : (
               <label className="mon-range">
                 <span>{t("Stummschalten", "Mute||error")}</span>
-                <select value="" disabled={busy} onChange={(e) => e.target.value && act({ action: "errors.mute", weeks: Number(e.target.value) })}>
+                <Select value="" disabled={busy} onChange={(e) => e.target.value && act({ action: "errors.mute", weeks: Number(e.target.value) })}>
                   <option value="">{t("nicht stumm", "not muted")}</option>
                   <option value="1">{t("1 Woche", "1 week")}</option>
                   <option value="4">{t("4 Wochen", "4 weeks")}</option>
                   <option value="12">{t("12 Wochen", "12 weeks")}</option>
                   <option value="52">{t("1 Jahr", "1 year")}</option>
-                </select>
+                </Select>
               </label>
             )}
           </div>

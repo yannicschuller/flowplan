@@ -112,7 +112,7 @@ export function RecordMail({ pageId, rowId, refreshKey, addresses, editable }: {
                     <LiveMailLine envelope={e} addresses={addresses} t={t} />
                   </button>
                   {editable && !attachedKeys.has(`${e.account}:${e.uid}:${e.subject}`) && (
-                    <Button size="sm" variant="ghost" icon={<Paperclip aria-hidden />} onClick={() => setAttach(e)}>
+                    <Button size="sm" variant="ghost" icon={<Paperclip aria-hidden />} aria-label={`${t("Anhängen", "Attach||mail")}: ${e.subject || t("(ohne Betreff)", "(no subject)")}`} onClick={() => setAttach(e)}>
                       {t("Anhängen", "Attach||mail")}
                     </Button>
                   )}
@@ -143,7 +143,7 @@ export function RecordMail({ pageId, rowId, refreshKey, addresses, editable }: {
               <li key={e.id} className="record-mail-row">
                 <AttachedMail entry={e} t={t} />
                 {editable && (
-                  <IconButton size="sm" icon={<Trash aria-hidden />} label={t("Vom Eintrag lösen", "Detach from the record")} onClick={() => void remove(e)} />
+                  <IconButton size="sm" icon={<Trash aria-hidden />} label={`${t("Vom Eintrag lösen", "Detach from the record")}: ${e.mail.subject || t("(ohne Betreff)", "(no subject)")}`} onClick={() => void remove(e)} />
                 )}
               </li>
             ))}

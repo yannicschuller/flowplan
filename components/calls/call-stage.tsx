@@ -249,8 +249,7 @@ function TileFrame({
       <span className="call-tile-actions" role="group" aria-label={t(`Aktionen für ${label}`, `Actions for ${label}`)}>
         <button
           type="button"
-          className="call-tile-action"
-          aria-pressed={pinned}
+          className={`call-tile-action${pinned ? " on" : ""}`}
           title={pinned ? t("Nicht mehr anheften", "Unpin") : t("Für dich anheften", "Pin for yourself")}
           aria-label={pinned ? t(`${label} nicht mehr anheften`, `Unpin ${label}`) : t(`${label} für dich anheften`, `Pin ${label} for yourself`)}
           onClick={() => togglePin(tileKey)}
@@ -260,8 +259,7 @@ function TileFrame({
         {view.moderator && (
           <button
             type="button"
-            className="call-tile-action"
-            aria-pressed={spotlit}
+            className={`call-tile-action${spotlit ? " on" : ""}`}
             title={spotlit ? t("Hervorheben beenden", "End the spotlight") : t("Für alle hervorheben", "Spotlight for everyone")}
             aria-label={spotlit ? t(`Hervorheben von ${label} beenden`, `End the spotlight on ${label}`) : t(`${label} für alle hervorheben`, `Spotlight ${label} for everyone`)}
             onClick={() => void session.spotlight(spotlit ? null : tileKey)}

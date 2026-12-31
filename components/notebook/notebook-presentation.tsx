@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CursorClick, Hand, HighlighterCircle, X } from "@phosphor-icons/react";
+import { choiceKeys, ownChoiceKey } from "../choice-keys";
 import { useT } from "../i18n";
 import { InkLayer } from "../ink/ink-layer";
 import { PaperSvg, PdfBackground } from "./paper";
@@ -196,7 +197,7 @@ export function NotebookPresentation({
   );
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+      if ((event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]") || ownChoiceKey(event)) return;
       const k = shortcutLetter(event);
       if (k === "Escape") {
         event.preventDefault();
@@ -355,14 +356,14 @@ export function NotebookPresentation({
             <button type="button" aria-label={t("Vorheriges Blatt", "Previous sheet")} title={t("Vorheriges Blatt", "Previous sheet")} disabled={shownIndex === 0} onClick={() => go(-1)}>
               <CaretLeft size={20} />
             </button>
-            <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools">
-              <button type="button" role="radio" aria-checked={tool === "laser"} className={tool === "laser" ? "active" : ""} title={t("Laserpointer (L)", "Laser pointer (L)")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
+            <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools" onKeyDown={choiceKeys}>
+              <button type="button" role="radio" aria-checked={tool === "laser"} tabIndex={tool === "laser" ? 0 : -1} className={tool === "laser" ? "active" : ""} title={t("Laserpointer (L)", "Laser pointer (L)")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
                 <CursorClick size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "marker"} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker (M)", "Fading marker (M)")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
+              <button type="button" role="radio" aria-checked={tool === "marker"} tabIndex={tool === "marker" ? 0 : -1} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker (M)", "Fading marker (M)")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
                 <HighlighterCircle size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "hand"} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links (H)", "Swipe and links (H)")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
+              <button type="button" role="radio" aria-checked={tool === "hand"} tabIndex={tool === "hand" ? 0 : -1} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links (H)", "Swipe and links (H)")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
                 <Hand size={19} />
               </button>
             </div>

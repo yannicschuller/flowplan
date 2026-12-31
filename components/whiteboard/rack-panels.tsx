@@ -7,6 +7,7 @@
 import { counted } from "@/lib/counted";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
+import { choiceKeys, focusKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { confirmDanger, promptText } from "../confirm-dialog";
 import { Modal, api } from "../ui";
@@ -16,6 +17,7 @@ import { printDocument } from "../print-page";
 import { saveFile, exportFileName } from "./board-export";
 import type { BoardApi } from "./board-context";
 import type { Point, WhiteboardItem } from "@/lib/whiteboard-model";
+import { colorName } from "@/lib/color-names";
 import { serverMessage } from "@/lib/server-message";
 import {
   RACK_HEADER,
@@ -361,17 +363,19 @@ function RoleField({ roles, onChange, t }: { roles: string[]; onChange: (roles: 
   );
 }
 function Swatches({ colors, value, onChange, label, t, reset }: { colors: string[]; value?: string; onChange: (c: string | undefined) => void; label: string; t: T; reset?: boolean }) {
+  // The Tab stop (tabStop below): "Automatic" stands before the colours.
+  const chosen = value ? colors.indexOf(value) + (reset ? 1 : 0) : reset ? 0 : -1;
   return (
     <div className="wb-rack-field">
       <span>{label}</span>
-      <div className="wb-rack-swatches" role="radiogroup" aria-label={label}>
+      <div className="wb-rack-swatches" role="radiogroup" aria-label={label} onKeyDown={focusKeys}>
         {reset && (
-          <button type="button" role="radio" aria-checked={!value} className={`wb-rack-swatch auto${!value ? " active" : ""}`} onClick={() => onChange(undefined)} title={t("Automatisch", "Automatic")}>
+          <button type="button" role="radio" aria-checked={!value} tabIndex={tabStop(0, chosen)} aria-label={t("Automatisch", "Automatic")} className={`wb-rack-swatch auto${!value ? " active" : ""}`} onClick={() => onChange(undefined)} title={t("Automatisch", "Automatic")}>
             A
           </button>
         )}
-        {colors.map((c) => (
-          <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} title={c} className={`wb-rack-swatch${value === c ? " active" : ""}`} style={{ background: c }} onClick={() => onChange(c)} />
+        {colors.map((c, i) => (
+          <button key={c} type="button" role="radio" aria-checked={value === c} tabIndex={tabStop(i + (reset ? 1 : 0), chosen)} aria-label={colorName(c, t)} title={colorName(c, t)} className={`wb-rack-swatch${value === c ? " active" : ""}`} style={{ background: c }} onClick={() => onChange(c)} />
         ))}
       </div>
     </div>
@@ -697,9 +701,9 @@ function RackForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem; t
       </div>
       <div className="wb-rack-field">
         <span>{t("Ansicht", "View")}</span>
-        <div className="wb-rack-toggle" role="radiogroup" aria-label={t("Ansicht", "View")}>
+        <div className="wb-rack-toggle" role="radiogroup" aria-label={t("Ansicht", "View")} onKeyDown={focusKeys}>
           {(["front", "rear"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={(rack.face || "front") === f} className={(rack.face || "front") === f ? "active" : ""} onClick={() => setRack({ face: f })}>
+            <button key={f} type="button" role="radio" aria-checked={(rack.face || "front") === f} tabIndex={(rack.face || "front") === f ? 0 : -1} className={(rack.face || "front") === f ? "active" : ""} onClick={() => setRack({ face: f })}>
               {f === "front" ? t("Vorderseite", "Front") : t("Rückseite", "Rear")}
             </button>
           ))}
@@ -1220,7 +1224,7 @@ export function RackStyleControls({ board, selected }: { board: BoardApi; select
             ))}
           </Select>
           {cableColors.slice(0, 8).map((c) => (
-            <button key={c} className={`wb-swatch line${cables[0].cable?.color === c ? " active" : ""}`} style={{ borderColor: c }} aria-label={t(`Kabelfarbe ${c}`, `Cable colour ${c}`)} onClick={() => setAll(cables, (i) => ({ cable: { ...(i.cable || { type: "other" }), color: c } }))} />
+            <button key={c} className={`wb-swatch line${cables[0].cable?.color === c ? " active" : ""}`} style={{ borderColor: c }} aria-label={t(`Kabelfarbe ${colorName(c, t)}`, `Cable colour ${colorName(c, t)}`)} aria-pressed={cables[0].cable?.color === c} onClick={() => setAll(cables, (i) => ({ cable: { ...(i.cable || { type: "other" }), color: c } }))} />
           ))}
         </>
       )}
@@ -1287,11 +1291,11 @@ export function PortsAndCables({ board, onClose, title, tab: initial = "ports" }
   };
   return (
     <Modal open onClose={onClose} title={t("Ports und Kabel", "Ports & cables")} wide sheet className="wb-rack-table-dialog">
-      <div className="wb-rack-tabs" role="tablist" aria-label={t("Ansicht", "View")}>
-        <button type="button" role="tab" aria-selected={tab === "ports"} className={tab === "ports" ? "active" : ""} onClick={() => setTab("ports")}>
+      <div className="wb-rack-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={choiceKeys}>
+        <button type="button" role="tab" aria-selected={tab === "ports"} tabIndex={tab === "ports" ? 0 : -1} className={tab === "ports" ? "active" : ""} onClick={() => setTab("ports")}>
           {t("Ports", "Ports")} <small>{ports.length}</small>
         </button>
-        <button type="button" role="tab" aria-selected={tab === "cables"} className={tab === "cables" ? "active" : ""} onClick={() => setTab("cables")}>
+        <button type="button" role="tab" aria-selected={tab === "cables"} tabIndex={tab === "cables" ? 0 : -1} className={tab === "cables" ? "active" : ""} onClick={() => setTab("cables")}>
           {t("Kabel", "Cables")} <small>{cables.length}</small>
         </button>
       </div>

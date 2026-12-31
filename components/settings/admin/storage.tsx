@@ -13,6 +13,7 @@ import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton } from "../../confirm-button";
+import { FileButton } from "../../file-button";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
@@ -351,36 +352,31 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
             "A ZIP file from “Download” (or .enc, encrypted). With PostgreSQL also a scheduled backup (flowplan-….dump): only the database, the files stay.",
           )}
         >
-          <label className={`button danger file-label${busy ? " disabled" : ""}`}>
+          <FileButton
+            className="button danger"
+            accept=".zip,.dump,.enc"
+            inputLabel={t("Instanzsicherung hochladen", "Upload instance backup")}
+            disabled={busy}
+            onFiles={async ([file]) => {
+              setBusy(true);
+              try {
+                const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(file.name)}`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/octet-stream" },
+                  body: file,
+                });
+                if (!r.ok) throw new Error(serverMessage((await r.json()).error));
+                await onChange();
+              } catch (e) {
+                onError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
             <UploadSimple size={16} aria-hidden />
             {busy ? t("Sicherung wird geprüft …", "Checking backup …") : t("Sicherung auswählen", "Choose backup")}
-            <input
-              type="file"
-              accept=".zip,.dump,.enc"
-              hidden
-              aria-label={t("Instanzsicherung hochladen", "Upload instance backup")}
-              disabled={busy}
-              onChange={async (e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = "";
-                if (!file) return;
-                setBusy(true);
-                try {
-                  const r = await fetch(`/api/admin/instance-backup?name=${encodeURIComponent(file.name)}`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/octet-stream" },
-                    body: file,
-                  });
-                  if (!r.ok) throw new Error(serverMessage((await r.json()).error));
-                  await onChange();
-                } catch (e) {
-                  onError((e as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            />
-          </label>
+          </FileButton>
         </SettingRow>
       )}
     </DangerZone>

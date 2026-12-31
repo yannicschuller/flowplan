@@ -29,6 +29,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import type { Box } from "@/lib/ink/geometry";
 import type { InkItem } from "@/lib/ink/model";
+import { colorName } from "@/lib/color-names";
 import { PEN_COLORS } from "@/lib/ink/presets";
 import { sharedWidthStep, WIDTH_STEPS } from "@/lib/ink/selection";
 import { sharedTextLook } from "@/lib/ink/text-style";
@@ -163,7 +164,7 @@ export function InkSelectionBar({
                 type="button"
                 className={`ink-swatch${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                aria-label={PEN_COLORS.includes(c) ? t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`) : t(`Farbe ${c}`, `Colour ${c}`)}
                 aria-pressed={color === c}
                 onClick={() => editor.recolorSelection(c)}
               />

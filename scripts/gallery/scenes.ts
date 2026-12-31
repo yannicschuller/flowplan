@@ -2999,6 +2999,7 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Call – device check before joining",
     realTime: true,
+    covers: ["components/calls/device-check.tsx"],
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
@@ -4343,7 +4344,7 @@ const pages: Scene[] = [
     id: "admin-monitoring-errors-empty",
     group: "Admin",
     title: "Monitoring: errors in detail, none in 14 days",
-    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css", "components/select.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/monitoring/errors");
       await page.locator("#errors").waitFor();
@@ -4990,7 +4991,7 @@ const editorScenes: Scene[] = [
     id: "page-icon-picker",
     group: "Documents & editor",
     title: "Page icon picker (emoji)",
-    covers: ["components/page-icon-picker.tsx"],
+    covers: ["components/page-icon-picker.tsx", "components/icon-choice.tsx", "components/emoji-picker.tsx", "components/choice-keys.ts"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Change icon");
@@ -7739,7 +7740,7 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "components/file-button.tsx", "app/marketplace.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
       await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
@@ -8281,6 +8282,7 @@ const databaseScenes: Scene[] = [
     title: "Select cell editor",
     path: dbPath,
     devices: ["desktop"],
+    covers: ["components/option-picker.tsx", "components/inline-cell-editor.tsx"],
     steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "In progress" }).click();
       await page.keyboard.press("Enter");
@@ -8674,6 +8676,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Pen options",
     path: (c) => `#page=${c.ids.whiteboardId}`,
+    covers: ["components/whiteboard/pen-options.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
     },
@@ -10202,7 +10205,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();
@@ -11223,6 +11226,14 @@ const authScenes: Scene[] = [
   { id: "connect-app-sign-in", group: "Auth", title: "Connect an app – sign in first", path: "/oauth/authorize?client_id=app_unknown", signedOut: true, covers: ["components/login.tsx"] },
   { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
   { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
+  {
+    id: "reset-password",
+    group: "Auth",
+    title: "Reset password: the new password",
+    path: "/reset?token=gallery-example",
+    signedOut: true,
+    covers: ["components/reset-password.tsx", "components/password-input.tsx"],
+  },
   // The links of a change of the e-mail address (#405): nothing happens before the button.
   { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
   { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
@@ -13300,10 +13311,22 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Workspace appearance: hidden by the person's own theme",
     path: "#settings/look",
-    covers: ["components/settings/user/workspace-look.tsx"],
+    covers: ["components/settings/user/workspace-look.tsx", "components/settings/user/look-pickers.tsx"],
     steps: async (page, ctx) => {
       await withTheme(page, ctx, "atelier", ATELIER_THEME, "settings/look");
       await page.getByRole("button", { name: "Show it for me" }).waitFor();
+    },
+  },
+  {
+    // Windows' contrast themes (#2024): switches, focus and what is chosen in system colours.
+    id: "settings-forced-colors",
+    group: "Settings",
+    title: "Notifications in a contrast theme",
+    path: "#settings/notifications",
+    covers: ["app/forced-colors.css"],
+    steps: async (page) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.locator(".sv-scope").first().waitFor();
     },
   },
   {

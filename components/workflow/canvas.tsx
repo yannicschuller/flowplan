@@ -173,7 +173,7 @@ function Flow(props: CanvasProps) {
       ariaLabel: t(`Verbindung von „${labels.get(e.from.node)}“ (${portLabel(e.from.port, t)}) nach „${labels.get(e.to.node)}“`, `Connection from “${labels.get(e.from.node)}” (${portLabel(e.from.port, t)}) to “${labels.get(e.to.node)}”`),
       className: `port-${e.from.port}`,
       selected: e.id === selectedEdge,
-      data: { onInsert: editable ? props.onInsert : undefined, label: t("Knoten dazwischen einfügen", "Insert a node in between") },
+      data: { onInsert: editable ? props.onInsert : undefined, label: t(`Knoten zwischen „${labels.get(e.from.node)}“ und „${labels.get(e.to.node)}“ einfügen`, `Insert a node between “${labels.get(e.from.node)}” and “${labels.get(e.to.node)}”`) },
     }));
   }, [graph, editable, props.onInsert, t, selectedEdge]);
 

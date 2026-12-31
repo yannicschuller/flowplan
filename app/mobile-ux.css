@@ -302,7 +302,7 @@
   .home-progress,
   .calendar-hour,
   .calendar-hours-heading,
-  .calendar-day > button:first-child,
+  .calendar-day > :is(button, .calendar-day-number):first-child,
   .timeline-axis,
   .time-report-entries,
   .record-time-entries,

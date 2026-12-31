@@ -23,7 +23,7 @@ import { useT } from "./i18n";
 import { SettingRow, StatusBadge } from "./settings-ui";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import type { StepUpMethods } from "@/lib/step-up";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 import { StepUpDialog, type Confirm } from "./sign-in-methods";
 
 type Setup = {
@@ -332,18 +332,16 @@ export function TwoFactorSettings({
               `${status.recoveryLeft} recovery codes left`,
             )}
           </p>
-          <label>
-            {t(
+          <PasswordField
+            label={t(
               "Zum Ändern: Passwort oder aktueller Code aus der App",
               "To change it: password or current code from the app",
             )}
-            <PasswordInput
-              autoComplete="current-password"
-              maxLength={200}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-          </label>
+            autoComplete="current-password"
+            maxLength={200}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
           <div className="two-factor-actions">
             <button
               type="button"

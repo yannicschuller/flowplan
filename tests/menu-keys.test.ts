@@ -2,7 +2,7 @@
 // picker's grid (#771).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { columnsFromTops, nextGridIndex, nextMenuIndex } from "../lib/menu-keys";
+import { columnsFromTops, nextGridIndex, nextMenuIndex, typedIndex } from "../lib/menu-keys";
 
 test("menus: Up/Down wrap, Home/End jump, other keys are left alone", () => {
   assert.equal(nextMenuIndex("ArrowDown", 0, 3), 1);
@@ -56,4 +56,17 @@ test("grids: the columns come from the options' top edges", () => {
   assert.equal(columnsFromTops([0]), 1);
   assert.equal(columnsFromTops([0, 0, 0.5, 72, 72]), 3);
   assert.equal(columnsFromTops([0, 72, 144]), 1);
+});
+
+test("lists of choices: typed letters form a word, one letter steps through", () => {
+  const labels = ["Sachsen", "Saarland", "Schleswig-Holstein", null, "Berlin", "New York", "Sachsen-Anhalt"];
+  assert.equal(typedIndex("s", 4, labels), 6, "after the current entry");
+  assert.equal(typedIndex("s", 6, labels), 0, "and on at the top");
+  assert.equal(typedIndex("sc", 0, labels), 2);
+  assert.equal(typedIndex("saa", 1, labels), 1, "a longer word stays while it fits");
+  assert.equal(typedIndex("SACHSEN-", 0, labels), 6);
+  assert.equal(typedIndex("new y", 4, labels), 5, "with a space");
+  assert.equal(typedIndex("ss", 0, labels), 1, "the same letter again: the next one");
+  assert.equal(typedIndex("x", 0, labels), null);
+  assert.equal(typedIndex("sx", 0, labels), null);
 });

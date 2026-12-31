@@ -2,6 +2,7 @@
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { openPdfPanel } from "./pdf-viewer";
 import { FileThumb, fileViewerProps } from "./file-thumb";
 import { useItemMenu } from "./item-menu";
@@ -271,12 +272,13 @@ export function MediaLibrary({
         )}
       </div>
       <div className="media-filters">
-        <div role="radiogroup" aria-label={t("Medientyp", "Media type")}>
-          {kinds.map(([id, de, en]) => (
+        <div role="radiogroup" aria-label={t("Medientyp", "Media type")} onKeyDown={choiceKeys}>
+          {kinds.map(([id, de, en], i) => (
             <button
               key={id}
               role="radio"
               aria-checked={kind === id}
+              tabIndex={tabStop(i, kinds.findIndex(([x]) => x === kind))}
               className={`chip${kind === id ? " active" : ""}`}
               onClick={() => setKind(id)}
             >
@@ -293,10 +295,11 @@ export function MediaLibrary({
         />
       </div>
       <div className="media-usage">
-        <div role="radiogroup" aria-label={t("Verwendung", "Usage||whether files are used")}>
+        <div role="radiogroup" aria-label={t("Verwendung", "Usage||whether files are used")} onKeyDown={choiceKeys}>
           <button
             role="radio"
             aria-checked={usage === "all"}
+            tabIndex={usage === "all" ? 0 : -1}
             className={`chip${usage === "all" ? " active" : ""}`}
             onClick={() => setUsage("all")}
           >
@@ -305,6 +308,7 @@ export function MediaLibrary({
           <button
             role="radio"
             aria-checked={usage === "unused"}
+            tabIndex={usage === "unused" ? 0 : -1}
             className={`chip${usage === "unused" ? " active" : ""}`}
             onClick={() => setUsage("unused")}
           >
@@ -313,6 +317,7 @@ export function MediaLibrary({
           <button
             role="radio"
             aria-checked={usage === "duplicates"}
+            tabIndex={usage === "duplicates" ? 0 : -1}
             className={`chip${usage === "duplicates" ? " active" : ""}`}
             onClick={() => setUsage("duplicates")}
           >

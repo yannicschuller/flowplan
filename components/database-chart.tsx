@@ -40,6 +40,7 @@ import { cellText } from "@/lib/cell-text";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
+import { inkOn } from "@/lib/workspace-theme";
 import { Modal, download } from "./ui";
 const paletteOf = (config: ChartConfig) =>
   chartPalettes[config.palette || "default"];
@@ -252,6 +253,7 @@ export function ChartGraphic({
                   y={y(104, (a + b) / 2) + 4}
                   textAnchor="middle"
                   className="chart-segment-label"
+                  style={{ fill: inkOn(colors[i % colors.length]) }}
                 >
                   {short(format(p.value))}
                 </text>

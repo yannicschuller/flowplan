@@ -146,7 +146,7 @@
   font-size: var(--text-md);
   color: var(--secondary);
 }
-.setup-restore-form details label {
+.setup-restore-form details > :is(label, .password-group) {
   margin-top: 10px;
 }
 .setup-restore-hostkey {

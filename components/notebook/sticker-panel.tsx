@@ -8,6 +8,7 @@ import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Clock, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys } from "../choice-keys";
 import { api, Modal } from "../ui";
 import type { InkEditor } from "../ink/use-ink-editor";
 import { copyItems } from "@/lib/ink/geometry";
@@ -152,19 +153,19 @@ export function StickerPanel({
 
   return (
     <Modal open={open} onClose={onClose} title={t("Sticker", "Stickers")} className="notebook-sticker-dialog" sheet>
-      <div className="notebook-sticker-tabs" role="tablist" aria-label={t("Sticker", "Stickers")}>
-        <button type="button" role="tab" aria-selected={tab === "builtin"} className={tab === "builtin" ? "active" : ""} onClick={() => setTab("builtin")}>
+      <div className="notebook-sticker-tabs" role="tablist" aria-label={t("Sticker", "Stickers")} onKeyDown={choiceKeys}>
+        <button type="button" role="tab" aria-selected={tab === "builtin"} tabIndex={tab === "builtin" ? 0 : -1} className={tab === "builtin" ? "active" : ""} onClick={() => setTab("builtin")}>
           {t("Flowplan", "Flowplan")}
         </button>
-        <button type="button" role="tab" aria-selected={tab === "own"} className={tab === "own" ? "active" : ""} onClick={() => setTab("own")}>
+        <button type="button" role="tab" aria-selected={tab === "own"} tabIndex={tab === "own" ? 0 : -1} className={tab === "own" ? "active" : ""} onClick={() => setTab("own")}>
           {t("Meine Sticker", "My stickers")}
         </button>
       </div>
       {tab === "builtin" ? (
         <>
-          <div className="notebook-library-grid is-stickers" role="list">
+          <div className="notebook-library-grid is-stickers">
             {STICKERS.map((sticker) => (
-              <button key={sticker.id} type="button" role="listitem" className="notebook-library-tile" title={name(sticker.id)} aria-label={name(sticker.id)} onClick={() => builtin(sticker.id)}>
+              <button key={sticker.id} type="button" className="notebook-library-tile" title={name(sticker.id)} aria-label={name(sticker.id)} onClick={() => builtin(sticker.id)}>
                 <img src={`/stickers/${sticker.id}.svg`} alt="" width={56} height={56} />
               </button>
             ))}

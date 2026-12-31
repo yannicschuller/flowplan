@@ -4,6 +4,7 @@
 // time a badge is edited; it sits right below the badge (CSS only).
 import { useEffect, useRef, useState } from "react";
 import { Trash } from "@phosphor-icons/react";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { useT } from "./i18n";
 import { colorLabel } from "./color-label";
 import { STATUS_COLORS, statusText } from "@/lib/page-blocks";
@@ -75,13 +76,14 @@ export default function StatusBadgePopover({
           }
         }}
       />
-      <div className="status-popover-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-        {STATUS_COLORS.map((c) => (
+      <div className="status-popover-colors" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
+        {STATUS_COLORS.map((c, i) => (
           <button
             key={c}
             type="button"
             role="radio"
             aria-checked={c === color}
+            tabIndex={tabStop(i, STATUS_COLORS.findIndex((x) => x === color))}
             className={`option-swatch opt-${c}`}
             title={colorLabel(c, t)}
             aria-label={colorLabel(c, t)}

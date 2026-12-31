@@ -118,6 +118,35 @@ test("incidents: search, filters, pages of 20 and a deep link past the first pag
   await page.screenshot({ path: join(shots, `${testInfo.project.name}-dark.png`) });
 });
 
+test("events: the last chosen filter wins over an answer that comes later (#2024)", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const { token } = seed();
+  await signIn(page, token);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const event = (subject: string) => ({ events: [{ id: 1, at: Date.UTC(2026, 0, 5, 9), kind: "login.failure", severity: "info", actor: null, subject, network: "", country: "", device: "", detail: "", address: "" }], more: false });
+  await page.route(/\/api\/admin\/security\?events=1/, async (route) => {
+    const kind = new URL(route.request().url()).searchParams.get("kind");
+    if (kind === "login.") await held;
+    await route.fulfill({ json: event(kind === "login." ? "slow@example.test" : "fast@example.test") });
+  });
+  await page.goto(`${origin}/#settings/instance/threats/events`);
+  const section = page.locator("#events");
+  const kind = section.getByRole("combobox", { name: "Art" });
+  await expect(kind).toBeVisible({ timeout: 20_000 });
+  const late = page.waitForResponse((r) => r.url().includes("kind=login."));
+  await kind.selectOption("login.");
+  await kind.selectOption("share.");
+  await expect(section.getByText("fast@example.test").first()).toBeVisible();
+  release();
+  await (await late).finished();
+  await page.waitForTimeout(300);
+  await expect(section.getByText("fast@example.test").first()).toBeVisible();
+  await expect(section.getByText("slow@example.test")).toHaveCount(0);
+  // Every row's button says whose sessions it ends.
+  await expect(page.locator("#sessions").getByRole("button", { name: "Sitzungen beenden: Ida Admin", exact: true }).first()).toBeAttached();
+});
+
 test.use({ deviceScaleFactor: 2 });
 test.beforeAll(() => {
   mkdirSync(shots, { recursive: true });

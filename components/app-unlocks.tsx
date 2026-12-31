@@ -68,7 +68,7 @@ export function AppUnlocksRow() {
               </small>
             </span>
             {key.current && <StatusBadge tone="ok">{t("Dieses Gerät", "This device")}</StatusBadge>}
-            <button type="button" className="button compact" onClick={() => void remove(key.id)}>
+            <button type="button" className="button compact" aria-label={`${t("Entfernen", "Remove")}: ${key.label || t("App", "App")}`} onClick={() => void remove(key.id)}>
               {t("Entfernen", "Remove")}
             </button>
           </li>

@@ -39,6 +39,7 @@ import { indexById, type PathRecordParent } from "@/lib/page-path";
 import { openModeOf, type OpenMode } from "@/lib/open-place";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { useLocale, useT } from "./i18n";
 import { Modal, PageIcon, api, deviceOffline } from "./ui";
 import { ago } from "./page-activity";
@@ -747,11 +748,11 @@ function PaletteBody({
         </p>
       )}
       <div className="search-filters">
-        <div ref={kindRow} role="radiogroup" aria-label={t("Suchergebnisse filtern", "Filter search results")}>
+        <div ref={kindRow} role="radiogroup" aria-label={t("Suchergebnisse filtern", "Filter search results")} onKeyDown={choiceKeys}>
           {(["all", "document", "database", "whiteboard", "row", "comment", "file"] as const)
             .filter((value) => !commentsHidden || value !== "comment")
-            .map((value) => (
-              <button key={value} type="button" role="radio" aria-checked={kind === value} className={`chip${kind === value ? " active" : ""}`} onClick={() => setKind(value)}>
+            .map((value, i, shown) => (
+              <button key={value} type="button" role="radio" aria-checked={kind === value} tabIndex={tabStop(i, shown.indexOf(kind))} className={`chip${kind === value ? " active" : ""}`} onClick={() => setKind(value)}>
                 {kindNames[value]}
               </button>
             ))}

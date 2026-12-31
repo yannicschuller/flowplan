@@ -272,7 +272,13 @@ test("notes keep their place as a tab and stay editable after the recording", as
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const { block } = await openMeeting(page);
   await expect(block.getByRole("tab", { name: "Agenda" })).toHaveCount(0);
-  await block.getByRole("tab", { name: "Notizen" }).click();
+  // With the arrow key; the tab names the part below it (#2024).
+  await block.getByRole("tab", { name: "Zusammenfassung" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(block.getByRole("tab", { name: "Notizen" })).toBeFocused();
+  await expect(block.getByRole("tab", { name: "Notizen" })).toHaveAttribute("aria-selected", "true");
+  await expect(block.getByRole("tablist").getByRole("button")).toHaveCount(0);
+  await expect(block.getByRole("tabpanel", { name: "Notizen" })).toBeVisible();
   const notes = block.locator('[data-meeting-part="agenda"]');
   await expect(notes).toBeVisible();
   await notes.locator("p").first().click();

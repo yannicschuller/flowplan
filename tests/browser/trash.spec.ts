@@ -42,7 +42,7 @@ test("trash: aligned icons, delete permanently, empty trash", async ({ page }, t
   expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(1);
 
   // One page with its sub-page, after a confirmation naming both.
-  await row(`Rakete ${tag}`).getByRole("button", { name: `„Rakete ${tag}“ endgültig löschen` }).click();
+  await row(`Rakete ${tag}`).getByRole("button", { name: `Endgültig löschen: „Rakete ${tag}“` }).click();
   const confirm = page.getByRole("dialog", { name: "Endgültig löschen" });
   await expect(confirm).toContainText(`„Rakete ${tag}“ und 1 Unterseite endgültig löschen?`);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/purge-dialog-${testInfo.project.name}.png` });

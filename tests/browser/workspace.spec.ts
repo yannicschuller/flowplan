@@ -3413,7 +3413,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       .getByRole("button", { name: "Cover ändern", exact: true })
       .click();
     await dialog
-      .getByRole("button", { name: "Cover #dce7f5", exact: true })
+      .getByRole("button", { name: "Cover Hellblau", exact: true })
       .click();
     await command({
       action: "page.update",
@@ -3427,7 +3427,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       "inzwischen geändert",
     );
     await expect(
-      dialog.getByRole("button", { name: "Cover #dce7f5", exact: true }),
+      dialog.getByRole("button", { name: "Cover Hellblau", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     expect((await guest.request.get(publicUrl)).status()).toBe(404);
     await dialog

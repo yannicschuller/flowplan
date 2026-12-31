@@ -162,7 +162,7 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
               {inCall.map((g) => (
                 <li key={g.id}>
                   <span className="call-hands-name">{g.name}</span>
-                  <button type="button" className="button compact" onClick={() => void act(callId, "guest-admit", { guest: g.id, allow: false })}>
+                  <button type="button" className="button compact" aria-label={`${t("Entfernen", "Remove")}: ${g.name}`} onClick={() => void act(callId, "guest-admit", { guest: g.id, allow: false })}>
                     {t("Entfernen", "Remove")}
                   </button>
                 </li>

@@ -73,13 +73,13 @@ export function WorkspaceLibrarySettings() {
         <SaveState status={status} />
         <Switch checked={nav.library} onChange={toggleLibrary} label={label} disabled={!owner || status.state === "saving"} />
       </SettingRow>
-      <p className="setting-note ws-library-places" id="library-places">
+      <p className="setting-note ws-library-places">
         {t("In der Seitenleiste ausblenden – für alle Mitglieder:", "Hide in the sidebar – for every member:")}
       </p>
       {WORKSPACE_PLACES.map((place) => (
         <SwitchRow
           key={place}
-          label={texts[place].label}
+          label={t(`${texts[place].label} ausblenden`, `Hide ${texts[place].label}`)}
           description={texts[place].description}
           checked={nav.hidden.includes(place)}
           disabled={!owner || status.state === "saving"}

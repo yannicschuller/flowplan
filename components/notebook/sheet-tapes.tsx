@@ -115,7 +115,7 @@ export function SheetTapes({
             <button
               type="button"
               className={`notebook-tape tape-${tape.color || "blue"}${open ? " is-revealed" : ""}${takes ? " is-active" : ""}`}
-              aria-pressed={open}
+              aria-pressed={taping ? selected === tape.id : undefined}
               aria-label={taping ? t(`Klebeband ${i + 1} auswählen`, `Select tape ${i + 1}`) : label}
               title={taping ? undefined : label}
               tabIndex={takes ? 0 : -1}

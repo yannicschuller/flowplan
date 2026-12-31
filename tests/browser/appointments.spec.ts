@@ -303,6 +303,7 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
     const url = (await links.locator(".booking-link-made .booking-url").textContent())!;
     expect(url).toContain("/book/link/");
     await expect(links.getByRole("listitem")).toContainText("Offen");
+    await expect(links.getByRole("button", { name: "Zurückziehen: Für Eva" })).toBeVisible();
     await noOverflow(own);
     await picture(own, "1-link");
 

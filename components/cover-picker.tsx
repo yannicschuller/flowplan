@@ -1,7 +1,9 @@
 "use client";
 import { postUpload } from "@/lib/upload-progress";
 import { serverMessage } from "@/lib/server-message";
+import { focusKeys } from "./choice-keys";
 import { useT } from "./i18n";
+import { colorName } from "@/lib/color-names";
 import { useEffect, useId, useRef, useState } from "react";
 import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
@@ -324,7 +326,7 @@ export function CoverPicker({
           }}
         />
       )}
-      <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
+      <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")} onKeyDown={focusKeys}>
         {(
           [
             ["own", t("Farben & eigene Bilder", "Colours & own images")],
@@ -338,6 +340,7 @@ export function CoverPicker({
             role="tab"
             id={`${uploadId}-tab-${value}`}
             aria-selected={tab === value}
+            tabIndex={tab === value ? 0 : -1}
             aria-controls={`${uploadId}-panel`}
             className={tab === value ? "cover-tab active" : "cover-tab"}
             onClick={() => setTab(value)}
@@ -393,7 +396,7 @@ export function CoverPicker({
           ].map((color) => (
             <button
               type="button"
-              aria-label={t(`Cover ${color}`, `Cover ${color}`)}
+              aria-label={t(`Cover ${colorName(color, t)}`, `Cover ${colorName(color, t)}`)}
               aria-pressed={cover === color}
               key={color}
               style={{ background: color }}

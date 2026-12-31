@@ -13,6 +13,7 @@ import { useLocale, useT } from "../i18n";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { pageAnchors, toFreehand, withShape } from "@/lib/ink/geometry";
 import type { InkItem, InkStroke } from "@/lib/ink/model";
+import { colorName } from "@/lib/color-names";
 import { PEN_COLORS } from "@/lib/ink/presets";
 import { measure, type RulerUnit } from "@/lib/ink/ruler";
 import {
@@ -246,7 +247,7 @@ export function ShapeEditor({
             type="button"
             className={`ink-swatch${item.color === c ? " active" : ""}`}
             style={{ "--swatch": c } as React.CSSProperties}
-            aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+            aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
             aria-pressed={item.color === c}
             onClick={() => update((s) => s, { color: c })}
           />
@@ -258,14 +259,15 @@ export function ShapeEditor({
             </button>
             {fillOpen && (
               <span className="ink-selection-bar ink-shape-fills" role="group" aria-label={t("Füllung", "Fill")}>
-                <button type="button" className={`ink-swatch ink-swatch-none${!shape.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} onClick={() => style({ fill: undefined })} />
+                <button type="button" className={`ink-swatch ink-swatch-none${!shape.fill ? " active" : ""}`} aria-label={t("Keine Füllung", "No fill")} aria-pressed={!shape.fill} onClick={() => style({ fill: undefined })} />
                 {PEN_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     className={`ink-swatch${shape.fill === c ? " active" : ""}`}
                     style={{ "--swatch": c } as React.CSSProperties}
-                    aria-label={t(`Füllung ${c}`, `Fill ${c}`)}
+                    aria-label={t(`Füllung ${colorName(c, t)}`, `Fill ${colorName(c, t)}`)}
+                    aria-pressed={shape.fill === c}
                     onClick={() => style({ fill: c })}
                   />
                 ))}

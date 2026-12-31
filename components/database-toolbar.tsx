@@ -14,6 +14,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { focusKeys } from "./choice-keys";
 import { Select } from "./select";
 import { ChipPopover } from "./chip-popover";
 import {
@@ -661,6 +662,8 @@ export function GroupChipBody({
   const groupField = fields.find((f) => f.id === view.groupBy);
   const subField = fields.find((f) => f.id === view.subGroupBy);
   const pick = (value: string) =>
+    // The same again keeps the folded groups and their order.
+    value !== (view.groupBy || "") &&
     updateView({
       groupBy: value,
       ...(view.subGroupBy === value || !value ? { subGroupBy: undefined, groupLevels: undefined } : {}),
@@ -669,7 +672,7 @@ export function GroupChipBody({
       groupSettings: { ...groupSettings, collapsed: [], order: [] },
     });
   return (
-    <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable}>
+    <fieldset className="chip-panel chip-options group-chip-panel" disabled={!editable} onKeyDown={focusKeys}>
       {/* The properties to group by as a list of choices (design review):
           one tap groups; the further options follow below once grouped. */}
       <legend className="sr-only">{t("Gruppieren nach", "Group by")}</legend>
@@ -682,6 +685,12 @@ export function GroupChipBody({
             type="radio"
             name={`group-by-${view.id}`}
             checked={(view.groupBy || "") === f.id}
+            // Saved for everyone: the arrow keys only move, Enter or Space chooses.
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              pick(f.id);
+            }}
             onChange={() => pick(f.id)}
           />
           <span>{f.name}</span>

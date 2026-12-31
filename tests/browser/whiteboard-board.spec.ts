@@ -281,7 +281,7 @@ test("frames panel: order, hidden frame, notes; presenting shows only the frame;
   // On phones the actions sheet stays open for toggles: close it first.
   const toggle = wb.getByRole("button", { name: "Ansicht und Aktionen" });
   if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) === "true") await toggle.click();
-  const minimap = wb.getByRole("slider", { name: /Minikarte/ });
+  const minimap = wb.getByRole("application", { name: /Minikarte/ });
   await expect(minimap).toBeVisible();
   const zoomBefore = await wb.locator("[data-world]").getAttribute("transform");
   // A click on the map itself: on phones the board is taller than the room
@@ -462,6 +462,13 @@ test("embeds load only on click; template gallery and own templates; export dial
   // Export dialog: PDF with one page per frame.
   await viewAction(page, "Exportieren … (PNG, SVG, PDF)");
   const exporting = page.getByRole("dialog", { name: "Exportieren" });
+  // The formats are one Tab stop, the arrow keys choose (#2024).
+  const formats = exporting.getByRole("radiogroup", { name: "Format" });
+  await expect(formats.locator('[tabindex="0"]')).toHaveCount(1);
+  await formats.getByRole("radio", { checked: true }).focus();
+  await page.keyboard.press("End");
+  await expect(formats.getByRole("radio").last()).toBeFocused();
+  await expect(formats.getByRole("radio").last()).toBeChecked();
   await exporting.getByRole("radio", { name: "PDF" }).click();
   await exporting.getByLabel("Was exportieren").selectOption("board");
   await exporting.getByRole("radio", { name: "Eine Seite pro Rahmen" }).click();

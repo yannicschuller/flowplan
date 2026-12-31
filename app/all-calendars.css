@@ -111,7 +111,7 @@
   }
 }
 @media (pointer: coarse) {
-  .all-calendars .calendar-day.can-plan > button:first-child {
+  .all-calendars .calendar-day.can-plan > :is(button, .calendar-day-number):first-child {
     margin-bottom: 18px;
   }
   .all-calendars .plannable .calendar-hours-heading {

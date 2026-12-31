@@ -11,6 +11,7 @@ import { ArrowCounterClockwise, Monitor, Record, Stop, VideoCamera } from "@phos
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/lib/clip-media";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { Modal } from "./ui";
 
 type Phase = "choose" | "starting" | "recording" | "done";
@@ -227,9 +228,9 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
           </>
         ) : (
           <>
-            <div className="clip-sources" role="radiogroup" aria-label={t("Was aufnehmen?", "What to record?")}>
-              {sources.map((s) => (
-                <button key={s.value} type="button" role="radio" aria-checked={source === s.value} className={`clip-source${source === s.value ? " selected" : ""}`} onClick={() => setSource(s.value)}>
+            <div className="clip-sources" role="radiogroup" aria-label={t("Was aufnehmen?", "What to record?")} onKeyDown={choiceKeys}>
+              {sources.map((s, i) => (
+                <button key={s.value} type="button" role="radio" aria-checked={source === s.value} tabIndex={tabStop(i, sources.findIndex((x) => x.value === source))} className={`clip-source${source === s.value ? " selected" : ""}`} onClick={() => setSource(s.value)}>
                   {s.icon}
                   <span>{s.label}</span>
                 </button>

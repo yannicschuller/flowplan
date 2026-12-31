@@ -47,7 +47,10 @@ test("the inbox filters unread items and marks or removes single ones", async ({
   await expect(item(`Zweite ${tag}`)).toBeVisible();
   await tool(page, item(`Zweite ${tag}`), mobile ? "Entfernen" : `Benachrichtigung entfernen: Zweite ${tag}`, mobile);
   await expect(item(`Zweite ${tag}`)).toHaveCount(0);
-  await inbox.getByRole("radio", { name: "Alle" }).click();
+  // Back with the arrow key (#2024).
+  await inbox.getByRole("radio", { name: /Ungelesen/ }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(inbox.getByRole("radio", { name: "Alle" })).toBeChecked();
   await tool(page, item(`Erste ${tag}`), "Als ungelesen markieren", mobile);
   await expect(item(`Erste ${tag}`)).toHaveClass(/unread/);
   await inbox.getByRole("button", { name: "Alle als gelesen markieren" }).click();

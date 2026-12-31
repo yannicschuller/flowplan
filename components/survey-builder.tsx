@@ -1,6 +1,6 @@
 "use client";
 import { translate, type Locale } from "@/lib/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -30,6 +30,8 @@ import {
 } from "@phosphor-icons/react";
 import { CopyButton } from "./confirm-button";
 import { useT, useLocale } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
+import { colorLabel } from "./color-label";
 import { Select } from "./select";
 import { SurveyRunner } from "./survey-runner";
 import { SurveyResults } from "./survey-results";
@@ -158,6 +160,8 @@ export function SurveyBuilder({
   const followUpValid = validRedirect(formTexts.redirectUrl);
   const [selected, setSelected] = useState<string | null>(initial.survey.items[0]?.id ?? null);
   const [tab, setTab] = useState<"questions" | "preview" | "settings" | "share" | "results">("questions");
+  const tabsId = useId();
+  const panel = { role: "tabpanel", id: `${tabsId}-panel`, "aria-labelledby": `${tabsId}-${tab}` };
   const [picker, setPicker] = useState(!initial.survey.items.length);
   // Saved automatically shortly after the last change. Turning a form into a
   // survey is one (the form's text says so); opening a survey changes nothing.
@@ -323,7 +327,7 @@ export function SurveyBuilder({
   return (
     <div className="survey-builder">
       <div className="survey-builder-bar">
-        <div className="survey-tabs" role="tablist" aria-label={t("Umfrage", "Survey")}>
+        <div className="survey-tabs" role="tablist" aria-label={t("Umfrage", "Survey")} onKeyDown={choiceKeys}>
           {(
             [
               ["questions", t("Fragen", "Questions")],
@@ -332,8 +336,8 @@ export function SurveyBuilder({
               ["share", t("Teilen", "Share")],
               ["results", t(`Ergebnisse (${rows.length})`, `Results (${rows.length})`)],
             ] as const
-          ).map(([key, label]) => (
-            <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+          ).map(([key, label], i, all) => (
+            <button key={key} type="button" role="tab" id={`${tabsId}-${key}`} aria-selected={tab === key} aria-controls={`${tabsId}-panel`} tabIndex={tabStop(i, all.findIndex(([x]) => x === tab))} onClick={() => setTab(key)}>
               {label}
             </button>
           ))}
@@ -350,7 +354,7 @@ export function SurveyBuilder({
         )}
       </div>
       {tab === "questions" && (
-        <div className="survey-builder-body">
+        <div className="survey-builder-body" {...panel}>
           <nav className="survey-outline" aria-label={t("Ablauf der Umfrage", "Survey outline")}>
             <ol>
               {items.map((i, index) => {
@@ -494,7 +498,7 @@ export function SurveyBuilder({
         </div>
       )}
       {tab === "preview" && (
-        <div className="survey-preview">
+        <div className="survey-preview" {...panel}>
           <p className="muted">{t("So sieht die Umfrage für Teilnehmende aus. Antworten aus der Vorschau werden nicht gespeichert.", "This is how people see the survey. Answers in the preview are not saved.")}</p>
           <SurveyRunner
             key={JSON.stringify(previewSurvey).length}
@@ -508,7 +512,7 @@ export function SurveyBuilder({
         </div>
       )}
       {tab === "settings" && (
-        <div className="survey-settings">
+        <div className="survey-settings" {...panel}>
           <fieldset disabled={!editable}>
             <legend>{t("Titel und Abschluss", "Title and ending")}</legend>
             <label>
@@ -553,7 +557,7 @@ export function SurveyBuilder({
             {survey.welcome.enabled && (
               <>
                 <input aria-label={t("Titel der Begrüßung", "Welcome title")} placeholder={formTexts.title || pageTitle} value={survey.welcome.title} maxLength={200} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, title: e.target.value } }), setDirty(true))} />
-                <textarea aria-label={t("Text der Begrüßung", "Welcome text")} rows={2} value={survey.welcome.text} maxLength={3000} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, text: e.target.value } }), setDirty(true))} />
+                <textarea aria-label={t("Text der Begrüßung", "Welcome text")} placeholder={t("Text der Begrüßung", "Welcome text")} rows={2} value={survey.welcome.text} maxLength={3000} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, text: e.target.value } }), setDirty(true))} />
                 <input aria-label={t("Knopf der Begrüßung", "Welcome button")} placeholder={t("Los geht's", "Start||survey")} value={survey.welcome.button} maxLength={60} onChange={(e) => (setSurvey({ ...survey, welcome: { ...survey.welcome, button: e.target.value } }), setDirty(true))} />
               </>
             )}
@@ -577,9 +581,9 @@ export function SurveyBuilder({
               {t("Höchstens so viele Antworten (optional)", "At most this many answers (optional)")}
               <input type="number" min={1} value={survey.limit ?? ""} onChange={(e) => (setSurvey({ ...survey, limit: e.target.value ? Math.max(1, Math.round(Number(e.target.value))) : undefined }), setDirty(true))} />
             </label>
-            <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="survey-accents">
-              {(["blue", "violet", "green", "orange", "rose", "slate"] as const).map((a) => (
-                <button key={a} type="button" role="radio" aria-checked={survey.accent === a} aria-label={a} className={`survey-accent-${a}`} onClick={() => (setSurvey({ ...survey, accent: a }), setDirty(true))} />
+            <div role="radiogroup" aria-label={t("Farbe", "Colour")} className="survey-accents" onKeyDown={choiceKeys}>
+              {ACCENTS.map(([a, color], i) => (
+                <button key={a} type="button" role="radio" aria-checked={survey.accent === a} tabIndex={tabStop(i, ACCENTS.findIndex(([x]) => x === survey.accent))} aria-label={colorLabel(color, t)} title={colorLabel(color, t)} className={`survey-accent-${a}`} onClick={() => (setSurvey({ ...survey, accent: a }), setDirty(true))} />
               ))}
             </div>
           </fieldset>
@@ -601,7 +605,7 @@ export function SurveyBuilder({
         </div>
       )}
       {tab === "share" && (
-        <div className="survey-share">
+        <div className="survey-share" {...panel}>
           {dirty && problem && <p className="callout-inline">{t(`Noch nicht gespeichert – ${problem}`, `Not saved yet – ${problem}`)}</p>}
           <label className="checkbox-label">
             <input type="checkbox" disabled={!editable} checked={share.enabled} onChange={(e) => void toggle("enabled", e.target.checked)} />
@@ -635,10 +639,23 @@ export function SurveyBuilder({
           </p>
         </div>
       )}
-      {tab === "results" && <SurveyResults survey={previewSurvey} fields={fields} rows={rows} />}
+      {tab === "results" && (
+        <div {...panel}>
+          <SurveyResults survey={previewSurvey} fields={fields} rows={rows} />
+        </div>
+      )}
     </div>
   );
 }
+// A survey's accents, with the colour whose name they go by.
+const ACCENTS = [
+  ["blue", "blue"],
+  ["violet", "purple"],
+  ["green", "green"],
+  ["orange", "orange"],
+  ["rose", "pink"],
+  ["slate", "gray"],
+] as const;
 // The question types in the picker, grouped like people look for them.
 const typeGroups: { de: string; en: string; types: SurveyType[] }[] = [
   { de: "Auswahl", en: "Choice", types: ["single", "multiple", "dropdown", "yesno", "ranking"] },

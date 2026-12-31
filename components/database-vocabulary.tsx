@@ -13,6 +13,7 @@ import { childSpaces, rootSpaces, spaceDescendants } from "@/lib/subspace-tree";
 import { colorLabel } from "./color-label";
 import { DatabaseLabelsContext } from "./database-picker";
 import { useT } from "./i18n";
+import { focusKeys, tabStop } from "./choice-keys";
 import { Select } from "./select";
 import { SwitchRow } from "./settings-ui";
 import { refreshVocabulary } from "./vocabulary-store";
@@ -87,7 +88,8 @@ export function DatabaseVocabulary({
           />
           <fieldset className="vocabulary-choice" disabled={!editable}>
             <legend>{t("Markierung", "Mark")}</legend>
-            <div className="vocabulary-styles">
+            {/* Saved for everyone: the arrow keys only move, Space chooses. */}
+            <div className="vocabulary-styles" onKeyDown={focusKeys}>
               {VOCABULARY_STYLES.map((style) => (
                 <label key={style} data-active={now.style === style || undefined}>
                   <input type="radio" name="vocabulary-style" checked={now.style === style} onChange={() => void change({ ...now, style })} />
@@ -98,8 +100,8 @@ export function DatabaseVocabulary({
           </fieldset>
           <fieldset className="vocabulary-choice" disabled={!editable}>
             <legend>{t("Farbe", "Colour")}</legend>
-            <div className="vocabulary-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-              {[undefined, ...OPTION_COLORS].map((color) => {
+            <div className="vocabulary-colors" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={focusKeys}>
+              {[undefined, ...OPTION_COLORS].map((color, i, all) => {
                 const name = color ? colorLabel(color, t) : t("Ohne Farbe", "No colour");
                 return (
                   <button
@@ -107,6 +109,7 @@ export function DatabaseVocabulary({
                     type="button"
                     role="radio"
                     aria-checked={now.color === color}
+                    tabIndex={tabStop(i, all.indexOf(now.color))}
                     aria-label={name}
                     title={name}
                     className={`option-swatch vocabulary-color${color ? ` opt-${color}` : ""}`}

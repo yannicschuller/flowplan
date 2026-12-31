@@ -101,12 +101,12 @@ test("PDF pages are chosen on import and drawn sharp, with their annotations", a
   await page.reload();
   await expect(canvas).toHaveAttribute("data-drawn", /\d+/);
   const hide = pdf.getByRole("button", { name: "Anmerkungen ausblenden" });
-  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  await expect(hide).toBeVisible();
   await expect.poll(() => redPixels(canvas), { timeout: 10_000 }).toBeGreaterThan(100);
   // (The page's title may cover the element after the reload: the board's
   // own handler takes the press.)
   await hide.dispatchEvent("pointerdown", { button: 0, isPrimary: true, pointerType: "mouse" });
-  await expect(pdf.getByRole("button", { name: "Anmerkungen einblenden" })).toHaveAttribute("aria-pressed", "false");
+  await expect(pdf.getByRole("button", { name: "Anmerkungen einblenden" })).toBeVisible();
   await expect.poll(() => redPixels(canvas), { timeout: 10_000 }).toBe(0);
   expect(errors).toEqual([]);
 });

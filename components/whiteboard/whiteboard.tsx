@@ -223,6 +223,7 @@ import { useBoardExtras } from "./board-extras";
 import { useBoardMention } from "./board-mention";
 import { BoardCommentHover, BoardCommentPopover, useCommentFileCleanup } from "./board-comment";
 import type { CommentNode } from "@/lib/comment-content";
+import { colorName } from "@/lib/color-names";
 import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "@/lib/whiteboard-comments";
 import { presentationSlides } from "@/lib/whiteboard-frames";
 // Workshop facilitation: private mode, planning poker, timer music, gathering.
@@ -3874,7 +3875,8 @@ export default function Whiteboard({
                 key={c}
                 className={`wb-swatch${first.fill === c ? " active" : ""}`}
                 style={{ background: c }}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
+                aria-pressed={first.fill === c}
                 onClick={() => set({ fill: c })}
               />
             ))}
@@ -3885,7 +3887,8 @@ export default function Whiteboard({
                 key={c}
                 className={`wb-swatch${first.fill === c ? " active" : ""}${c === "transparent" ? " none" : ""}`}
                 style={{ background: c }}
-                aria-label={t(`Füllung ${c}`, `Fill ${c}`)}
+                aria-label={t(`Füllung ${colorName(c, t)}`, `Fill ${colorName(c, t)}`)}
+                aria-pressed={first.fill === c}
                 onClick={() => set({ fill: c })}
               />
             ))}
@@ -3900,7 +3903,8 @@ export default function Whiteboard({
                   key={c}
                   className={`wb-swatch line${first.stroke === c ? " active" : ""}`}
                   style={{ borderColor: c }}
-                  aria-label={t(`Linienfarbe ${c}`, `Line colour ${c}`)}
+                  aria-label={t(`Linienfarbe ${colorName(c, t)}`, `Line colour ${colorName(c, t)}`)}
+                  aria-pressed={first.stroke === c}
                   onClick={() => set({ stroke: c })}
                 />
               ))}
@@ -3982,7 +3986,8 @@ export default function Whiteboard({
                   key={`text-${c}`}
                   className={`wb-text-swatch${(first.textColor || "#1f2937") === c ? " active" : ""}`}
                   style={{ color: c }}
-                  aria-label={t(`Textfarbe ${c}`, `Text colour ${c}`)}
+                  aria-label={t(`Textfarbe ${colorName(c, t)}`, `Text colour ${colorName(c, t)}`)}
+                  aria-pressed={(first.textColor || "#1f2937") === c}
                   onClick={() => set({ textColor: c })}
                 >
                   A
@@ -4212,7 +4217,6 @@ export default function Whiteboard({
                   : t("Verdecken – Inhalt für alle ausblenden", "Hide – conceal the content for everyone")
               }
               className={first.covered ? "active" : ""}
-              aria-pressed={!!first.covered}
               onClick={() =>
                 change(() =>
                   selected
@@ -4677,7 +4681,7 @@ export default function Whiteboard({
       label: fullscreen ? t("Vollbild beenden", "Exit full screen") : t("Vollbild", "Full screen"),
       title: fullscreen ? t("Vollbild beenden", "Exit full screen") + keyHints.suffix("Escape") : t("Vollbild", "Full screen"),
       icon: fullscreen ? <CornersIn size={16} /> : <CornersOut size={16} />,
-      pressed: fullscreen,
+      active: fullscreen,
       run: () => void toggleFullscreen(),
     },
     ...(commentsShown
@@ -4687,7 +4691,7 @@ export default function Whiteboard({
             label: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
             title: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
             icon: <ChatCircle size={16} weight={showComments ? "fill" : "regular"} />,
-            pressed: showComments,
+            active: showComments,
             keepOpen: true,
             run: () => setShowComments((v) => !v),
           },
@@ -5972,7 +5976,8 @@ export default function Whiteboard({
               key={c}
               className={`wb-swatch${stickyColor === c ? " active" : ""}`}
               style={{ background: c }}
-              aria-label={t(`Zettelfarbe ${c}`, `Note colour ${c}`)}
+              aria-label={t(`Zettelfarbe ${colorName(c, t)}`, `Note colour ${colorName(c, t)}`)}
+              aria-pressed={stickyColor === c}
               onClick={() => setStickyColor(c)}
             />
           ))}

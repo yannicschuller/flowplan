@@ -102,7 +102,7 @@ for (const theme of shots ? (["light", "dark"] as const) : (["light"] as const))
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
     // Step 5: a colour.
     await expect(currentStep(dialog)).toContainText("Aussehen");
-    await dialog.getByRole("radio", { name: "#be123c" }).click();
+    await dialog.getByRole("radio", { name: "Rot", exact: true }).click();
     await shot(page, "5-look", "desktop", theme);
     // The step bar: earlier steps stay reachable.
     await dialog.getByRole("navigation", { name: "Schritte" }).getByRole("button", { name: /Zweck/ }).click();
