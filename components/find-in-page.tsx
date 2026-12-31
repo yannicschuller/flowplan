@@ -126,6 +126,28 @@ function trackTopbar() {
   };
 }
 
+// In a dialog the bar sits below its heading, at its right edge, so its close
+// button stays reachable. A phone's bar is as wide as the screen (CSS).
+function trackDialog(dialog: HTMLElement) {
+  const heading = dialog.querySelector<HTMLElement>(":scope > .modal-heading");
+  const update = () => {
+    const box = dialog.getBoundingClientRect();
+    dialog.style.setProperty("--topbar-bottom", `${Math.max(0, Math.round(heading?.getBoundingClientRect().bottom ?? box.top))}px`);
+    dialog.style.setProperty("--find-right", `${Math.max(0, Math.round(document.documentElement.clientWidth - box.right))}px`);
+  };
+  update();
+  const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+  resize?.observe(dialog);
+  if (heading) resize?.observe(heading);
+  window.addEventListener("resize", update);
+  return () => {
+    resize?.disconnect();
+    window.removeEventListener("resize", update);
+    dialog.style.removeProperty("--topbar-bottom");
+    dialog.style.removeProperty("--find-right");
+  };
+}
+
 function scrollTo(range: Range | undefined) {
   const element = range?.startContainer.parentElement;
   if (!element) return;
@@ -210,6 +232,7 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   }, [open, search]);
 
   useEffect(() => (open ? trackTopbar() : undefined), [open]);
+  useLayoutEffect(() => (open && dialog ? trackDialog(dialog) : undefined), [open, dialog]);
 
   useEffect(() => {
     if (open) paint(ranges, current);

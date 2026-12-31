@@ -72,6 +72,12 @@ test("find on page searches an open record, and Escape closes only the search", 
   await expect(find.getByRole("searchbox")).toBeFocused();
   await find.getByRole("searchbox").fill("Kirsche");
   await expect(find.locator(".find-count")).toHaveText("1/1");
+  // Below the dialog's heading, inside the dialog: its close button stays free.
+  const heading = (await dialog.locator(".modal-heading").first().boundingBox())!;
+  const bar = (await find.boundingBox())!;
+  const box = (await dialog.boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(box.x + box.width);
   await page.keyboard.press("Escape");
   await expect(find).toHaveCount(0);
   await expect(dialog).toBeVisible();

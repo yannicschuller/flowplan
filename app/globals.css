@@ -31793,8 +31793,9 @@ h3 .block-reactions {
   display: flex;
   align-items: end;
   gap: 14px;
-  height: 158px;
-  padding: 0 4px 40px;
+  /* Two lines below each bar: the sprint and its numbers. */
+  height: 172px;
+  padding: 0 4px 54px;
 }
 .velocity-bar {
   position: relative;
@@ -47970,7 +47971,7 @@ svg.page-mark {
      when banners push it down (#706): its bottom edge is set from script
      (components/find-in-page.tsx); never into the safe area. */
   top: calc(max(var(--topbar-bottom, calc(57px + var(--safe-top, 0px))), var(--safe-top, 0px)) + 5px);
-  right: calc(16px + var(--safe-right, 0px));
+  right: calc(16px + max(var(--find-right, 0px), var(--safe-right, 0px)));
   display: flex;
   align-items: center;
   gap: 2px;
