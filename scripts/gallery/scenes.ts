@@ -533,6 +533,27 @@ async function pageWithRecords(ctx: SceneContext) {
   await ctx.command({ action: "page.properties", pageId: page, values: { [def.id]: rows.slice(0, 2).map((r: { id: string }) => r.id) } });
   return page;
 }
+// A page of a book, with the book's contents and the shelf's books in its
+// text (#1980).
+async function pageInBook(ctx: SceneContext) {
+  const at = { workspaceId: ctx.ids.workspaceId };
+  const name = `Handbooks ${ctx.variant.id}`;
+  const spaceId = (await ctx.command({ action: "space.create", ...at, name })).id as string;
+  await ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
+  const add = async (title: string, parentId?: string) => (await ctx.command({ action: "page.create", ...at, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+  const book = await add("Onboarding");
+  const week = await add("The first week", book);
+  await add("Your workplace", week);
+  const page = await add("Who is who", week);
+  const tools = await add("Tools we use", book);
+  await add("Mail and calendar", tools);
+  await add("Travel policy");
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await ctx.api.get(`/api/pages/${page}`)).json();
+  const html = `<div data-library-nav='{"view":"list"}'></div><p>Everyone you meet in your first days.</p><div data-library-nav='{"shelf":"${spaceId}","view":"covers"}'></div>`;
+  await ctx.command({ action: "document.sync", pageId: page, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+  return page;
+}
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
 // month (GALLERY_DAY), so nothing depends on today's date.
@@ -3822,6 +3843,29 @@ const pages: Scene[] = [
       await ctx.open(`#library/${spaceId}`);
       await button(page, "New book").click();
       await waitDialog(page, "New book");
+    },
+  },
+  // A book and a shelf inside a page (#1980), the page itself marked.
+  {
+    id: "library-in-page",
+    group: "Documents & editor",
+    title: "Book or shelf in a page: contents and cards",
+    covers: ["components/library-nav.tsx", "components/library-parts.tsx", "components/page-blocks-view.tsx", "components/page-blocks-node.tsx", "app/library.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageInBook(ctx)}`);
+      await page.locator('.library-nav-block a[aria-current="page"]').first().waitFor();
+      await page.locator(".library-nav-block .library-book").nth(1).waitFor();
+    },
+  },
+  {
+    id: "library-in-page-settings",
+    group: "Documents & editor",
+    title: "Book or shelf in a page: settings",
+    covers: ["components/library-nav.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageInBook(ctx)}`);
+      await page.locator(".page-list-library").first().getByRole("button", { name: "Settings", exact: true }).click();
+      await page.locator(".page-list-library .page-list-settings").getByText("Display", { exact: true }).waitFor();
     },
   },
   // Directory groups by hand (#451): the members dialog of a directory

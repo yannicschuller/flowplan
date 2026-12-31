@@ -23,7 +23,7 @@ import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors }
 import { dollarMathAt } from "./math-dollars";
 import { inlineStart } from "./marked-start";
 import { dateDirectiveExtension, directiveExtensions, type DirectiveLookup } from "./markdown-directives";
-import { recentAttribute, subPagesAttribute, tocLevel } from "./page-blocks";
+import { libraryNavAttribute, recentAttribute, subPagesAttribute, tocLevel } from "./page-blocks";
 import { embedAttributes, parseEmbedSyntax } from "./page-embed";
 
 const escaped = (text: string) =>
@@ -412,7 +412,7 @@ export function markdownToRawHtml(
   marked.use({
     extensions: [
       ...(options.directive
-        ? directiveExtensions(options.directive, escaped, { toc: tocLevel, subPages: subPagesAttribute, recent: recentAttribute, embed: embedAttributes, parseEmbed: parseEmbedSyntax })
+        ? directiveExtensions(options.directive, escaped, { toc: tocLevel, subPages: subPagesAttribute, recent: recentAttribute, library: libraryNavAttribute, embed: embedAttributes, parseEmbed: parseEmbedSyntax })
         : // Dates (#983) need no lookup: read in every import.
           [dateDirectiveExtension(escaped)]),
       footnoteRef,

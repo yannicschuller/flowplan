@@ -8,7 +8,9 @@ export const blockOnly = (name: string) =>
     ? ct("Inhaltsverzeichnis (nur in Flowplan)", "Table of contents (only in Flowplan)")
     : name === "subPages"
       ? ct("Unterseiten (nur in Flowplan)", "Sub-pages (only in Flowplan)")
-      : ct("Zuletzt geändert (nur in Flowplan)", "Recently updated (only in Flowplan)");
+      : name === "libraryNav"
+        ? ct("Buch oder Regal (nur in Flowplan)", "Book or shelf (only in Flowplan)")
+        : ct("Zuletzt geändert (nur in Flowplan)", "Recently updated (only in Flowplan)");
 
 // The text colour of a status badge in Word, PDF and Jira exports (the
 // chips' text colours, app/option-colors.css).

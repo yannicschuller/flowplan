@@ -113,6 +113,7 @@ Drei Blöcke halten eine Wissensdatenbank zusammen. Du fügst sie mit `/` ein; d
 - **Inhaltsverzeichnis** (`/inhaltsverzeichnis`, `/toc`) listet die Überschriften der Seite bis zur gewählten Ebene (1–4); ein Klick springt dorthin. Es folgt jeder Änderung sofort.
 - **Unterseiten** (`/unterseiten`) listet die Unterseiten dieser Seite – nur die direkten oder bis zu drei Ebenen, wie im Seitenbaum, nach Titel oder zuletzt geänderte zuerst. Mit **Nur mit Tag** zeigt er nur Seiten mit diesem Tag, als eine Liste.
 - **Zuletzt geändert** (`/zuletzt`) zeigt die 5, 10, 20 oder 50 zuletzt bearbeiteten Seiten dieses Bereichs oder des ganzen Arbeitsbereichs, mit Bearbeiter und Zeit. Journaltage blendest du bei Bedarf ein.
+- **Buch oder Regal** (`/regal`) zeigt ein [Buch oder Regal der Bibliothek](/library#buch-oder-regal-in-einer-seite) zum Navigieren. {since=0.17.2}
 
 Die Listen sind live: Neue, umbenannte oder geänderte Seiten erscheinen nach wenigen Sekunden. Jede Person sieht nur Seiten, die sie öffnen darf; Seiten im Papierkorb, [archivierte Seiten](/archive-and-upkeep), Journale hinter einer PIN und verschlüsselte Seiten fehlen. Auf [veröffentlichten Seiten](/publishing) und über Freigabelinks zeigen Unterseiten und Zuletzt geändert nichts – das Inhaltsverzeichnis schon. Exporte (Markdown-Download, Word, PDF, EPUB) enthalten die Listen so, wie sie beim Export für dich aussehen; Sicherungen und Git-Synchronisation schreiben nur einen Hinweis, der Confluence-Export die passenden Makros.
 

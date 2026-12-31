@@ -7,8 +7,11 @@
 //   whoever reads the page (each reader sees only what they may open),
 //   fetched again when the settings change and when the workspace's live
 //   signal says pages or the tree changed (debounced).
-// Published pages and share links show no sub-pages or recent pages.
+// - the library block (#1980, components/library-nav.tsx): the same way.
+// Published pages and share links show no sub-pages or recent pages; their
+// library blocks come as lists of the pages they serve.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
 import { GearSix } from "@phosphor-icons/react";
@@ -16,14 +19,19 @@ import { LocaleProvider, useLocale, useT } from "./i18n";
 import { useLinkTargetsVersion } from "./page-link-icons-store";
 import { api, PageIcon } from "./ui";
 import { Select } from "./select";
+import { loadView } from "./load-view";
 import { relativeTime } from "./home/format";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { PAGE_LOCALE } from "@/lib/locale-tag";
 import { shownText } from "@/lib/shown-text";
-import { RECENT_LIMITS, recentAttribute, recentConfig, subPagesAttribute, subPagesConfig, tocLevel } from "@/lib/page-blocks";
+import { RECENT_LIMITS, libraryNavAttribute, recentAttribute, recentConfig, subPagesAttribute, subPagesConfig, tocLevel } from "@/lib/page-blocks";
 import type { PageListItem, PageListResult } from "@/lib/page-blocks-server";
 
-export type PageBlockKind = "toc" | "sub-pages" | "recent";
+export type PageBlockKind = "toc" | "sub-pages" | "recent" | "library";
+type ListKind = Exclude<PageBlockKind, "toc">;
+const loading = () => <div className="page-list-loading" aria-busy="true" />;
+const LibraryNavView = dynamic(() => loadView(() => import("./library-nav")), { ssr: false, loading });
+const LibraryNavSettings = dynamic(() => loadView(() => import("./library-nav").then((m) => m.LibraryNavSettings)), { ssr: false, loading });
 type Heading = { level: number; text: string; go: () => void };
 
 // Refreshes after a live signal come at most this often.
@@ -79,8 +87,8 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
 }
 
 // The list of a sub-page or "recently updated" block, for this reader.
-function usePageList(pageId: string, kind: "sub-pages" | "recent", config: string) {
-  const [items, setItems] = useState<PageListItem[] | null>(null);
+function usePageList(pageId: string, kind: ListKind, config: string) {
+  const [result, setResult] = useState<PageListResult | null>(null);
   const [error, setError] = useState("");
   const request = useRef(0);
   const load = useCallback(async () => {
@@ -89,7 +97,7 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
     try {
       const result = await api<PageListResult>(`/api/page-list?${new URLSearchParams({ page: pageId, kind, config })}`);
       if (mine !== request.current) return;
-      setItems(result.items);
+      setResult(result);
       setError("");
     } catch (e) {
       if (mine === request.current) setError((e as Error).message);
@@ -120,7 +128,7 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
       if (timer !== null) window.clearTimeout(timer);
     };
   }, []);
-  return { items, error };
+  return { result, error };
 }
 
 function PageLink({ item, detail }: { item: PageListItem; detail?: string }) {
@@ -160,7 +168,8 @@ export default function PageBlockView({
   const locale = useLocale();
   const [open, setOpen] = useState(startOpen && editable);
   const self = useRef<HTMLDivElement>(null);
-  const title = kind === "toc" ? t("Inhaltsverzeichnis", "Table of contents") : kind === "sub-pages" ? t("Unterseiten", "Sub-pages") : t("Zuletzt geändert", "Recently updated");
+  const [named, setNamed] = useState("");
+  const title = kind === "library" ? named || t("Buch oder Regal", "Book or shelf") : kind === "toc" ? t("Inhaltsverzeichnis", "Table of contents") : kind === "sub-pages" ? t("Unterseiten", "Sub-pages") : t("Zuletzt geändert", "Recently updated");
   return (
     <div className="page-list-view" ref={self}>
       <div className="page-list-head">
@@ -171,11 +180,11 @@ export default function PageBlockView({
           </button>
         )}
       </div>
-      {open && editable && onChange && <Settings kind={kind} config={config} onChange={onChange} />}
+      {open && editable && onChange && (kind === "library" ? <LibraryNavSettings pageId={pageId} config={config} onChange={onChange} /> : <Settings kind={kind} config={config} onChange={onChange} />)}
       {kind === "toc" ? (
         <TocList max={tocLevel(config)} editor={editor} root={root} self={self.current} />
       ) : (
-        <PageList kind={kind} pageId={pageId} config={config} locale={locale} />
+        <PageList kind={kind} pageId={pageId} config={config} locale={locale} editable={editable} onTitle={setNamed} />
       )}
     </div>
   );
@@ -205,13 +214,15 @@ function TocList({ max, editor, root, self }: { max: number; editor?: Editor | n
   );
 }
 
-function PageList({ kind, pageId, config, locale }: { kind: "sub-pages" | "recent"; pageId: string; config: string; locale: ReturnType<typeof useLocale> }) {
+function PageList({ kind, pageId, config, locale, editable, onTitle }: { kind: ListKind; pageId: string; config: string; locale: ReturnType<typeof useLocale>; editable: boolean; onTitle: (title: string) => void }) {
   const t = useT();
-  const normalized = useMemo(() => (kind === "sub-pages" ? subPagesAttribute(config) : recentAttribute(config)), [kind, config]);
-  const { items, error } = usePageList(pageId, kind, normalized);
+  const normalized = useMemo(() => (kind === "sub-pages" ? subPagesAttribute(config) : kind === "library" ? libraryNavAttribute(config) : recentAttribute(config)), [kind, config]);
+  const { result, error } = usePageList(pageId, kind, normalized);
   const [clock] = useState(() => Date.now());
   if (error) return <p className="page-list-empty">{error}</p>;
-  if (!items) return <div className="page-list-loading" aria-busy="true" />;
+  if (!result) return loading();
+  if (kind === "library") return result.library ? <LibraryNavView nav={result.library} config={normalized} clock={clock} editable={editable} onTitle={onTitle} /> : null;
+  const { items } = result;
   if (!items.length) return <p className="page-list-empty">{kind === "sub-pages" ? t("Keine Unterseiten", "No sub-pages") : t("Keine Seiten", "No pages")}</p>;
   return (
     <ul className="page-list">
@@ -222,7 +233,7 @@ function PageList({ kind, pageId, config, locale }: { kind: "sub-pages" | "recen
   );
 }
 
-function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: string; onChange: (config: string) => void }) {
+function Settings({ kind, config, onChange }: { kind: Exclude<PageBlockKind, "library">; config: string; onChange: (config: string) => void }) {
   const t = useT();
   if (kind === "toc")
     return (
@@ -303,10 +314,10 @@ function Settings({ kind, config, onChange }: { kind: PageBlockKind; config: str
 // share links – they show no sub-pages or recent pages.
 export function mountPageBlocks(root: HTMLElement, pageId: string, lists: boolean) {
   const handles: { unmount(): void }[] = [];
-  for (const element of root.querySelectorAll<HTMLElement>("[data-toc-block],[data-sub-pages],[data-recent-pages]")) {
-    const kind: PageBlockKind = element.hasAttribute("data-toc-block") ? "toc" : element.hasAttribute("data-sub-pages") ? "sub-pages" : "recent";
+  for (const element of root.querySelectorAll<HTMLElement>("[data-toc-block],[data-sub-pages],[data-recent-pages],[data-library-nav]")) {
+    const kind: PageBlockKind = element.hasAttribute("data-toc-block") ? "toc" : element.hasAttribute("data-sub-pages") ? "sub-pages" : element.hasAttribute("data-library-nav") ? "library" : "recent";
     if (kind !== "toc" && !lists) continue;
-    const config = element.getAttribute(kind === "toc" ? "data-toc-block" : kind === "sub-pages" ? "data-sub-pages" : "data-recent-pages") || "";
+    const config = element.getAttribute(kind === "toc" ? "data-toc-block" : kind === "sub-pages" ? "data-sub-pages" : kind === "library" ? "data-library-nav" : "data-recent-pages") || "";
     const view = createRoot(element);
     view.render(
       <LocaleProvider locale={PAGE_LOCALE}>

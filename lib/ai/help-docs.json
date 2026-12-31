@@ -1955,6 +1955,7 @@
     "– Inhaltsverzeichnis (/inhaltsverzeichnis, /toc) listet die Überschriften der Seite bis zur gewählten Ebene (1–4); ein Klick springt dorthin. Es folgt jeder Änderung sofort.",
     "– Unterseiten (/unterseiten) listet die Unterseiten dieser Seite – nur die direkten oder bis zu drei Ebenen, wie im Seitenbaum, nach Titel oder zuletzt geänderte zuerst. Mit Nur mit Tag zeigt er nur Seiten mit diesem Tag, als eine Liste.",
     "– Zuletzt geändert (/zuletzt) zeigt die 5, 10, 20 oder 50 zuletzt bearbeiteten Seiten dieses Bereichs oder des ganzen Arbeitsbereichs, mit Bearbeiter und Zeit. Journaltage blendest du bei Bedarf ein.",
+    "– Buch oder Regal (/regal) zeigt ein Buch oder Regal der Bibliothek zum Navigieren. {since=0.17.2}",
     "Die Listen sind live: Neue, umbenannte oder geänderte Seiten erscheinen nach wenigen Sekunden. Jede Person sieht nur Seiten, die sie öffnen darf; Seiten im Papierkorb, archivierte Seiten, Journale hinter einer PIN und verschlüsselte Seiten fehlen. Auf veröffentlichten Seiten und über Freigabelinks zeigen Unterseiten und Zuletzt geändert nichts – das Inhaltsverzeichnis schon. Exporte (Markdown-Download, Word, PDF, EPUB) enthalten die Listen so, wie sie beim Export für dich aussehen; Sicherungen und Git-Synchronisation schreiben nur einen Hinweis, der Confluence-Export die passenden Makros."
    ]
   },
@@ -10904,6 +10905,19 @@
   {
    "slug": "library",
    "page": "Bibliothek",
+   "heading": "Buch oder Regal in einer Seite",
+   "anchor": "buch-oder-regal-in-einer-seite",
+   "paragraphs": [
+    "Mit /regal oder /buch fügst du in eine Seite den Block Buch oder Regal ein: die Navigation der Bibliothek mitten im Text, zum Beispiel oben auf jeder Seite eines Kapitels oder auf einer Startseite. Das Zahnrad oben rechts im Block öffnet zwei Einstellungen:",
+    "– Zeigt: das Buch, in dem die Seite liegt (Standard), ein anderes Buch oder ein ganzes Regal. Zur Auswahl steht, was du selbst lesen darfst.",
+    "– Darstellung: das Inhaltsverzeichnis (Kapitel mit ihren Seiten, bei einem Regal Bücher mit ihren Kapiteln, auf- und zuklappbar) oder Karten mit Titelbild (die Kapitel eines Buchs, die Bücher eines Regals).",
+    "Die geöffnete Seite und der Weg zu ihr sind hervorgehoben; ihr Kapitel ist aufgeklappt. Neue, umbenannte und verschobene Seiten erscheinen nach wenigen Sekunden.",
+    "Jede Person sieht nur, was sie öffnen darf. Fehlt ihr das Recht am gewählten Regal oder Buch, steht dort Nicht verfügbar, ohne Namen. Archivierte Seiten fehlen. Veröffentlichte Seiten und Links zum Lesen oder Kommentieren zeigen eine Liste der Seiten, die der Link freigibt, sonst nichts; in Links zum Bearbeiten bleibt der Block leer. Word, PDF, EPUB und der Markdown-Download enthalten eine Liste mit Links, wie du sie beim Export siehst. Kopierst du ein Buch oder einen Bereich, zeigt der Block in der Kopie auf die Kopie."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Bibliothek",
    "heading": "Rechte für Regale und Bücher",
    "anchor": "rechte-fuer-regale-und-buecher",
    "paragraphs": [
@@ -11905,6 +11919,7 @@
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
+    "::library{book=} Ein Buch der Bibliothek zum Navigieren, mit shelf= ein Regal, ohne beides das Buch der Seite; view=covers zeigt Karten {since=0.17.2}",
     "Spalten sind ein Behälter: zwei bis vier :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
     "## Links",
     "Text und Listen wie gewohnt.",
@@ -24781,10 +24796,11 @@
    "heading": "Table of contents, sub-pages and recently updated",
    "anchor": "table-of-contents-sub-pages-and-recently-updated",
    "paragraphs": [
-    "Three blocks hold a knowledge base together. Insert them with /; the gear at the top right of the block opens their settings.",
-    "– Table of contents (/toc) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change right away.",
+    "Three blocks hold a knowledge base together. Insert them with /; the gear at the top right opens their settings.",
+    "– Table of contents (/toc) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change.",
     "– Sub-pages (/sub-pages) lists the sub-pages of this page – the direct ones only or up to three levels, in page tree order, by title or last changed first. With Only with tag it shows only pages with that tag, as one list.",
     "– Recently updated (/recent) shows the 5, 10, 20 or 50 pages of this space or the whole workspace edited last, with editor and time. Journal days can be shown too.",
+    "– Book or shelf: see Library. {since=0.17.2}",
     "The lists are live: new, renamed or changed pages appear within seconds. Everyone sees only pages they may open; pages in the trash, archived pages, journals behind a PIN and encrypted pages are left out. On published pages and through share links, sub-pages and recently updated show nothing – the table of contents does. Exports (the Markdown download, Word, PDF, EPUB) hold the lists as they look for you at export time; backups and the Git sync write a note, the Confluence export the matching macros."
    ]
   },
@@ -33731,6 +33747,19 @@
   {
    "slug": "library",
    "page": "Library",
+   "heading": "Book or shelf in a page",
+   "anchor": "book-or-shelf-in-a-page",
+   "paragraphs": [
+    "/shelf or /book inserts the block Book or shelf into a page: the library's navigation inside the text, for example at the top of every page of a chapter or on a start page. The gear at the top right of the block opens two settings:",
+    "– Shows: the book the page is in (default), another book or a whole shelf. You choose from what you may read yourself.",
+    "– Display: the Table of contents (chapters with their pages, for a shelf books with their chapters, each folds) or Cards with covers (a book's chapters, a shelf's books).",
+    "The open page and the way to it are highlighted, and its chapter is unfolded. New, renamed and moved pages appear within seconds.",
+    "Everyone sees only what they may open. Without access to the chosen shelf or book it says Not available, without its name. Archived pages are left out. Published pages and links for reading or commenting show a list of the pages the link shares, nothing else; in links for editing the block stays empty. Word, PDF, EPUB and the Markdown download hold a list of links as you see it at export time. When you copy a book or a space, the block in the copy points to the copy."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Library",
    "heading": "Permissions for shelves and books",
    "anchor": "permissions-for-shelves-and-books",
    "paragraphs": [
@@ -34732,6 +34761,7 @@
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
+    "::library{book=} A book of the library to navigate, with shelf= a shelf, without either the page's book; view=covers shows cards {since=0.17.2}",
     "Columns are a container: two to four :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
     "## Left",
     "Text and lists as usual.",

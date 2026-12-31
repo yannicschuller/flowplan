@@ -2836,6 +2836,15 @@ function DocumentEditor({
       run: () => insertPageBlock(editor, { type: "recentPages" }),
     },
     {
+      id: "library-nav",
+      group: "blocks",
+      name: t("Buch oder Regal", "Book or shelf"),
+      keywords: ["bibliothek", "library", "buch", "book", "regal", "shelf", "kapitel", "chapters", "navigation"],
+      description: t("Kapitel und Seiten eines Buchs oder die Bücher eines Regals zum Navigieren", "A book's chapters and pages or a shelf's books, to navigate"),
+      icon: Books,
+      run: () => insertPageBlock(editor, { type: "libraryNav" }),
+    },
+    {
       id: "status",
       group: "blocks",
       name: t("Status-Badge", "Status badge"),

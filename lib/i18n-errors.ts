@@ -1643,7 +1643,7 @@ const exact: Record<string, string> = {
   "Hier können keine Spalten entstehen.": "Columns cannot be created here.",
   "Die Blöcke passen hier nicht in Spalten.": "The blocks do not fit into columns here.",
   "Spalten in Spalten gehen nur eine Ebene tief: In dieser Spalte sind keine weiteren möglich.": "Columns in columns go one level deep only: this column cannot hold any more.",
-  "Dieses Dokument nutzt Spalten, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses columns this window does not know yet. Please reload the page.",
+  "Dieses Dokument nutzt Blöcke, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses blocks this window does not know yet. Please reload the page.",
   "Dokument nicht gefunden.": "Document not found.",
   // Block links (#88, lib/block-links.ts).
   "Ungültiger Blocklink.": "Invalid block link.",

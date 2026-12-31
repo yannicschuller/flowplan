@@ -13,6 +13,7 @@ import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
 import { remapRecordValue } from "./record-value-node";
 import { remapFlowletBindings } from "./flowlet-copy";
+import { remapLibraryNav } from "./page-blocks";
 import { movedViews } from "./flowlet-surfaces";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
@@ -115,6 +116,8 @@ export async function duplicatePages(
   spaceId: string,
   root?: Page,
   owner: Identity = user,
+  // With a whole space copied: the copied spaces, for blocks that name one.
+  spaces?: ReadonlyMap<string, string>,
 ) {
   // Pages below records hidden from the copier stay out with their records (#231).
   const hiddenBelow = await hiddenRecordPageIds(user, tree);
@@ -225,6 +228,7 @@ export async function duplicatePages(
         },
       );
       remapFlowletBindings(attribs, pageIds);
+      remapLibraryNav(attribs, pageIds, spaces);
       remapRecordValue(attribs, pageIds, rowIds);
       for (const key of ["href", "src"])
         if (attribs[key]) attribs[key] = rewrite(attribs[key]);

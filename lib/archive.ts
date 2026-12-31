@@ -1571,7 +1571,7 @@ async function importEntries(
           );
           for (const key of ["href", "src", "data-pdf", "data-model"])
             if (attrs[key]) attrs[key] = rewriteUrl(attrs[key]);
-          remapBlockAttributes(attrs, pageMap);
+          remapBlockAttributes(attrs, pageMap, spaceMap);
           remapRecordValue(attrs, pageMap, rowMap);
           if (attrs["data-mention"] && !members.has(attrs["data-mention"]))
             delete attrs["data-mention"];

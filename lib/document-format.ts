@@ -20,16 +20,17 @@
 // The next block or schema change an older editor would delete: raise
 // DOCUMENT_FORMAT and count it in newerLayouts().
 // Client-safe; the server's side is lib/document-format-guard.ts.
-export const DOCUMENT_FORMAT = 2;
+export const DOCUMENT_FORMAT = 3;
 export const FORMAT_HEADER = "X-Flowplan-Document-Format";
 export const formatHeaders = { [FORMAT_HEADER]: String(DOCUMENT_FORMAT) };
 export const knowsFormat = (value: unknown) => Number(value) >= DOCUMENT_FORMAT;
 
-// How many layouts of a stored document (sanitized HTML) older editors do
-// not know: more than three columns (or only one, left when two people each
-// removed one), or columns inside columns.
+// How much of a stored document (sanitized HTML) older editors do not know:
+// - format 2: layouts with more than three columns (or only one, left when
+//   two people each removed one), or columns inside columns;
+// - format 3: library blocks (#1980).
 export function newerLayouts(html: string | null | undefined): number {
-  if (!html || !html.includes("data-columns")) return 0;
+  if (!html || !(html.includes("data-columns") || html.includes("data-library-nav"))) return 0;
   let found = 0;
   const open: { layout: boolean; columns: number }[] = [];
   let layouts = 0;
@@ -43,6 +44,7 @@ export function newerLayouts(html: string | null | undefined): number {
     }
     // The names only, not the same words inside a value.
     const names = attributes.replace(/"[^"]*"|'[^']*'/g, "");
+    if (/\sdata-library-nav(?=[\s=]|$)/.test(names)) found++;
     const parent = open.at(-1);
     if (parent?.layout && /\sdata-column(?=[\s=]|$)/.test(names)) parent.columns++;
     const layout = /\sdata-columns(?=[\s=]|$)/.test(names);
@@ -59,4 +61,10 @@ export const olderStoreName = (userId: string, pageId: string, rowId: string | u
   `flowplan:${userId}:${pageId}:${rowId || "page"}:${generation}`;
 export const documentStoreName = (userId: string, pageId: string, rowId: string | undefined, generation: string) =>
   `${olderStoreName(userId, pageId, rowId, generation)}:${DOCUMENT_FORMAT}`;
+// Every name a store of the document may have: this editor's first, then
+// those of older ones.
+export const documentStoreNames = (...document: Parameters<typeof olderStoreName>) => {
+  const older = olderStoreName(...document);
+  return [...Array.from({ length: DOCUMENT_FORMAT - 1 }, (_, i) => `${older}:${DOCUMENT_FORMAT - i}`), older];
+};
 export const storeKnowsFormat = (name: string) => knowsFormat(name.split(":")[5]);

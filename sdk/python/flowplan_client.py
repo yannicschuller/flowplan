@@ -4907,7 +4907,7 @@ TagsQuery = TypedDict("TagsQuery", {
 
 PageListQuery = TypedDict("PageListQuery", {
     "page": Required[str],  # Page ID
-    "kind": Required[Literal["sub-pages", "recent"]],  # Which list
+    "kind": Required[Literal["sub-pages", "recent", "library"]],  # Which list
     "config": str,  # The block's settings as JSON
 }, total=False)
 
@@ -5948,7 +5948,7 @@ class FlowplanClient:
         return self._json("GET", "/api/tags", query=dict(query) if query else None, headers=headers)
 
     def page_list(self, query: "PageListQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Pages of a sub-page list or “recently updated” block — Needs read rights on `page`. `kind=sub-pages`: the sub-pages of the page (`config` JSON: `depth` 1–3, `sort` tree/title/updated, optional `tag` – only pages with that tag, as one flat list); `kind=recent`: the pages of its space (`config.scope` space or workspace) changed last, `config.limit` 5/10/20/50, journal days only with `config.journal: true`, each with `editor` (who changed it last). Each item has `id`, `title`, `icon`, `kind`, `depth` and `updatedAt`. Only pages the reader may open; no pages in the trash, archived pages, synced blocks' pages, template drafts, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/page-list)"""
+        """Pages of a sub-page list, “recently updated” or library block — Needs read rights on `page`. `kind=sub-pages`: the sub-pages of the page (`config` JSON: `depth` 1–3, `sort` tree/title/updated, optional `tag` – only pages with that tag, as one flat list); `kind=recent`: the pages of its space (`config.scope` space or workspace) changed last, `config.limit` 5/10/20/50, journal days only with `config.journal: true`, each with `editor` (who changed it last). `kind=library`: a shelf (`config.shelf`, a space shown as a library), a book (`config.book`, its page) or, without either, the book the page is in: `library` with `found` (`spaceId`, `title`, `of` shelf/book, `books` with `chapters`, a book's with their `pages`; null when there is nothing for the reader), `path` (the ids from the book down to the page) and `workspaceId`; `items` is empty. Each item has `id`, `title`, `icon`, `kind`, `depth` and `updatedAt`. Only pages the reader may open; no pages in the trash, archived pages, synced blocks' pages, template drafts, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/page-list)"""
         return self._json("GET", "/api/page-list", query=dict(query) if query else None, headers=headers)
 
     def collections(self, query: "CollectionsQuery", headers: Optional[dict[str, str]] = None) -> list[dict[str, Any]]:

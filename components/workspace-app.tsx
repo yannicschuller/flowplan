@@ -1,5 +1,5 @@
 "use client";
-import { documentStoreName, olderStoreName } from "@/lib/document-format";
+import { documentStoreNames } from "@/lib/document-format";
 import { useOnce } from "./use-once";
 import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
@@ -2551,7 +2551,7 @@ export default function WorkspaceApp({
         const now = offlineEntryById(readOfflineJournal(), id);
         if (now && now.key === entry.key) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
         try {
-          for (const name of [documentStoreName, olderStoreName]) indexedDB.deleteDatabase(name(bootRef.current.user.id, id, undefined, "offline"));
+          for (const name of documentStoreNames(bootRef.current.user.id, id, undefined, "offline")) indexedDB.deleteDatabase(name);
         } catch {}
         void refresh().catch(() => {});
         if (result.dayId && currentId.current === id && screenRef.current === "page") {

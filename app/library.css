@@ -909,3 +909,88 @@ span.book-nav-step {
     font-size: var(--text-lg);
   }
 }
+
+/* ---- The library block in a page (#1980, components/library-nav.tsx) ----
+   The library's own cards and contents, free of the text's list and link
+   looks around them. */
+.page-list-block:has(.library-nav-block) {
+  padding-bottom: 12px;
+}
+.library-nav-block {
+  margin-top: 6px;
+}
+.document-editor ul.library-nav-block {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.document-editor ul.library-nav-block > li {
+  padding: 0;
+}
+.document-editor .library-nav-block .library-contents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.document-editor .library-nav-block .library-chapter {
+  padding: 0;
+}
+.document-editor .library-nav-block .library-pages {
+  margin: -4px 0 0;
+  padding: 0 14px 10px 64px;
+  list-style: none;
+}
+.document-editor .library-nav-block .library-pages li {
+  padding: 5px 0;
+}
+.library-nav-block .library-chapter-link {
+  font-size: var(--text-base);
+}
+/* Books on a shelf are not numbered. */
+.library-nav-block[data-of="shelf"] .library-chapter-number {
+  display: none;
+}
+.document-editor .library-nav-block[data-of="shelf"] .library-pages {
+  padding-inline-start: 42px;
+}
+/* Where the reader is: the page itself filled, the way to it in the accent. */
+.library-nav-block a[aria-current] {
+  color: var(--blue);
+}
+.library-nav-block .library-pages a[aria-current="page"],
+.library-nav-block .library-chapter-link[aria-current="page"] {
+  padding-inline: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--blue-light);
+  font-weight: 600;
+}
+.library-nav-block .library-book[aria-current] {
+  border-color: var(--blue);
+  color: var(--text);
+}
+@media (max-width: 767.98px) {
+  .document-editor ul.library-nav-block {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .library-nav-block .library-fold {
+    width: 44px;
+    height: 44px;
+  }
+  .library-nav-block .library-chapter-link,
+  .library-nav-block .library-pages a {
+    min-height: 44px;
+  }
+  .library-nav-block .library-pages a {
+    flex: 1;
+  }
+  .document-editor .library-nav-block .library-pages,
+  .document-editor .library-nav-block[data-of="shelf"] .library-pages {
+    padding-inline-start: 56px;
+  }
+  .document-editor .library-nav-block .library-pages li {
+    padding: 0;
+  }
+}
