@@ -78,19 +78,21 @@ test("find on page searches an open record, and Escape closes only the search", 
   await expect(dialog.locator(".ProseMirror")).toBeFocused();
 });
 
-test("a wrong date is tied to its fields", async ({ page }) => {
+test("a wrong date is tied to its fields", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A phone sets the date in a sheet.");
   const { id, rows } = await database(page, [TABLE], ["Termin"], [{ id: "due", name: "Fällig", type: "date" }]);
   await page.goto(`/#page=${id}&row=${rows[0]}`);
-  const dialog = page.getByRole("dialog", { name: /^Eintrag „/ });
-  await expect(dialog).toBeVisible({ timeout: LOAD });
-  const properties = dialog.locator(".row-properties");
-  const date = properties.getByLabel("Fällig", { exact: true });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
+  await expect(record).toBeVisible({ timeout: LOAD });
+  await record.getByRole("button", { name: "Fällig: leer, ändern", exact: true }).click();
+  const field = page.locator(".date-input");
+  const date = field.getByLabel("Fällig", { exact: true });
   await date.fill("2026-03-29");
-  await properties.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true }).click();
+  await field.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true }).click();
   // This hour is skipped when the clocks go forward (Europe/Berlin).
-  const time = properties.getByLabel("Fällig: Uhrzeit", { exact: true });
+  const time = field.getByLabel("Fällig: Uhrzeit", { exact: true });
   await time.fill("02:30");
-  await expect(properties.getByRole("alert")).toContainText("existiert");
+  await expect(field.getByRole("alert")).toContainText("existiert");
   await expect(date).toHaveAccessibleDescription(/existiert/);
   await expect(time).toHaveAccessibleDescription(/existiert/);
 });
