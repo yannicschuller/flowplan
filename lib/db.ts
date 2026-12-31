@@ -5891,6 +5891,10 @@ export const isUnstorableText = (e: unknown) => {
   const code = (e as { code?: unknown } | null)?.code;
   return code === "22021" || code === "22P05";
 };
+// Refused only for the moment (PostgreSQL): somebody held the row for longer
+// than lock_timeout, or two transactions waited for each other. The same
+// work goes through a little later.
+export const isLockFailure = (e: unknown) => /^(55P03|40P01|40001)$/.test(String((e as { code?: unknown } | null)?.code || ""));
 const isUniqueViolation = (e: unknown) => {
   const error = e as { code?: string; message?: string } | null;
   return !!error && (error.code === "23505" || /UNIQUE constraint failed/.test(error.message || ""));

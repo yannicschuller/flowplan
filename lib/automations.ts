@@ -6,7 +6,7 @@
 import { assertContactWritable } from "./contacts";
 import { assertDeviceCalendarWritable } from "./device-calendar-records";
 import { batchFact } from "./batch-facts";
-import { all, id, inSavepoint, one, run, transaction, nowText } from "./db";
+import { all, id, inSavepoint, isLockFailure, one, run, transaction, nowText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
 import { hiddenRowIds } from "./row-access";
@@ -196,7 +196,9 @@ async function rowCreatedRules(actor: Identity | null, page: Page, rowId: string
 /* ---------- Overdue ---------- */
 
 // Each database in a transaction of its own: what fails in one costs
-// neither the others nor what they did already. Returns the sum.
+// neither the others nor what they did already. A record somebody held too
+// long is no failure of the rule: this database is undone as a whole and
+// comes again with the next round. Returns the sum.
 async function perDatabase(trigger: "overdue" | "schedule", work: (page: Page, settings: DatabaseSettings) => Promise<number>) {
   const databases = await all<{ page_id: string }>(
     `SELECT d.page_id FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.deleted_at IS NULL AND d.settings LIKE '%"${trigger}"%'`,
@@ -250,6 +252,7 @@ export async function processOverdueAutomations() {
         try {
           fired += await inSavepoint(async () => await runAutomations({ page, rowId: raw.id, actor: null, event: "overdue", only: a.id }));
         } catch (error) {
+          if (isLockFailure(error)) throw error;
           failure ??= { error };
         }
       }
@@ -296,6 +299,7 @@ export async function processScheduledAutomations(now = Date.now()) {
           return made.length;
         });
       } catch (error) {
+        if (isLockFailure(error)) throw error;
         await reportTaskFailure(page, [who.id], error);
       }
       // "Aufgabe erstellen" into a task database (lib/automation-task.ts).
@@ -304,6 +308,7 @@ export async function processScheduledAutomations(now = Date.now()) {
         try {
           created += await inSavepoint(async () => await runTaskActions({ rule: a, page, fields, rowId: null, actor: who, day: slot.date, zone: a.trigger.type === "schedule" ? a.trigger.timeZone : undefined }));
         } catch (error) {
+          if (isLockFailure(error)) throw error;
           await reportTaskFailure(page, [who.id], error);
         }
       }

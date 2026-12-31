@@ -16,6 +16,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { processOverdueAutomations, processScheduledAutomations } = await import("../lib/automations");
 const { automationToGraph } = await import("../lib/workflows/legacy");
 const { englishMessage } = await import("../lib/i18n-errors");
+const { NODE_IMPLS } = await import("../lib/workflows/nodes");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -287,6 +288,46 @@ test("a background rule that fails costs neither the other databases nor its rec
   assert.equal(await told(editor.id, "Regel „On new“%"), 1);
   await rules([], owner, broken);
   await rules([], owner, healthy);
+});
+
+test("a record somebody holds at that moment is no failure of the rule: the next round has it", async () => {
+  const held = await makeDatabase("Held", [
+    { id: "title", name: "Title", type: "text" },
+    { id: "due", name: "Due", type: "date" },
+    { id: "late", name: "Late", type: "checkbox" },
+  ]);
+  const schedule = { type: "schedule", freq: "daily", interval: 1, time: "00:00", timeZone: "UTC" };
+  await rules([
+    { id: "l-late", name: "Late", trigger: { type: "overdue", field: "due" }, actions: [{ type: "set", field: "late", value: true }] },
+    { id: "l-daily", name: "Daily", trigger: schedule, actions: [{ type: "create", cells: { title: "daily" } }] },
+  ], owner, held);
+  for (const title of ["one", "two"]) await act({ action: "row.create", pageId: held, cells: { title, due: "2020-01-01" } });
+  const told = async () => (await all("SELECT 1 FROM notifications WHERE user_id=? AND kind='automation' AND page_id=?", owner.id, held)).length;
+  const late = async () => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", held)).map((r) => JSON.parse(r.cells).late ?? false);
+  // As PostgreSQL answers after lock_timeout, at the second call.
+  const once = async (type: string, round: () => Promise<number>) => {
+    const plain = NODE_IMPLS[type];
+    let calls = 0;
+    NODE_IMPLS[type] = async (ctx) => {
+      if (++calls === (type === "action.record.create" ? 1 : 2)) throw Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" });
+      return await plain(ctx);
+    };
+    try {
+      assert.equal(await round(), 0);
+    } finally {
+      NODE_IMPLS[type] = plain;
+    }
+  };
+  await once("action.record.update", processOverdueAutomations);
+  assert.deepEqual(await late(), [false, false]);
+  assert.equal(await processOverdueAutomations(), 2);
+  assert.deepEqual(await late(), [true, true]);
+  const tomorrow = Date.now() + 86_400_000;
+  await once("action.record.create", () => processScheduledAutomations(tomorrow));
+  assert.equal(await processScheduledAutomations(tomorrow), 1);
+  assert.equal((await late()).length, 3);
+  assert.equal(await told(), 0);
+  await rules([], owner, held);
 });
 
 test("rules with tasks: no graph node, and not opened in the canvas", async () => {
