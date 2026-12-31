@@ -37,6 +37,10 @@ test("chat: a link into another workspace follows new messages there", async ({ 
   await page.goto(`/#workspace=${first}`);
   const workspace = page.locator(".workspace-switch").first();
   await expect(workspace).toContainText("Zuhause", { timeout: 60_000 });
+  // Before the app has hydrated, the router puts a changed address back.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
   await page.evaluate((id) => void (location.hash = `chat/${id}`), channelId);
   await expect(page.getByText("Schon da", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(workspace).toContainText("Anderswo", { timeout: 20_000 });
