@@ -20407,6 +20407,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .setting-group-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 .setting-group.danger-zone {
@@ -26474,6 +26475,19 @@ h3 .block-reactions {
 /* In the text as a block (#2011): printed with it, without "Verlinken". */
 .page-list-view .unlinked-mentions {
   margin: 0;
+}
+/* The text's own list rules (.document-editor ul > li) are not meant here. */
+.document-editor .page-list-view .unlinked-mentions ul {
+  padding: 0;
+}
+.document-editor .page-list-view .unlinked-mentions ul:not(.unlinked-links) > li {
+  padding: 8px 10px;
+}
+.document-editor .page-list-view .unlinked-mentions .unlinked-links > li {
+  padding: 2px 0;
+}
+.page-list-view .discovery-group-body {
+  padding-inline-start: 0;
 }
 @media print {
   .page-list-view .unlinked-mentions {
