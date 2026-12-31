@@ -5,6 +5,7 @@
 // Radix gives the focus back only to a <Dialog.Trigger>. Ours are opened by
 // state, without one, so it was lost with every dialog: the next Tab began at
 // the top of the page again.
+import type { Editor } from "@tiptap/core";
 import { useEffect, type RefObject } from "react";
 import { usingKeyboard } from "./input-modality";
 
@@ -59,7 +60,12 @@ export function returnFocus(mark: FocusMark, closing?: Element | null) {
     if (closing?.contains(el)) continue;
     if (part === undefined || part?.isConnected === false) part = region;
     if (region !== part || !usable(el)) continue;
-    if (!opensKeyboard(el)) el.focus({ preventScroll: true });
+    if (opensKeyboard(el)) return;
+    // A document through its editor: focused directly, the browser puts the
+    // caret at the start of the text, and the editor takes that over.
+    const { editor } = el as HTMLElement & { editor?: Editor };
+    if (editor && !editor.isDestroyed) editor.view.focus();
+    else el.focus({ preventScroll: true });
     return;
   }
 }
