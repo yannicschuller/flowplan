@@ -1,7 +1,7 @@
-import { all, inTransaction, one } from "./db";
+import { all, inTransaction, one, sql, writeGeneration } from "./db";
 import { cacheVersion, VersionedCache } from "./cache-versions";
 import { HttpError } from "./auth";
-import { inReadMemo, memoized, peekMemo } from "./read-memo";
+import { inReadMemo, memoized, peekMemo, primeMemo } from "./read-memo";
 import type { Identity, Page, Role, Space } from "./types";
 const rank: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 // The lookups below are remembered within a request or command until the
@@ -88,6 +88,50 @@ export async function spaceRole(user: Identity, space: Space, depth = 0): Promis
   return space.visibility === "team" && !(await isGuest(user, space.workspace_id))
     ? membership
     : null;
+}
+// Before the same question is asked for many people (everyone who may read a
+// channel, everyone connected): what memberRole(), isGuest() and
+// grantRole() look up for each of them in this workspace and these spaces,
+// read in three statements and remembered for the checks that follow
+// (withReadMemo). The checks themselves stay as they are.
+const PRIME_FROM = 8;
+export async function primePeople(workspace: string, userIds: Iterable<string>, spaceIds: Iterable<string | null>) {
+  const people = [...new Set(userIds)];
+  if (!inReadMemo() || people.length < PRIME_FROM) return;
+  // With the spaces above them, whose grants count as well (spaceRole()).
+  const spaces = new Set<string>();
+  for (const spaceId of spaceIds)
+    for (let at: string | null | undefined = spaceId, depth = 0; at && !spaces.has(at) && depth <= SUBSPACE_LOOKUP; depth++) {
+      spaces.add(at);
+      at = (await spaceRow(at))?.parent_id;
+    }
+  const before = writeGeneration();
+  const ids = JSON.stringify(people);
+  const roles = new Map((await all<{ user_id: string; role: Role }>(`SELECT user_id,role FROM members WHERE workspace_id=? AND user_id IN ${sql.jsonValues()}`, workspace, ids)).map((m) => [m.user_id, m.role]));
+  const guests = new Set((await all<{ user_id: string }>(`SELECT user_id FROM workspace_guests WHERE workspace_id=? AND user_id IN ${sql.jsonValues()}`, workspace, ids)).map((g) => g.user_id));
+  const granted = new Map<string, Role>();
+  const grants = spaces.size
+    ? await all<{ resource_id: string; role: Role; person: string }>(
+        `SELECT g.resource_id,g.role,COALESCE(gm.user_id,g.user_id) person FROM grants g LEFT JOIN group_members gm ON gm.group_id=g.group_id
+         WHERE g.workspace_id=? AND g.resource_kind='space' AND g.resource_id IN ${sql.jsonValues()}`,
+        workspace,
+        JSON.stringify([...spaces]),
+      )
+    : [];
+  for (const g of grants) {
+    const key = `grant:space:${workspace}:${g.resource_id}:${g.person}`,
+      had = granted.get(key);
+    if (!had || rank[g.role] > rank[had]) granted.set(key, g.role);
+  }
+  // Written meanwhile: every check reads for itself.
+  if (writeGeneration() !== before) return;
+  primeMemo(
+    people.flatMap((person): [string, unknown][] => [
+      [`member:${workspace}:${person}`, roles.get(person) || null],
+      [`guest:${workspace}:${person}`, guests.has(person)],
+      ...[...spaces].map((space): [string, unknown] => [`grant:space:${workspace}:${space}:${person}`, granted.get(`grant:space:${workspace}:${space}:${person}`) ?? null]),
+    ]),
+  );
 }
 // The spaces of `spaces` the person may write in (spaceRole() editor or
 // owner) – for the bootstrap (#909): the sidebar offers a sub-space's
