@@ -13,7 +13,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-auto-task-"
 const { id, run, one, all, transaction } = await import("../lib/db");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { processScheduledAutomations } = await import("../lib/automations");
+const { processOverdueAutomations, processScheduledAutomations } = await import("../lib/automations");
 const { automationToGraph } = await import("../lib/workflows/legacy");
 const { englishMessage } = await import("../lib/i18n-errors");
 
@@ -243,6 +243,50 @@ test("scheduled rules create task records once per date; a failure costs only th
   assert.equal((await all("SELECT 1 FROM notifications WHERE user_id=? AND kind='automation' AND body LIKE ?", editor.id, "Regel „Daily“%")).length, 1);
   await run("DELETE FROM grants WHERE resource_id=? AND user_id=?", tasks, editor.id);
   await rules([]);
+});
+
+test("a background rule that fails costs neither the other databases nor its record's next rounds; the owners hear it once", async () => {
+  const gone = await user("Gustav");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, gone.id, "editor");
+  const schema: Field[] = [
+    { id: "title", name: "Title", type: "text" },
+    { id: "due", name: "Due", type: "date" },
+  ];
+  const broken = await makeDatabase("Broken", schema);
+  const healthy = await makeDatabase("Healthy", schema);
+  const overdue = { type: "overdue", field: "due" };
+  await rules([{ id: "b-task", name: "Chase", trigger: overdue, actions: [task({ target: "database", database: tasks, text: "Chase {{Title}}" })] }], gone, broken);
+  await rules([{ id: "h-task", name: "Remind", trigger: overdue, actions: [task({ target: "database", database: tasks, text: "Remind {{Title}}" })] }], editor, healthy);
+  for (const pageId of [broken, healthy]) for (const title of ["one", "two"]) await act({ action: "row.create", pageId, cells: { title, due: "2020-01-01" } });
+  await run("UPDATE users SET disabled=1 WHERE id=?", gone.id);
+  const made = async () => (await taskRows()).map((r) => r.cells.name as string).filter((n) => /^(Chase|Remind) /.test(n)).sort();
+  const told = async (userId: string, body: string) => (await all("SELECT 1 FROM notifications WHERE user_id=? AND kind='automation' AND body LIKE ?", userId, body)).length;
+  assert.equal(await processOverdueAutomations(), 2);
+  assert.deepEqual(await made(), ["Remind one", "Remind two"]);
+  // One message for the rule, not one per record – to the database's owner, as its creator is gone.
+  assert.equal(await told(owner.id, "Regel „Chase“: Aufgabe nicht erstellt%"), 1);
+  assert.equal(await told(gone.id, "Regel „Chase“%"), 0);
+  // Tried once: the next rounds neither run nor report it again.
+  assert.equal(await processOverdueAutomations(), 0);
+  assert.equal(await told(owner.id, "Regel „Chase“%"), 1);
+  // Scheduled rules in the same way: the one whose new record trips over the rule of someone gone.
+  const schedule = { type: "schedule", freq: "daily", interval: 1, time: "00:00", timeZone: "UTC" };
+  await run("UPDATE users SET disabled=0 WHERE id=?", gone.id);
+  await rules([{ id: "b-new", name: "On new", trigger: { type: "created" }, actions: [task({ target: "database", database: tasks, text: "Chase {{Title}}" })] }], gone, broken);
+  const stored = (await database(broken)).settings!.automations!;
+  await rules([...stored, { id: "b-daily", name: "Daily broken", trigger: schedule, actions: [{ type: "create", cells: { title: "daily" } }] }], editor, broken);
+  await rules([{ id: "h-daily", name: "Daily healthy", trigger: schedule, actions: [{ type: "create", cells: { title: "daily" } }] }], editor, healthy);
+  await run("UPDATE users SET disabled=1 WHERE id=?", gone.id);
+  const count = async (pageId: string) => (await all("SELECT 1 FROM rows WHERE page_id=?", pageId)).length;
+  const tomorrow = Date.now() + 86_400_000;
+  assert.equal(await processScheduledAutomations(tomorrow), 1);
+  assert.equal(await count(broken), 2);
+  assert.equal(await count(healthy), 3);
+  assert.equal(await told(editor.id, "Regel „On new“%"), 1);
+  assert.equal(await processScheduledAutomations(tomorrow), 0);
+  assert.equal(await told(editor.id, "Regel „On new“%"), 1);
+  await rules([], owner, broken);
+  await rules([], owner, healthy);
 });
 
 test("rules with tasks: no graph node, and not opened in the canvas", async () => {

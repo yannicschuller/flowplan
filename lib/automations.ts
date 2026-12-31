@@ -29,6 +29,8 @@ import { queueIssuePush } from "./issue-sync-queue";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { reportTaskFailure, runTaskActions } from "./automation-task";
+import { shareRequestDeciders } from "./share-requests";
+import { runnerIdentity } from "./workflows/runner";
 import { slaRowChanged, slaRowCreated } from "./sla-server";
 import { contactLinksChanged, contactRowCreated } from "./record-contact-server";
 
@@ -193,22 +195,46 @@ async function rowCreatedRules(actor: Identity | null, page: Page, rowId: string
 
 /* ---------- Overdue ---------- */
 
-// Fires overdue rules once per record and due date.
-export async function processOverdueAutomations() {
+// Each database in a transaction of its own: what fails in one costs
+// neither the others nor what they did already. Returns the sum.
+async function perDatabase(trigger: "overdue" | "schedule", work: (page: Page, settings: DatabaseSettings) => Promise<number>) {
   const databases = await all<{ page_id: string }>(
-    "SELECT d.page_id FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.deleted_at IS NULL AND d.settings LIKE '%\"overdue\"%'",
+    `SELECT d.page_id FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.deleted_at IS NULL AND d.settings LIKE '%"${trigger}"%'`,
   );
-  let fired = 0;
+  let n = 0;
+  for (const { page_id } of databases)
+    try {
+      n += await transaction(async () => {
+        const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", page_id);
+        return page ? await work(page, await databaseSettings(page_id)) : 0;
+      });
+    } catch (error) {
+      console.error(`Automations (${trigger}) of ${page_id} failed`, error);
+    }
+  return n;
+}
+// Who hears that a rule failed in the background: whoever set it up, or,
+// when they are gone or no longer see the database, those who manage it.
+async function failureRecipients(rule: Automation, page: Page): Promise<string[]> {
+  const creator = await runnerIdentity(rule.createdBy);
+  if (creator && (await pageRole(creator, page))) return [creator.id];
+  return (await shareRequestDeciders(page)).map((owner) => owner.id);
+}
+
+// Fires overdue rules once per record and due date. A record a rule fails
+// on is not tried again (its key stays, only the rule's work is undone);
+// the first failure of a rule in a round is told, not each record's.
+export async function processOverdueAutomations() {
   const day = today();
-  for (const { page_id } of databases) {
-    const page = (await one<Page>("SELECT * FROM pages WHERE id=?", page_id))!;
-    const settings = await databaseSettings(page_id);
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page_id))!.fields) as Field[];
+  return await perDatabase("overdue", async (page, settings) => {
+    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
     const rule = doneRule(fields, settings);
+    let fired = 0;
     for (const a of settings.automations || []) {
       if (!a.enabled || a.trigger.type !== "overdue") continue;
       const fieldId = a.trigger.field;
-      for (const raw of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", page_id)) {
+      let failure: { error: unknown } | null = null;
+      for (const raw of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", page.id)) {
         const cells = JSON.parse(raw.cells) as Cells;
         const due = cells[fieldId];
         if (typeof due !== "string" || due.slice(0, 10) >= day || isDone(rule, cells)) continue;
@@ -221,26 +247,27 @@ export async function processOverdueAutomations() {
           Date.now(),
         );
         if (!fresh.changes) continue;
-        fired += (await runAutomations({ page, rowId: raw.id, actor: null, event: "overdue", only: a.id }));
+        try {
+          fired += await inSavepoint(async () => await runAutomations({ page, rowId: raw.id, actor: null, event: "overdue", only: a.id }));
+        } catch (error) {
+          failure ??= { error };
+        }
       }
+      if (failure) await reportTaskFailure(page, await failureRecipients(a, page), failure.error);
     }
-  }
-  return fired;
+    return fired;
+  });
 }
 
 /* ---------- Scheduled rules ---------- */
 
 // Creates the records of scheduled rules whose time has come, once per
 // rule and scheduled time (automation_runs). A rule acts for the person who
-// set it up and only while they may still edit the database.
+// set it up and only while they may still edit the database. A failure
+// costs only this date, its creator sees why in the inbox.
 export async function processScheduledAutomations(now = Date.now()) {
-  const databases = await all<{ page_id: string }>(
-    "SELECT d.page_id FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.deleted_at IS NULL AND d.settings LIKE '%\"schedule\"%'",
-  );
-  let created = 0;
-  for (const { page_id } of databases) {
-    const page = (await one<Page>("SELECT * FROM pages WHERE id=?", page_id))!;
-    const settings = await databaseSettings(page_id);
+  return await perDatabase("schedule", async (page, settings) => {
+    let created = 0;
     for (const a of settings.automations || []) {
       if (!a.enabled || a.trigger.type !== "schedule" || !a.createdBy || !a.since) continue;
       const slot = latestSlot(a.trigger, a.since, now);
@@ -258,25 +285,31 @@ export async function processScheduledAutomations(now = Date.now()) {
       );
       if (!fresh.changes) continue;
       // The rule's graph, run for its creator (lib/workflows/inline.ts).
-      const counter = { n: created, ids: [] as string[] };
-      for (const rid of await runScheduledRule(a, page, who, slot, counter)) {
-        await runAutomations({ page, rowId: rid, actor: who, event: "created" });
-        await slaRowCreated(page, rid);
-        created++;
+      const before = created;
+      try {
+        created += await inSavepoint(async () => {
+          const made = await runScheduledRule(a, page, who, slot, { n: before, ids: [] });
+          for (const rid of made) {
+            await runAutomations({ page, rowId: rid, actor: who, event: "created" });
+            await slaRowCreated(page, rid);
+          }
+          return made.length;
+        });
+      } catch (error) {
+        await reportTaskFailure(page, [who.id], error);
       }
-      // "Aufgabe erstellen" into a task database (lib/automation-task.ts):
-      // a failure costs only this date, its creator sees why in the inbox.
+      // "Aufgabe erstellen" into a task database (lib/automation-task.ts).
       if (a.actions.some((x) => x.type === "task")) {
-        const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page_id))!.fields) as Field[];
+        const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
         try {
           created += await inSavepoint(async () => await runTaskActions({ rule: a, page, fields, rowId: null, actor: who, day: slot.date, zone: a.trigger.type === "schedule" ? a.trigger.timeZone : undefined }));
         } catch (error) {
-          await reportTaskFailure(page, who.id, error);
+          await reportTaskFailure(page, [who.id], error);
         }
       }
     }
-  }
-  return created;
+    return created;
+  });
 }
 
 const runtime = globalThis as typeof globalThis & { flowplanAutomationTimer?: ReturnType<typeof setInterval> };
@@ -285,15 +318,14 @@ export function startAutomationWorker(onFired: () => void) {
   const tick = () => leaderDuty("automations", async () => {
     // Cluster mode: the leader only (lib/cluster/leader.ts).
     if (await workersPaused()) return;
-    try {
-      if (await transactionalOverdue()) onFired();
-      if (await transaction(async () => await processScheduledAutomations())) onFired();
-    } catch (error) {
-      console.error("Automations failed", error);
-    }
+    for (const round of [processOverdueAutomations, () => processScheduledAutomations()])
+      try {
+        if (await round()) onFired();
+      } catch (error) {
+        console.error("Automations failed", error);
+      }
   });
   runtime.flowplanAutomationTimer = setInterval(tick, 5 * 60_000);
   runtime.flowplanAutomationTimer.unref();
   setTimeout(tick, 20_000).unref();
 }
-const transactionalOverdue = async () => await transaction(async () => await processOverdueAutomations());

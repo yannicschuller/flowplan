@@ -17257,7 +17257,7 @@
    "paragraphs": [
     "Reicht eine Regel nicht mehr – mehrere Schritte, Warten, Freigaben, KI, E-Mails oder andere Dienste –, öffnet das Symbol Im Canvas öffnen neben der Regel sie als Workflow: eine Workflow-Seite neben der Datenbank mit der Regel als Entwurf. Die Regel läuft weiter, bis du den Workflow aktivierst; dann wird sie in derselben Änderung durch einen Verweis ersetzt („Erweitert als Workflow“). So läuft nie beides und nie keins von beiden.",
     "Der Unterschied: Eine Regel handelt für die Datenbank, ein Workflow läuft als die Person, die ihn aktiviert – der Aktivieren-Dialog sagt das.",
-    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren Regeln aus – so entstehen keine Schleifen. Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Benachrichtigungen erscheinen als „Automationen in Datenbanken“ und lassen sich in den Einstellungen abstellen."
+    "> Regeln laufen auf dem Server, egal wie ein Eintrag sich ändert. Was eine Regel ändert, löst keine weiteren Regeln aus – so entstehen keine Schleifen. Überfällige Einträge prüft Flowplan alle paar Minuten; jede Regel meldet sich einmal je Eintrag und Datum. Scheitert eine, steht das einmal im Posteingang ihres Erstellers, sonst der Eigentümer. {since=0.18.0} Benachrichtigungen erscheinen als „Automationen in Datenbanken“ und lassen sich in den Einstellungen abstellen."
    ]
   },
   {
@@ -17270,7 +17270,7 @@
     "– Wann: täglich bzw. alle N Tage, wöchentlich bzw. alle N Wochen an einem Wochentag oder monatlich bzw. alle N Monate an einem Tag (der 31. wird in kürzeren Monaten zum letzten Tag), jeweils zu einer Uhrzeit in deiner Zeitzone. Beispiele: „Jeden Montag 09:00“, „Monatlich am 1.“, „Alle 3 Tage“.",
     "– Dann: Datensatz erstellen aus einer Datensatzvorlage (Eigenschaften und Text) oder leer. Datumsfelder lassen sich relativ zum Termin setzen, z. B. „Fällig: +3 Tage“; 0 heißt am Tag selbst. Oder Aufgabe erstellen als Eintrag in einer Aufgaben-Datenbank, etwa „Standup {{Heute}}“ für die Person, die die Regel speichert {since=0.11.0}. Klappt das einmal nicht, gilt der Termin als erledigt, und die Meldung steht in deinem Posteingang.",
     "Der Vorschlag „Jeden Montag 09:00 einen Datensatz anlegen“ richtet das mit der Standardvorlage ein.",
-    "> Eine geplante Regel läuft einmal je Termin – auch nach einem Neustart – und erst ab dem Zeitpunkt, an dem sie gespeichert wurde. Termine, an denen der Server nicht lief, werden nicht einzeln nachgeholt; der letzte verpasste läuft einmal. Die Einträge legt die Regel im Namen der Person an, die sie zuletzt geändert hat; hat diese kein Bearbeitungsrecht mehr oder ist die Datenbank gesperrt, ruht die Regel. Ein- und Ausschalten ändert die Person nicht.",
+    "> Eine geplante Regel läuft einmal je Termin – auch nach einem Neustart – und erst, seit sie gespeichert ist. Von Terminen, an denen der Server nicht lief, läuft nur der letzte, einmal. Die Einträge legt die Regel im Namen der Person an, die sie zuletzt geändert hat; hat diese kein Bearbeitungsrecht mehr oder ist die Datenbank gesperrt, ruht die Regel. Ein- und Ausschalten ändert die Person nicht.",
     "Wiederkehrende Aufgaben, deren nächster Eintrag erst entsteht, wenn der vorige erledigt ist, stellst du im Eintrag ein, siehe Wiederkehrende Aufgaben."
    ]
   },
@@ -40147,7 +40147,7 @@
    "paragraphs": [
     "For more than a rule can do – several steps, waits, approvals, AI, e-mails or other services –, the Open in canvas icon next to the rule opens it as a workflow draft on a page next to the database. The rule runs until you activate the workflow, which replaces it in the same change (“Extended as a workflow”): never both, never neither.",
     "The difference: a rule acts for the database, a workflow runs as the person who activates it – the activate dialog says so.",
-    "> Rules run on the server, however a record changes; what they change triggers no further rules, so they cannot loop. Overdue records are checked every few minutes; each rule fires once per record and date. Notifications appear as “Database automations” (can be switched off in the settings)."
+    "> Rules run on the server; what they change triggers no further rules, so they cannot loop. Overdue records are checked every few minutes; each rule fires once per record and date. If one fails, its creator (else the owners) gets one message. {since=0.18.0} Notifications appear as “Database automations” (can be switched off in the settings)."
    ]
   },
   {
@@ -40160,7 +40160,7 @@
     "– When: every N days, every N weeks on a weekday or every N months on a day (the 31st becomes the last day of shorter months), at a time in your time zone. E.g. “Every Monday at 09:00”, “Every 3 days”.",
     "– Then: Create a record from a record template (properties and text) or empty. Dates relative to the run, e.g. “Due: +3 days”. Or create a task as a record in a task database, such as “Standup {{Today}}” for the person who saves the rule {since=0.11.0}. If that fails, the date counts as done and the message goes to your inbox.",
     "A suggestion sets up “every Monday at 09:00” with the default template.",
-    "> A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of the dates the server missed, only the latest runs, once. It creates records on behalf of whoever last changed it; if they lose edit rights or the database is locked, it rests. Switching it on or off keeps that person.",
+    "> A scheduled rule runs once per date – also after a restart – and only from when it was saved. Of dates the server missed, only the latest runs. It creates records on behalf of whoever last changed it; without edit rights or while the database is locked, it rests. Switching it on or off keeps that person.",
     "Repeating tasks (the next record once the previous one is done) are set in the record, see Repeating tasks."
    ]
   },
