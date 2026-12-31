@@ -596,7 +596,7 @@ test("a pinned list reads its lines and a counter its number, not the whole data
   // Statements that read whole records, without a limit.
   const read = async (config: Record<string, unknown>, kind = "counter") => {
     const { result, statements } = await statementsOf(async () => await one_(O, kind, { pageId: db, ...config }));
-    return { ...result, whole: statements.filter((q) => /^SELECT \* FROM rows\b/.test(q) && !/LIMIT/.test(q)).length };
+    return { ...(result as Record<string, any>), whole: statements.filter((q) => /^SELECT \* FROM rows\b/.test(q) && !/LIMIT/.test(q)).length };
   };
   const list = await read({ mode: "page", properties: ["double"], max: 3 }, "pinned");
   assert.deepEqual([list.total, list.items.map((i: { title: string; values: string[] }) => [i.title, i.values[0]]), list.whole], [12, [["Item 0", "0"], ["Item 1", "2"], ["Item 2", "4"]], 0]);

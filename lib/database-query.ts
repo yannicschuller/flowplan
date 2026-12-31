@@ -357,6 +357,19 @@ function filterFieldIds(group: FilterGroup, out = new Set<string>()) {
   return out;
 }
 
+// Whether what a view shows or its order takes computed cells or the names
+// of linked records: every record is read, computed and compared then,
+// however few the answer has.
+export function comparesComputed(fields: Field[], view: Pick<View, "filters" | "filterGroup" | "sorts">, query = "") {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const linked = (f: Field | undefined) => !!f && (COMPUTED.has(f.type) || f.type === "relation");
+  return (
+    (!!query && fields.some(linked)) ||
+    (view.sorts || []).some((s) => linked(byId.get(s.field))) ||
+    [...filterFieldIds(effectiveFilterGroup(view))].some((id) => byId.has(id) && COMPUTED.has(byId.get(id)!.type))
+  );
+}
+
 export type DatabaseQuery = {
   // Search text (as the table's search box).
   query?: string;
