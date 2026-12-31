@@ -41,7 +41,7 @@ export type HttpResponse = { status: number; body: string; headers?: Record<stri
 export type MessengerHttp = (request: HttpRequest, options: { allowPrivate: boolean; timeout?: number }) => Promise<HttpResponse>;
 
 export const defaultHttp: MessengerHttp = (request, { allowPrivate, timeout = 10_000 }) =>
-  safeSend(request.url, request.body, request.headers, { method: request.method, allowPrivate, timeout, maxBytes: 64 * 1024 });
+  safeSend(request.url, request.body, request.headers, { method: request.method, allowPrivate, timeout, maxBytes: 64 * 1024, totalTimeout: timeout + 10_000 });
 
 const trimBase = (url: string) => url.replace(/\/+$/, "");
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
