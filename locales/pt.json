@@ -20847,6 +20847,7 @@
   "The token may not use the BookStack API: the account's role in BookStack needs the permission “Access system API”.": "O token não pode utilizar a API do BookStack: a função da conta no BookStack precisa da permissão “Access system API”.",
   "The token sees no shelves and books. Check the account's permissions in BookStack.": "O token não vê estantes nem livros. Verifique as permissões da conta no BookStack.",
   "The tokens of the last 7 days rose to {0} times.": "Os tokens dos últimos 7 dias subiram para {0} vezes.",
+  "The top space there is private: if the account it belongs to is deleted, this space goes with it.": "O espaço superior nesse local é privado: se a conta a que pertence for eliminada, este espaço é eliminado com ele.",
   "The top-level pages of all spaces or one.": "As páginas de nível superior de todos os espaços ou de um.",
   "The transcript is being made …": "A transcrição está a ser criada…",
   "The transcription service did not answer in time.": "O serviço de transcrição não respondeu a tempo.",

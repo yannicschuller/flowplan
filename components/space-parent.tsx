@@ -110,6 +110,7 @@ export async function askSpaceMove(t: T, space: { id: string; name: string }, to
         : t("Der Git-Export eines übergeordneten Bereichs kopiert dann auch diesen Bereich in sein Repository.", "The Git export of a space above then copies this space to its repository too."),
     );
   if (move.emergency) lines.push(t("Deine Vertrauenspersonen können ihn dann lesen, sobald ihr Notfallzugriff freigegeben ist.", "Your trusted contacts can then read it once their emergency access is granted."));
+  if (move.account) lines.push(t("Der oberste Bereich dort ist privat: Wird das Konto gelöscht, dem er gehört, verschwindet dieser Bereich mit.", "The top space there is private: if the account it belongs to is deleted, this space goes with it."));
   if (to.id) lines.push(t(`Wer „${to.name}“ verwaltet, verwaltet dann auch diesen Bereich.`, `Whoever manages “${to.name}” then manages this space too.`));
   if (!move.back) lines.push(t("Zurück verschieben kannst du ihn danach nicht selbst.", "You cannot move it back yourself afterwards."));
   return (await confirmAsk(lines.join("\n\n"), t("Verschieben", "Move"))) ? { back: move.back } : null;

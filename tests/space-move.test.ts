@@ -55,7 +55,7 @@ async function fixture() {
 }
 const none = { total: 0, names: [] };
 // Nobody else reads along: no AI, Git export or trusted contact.
-const quiet = { ai: null, git: null, emergency: false };
+const quiet = { ai: null, git: null, emergency: false, account: false };
 const named = (...names: string[]) => ({ total: names.length, names });
 
 test("a team space under a restricted one: the check names who loses it, and moving back restores it", async () => {
@@ -64,7 +64,7 @@ test("a team space under a restricted one: the check names who loses it, and mov
   assert.deepEqual(before, { Ada: "editor", Ben: "editor", Emil: "editor", Gus: "viewer", Olga: "owner", Vera: "viewer" });
   const stored = await space(f.shelf);
   const said = await f.check(f.olga, f.shelf, f.board);
-  assert.deepEqual(said.move, { access: "parent", change: { gains: none, loses: named("Ada", "Ben", "Gus"), writes: none, reads: none }, ...quiet, back: true });
+  assert.deepEqual(said.move, { access: "parent", change: { gains: none, loses: named("Ada", "Ben", "Gus"), writes: none, reads: none }, ...quiet, account: true, back: true });
   assert.deepEqual(await space(f.shelf), stored);
   await f.move(f.olga, f.shelf, f.board);
   assert.deepEqual(await f.roles(), { Ada: null, Ben: null, Emil: "editor", Gus: null, Olga: "owner", Vera: "viewer" });
@@ -233,4 +233,14 @@ test("one's own private space at the top level: open to trusted contacts, told t
   assert.equal(await reads(), false);
   await f.move(f.emil, own, null);
   assert.equal(await reads(), true);
+});
+
+test("into somebody's private space: it would be deleted with their account", async () => {
+  const f = await fixture();
+  const own = await f.newSpace(f.olga, "Olga's", { private: true });
+  const inside = await f.newSpace(f.olga, "Inside", { parentId: own });
+  const account = async (spaceId: string, parentId: string | null) => (await f.check(f.olga, spaceId, parentId)).move!.account;
+  assert.deepEqual([await account(f.shelf, own), await account(f.shelf, inside), await account(f.shelf, f.team)], [true, true, false]);
+  await f.move(f.olga, f.shelf, inside);
+  assert.deepEqual([await account(f.shelf, own), await account(f.shelf, null)], [false, false], "the same account as before");
 });

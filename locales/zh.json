@@ -20847,6 +20847,7 @@
   "The token may not use the BookStack API: the account's role in BookStack needs the permission “Access system API”.": "该令牌无权使用 BookStack API：该帐户在 BookStack 中的角色需要“Access system API”权限。",
   "The token sees no shelves and books. Check the account's permissions in BookStack.": "该令牌看不到任何书架和书。请检查该帐户在 BookStack 中的权限。",
   "The tokens of the last 7 days rose to {0} times.": "过去 7 天的 token 增至 {0} 倍。",
+  "The top space there is private: if the account it belongs to is deleted, this space goes with it.": "该处最上层的空间是私人的：如果其所属账号被删除，此空间也会一并删除。",
   "The top-level pages of all spaces or one.": "所有空间或其中一个的顶级页面。",
   "The transcript is being made …": "正在生成文字稿…",
   "The transcription service did not answer in time.": "转录服务未能及时响应。",

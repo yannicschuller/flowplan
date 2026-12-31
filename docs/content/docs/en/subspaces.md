@@ -50,6 +50,7 @@ After **Save**, Flowplan asks first and names who gets or loses access:
 - Whoever manages the parent space also manages the space in it.
 - When a space is [closed to AI](/ai#close-pages-and-spaces-to-ai), so are the spaces in it. The question says so if AI can read the space after the move, or no longer can.
 - It also names a [Git export](/markdown-git-export#git-export-of-a-space) at the new place that takes the space along and, for your own private space, the emergency access of your trusted contacts, which covers only private top-level spaces.
+- Inside a private space it also says: if the account that space belongs to is deleted, all spaces in it go too.
 
 The question shows names only if you may see the access lists of both spaces. **Undo** in the message afterwards puts the space back. The message offers it only if you may move the space back.
 

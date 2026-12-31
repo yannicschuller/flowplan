@@ -20847,6 +20847,7 @@
   "The token may not use the BookStack API: the account's role in BookStack needs the permission “Access system API”.": "Токену нельзя использовать BookStack API: роли учётной записи в BookStack нужно право «Access system API».",
   "The token sees no shelves and books. Check the account's permissions in BookStack.": "Токен не видит полок и книг. Проверьте права учётной записи в BookStack.",
   "The tokens of the last 7 days rose to {0} times.": "Число токенов за последние 7 дней выросло в {0} раза.",
+  "The top space there is private: if the account it belongs to is deleted, this space goes with it.": "Верхний раздел там личный: если аккаунт, которому он принадлежит, удалят, этот раздел удалится вместе с ним.",
   "The top-level pages of all spaces or one.": "Страницы верхнего уровня всех разделов или одного.",
   "The transcript is being made …": "Расшифровка создаётся…",
   "The transcription service did not answer in time.": "Служба транскрибации не ответила вовремя.",

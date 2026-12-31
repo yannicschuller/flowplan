@@ -45,6 +45,9 @@ export type SpaceMoveCheck = {
     // The caller's own private space gets open to their trusted contacts
     // (lib/emergency-access.ts: private spaces at the top level).
     emergency: boolean;
+    // Its new place is in a private space, which is deleted with everything
+    // in it when its owner's account is (lib/account-deletion.ts).
+    account: boolean;
     // Whether the person could move it back.
     back: boolean;
   } | null;
@@ -109,6 +112,18 @@ async function gitChange(user: Identity, before: Space, after: Space) {
   return added ? { name: (await spaceRole(user, added)) ? added.name : null } : null;
 }
 
+// Whose account takes the space along when it is deleted: the owner of the
+// private top-level space it is or lies in.
+async function goesWith(space: Space) {
+  const top = (await storedAncestors(space)).at(-1) ?? space;
+  return top.visibility === "private" && !top.parent_id ? (top.owner_id ?? null) : null;
+}
+
+async function accountChange(before: Space, after: Space) {
+  const owner = after.parent_id ? await goesWith(after) : null;
+  return !!owner && owner !== (await goesWith(before));
+}
+
 // { spaceId, parentId?, private? }: without `parentId` only the places.
 // `private`: who sees the space as it is about to be saved. Changes nothing.
 export async function spaceMoveCheck(user: Identity, b: Record<string, unknown>): Promise<SpaceMoveCheck> {
@@ -140,6 +155,7 @@ export async function spaceMoveCheck(user: Identity, b: Record<string, unknown>)
       git: await gitChange(user, space, after),
       // Only the owner is told: whose contacts these are is theirs to know.
       emergency: visibility === "private" && !parentId && !!space.parent_id && space.owner_id === user.id && (await hasEmergencyContact(user.id)),
+      account: await accountChange(space, after),
       back: (await canManageSpace(user, after)) && (await allowed(checkSpaceMove(user, after, space.parent_id ?? null))),
     },
   };

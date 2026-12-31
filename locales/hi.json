@@ -20847,6 +20847,7 @@
   "The token may not use the BookStack API: the account's role in BookStack needs the permission “Access system API”.": "टोकन BookStack API का उपयोग नहीं कर सकता: BookStack में खाते की भूमिका को “Access system API” अनुमति चाहिए।",
   "The token sees no shelves and books. Check the account's permissions in BookStack.": "टोकन को कोई शेल्फ़ और किताबें नहीं दिखतीं। BookStack में खाते की अनुमतियाँ जाँचें।",
   "The tokens of the last 7 days rose to {0} times.": "पिछले 7 दिनों के टोकन बढ़कर {0} गुना हो गए।",
+  "The top space there is private: if the account it belongs to is deleted, this space goes with it.": "वहाँ का सबसे ऊपरी स्पेस निजी है: जिस खाते का वह है, उसके हटने पर यह स्पेस भी हट जाएगा।",
   "The top-level pages of all spaces or one.": "सभी स्पेस या किसी एक स्पेस के शीर्ष-स्तरीय पेज।",
   "The transcript is being made …": "ट्रांसक्रिप्ट बनाया जा रहा है…",
   "The transcription service did not answer in time.": "ट्रांसक्रिप्शन सेवा ने समय पर जवाब नहीं दिया।",

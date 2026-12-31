@@ -20847,6 +20847,7 @@
   "The token may not use the BookStack API: the account's role in BookStack needs the permission “Access system API”.": "이 토큰으로는 BookStack API를 사용할 수 없습니다. BookStack에서 계정의 역할에 “Access system API” 권한이 필요합니다.",
   "The token sees no shelves and books. Check the account's permissions in BookStack.": "이 토큰으로 볼 수 있는 책장과 책이 없습니다. BookStack에서 계정 권한을 확인하세요.",
   "The tokens of the last 7 days rose to {0} times.": "지난 7일간의 토큰이 {0}배로 늘었습니다.",
+  "The top space there is private: if the account it belongs to is deleted, this space goes with it.": "그곳의 최상위 스페이스는 비공개입니다. 소유한 계정이 삭제되면 이 스페이스도 함께 삭제됩니다.",
   "The top-level pages of all spaces or one.": "모든 스페이스 또는 한 스페이스의 최상위 페이지입니다.",
   "The transcript is being made …": "스크립트를 만드는 중 …",
   "The transcription service did not answer in time.": "음성 텍스트 변환 서비스가 제시간에 응답하지 않았습니다.",
