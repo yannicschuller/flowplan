@@ -85,29 +85,3 @@ export function placeDockBar(
   }
   return null;
 }
-
-// The box around elements as they are drawn, turned ones included (in the
-// board's own coordinates). `box` (the selection's outline, which does not
-// turn) is part of it.
-type Box = { x: number; y: number; w: number; h: number };
-export function turnedBounds(box: Box, items: readonly (Box & { rotation?: number })[]): Box {
-  let x0 = box.x,
-    y0 = box.y,
-    x1 = box.x + box.w,
-    y1 = box.y + box.h;
-  for (const i of items) {
-    if (!i.rotation) continue;
-    const a = (i.rotation * Math.PI) / 180,
-      cos = Math.abs(Math.cos(a)),
-      sin = Math.abs(Math.sin(a));
-    const w = i.w * cos + i.h * sin,
-      h = i.w * sin + i.h * cos,
-      cx = i.x + i.w / 2,
-      cy = i.y + i.h / 2;
-    x0 = Math.min(x0, cx - w / 2);
-    y0 = Math.min(y0, cy - h / 2);
-    x1 = Math.max(x1, cx + w / 2);
-    y1 = Math.max(y1, cy + h / 2);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}

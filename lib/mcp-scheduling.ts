@@ -61,7 +61,7 @@ export const schedulingTools: SchedulingTool[] = [
       start: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).describe("Local start time, e.g. 2026-12-10T10:00"),
       timeZone: z.string().max(100).describe("IANA time zone, e.g. Europe/Berlin"),
       duration: z.number().int().min(5).max(1440).describe("Length in minutes"),
-      allDay: z.boolean().optional().describe("A whole day: the date of start, without a time, a call or a reminder; duration is ignored"),
+      allDay: z.boolean().optional().describe("A whole day: the date of start, without a time or a call; duration is ignored"),
       members: z.array(z.uuid()).max(100).optional().describe("User ids of members to invite"),
       emails: z.array(z.object({ email: z.email(), name: z.string().max(120).optional() })).max(50).optional(),
       agenda: z.string().max(5000).optional(),

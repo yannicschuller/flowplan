@@ -26,7 +26,7 @@ test("offline is a small icon in the top bar with the explanation on a tap", asy
   await context.setOffline(false);
   await page.waitForTimeout(3000);
   await expect(icon).toHaveCount(0);
-  await expect(topbar.getByRole("status").filter({ hasText: /^Offline$/ })).toHaveCount(0);
+  await expect(topbar.getByRole("status").filter({ hasText: /^Offline/ })).toHaveCount(0);
 
   await context.setOffline(true);
   // Not at once …
@@ -34,6 +34,9 @@ test("offline is a small icon in the top bar with the explanation on a tap", asy
   // … but after a few seconds offline.
   await expect(icon).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".offline-banner")).toHaveCount(0);
+  // One message for screen readers, not "Offline" and "Gespeichert" (#1990).
+  await expect(topbar.getByRole("status").filter({ hasText: /^Offline/ })).toHaveText(["Offline – diese Seite ist gespeichert"]);
+  await expect(topbar.locator(".save-status [aria-hidden=true]", { hasText: "Gespeichert" })).toHaveCount(1);
   // The page does not move down.
   expect((await topbar.boundingBox())!.y).toBe(before);
   await expect(icon).toHaveAccessibleName("Offline – Details");

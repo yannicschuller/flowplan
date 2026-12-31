@@ -442,3 +442,67 @@ test("from now: a task's chip, a date property, a removed chip", () => {
   assert.equal(id(NOW), id(NOW + 5 * 60_000));
   assert.deepEqual(parseCapture("Anruf in 30 min", { today: "2026-12-17", zone: "Europe/Berlin", now: NOW, properties: props, literal: [id(NOW)] }).cells, {});
 });
+
+// #1997. Today is Monday, 26 October 2026.
+test("Korean dates and times", () => {
+  const ko = (text: string) => dates(text, "ko");
+  const day = (text: string, date: string, time?: string, raw = text) => assert.deepEqual(ko(text), [[raw, time ? { date, time } : { date }]], text);
+  day("내일 15시", "2026-10-27", "15:00");
+  day("내일 15시 팀 회의", "2026-10-27", "15:00", "내일 15시");
+  day("팀 회의 내일 오후 3시 30분에", "2026-10-27", "15:30", "내일 오후 3시 30분에");
+  day("내일오후 3시 반", "2026-10-27", "15:30");
+  day("오후 3시 30분", today, "15:30");
+  day("오후 세 시", today, "15:00");
+  day("오전 12시", today, "00:00");
+  day("오후 12시", today, "12:00");
+  day("오후 3:30", today, "15:30");
+  day("저녁 7시", today, "19:00");
+  day("오늘 밤 11시", today, "23:00");
+  day("오늘 밤", today);
+  day("오늘 정오", today, "12:00");
+  day("모레까지", "2026-10-28");
+  day("내일모레", "2026-10-28");
+  // Weekdays: the week starts on Monday.
+  day("금요일", "2026-10-30");
+  day("월요일에", "2026-11-02");
+  day("이번 주 금요일", "2026-10-30");
+  day("다음 주", "2026-11-02");
+  day("다음 주 월요일", "2026-11-02");
+  day("다음주 금요일 오전 10시", "2026-11-06", "10:00");
+  day("다음 주 일요일", "2026-11-08");
+  day("다다음 주 화요일", "2026-11-10");
+  day("다음 달", "2026-11-01");
+  day("다음 달 5일", "2026-11-05");
+  day("3일 후", "2026-10-29");
+  day("2주 뒤", "2026-11-09");
+  day("일주일 후", "2026-11-02");
+  day("12월 5일", "2026-12-05");
+  day("12월 5일(토) 14시", "2026-12-05", "14:00");
+  day("1월 5일", "2027-01-05");
+  day("2027년 3월 1일까지", "2027-03-01");
+  // Numbers: the month first, also without the language named.
+  day("12/5", "2026-12-05");
+  day("12.5.", "2026-12-05");
+  day("2026. 12. 5.", "2026-12-05");
+  assert.deepEqual(tokens("회의 12/5", { today }).map((t) => t.value), [{ date: "2026-12-05" }]);
+  // Words that only look like one stay text.
+  for (const text of ["오늘의 할 일", "3시간", "30분", "내일신문", "한시 읽기", "이번 주", "13월 5일", "2월 30일", "25시", "밤 12시", "월요일들", "모래"]) assert.deepEqual(ko(text), [], text);
+  // Other languages read as before.
+  assert.deepEqual(dates("12/5", "de"), [["12/5", { date: "2027-05-12" }]]);
+  assert.deepEqual(dates("2026. 12. 5.", "de"), []);
+});
+
+test("Korean ranges, durations and moments from now", () => {
+  const read = (text: string) => tokens(text, { today, locale: "ko", zone: "Asia/Seoul", now: Date.UTC(2026, 9, 26, 3, 0) }).map((t) => [t.kind, t.raw, t.value]);
+  const both = (text: string, start: string, end: string) => assert.deepEqual(read(text).map((t) => [t[0], t[2]]), [["date", { date: "2026-10-27", time: start }], ["end", { date: "2026-10-27", time: end }]], text);
+  both("내일 15시부터 16시까지 회의", "15:00", "16:00");
+  both("내일 오후 3시~4시 30분", "15:00", "16:30");
+  both("내일 오전 11시부터 1시까지", "11:00", "13:00");
+  both("내일 15시 회의 30분 동안", "15:00", "15:30");
+  both("내일 15시 한 시간 반 동안", "15:00", "16:30");
+  assert.deepEqual(read("30분 후 전화"), [["date", "30분 후", { date: today, time: "12:30" }]]);
+  assert.deepEqual(read("두 시간 뒤"), [["date", "두 시간 뒤", { date: today, time: "14:00" }]]);
+  const parsed = parseCapture("보고서 쓰기 다음 주 월요일 #업무", { today, locale: "ko", task: true });
+  assert.equal(parsed.due, "2026-11-02");
+  assert.equal(parsed.title, "보고서 쓰기 #업무");
+});

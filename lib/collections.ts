@@ -277,9 +277,12 @@ export async function duplicateCollection(user: Identity, raw: unknown) {
 export async function reorderCollections(user: Identity, raw: unknown) {
   const b = z.object({ workspaceId: z.uuid(), order: z.array(z.uuid()).max(MAX_COLLECTIONS + MAX_SHARED_COLLECTIONS + 50) }).parse(raw);
   const visible = new Set((await listCollections(user, b.workspaceId)).map((c) => c.id));
+  // Those that went meanwhile are left out; an order of nothing one sees
+  // changes nothing, and is not "ok" (#1999).
+  const order = b.order.filter((cid) => visible.has(cid));
+  if (b.order.length && !order.length) throw new HttpError(404, "Sammlung nicht gefunden.");
   // (command() runs this in its transaction.)
-  await forEachAsync(b.order
-    .filter((cid) => visible.has(cid)), async (cid, i) => await run("INSERT INTO collection_order(user_id,collection_id,position) VALUES(?,?,?) ON CONFLICT(user_id,collection_id) DO UPDATE SET position=excluded.position", user.id, cid, i + 1));
+  await forEachAsync(order, async (cid, i) => await run("INSERT INTO collection_order(user_id,collection_id,position) VALUES(?,?,?) ON CONFLICT(user_id,collection_id) DO UPDATE SET position=excluded.position", user.id, cid, i + 1));
 }
 // search.save (before #86): the kind and the space become part of the query.
 export async function saveSearchAsCollection(user: Identity, raw: unknown) {

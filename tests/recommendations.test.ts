@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as r from "../lib/recommendations";
+import { LOCALES, translate } from "../lib/i18n";
+import { ensureCatalog } from "../lib/i18n-catalogs-server";
 import type { DayLoad, RecommendationInput, Thresholds } from "../lib/recommendations";
 
 const DAY = 86_400_000;
@@ -35,7 +37,7 @@ function input(over: Partial<RecommendationInput> = {}): RecommendationInput {
     routes: [],
     searchBacklog: 0,
     live: { documents: 4, connections: 6, activeNow: 3 },
-    ai: { enabled: true, p95: 3000, requests: 50, cost: [2, 1.8], tokens: [200_000, 180_000], currency: "EUR", topFeature: { feature: "Schreiben", share: 0.4 }, },
+    ai: { enabled: true, p95: 3000, requests: 50, cost: [2, 1.8], tokens: [200_000, 180_000], currency: "EUR", topFeature: { feature: ["Schreiben", "Writing"], share: 0.4 }, },
     errors: { requests: 10_000, errors: 5, previous: { requests: 9000, errors: 4 } },
     statisticsOn: true,
     ...over,
@@ -84,7 +86,7 @@ test("over-provisioned: only with container limits, at least 3 full days, every 
 
 test("disk: full within the days left, or nearly full; nothing without numbers", () => {
   const soon = r.disk(input({ disk: { total: 100 * GB, free: 10 * GB, growthPerDay: 1 * GB, uploads: 50 * GB, database: 1 * GB, trashedPages: 5000, versions: 60_000 } }), T)!;
-  assert.match(soon.reason[0], /in etwa 10 Tagen voll \(90 % belegt\); Uploads belegen 50 GB; 60\.000 alte Versionen; 5\.000 Seiten im Papierkorb/);
+  assert.match(soon.reason[0], /in etwa 10 Tagen voll \(90 % belegt\)\. Uploads belegen 50 GB\. Es sind 60\.000 alte Versionen gespeichert\. Im Papierkorb liegen 5\.000 Seiten\./);
   assert.equal(soon.level, "info");
   assert.equal(r.disk(input({ disk: { ...input().disk, free: 5 * GB, growthPerDay: 1 * GB } }), T)!.level, "warn");
   assert.ok(r.disk(input({ disk: { ...input().disk, free: 12 * GB, growthPerDay: 0 } }), T));
@@ -93,7 +95,7 @@ test("disk: full within the days left, or nearly full; nothing without numbers",
 });
 
 test("sqlite-postgres: many people at once on SQLite, slow changes, long locks; never on PostgreSQL", () => {
-  assert.match(r.sqlitePostgres(input({ days: days((i) => (i === 6 ? { activePeak: 90 } : {})) }), T)!.reason[0], /^Bis zu 90 Personen gleichzeitig aktiv/);
+  assert.match(r.sqlitePostgres(input({ days: days((i) => (i === 6 ? { activePeak: 90 } : {})) }), T)!.reason[0], /^Bis zu 90 Personen sind gleichzeitig aktiv\./);
   assert.equal(r.sqlitePostgres(input({ days: days((i) => (i === 6 ? { activePeak: 90 } : {})), database: { backend: "postgres", commandP95: null, transactionMaxSeconds: null } }), T), null);
   assert.ok(r.sqlitePostgres(input({ database: { backend: "sqlite", commandP95: 80, transactionMaxSeconds: 3 } }), T));
   assert.equal(r.sqlitePostgres(input({ database: { backend: "sqlite", commandP95: 1500, transactionMaxSeconds: null } }), T), null);
@@ -150,8 +152,8 @@ test("calls through Google's STUN server: a hint while calls are on somewhere", 
 test("slow endpoints name the route, its numbers and a known cause", () => {
   const route = (name: string, p95: number, requests = 50) => ({ route: name, requests, errors: 0, totalMs: p95 * requests, avgMs: p95 / 2, p95 });
   const rec = r.slowEndpoints(input({ routes: [route("GET /api/databases/:id/rows", 5000), route("GET /api/pages/:id", 2500)] }), T)!;
-  assert.match(rec.reason[0], /GET \/api\/databases\/:id\/rows braucht p95 5 s bei 50 Anfragen – meist eine sehr große Datenbankansicht.*; 1 weitere über 2 s\./);
-  assert.match(rec.reason[1], /; 1 more above 2 s\.$/);
+  assert.match(rec.reason[0], /GET \/api\/databases\/:id\/rows braucht p95 5 s bei 50 Anfragen\. Der Grund ist meist eine sehr große Datenbankansicht.* Ein weiterer Endpunkt liegt über 2 s\.$/);
+  assert.match(rec.reason[1], / One more endpoint is above 2 s\.$/);
   assert.match(r.slowEndpoints(input({ routes: [route("GET /api/search", 3000)], searchBacklog: 4000 }), T)!.reason[0], /Suchindex wird gerade neu aufgebaut \(4\.000 Einträge warten\)/);
   // Rarely used or fast: quiet.
   assert.equal(r.slowEndpoints(input({ routes: [route("GET /api/export", 9000, 3), route("GET /api/pages/:id", 300)] }), T), null);
@@ -195,8 +197,8 @@ test("AI latency: only on enough comparable requests (#516)", () => {
 
 test("AI costs: rising sharply, the feature using most; tokens when there are no prices", () => {
   const ai = input().ai;
-  const rec = r.aiCosts(input({ ai: { ...ai, cost: [25, 10], topFeature: { feature: "Fragen", share: 0.8 } } }), T)!;
-  assert.match(rec.reason[0], /auf 25,00\s€ gestiegen \(das 2,5-Fache der 7 Tage davor\); „Fragen“ braucht 80 % davon\. Grenzen je Arbeitsbereich gibt es nicht\./);
+  const rec = r.aiCosts(input({ ai: { ...ai, cost: [25, 10], topFeature: { feature: ["Fragen", "Questions"], share: 0.8 } } }), T)!;
+  assert.match(rec.reason[0], /auf 25,00\s€ gestiegen \(das 2,5-Fache der 7 Tage davor\)\. „Fragen“ braucht 80 % davon\. Grenzen je Arbeitsbereich gibt es nicht\./);
   assert.equal(r.aiCosts(input({ ai: { ...ai, cost: [15, 10] } }), T), null);
   // Tiny sums are no trend.
   assert.equal(r.aiCosts(input({ ai: { ...ai, cost: [0.5, 0.1] } }), T), null);
@@ -241,4 +243,41 @@ test("disk growth counts Flowplan's own data, not the disk's free space", () => 
   assert.equal(Math.round(r.dataGrowthPerDay(rows)!), Math.round(82e6 / 7));
   assert.equal(r.dataGrowthPerDay(rows.slice(0, 2)), null);
   assert.equal(r.dataGrowthPerDay([{ at: 1.5 * day, bytes: 2 }, { at: day, bytes: 1 }, { at: 0, bytes: 0 }]), null);
+});
+
+// #1989: every sentence is a text of the catalogues, so no language shows English.
+test("every text of a recommendation is translated in every language", async () => {
+  const base = input();
+  const setup = base.setup;
+  const route = (name: string) => ({ route: name, requests: 1234, p95: 7000 }) as unknown as RecommendationInput["routes"][number];
+  const busy = days((i) => (i >= 4 ? { activePeak: 90, p95: 1500, cpuPeak: 0.85, memPeak: 0.9 } : { activePeak: 10, p95: 200 }));
+  const cases: Partial<RecommendationInput>[] = [
+    { days: busy },
+    { days: busy.map((d) => ({ ...d, activePeak: d.activePeak! / 5 })) },
+    { days: busy.map((d) => ({ ...d, activePeak: d.activePeak! / 5 })), limits: { ...base.limits, cpuLimited: false, memoryLimited: false } },
+    { days: days(() => ({ cpuPeak: 0.05, memPeak: 0.2 })) },
+    { disk: { total: 100 * GB, free: 10 * GB, growthPerDay: GB, uploads: 50 * GB, database: GB, trashedPages: 5000, versions: 60_000 } },
+    { disk: { total: 100 * GB, free: 4 * GB, growthPerDay: null, uploads: null, database: GB, trashedPages: 0, versions: 0 } },
+    { days: busy, database: { backend: "sqlite", commandP95: 1500, transactionMaxSeconds: 3 } },
+    { setup: { ...setup, mail: false, plainHttp: true, metricsToken: "short", latest: "1.2.0", backup: { enabled: false, lastAt: null, error: null } } },
+    { setup: { ...setup, backup: { enabled: true, lastAt: NOW, error: "disk full" } } },
+    { setup: { ...setup, backup: { enabled: true, lastAt: null, error: null } } },
+    { setup: { ...setup, backup: { enabled: true, lastAt: NOW - 9 * DAY, error: null } } },
+    { calls: { turn: false, failed: 3, googleStun: true, on: true } },
+    ...["GET /api/databases/:id/rows", "POST /api/export", "POST /api/import", "GET /(pages)", "GET /api/search", "GET /api/other"].map((name, i) => ({ routes: [route(name), ...Array.from({ length: i }, () => route("GET /api/x"))], searchBacklog: 4000 })),
+    { live: { documents: 40, connections: 120, activeNow: 4 } },
+    { ai: { ...base.ai, p95: 30_000, requests: 60, cost: [25, 10], topFeature: { feature: ["Fragen", "Questions"], share: 0.8 } } },
+    { ai: { ...base.ai, cost: [null, null], tokens: [500_000, 100_000] } },
+    { days: days((i) => ({ rssFirst: 300e6 + i * 80e6, rssLast: 380e6 + i * 80e6 })) },
+    { errors: { requests: 10_000, errors: 400, previous: { requests: 10_000, errors: 20 } } },
+    { days: days((i) => ({ gaps: i % 2 })) },
+  ];
+  const all = cases.flatMap((c) => r.evaluate(input(c)));
+  assert.deepEqual([...new Set(all.map((x) => x.id))].sort(), [...r.RECOMMENDATION_IDS].sort(), "every rule is looked at");
+  for (const locale of LOCALES) {
+    if (locale === "de" || locale.startsWith("en")) continue;
+    await ensureCatalog(locale);
+    const t = translate(locale);
+    for (const x of all) for (const [de, en] of [x.title, x.action, ...x.reasons]) if (!en.startsWith("Error: ")) assert.notEqual(t(de, en), en, `${locale}: ${en}`);
+  }
 });

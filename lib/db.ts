@@ -2344,6 +2344,10 @@ function migrate(d: DatabaseSync) {
   // a list of records as text, hence the number.
   if (!(d.prepare("PRAGMA table_info(page_property_defs)").all() as { name: string }[]).some((c) => c.name === "config"))
     d.exec("ALTER TABLE page_property_defs ADD COLUMN config TEXT");
+  // Schema 227, too – reminders of all-day meetings (#1994): users.device_zone,
+  // the time zone a person's devices last reported, and sched_day_sent.
+  // An older version would refuse and drop the new reminder.
+  migrateAllDayReminders(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2360,6 +2364,18 @@ function migrateIcalSubscriptions(d: DatabaseSync) {
 function migrateTabSets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS tab_sets(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,name TEXT NOT NULL,layout TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS tab_sets_user ON tab_sets(user_id,workspace_id);`);
+}
+// Schema 227 (#1994, lib/scheduling/reminders.ts): the reminder of an all-day
+// meeting comes at a time of day where the person is. users.device_zone: the
+// IANA zone their devices last reported (PUT /api/me/device-clock; NULL:
+// none yet). sched_day_sent: the person was reminded of the meeting's day
+// ("2026-12-10") – per person, as the moment differs, and by the day, so that
+// a trip to another zone does not remind twice.
+function migrateAllDayReminders(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "device_zone"))
+    d.exec("ALTER TABLE users ADD COLUMN device_zone TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS sched_day_sent(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,day TEXT NOT NULL,PRIMARY KEY(meeting_id,user_id,day));
+    CREATE INDEX IF NOT EXISTS sched_day_sent_user ON sched_day_sent(user_id);`);
 }
 // Schema 141 – error_digest_state (lib/error-digest.ts): per error
 // signature ("fp-err-v1-…", computed from error_groups when reading) when it
@@ -3351,7 +3367,8 @@ export function migrateChat(d: DatabaseSync) {
 //   sequence, status 'scheduled' or 'poll' (times are being voted on),
 //   the minutes page of a single meeting (page_id), a calendar record it
 //   came from (db_page_id, row_id), how long before a start members are
-//   reminded (remind_min), the guest link's nonce (guest_nonce: NULL – none;
+//   reminded (remind_min; for a whole day lib/meeting-wizard.ts
+//   ALL_DAY_REMIND), the guest link's nonce (guest_nonce: NULL – none;
 //   a new one ends every link handed out before) and the share link of a
 //   page guests may see (guest_share).
 // sched_attendees – members (user_id) and invited addresses (email, only

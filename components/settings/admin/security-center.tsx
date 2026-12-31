@@ -1020,7 +1020,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
     <SettingGroup
       id="access"
       title={t("Offene Zugänge", "Open ways in")}
-      description={t("API-Tokens, verbundene Apps, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, connected apps, share links and public pages of the whole instance – close what is no longer needed here.")}
+      description={t("API-Tokens, verbundene Apps, App-Passwörter, Freigabelinks und öffentliche Seiten der ganzen Instanz – was nicht mehr gebraucht wird, schließt du hier.", "API tokens, connected apps, app passwords, share links and public pages of the whole instance – close what is no longer needed here.")}
       actions={
         // Every share of the instance with people, groups, invitations and
         // forms too, filtered (#1232, Settings → Freigaben → Alle).
@@ -1046,6 +1046,27 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             render: (r) => (
               <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}
+              </button>
+            ),
+          },
+        ]}
+      />
+      <h3 className="security-sub">{t("App-Passwörter (WebDAV)", "App passwords (WebDAV)")}</h3>
+      <ResponsiveTable
+        label={t("App-Passwörter (WebDAV)", "App passwords (WebDAV)")}
+        rows={d.appPasswords}
+        rowKey={(r) => r.userId}
+        empty={<EmptyState icon={<CheckCircle size={20} />} title={t("Keine App-Passwörter.", "No app passwords.")} />}
+        columns={[
+          { key: "owner", header: t("Person", "Person"), primary: true, render: (r) => r.owner || r.email },
+          { key: "count", header: t("Anzahl", "Count"), align: "end", render: (r) => num(r.count) },
+          { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (r) => (r.lastUsedAt ? ago(r.lastUsedAt, t) : t("nie", "never")) },
+          {
+            key: "action",
+            header: "",
+            render: (r) => (
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
+                {t("Widerrufen", "Revoke")}
               </button>
             ),
           },

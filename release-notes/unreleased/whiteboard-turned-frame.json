@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Whiteboard: Der Auswahlrahmen eines gedrehten Elements dreht sich mit, und seine Griffe ziehen entlang der gedrehten Kanten.",
+  "en": "Whiteboard: the selection frame of a rotated element turns with it, and its handles pull along the turned edges.",
+  "fr": "Tableau blanc : le cadre de sélection d’un élément pivoté tourne avec lui, et ses poignées tirent le long des bords pivotés.",
+  "zh": "白板：旋转元素的选择框会随之旋转，控制点沿旋转后的边缘拖动。",
+  "issues": [
+    1988
+  ]
+}

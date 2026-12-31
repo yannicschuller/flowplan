@@ -95,7 +95,8 @@ export function MailReader({
   focusOnLoad?: boolean;
   // "Zurückstellen …" (components/mail/organise-ui.tsx).
   onSnooze?: (messages: ListedEnvelope[]) => void;
-  // Phones: back to the list.
+  // Back to the list, where list and reader take turns (phones and a
+  // narrow main area: app/mail.css .mail-reader-back).
   onBack?: () => void;
   // `draft`: the AI's reply text to start with.
   onReply: (kind: ReplyKind, mail: ParsedMail, draft?: string) => void;
@@ -259,7 +260,7 @@ export function MailReader({
     <article className={`mail-reader${embedded ? " mail-reader-embedded" : ""}`} aria-labelledby={headingId}>
       {embedded && head}
       <div className="mail-reader-bar" role="toolbar" aria-label={t("Aktionen für diese Mail", "Actions for this mail")}>
-        {onBack && <IconButton label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
+        {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         {onEdit && (
           <Button size="sm" variant="primary" icon={<PencilSimple size={16} />} shortcut="↵" aria-keyshortcuts="Enter" disabled={!mail} onClick={() => mail && onEdit(mail)}>
             {t("Bearbeiten", "Edit")}

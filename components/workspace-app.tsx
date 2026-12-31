@@ -480,7 +480,7 @@ import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { useLongPress } from "./long-press";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
-import { formatDateTime, primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/lib/clock";
+import { formatDateTime, primeClockPref, reportDeviceClock, reportDeviceZone, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
@@ -1341,6 +1341,13 @@ export default function WorkspaceApp({
       fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hours24 }) }),
     );
   }, [boot.deviceHours24, boot.user.demo]);
+  // … and its time zone, for reminders at a time of day (#1994).
+  useEffect(() => {
+    if (boot.user.demo) return;
+    reportDeviceZone(boot.deviceZone, (timeZone) =>
+      fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone }) }),
+    );
+  }, [boot.deviceZone, boot.user.demo]);
   useClockVersion();
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts); as
   // text, so an unchanged list in a new bootstrap changes nothing.
@@ -8470,7 +8477,12 @@ export default function WorkspaceApp({
           </div>
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
-          <OfflineStatus online={online} onBack={() => returned.back()} />
+          <OfflineStatus
+            online={online}
+            onBack={() => returned.back()}
+            saving={screen === "page" && data?.page.kind === "document" && !data.offlineNew && !data.draft && !recordView && ["editor", "owner"].includes(data.role) ? saveStatus : null}
+            waiting={unsent.length}
+          />
           {/* What is only on this device (#1561), on every screen. */}
           <UnsentNote
             userId={boot.user.id}

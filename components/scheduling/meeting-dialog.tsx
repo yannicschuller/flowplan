@@ -16,8 +16,8 @@ import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
-import { DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, minutesOf } from "@/lib/meeting-wizard";
-import { formatWhen, localOf, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
+import { ALL_DAY_REMIND_CHOICES, DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, minutesOf } from "@/lib/meeting-wizard";
+import { formatWhen, localOf, remindText, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms, type RoomPick } from "../rooms/room-data";
 import { RoomPicker } from "../rooms/room-picker";
@@ -79,6 +79,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
     meeting.attendees.filter((a) => a.external && a.email).map((a) => (a.name && a.name !== a.email ? { email: a.email!, name: a.name } : { email: a.email! })),
   );
   const [remind, setRemind] = useState(meeting.allDay ? DEFAULT_REMIND : meeting.remindMin);
+  const [dayRemind, setDayRemind] = useState(meeting.allDay ? meeting.remindMin : 0);
   const rooms = useRooms(meeting.workspaceId);
   const [room, setRoom] = useState<RoomPick | null>(meeting.room ? { id: meeting.room.id, name: meeting.room.name, show: meeting.room.show, notes: meeting.room.notes, partly: false } : null);
   const [more, setMore] = useState(false);
@@ -139,7 +140,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         duration: allDay ? DAY_MIN : duration,
         members,
         emails,
-        remindMin: allDay ? 0 : remind,
+        remindMin: allDay ? dayRemind : remind,
         ...(poll ? {} : { start: allDay ? dayStart(start) : start, allDay, rule: rule() }),
         ...(!poll && (room || meeting.room) ? { room: room && { id: room.id, show: room.show, notes: room.notes, ...(room.partly ? { skipTaken: true } : {}) } } : {}),
       });
@@ -220,7 +221,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
                 {t("Ganztägig", "All day")}
               </label>
             )}
-            {allDay && <p className="mp-note">{t("Ohne Anruf und Erinnerung; der Tag gilt nicht als belegt.", "Without a call or a reminder; the day does not count as busy.")}</p>}
+            {allDay && <p className="mp-note">{t("Ohne Anruf; der Tag gilt nicht als belegt.", "Without a call; the day does not count as busy.")}</p>}
           </Line>
         )}
 
@@ -348,16 +349,16 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
             {t("Mehr Optionen", "More options")}
           </summary>
           <div className="mp-more-body">
-            {!allDay && <label className="mp-field">
+            <label className="mp-field">
               <span>{t("Erinnerung", "Reminder")}</span>
-              <Select value={remind} onChange={(e) => setRemind(Number(e.target.value))}>
-                {[...new Set([...REMIND_CHOICES, remind])].map((n) => (
+              <Select value={allDay ? dayRemind : remind} onChange={(e) => (allDay ? setDayRemind : setRemind)(Number(e.target.value))}>
+                {(allDay ? ALL_DAY_REMIND_CHOICES : [...new Set([...REMIND_CHOICES, remind])]).map((n) => (
                   <option key={n} value={n}>
-                    {n ? t(`${n} Minuten vorher`, `${n} minutes before`) : t("Keine", "None")}
+                    {remindText(t, n, allDay)}
                   </option>
                 ))}
               </Select>
-            </label>}
+            </label>
             <label className="mp-field">
               <span>{t("Agenda (ein Punkt pro Zeile)", "Agenda (one item per line)")}</span>
               <textarea className="input" rows={4} maxLength={MEETING_LIMITS.agenda} value={agenda} onChange={(e) => setAgenda(e.target.value)} />

@@ -27,7 +27,7 @@ import { browserStorage, readClosedToggles, writeClosedToggles } from "./toggle-
 import { emptyTitleToParagraph, titleToParagraph, toggleAfter } from "./toggle-commands";
 import { nestToggle } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
-import { editorUndo, keepNativeRedo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
+import { editorUndo, keepNativeRedo, keepNativeRedoAfterKeys, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { blockIdsKey } from "./block-ids-plugin";
 import { onEditableChange } from "./editable-change";
@@ -712,7 +712,10 @@ export function toggleNodeView({
     const step = undoKeyStep(e);
     if (step) {
       e.preventDefault();
-      if (!e.isComposing) takeBack(step);
+      if (!e.isComposing) {
+        takeBack(step);
+        if (step === "undo") keepNativeRedoAfterKeys(view);
+      }
       return;
     }
     // ⌘⌥↵ / Ctrl+Alt+Enter: open or close, as inside the toggle.

@@ -240,7 +240,8 @@ import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
 import { shortcutLetter } from "@/lib/keymap";
-import { placeDockBar, placeStyleBar, turnedBounds, type ScreenRect } from "@/lib/whiteboard-style-bar";
+import { placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
+import { alongElement, drawnBounds, keepOpposite, rotationOf, turnedHandle } from "@/lib/whiteboard-turned";
 import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
 import { boardPalette } from "@/lib/whiteboard-display-colors";
 // Pen and highlighter, own colours, collapsible frames (#455).
@@ -2761,8 +2762,10 @@ export default function Whiteboard({
       });
     } else if (g.kind === "resize") {
       const { origin, handle } = g;
-      const dx = p.x - g.start.x,
-        dy = p.y - g.start.y;
+      const item = byId.get(g.id);
+      // A turned element is resized along its own edges (#1988).
+      const rotation = item ? rotationOf(item) : 0;
+      const { x: dx, y: dy } = alongElement({ x: p.x - g.start.x, y: p.y - g.start.y }, rotation);
       let { x, y, w, h } = origin;
       if (handle.includes("e")) w = origin.w + dx;
       if (handle.includes("s")) h = origin.h + dy;
@@ -2774,7 +2777,6 @@ export default function Whiteboard({
         h = origin.h - dy;
         y = origin.y + dy;
       }
-      const item = byId.get(g.id);
       // Racks and devices change their height in whole units (#90).
       if (item?.type === "rack" || item?.type === "device") {
         const top = handle.includes("n");
@@ -2838,7 +2840,7 @@ export default function Whiteboard({
         if (handle.includes("n")) y = origin.y + origin.h - h;
       }
       fitKeepBottom.current = handle.includes("n");
-      change(() => setProps(g.id, clampResize(origin, handle, { x, y, w, h })));
+      change(() => setProps(g.id, keepOpposite(origin, clampResize(origin, handle, { x, y, w, h }), rotation)));
       fitKeepBottom.current = false;
     } else if (g.kind === "rotate") {
       let angle =
@@ -3675,7 +3677,11 @@ export default function Whiteboard({
   const frames = items.filter((i) => i.type === "frame"),
     others = items.filter((i) => i.type !== "frame");
   const single = selected.length === 1 ? selected[0] : null;
-  const selectionBox = selected.length ? contentBounds(selected, byId) : null;
+  // One element: its own box, turned with it (#1988); several: the box
+  // around them as they are drawn.
+  const selectionBox = single ? contentBounds([single], byId) : drawnBounds(selected, byId);
+  const turnedBy = single ? rotationOf(single) : 0;
+  const turnSelection = single && turnedBy ? `rotate(${turnedBy} ${single.x + single.w / 2} ${single.y + single.h / 2})` : undefined;
   // The arrow handles around a single selected shape or note (#942).
   const connectHandles = editable && !!single && !editing && presenting === null && connectsFrom(single) && !isMindTopic(single);
   const editingItem = editing ? byId.get(editing) : undefined;
@@ -3690,7 +3696,7 @@ export default function Whiteboard({
     <rect
       key={name}
       data-ui
-      className={`wb-handle wb-handle-${name}`}
+      className={`wb-handle wb-handle-${turnedHandle(name, rotationOf(item))}`}
       x={x - 5 / view.zoom}
       y={y - 5 / view.zoom}
       width={10 / view.zoom}
@@ -3797,7 +3803,7 @@ export default function Whiteboard({
       // and the text field while one is edited.
       const field = editingItem ? screenRect(editorBox(editingItem), 2) : null;
       if (field && barSize) field.bottom = Math.max(field.bottom, field.top + 4 + barSize.fieldH);
-      const turned = turnedBounds(selectionBox, selected.filter((i) => i.type !== "connector"));
+      const turned = drawnBounds(selected, byId) ?? selectionBox;
       // Topics of a mind map: the bar keeps clear of the whole map.
       const avoid = screenRect(mind.barBox(selected) ?? turned, 6);
       // The elements alone, where there is no room outside their handles.
@@ -3806,6 +3812,8 @@ export default function Whiteboard({
         single && !single.locked && !editing && !["connector", "pen", "comment", "frame", "rack", "device"].includes(single.type);
       // The arrow handles around a shape stay free too (#942).
       avoid.top -= Math.max(connectHandles ? 44 : rotateHandle ? 30 : 0, selected.some((i) => i.type === "frame") ? 28 * view.zoom : 0);
+      // Turned, the rotate handle can be on any side.
+      if (turnedBy && rotateHandle && !connectHandles) Object.assign(avoid, { left: avoid.left - 30, right: avoid.right + 30, bottom: avoid.bottom + 30 });
       if (connectHandles) Object.assign(avoid, { left: avoid.left - 44, right: avoid.right + 44, bottom: avoid.bottom + 44 });
       if (field)
         for (const box of [avoid, element])
@@ -5059,6 +5067,7 @@ export default function Whiteboard({
             <rect
               data-ui
               className="wb-selection"
+              transform={turnSelection}
               x={selectionBox.x - 4 / view.zoom}
               y={selectionBox.y - 4 / view.zoom}
               width={selectionBox.w + 8 / view.zoom}
@@ -5074,7 +5083,7 @@ export default function Whiteboard({
             single.type !== "pen" &&
             single.type !== "comment" &&
             !editing && (
-              <g data-ui>
+              <g data-ui transform={turnSelection}>
                 {single.type === "rack" || single.type === "device" ? (
                   // Racks and devices: only their height changes (in units).
                   <>

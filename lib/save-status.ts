@@ -60,6 +60,21 @@ export function saveStatusLabel(status: SaveStatus, t: T): string {
   }
 }
 
+// What a screen reader hears once the device is offline (#1990,
+// components/offline-status.tsx): one message that says whether the last
+// change reached the server. `status`: the save state of the open document,
+// null where the top bar knows of none (a list, a database, a record over
+// the page). `waiting`: pages whose changes are only on this device.
+export function offlineMessage(status: string | null, waiting: number, t: T): string {
+  const key = status === null ? null : saveStatusOf(status);
+  if (key === "not-kept") return t("Offline – Änderungen nur in diesem Fenster, auf dem Gerät ist kein Platz", "Offline – changes only in this window, no room on the device");
+  if (key === "failed") return t("Offline – die letzte Änderung ist nicht gespeichert", "Offline – the last change is not saved");
+  if (key === "saved-offline" || waiting > 0) return t("Offline – Änderungen bleiben auf diesem Gerät", "Offline – changes are kept on this device");
+  if (key === "saved" || key === "changes-saved") return t("Offline – diese Seite ist gespeichert", "Offline – this page is saved");
+  if (key === "unsaved" || key === "saving" || key === "retrying") return t("Offline – die letzten Änderungen sind noch nicht gesendet", "Offline – the last changes are not sent yet");
+  return t("Offline", "Offline");
+}
+
 // Older callers still report the German words; they map to the keys so the
 // label is translated all the same.
 const legacyWords: Record<string, SaveStatus> = {

@@ -146,9 +146,10 @@ export const sharing: Area = {
     { name: "a shared one", as: READERS, before: collection(editor, true), body: () => ({ collectionId: made }) },
     { name: "the editor's, not shared", as: ["editor"], before: collection(editor, false), body: () => ({ collectionId: made }) },
   ],
-  // Everybody's own order of those they see; the others are left out without
-  // a word. What it stores is looked at in tests/rights-pages.test.ts.
-  "collection.reorder": { as: EVERYONE, before: collection(editor, true), body: () => ({ workspaceId: workspace, order: [made] }) },
+  // Everybody's own order of those they see; the others are left out, and
+  // without any the answer is "not found". What it stores is looked at in
+  // tests/rights-pages.test.ts.
+  "collection.reorder": { as: READERS, before: collection(editor, true), body: () => ({ workspaceId: workspace, order: [made] }) },
 
   // ---- Sources ----
   "citation.import": { as: EDITORS, body: () => ({ workspaceId: workspace, text: "@book{key1, title={A book}, author={Doe, Jane}, year={2020}}" }) },
