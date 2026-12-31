@@ -7278,6 +7278,24 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // A turned element's frame and handles turn with it (#1988).
+    id: "whiteboard-turned",
+    group: "Whiteboard",
+    title: "Whiteboard: a rotated element selected",
+    covers: ["components/whiteboard/whiteboard.tsx", "components/whiteboard/connect-handles.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "whiteboard", title: "Floor plan" });
+      await boardItems(ctx, id, {
+        shape: { type: "shape", shape: "rectangle", x: 0, y: 0, w: 240, h: 110, z: 1, rotation: 30, text: "Reception", color: "#d0ebff" },
+      });
+      await ctx.open(`#page=${id}`);
+      await loaded(page);
+      await page.locator('[data-item="shape"]').click();
+      await page.locator(".wb-selection").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
     // #1799: vocabulary terms marked on a board, the same card.
     id: "vocabulary-whiteboard",
     group: "Whiteboard",
