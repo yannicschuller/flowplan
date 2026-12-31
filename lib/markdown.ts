@@ -670,7 +670,7 @@ export function htmlToMarkdown(
         const file = /^\/api\/files\/([a-f0-9-]+)$/.exec(src)?.[1];
         const title = String(attrs.title || "");
         const width = Number(attrs.width) || 100;
-        if (file) return `::file${title ? label(title) : ""}${formatAttributes({ id: file, display: isFileCardKind(attrs.kind) ? fileBlockDisplay(attrs.display) : "", width: width === 100 ? "" : width })}`;
+        if (file) return `::file${title ? label(title) : ""}${formatAttributes({ id: file, display: isFileCardKind(attrs.kind) ? fileBlockDisplay(attrs.display, attrs.kind) : "", width: width === 100 ? "" : width })}`;
         return ["embed", "nextcloud"].includes(String(attrs.kind)) && src ? `::embed${title ? label(title) : ""}${formatAttributes({ url: src })}` : null;
       }
       case "columns": {

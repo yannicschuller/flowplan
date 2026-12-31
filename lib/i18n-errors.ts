@@ -62,6 +62,7 @@ const exact: Record<string, string> = {
   "Der Mail-Abruf auf dem Server ist auf dieser Instanz ausgeschaltet.": "Checking mail on the server is switched off on this instance.",
   "Mehr Mailkonten kann der Server nicht abrufen.": "The server cannot check more mail accounts.",
   "Schalte zuerst den Mail-Abruf auf dem Server ein.": "Switch on checking for new mail on the server first.",
+  "Website-Symbole neben Mails sind auf dieser Instanz ausgeschaltet.": "Website icons beside messages are switched off on this instance.",
   "Website-Symbole neben Mails sind bei dir ausgeschaltet.": "Website icons beside messages are switched off for you.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",
@@ -2711,6 +2712,7 @@ const exact: Record<string, string> = {
   "Dieser Server kann keine PDF-Seiten als Bild zeichnen. Lies die Datei als Text.": "This server cannot draw PDF pages as pictures. Read the file as text.",
   "Diese PDF-Seiten sind zu aufwendig. Lies weniger Seiten auf einmal oder die Datei als Text.": "These PDF pages take too much work. Read fewer pages at once, or the file as text.",
   "Der Text dieser Datei lässt sich nicht lesen; sie ist vielleicht beschädigt, geschützt oder zu groß.": "The text of this file cannot be read; it may be damaged, protected or too large.",
+  "display=pages gibt es in ::file nur für PDFs.": "display=pages in ::file is only for PDFs.",
   "::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).": "::file needs id=<file id> (the id from /api/files/<id>).",
   "Diese Datei gibt es nicht oder du kannst sie nicht lesen.": "This file does not exist or you cannot read it.",
   "Diese Einbettung (url=) gibt es in diesem Text nicht. Eine neue fügst du in Flowplan ein; hier geht ein Link oder ::linkcard.":

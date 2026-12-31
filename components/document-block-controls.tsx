@@ -126,7 +126,7 @@ import {
 } from "@/lib/callout-types";
 import { Modal, deviceOffline, offlineNotice } from "./ui";
 import { isPreviewableSheet } from "@/lib/sheet-files";
-import { fileBlockDisplay, isFileCardKind } from "@/lib/file-blocks";
+import { fileBlockDisplay, isFileCardKind, type FileBlockDisplay } from "@/lib/file-blocks";
 import { renamableFileId } from "./file-rename";
 import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } from "@/lib/page-chip";
@@ -2381,7 +2381,20 @@ export function DocumentBlockControls({
       };
     }
     // A file block at the content's full width or as the small card (#1000).
-    if (only?.node.type.name === "media" && isFileCardKind(only.node.attrs.kind) && editor.isEditable) {
+    // A PDF also with all its pages (#2001): three choices in a view.
+    if (only?.node.type.name === "media" && only.node.attrs.kind === "pdf" && editor.isEditable) {
+      const shown = fileBlockDisplay(only.node.attrs.display, "pdf");
+      const choice = (display: FileBlockDisplay, icon: ReactNode, label: string) => ({ icon, label, checked: shown === display, run: () => setAttribute(only, { display }) });
+      items.push({ icon: <Rows />, label: t("Anzeige", "Display"), keywords: "display compact small card full width all pages stacked anzeige kompakt klein karte volle breite alle seiten", view: "pdfDisplay" });
+      views.pdfDisplay = {
+        title: t("Anzeige", "Display"),
+        items: [
+          choice("compact", <Rectangle />, t("Kompakt", "Compact")),
+          choice("full", <ArrowsOutLineHorizontal />, t("Volle Breite", "Full width")),
+          choice("pages", <Rows />, t("Alle Seiten", "All pages")),
+        ],
+      };
+    } else if (only?.node.type.name === "media" && isFileCardKind(only.node.attrs.kind) && editor.isEditable) {
       const compact = fileBlockDisplay(only.node.attrs.display) === "compact";
       items.push({
         icon: <Rows />,

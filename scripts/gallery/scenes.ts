@@ -1945,6 +1945,20 @@ const fileVersionScenes: Scene[] = [
     },
   },
   {
+    id: "pdf-side-panel",
+    group: "Dialogs",
+    title: "PDF side panel with annotations",
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (side panel)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Open in side panel" }).click();
+      const panel = page.locator(".side-panel-pdf");
+      await panel.getByRole("button", { name: "Download with annotations" }).waitFor();
+      await panel.locator("canvas").first().waitFor();
+    },
+  },
+  {
     id: "folder-same-names",
     group: "Dialogs",
     title: "Files a folder already has: new version, keep both or skip",
@@ -2064,6 +2078,17 @@ async function editorWith(page: Page, ctx: SceneContext, html: string, title = "
   await editor(page).waitFor();
   await editor(page).locator("p, h1, h2, h3, li, table").first().waitFor();
   return id;
+}
+
+// A document whose PDF shows all its pages (#2001).
+async function pdfPagesBlock(page: Page, ctx: SceneContext) {
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const buffer = samplePdf(Array.from({ length: 14 }, (_, i) => `Workshop flipchart ${i + 1}`));
+  const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "Flipcharts.pdf", mimeType: "application/pdf", buffer } } });
+  if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+  const { url } = (await response.json()) as { url: string };
+  await editorWith(page, ctx, `<p>What we collected in the workshop:</p><div data-pdf="${url}" data-title="Flipcharts.pdf" data-display="pages" class="pdf-block"><a href="${url}">Flipcharts.pdf</a></div>`, "Workshop");
+  await editor(page).locator('[data-pdf-page="1"][data-drawn]').waitFor({ timeout: 20_000 });
 }
 
 // The graph of the tickets and contacts databases, its choice still open.
@@ -4622,6 +4647,34 @@ const editorScenes: Scene[] = [
       await blockMenu(page, "Alpha");
       await page.getByRole("menuitem", { name: "Color", exact: true }).hover();
       await page.getByRole("menu", { name: "Color" }).waitFor();
+    },
+  },
+  {
+    // #2001: a PDF block with its pages one below the other; the end of the
+    // first ten with the button for the rest.
+    id: "pdf-all-pages",
+    group: "Documents & editor",
+    title: "PDF block: all pages",
+    covers: ["components/pdf-pages.tsx", "components/pdf-node.tsx", "app/block-display.css"],
+    steps: async (page, ctx) => {
+      await pdfPagesBlock(page, ctx);
+      const more = editor(page).getByRole("button", { name: "Show all 14 pages" });
+      await more.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await editor(page).locator('[data-pdf-page="10"][data-drawn]').waitFor();
+    },
+  },
+  {
+    id: "pdf-display-menu",
+    group: "Documents & editor",
+    title: "PDF block: how it is shown",
+    devices: ["desktop"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await pdfPagesBlock(page, ctx);
+      await editor(page).locator(".pdf-block").hover({ position: { x: 20, y: 20 } });
+      await page.getByRole("button", { name: /^Block actions: Media/ }).click();
+      await page.getByRole("menuitem", { name: "Display", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "All pages" }).waitFor();
     },
   },
   {
@@ -12064,6 +12117,21 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    // Switched off for the instance (#1995): the person's switch says why.
+    id: "mail-site-icons-off",
+    instanceSettings: { ...MAIL_ON, mailClientIcons: false },
+    group: "Pages",
+    title: "Mail settings: website icons switched off by the administrators",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-settings.tsx"],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await dialog(page, "Mail settings").getByText("Not available: the administrators").scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: "mail-reader",
     instanceSettings: MAIL_ON,
     group: "Pages",
@@ -12075,6 +12143,32 @@ const mailScenes: Scene[] = [
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
       await page.locator(".mail-attachment").first().waitFor();
+    },
+  },
+  // A PDF attachment open in the viewer after a click on its name (#1985);
+  // the mail lies in the archive, so the inbox stays as other scenes know it.
+  {
+    id: "mail-attachment-viewer",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: a PDF attachment open in the viewer",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/local-file-viewer.tsx", "components/mail/mail-reader.tsx", "components/pdf-viewer-dialog.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      const file = (type: string, name: string, data: Buffer) =>
+        `--files\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data.toString("base64")}\n`;
+      const mail = galleryMailOnce(
+        "attachments",
+        "Archive",
+        `From: Lena Hoffmann <lena@partner.test>\nTo: Ada Lovelace <ada@mail-gallery.flowplan.test>\nSubject: Floor plan\nDate: ${new Date().toUTCString()}\nMessage-ID: <files-gallery@fake.test>\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary="files"\n\n--files\nContent-Type: text/plain; charset=utf-8\n\nHi Ada,\n\nhere is the floor plan with a picture.\n${file("image/png", "Room.png", diagramPng(320, 200))}${file("application/pdf", "Floor plan.pdf", samplePdf(["Floor plan, first floor", "Floor plan, second floor"]))}--files--\n`,
+        ["\\Seen"],
+      );
+      await page.evaluate((uid) => (location.hash = `mail/gallery1/Archive/${uid}`), mail.uid);
+      await page.getByRole("button", { name: "Open Floor plan.pdf" }).click({ timeout: 20_000 });
+      await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
     },
   },
   // Conversations (docs/specs/mail.md "Conversations"): the offer's two
@@ -13157,6 +13251,19 @@ const secretScenes: Scene[] = [
     covers: secretCovers,
     instanceSettings: {},
     steps: (page, ctx) => openSecretFolder(page, ctx, "tiles"),
+  },
+  {
+    // Decrypted here: the viewer without what needs the server.
+    id: "encrypted-folder-pdf",
+    group: "Pages",
+    title: "A PDF of an encrypted folder open in the viewer",
+    covers: ["components/encrypted-folder.tsx", "components/local-file-viewer.tsx", "components/pdf-viewer-dialog.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      await openSecretFolder(page, ctx, "list");
+      await page.getByRole("button", { name: "Tax return 2025.pdf", exact: true }).click();
+      await page.locator(".pdf-viewer canvas").first().waitFor({ timeout: 20_000 });
+    },
   },
   {
     id: "encrypted-folder-versions",

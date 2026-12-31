@@ -9,7 +9,6 @@ import {
   Cards,
   ClockCounterClockwise,
   DownloadSimple,
-  FileArrowDown,
   FilePdf,
   ListBullets,
   MagnifyingGlassMinus,
@@ -23,7 +22,8 @@ import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, AnnotatedDownload, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { currentPageOf } from "@/lib/pdf-current-page";
 import { useViewerDialog } from "./use-viewer-dialog";
 import type { BeforeBack } from "./use-viewer-entry";
 import { PdfOutlineList, PdfPageLinks, scrollToPlace, usePdfOutline } from "./pdf-links";
@@ -155,7 +155,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   const pagesBox = useRef<HTMLDivElement>(null);
   usePinchZoom({ scroller, content: pagesBox, sheetSelector: ".pdf-page-wrap", zoom, setZoom, limits: ZOOMS });
   const width = Math.round(fitWidth * zoom);
-  const { annotated, exporting, pageInk } = ann;
+  const { pageInk } = ann;
   // Links and contents (#813): a link jumps while not annotating (the pen
   // takes the page then); the contents open beside the pages.
   const outline = usePdfOutline(doc);
@@ -237,18 +237,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               <ClockCounterClockwise size={18} />
             </button>
           )}
-          {annotated && doc && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={t("Mit Anmerkungen herunterladen", "Download with annotations")}
-              title={t("Mit Anmerkungen herunterladen", "Download with annotations")}
-              disabled={exporting}
-              onClick={() => void ann.downloadAnnotated(doc)}
-            >
-              <FileArrowDown size={18} />
-            </button>
-          )}
+          <AnnotatedDownload ann={ann} doc={doc} />
           <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={() => void close()}>
             <X size={18} />
           </button>

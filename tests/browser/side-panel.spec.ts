@@ -182,6 +182,8 @@ test("a PDF beside a document: shared annotations, page and zoom kept while writ
   await expect(panel).toBeVisible();
   await expect(panel.locator(".pdf-page-wrap .ink-layer")).toHaveCount(2, { timeout: 15_000 });
   await expect.poll(() => panel.locator("canvas.pdf-page").first().evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(200);
+  // Nothing annotated yet: only the original to download.
+  await expect(panel.getByRole("button", { name: "Mit Anmerkungen herunterladen" })).toHaveCount(0);
   // The pen is ready at once for who may edit the annotations.
   await expect(panel.getByRole("button", { name: "Anmerken" })).toHaveAttribute("aria-pressed", "true");
   const tools = panel.getByRole("toolbar", { name: "Werkzeuge zum Anmerken" });
@@ -193,6 +195,10 @@ test("a PDF beside a document: shared annotations, page and zoom kept while writ
   // Saved as written: the PDF's own annotations, those of the viewer.
   await expect(tools.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
   await expect.poll(async () => ((await (await page.request.get(`${url}/ink`)).json()).doc.pages["1"] || []).length, { timeout: 10_000 }).toBe(1);
+  // The PDF with the annotations drawn in, as in the viewer (#1993).
+  const download = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Mit Anmerkungen herunterladen" }).click();
+  expect((await download).suggestedFilename()).toBe("Vertrag (mit Anmerkungen).pdf");
   await shoot(page, "pdf-panel-document", info.project.name);
 
   // Zoom in, then write in the document: the panel keeps its zoom.

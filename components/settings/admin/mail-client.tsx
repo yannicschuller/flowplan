@@ -84,6 +84,15 @@ export function MailClientSettings() {
             "“Send to this view …” in databases: one mail per record, at most 200 per run, from the browser through one's own mail account, with an unsubscribe link. Off, nobody starts a new run; unsubscribe links of mails already sent keep working.",
           )}
         />
+        <InstanceSwitch
+          field="mailClientIcons"
+          disabled={!on}
+          label={t("Website-Symbole neben Mails erlauben", "Allow website icons beside messages")}
+          description={t(
+            "Wer möchte, zeigt je Mailkonto das Symbol der Absender-Website neben jeder Mail (Standard: aus). Dieser Server fragt dafür die Website selbst. Ausgeschaltet fragt er keine Website und löscht gespeicherte Symbole.",
+            "Whoever wants to can show the icon of the sender's website beside each message, per mail account (default: off). This server asks the website itself for it. Off, it asks no website and deletes the icons it kept.",
+          )}
+        />
         {on && (
           <>
             <InstanceText

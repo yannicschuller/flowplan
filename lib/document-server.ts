@@ -352,7 +352,7 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
       details: ["open", dir, blockColorAttr, toggleHeadingAttr],
       // The meeting block's language (on its <div data-meeting>), a
       // column's width, a file card at full width (#1000).
-      div: [meetingLanguageAttr, columnWidthAttr, { name: "data-display", multiple: false, values: ["full"] }],
+      div: [meetingLanguageAttr, columnWidthAttr, { name: "data-display", multiple: false, values: ["full", "pages"] }],
       // A date chip (#983, lib/date-chip-node.ts): its ISO value and zone.
       time: ["datetime", { name: "data-date-chip", multiple: false, values: [""] }, "data-zone"],
       // A video clip (lib/clips.ts) stays one, with its transcript (#1932).

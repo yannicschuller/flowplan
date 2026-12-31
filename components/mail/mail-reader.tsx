@@ -33,11 +33,13 @@ import { sanitizeMailHtml } from "@/lib/mail/sanitize";
 import type { OmittedAttachment, ParsedAttachment, ParsedMail } from "@/lib/mail/mime";
 import { frameDocument, linkify } from "@/lib/mail-app/content";
 import { htmlWithoutQuote, splitQuote } from "@/lib/mail-app/quotes";
+import { attachmentView } from "@/lib/mail-app/attachment-view";
 import { isFlagged, isUnread, type ListedEnvelope } from "@/lib/mail-app/inbox";
 import { allowSender, remoteAllowed } from "@/lib/mail-app/prefs";
 import { accountLabel } from "@/lib/mail-app/accounts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
+import { useLocalFileViewer } from "../local-file-viewer";
 import { MenuContent, MenuSubContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import { downloadBlob } from "../ui";
@@ -385,11 +387,10 @@ export function MailReader({
       </div>
       {(files.length > 0 || !!mail?.omitted?.length) && (
         <Attachments
+          key={`${account}/${folder}/${uid}`}
           files={files}
           omitted={mail?.omitted ?? []}
-          onDownload={(file, name) =>
-            act(async () => downloadBlob(name, new Blob([(await runtime.attachment(account, folder, uid, file)) as BlobPart], { type: file.mimeType || "application/octet-stream" })))
-          }
+          onFetch={(file, use) => act(async () => use(await runtime.attachment(account, folder, uid, file)))}
         />
       )}
     </article>
@@ -397,9 +398,34 @@ export function MailReader({
 }
 
 // `omitted`: attachments of a large message not downloaded to open it
-// (lib/mail/partial.ts), fetched from the server on a click.
-function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onDownload: (file: OmittedAttachment, name: string) => void }) {
+// (lib/mail/partial.ts), fetched from the server on a click. A click on the
+// name or preview opens pictures and PDFs in the viewer and saves everything
+// else (#1985).
+function Attachments({ files, omitted, onFetch }: { files: ParsedAttachment[]; omitted: OmittedAttachment[]; onFetch: (file: OmittedAttachment, use: (bytes: Uint8Array) => unknown) => void }) {
   const t = useT();
+  const { show, viewer } = useLocalFileViewer();
+  const save = (file: ParsedAttachment | OmittedAttachment, name: string, bytes: Uint8Array) =>
+    downloadBlob(name, new Blob([bytes as BlobPart], { type: file.mimeType || "application/octet-stream" }));
+  // The name with its preview or icon, one button.
+  const opener = (file: ParsedAttachment | OmittedAttachment, name: string, picture: ReactNode, withBytes: (use: (bytes: Uint8Array) => unknown) => void) => {
+    const view = attachmentView(file),
+      viewable = !!view;
+    return (
+      <button
+        type="button"
+        className="mail-attachment-open"
+        aria-label={viewable ? t(`${name} öffnen`, `Open ${name}`) : undefined}
+        title={viewable ? t(`${name} öffnen`, `Open ${name}`) : t(`${name} herunterladen`, `Download ${name}`)}
+        onClick={(event) => {
+          const from = event.currentTarget;
+          withBytes((bytes) => (view ? show(view, name, bytes, from) : save(file, name, bytes)));
+        }}
+      >
+        {picture}
+        <span className="mail-attachment-name">{name}</span>
+      </button>
+    );
+  };
   const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => {
     const made = files.map((f) => URL.createObjectURL(new Blob([f.content as BlobPart], { type: f.mimeType || "application/octet-stream" })));
@@ -415,19 +441,16 @@ function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]
       <ul>
         {files.map((file, i) => {
           const name = file.filename || t(`Anhang ${i + 1}`, `Attachment ${i + 1}`);
-          const image = /^image\/(png|jpe?g|gif|webp|avif)$/i.test(file.mimeType);
+          const image = attachmentView(file)?.kind === "image";
           return (
             <li key={i} className="mail-attachment">
-              {image && urls[i] ? <img src={urls[i]} alt="" className="mail-attachment-preview" /> : <Paperclip size={18} aria-hidden="true" />}
-              <span className="mail-attachment-name" title={name}>
-                {name}
-              </span>
+              {opener(file, name, image && urls[i] ? <img src={urls[i]} alt="" className="mail-attachment-preview" /> : <Paperclip size={18} aria-hidden="true" />, (use) => void use(file.content))}
               <span className="muted">{formatBytes(file.content.length)}</span>
               <IconButton
                 size="sm"
                 label={t(`${name} herunterladen`, `Download ${name}`)}
                 icon={<DownloadSimple size={16} />}
-                onClick={() => downloadBlob(name, new Blob([file.content as BlobPart], { type: file.mimeType || "application/octet-stream" }))}
+                onClick={() => save(file, name, file.content)}
               />
             </li>
           );
@@ -436,16 +459,14 @@ function Attachments({ files, omitted, onDownload }: { files: ParsedAttachment[]
           const name = file.filename || t(`Anhang ${files.length + i + 1}`, `Attachment ${files.length + i + 1}`);
           return (
             <li key={`omitted-${file.section}`} className="mail-attachment">
-              <Paperclip size={18} aria-hidden="true" />
-              <span className="mail-attachment-name" title={name}>
-                {name}
-              </span>
+              {opener(file, name, <Paperclip size={18} aria-hidden="true" />, (use) => onFetch(file, use))}
               <span className="muted">{formatBytes(file.size)}</span>
-              <IconButton size="sm" label={t(`${name} herunterladen`, `Download ${name}`)} icon={<DownloadSimple size={16} />} onClick={() => onDownload(file, name)} />
+              <IconButton size="sm" label={t(`${name} herunterladen`, `Download ${name}`)} icon={<DownloadSimple size={16} />} onClick={() => onFetch(file, (bytes) => save(file, name, bytes))} />
             </li>
           );
         })}
       </ul>
+      {viewer}
     </section>
   );
 }

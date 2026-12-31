@@ -477,7 +477,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
           for (const key of Object.keys(attrs))
             if (!["id", "display", "width"].includes(key)) throw new DirectiveError(`Unbekanntes Attribut „${key}“ in ::file (erlaubt: id, display, width).`);
           if (!isId(attrs.id ?? "")) throw new DirectiveError("::file braucht id=<Datei-ID> (die ID aus /api/files/<ID>).");
-          if (attrs.display !== undefined && !["full", "compact"].includes(attrs.display)) throw new DirectiveError(`Ungültiger Wert „${attrs.display.slice(0, 40)}“ für display in ::file (erlaubt: full, compact).`);
+          if (attrs.display !== undefined && !["full", "compact", "pages"].includes(attrs.display)) throw new DirectiveError(`Ungültiger Wert „${attrs.display.slice(0, 40)}“ für display in ::file (erlaubt: full, compact, pages).`);
           if (attrs.width !== undefined && !["25", "50", "75", "100"].includes(attrs.width)) throw new DirectiveError(`Ungültiger Wert „${attrs.width.slice(0, 40)}“ für width in ::file (erlaubt: 25, 50, 75, 100).`);
           const file = lookup("file", attrs.id.toLowerCase(), text(), attrs.display ?? "", attrs.width ?? "");
           return file ? `${file.html}\n` : "";

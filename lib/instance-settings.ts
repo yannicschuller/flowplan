@@ -235,6 +235,10 @@ export const instanceSettingsSchema = z.object({
   // is gone and the server refuses to start a run; unsubscribe links of
   // mails already sent keep working.
   mailClientSerial: z.boolean().default(true),
+  // "Website-Symbole neben Mails erlauben" (#1995, lib/mail-icons.ts): a
+  // person may switch them on for an account. Off: the server asks no
+  // website for an icon, whatever the person chose, and keeps none.
+  mailClientIcons: z.boolean().default(true),
   // The public OAuth client id of a Microsoft app (its GUID; PKCE in the
   // browser, no client secret ever). '' = no sign-in with Microsoft. Gmail
   // works with an app password only: Google's token endpoint wants a client
@@ -339,6 +343,7 @@ const defaults: InstanceSettings = {
   mailClientAi: false,
   mailClientShare: true,
   mailClientSerial: true,
+  mailClientIcons: true,
   mailClientMicrosoftId: "",
   mailRelayConnections: 4,
   mailRelayDailyMb: 2048,
@@ -394,5 +399,6 @@ export async function saveInstanceSettings(input: unknown) {
       key,
       JSON.stringify(value),
     );
+  if (!next.mailClientIcons) await run("DELETE FROM mail_icons");
   return await instanceSettings();
 }

@@ -31,7 +31,7 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `::linkcard[Title]{url="https://…" description="…"}` | A link card (https only) |
 | `::embed[Page]{page=<ID> heading="Section"}` | A [live embed](/links-and-mentions#embedding-pages) of a page or one section |
 | `![[Page#Section]]` | The same by title, as in Obsidian |
-| `::file[plan.pdf]{id=<file ID>}` | An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. `display=compact` shows the small card, `width` (25, 50, 75) sets the width {since=0.17.1} |
+| `::file[plan.pdf]{id=<file ID>}` | An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. `display=compact` shows the small card, `width` (25, 50, 75) sets the width {since=0.17.1}, `display=pages` shows all pages of a PDF one below the other {since=0.17.2} |
 | `::toc{depth=3}` | Table of contents down to heading level 1–4 |
 | `::subpages{depth=1 sort=tree}` | The sub-page list (`depth` 1–3, `sort` `tree`, `title` or `updated`) |
 | `::recent{scope=space limit=10}` | Recently updated pages (`scope` `space` or `workspace`) |

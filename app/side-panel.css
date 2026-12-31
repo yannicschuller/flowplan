@@ -63,6 +63,10 @@
   align-items: center;
   gap: 2px;
 }
+/* The place for "Download with annotations" (#1993): no box of its own. */
+.pdf-panel-bar {
+  display: contents;
+}
 .side-panel-actions .modal-heading-divider {
   width: 1px;
   height: 20px;

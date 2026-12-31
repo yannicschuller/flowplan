@@ -5,7 +5,7 @@
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
 // when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
 // PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
@@ -15,6 +15,7 @@ import { LocaleProvider, useLocale, useT } from "./i18n";
 import type { Locale } from "@/lib/i18n";
 import { sizeText } from "@/lib/size-text";
 import { canvasSize } from "@/lib/ink/coords";
+import { fileBlockDisplay } from "@/lib/file-blocks";
 import { fileIdOf } from "@/lib/file-cells";
 import { VERSION_QUERY } from "@/lib/file-address";
 import { onFileContent, useFileContent } from "./file-content";
@@ -25,6 +26,8 @@ export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // the side panel (pdf-panel.tsx, #392).
 const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog"), { viewer: true }));
 const PdfPanel = lazy(() => loadView(() => import("./pdf-panel"), { viewer: true }));
+// A block with all its pages (#2001).
+const PdfPages = lazy(() => loadView(() => import("./pdf-pages")));
 const EVENT = "flowplan:pdf";
 // Sent with { src } when the annotations of a PDF were saved
 // (pdf-annotations.tsx): PDFs on whiteboards show them (#455).
@@ -124,6 +127,22 @@ export async function loadPdfFile(file: Blob): Promise<PdfDocument> {
 export function primePdf(src: string, doc: PdfDocument) {
   if (!documents.has(src)) documents.set(src, Promise.resolve(doc));
 }
+// A PDF that exists only in this browser (a mail's attachment, #1985), for
+// the viewer: read from its bytes, never fetched. `release` once it is
+// closed; a moment later, for pages still being drawn.
+export function holdPdf(file: Blob) {
+  const src = URL.createObjectURL(file);
+  const doc = loadPdfFile(file);
+  documents.set(src, doc);
+  doc.catch(() => {}); // The viewer says so.
+  const release = () =>
+    void setTimeout(() => {
+      documents.delete(src);
+      URL.revokeObjectURL(src);
+      void doc.then((d) => d.loadingTask.destroy()).catch(() => {});
+    }, 1000);
+  return { src, release };
+}
 // A canvas draws one page at a time: a new size (zoom) cancels the
 // drawing still in progress.
 const drawing = new WeakMap<HTMLCanvasElement, { cancel: () => void }>();
@@ -150,6 +169,8 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
   }
 }
 
+export const stopDrawing = (canvas: HTMLCanvasElement) => drawing.get(canvas)?.cancel();
+
 // The first page as a small preview.
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -174,8 +195,9 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
 // over the whole width (a click opens the viewer) and paging below it –
 // "3 von 12" with buttons, ← and → on them. The file is only fetched once
 // the block comes near the screen, and only the page shown is drawn, at
-// the block's width (again when that changes).
-export function PdfInline({ src, title }: { src: string; title: string }) {
+// the block's width (again when that changes). With `pages` ("Alle Seiten",
+// #2001) its pages stand one below the other instead (pdf-pages.tsx).
+export function PdfInline({ src, title, pages = false }: { src: string; title: string; pages?: boolean }) {
   const t = useT();
   const name = title || "PDF";
   const box = useRef<HTMLDivElement>(null);
@@ -245,6 +267,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
       alive = false;
     };
   }, [doc, current, width]);
+  const onDrawn = useCallback(() => setDrawn(true), []);
   const go = (to: number) => {
     if (total) setPage(Math.min(Math.max(1, to), total));
   };
@@ -254,7 +277,8 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
     event.stopPropagation();
     go(current + (event.key === "ArrowLeft" ? -1 : 1));
   };
-  const open = () => openPdf(src, name, current);
+  const open = () => openPdf(src, name, pages ? 1 : current);
+  const place = <div className="pdf-inline-page" />;
   return (
     <div className="pdf-inline" ref={box} onKeyDown={keys} data-state={failed ? "failed" : drawn ? "ready" : "loading"}>
       <div className="pdf-inline-head">
@@ -272,6 +296,14 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
             {name}
           </a>
         </p>
+      ) : pages ? (
+        doc && width ? (
+          <Suspense fallback={place}>
+            <PdfPages doc={doc} width={width} name={name} onOpen={(at) => openPdf(src, name, at)} onDrawn={onDrawn} />
+          </Suspense>
+        ) : (
+          place
+        )
       ) : (
         <>
           <button type="button" className="pdf-inline-page" onClick={open} aria-label={t(`PDF „${name}“ öffnen`, `Open PDF “${name}”`)}>
@@ -305,7 +337,8 @@ export const fileLink = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();
 // Static PDF blocks (read-only pages, published pages) get their preview:
-// the first page, or at full width (#1000) the inline viewer.
+// the first page, or at full width (#1000) and with all pages (#2001) the
+// inline viewer.
 function decorate(root: ParentNode, locale: Locale) {
   for (const [host, inline] of inlineRoots)
     if (!host.isConnected) {
@@ -317,14 +350,15 @@ function decorate(root: ParentNode, locale: Locale) {
     block.dataset.ready = "true";
     const src = block.dataset.pdf || "";
     if (!fileLink.test(src)) continue;
-    if (block.dataset.display === "full") {
+    const display = fileBlockDisplay(block.dataset.display, "pdf");
+    if (display !== "compact") {
       const host = document.createElement("div");
       host.className = "pdf-inline-host";
       block.prepend(host);
       const inline = createRoot(host);
       inline.render(
         <LocaleProvider locale={locale}>
-          <PdfInline src={src} title={block.dataset.title || "PDF"} />
+          <PdfInline src={src} title={block.dataset.title || "PDF"} pages={display === "pages"} />
         </LocaleProvider>,
       );
       inlineRoots.set(host, inline);
