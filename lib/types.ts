@@ -529,6 +529,8 @@ export type Bootstrap = {
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).
   discoveryFolds?: import("./discovery-folds").DiscoveryFolds;
+  // How these lists show their entries (#2011, lib/discovery-lists.ts).
+  discoveryLists?: import("./discovery-lists").DiscoveryLists;
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).

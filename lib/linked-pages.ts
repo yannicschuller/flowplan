@@ -17,13 +17,18 @@
 //   every sub-page in the text already (`all`).
 // The records of such record links are kept apart (`rows`), for the linked
 // records listed with the sub-pages (#2013, lib/linked-sub-pages.ts).
-export type LinkedPages = { ids: ReadonlySet<string>; rows: ReadonlySet<string>; all: boolean };
-export const NOTHING_LINKED: LinkedPages = { ids: new Set(), rows: new Set(), all: false };
+// `lists`: "Verlinkt von" ("backlinks") and "Nicht verlinkte Erwähnungen"
+// ("mentions") as blocks in the text (#2011, lib/page-blocks.ts); the panel
+// below the page or record does not repeat them.
+export type LinkedPages = { ids: ReadonlySet<string>; rows: ReadonlySet<string>; all: boolean; lists: ReadonlySet<string> };
+export const NOTHING_LINKED: LinkedPages = { ids: new Set(), rows: new Set(), all: false, lists: new Set() };
 
 const PAGE_REF = /#page=([A-Za-z0-9_-]+)((?:&amp;|&)[^"'\s<>]*)?/g;
 const BOARD = /data-whiteboard="([A-Za-z0-9_-]+)"/g;
 const LINKED_VIEW = /data-linked-source="([A-Za-z0-9_-]+)"/g;
 const SUB_PAGES_BLOCK = /data-sub-pages=("([^"]*)"|'([^']*)')/g;
+
+const LIST_BLOCK = /data-recent-pages=["'][^"'>]*?(?:&quot;|")list(?:&quot;|"):(?:&quot;|")(backlinks|mentions)(?:&quot;|")/g;
 
 const unescape = (value: string) => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
@@ -54,11 +59,13 @@ export function linkedPages(html: string | null | undefined): LinkedPages {
         all = true;
       }
     }
-  return { ids, rows, all };
+  const lists = new Set<string>();
+  if (text.includes("data-recent-pages=")) for (const m of text.matchAll(LIST_BLOCK)) lists.add(m[1]);
+  return { ids, rows, all, lists };
 }
 
-export const sameLinked = (a: LinkedPages, b: LinkedPages) =>
-  a.all === b.all && a.ids.size === b.ids.size && a.rows.size === b.rows.size && [...a.ids].every((id) => b.ids.has(id)) && [...a.rows].every((id) => b.rows.has(id));
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
+export const sameLinked = (a: LinkedPages, b: LinkedPages) => a.all === b.all && sameSet(a.ids, b.ids) && sameSet(a.rows, b.rows) && sameSet(a.lists, b.lists);
 
 // The sub-pages the automatic list shows for a choice: all of them, those
 // the text does not point to, or none.

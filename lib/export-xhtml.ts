@@ -263,7 +263,7 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       case "subPages":
       case "recentPages":
       case "libraryNav":
-        return `<p class="placeholder">${xml(blockOnly(node.type.name))}</p>`;
+        return `<p class="placeholder">${xml(blockOnly(node.type.name, node.attrs.config))}</p>`;
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {

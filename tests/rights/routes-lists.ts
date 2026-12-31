@@ -82,6 +82,8 @@ export const listRoutes: Routes = {
   "GET related": members({ query: "workspace=[workspace]&title=document" }),
   "GET page-list": [
     { name: "recent", list: MEMBERS, query: () => `page=${open.shared}&kind=recent&config=${encodeURIComponent(JSON.stringify({ limit: 50, scope: "workspace" }))}` },
+    { name: "backlinks", list: MEMBERS, query: () => `page=${open.shared}&kind=backlinks`, ownerSeesNothingPrivate: "nothing private links to it here (tests/discovery-lists.test.ts does)" },
+    { name: "mentions", list: MEMBERS, query: () => `page=${open.shared}&kind=mentions`, ownerSeesNothingPrivate: "nothing private links to it here (tests/discovery-lists.test.ts does)" },
     { name: "library", list: MEMBERS, query: () => `page=${open.shared}&kind=library&config=%7B%22shelf%22%3A%22${hidden.space}%22%7D` },
   ],
   "GET query-block": [

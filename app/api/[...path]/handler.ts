@@ -587,7 +587,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return NextResponse.json(
         await pageList(
           user,
-          pageListParams.parse({ page: url.searchParams.get("page"), kind: url.searchParams.get("kind"), config: url.searchParams.get("config") ?? undefined }),
+          pageListParams.parse({ page: url.searchParams.get("page"), row: url.searchParams.get("row") ?? undefined, kind: url.searchParams.get("kind"), config: url.searchParams.get("config") ?? undefined }),
         ),
         { headers: { "Cache-Control": "no-store" } },
       );

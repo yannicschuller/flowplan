@@ -35,6 +35,7 @@ Normales Markdown deckt Überschriften, Listen, Aufgaben, Tabellen, Hinweisboxen
 | `::toc{depth=3}` | Inhaltsverzeichnis bis Überschriftenebene 1–4 |
 | `::subpages{depth=1 sort=tree}` | Die Unterseiten-Liste (`depth` 1–3, `sort` `tree`, `title` oder `updated`) |
 | `::recent{scope=space limit=10}` | Zuletzt geänderte Seiten (`scope` `space` oder `workspace`) |
+| `::backlinks`, `::mentions` | [Verlinkt von und Nicht verlinkte Erwähnungen](/ask-ai#rueckverweise-filtern-und-ordnen) dieser Seite {since=0.17.2} |
 | `::library{book=<Seiten-ID>}` | Ein Buch der Bibliothek zum Navigieren, mit `shelf=<Bereichs-ID>` ein Regal, ohne beides das Buch der Seite; `view=covers` zeigt Karten {since=0.17.2} |
 
 Spalten sind ein Behälter: zwei bis vier `:::column`-Blöcke in `::::columns`, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. `width` ist der Anteil in Prozent (20–80):

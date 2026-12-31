@@ -62,6 +62,7 @@ export const settings: Area = {
   "profile.externalLinkIcon": own({ externalLinkIcon: false }),
   "profile.vocabularyMarks": own({ vocabularyMarks: false }),
   "profile.discoveryPanels": own({ discoveryPanels: null }),
+  "profile.discoveryLists": own({ discoveryLists: { skipLinked: true, group: "space", spaces: [], mentions: "link", records: "bottom" } }),
   "profile.discoveryFold": own({ panel: "related", collapsed: true }),
   "profile.quoteShortcut": own({ quoteShortcut: "toggle" }),
   "profile.googleEmbedsAuto": own({ googleEmbedsAuto: true }),

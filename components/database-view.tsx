@@ -216,9 +216,8 @@ import { useAi, useAiAvailability, useAiBlockedHint, useAiRoute } from "./ai-con
 import { FIELD_MODULE, moduleShownIn, VIEW_MODULE } from "@/lib/feature-modules";
 import { moduleOffHere, useHiddenModules } from "@/lib/feature-modules-client";
 import type { AiSummaryTarget } from "./ai-summary";
-import { UnlinkedMentions } from "./unlinked-mentions";
-import { DuplicateHint, RelatedPages } from "./related-pages";
-import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
+import { DuplicateHint } from "./related-pages";
+import { RecordLists } from "./record-lists";
 import { MarkdownRecordsImport } from "./markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "./record-export";
 import { DatabaseImportMenu } from "./database-import-menu";
@@ -328,7 +327,6 @@ import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
 import { cellLabel, listedDatabase, numberField } from "@/lib/cell-label";
-import type { Backlink } from "@/lib/relation-backlinks";
 import {
   parseRecurrence,
   parseRepeat,
@@ -422,8 +420,6 @@ import {
   reminderTarget,
   type DateReminder,
 } from "@/lib/date-reminder-options";
-import { recordPart } from "@/lib/record-context-client";
-import { OnWhiteboards } from "./on-whiteboards";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { RelationFilterBar } from "./relation-filter-bar";
@@ -801,9 +797,6 @@ function DatabaseViewBody({
   const [titleSuggest, setTitleSuggest] = useState<string | null>(null);
   const [titleApplied, setTitleApplied] = useState(0);
   const aiBlockedHint = useAiBlockedHint();
-  // Record backlinks, unlinked mentions and related pages (#191), each
-  // turned off on its own (#1015).
-  const discoveryPanels = useDiscoveryPanels();
   // View types of switched-off features are not offered (#378); views that
   // exist keep showing.
   const hiddenModules = useHiddenModules();
@@ -9890,6 +9883,21 @@ function DatabaseViewBody({
         // everyone in the History tab (#1440).
         const recordMailAddresses = selected ? recordAddresses(fields, selected.cells) : [];
         const recordMailShown = !!selected && !selectedCreating && recordMailAddresses.length > 0 && mailAvailable();
+        // What leads to the record: below its properties, or below its
+        // content (#2011, lib/discovery-lists.ts).
+        const recordLists = (place: "properties" | "bottom") =>
+          selected && (
+            <RecordLists
+              place={place}
+              pageId={page.id}
+              rowId={selected.id}
+              version={selected.version}
+              editable={!!selectedEditable}
+              relatedChoice={data.recordRelatedCollapsed}
+              onRefresh={onRefresh}
+              onError={onError}
+            />
+          );
         const recordComments = selected && commentsShown && (
           <RecordActivity
             pageId={page.id}
@@ -10241,31 +10249,7 @@ function DatabaseViewBody({
                   )}
                 </RecordPropertiesFold>
                 {/* Loaded from the server: once it has the record (#608). */}
-                {!selectedCreating && (<>
-                {discoveryPanels.backlinks && (
-                <RelationBacklinks
-                  key={`backlinks-${selected.id}-${selected.version}`}
-                  pageId={page.id}
-                  rowId={selected.id}
-                />
-                )}
-                {/* "Auf Whiteboards" (#1072): boards with a card or pin of the record. */}
-                {discoveryPanels.backlinks && <OnWhiteboards key={`boards-${selected.id}`} pageId={page.id} rowId={selected.id} />}
-                {discoveryPanels.mentions && (
-                <UnlinkedMentions
-                  key={`unlinked-${selected.id}`}
-                  pageId={page.id}
-                  rowId={selected.id}
-                  editable={selectedEditable}
-                  onOpen={(id, rowId) => {
-                    location.hash = pageLocationHash({ pageId: id, rowId });
-                  }}
-                  onLinked={onRefresh}
-                  onError={onError}
-                />
-                )}
-                {discoveryPanels.related && <RelatedPages key={`related-${selected.id}`} pageId={page.id} rowId={selected.id} fold={{ choice: data.recordRelatedCollapsed }} />}
-                </>)}
+                {!selectedCreating && recordLists("properties")}
               </div>
               <div className="row-main">
                 {/* "Seitenkommentare: über dem Text" (#1282): on a record opened as a page above its content. */}
@@ -10358,6 +10342,7 @@ function DatabaseViewBody({
                     )}
                   </>
                 )}
+                {!selectedCreating && recordLists("bottom")}
                 {!commentsFirst && recordComments}
               </div>
             </div>
@@ -10986,52 +10971,6 @@ function watchRecordWidth(el: HTMLDivElement | null) {
 function PropertyRow({ children }: { children: ReactNode }) {
   return <div className="row-property">{children}</div>;
 }
-// Incoming relations of a record ("Verknüpft von").
-function RelationBacklinks({
-  pageId,
-  rowId,
-}: {
-  pageId: string;
-  rowId: string;
-}) {
-  const t = useT();
-  const [links, setLinks] = useState<Backlink[] | null>(null);
-  useEffect(() => {
-    let active = true;
-    recordPart(pageId, rowId, "backlinks", () => api<Backlink[]>(`/api/pages/${pageId}/rows/${rowId}/backlinks`))
-      .then((result) => active && setLinks(result))
-      .catch(() => active && setLinks([]));
-    return () => {
-      active = false;
-    };
-  }, [pageId, rowId]);
-  if (!links?.length) return null;
-  return (
-    <section className="row-backlinks" aria-label={t("Verknüpft von", "Linked from")}>
-      <h3>{t("Verknüpft von", "Linked from")}</h3>
-      <ul>
-        {links.map((link) => (
-          <li key={`${link.pageId}-${link.rowId || ""}-${link.field}`}>
-            <a
-              href={pageLocationHash({
-                pageId: link.pageId,
-                rowId: link.rowId,
-              })}
-            >
-              {link.title}
-            </a>
-            <small className="muted">
-              {[link.pageTitle, link.field || t("im Text verlinkt", "linked in the text")]
-                .filter(Boolean)
-                .join(" · ")}
-            </small>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 // A new status (option of the grouping property) straight from the board:
 // it becomes its own column.
 function AddBoardGroup({

@@ -21,7 +21,8 @@ import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-l
 import { setUserVocabularyMarks, userVocabularyMarks } from "./user-vocabulary-marks";
 import { hasVocabulary } from "./vocabulary-server";
 import { moveVocabularySpaces, shownVocabularySpaces } from "./vocabulary-spaces";
-import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
+import { discoveryPanelsBoot, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
+import { discoveryFilter, setUserDiscoveryLists, setUserDiscoveryPanels, userDiscoveryLists } from "./discovery-lists-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
@@ -615,6 +616,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
     // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).
     discoveryFolds: await userDiscoveryFolds(user.id),
+    // How these lists show their entries (#2011, lib/discovery-lists.ts).
+    discoveryLists: await userDiscoveryLists(user.id),
     // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
@@ -961,8 +964,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // End-to-end encrypted: the content comes as ciphertext through its own
   // log (lib/e2ee-server.ts); here only what the page shell needs.
   if (await isEncryptedPage(p)) return { ...(await encryptedPageData(user, p)) };
-  // Pages and records whose text links here.
-  const backlinks = await textBacklinks(user, p);
+  // Pages and records whose text links here, as the person chose to see them (#2011).
+  const backlinks = await textBacklinks(user, p, undefined, undefined, { filter: await discoveryFilter(user, p) });
   const hidden = p.kind === "database" ? (await hiddenRowIds(user, p)) : new Set();
   // Formatted comments (#450) as this person sees them: page mentions with
   // the titles they may read, missing files marked (lib/comment-extras.ts).
@@ -1702,6 +1705,10 @@ async function runCommand(
       // lib/discovery-folds.ts).
       case "profile.discoveryFold":
         result = await setUserDiscoveryFold(user, b);
+        break;
+      // What these lists leave out and how they show the rest (#2011, lib/discovery-lists.ts).
+      case "profile.discoveryLists":
+        result = await setUserDiscoveryLists(user, b.discoveryLists);
         break;
       // What "> " typed at the start of a line creates (#230,
       // lib/quote-shortcut-pref.ts).
