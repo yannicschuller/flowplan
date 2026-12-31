@@ -20,7 +20,7 @@ After creating an account, Flowplan walks you through the essentials once. There
 
 :::
 
-**Skip introduction** ends it; after the first step it asks first {since=0.16.0}, as do ++Esc++ and ✕. {since=0.17.2} You then keep the calm start. {since=0.17.0} Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
+**Skip introduction** ends it; after the first step it asks first {since=0.16.0}, as do ++Esc++ and ✕. {since=0.18.0} You then keep the calm start. {since=0.17.0} Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
 
 > [!TIP]
 > Moving from Notion, AFFiNE, Obsidian, Evernote, Confluence or Google Docs? You can do it in the introduction (step **Where are you coming from?**) and at any time under **Settings → Import & export**. What comes along and how best to go about it is in [Moving to Flowplan](/migrate).

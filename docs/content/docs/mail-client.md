@@ -46,7 +46,7 @@ Ein Klick auf die Überschrift eines Kontos im Tab **Mail** klappt es ein: Nur P
 
 Die Liste zeigt die neuesten Mails zuerst, Antworten zu einer Unterhaltung zusammengefasst, mit Absender, Betreff, Anfang des Textes, Datum, Markierung und Büroklammer für Anhänge. Ungelesene sind fett; ihre Zahl steht am Ordner, am Tab **Mail** und auf dem Handy am Menü. **Ältere laden** holt weitere. Neue Mails kommen von selbst dazu, solange Mail entsperrt ist.
 
-Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert: Absender könnten sonst sehen, wann du die Mail öffnest. **Einmal laden** oder **Immer für diesen Absender** erlaubt sie. {since=0.17.2} Ein Klick auf einen Anhang öffnet Bilder und PDFs und speichert alles andere. Bei Mails über 1 MB holt Flowplan zuerst nur Text und eingebettete Bilder, größere Anhänge erst bei Bedarf.
+Flowplan zeigt HTML-Mails bereinigt in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, Links öffnen in einem neuen Tab. **Externe Bilder** sind zunächst blockiert: Absender könnten sonst sehen, wann du die Mail öffnest. **Einmal laden** oder **Immer für diesen Absender** erlaubt sie. {since=0.18.0} Ein Klick auf einen Anhang öffnet Bilder und PDFs und speichert alles andere. Bei Mails über 1 MB holt Flowplan zuerst nur Text und eingebettete Bilder, größere Anhänge erst bei Bedarf.
 
 Über die Leiste der Mail antwortest du, leitest weiter, archivierst, löschst (in den Papierkorb), markierst oder verschiebst sie. {since=0.17.1} Danach holt **Rückgängig** sie zurück. Ob Öffnen sie als gelesen markiert, regeln die Mail-Einstellungen.
 

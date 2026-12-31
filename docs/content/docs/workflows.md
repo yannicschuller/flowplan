@@ -111,7 +111,7 @@ Der Reiter **Läufe** listet jeden Lauf mit Status, Dauer und Version; filtern n
 
 Ein- und Ausgaben eines Laufs sieht nur die Person, als die er lief; Kolleginnen sehen Status und Fehler und debuggen mit einem eigenen Testlauf.
 
-**Versionen** zeigt aktivierte Versionen und Entwurfsstände in einer Zeitleiste, vergleicht zwei Stände und stellt einen als Entwurf wieder her. Der bisherige Entwurf bleibt dabei unter den Versionen, auch bei **Verwerfen**. {since=0.17.2}
+**Versionen** zeigt aktivierte Versionen und Entwurfsstände in einer Zeitleiste, vergleicht zwei Stände und stellt einen als Entwurf wieder her. Der bisherige Entwurf bleibt dabei unter den Versionen, auch bei **Verwerfen**. {since=0.18.0}
 
 ## KI-Builder
 

@@ -20,7 +20,7 @@ Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste. 
 
 :::
 
-**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher {since=0.16.0}, ebenso ++Esc++ und ✕. {since=0.17.2} Dann bleibt es beim ruhigen Start. {since=0.17.0} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
+**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher {since=0.16.0}, ebenso ++Esc++ und ✕. {since=0.18.0} Dann bleibt es beim ruhigen Start. {since=0.17.0} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
 
 > [!TIP]
 > Du ziehst von Notion, AFFiNE, Obsidian, Evernote, Confluence oder Google Docs um? Das geht in der Einführung (Schritt **Woher kommst du?**) und jederzeit unter **Einstellungen → Import & Export**. Was mitkommt und wie du am besten vorgehst, steht unter [Umzug zu Flowplan](/migrate).

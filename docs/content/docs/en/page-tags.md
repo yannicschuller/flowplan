@@ -66,7 +66,7 @@ With many tags and properties the bar gets long. The arrow at its far left colla
 
 Formulas are properties of [databases](/properties-and-formulas) only. {since=0.13.0}
 
-{since=0.17.2} **Relation and rollup:** choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate [as in databases](/properties-and-formulas#rollups) and appear with their relation. The database gets no property leading back.
+{since=0.18.0} **Relation and rollup:** choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate [as in databases](/properties-and-formulas#rollups) and appear with their relation. The database gets no property leading back.
 
 **Who may do what:**
 

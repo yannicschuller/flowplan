@@ -8,7 +8,7 @@ Open 3D models, CAD and 2D drawings, HTML files and spreadsheets right in Flowpl
 
 ## Full width or compact {since=0.14.0}
 
-Newly uploaded files – PDFs, 3D and CAD files, HTML files, spreadsheets, presentations and text documents – take the full width of a document, with the same border, corners and spacing as pictures, so a page stays calm and uniform. If you prefer the small card, choose **Compact** in the file's block menu; choosing **Compact** again makes it wide again. For PDFs this is under **Display**, together with **All pages**: all pages one below the other, see [Images and files](/media-and-files#images-files-and-embeds). {since=0.17.2} Files that were in a document before stay compact.
+Newly uploaded files – PDFs, 3D and CAD files, HTML files, spreadsheets, presentations and text documents – take the full width of a document, with the same border, corners and spacing as pictures, so a page stays calm and uniform. If you prefer the small card, choose **Compact** in the file's block menu; choosing **Compact** again makes it wide again. For PDFs this is under **Display**, together with **All pages**: all pages one below the other, see [Images and files](/media-and-files#images-files-and-embeds). {since=0.18.0} Files that were in a document before stay compact.
 
 ## Expand images and diagrams {since=0.14.2}
 

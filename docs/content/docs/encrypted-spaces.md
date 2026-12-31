@@ -33,7 +33,7 @@ Beim ersten verschlüsselten Bereich – oder unter **Einstellungen → Konto & 
 > [!WARNING]
 > Wer Passphrase **und** Wiederherstellungsschlüssel verliert, verliert den Zugang zu seinen verschlüsselten Daten. Weder die Administration noch der Betreiber können sie wiederherstellen – der Server hat die Schlüssel nie gesehen.
 
-Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** lassen sich die Passphrase ändern und ein neuer Wiederherstellungsschlüssel erzeugen. {since=0.17.2} Der alte gilt, bis du bestätigst, den neuen sicher aufbewahrt zu haben, und **Schlüssel ersetzen** wählst. Nur wenn beides verloren ist: **Schlüssel zurücksetzen …** ganz unten in der **Gefahrenzone**. Danach muss dir ein Mitglied den Zugang zu jedem verschlüsselten Bereich neu geben. Neue Passphrase, neuer Wiederherstellungsschlüssel und Zurücksetzen bestätigst du zur Sicherheit noch einmal – mit deinem Passwort, einem Code aus der Authenticator-App, einem Passkey oder einer frischen Anmeldung. {since=0.16.0}
+Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** lassen sich die Passphrase ändern und ein neuer Wiederherstellungsschlüssel erzeugen. {since=0.18.0} Der alte gilt, bis du bestätigst, den neuen sicher aufbewahrt zu haben, und **Schlüssel ersetzen** wählst. Nur wenn beides verloren ist: **Schlüssel zurücksetzen …** ganz unten in der **Gefahrenzone**. Danach muss dir ein Mitglied den Zugang zu jedem verschlüsselten Bereich neu geben. Neue Passphrase, neuer Wiederherstellungsschlüssel und Zurücksetzen bestätigst du zur Sicherheit noch einmal – mit deinem Passwort, einem Code aus der Authenticator-App, einem Passkey oder einer frischen Anmeldung. {since=0.16.0}
 
 ## Entsperren und automatisches Sperren
 
