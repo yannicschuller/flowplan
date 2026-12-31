@@ -1866,6 +1866,7 @@ function DatabaseViewBody({
     pageOpen.current = pageRecord;
     if (pageRecord && !was && lostFor(recordPage.current)) recordPage.current?.focus({ preventScroll: true });
     else if (was && !selected) focusSoon(recordOpener, document.body);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the page opens, closes or shows another record, not with every change of the record
   }, [pageRecord, selected?.id]);
   // Subtasks: the parent property and, in tables, the tree.
   const subtaskParent = parentField(fields);
