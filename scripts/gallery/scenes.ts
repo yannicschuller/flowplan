@@ -3966,7 +3966,7 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       await ctx.open(`#page=${await pageInBook(ctx)}`);
       await page.locator(".page-list-library").first().getByRole("button", { name: "Settings", exact: true }).click();
-      await page.locator(".page-list-library .page-list-settings").getByText("Display", { exact: true }).waitFor();
+      await page.locator(".page-list-library .page-list-settings").getByText(/^Display/).first().waitFor();
     },
   },
   // Directory groups by hand (#451): the members dialog of a directory
@@ -6933,7 +6933,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       if (ctx.phone) await phoneDatabase(page, ctx);
       if (ctx.phone) await page.locator(".phone-card-more").first().click();
-      else await page.locator(".data-table tbody tr[data-row-id]").first().click({ button: "right" });
+      else await page.locator(".data-table tbody tr[data-row-id]").first().getByRole("gridcell").first().click({ button: "right" });
       await menu(page).getByRole("menuitem", { name: "Duplicate", exact: true }).waitFor();
     },
   },
