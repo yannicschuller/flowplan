@@ -53,6 +53,7 @@ const exact: Record<string, string> = {
   "Der Server kann sich hier nicht selbst neu starten. Bitte den Container oder Dienst neu starten.": "The server cannot restart itself here. Please restart the container or service.",
   // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
+  "Website-Symbole neben Mails sind auf dieser Instanz ausgeschaltet.": "Website icons beside messages are switched off on this instance.",
   "Website-Symbole neben Mails sind bei dir ausgeschaltet.": "Website icons beside messages are switched off for you.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",

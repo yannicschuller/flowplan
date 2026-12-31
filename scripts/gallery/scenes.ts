@@ -12033,6 +12033,21 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    // Switched off for the instance (#1995): the person's switch says why.
+    id: "mail-site-icons-off",
+    instanceSettings: { ...MAIL_ON, mailClientIcons: false },
+    group: "Pages",
+    title: "Mail settings: website icons switched off by the administrators",
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-settings.tsx"],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("button", { name: "Mail settings" }).first().click();
+      await dialog(page, "Mail settings").getByText("Not available: the administrators").scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: "mail-reader",
     instanceSettings: MAIL_ON,
     group: "Pages",

@@ -51,6 +51,8 @@ No icon service is involved. Your Flowplan server asks the domain's own website,
 
 The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay.
 
+{since=0.17.2} **Switching them off for the whole instance:** admins switch off **Allow website icons beside messages** under **Settings → Instance → Name & version → Mail** (default: on). The server then asks no website any more and deletes the icons it kept. The mail settings say why the switch is not available; everyone's own choice applies again once admins allow it.
+
 ## AI for mail {since=0.16.0}
 
 With **AI for mail** (default: off) a person can turn a mail into a summary, tasks or a reply draft. That happens only on a click and after a notice: then the text of that one mail goes through the server to the instance's [AI provider](/ai) – for exactly this action it leaves the encryption. Without the switch the mail client offers no AI.

@@ -51,6 +51,8 @@ Kein Symboldienst ist beteiligt. Dein Flowplan-Server fragt die Website der Doma
 
 Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen.
 
+{since=0.17.2} **Für die ganze Instanz abschalten:** Admins schalten unter **Einstellungen → Instanz → Name & Version → Mail** den Schalter **Website-Symbole neben Mails erlauben** aus (Standard: an). Der Server fragt dann keine Website mehr und löscht die gespeicherten Symbole. In den Mail-Einstellungen steht, warum der Schalter nicht verfügbar ist; die eigene Wahl gilt wieder, sobald Admins es erlauben.
+
 ## KI für Mail {since=0.16.0}
 
 Mit **KI für Mail** (Standard: aus) kann eine Person aus einer Mail eine Zusammenfassung, Aufgaben oder einen Antwortentwurf machen lassen. Das geschieht nur auf Klick und nach einem Hinweis: Dann geht der Text dieser einen Mail über den Server an den [KI-Anbieter](/ai) der Instanz – für genau diese Aktion verlässt er also die Verschlüsselung. Ohne den Schalter bietet der Mail-Client keine KI an.

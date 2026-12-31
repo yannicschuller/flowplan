@@ -11409,7 +11409,8 @@
     "– Dein Server erfährt die Domains der angezeigten Mails, nicht die Adressen und nichts vom Inhalt. Er schreibt sie nicht ins Protokoll und bewahrt die Symbole 30 Tage verschlüsselt auf, für jede Person getrennt. Schaltest du alle Konten aus, löscht er sie.",
     "– Die Website sieht eine Anfrage von deinem Server, nicht von dir. Verwendet ein Absender für jeden Empfänger eine eigene Subdomain, kann er daran erkennen, dass seine Mail in der Liste stand.",
     "– Spam: Für den Spam-Ordner fragt Flowplan nie. Spam, der in einem anderen Ordner landet, löst aber eine Anfrage an seine Domain aus.",
-    "Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen."
+    "Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen.",
+    "{since=0.17.2} Für die ganze Instanz abschalten: Admins schalten unter Einstellungen → Instanz → Name & Version → Mail den Schalter Website-Symbole neben Mails erlauben aus (Standard: an). Der Server fragt dann keine Website mehr und löscht die gespeicherten Symbole. In den Mail-Einstellungen steht, warum der Schalter nicht verfügbar ist; die eigene Wahl gilt wieder, sobald Admins es erlauben."
    ]
   },
   {
@@ -34234,7 +34235,8 @@
     "– Your server learns the domains of the messages shown, not the addresses and nothing of the content. It does not log them, and it keeps the icons for 30 days, encrypted and separately for each person. When you switch off every account, it deletes them.",
     "– The website sees a request from your server, not from you. A sender who uses a subdomain of its own for every recipient can tell from it that the mail was in the list.",
     "– Spam: Flowplan never asks for the spam folder. Spam that lands in another folder does cause a request to its domain.",
-    "The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay."
+    "The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay.",
+    "{since=0.17.2} Switching them off for the whole instance: admins switch off Allow website icons beside messages under Settings → Instance → Name & version → Mail (default: on). The server then asks no website any more and deletes the icons it kept. The mail settings say why the switch is not available; everyone's own choice applies again once admins allow it."
    ]
   },
   {

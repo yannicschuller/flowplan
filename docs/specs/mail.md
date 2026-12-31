@@ -58,6 +58,7 @@ Instance settings (`lib/instance-settings.ts`), edited under Administration
 | --- | --- | --- |
 | `mailClient` | `false` | The switch. `FLOWPLAN_MAIL_CLIENT=off` wins. |
 | `mailClientAi` | `false` | "KI für Mail". The AI routes check `requireMailClientAi()`. |
+| `mailClientIcons` | `true` | "Website-Symbole neben Mails erlauben" (#1995). Off: no icon is fetched, kept ones are deleted, see "Website icons". |
 | `mailClientMicrosoftId` | `""` | Application (client) id, a GUID. |
 | `mailRelayConnections` | `4` | Connections at once per person (per process). |
 | `mailRelayDailyMb` | `2048` | Bytes per person and UTC day, both directions; 0 = unlimited. |
@@ -339,7 +340,10 @@ Tests: `tests/mail-icons.test.ts`, `tests/mail-selection.test.ts`.
 
 - **Switch:** `settings.iconAccounts` in the vault, account ids, empty by
   default. The server only knows `mail_vault.icons`; without it the route
-  answers 403.
+  answers 403. The instance setting `mailClientIcons` off wins
+  (`mailIconsOn`, `policy.icons`): 403 before anything is looked up,
+  `mail_icons` emptied; the person's switch is shown disabled with the
+  reason, their choice stays in the vault.
 - **Route:** `POST /api/mail/icons { domains }` (up to 25) → `{ icons:
   { domain: PNG data URL | null }, pending }`. A POST, so no domain is in an
   access log. Answers after at most 4 s, the browser asks again for

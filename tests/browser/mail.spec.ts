@@ -55,6 +55,17 @@ function mailClientOff() {
   }
 }
 
+// Website icons allowed on the instance (the default) or not (#1995).
+function instanceIcons(on: boolean) {
+  const db = database();
+  try {
+    if (on) db.prepare("DELETE FROM instance_settings WHERE key='mailClientIcons'").run();
+    else db.prepare("INSERT INTO instance_settings(key,value) VALUES('mailClientIcons','false') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run();
+  } finally {
+    db.close();
+  }
+}
+
 async function startFake(host: string) {
   const { FakeMailServer, sampleMessages } = await import("../helpers/fake-mail-server");
   const ports = HOSTS[host];
@@ -1183,7 +1194,24 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     await page.locator(".mail-sidebar .ui-list-row").filter({ hasText: "Spam" }).getByRole("button").click();
     await expect(rows.filter({ hasText: "Gewonnen" }).locator(".mail-row-avatar")).toHaveText("W");
     expect(asked).not.toContain("spam-domain.test");
+
+    // Switched off for the instance (#1995): no signs, nothing asked, and
+    // the person's switch says why.
+    instanceIcons(false);
+    const before = asked.length;
+    await page.reload();
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(rows.first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".mail-row-avatar")).toHaveCount(0);
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    const own = settings.getByLabel("Website-Symbole neben den Mails zeigen");
+    await expect(own).toBeDisabled();
+    await expect(own).not.toBeChecked();
+    await expect(own).toHaveAccessibleDescription(/^Nicht verfügbar: Die Administration hat Website-Symbole/);
+    expect(asked).toHaveLength(before);
   } finally {
+    instanceIcons(true);
     await fake.close();
     mailClientOff();
   }
