@@ -73,7 +73,7 @@ test("a published database without records says so in every view", async ({ page
   };
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leere Liste", kind: "database" })).id as string;
-  const { version } = (await (await page.request.get(`/api/pages/${db}`)).json()).page;
+  const { version } = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   const types = ["table", "list", "gallery", "feed"];
   await command({
     action: "database.update",
