@@ -110,6 +110,37 @@ after(() => {
 const allowPrivate = (url: URL) => url.host === `127.0.0.1:${port}`;
 const check = (path: string) => checkLink(path.startsWith("/") ? base + path : path, { allowPrivate });
 
+// Before the first test: node:test starts it at once, and setting up the
+// workspace beside it can hold the process longer than a request may take.
+async function person(name: string): Promise<Identity> {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+}
+const ana = await person("Ana"),
+  ben = await person("Ben"),
+  vera = await person("Vera");
+const wid = await createWorkspace(ana.id, "Links");
+await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
+await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
+const space = (await bootstrap(ana, wid)).spaces[0].id;
+// "Intern" is only for a group Ben is not in.
+const group = id();
+await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", group, wid, "Intern");
+await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, ana.id);
+const fields: Field[] = [
+  { id: "title", name: "Name", type: "text" },
+  { id: "url", name: "Link", type: "url" },
+  { id: "secret", name: "Intern", type: "url", access: { read: { groups: [group] } } },
+  { id: "state", name: "Status", type: "select", options: ["reachable"] },
+];
+const pageId = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })) as { id: string }).id;
+const d = await database(pageId);
+await command(ana, { action: "database.update", pageId, version: d.version, views: d.views, fields });
+const record = async (cells: Record<string, unknown>) => ((await command(ana, { action: "row.create", pageId, cells })) as { id: string }).id;
+const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
+const refused = (promise: Promise<unknown>, status: number) => assert.rejects(promise, (e: Error & { status?: number }) => e.status === status);
+
 test("reachable, also where HEAD is refused; the body is never read", async () => {
   assert.deepEqual(await check("/ok"), { state: "ok", status: 200 });
   assert.deepEqual(await check("/no-head"), { state: "ok", status: 200 });
@@ -191,35 +222,6 @@ test("two requests at a time to one host, each address once; what does not fit t
   stop.abort();
   assert.equal((await checkLinks(values, { allowPrivate, signal: stop.signal })).size, 0);
 });
-
-async function person(name: string): Promise<Identity> {
-  const uid = id();
-  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
-}
-const ana = await person("Ana"),
-  ben = await person("Ben"),
-  vera = await person("Vera");
-const wid = await createWorkspace(ana.id, "Links");
-await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
-const space = (await bootstrap(ana, wid)).spaces[0].id;
-// "Intern" is only for a group Ben is not in.
-const group = id();
-await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", group, wid, "Intern");
-await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, ana.id);
-const fields: Field[] = [
-  { id: "title", name: "Name", type: "text" },
-  { id: "url", name: "Link", type: "url" },
-  { id: "secret", name: "Intern", type: "url", access: { read: { groups: [group] } } },
-  { id: "state", name: "Status", type: "select", options: ["reachable"] },
-];
-const pageId = ((await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Lesezeichen", kind: "database" })) as { id: string }).id;
-const d = await database(pageId);
-await command(ana, { action: "database.update", pageId, version: d.version, views: d.views, fields });
-const record = async (cells: Record<string, unknown>) => ((await command(ana, { action: "row.create", pageId, cells })) as { id: string }).id;
-const cellsOf = async (rowId: string) => JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId))!.cells) as Record<string, unknown>;
-const refused = (promise: Promise<unknown>, status: number) => assert.rejects(promise, (e: Error & { status?: number }) => e.status === status);
 
 test("the records' own links are checked, for editors, never hidden records or properties", async () => {
   const good = await record({ title: "Gut", url: `${base}/ok` }),
