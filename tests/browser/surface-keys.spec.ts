@@ -91,7 +91,13 @@ test("journal: the year overview is one Tab stop and names the words of a day", 
     d.setDate(d.getDate() + offset);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
-  for (const offset of [-1, 0]) await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date: localDay(offset) });
+  const { htmlState } = await import("../../lib/document-server");
+  for (const offset of [-1, 0]) {
+    const { dayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date: localDay(offset) });
+    // Written on: an empty day goes when the next one is made.
+    const { generation } = await (await page.request.get(`/api/pages/${dayId}`)).json();
+    await command({ action: "document.sync", workspaceId: boot.workspace.id, pageId: dayId, generation, update: Buffer.from(htmlState("<p>Viel geschafft</p>")).toString("base64") });
+  }
   await page.goto(`/#page=${journal}`);
   const days = page.locator(".journal-heatmap button");
   await expect(days).toHaveCount(2, { timeout: 30_000 });

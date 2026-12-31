@@ -446,7 +446,8 @@ export function Select({
                   <div
                     data-index={i}
                     className={`fp-select-option${i === active ? " active" : ""}${c.disabled ? " disabled" : ""}${native.current?.selectedIndex === i ? " selected" : ""}`}
-                    onPointerEnter={() => !c.disabled && setActive(i)}
+                    // Moved, not only there: a list opened by key under the resting mouse keeps its entry.
+                    onPointerMove={() => !c.disabled && setActive(i)}
                     onClick={() => choose(i)}
                   >
                     <span style={c.font ? { fontFamily: c.font } : undefined}>{c.label || " "}</span>

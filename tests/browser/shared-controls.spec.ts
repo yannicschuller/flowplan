@@ -57,7 +57,8 @@ test("icon dialog: tabs, colours, icons and the size with the keyboard", async (
   await page.keyboard.press("ArrowRight");
   await expect(grid.getByRole("option").nth(1)).toBeFocused();
 
-  // The choice field: what is marked is said, typed letters form a word.
+  // The choice field: what is marked is said, typed letters form a word. The
+  // mouse still rests where the list opens.
   await dialog.getByLabel("Symbolgröße").focus();
   await page.keyboard.press("ArrowDown");
   const said = page.locator("span[aria-live]:has(+ .fp-select-list)");

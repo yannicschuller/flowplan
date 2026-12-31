@@ -189,6 +189,10 @@ test("journal on a phone: a tap in the year shows the month, a day there opens",
   const date = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
   const journal = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Jahr ${Date.now()}`, kind: "journal" })).id;
   const { dayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date });
+  // Written on: an empty day goes when the next one is made.
+  const { generation } = await (await page.request.get(`/api/pages/${dayId}`)).json();
+  const { htmlState } = await import("../../lib/document-server");
+  await command({ action: "document.sync", workspaceId: boot.workspace.id, pageId: dayId, generation, update: Buffer.from(htmlState("<p>Gestern war gut</p>")).toString("base64") });
   await page.goto(`/#page=${journal}`);
   const square = page.locator(`.journal-heatmap [data-date="${date}"]`);
   await expect(square).toHaveAccessibleName(/im Kalender zeigen, /, { timeout: 30_000 });
