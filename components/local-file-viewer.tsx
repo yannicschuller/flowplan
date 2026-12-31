@@ -15,7 +15,7 @@ import { ViewerLoading } from "./viewer-state";
 
 const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog"), { viewer: true }));
 
-type Shown = { kind: AttachmentView["kind"]; src: string; name: string; from: Element | null; release: () => void };
+type Shown = { kind: AttachmentView["kind"]; mime: string; src: string; name: string; from: Element | null; release: () => void };
 
 export function useLocalFileViewer() {
   const [shown, setShown] = useViewerEntry<Shown>();
@@ -32,16 +32,16 @@ export function useLocalFileViewer() {
       const blob = new Blob([bytes as BlobPart], { type: view.mime });
       if (view.kind === "image") {
         const src = URL.createObjectURL(blob);
-        return setShown({ kind: "image", src, name, from, release: () => URL.revokeObjectURL(src) });
+        return setShown({ ...view, src, name, from, release: () => URL.revokeObjectURL(src) });
       }
       const { holdPdf } = await import("./pdf-viewer");
-      if (alive.current) setShown({ kind: "pdf", name, from, ...holdPdf(blob) });
+      if (alive.current) setShown({ ...view, name, from, ...holdPdf(blob) });
     },
     [setShown],
   );
   const close = useCallback(() => setShown(null), [setShown]);
   const viewer = !shown ? null : shown.kind === "image" ? (
-    <ImagesViewer images={[{ src: shown.src, alt: shown.name }]} index={0} onClose={close} from={shown.from} />
+    <ImagesViewer images={[{ src: shown.src, alt: shown.name, mime: shown.mime }]} index={0} onClose={close} from={shown.from} />
   ) : (
     createPortal(
       // Clicks in the viewer are not the page's below (React's tree goes on through a portal).

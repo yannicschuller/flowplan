@@ -50,6 +50,7 @@ import {
   actualView,
   clampPan,
   fitView,
+  opensOriginal,
   overflows,
   percent,
   pinchView,
@@ -439,9 +440,11 @@ export default function ExpandViewer({
           <div className="expand-viewer-group">
             {item.kind === "image" ? (
               <>
-                <a className="expand-viewer-button" href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
-                  <ArrowSquareOut size={16} />
-                </a>
+                {opensOriginal(item) && (
+                  <a className="expand-viewer-button" href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
+                    <ArrowSquareOut size={16} />
+                  </a>
+                )}
                 {/* Cropped or turned (#1139): the unchanged file, as "Open original" says. */}
                 {button(
                   item.view ? t("Original herunterladen", "Download original") : t("Herunterladen", "Download"),

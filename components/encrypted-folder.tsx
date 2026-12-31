@@ -218,7 +218,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
       const blob = (type: string) => new Blob([bytes], { type });
       if (file.kind === "pdf") {
         await pdf.show({ kind: "pdf", mime: "application/pdf" }, file.name, bytes, null);
-      } else if (drawable(file.mime)) setPreview({ kind: "image", name: file.name, url: URL.createObjectURL(blob(file.mime)) });
+      } else if (drawable(file.mime)) setPreview({ kind: "image", name: file.name, mime: file.mime, url: URL.createObjectURL(blob(file.mime)) });
       else if (file.kind === "video" || file.kind === "audio") setPreview({ kind: file.kind, name: file.name, url: URL.createObjectURL(blob(file.mime)) });
       else if (readableText(file.name, file.mime) && bytes.length <= TEXT_PREVIEW_MAX) setPreview({ kind: "text", name: file.name, text: new TextDecoder().decode(bytes) });
       else saveBlob(blob("application/octet-stream"), file.name);
