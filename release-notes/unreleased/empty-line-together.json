@@ -1,7 +1,7 @@
 {
   "section": "fixes",
-  "de": "Beginnen zwei Personen gleichzeitig in derselben leeren Zeile zu schreiben, bleibt der Text beider zusammen. Buchstaben werden nicht mehr vermischt oder verdoppelt.",
-  "en": "When two people start typing in the same empty line at the same time, each person’s text stays in one piece. Letters are no longer mixed up or doubled.",
-  "fr": "Lorsque deux personnes commencent à écrire en même temps dans la même ligne vide, le texte de chacune reste entier. Les lettres ne sont plus mélangées ni doublées.",
-  "zh": "两个人同时在同一空行开始输入时，各自的文字会保持完整，字母不再混杂或重复。"
+  "de": "Beginnen zwei Personen gleichzeitig in derselben leeren Zeile zu schreiben, bleibt der Text beider zusammen. Buchstaben werden nicht mehr vermischt oder verdoppelt. Ändern zwei gleichzeitig die Zahl der Spalten, verschwindet das Layout nicht mehr.",
+  "en": "When two people start typing in the same empty line at the same time, each person’s text stays in one piece. Letters are no longer mixed up or doubled. When two people change the number of columns at once, the layout no longer disappears.",
+  "fr": "Lorsque deux personnes commencent à écrire en même temps dans la même ligne vide, le texte de chacune reste entier. Les lettres ne sont plus mélangées ni doublées. Si deux personnes changent en même temps le nombre de colonnes, la mise en page ne disparaît plus.",
+  "zh": "两个人同时在同一空行开始输入时，各自的文字会保持完整，字母不再混杂或重复。两人同时更改分栏数量时，分栏布局不再消失。"
 }
