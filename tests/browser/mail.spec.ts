@@ -1251,6 +1251,8 @@ test("mail: checked by the server – off by default, the sign-in of one account
     const tab = page.getByRole("tab", { name: "Mail" });
     await expect(tab).toContainText(/, \d ungelesen/);
     const before = await tab.textContent();
+    // The lock sits in the mail tab's sidebar.
+    await tab.click();
     await page.getByRole("button", { name: "Mail sperren" }).click();
     await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible();
     await expect(tab).toHaveText(before!);
