@@ -18,7 +18,7 @@ import { inRequestScope } from "../helpers/next-request";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { attempt, check, EVERYONE, undone, type Case } from "./matrix";
-import { as, editor, hidden, open, owner, people, ROLES, SECRET, workspace, type Content, type Who } from "./world";
+import { as, editor, hidden, membersFlow, open, owner, people, ROLES, SECRET, workspace, type Content, type Who } from "./world";
 import type { Identity } from "../../lib/types";
 
 process.env.APP_URL ??= "https://flowplan.example.test";
@@ -251,6 +251,7 @@ async function checkList(key: string, item: ListCase) {
       // The guest knows the space of the page shared with them by its id.
       const shared = who === "guest" ? [open.shared, open.space, ...(item.guestSees?.ids?.map((n) => open[n]) ?? [])] : [];
       for (const [name, value] of uuids(open)) if (!shared.includes(value)) assert.ok(!text.includes(value), `reads the id of ${name} – ${at(value)}`);
+      assert.ok(!text.includes(membersFlow), `reads the id of a workflow page – ${at(membersFlow)}`);
       const seen = item.guestSees?.text ? text.replace(new RegExp(item.guestSees.text, "g"), "") : text;
       const title = NOT_SHARED.exec(seen);
       assert.ok(!title, `reads a page that is not shared – ${title && at(title[0])}`);
