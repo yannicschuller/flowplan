@@ -1263,6 +1263,8 @@ test("mail: checked by the server – off by default, the sign-in of one account
     await tab.click();
     await page.getByRole("button", { name: "Mail sperren" }).click();
     await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible();
+    // The open tab shows no count of its own.
+    await page.getByRole("tab", { name: "Seiten" }).click();
     await expect(tab).toHaveText(before!);
   } finally {
     await fake.close();
