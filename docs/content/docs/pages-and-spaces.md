@@ -55,7 +55,7 @@ Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum 
 
 Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder eigenes Bild; **Cover hinzufügen** erscheint, wenn der Mauszeiger über dem Titel steht (auf dem Handy immer). Unter **Einstellungen → Darstellung & Sprache → Seitensymbol** setzt **Neben dem Titel** das Symbol klein neben den Titel statt groß darüber, **Cover hinzufügen** dann in eine schmale Zeile darüber. Die Größe (klein, mittel, groß) gilt über dem Titel; daneben ist das Symbol zeilenhoch. Gedruckt wird, was du siehst.
 
-**Alte Coverbilder entfernen**: Ein ersetztes oder entferntes Cover bleibt unter **Cover ändern → Vorhandenes Bild** wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort **Nicht verwendet** und den Knopf **Entfernen**: Nach einer Rückfrage landet das Bild im [Papierkorb](#papierkorb) unter **Gelöschte Dateien** – wie in den [Medien](/media-and-files#medien-loeschen), für alle, die die Seite bearbeiten dürfen. In [verschlüsselten Bereichen](/encrypted-spaces) gibt es keine Cover. {since=0.11.0}
+**Alte Coverbilder entfernen**: Ein ersetztes oder entferntes Cover bleibt unter **Cover ändern → Vorhandenes Bild** wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort **Nicht verwendet** und den Knopf **In den Papierkorb**: Das Bild landet im [Papierkorb](#papierkorb) unter **Gelöschte Dateien**, **Rückgängig** holt es zurück – wie in den [Medien](/media-and-files#medien-loeschen), für alle, die die Seite bearbeiten dürfen. In [verschlüsselten Bereichen](/encrypted-spaces) gibt es keine Cover. {since=0.11.0}
 
 **Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
@@ -117,7 +117,7 @@ Eigentümerinnen und Eigentümer des Arbeitsbereichs legen fest, in welcher Reih
 - **Tastatur und Smartphone**: **Nach oben** oder **Nach unten** im Menü des Bereichs. Ein Bildschirmleser sagt die neue Position an.
 - **Einstellungen → Bereiche** zeigt die Bereiche in derselben Reihenfolge, mit Pfeilen zum Verschieben.
 
-Andere Mitglieder sehen sie nach wenigen Sekunden. Wo Bereiche zur Auswahl stehen – etwa beim Verschieben oder Teilen –, gilt dieselbe Reihenfolge.
+Andere Mitglieder sehen sie nach wenigen Sekunden. Beim Verschieben oder Teilen gilt dieselbe Reihenfolge.
 
 - Neue Bereiche kommen ans Ende, ein **duplizierter** Bereich direkt hinter sein Original.
 - Ein Bereich aus dem **Papierkorb** kehrt an seinen alten Platz zurück.

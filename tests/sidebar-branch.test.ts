@@ -58,6 +58,15 @@ test("the focus is kept per workspace and dropped when its page is gone", () => 
   assert.equal(readBranch(storage, "w1", pages), "b");
   assert.equal(readBranch(storage, "w2", pages), null);
   assert.equal(readBranch(storage, "w1", pages.filter((p) => p.id !== "b")), null);
+  // Entered by a link to a page: only when that page is below the focus; one
+  // the list does not have says nothing. The stored focus itself stays.
+  assert.equal(readBranch(storage, "w1", pages, "c"), "b");
+  assert.equal(readBranch(storage, "w1", pages, "b"), "b");
+  assert.equal(readBranch(storage, "w1", pages, "x"), null);
+  assert.equal(readBranch(storage, "w1", pages, "a"), null);
+  assert.equal(readBranch(storage, "w1", pages, "gone"), "b");
+  assert.equal(readBranch(storage, "w1", pages, "nope"), "b");
+  assert.equal(store.get(branchKey("w1")), "b");
   writeBranch(storage, "w1", null);
   assert.equal(store.has(branchKey("w1")), false);
   // Storage that throws (private mode): no focus, no error.

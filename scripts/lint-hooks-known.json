@@ -1,0 +1,176 @@
+{
+  "//": "Warnings of npm run lint that were there when the check came, per file and rule. It may only shrink: npm run lint -- --shrink takes out what is gone.",
+  "files": {
+    "components/ai-database.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/ai-settings.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/block-menu.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/calls/device-captions.ts": {
+      "exhaustive-deps": 1
+    },
+    "components/chat/chat-conversation.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/comment-composer.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/database-calendar.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/database-phone.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/database-timeline.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/database-view.tsx": {
+      "exhaustive-deps": 8
+    },
+    "components/document-block-controls.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/e2ee.tsx": {
+      "exhaustive-deps": 5
+    },
+    "components/editor.tsx": {
+      "exhaustive-deps": 7
+    },
+    "components/emergency-access.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/encrypted-editor.tsx": {
+      "exhaustive-deps": 4
+    },
+    "components/feature-assistant.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/form-rich-answer-editor.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/formula-editor.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/history-buttons.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/ink/ink-selection-bar.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/ink/use-ink-editor.ts": {
+      "exhaustive-deps": 1
+    },
+    "components/inline-comments.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/issue-sync-database.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/issue-sync-settings.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/link-preview.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/linked-database.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/mail/mail-reader.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/mail/mail-view.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/my-tasks.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/notebook/notebook-view.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/office/slides-editor.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/office/slides/pictures.tsx": {
+      "rules-of-hooks": 1
+    },
+    "components/office/slides/present.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/office/slides/text-editor.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/public-record-peek.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/public-timeline.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/publication-copy.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/read-only-document.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/rich-text-editor.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/settings.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/settings/admin/ai-quotas.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/settings/admin/audit.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/settings/admin/users.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/settings/user/sharing.tsx": {
+      "exhaustive-deps": 3
+    },
+    "components/slash-menu.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/synced-block.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/table-controls.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/timeline-frame.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/virtual-rows.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/embed.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/rack-card.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/rack-panels.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/render.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/system-undo.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/timeline-item.tsx": {
+      "exhaustive-deps": 1
+    },
+    "components/whiteboard/whiteboard.tsx": {
+      "exhaustive-deps": 2
+    },
+    "components/workspace-app.tsx": {
+      "exhaustive-deps": 8
+    }
+  }
+}

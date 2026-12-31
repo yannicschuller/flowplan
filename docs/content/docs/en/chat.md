@@ -63,11 +63,11 @@ Unsent text (no attachments) stays on the device for 30 days, or until you sign 
 
 ## Reading and unread {since=0.14.0}
 
-Older messages load as you scroll up. A **New** line sits above the first unread message; what you saw to the end is read. New messages, edits and reactions appear at once. Further up, **To the latest message** leads back down {since=0.17.2}.
+Older messages load as you scroll up. **New** marks the first unread message; what you saw to the end is read. New messages, edits and reactions appear at once. Further up, **To the latest message** leads back down {since=0.17.2}.
 
-The sidebar shows per conversation a number for mentions (in direct messages and channels set to **All messages** for every new message), a dot for other new messages. With **Chat** folded, the total shows at its title, with tabs on the tab {since=0.14.3}.
+The sidebar shows per conversation a number for mentions (in direct messages and channels set to **All messages** for every new message), a dot for other new messages. With **Chat** folded, the total shows at its title, with tabs on the **Chat** tab {since=0.14.3}.
 
-While someone is writing, "Olga is typing …" shows under the conversation (and in the thread) – names only; to hide it, switch off **Show when I'm typing** in a conversation's gear. {since=0.14.0}
+While someone is writing, "Olga is typing …" shows under the conversation and in threads, names only; to hide it, switch off **Show when I'm typing** in a conversation's gear. {since=0.14.0}
 
 ## Working with messages {since=0.14.0}
 

@@ -53,6 +53,14 @@ test("archive a page from its menu, find it in the space's archive, restore it",
   await expect(banner).toContainText("Archiviert am", { timeout: 15_000 });
   await expect.poll(async () => !!(await stored(parent)).archived_at).toBe(true);
   expect((await stored(child)).archived_at).toBeTruthy();
+  // "Rückgängig" brings both back; archived once more for the rest.
+  await page.locator(".toast", { hasText: `„Leitfaden ${tag}“ archiviert` }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(banner).toHaveCount(0, { timeout: 15_000 });
+  await expect.poll(async () => (await stored(child)).archived_at).toBeNull();
+  await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await menuLevel(page);
+  await page.getByRole("menuitem", { name: "Archivieren", exact: true }).click();
+  await expect(banner).toContainText("Archiviert am", { timeout: 15_000 });
   await openNav();
   await expect(treeRow).toHaveCount(0);
   await expect.poll(() => search(tag)).toEqual([]);

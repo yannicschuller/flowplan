@@ -139,9 +139,23 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await expect(history.getByText("Angebot Website-Relaunch", { exact: true })).toBeVisible({ timeout: 30_000 });
     await history.getByRole("button", { name: "Anruf" }).click();
     await history.getByLabel("Worum ging es?").fill("Rückruf wegen Zeitplan");
+    // Another kind: the text stays.
+    await history.getByRole("button", { name: "Treffen" }).click();
+    await expect(history.getByLabel("Was wurde besprochen?")).toHaveValue("Rückruf wegen Zeitplan");
+    await history.getByRole("button", { name: "Anruf" }).click();
     await history.getByRole("button", { name: "Speichern" }).click();
     await expect(history.getByText("Rückruf wegen Zeitplan")).toBeVisible();
     await expect(history.locator(".history-summary")).toContainText("Letzter Kontakt");
+    // "Bearbeiten" once more on the entry being edited keeps the text; another form asks first.
+    const edit = history.getByRole("button", { name: /^Anruf vom .+ bearbeiten$/ });
+    await edit.click();
+    await history.getByLabel("Worum ging es?").fill("Rückruf, halb");
+    await edit.click();
+    await expect(history.getByLabel("Worum ging es?")).toHaveValue("Rückruf, halb");
+    await history.getByRole("group", { name: "Im Verlauf festhalten" }).getByRole("button", { name: "Notiz" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(history.getByLabel("Worum ging es?")).toHaveValue("Rückruf, halb");
+    await history.getByRole("button", { name: "Abbrechen", exact: true }).click();
     // The property got the call's time.
     await expect.poll(() => sql((db) => JSON.parse((db.prepare("SELECT cells FROM rows WHERE id=?").get(ids.row) as { cells: string }).cells).last as string | undefined)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
 

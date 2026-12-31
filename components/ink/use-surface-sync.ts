@@ -140,7 +140,9 @@ export function useSurfaceSync({
   const forget = useCallback((surface: string) => {
     saved.current.delete(surface);
   }, []);
-  const known = (surface: string) => saved.current.get(surface)?.version ?? 0;
+  const known = useCallback((surface: string) => saved.current.get(surface)?.version ?? 0, []);
+  // Whether the surface is saved and followed here (primed).
+  const has = useCallback((surface: string) => saved.current.has(surface), []);
 
   const dirtySurfaces = useCallback(() => {
     const doc = live.current.editor.docRef.current;
@@ -190,7 +192,10 @@ export function useSurfaceSync({
         // The versions asked for a moment ago no longer hold.
         versionRequests.delete(live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
         let items = snapshot;
-        if (result.doc) {
+        // The sheet went meanwhile (deleted elsewhere): nothing to follow or
+        // save any more.
+        const gone = !saved.current.has(surface);
+        if (result.doc && !gone) {
           // Someone saved in between: theirs merged with ours (server), and
           // with what was drawn here while saving.
           const merged = parseInk(result.doc).pages[surface] || NONE;
@@ -198,7 +203,7 @@ export function useSurfaceSync({
           ed.applyRemote(surface, now === snapshot ? merged : mergePage(snapshot, now, merged));
           items = merged;
         }
-        saved.current.set(surface, { version: result.version, items });
+        if (!gone) saved.current.set(surface, { version: result.version, items });
         // On the server; drawn on meanwhile, the rest is saved next (and kept if that fails).
         if (writer) {
           parts.current.delete(surface);
@@ -367,5 +372,5 @@ export function useSurfaceSync({
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
-  return { status, error, flush, prime, forget, known, adopt };
+  return { status, error, flush, prime, forget, known, has, adopt, follow };
 }

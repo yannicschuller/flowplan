@@ -8,6 +8,7 @@ import { fileMenu, readableFile } from "./file-menu";
 import { useItemMenu } from "./item-menu";
 import { LoadFailed, SlowLoad } from "./load-state";
 import { api, Modal } from "./ui";
+import { showUndo } from "./toast";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
@@ -202,14 +203,20 @@ export function MediaLibrary({
         ? t("1 Datei in den Papierkorb verschoben.", "1 file moved to the trash.")
         : t(`${count} Dateien in den Papierkorb verschoben.`, `${count} files moved to the trash.`),
     );
+  // Picked files go at once and are offered back, as in a folder; all unused
+  // ones asked before and are counted at the top (moved).
   async function trash(ids: string[]) {
     if (!ids.length || busy) return;
     setBusy(true);
     try {
-      const result = (await act({ action: "file.delete", fileIds: ids })) as { files?: number } | null;
-      if (result) {
-        moved(result.files ?? ids.length);
+      const name = ids.length === 1 && items.find((i) => i.id === ids[0])?.name;
+      if (await act({ action: "file.delete", fileIds: ids })) {
+        setNotice("");
         setReload((n) => n + 1);
+        showUndo(name ? t(`„${name}“ in den Papierkorb verschoben.`, `“${name}” moved to the trash.`) : t(`${ids.length} Dateien in den Papierkorb verschoben.`, `${ids.length} files moved to the trash.`), async () => {
+          for (const fileId of ids) if (!(await act({ action: "file.restore", fileId }))) break;
+          setReload((n) => n + 1);
+        });
       }
     } finally {
       setBusy(false);

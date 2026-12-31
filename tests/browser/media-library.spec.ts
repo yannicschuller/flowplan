@@ -105,10 +105,18 @@ test("files are deleted into the trash, unused ones marked, and restored (#164)"
   const selection = library.getByRole("toolbar", { name: "Dateiauswahl" });
   await expect(selection).toContainText("1 ausgewählt");
   await page.screenshot({ path: `test-results/media-library-verification/delete-${testInfo.project.name}.png` });
+  // Picked files go at once and are offered back.
   await selection.getByRole("button", { name: "In den Papierkorb" }).click();
-  await expect(library.getByRole("status")).toContainText("1 Datei in den Papierkorb verschoben.");
+  const moved = page.locator(".toast", { hasText: `„weg-${tag}.png“ in den Papierkorb verschoben.` });
   await expect(grid).not.toContainText(`weg-${tag}.png`);
   expect((await page.request.get(urls[1])).status()).toBe(404);
+  await moved.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(grid).toContainText(`weg-${tag}.png`);
+  expect((await page.request.get(urls[1])).status()).toBe(200);
+  await grid.getByRole("checkbox", { name: `weg-${tag}.png auswählen` }).check();
+  await selection.getByRole("button", { name: "In den Papierkorb" }).click();
+  await expect(moved).toBeVisible();
+  await expect(grid).not.toContainText(`weg-${tag}.png`);
   await library.getByRole("radio", { name: /Nicht verwendet/ }).click();
   await expect(grid.locator(".media-item")).toHaveCount(1);
   await library.getByRole("button", { name: "Alle unbenutzten löschen" }).click();
@@ -116,7 +124,7 @@ test("files are deleted into the trash, unused ones marked, and restored (#164)"
   await expect(dialog).toContainText("Versionsverlauf");
   await page.screenshot({ path: `test-results/media-library-verification/unused-${testInfo.project.name}.png` });
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await library.getByRole("button", { name: "Papierkorb öffnen" }).click();
+  await page.goto("/#trash");
   const row = page.locator(".trash-view .file-trash .trash-row", { hasText: `weg-${tag}.png` });
   await expect(row).toBeVisible();
   await page.screenshot({ path: `test-results/media-library-verification/trash-${testInfo.project.name}.png` });

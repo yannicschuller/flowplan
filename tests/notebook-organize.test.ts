@@ -368,3 +368,23 @@ test("the laser trail: newer segments heavier, old ones and jumps left out", asy
   assert.deepEqual(trail.map((s) => [s.x1, s.x2, s.weight]), [[0, 10, 0.14], [20, 30, 0.93]]);
   assert.deepEqual(pointerTrail(points, 2000, 700), []);
 });
+
+test("every change is newer than the last one, also within the same millisecond (lib/notebook-structure.ts)", async () => {
+  const { pid, ids } = await threeSheets("Neuer");
+  const other = await create("Ziel");
+  const loaded = async () => ((await pageData(owner, pid)) as { notebook: { updatedAt: number } }).notebook.updatedAt;
+  const stamps = [await loaded()];
+  const step = async (data: Record<string, unknown>) => {
+    stamps.push(((await command(owner, { pageId: pid, ...data })) as { updatedAt: number }).updatedAt);
+    assert.equal(await loaded(), stamps.at(-1), "the page's data says the same");
+  };
+  await step({ action: "notebook.sheet.meta", sheetIds: [ids[0]], bookmark: true });
+  await step({ action: "notebook.sheet.move", order: [ids[1], ids[0], ids[2]] });
+  await step({ action: "notebook.sheets.transfer", targetPageId: other, sheetIds: [ids[2]], mode: "move", after: null });
+  // Another server's clock was ahead.
+  const ahead = Date.now() + 60_000;
+  await run("UPDATE notebooks SET updated_at=? WHERE page_id=?", ahead, pid);
+  stamps.push(ahead);
+  await step({ action: "notebook.outline.add", sheetId: ids[0], title: "Kapitel" });
+  assert.deepEqual(stamps, [...new Set(stamps)].sort((a, b) => a - b));
+});

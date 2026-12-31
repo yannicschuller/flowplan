@@ -12,6 +12,9 @@ import { listDelta } from "@/lib/list-delta";
 import { setWorkspaceModulesOff, useFeatureModules, useHiddenModules } from "@/lib/feature-modules-client";
 import { api } from "../../ui";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
+import { putBack, Select } from "../../select";
+import { deletesSooner } from "@/lib/chat-rules";
 import { FeatureCards, useFeatureCounts } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
@@ -94,9 +97,16 @@ function ChatRetention({ workspaceId }: { workspaceId: string }) {
     days % 365 === 0 ? (days === 365 ? t("1 Jahr", "1 year") : t(`${days / 365} Jahre`, `${days / 365} years`)) : t(`${days} Tage`, `${days} days`);
   const choices: number[] = [...RETENTION_CHOICES];
   if (state.retentionDays !== null && !choices.includes(state.retentionDays)) choices.push(state.retentionDays);
-  const change = (value: string) => {
-    const days = value === "" ? null : Number(value);
+  const kept = String(state.retentionDays ?? "");
+  const change = async (select: HTMLSelectElement) => {
+    const days = select.value === "" ? null : Number(select.value);
     const before = state;
+    // The worker deletes what is older for good at its next run.
+    if (
+      deletesSooner(before.retentionDays, days) &&
+      !(await confirmDanger(t(`Aufbewahrung auf ${label(days!)} verkürzen? Ältere Nachrichten werden in allen Kanälen und Direktnachrichten mit ihren Dateien endgültig gelöscht.`, `Shorten how long messages are kept to ${label(days!)}? Older messages in all channels and direct messages are deleted for good, with their files.`), t("Verkürzen", "Shorten||retention")))
+    )
+      return putBack(select, kept);
     setState({ ...state, retentionDays: days });
     void run(async () => {
       try {
@@ -115,12 +125,11 @@ function ChatRetention({ workspaceId }: { workspaceId: string }) {
         "Flowplan deletes older messages automatically – with the files uploaded into them. Only the workspace's owners can change this.",
       )}
     >
-      <select
-        className="input"
+      <Select
         aria-label={t("Chatnachrichten aufbewahren", "Keep chat messages")}
-        value={state.retentionDays === null ? "" : String(state.retentionDays)}
+        value={kept}
         disabled={!state.mayChange}
-        onChange={(e) => change(e.target.value)}
+        onChange={(e) => void change(e.target)}
       >
         <option value="">{t("Unbegrenzt", "Unlimited")}</option>
         {choices
@@ -130,7 +139,7 @@ function ChatRetention({ workspaceId }: { workspaceId: string }) {
               {label(days)}
             </option>
           ))}
-      </select>
+      </Select>
       <SaveState status={status} />
     </SettingRow>
   );

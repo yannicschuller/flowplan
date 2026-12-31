@@ -93,6 +93,7 @@ import {
   Moon,
   Graph,
 } from "@phosphor-icons/react";
+import { confirmDanger } from "../confirm-dialog";
 import { useNotSaved } from "../not-saved";
 import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
@@ -1740,7 +1741,7 @@ export default function Whiteboard({
       x: target.x + target.w / 2 - w / 2 / zoom,
       y: target.y + target.h / 2 - h / 2 / zoom,
     });
-  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Database records on the board stay current.
   const rowRefs = items
     .filter((i) => i.type === "card" && i.rowId && i.pageId)
@@ -1839,6 +1840,17 @@ export default function Whiteboard({
     if (commentOpen && item && !(item.toJSON().messages || []).length)
       change(() => itemsMap.delete(commentOpen));
     setCommentOpen(null);
+  }
+  // The whole thread, with what others wrote: it can be brought back. A
+  // guest's page shows no toast, so there it asks.
+  async function removeComment(id: string) {
+    const was = itemsMap.get(id)?.toJSON();
+    const written = !!was?.messages?.length;
+    if (guest && written && !(await confirmDanger(t("Kommentar mit allen Antworten löschen?", "Delete the comment with all its replies?"), t("Löschen", "Delete")))) return;
+    undo.stopCapturing();
+    change(() => itemsMap.delete(id));
+    setCommentOpen(null);
+    if (was && written && !guest) mind.removedToast(1, [{ ...was, id } as WhiteboardItem], t("Kommentar gelöscht", "Comment deleted"));
   }
   // Over every element: votes inside collapsed frames count too (#892).
   const myVotes = allItems.filter((i) => i.votes?.[userId]).length;
@@ -5454,10 +5466,7 @@ export default function Whiteboard({
                 edit: (messageId, text, content) => editMessage(item.id, messageId, text, content),
                 removeMessage: (messageId) => deleteMessage(item.id, messageId),
                 resolve: () => change(() => setProps(item.id, { resolved: !item.resolved })),
-                remove: () => {
-                  change(() => itemsMap.delete(item.id));
-                  setCommentOpen(null);
-                },
+                remove: () => void removeComment(item.id),
                 setColor: (color) => change(() => setProps(item.id, { commentColor: color })),
                 close: closeComment,
                 flush: flushBoard,

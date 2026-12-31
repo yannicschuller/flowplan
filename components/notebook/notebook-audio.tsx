@@ -53,6 +53,7 @@ import {
 } from "@/lib/ink/audio-sync";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { confirmDiscard } from "../confirm-dialog";
 
 type Info = { recordings: NotebookRecording[]; canEdit: boolean; room: number | null; chunkBytes: number };
 type Live = {
@@ -440,6 +441,9 @@ export function useNotebookAudio({
   );
 
   const discard = async (session: StoredSession) => {
+    // The only copy: neither the account nor the trash has it.
+    const length = formatClock(session.durationMs);
+    if (!(await confirmDiscard(t(`Aufnahme „${session.name}“ (${length}) verwerfen? Sie ist nur auf diesem Gerät und geht verloren.`, `Discard the recording “${session.name}” (${length})? It is only on this device and will be lost.`)))) return;
     await removeSession(session.id);
     await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "discard", recId: session.id }), credentials: "same-origin" }).catch(() => {});
     if (statusRef.current.kind === "failed") setStatus({ kind: "idle" });

@@ -48,7 +48,7 @@ test("locked record comments: switched on in the menu, no edit or delete, remove
   await expect(comment.getByRole("img", { name: /Nicht mehr änderbar/ })).toBeVisible();
   await page.screenshot({ path: `test-results/comment-lock/${testInfo.project.name}-locked.png` });
   await comment.getByRole("button", { name: "Kommentar entfernen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Kommentar entfernen" });
+  const dialog = page.getByRole("alertdialog", { name: /^Kommentar entfernen\?/ });
   await expect(dialog).toContainText("Protokoll");
   await dialog.getByRole("button", { name: "Kommentar entfernen" }).click();
   await expect(dialog).toHaveCount(0);

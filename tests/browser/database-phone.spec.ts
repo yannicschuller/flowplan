@@ -377,6 +377,10 @@ test("quick add: save and next, with the view's filter", async ({ page }, info) 
   await expect(sheet.getByRole("status")).toHaveText("1 Eintrag gespeichert");
   await expect(sheet.getByLabel("Name", { exact: true })).toHaveValue("");
   await sheet.getByLabel("Name", { exact: true }).fill("Milch holen");
+  // Closing with a title typed asks first.
+  await sheet.getByRole("button", { name: "Schließen", exact: true }).tap();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Weiter bearbeiten" }).tap();
+  await expect(sheet.getByLabel("Name", { exact: true })).toHaveValue("Milch holen");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(".phone-card")).toHaveCount(4);
@@ -401,6 +405,8 @@ test("a long press selects; the bar sets the status of all", async ({ page }, in
   await bar.getByRole("button", { name: "Status" }).tap();
   const sheet = page.getByRole("dialog", { name: /^Status für 2 Einträge/ });
   await expect(sheet).toBeVisible();
+  // Nothing chosen yet: applying would empty the status of both.
+  await expect(sheet.getByRole("button", { name: "Übernehmen" })).toBeDisabled();
   await sheet.getByRole("combobox").or(sheet.getByRole("button", { name: /Status/ })).first().tap();
   await page.getByRole("option", { name: "Erledigt" }).first().tap();
   await sheet.getByRole("button", { name: "Übernehmen" }).tap();

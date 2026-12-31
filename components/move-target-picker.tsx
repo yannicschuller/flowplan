@@ -19,10 +19,11 @@ export const TOUCH_INPUT = "(hover: none) and (pointer: coarse)";
 export const touchInput = () => typeof window !== "undefined" && !!window.matchMedia?.(TOUCH_INPUT).matches;
 
 // For the Modal's onEscapeKeyDown: Escape in a search with text empties
-// it (the picker does) and keeps the dialog open.
+// it (the picker does, as the searches of quick capture) and keeps the
+// dialog open.
 export function searchHoldsEscape(event: KeyboardEvent | globalThis.KeyboardEvent) {
   const target = event.target;
-  if (target instanceof HTMLInputElement && target.closest(".move-target-picker") && target.value) event.preventDefault();
+  if (target instanceof HTMLInputElement && target.closest(".move-target-search") && target.value) event.preventDefault();
 }
 
 const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck, folder: Folder } as const;

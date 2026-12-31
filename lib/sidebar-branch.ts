@@ -47,11 +47,19 @@ export function leavesBranch(
 }
 
 // The stored focus, only while its page exists (deleted, or gone to the
-// trash: the whole tree again).
-export function readBranch(storage: Pick<Storage, "getItem"> | null | undefined, workspaceId: string, pages: readonly TreePage[]): string | null {
+// trash: the whole tree again) – and not over an open page outside it
+// (`openPageId`: the workspace was entered by a link to that page).
+export function readBranch(
+  storage: Pick<Storage, "getItem"> | null | undefined,
+  workspaceId: string,
+  pages: readonly TreePage[],
+  openPageId: string | null = null,
+): string | null {
   try {
     const id = storage?.getItem(branchKey(workspaceId));
-    return id && branchPath(pages, id).length ? id : null;
+    if (!id || !branchPath(pages, id).length) return null;
+    const open = branchPath(pages, openPageId);
+    return open.length && !open.includes(id) ? null : id;
   } catch {
     return null;
   }

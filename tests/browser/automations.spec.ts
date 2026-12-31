@@ -37,6 +37,13 @@ test("automations and workflow from the database menu", async ({ page }, info) =
   await dialog.getByRole("button", { name: /Wenn Status → Erledigt, Datum setzen/ }).click();
   await dialog.getByRole("button", { name: "Regel speichern" }).click();
   await expect(dialog.getByText("Status → Erledigt → Erledigt am = heute")).toBeVisible();
+  // Deleting a rule asks; Escape keeps it and the dialog behind the question.
+  await dialog.getByRole("button", { name: "Löschen", exact: true }).click();
+  const ask = page.getByRole("alertdialog", { name: /^Regel „.+“ löschen\?/ });
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  await expect(dialog.getByText("Status → Erledigt → Erledigt am = heute")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();

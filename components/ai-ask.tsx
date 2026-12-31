@@ -30,6 +30,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffec
 import { loadView } from "./load-view";
 import { ArrowClockwise, ArrowSquareOut, ArrowUp, CalendarCheck, CaretDown, ChatText, Check, Copy, FileText, Info, Lifebuoy, ListBullets, ListChecks, MagnifyingGlass, PencilLine, Plus, PushPin, PushPinSlash, Sparkle, Stop, Warning, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { dismissToast, showUndo } from "./toast";
 import { PageIcon } from "./ui";
 import { Select } from "./select";
 import { AiActionsPanel, type AiActionsRequest } from "./ai-actions";
@@ -194,6 +195,8 @@ export function AskPanel({
   const stick = useRef(true);
   // Where focus was before the panel took it, for when it closes.
   const returnTo = useRef<HTMLElement | null>(null);
+  // The offer to bring a cleared conversation back: of this workspace only.
+  const undoToast = useRef(0);
 
   useEffect(() => {
     controller.current?.abort();
@@ -204,6 +207,9 @@ export function AskPanel({
     setOnlyAnswer(!!stored.onlyAnswer);
     setScope(stored.scope.startsWith("page:") && stored.scope !== `page:${currentPage?.id}` ? "workspace" : stored.scope);
     setLoaded(workspaceId);
+    return () => {
+      if (undoToast.current) dismissToast(undoToast.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId]);
   useEffect(() => {
@@ -505,6 +511,9 @@ export function AskPanel({
               title={t("Neues Gespräch", "New conversation")}
               disabled={busy}
               onClick={() => {
+                // Kept nowhere else: offered back, above what was asked since.
+                const old = messages;
+                undoToast.current = showUndo(t("Gespräch gelöscht.", "Conversation deleted."), () => setMessages((now) => [...old, ...now]));
                 setMessages([]);
                 setQuestion("");
                 field.current?.focus();

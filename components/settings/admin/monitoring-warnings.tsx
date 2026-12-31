@@ -19,6 +19,7 @@ import {
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
+import { showUndo } from "../../toast";
 import { api } from "../../ui";
 import { StatusBadge, Switch } from "../../settings-ui";
 import { Card } from "./monitoring-parts";
@@ -120,6 +121,12 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
       setBusy(false);
     }
   };
+  const restoreDefaults = async () => {
+    const before = { off: data.off, thresholds: data.thresholds };
+    const ok = await save({ off: [], thresholds: { ...WARNING_DEFAULTS } });
+    if (ok) showUndo(t("Standardwerte eingesetzt.", "Defaults applied."), () => save(before));
+    return ok;
+  };
   return (
     <Card
       wide
@@ -194,7 +201,7 @@ export function WarningsCard({ data, onChange }: { data: Warnings; onChange: () 
           <ConfirmButton type="submit" className="button primary compact" state={saving.state} done={t("Gespeichert", "Saved")} disabled={!dirty || busy}>
             {t("Speichern", "Save")}
           </ConfirmButton>
-          <ConfirmButton className="button compact" done={t("Gespeichert", "Saved")} disabled={busy} onClick={() => save({ off: [], thresholds: { ...WARNING_DEFAULTS } })}>
+          <ConfirmButton className="button compact" done={t("Gespeichert", "Saved")} disabled={busy} onClick={restoreDefaults}>
             {t("Standardwerte", "Defaults")}
           </ConfirmButton>
           <span className="mon-warnings-hint" role="status">

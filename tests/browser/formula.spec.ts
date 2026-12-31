@@ -302,6 +302,7 @@ test("formula conflicts preserve the draft and never overwrite a concurrent prop
       .formula,
   ).toBe('prop("Aufwand") * 2');
   await edit.getByRole("button", { name: "Schließen", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen", exact: true }).click();
   // Reload makes the new database version explicit before retrying the retained expression.
   // The reload shows the copy kept from before (lib/swr-cache.ts) at once;
   // the dialog is opened once the fresh data, with the remote property, is

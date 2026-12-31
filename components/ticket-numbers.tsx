@@ -23,7 +23,8 @@ const count = (n: number) => n.toLocaleString(LOCALE_TAG);
 // of an import (`numbers`). Null while it loads, "error" when it failed.
 export function useTicketPreview(pageId: string, source: { fieldId: string } | { numbers: (number | string | null)[] } | null) {
   const [answer, setAnswer] = useState<Numbers | "error" | null>(null);
-  const key = source ? ("fieldId" in source ? `f:${source.fieldId}` : `n:${source.numbers.length}:${source.numbers.slice(0, 50).join(",")}`) : "";
+  // All values: two columns of a file have the same length and may begin alike.
+  const key = source ? JSON.stringify(source) : "";
   useEffect(() => {
     if (!source) return;
     let live = true;

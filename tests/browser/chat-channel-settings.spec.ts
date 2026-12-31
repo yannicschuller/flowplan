@@ -77,6 +77,13 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
     await dialog.getByLabel("Name", { exact: true }).fill("projekt-alpha");
     await dialog.getByLabel("Beschreibung").fill("Alles zum Projekt Alpha.");
+    // Another section and back keeps what was typed; closing asks first.
+    await tabs.filter({ hasText: "Rechte" }).click();
+    await o.page.keyboard.press("Escape");
+    await o.page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await tabs.filter({ hasText: "Allgemein" }).click();
+    await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("projekt-alpha");
+    await expect(dialog.getByLabel("Beschreibung")).toHaveValue("Alles zum Projekt Alpha.");
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(dialog.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
@@ -111,10 +118,44 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     await expect(dialog.getByRole("link", { name: "Markdown" })).toHaveAttribute("href", `/api/chat/export?channel=${channelId}&format=md`);
     const md = await o.page.request.get(`/api/chat/export?channel=${channelId}&format=md`);
     expect(md.headers()["content-disposition"]).toContain("projekt-alpha-");
+    // Keeping messages shorter deletes the older ones: asked, "Abbrechen" changes nothing.
+    const retention = dialog.getByLabel("Nachrichten aufbewahren");
+    const kept = () => (db.prepare("SELECT retention_days FROM chat_channels WHERE id=?").get(channelId) as { retention_days: number | null }).retention_days;
+    const shown = dialog.locator(".fp-select", { has: o.page.getByLabel("Nachrichten aufbewahren") }).locator(".fp-select-value");
+    await retention.selectOption("30");
+    const shorten = o.page.getByRole("alertdialog", { name: /^Aufbewahrung auf 30 Tage verkürzen\?/ });
+    await shorten.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(shorten).toHaveCount(0);
+    // At once, not only after the Select's grace period for its owner.
+    await expect(shown).toHaveText("Wie der Arbeitsbereich", { timeout: 1000 });
+    await expect(retention).toHaveValue("");
+    expect(kept()).toBeNull();
+    // Read for longer than that period and confirmed: the new value is shown.
+    await retention.focus();
+    await retention.selectOption("30");
+    await o.page.waitForTimeout(3000);
+    await shorten.getByRole("button", { name: "Verkürzen" }).click();
+    await expect.poll(kept).toBe(30);
+    await expect(shown).toHaveText("30 Tage");
+    // Longer again loses nothing and does not ask.
+    await retention.selectOption("");
+    await expect.poll(kept).toBeNull();
+    await expect(shorten).toHaveCount(0);
     await o.page.keyboard.press("Escape");
     await o.page.locator("[data-chat-channel]").getByRole("textbox", { name: /Nachricht an/ }).pressSequentially("Kickoff am Montag");
     await o.page.keyboard.press("Enter");
     await expect(o.page.locator("[data-chat-message]").filter({ hasText: "Kickoff am Montag" })).toBeVisible({ timeout: 30_000 });
+    // A message for later that is taken back is offered again, at its time.
+    const sendAt = Date.now() + 3_600_000;
+    await command({ action: "chat.schedule", channelId, text: "Bitte Unterlagen mitbringen", sendAt });
+    await o.page.reload();
+    const later = o.page.locator(".chat-scheduled");
+    await later.locator("summary").click({ timeout: 60_000 });
+    await later.getByRole("button", { name: "Nicht senden" }).click();
+    await expect(later).toHaveCount(0);
+    await o.page.locator(".toast", { hasText: "Nachricht wird nicht gesendet." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(later).toContainText("Bitte Unterlagen mitbringen");
+    expect(db.prepare("SELECT send_at FROM chat_scheduled WHERE channel_id=?").all(channelId).map((s) => Number(s.send_at))).toEqual([sendAt]);
 
     // Ben: no composer for new posts, a hint instead; a reply in the thread.
     await enter(b.page, /^projekt-alpha/);
@@ -145,6 +186,18 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     expect(await his.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+
+    // A new channel in an encrypted space takes no topic, so it asks for none.
+    const safe = (await command({ action: "space.create", workspaceId: wid, name: "Tresor", private: true })).id as string;
+    db.prepare("UPDATE spaces SET encrypted=1 WHERE id=?").run(safe);
+    await o.page.goto(`${origin}/#chat`);
+    await o.page.reload();
+    await o.page.locator(".chat-overview").getByRole("button", { name: "Neuer Kanal" }).click({ timeout: 60_000 });
+    const created = o.page.getByRole("dialog", { name: "Neuer Kanal" });
+    await created.getByLabel("Bereich").selectOption(space.id);
+    await expect(created.getByLabel("Thema (optional)")).toBeVisible();
+    await created.getByLabel("Bereich").selectOption(safe);
+    await expect(created.getByLabel("Thema (optional)")).toHaveCount(0);
     expect(o.errors).toEqual([]);
     expect(b.errors).toEqual([]);
   } finally {

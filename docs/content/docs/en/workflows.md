@@ -111,7 +111,7 @@ The **Runs** tab lists every run with status, duration and version; filter by fa
 
 Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.
 
-**Versions** shows activated versions and draft states in one timeline, compares two of them and restores one as the draft.
+**Versions** shows activated versions and draft states in one timeline, compares two of them and restores one as the draft. The previous draft stays among the versions, also with **Discard**. {since=0.17.2}
 
 ## AI builder
 

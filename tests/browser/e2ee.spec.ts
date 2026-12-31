@@ -223,6 +223,66 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   expect(errors).toEqual([]);
 });
 
+test("a new passphrase is typed twice, a new recovery key counts only once it is stored", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "One run covers it.");
+  test.setTimeout(120000);
+  const dir = dataDir();
+  await (await browser.newContext()).request.get(`${origin}/api/bootstrap`);
+  const db = new DatabaseSync(join(dir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const workspace = randomUUID();
+  db.prepare("INSERT INTO workspaces(id,name) VALUES(?,?)").run(workspace, "Schlüsselwechsel");
+  const dora = await person(browser, db, "Dora Tresor", workspace, "owner");
+  db.prepare("UPDATE workspaces SET created_by=? WHERE id=?").run(dora.id, workspace);
+  // Just signed in: that confirms the change of the keys.
+  db.prepare("UPDATE sessions SET authenticated_at=? WHERE user_id=?").run(Date.now(), dora.id);
+  const page = dora.page;
+  await page.goto(`${origin}/#settings/account`);
+  await page.getByRole("button", { name: "Verschlüsselung einrichten" }).click();
+  await setUpKeys(page, "dora ihr langer satz");
+  const keys = () => db.prepare("SELECT wrapped_private AS passphrase, recovery_wrapped AS recovery FROM e2ee_identities WHERE user_id=?").get(dora.id) as { passphrase: string; recovery: string };
+  const before = keys();
+
+  // A slip in the second field changes nothing.
+  await page.getByRole("button", { name: "Passphrase ändern" }).click();
+  const change = page.getByRole("dialog", { name: "Passphrase ändern" });
+  await change.getByLabel("Bisherige Passphrase").fill("dora ihr langer satz");
+  await change.getByLabel("Neue Passphrase").fill("dora ihr neuer satz");
+  await change.getByLabel("Passphrase wiederholen").fill("dora ihr neuer sazt");
+  await change.getByRole("button", { name: "Ändern", exact: true }).click();
+  await expect(change.getByText("Die Passphrasen stimmen nicht überein.")).toBeVisible();
+  expect(keys()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(change).toHaveCount(0);
+
+  // Shown, not stored yet: closed now, the old key still works.
+  const renew = page.getByRole("dialog", { name: "Neuer Wiederherstellungsschlüssel" });
+  const show = async () => {
+    await page.getByRole("button", { name: "Neuen erzeugen" }).click();
+    await renew.getByLabel("Passphrase").fill("dora ihr langer satz");
+    await renew.getByRole("button", { name: "Erzeugen" }).click();
+    await expect(renew.getByTestId("recovery-key")).toHaveText(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/, { timeout: 20000 });
+  };
+  await show();
+  await expect(renew.getByRole("button", { name: "Schlüssel ersetzen" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(renew).toHaveCount(0);
+  await expect(page.getByText("Nichts geändert: Der bisherige Wiederherstellungsschlüssel gilt weiter.")).toBeVisible();
+  expect(keys()).toEqual(before);
+
+  // Kept and ticked: replaced after the confirmation.
+  await show();
+  await renew.getByRole("checkbox", { name: /sicher aufbewahrt/ }).check();
+  await renew.getByRole("button", { name: "Schlüssel ersetzen" }).click();
+  await page.getByRole("dialog", { name: "Schlüssel ändern" }).getByRole("button", { name: "Bestätigen" }).click();
+  await expect(renew).toHaveCount(0);
+  await expect(page.getByText("Der Wiederherstellungsschlüssel wurde ersetzt.")).toBeVisible();
+  expect(keys().recovery).not.toBe(before.recovery);
+  expect(keys().passphrase).toBe(before.passphrase);
+  await dora.context.close();
+  db.close();
+});
+
 // Folders in encrypted spaces (#1662): files are encrypted in the browser,
 // named, opened, moved and versioned there; the server holds no name and no
 // content, and a copy into a normal space says what it means first.

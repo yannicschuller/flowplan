@@ -12,11 +12,11 @@ import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft,
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
-import { Avatar, api, reportError } from "../ui";
+import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
-import { confirmDanger } from "../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { meetingListed, meetingLive } from "@/lib/sidebar-month";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -303,7 +303,7 @@ function MeetingDetailView({
 }) {
   const t = useT();
   const [m, setM] = useState<MeetingDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [editing, setEditing] = useState(false);
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
@@ -311,9 +311,12 @@ function MeetingDetailView({
   const load = useCallback(async () => {
     try {
       setM(await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
-      setError(null);
+      setFailed(null);
     } catch (e) {
-      setError((e as Error).message);
+      setFailed(e);
+      // Cancelled, or no longer open to this person. Anything else is a
+      // refresh that failed: the meeting stays, with what is being edited.
+      if (e instanceof ApiError && !e.transient && (e.status === 403 || e.status === 404)) setM(null);
     }
   }, [id]);
   useEffect(() => {
@@ -346,8 +349,19 @@ function MeetingDetailView({
       return null;
     }
   };
-  if (error) return <p className="loading-content">{error}</p>;
-  if (!m) return <p className="muted">{t("Lädt …", "Loading …")}</p>;
+  if (!m)
+    return (
+      <LoadState
+        size="sm"
+        error={failed}
+        onRetry={() => {
+          setFailed(null);
+          void load();
+        }}
+      >
+        <p className="muted">{t("Lädt …", "Loading …")}</p>
+      </LoadState>
+    );
   const when = m.next ?? m.startsAt;
   // The server checks the switches of the meeting's own workspace (and the
   // instance): the open workspace's switches don't apply to a meeting of
@@ -568,7 +582,13 @@ function MeetingDetailView({
                           <span className="mv-badge" data-state={g.state}>
                             {g.state === "incall" ? t("im Anruf", "in the call") : t("hereingelassen", "let in")}
                           </span>
-                          <button type="button" className="button compact" onClick={() => void guest(g.id, false)}>
+                          <button
+                            type="button"
+                            className="button compact"
+                            onClick={async () => {
+                              if (await confirmAsk(t(`${g.name} entfernen? Über den Gastlink geht es dann nur zurück in den Warteraum.`, `Remove ${g.name}? The guest link then only leads back to the waiting room.`), t("Entfernen", "Remove"))) void guest(g.id, false);
+                            }}
+                          >
                             {t("Entfernen", "Remove")}
                           </button>
                         </li>
@@ -609,18 +629,20 @@ function MeetingDetailView({
                       {
                         icon: <ArrowsClockwise size={16} />,
                         label: t("Neuer Link", "New link"),
-                        run: () => {
+                        run: async () => {
                           setMenu(null);
-                          void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
+                          if (await confirmDanger(t("Neuen Gastlink erstellen? Der bisherige gilt dann nicht mehr: Wer ihn hat, kommt damit nicht mehr herein.", "Create a new guest link? The current one stops working: whoever has it can't get in with it any more."), t("Neuer Link", "New link")))
+                            void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
                         },
                       },
                       {
                         icon: <LinkBreak size={16} />,
                         label: t("Link aufheben", "Withdraw link"),
                         danger: true,
-                        run: () => {
+                        run: async () => {
                           setMenu(null);
-                          void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" });
+                          if (await confirmDanger(t("Gastlink aufheben? Wer ihn hat, kommt damit nicht mehr herein, und Gäste im Anruf sind nicht mehr dabei.", "Withdraw the guest link? Whoever has it can't get in with it any more, and guests in the call are no longer in."), t("Link aufheben", "Withdraw link")))
+                            void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" }, t("Gastlink aufgehoben.", "Guest link withdrawn."));
                         },
                       },
                     ]}

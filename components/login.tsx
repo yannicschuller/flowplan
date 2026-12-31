@@ -205,6 +205,13 @@ export default function Login({
   const [formOpen, setFormOpen] = useState(false);
   const usedWay = useRef<SignInWay | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  // The form stands elsewhere on the page in every other mode and is built
+  // anew there: the address typed comes along (an invitation's stays put).
+  const [typedEmail, setTypedEmail] = useState("");
+  const keepEmail = () => {
+    const input = emailRef.current;
+    if (input?.value.trim() && !input.readOnly) setTypedEmail(input.value.trim());
+  };
   const focusEmail = useRef(false);
   const lastHint = useId();
   const passwordId = useId();
@@ -311,6 +318,7 @@ export default function Login({
   const field = (form: FormData, name: string) => String(form.get(name) || "");
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    keepEmail();
     const form = new FormData(event.currentTarget);
     if (mode === "signin")
       void run("password", async () => {
@@ -420,6 +428,7 @@ export default function Login({
     if (how === "bridge") event.preventDefault();
   };
   const switchTo = (next: Mode) => {
+    keepEmail();
     setMode(next);
     setMessage("");
     setNotice("");
@@ -614,7 +623,8 @@ export default function Login({
             name="email"
             type={ldap && mode === "signin" ? "text" : "email"}
             autoComplete={mode === "signin" ? "username webauthn" : "email"}
-            defaultValue={mode === "register" && invitedEmail ? invitedEmail : undefined}
+            // (Signing in with LDAP takes a user name, the other modes only an address.)
+            defaultValue={mode === "register" && invitedEmail ? invitedEmail : mode === "signin" || typedEmail.includes("@") ? typedEmail || undefined : undefined}
             readOnly={mode === "register" && !!invitedEmail}
             required
             maxLength={200}

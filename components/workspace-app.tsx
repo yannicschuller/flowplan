@@ -14,6 +14,7 @@ import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } 
 import { isSettingsOverview } from "@/lib/settings-back";
 import { useSettingsBack } from "./settings-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
+import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
@@ -1645,7 +1646,7 @@ export default function WorkspaceApp({
   // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
   const [selectedPages, setSelectedPages] = useState<string[]>([]),
     [selecting, setSelecting] = useState(false),
-    [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null),
+    [bulkDialog, setBulkDialog] = useState<"move" | null>(null),
     [bulkTarget, setBulkTarget] = useState(""),
     // Into a database (#926): the pages become records (default) or sub-pages.
     [bulkAsRecords, setBulkAsRecords] = useState(true),
@@ -2841,6 +2842,7 @@ export default function WorkspaceApp({
       // A book or chapter of a library opens as its overview (#329); its
       // own text in the editor with "&edit=1" or a link into it.
       const overview = !target || Object.keys(target).length === 1 ? overviewHash(bootRef.current.pages, bootRef.current.spaces, id) : null;
+      if (leavesUnsaved(`page=${id}`) && !(await mayLeave(`page=${id}`))) return;
       if (overview) {
         // Come by its address: that entry gives way, Back skips it.
         if (location.hash === pageLocationHash({ pageId: id })) location.replace(`#${overview}`);
@@ -3139,6 +3141,7 @@ export default function WorkspaceApp({
     // A command picked after the "+" of the tab bar: the screen opens in
     // the new tab, not in the one in front.
     if (toPlace(s)) return;
+    if (leavesUnsaved(s)) return void mayLeave(s).then((leave) => leave && go(s, keepNav));
     screenRef.current = s;
     transitionView(
       () => {
@@ -3224,8 +3227,10 @@ export default function WorkspaceApp({
         const id = parseMeetingJoinHash(fragment)!;
         window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#meeting/${id}`);
         navigate();
+        // The name of now: this effect keeps the bootstrap the app started with.
+        const { id: userId, name } = bootRef.current.user;
         void import("./calls/call-store")
-          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: boot.user.id, name: boot.user.name }, undefined, undefined, { check: true }))
+          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: userId, name }, undefined, undefined, { check: true }))
           .catch(notifyError);
       } else if (fragment === "journal/today") {
         // Today's journal page (desktop 1.5.0), like "Journal: Heute".
@@ -4503,13 +4508,17 @@ export default function WorkspaceApp({
   // the tree shows that page as its root, with "←", the path and "×" above.
   // Per workspace on this device; a page opened outside the branch shows the
   // whole tree again (with a hint), so the open page is always in the tree.
-  const [treeBranch, setTreeBranchState] = useState<string | null>(null),
+  // Kept with its workspace: right after a switch it is still the other one's.
+  const [branchState, setTreeBranchState] = useState<{ workspaceId: string; id: string } | null>(null),
     [branchNote, setBranchNote] = useState("");
+  const treeBranch = branchState?.workspaceId === boot.workspace.id ? branchState.id : null;
   const branchPage = treeBranch ? activePages.find((p) => p.id === treeBranch) : undefined;
   const branchRef = useRef<string | null>(null);
   branchRef.current = branchPage ? branchPage.id : null;
   useEffect(() => {
-    setTreeBranchState(readBranch(localStorage, boot.workspace.id, boot.pages));
+    // Came here by a page outside the stored branch: the whole tree.
+    const id = readBranch(localStorage, boot.workspace.id, boot.pages, screen === "page" ? pageId : null);
+    setTreeBranchState(id ? { workspaceId: boot.workspace.id, id } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot.workspace.id]);
   // Its page deleted or gone: the whole tree, also after a reload.
@@ -4523,7 +4532,7 @@ export default function WorkspaceApp({
     const before = branchRef.current;
     if (id === before) return;
     const page = id ? activePages.find((p) => p.id === id) : undefined;
-    setTreeBranchState(page ? page.id : null);
+    setTreeBranchState(page ? { workspaceId: boot.workspace.id, id: page.id } : null);
     branchRef.current = page ? page.id : null;
     writeBranch(localStorage, boot.workspace.id, page ? page.id : null);
     const untitled = t("Ohne Titel", "Untitled");
@@ -4552,11 +4561,15 @@ export default function WorkspaceApp({
   };
   const hasSubPages = (id: string) => activePages.some((p) => p.parent_id === id);
   // Opening a page outside the branch leaves it. Not for the page the app
-  // opens with (the address after a reload): only changes after that.
+  // opens with (the address after a reload): only changes after that. A page
+  // the list does not have (yet) – another workspace's while that one loads,
+  // one in the trash – is not judged: where it lies is not known.
   const branchSeen = useRef<{ armed: boolean; page: string | null }>({ armed: false, page: null });
+  const pageListed = !!pageId && activeById.has(pageId);
   useEffect(() => {
     const seen = branchSeen.current;
     if (screen === "page" && pageId) {
+      if (!pageListed) return;
       const branch = branchRef.current;
       if (seen.armed && branch && leavesBranch(activePages, branch, seen.page, pageId)) {
         const from = activePages.find((p) => p.id === branch),
@@ -4574,7 +4587,7 @@ export default function WorkspaceApp({
       branchSeen.current = { armed: true, page: pageId };
     } else if (!location.hash.startsWith("#page=")) branchSeen.current = { armed: true, page: null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, pageId]);
+  }, [screen, pageId, pageListed]);
   // "Alle aufklappen" / "Alle zuklappen" in a space's menu.
   const foldAll = (spaceId: string, open: boolean) => {
     if (!open) {
@@ -5068,6 +5081,7 @@ export default function WorkspaceApp({
   // workspace's pages to pick one; a switch from elsewhere (a notification,
   // a link, Settings, a moved page) closes it as any navigation does.
   async function switchWorkspace(id: string, { fromSidebar = false } = {}) {
+    if (leavesUnsaved("home") && !(await mayLeave("home"))) return;
     const version = ++navigationVersion.current;
     latestSwitch.current = version;
     navigationPending.current = true;
@@ -5346,7 +5360,8 @@ export default function WorkspaceApp({
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         clearSelection();
         const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
+        // "Rückgängig" stays offered (lib/undo.ts), unless pages were skipped.
+        if (skipped || !undoShownSince(since)) notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen (schreibgeschützt oder ohne Bearbeitungsrechte).`, `${pagesLabel(skipped)} skipped (read-only or without edit rights).`)}` : done);
       } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
@@ -7897,7 +7912,7 @@ export default function WorkspaceApp({
                 <button
                   className="text-button danger"
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => setBulkDialog("delete")}
+                  onClick={() => void bulkPages("delete")}
                 >
                   {t("Papierkorb", "Trash")}
                 </button>
@@ -9714,6 +9729,7 @@ export default function WorkspaceApp({
               act={act}
               clock={clock}
               locale={locale}
+              onOpenPage={(id) => void openPage(id)}
               onOpenRecord={(pageId, rowId) => void openPage(pageId, { pageId, rowId })}
               onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
               onReload={() => refresh({ page: false })}
@@ -10286,29 +10302,6 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal sheet
-        open={bulkDialog === "delete"}
-        onClose={() => setBulkDialog(null)}
-        title={t("Seiten in den Papierkorb", "Move pages to trash")}
-      >
-        <p>
-          {selectedPages.length === 1
-            ? t("1 Seite samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.", "Move 1 page and its sub-pages to the trash? Shares and publications end.")
-            : t(`${selectedPages.length} Seiten samt Unterseiten in den Papierkorb verschieben? Freigaben und Veröffentlichungen werden beendet.`, `Move ${selectedPages.length} pages and their sub-pages to the trash? Shares and publications end.`)}
-        </p>
-        <div className="modal-actions">
-          <button className="button" onClick={() => setBulkDialog(null)}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button
-            className="button danger"
-            disabled={bulkBusy}
-            onClick={() => void bulkPages("delete")}
-          >
-            {t("In den Papierkorb", "Move to trash")}
-          </button>
-        </div>
-      </Modal>
       {paletteMounted && <CommandPalette
         handle={paletteHandle}
         workspaceId={boot.workspace.id}
@@ -10815,6 +10808,7 @@ export default function WorkspaceApp({
           page={data.page}
           images={data.images || []}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
+          restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setCoverPicker(false)}
           onSave={async (appearance, base) =>
             !!(await mutate({
@@ -11269,7 +11263,7 @@ export default function WorkspaceApp({
                       </Dropdown.Item>
                       {selectionMenuItems()}
                       <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item danger" disabled={bulkBusy || tooManyPages} onSelect={() => setBulkDialog("delete")}>
+                      <Dropdown.Item className="dropdown-item danger" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("delete")}>
                         <Trash />
                         {t("In den Papierkorb", "Move to trash")}
                       </Dropdown.Item>
@@ -11786,4 +11780,4 @@ function TasksMenuItem({ readHtml, onSelect }: { readHtml: () => string; onSelec
     </PageMenu.Item>
   );
 }
-const UNDOABLE = new Set(["page.delete", "page.tasksToDatabase", "page.move", "pages.bulk", "row.delete", "rows.bulk", "row.update", "row.move", "database.update", "comment.resolve", "row.template.apply", "row.schedule", "timeline.cascade", "timeline.unlink"]);
+const UNDOABLE = new Set(["page.delete", "page.archive", "page.tasksToDatabase", "page.move", "pages.bulk", "row.delete", "rows.bulk", "row.update", "row.move", "database.update", "comment.resolve", "row.template.apply", "row.schedule", "timeline.cascade", "timeline.unlink"]);
