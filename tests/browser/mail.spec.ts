@@ -1225,6 +1225,14 @@ test("mail: checked by the server – off by default, the sign-in of one account
       }
       await route.fulfill({ json: { accounts: account ? [account] : [] } });
     });
+    // The workspace's own answer names the same accounts.
+    await page.route("**/api/bootstrap*", async (route) => {
+      const response = await route.fetch();
+      if (response.status() !== 200) return route.fulfill({ response });
+      const boot = await response.json();
+      if (boot.instance?.mailClient?.fetch) boot.instance.mailClient.fetch = account ? [{ accountId: account.accountId, unread: account.unread, checkedAt: account.checkedAt }] : [];
+      await route.fulfill({ response, json: boot });
+    });
     await signedInPerson(page);
     await setUpMail(page, host, fake.caPem);
     await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
