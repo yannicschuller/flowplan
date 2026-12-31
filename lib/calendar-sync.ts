@@ -56,8 +56,8 @@ import { createCalendarDatabase, newCalendarDatabase } from "./calendar-database
 import { eventDecor, type EventDecor } from "./calendar-event-context";
 import { eventExtras, placeText, type EventExtras } from "./calendar-event-extras";
 import type { Field, Identity, Page, Row, View } from "./types";
-import { flatMapAsync } from "./each-async";
-import { leaderDuty } from "./cluster/leader";
+import { flatMapAsync, forEachLimited } from "./each-async";
+import { dutiesStopped, leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { allow } from "./action-limits";
 import { hostAllowed } from "./messengers";
@@ -2120,14 +2120,32 @@ export async function syncOwnMapping(user: Identity, input: unknown) {
 }
 
 const runtime = globalThis as unknown as { flowplanCalendarTimer?: ReturnType<typeof setInterval>; flowplanCalendarBusy?: boolean };
+// Accounts synced at the same time, so that one large first sync or a slow
+// server does not keep everyone else waiting; and the calendars read at once.
+const ACCOUNTS_AT_ONCE = 5;
+const DUE_AT_ONCE = 100;
 export async function syncDueCalendars(now = Date.now()) {
   // Calendar sync switched off for the instance (#836): no rounds; the
   // mappings wait and sync again once it is on.
   if (runtime.flowplanCalendarBusy || (await workersPaused()) || (await moduleOff("calendar"))) return;
   runtime.flowplanCalendarBusy = true;
   try {
-    for (const m of await all<{ id: string }>("SELECT id FROM calendar_sync_mappings WHERE next_at<=? ORDER BY next_at LIMIT 50", now))
-      await syncCalendarMapping(m.id).catch(() => {});
+    const seen = new Set<string>();
+    for (;;) {
+      const due = (await all<{ id: string; connection_id: string }>("SELECT id,connection_id FROM calendar_sync_mappings WHERE next_at<=? ORDER BY next_at LIMIT ?", now, DUE_AT_ONCE)).filter((m) => !seen.has(m.id));
+      // The calendars of one account one after another: two runs renewing
+      // its access at once would overwrite each other's refresh token.
+      const accounts = new Map<string, string[]>();
+      for (const m of due) {
+        seen.add(m.id);
+        accounts.set(m.connection_id, [...(accounts.get(m.connection_id) || []), m.id]);
+      }
+      if (!due.length) break;
+      await forEachLimited([...accounts.values()], ACCOUNTS_AT_ONCE, async (ids) => {
+        for (const mid of ids) if (!dutiesStopped()) await syncCalendarMapping(mid).catch(() => {});
+      });
+      if (dutiesStopped() || (await workersPaused())) break;
+    }
   } finally {
     runtime.flowplanCalendarBusy = false;
   }
