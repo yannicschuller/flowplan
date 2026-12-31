@@ -16490,7 +16490,7 @@
     "Archivieren Siehe Archiv.",
     "In den Papierkorb Seite samt Unterseiten entfernen, wiederherstellbar.",
     "Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder eigenes Bild; Cover hinzufügen erscheint, wenn der Mauszeiger über dem Titel steht (auf dem Handy immer). Unter Einstellungen → Darstellung & Sprache → Seitensymbol setzt Neben dem Titel das Symbol klein neben den Titel statt groß darüber, Cover hinzufügen dann in eine schmale Zeile darüber. Die Größe (klein, mittel, groß) gilt über dem Titel; daneben ist das Symbol zeilenhoch. Gedruckt wird, was du siehst.",
-    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf In den Papierkorb: Das Bild landet im Papierkorb unter Gelöschte Dateien, Rückgängig holt es zurück – wie in den Medien, für alle, die die Seite bearbeiten dürfen. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
+    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf In den Papierkorb: Das Bild landet im Papierkorb unter Gelöschte Dateien, Rückgängig holt es zurück, wie in den Medien, mit Bearbeitungsrecht. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
     "Bilder aus der Bildbibliothek: Ist die Bildbibliothek eingerichtet, sucht Cover ändern im Reiter Bildbibliothek Bilder (oder Zufällig passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}",
     "Auf dem Telefon hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und ⋯. Folgen (Glocke), Favorit (Stern) und Teilen stehen oben im Menü ⋯ mit ihrem Zustand, darunter Lesemodus. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist Kommentare im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler."
    ]
@@ -33137,7 +33137,7 @@
     "⌘ ⌥ B / V Show or hide the sidebar / the document list {since=0.14.1}",
     "⌘ ⌥ Z Focus mode on or off",
     "⌘ ⌥ K Show or hide comments",
-    "⌘ ⌥ A Open or close Ask AI (when the panel is open, focus moves into it; from there the shortcut closes it)",
+    "⌘ ⌥ A Open or close Ask AI (with the panel open, focus moves into it first)",
     "⌘ ⌥ S Open or close the split view",
     "⌘ ⌥ P Present the document",
     "⌘ P With a page open: print options, then print (Enter); otherwise the browser's print",
@@ -39433,7 +39433,7 @@
     "Archive See Archive.",
     "Move to trash Removes the page with its sub-pages; restorable.",
     "Clicking a page's icon opens the picker for an emoji, an icon or your own picture; Add cover appears when the pointer is over the title (always on a phone). Next to the title under Settings → Appearance & language → Page icon puts the icon small beside the title instead of large above it, and Add cover in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.",
-    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Move to trash button: the image goes to the trash under Deleted files, Undo brings it back – as in Media, for whoever may edit the page. Encrypted spaces have no covers. {since=0.11.0}",
+    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Move to trash button: the image goes to the trash under Deleted files, Undo brings it back, as in Media, with edit rights. Encrypted spaces have no covers. {since=0.11.0}",
     "Pictures from the image library: when the image library is set up, Change cover has an Image library tab for pictures (or Random to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}",
     "On a phone a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and ⋯. Follow, Favourite and Share head the ⋯ menu with their state, Reading mode below. The comments button shows in the bar only with open comments, with their count; otherwise Comments is in the menu. The saving cloud appears only offline, with pending changes or after an error."
    ]

@@ -55,7 +55,7 @@ The `…` menu at the top right of every page starts like the page tree's own me
 
 Clicking a page's icon opens the picker for an emoji, an icon or your own picture; **Add cover** appears when the pointer is over the title (always on a phone). **Next to the title** under **Settings → Appearance & language → Page icon** puts the icon small beside the title instead of large above it, and **Add cover** in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.
 
-**Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images nothing in the workspace uses any more carry **Not used** and a **Move to trash** button: the image goes to the [trash](#trash) under **Deleted files**, **Undo** brings it back – as in [Media](/media-and-files#deleting-media), for whoever may edit the page. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
+**Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images nothing in the workspace uses any more carry **Not used** and a **Move to trash** button: the image goes to the [trash](#trash) under **Deleted files**, **Undo** brings it back, as in [Media](/media-and-files#deleting-media), with edit rights. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
 
 **Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
 
