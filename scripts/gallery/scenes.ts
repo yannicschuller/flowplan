@@ -3953,8 +3953,8 @@ const pages: Scene[] = [
   },
   // Shelves gathered in one space (#2014): in the sidebar and as an overview
   // with a sub-space of its own; the switch in a sub-space's settings.
-  ...(["", "-settings"] as const).map((part) => ({
-    id: `library-subspace${part}`,
+  ...([["library-subspace", false], ["library-subspace-settings", true]] as const).map(([id, part]) => ({
+    id,
     group: "Pages" as const,
     title: part ? "Sub-space settings: show as library" : "Library in a sub-space: shelf and sidebar",
     covers: part ? ["components/space-manager.tsx"] : ["components/library-view.tsx", "components/space-appearance.tsx", "components/subspace-overview.tsx", "components/workspace-app.tsx", "app/library.css", "app/sidebar.css", "app/ui-theme.css"],
@@ -9771,8 +9771,8 @@ const dialogScenes: Scene[] = [
     },
   },
   // "Parent space" in a space's settings and its question about access (#2014).
-  ...["", "-question"].map((part) => ({
-    id: `space-parent${part}`,
+  ...([["space-parent", false], ["space-parent-question", true]] as const).map(([id, part]) => ({
+    id,
     group: "Dialogs" as const,
     title: part ? "Move a space into another: who gets or loses access" : "Space settings: parent space",
     covers: ["components/space-parent.tsx", ...(part ? [] : ["components/space-manager.tsx"])],
