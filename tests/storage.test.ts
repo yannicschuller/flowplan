@@ -7,12 +7,16 @@ import { join } from "node:path";
 
 // A minimal S3 stand-in: path-style objects in memory.
 const objects = new Map<string, Buffer>();
+const parts = new Map<string, Buffer>();
 const requests: string[] = [];
 const failing = new Set<string>();
+// Keys whose requests wait until they are let go.
+const held = new Map<string, Promise<void>>();
 const server = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
-  req.on("end", () => {
+  req.on("end", async () => {
+    for (const [key, gate] of held) if ((req.url || "").includes(key)) await gate;
     const path = decodeURIComponent(req.url || "");
     requests.push(`${req.method} ${path}`);
     assert.match(String(req.headers.authorization), /^AWS4-HMAC-SHA256 /);
@@ -33,6 +37,18 @@ const server = createServer((req, res) => {
       if (!body) return void res.writeHead(404).end();
       objects.set(path, body);
       return void res.writeHead(200).end("<CopyObjectResult/>");
+    }
+    // Multipart uploads: the parts under their upload's name, joined at the end.
+    if (url.searchParams.has("uploads")) return void res.writeHead(200).end(`<UploadId>${url.pathname}</UploadId>`);
+    if (req.method === "PUT" && url.searchParams.has("partNumber")) {
+      parts.set(`${url.pathname}#${url.searchParams.get("partNumber")!.padStart(5, "0")}`, Buffer.concat(chunks));
+      return void res.writeHead(200, { etag: '"x"' }).end();
+    }
+    if (req.method === "POST") {
+      const mine = [...parts.keys()].filter((k) => k.startsWith(`${url.pathname}#`)).sort();
+      objects.set(decodeURIComponent(url.pathname), Buffer.concat(mine.map((k) => parts.get(k)!)));
+      for (const k of mine) parts.delete(k);
+      return void res.writeHead(200).end("<CompleteMultipartUploadResult/>");
     }
     if (req.method === "PUT") objects.set(path, Buffer.concat(chunks));
     if (req.method === "DELETE") objects.delete(path);
@@ -58,7 +74,7 @@ process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
 const { run, id, one, transaction } = await import("../lib/db");
-const { ensureLocal, storageStatus, kickStorage } = await import("../lib/storage");
+const { ensureLocal, storageStatus, kickStorage, queueUnmirrored, SINGLE_PUT_BYTES } = await import("../lib/storage");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const user = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", user, user, "S", "s@example.test");
@@ -172,4 +188,109 @@ test("deleted files leave the bucket once no kept backup refers to them", async 
   await until(() => !objects.has(object(back)), "delete");
   assert.equal([...objects.keys()].filter((k) => k.includes(`/.deleted/uploads/${back}.`)).length, 0);
   await run("DELETE FROM instance_settings WHERE key='backupSchedule'");
+});
+
+const attempts = async (key: string) => (await one<{ attempts: number; op: string }>("SELECT attempts,op FROM storage_queue WHERE key=?", key)) ?? null;
+// The job of a key fails `times` times without the pauses between the tries.
+async function failTimes(key: string, times: number) {
+  for (let i = 0; i < times; i++) {
+    const before = Number((await attempts(key))?.attempts ?? -1);
+    await run("UPDATE storage_queue SET next_at=0 WHERE key=?", key);
+    kickStorage();
+    await until(async () => Number((await attempts(key))?.attempts ?? Infinity) > before, `attempt ${i + 1}`);
+    if (!(await attempts(key))) return;
+  }
+}
+
+test("a file that is here is never given up, however long the bucket is away", async () => {
+  const fid = id();
+  failing.add(fid);
+  writeFileSync(join(uploads, fid), "bleibt");
+  await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", fid, page, "d", "text/plain", 6);
+  await until(async () => Number((await attempts(fid))?.attempts) > 0, "first failure");
+  await failTimes(fid, 14);
+  assert.ok(Number((await attempts(fid))!.attempts) >= 15, "still queued after the twelfth failure");
+  const state = await storageStatus();
+  assert.deepEqual([state.enabled && state.pending, state.enabled && state.failing], [1, true]);
+  // Tried hourly.
+  const next = Number((await one<{ next_at: number }>("SELECT next_at FROM storage_queue WHERE key=?", fid))!.next_at);
+  assert.ok(next > Date.now() + 3_500_000 && next <= Date.now() + 3_600_000);
+  failing.delete(fid);
+  await run("UPDATE storage_queue SET next_at=0 WHERE key=?", fid);
+  kickStorage();
+  await until(() => objects.has(object(fid)), "uploaded once the bucket is back");
+  // Its deletion is not forgotten after some hours either.
+  await until(async () => !(await attempts(fid)), "queue empty");
+  failing.add(fid);
+  await run("DELETE FROM files WHERE id=?", fid);
+  await until(async () => Number((await attempts(fid))?.attempts) > 0, "deletion failed");
+  await failTimes(fid, 14);
+  assert.equal((await attempts(fid))!.op, "delete");
+  failing.delete(fid);
+  await run("UPDATE storage_queue SET next_at=0 WHERE key=?", fid);
+  kickStorage();
+  await until(() => !objects.has(object(fid)), "deleted once the bucket is back");
+});
+
+test("a file that is missing here is given up after its tries", async () => {
+  const fid = id();
+  await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", fid, page, "e", "text/plain", 1);
+  await until(async () => Number((await attempts(fid))?.attempts) > 0, "first failure");
+  await failTimes(fid, 12);
+  assert.equal(await attempts(fid), null);
+  await run("DELETE FROM files WHERE id=?", fid);
+  await until(async () => !(await attempts(fid)), "queue empty");
+});
+
+test("files an earlier version forgot go up at the next start; those missing here are left to the bucket", async () => {
+  const forgotten = await addFile("vergessen"),
+    remote = await addFile("nur im Bucket"),
+    fine = await addFile("gesichert");
+  await until(async () => (await one<{ n: number }>("SELECT count(*) n FROM storage_queue"))!.n === 0, "queue empty");
+  objects.delete(object(forgotten));
+  rmSync(join(uploads, remote));
+  await run("DELETE FROM storage_sealed WHERE key IN (?,?)", forgotten, remote);
+  requests.length = 0;
+  assert.equal(await queueUnmirrored(), 1);
+  await until(() => objects.has(object(forgotten)), "upload");
+  await until(async () => !(await attempts(forgotten)), "queue empty");
+  assert.ok(!requests.some((r) => r.includes(remote) || r.includes(fine)));
+  assert.equal(await queueUnmirrored(), 0, "nothing left to queue");
+  assert.equal(await ensureLocal(remote), true);
+});
+
+test("large files under way do not hold up the small ones that come after them", async () => {
+  let go = () => {};
+  const gate = new Promise<void>((resolve) => (go = resolve));
+  // More of them than loops.
+  const large = Array.from({ length: 10 }, () => id());
+  for (const key of large) {
+    held.set(key, gate);
+    writeFileSync(join(uploads, key), Buffer.alloc(SINGLE_PUT_BYTES + 5, 7));
+    await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", key, page, "film.mp4", "video/mp4", SINGLE_PUT_BYTES + 5);
+  }
+  await until(async () => (await one<{ n: number }>("SELECT count(*) n FROM storage_queue WHERE next_at>0"))!.n === large.length, "all taken from the queue");
+  const small = await addFile("klein");
+  await until(() => objects.has(object(small)), "the small file passes");
+  assert.ok(!large.some((key) => objects.has(object(key))));
+  go();
+  held.clear();
+  await until(() => large.every((key) => objects.get(object(key))?.length === SINGLE_PUT_BYTES + 5), "the large ones follow");
+  await until(async () => (await one<{ n: number }>("SELECT count(*) n FROM storage_queue"))!.n === 0, "queue empty");
+});
+
+test("a file deleted while it goes up does not stay in the bucket", async () => {
+  let go = () => {};
+  const fid = id();
+  held.set(fid, new Promise<void>((resolve) => (go = resolve)));
+  writeFileSync(join(uploads, fid), "gleich wieder weg");
+  await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", fid, page, "f", "text/plain", 17);
+  await until(async () => Number((await one<{ next_at: number }>("SELECT next_at FROM storage_queue WHERE key=?", fid))?.next_at) > 0, "claimed");
+  await run("DELETE FROM files WHERE id=?", fid);
+  await new Promise((r) => setTimeout(r, 60));
+  held.delete(fid);
+  go();
+  await until(async () => !(await attempts(fid)), "queue empty");
+  assert.ok(!objects.has(object(fid)));
+  assert.equal(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid), undefined);
 });
