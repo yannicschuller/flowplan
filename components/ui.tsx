@@ -501,7 +501,7 @@ function DialogNotice({ text, copy, onDismiss, ref }: { text: string; copy?: str
         <span>{text}</span>
         {copy !== undefined && <CopyByHand text={copy} />}
       </div>
-      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Dismiss message")} onClick={onDismiss}>
+      <button type="button" className="icon-button" aria-label={t("Meldung schließen", "Close message")} onClick={onDismiss}>
         <X size={16} />
       </button>
     </div>
@@ -535,14 +535,14 @@ export function ErrorAlert({
             error.retry?.();
           }}
         >
-          {t("Erneut versuchen", "Retry")}
+          {t("Erneut versuchen", "Try again")}
         </button>
       )}
       {onDismiss && (
         <button
           type="button"
           className="icon-button"
-          aria-label={t("Meldung schließen", "Dismiss message")}
+          aria-label={t("Meldung schließen", "Close message")}
           onClick={onDismiss}
         >
           <X size={16} />

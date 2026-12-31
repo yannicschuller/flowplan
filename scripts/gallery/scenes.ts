@@ -2072,7 +2072,7 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
 // An entry of the page's ⋯ menu.
 // The appearance entries sit in a submenu of the dropdown; the phone sheet
 // keeps them behind "Appearance …"; what is rarer is behind "More".
-const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
+const APPEARANCE = ["Change page icon …", "Change cover …", "Full width", "Number captions", "Change font"];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
   const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
@@ -2711,7 +2711,7 @@ const pages: Scene[] = [
     id: "chat-overview",
     group: "Pages",
     title: "Chat – all conversations",
-    covers: ["components/chat/chat-view.tsx"],
+    covers: ["components/chat/chat-view.tsx", "components/chat/row-state.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
@@ -4176,7 +4176,7 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/monitoring/errors");
       const group = page.locator("#errors .mon-errgroup").filter({ hasText: "GalleryExampleError" }).first();
       await group.locator("summary").click();
-      await button(group, "Open GitHub issue").click();
+      await button(group, "Open GitHub issue …").click();
       await waitDialog(page, "GitHub issue: preview");
     },
   },
@@ -5065,7 +5065,7 @@ const editorScenes: Scene[] = [
     covers: ["components/page-icon-picker.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change icon");
+      await pageAction(page, "Change page icon …");
       await waitDialog(page, "Page icon");
     },
   },
@@ -5123,7 +5123,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: url } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.locator(".cover-image-unused").first().waitFor();
     },
   },
@@ -5157,7 +5157,7 @@ const editorScenes: Scene[] = [
       await ctx.command({ action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
       await ctx.open(`#page=${id}`);
       await editor(page).waitFor();
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await page.getByRole("tab", { name: "Image library", exact: true }).click();
       await page.locator(".cover-library-missing").nth(1).waitFor();
     },
@@ -5352,7 +5352,7 @@ const editorScenes: Scene[] = [
     covers: ["components/cover-draw.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
-      await pageAction(page, "Change cover");
+      await pageAction(page, "Change cover …");
       await waitDialog(page, "Choose cover");
       await button(page, "Draw").click();
       await waitDialog(page, "Draw a cover");
@@ -5779,7 +5779,7 @@ const editorScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "Page actions").click();
       await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Change icon", exact: true }).waitFor();
+      await menu(page).getByRole("menuitem", { name: "Change page icon …", exact: true }).waitFor();
     },
   },
   {
@@ -8671,6 +8671,7 @@ const databaseScenes: Scene[] = [
       "components/form-rich-answer.tsx",
       "components/form-questions.tsx",
       "components/form-client.tsx",
+      "components/public-brand.tsx",
       "app/form-rich-text.css",
     ],
     steps: async (page, ctx) => {
@@ -9522,7 +9523,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/move-page-dialog.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Move");
+      await pageAction(page, "Move …");
       await waitDialog(page, "Move page");
     },
   },
@@ -9544,7 +9545,7 @@ const dialogScenes: Scene[] = [
     path: docPath,
     covers: ["components/page-export.tsx"],
     steps: async (page) => {
-      await pageAction(page, "Export");
+      await pageAction(page, "Export …");
       await waitDialog(page, "Export page");
     },
   },
@@ -9565,7 +9566,7 @@ const dialogScenes: Scene[] = [
     title: "Save as template",
     path: docPath,
     steps: async (page) => {
-      await pageAction(page, "Save as template");
+      await pageAction(page, "Save as template …");
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -9909,7 +9910,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant for the instance",
     path: "#settings/instance/general/features",
     steps: async (page) => {
-      await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
+      await page.locator("#modules-off").getByRole("button", { name: "Open assistant …" }).click();
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
@@ -9944,7 +9945,7 @@ const dialogScenes: Scene[] = [
     path: "#settings/features",
     covers: ["components/feature-assistant.tsx"],
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       await assistant.getByText("Work & projects", { exact: true }).click();
@@ -9958,7 +9959,7 @@ const dialogScenes: Scene[] = [
     title: "Feature assistant: the proposal",
     path: "#settings/features",
     steps: async (page) => {
-      await button(page, "Open assistant").click();
+      await button(page, "Open assistant …").click();
       const assistant = dialog(page, "What do you need?");
       await assistant.waitFor();
       const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
@@ -12720,7 +12721,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
       await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click({ button: "right" });
-      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash (#)" }).waitFor();
+      await page.getByRole("menu", { name: /Website relaunch proposal/ }).getByRole("menuitem", { name: "Move to trash" }).waitFor();
       await secondLevel(page);
       await page.getByRole("menuitem", { name: "Download as .eml" }).waitFor();
     },

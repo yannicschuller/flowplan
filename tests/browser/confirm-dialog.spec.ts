@@ -110,8 +110,8 @@ test("a database's view settings and record templates ask before deleting, namin
 
   // A record template: its bin names it, "Verwenden" and the rest are its group's.
   await page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Datensatzvorlagen" }).click();
-  const templates = page.getByRole("dialog", { name: "Datensatzvorlagen", exact: true });
+  await page.getByRole("menuitem", { name: "Eintragsvorlagen" }).click();
+  const templates = page.getByRole("dialog", { name: "Eintragsvorlagen", exact: true });
   await expect(templates.getByRole("group", { name: "Protokoll" }).getByRole("button", { name: "Verwenden" })).toBeVisible();
   await templates.getByRole("button", { name: /Briefing.*löschen/ }).click();
   const ask = page.getByRole("alertdialog", { name: /^Vorlage „Briefing“ löschen\?/ });

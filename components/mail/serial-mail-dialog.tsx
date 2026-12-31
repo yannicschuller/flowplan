@@ -471,7 +471,7 @@ export default function SerialMailDialog({
         )}
         <p className="muted serial-mail-note">
           {t(
-            "Jede Person bekommt ihre eigene Mail, niemand sieht die anderen. Gesendet wird von diesem Browser über dein Mailkonto – lass den Tab offen, bis alles draußen ist. Betreff und Zeitpunkt stehen danach beim Datensatz.",
+            "Jede Person bekommt ihre eigene Mail, niemand sieht die anderen. Gesendet wird von diesem Browser über dein Mailkonto – lass den Tab offen, bis alles draußen ist. Betreff und Zeitpunkt stehen danach beim Eintrag.",
             "Everyone gets their own mail, nobody sees the others. This browser sends through your mail account – keep the tab open until everything is out. Subject and time are noted on the record afterwards.",
           )}
         </p>

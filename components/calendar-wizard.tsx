@@ -816,7 +816,7 @@ function PlaceStep({ draft, change, journals, databases, spaces, icalColor, cale
         {t("Datenbank", "Database")}
         <Select aria-label={t("Datenbank", "Database")} value={draft.pageId} onChange={(e) => change({ pageId: e.target.value, viewId: "" })}>
           <option value="">{t("Datenbank wählen …", "Choose a database …")}</option>
-          {spaces.length > 0 && <option value={NEW_DATABASE}>{t("Neue Datenbank anlegen", "Create a new database")}</option>}
+          {spaces.length > 0 && <option value={NEW_DATABASE}>{t("Neue Datenbank erstellen", "Create a new database")}</option>}
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
@@ -860,7 +860,7 @@ function PlaceStep({ draft, change, journals, databases, spaces, icalColor, cale
       <p className="wizard-hint">
         {fresh &&
           `${t(
-            "Die Datenbank wird beim Verbinden angelegt, mit Datum, Ende, Ort und einer Kalender-Ansicht. Beschreibungen landen auf der Seite des Eintrags.",
+            "Die Datenbank wird beim Verbinden erstellt, mit Datum, Ende, Ort und einer Kalender-Ansicht. Beschreibungen landen auf der Seite des Eintrags.",
             "The database is created when you connect, with date, end, location and a calendar view. Descriptions go to the record's page.",
           )} `}
         {t(

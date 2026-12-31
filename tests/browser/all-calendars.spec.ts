@@ -157,7 +157,7 @@ test("planning from all calendars: a double-click on a time, the + of a day", as
   await page.goto("/#calendars");
   const screen = page.locator(".all-calendars");
   await screen.getByLabel("Kalender: Ansicht", { exact: true }).selectOption("week");
-  const hour = screen.getByRole("button", { name: "Meeting am 2031-03-13 um 09:00 planen" });
+  const hour = screen.getByRole("button", { name: "Meeting am Donnerstag, 13. März um 09:00 planen" });
   await hour.scrollIntoViewIfNeeded();
   // A single click does nothing; a double-click takes the half hour it is on.
   await hour.click({ position: { x: 60, y: 45 } });

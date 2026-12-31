@@ -177,7 +177,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
               })}
             </ol>
             <p className="muted file-versions-note">
-              {versionLimitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
+              {versionLimitsText(data.limits, t)} {t("Wiederherstellen erstellt eine neue Version, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
             </p>
           </>
         )}

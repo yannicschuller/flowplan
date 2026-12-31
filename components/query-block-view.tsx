@@ -583,7 +583,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
                 value={text}
                 maxLength={1000}
                 spellCheck={false}
-                placeholder={'#Projekt -#Erledigt updated:-7d'}
+                placeholder={t("#Projekt -#Erledigt updated:-7d", "#Project -#Done updated:-7d")}
                 onChange={(e) => {
                   setText(e.target.value);
                   set({ query: e.target.value });

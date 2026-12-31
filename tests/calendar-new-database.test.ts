@@ -1,4 +1,4 @@
-// "Neue Datenbank anlegen" in "Kalender verbinden" (#1752,
+// "Neue Datenbank erstellen" in "Kalender verbinden" (#1752,
 // lib/calendar-database.ts): calendarSync.map makes the database with the
 // sync, or neither. Against the local CalDAV mock.
 import { after, test } from "node:test";

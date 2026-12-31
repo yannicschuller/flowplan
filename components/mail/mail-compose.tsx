@@ -80,6 +80,7 @@ type T = (de: string, en: string) => string;
 
 // Reply, reply all or forward of a mail, in the account it came to.
 export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEnvelope, account: MailAccount | null, own: string[], t: T, locale: string, aiText?: string): ComposeDraft {
+  // Goes to others: in the language's own clock, not in the person's.
   const date = (mail.date ?? new Date(envelope.date)).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const sender = mail.from ? mail.from.name || mail.from.address : "";
   const text = mailPlainText(mail);

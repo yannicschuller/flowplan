@@ -309,7 +309,7 @@ async function requireMeetingCaller(user: Identity) {
 async function storedDocument(pageId: string, rowId: string | null) {
   if (rowId) {
     const row = await one<{ id: string; page_id: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, pageId);
-    if (!row) throw new HttpError(404, "Datensatz nicht gefunden.");
+    if (!row) throw new HttpError(404, "Eintrag nicht gefunden.");
     return await ensureRowDocument(row as never);
   }
   const stored = await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId);

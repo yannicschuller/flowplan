@@ -16,7 +16,7 @@ Seiten drucken oder als PDF sichern – mit Druckoptionen, Vorlagen und Seitenum
 | Option | Wirkung |
 | --- | --- |
 | **Titelbild** | Das Cover der Seite oder des Eintrags (beim PDF mit Unterseiten auch die Cover der Kapitel). |
-| **Icon** | Das Seitensymbol bzw. das Symbol eines Datenbankeintrags. |
+| **Symbol** | Das Seitensymbol bzw. das Symbol eines Datenbankeintrags. |
 | **Tags** | Die Tags der Seite. |
 | **Eigenschaften** | Die Eigenschaften der Seite bzw. die Felder eines Eintrags (Tag-Felder eines Eintrags gehören dazu). |
 | **Seitenzahlen** | Eine Seitenzahl unten in der Mitte. |
@@ -36,7 +36,7 @@ In der Flowplan-App für Android, iPhone und iPad öffnet **Drucken** den Druckd
 
 ### Druckvorlagen
 
-Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern“ (alles) und „Sauber für extern“ (ohne Titelbild, Icon, Tags und Eigenschaften, Links wie Text). Im Druckfenster wählst du sie oben unter **Druckvorlage**; ändert sich danach eine Option, steht dort **Eigene Auswahl**.
+Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern“ (alles) und „Sauber für extern“ (ohne Titelbild, Symbol, Tags und Eigenschaften, Links wie Text). Im Druckfenster wählst du sie oben unter **Druckvorlage**; ändert sich danach eine Option, steht dort **Eigene Auswahl**.
 
 - **Als Vorlage speichern …** legt die aktuelle Auswahl als eigene Vorlage an. Eigene Vorlagen umbenennen oder löschen die Stift- und Papierkorb-Knöpfe daneben, verwalten lassen sie sich auch unter **Einstellungen → Drucken / PDF**.
 - **Vorlagen des Arbeitsbereichs** legen Eigentümerinnen und Eigentümer an – im Druckfenster (**Speichern für → Für den Arbeitsbereich**) oder unter **Einstellungen → Arbeitsbereich → Druckvorlagen**. Alle Mitglieder und Gäste können sie wählen, aber nicht ändern; im Druckfenster tragen sie das Abzeichen **Arbeitsbereich**. Mit dem Stern wird eine von ihnen zur **Standardvorlage**: Mit ihr beginnt das Druckfenster für alle, die noch nichts gewählt haben.
@@ -49,12 +49,12 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 
 - **Eine Seite oder ein Eintrag:** in den Seitenaktionen unter **Mehr** bzw. bei einem Eintrag unter **⋯ → PDF herunterladen**.
 - **Einträge einer Datenbank:** **Exportieren → PDF (aktuelle Ansicht)** nimmt die Einträge der Ansicht mit ihren Filtern, ihrer Sortierung und der Suche; sind Einträge ausgewählt, heißt der Punkt **PDF der … ausgewählten Einträge**. Jeder Eintrag wird ein Kapitel mit seinen Eigenschaften und seinem Inhalt.
-- **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren → Als PDF-Datei (.pdf)** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei (.pdf)**.
+- **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren … → Als PDF-Datei (.pdf)** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei (.pdf)**.
 
 Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in der Mitte, Titelbild, Tags und Eigenschaften nach den Druckoptionen. Bei mehreren Seiten oder Einträgen kommen Titelseite und Inhaltsverzeichnis mit echten Seitenzahlen dazu; Links zwischen den Kapiteln springen im PDF, und das PDF hat Lesezeichen. Überschriften, Listen, Aufgaben, Tabellen, Code mit Hervorhebung, Formeln, Hinweise, Spalten, Fußnoten, Bilder, draw.io- und Sankey-Diagramme und Whiteboards kommen mit.
 
 - Enthalten ist nur, was du lesen darfst – Seiten, Einträge, Eigenschaften und Bilder wie bei den anderen Exporten. Verschlüsselte Bereiche lassen sich so nicht exportieren.
-- Schriften: Libertinus Serif und Liberation Sans (je nach **Schrift für Text** und **Schrift für Überschriften**), DejaVu Sans Mono für Code, Noto Sans CJK für Chinesisch (vereinfacht und traditionell; auch japanische Kana, Kanji in chinesischer Form) und Koreanisch {since=0.17.1} und Noto Sans Devanagari für Hindi – im Docker-Image; anderswo legst du die sechs CJK-Schriften in den Ordner, den `FLOWPLAN_CJK_FONT_DIR` nennt, und die zwei Devanagari-Schriften in den, den `FLOWPLAN_DEVANAGARI_FONT_DIR` nennt. Die Schriften des Arbeitsbereichs und Emoji haben sie nicht – dafür bleibt **Drucken / PDF** im Browser. Das **Icon** steht nicht in der PDF-Datei.
+- Schriften: Libertinus Serif und Liberation Sans (je nach **Schrift für Text** und **Schrift für Überschriften**), DejaVu Sans Mono für Code, Noto Sans CJK für Chinesisch (vereinfacht und traditionell; auch japanische Kana, Kanji in chinesischer Form) und Koreanisch {since=0.17.1} und Noto Sans Devanagari für Hindi – im Docker-Image; anderswo legst du die sechs CJK-Schriften in den Ordner, den `FLOWPLAN_CJK_FONT_DIR` nennt, und die zwei Devanagari-Schriften in den, den `FLOWPLAN_DEVANAGARI_FONT_DIR` nennt. Die Schriften des Arbeitsbereichs und Emoji haben sie nicht – dafür bleibt **Drucken / PDF** im Browser. Das **Symbol** steht nicht in der PDF-Datei.
 - Mermaid-Diagramme erscheinen als Code; Funktionsgraphen, Kennzahlen, Abfragen und eingebettete Seiten als Hinweis; eine Formel, die sich nicht setzen lässt, als Code.
 - Grenzen: 200 Seiten, 1.000 Einträge, 2.500 Seiten im PDF und zwei Minuten je Datei – darüber sagt Flowplan Bescheid.
 - Für Skripte mit einem Lese-Token: `GET /api/export/pdf-file?page=<id>` (dazu `&children=1`, `&row=<id>` oder `&view=<id>&q=<Suche>`) bzw. `?space=<id>`, die Druckoptionen als JSON in `print`; ausgewählte Einträge mit `POST /api/export/pdf-file` und `{"pageId": "…", "rowIds": […]}` (siehe [OpenAPI](/openapi)).

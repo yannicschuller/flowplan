@@ -33,7 +33,7 @@ In Tabelle, Liste, Feed, Board und Galerie lassen sich Einträge am **Griff** (�
 
 - Zellen direkt bearbeiten, Einträge über den Titel als Seite öffnen.
 - Spalten an ihrer Überschrift auf eine andere Spalte ziehen – sie landen davor (blaue Linie) –, an den Rändern in der Breite ändern. Auf Touchscreens die Überschrift erst kurz halten. Ein Rechtsklick öffnet [ihr Menü](/properties-and-formulas#menue-der-spaltenueberschrift).
-- **Fußzeile** {since=0.15.0}: **Neue Zeile**, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.
+- **Fußzeile** {since=0.15.0}: **Neuer Eintrag**, darunter eine schmale Zeile mit Anzahl und Berechnungen unter ihren Spalten.
 - **Gruppieren:** Chip **Gruppieren** → **Gruppieren nach** (voreingestellt **Keine Gruppierung**) gruppiert die Tabelle, **Untergruppen nach** fügt eine Ebene hinzu und **Weitere Ebenen …** bis zu fünf. Gruppen lassen sich einklappen und zeigen Zusammenfassungen.
 - **Spalten fixieren** {since=0.15.0}: Die Titelspalte bleibt beim seitlichen Scrollen stehen. **Spalte fixieren** im [Spaltenmenü](/properties-and-formulas#menue-der-spaltenueberschrift) hält weitere links fest, **Fixierung lösen** gibt sie frei; ihre Zellen bleiben bearbeitbar. Auf dem Smartphone bleibt nur die erste (höchstens 40 % breit).
 - **Seiten** {since=0.15.0} unter **Ansicht konfigurieren**: 20 bis 200 Einträge pro Seite statt Nachladen beim Scrollen, Blättern in der Fußzeile („1–50 von 65.904“). Neue Suche, Filter und Sortierung beginnen auf Seite 1.
@@ -102,7 +102,7 @@ Mit dem **Kalender-Sync** hältst du eine Ansicht mit Datum und einen Kalender i
 
 :::
 
-Noch keine Datenbank? Wähle in **Kalender verbinden** unter **Wo** „Neue Datenbank anlegen“. {since=0.17.0}
+Noch keine Datenbank? Wähle in **Kalender verbinden** unter **Wo** „Neue Datenbank erstellen“. {since=0.17.0}
 
 Was synchronisiert wird:
 
@@ -187,6 +187,6 @@ Zum Lesen braucht man Zugriff auf Dokument und Quelle. Die Einbettung erteilt ke
 Steht die verknüpfte Datenbank im Inhalt eines Eintrags, kann ihr Filter auf den Eintrag selbst zeigen: Wähle bei einer Relation zur Datenbank des Eintrags den Wert **Dieser Eintrag**. Im Inhalt eines Projekts zeigt eine Ansicht der Aufgaben mit *Projekt ist Dieser Eintrag* dann nur die Aufgaben dieses Projekts. Alle Aufgaben bleiben in einer gemeinsamen Datenbank.
 
 - **Neu** in dieser Ansicht verknüpft die neue Aufgabe gleich mit dem Projekt, auch wenn die Relation in der Ansicht ausgeblendet ist.
-- In einer **Datensatzvorlage** bleibt *Dieser Eintrag* ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.
+- In einer **Eintragsvorlage** bleibt *Dieser Eintrag* ein Verweis auf den jeweiligen Eintrag: Jedes Projekt, das du aus der Vorlage anlegst, zeigt seine eigenen Aufgaben.
 - Beim Einfügen mit `/db` legt **Nur Einträge zeigen, die mit diesem Eintrag verknüpft sind** den Filter in einem Schritt an, mit der ersten Relation der gewählten Datenbank zu diesem Eintrag.
 - Du siehst nur Einträge, die du auch in der Quelle sehen darfst. Auf einer normalen Seite steht *Dieser Eintrag* für keinen Eintrag; ein Hinweis in der Einbettung sagt das.

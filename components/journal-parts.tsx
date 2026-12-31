@@ -717,7 +717,7 @@ export function JournalSettingsDialog({
               role="switch"
               label={t("An diesem Tag erledigt", "Completed this day")}
               hint={t(
-                "Unter jedem Tag die Datensätze aus Datenbanken, die an diesem Tag erledigt wurden – nur solche, die du sehen darfst. Wird nicht in den Tag kopiert.",
+                "Unter jedem Tag die Einträge aus Datenbanken, die an diesem Tag erledigt wurden – nur solche, die du sehen darfst. Wird nicht in den Tag kopiert.",
                 "Below each day the database records completed that day – only those you may see. Nothing is copied into the day.",
               )}
               checked={options.completed !== false}
@@ -1218,7 +1218,7 @@ export function JournalReview({
             </section>
           )}
           <section>
-            <h3>{t("Tage", "days")}</h3>
+            <h3>{t("Tage", "Days")}</h3>
             <div className="journal-review-days">
               {review.days.map((day) => (
                 <button key={day.id} type="button" className="chip" onClick={() => onOpen(day.id)}>

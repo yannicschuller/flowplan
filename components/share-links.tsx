@@ -121,7 +121,7 @@ export function ShareLinks({
                   "Everyone with a link sees only this record – no other records and not the database. Edit allows changes to the document and visible properties. Guest comments appear only on the link they were written through, and to members.",
                 )
               : t(
-                  "Jeder mit einem Link erhält dessen Rechte, auch ohne Anmeldung. Bearbeiten erlaubt Änderungen an Titel, Dokumenten und sichtbaren Datensatzeigenschaften. Gastkommentare erscheinen nur auf dem Link, über den sie geschrieben wurden, und bei Mitgliedern.",
+                  "Jeder mit einem Link erhält dessen Rechte, auch ohne Anmeldung. Bearbeiten erlaubt Änderungen an Titel, Dokumenten und sichtbaren Eigenschaften der Einträge. Gastkommentare erscheinen nur auf dem Link, über den sie geschrieben wurden, und bei Mitgliedern.",
                   "Everyone with a link gets its permissions, even without signing in. Edit allows changes to the title, documents and visible record properties. Guest comments appear only on the link they were written through, and to members.",
                 )
           }

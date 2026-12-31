@@ -101,7 +101,7 @@ In den [Kanaleinstellungen](#kanaleinstellungen) schaltest du eine Unterhaltung 
 
 Wie Benachrichtigungen dich erreichen (Posteingang, Push, E-Mail), stellst du wie gewohnt unter [Benachrichtigungen](/notifications) ein. Chatnachrichten kommen standardmäßig nur per Push, Erwähnungen auch in den Posteingang.
 
-In den [Apps für iPhone, iPad und Android](/mobile-apps) beantwortet **Antworten** eine Nachricht direkt aus ihrer Mitteilung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet **Teilen** in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die [Desktop-App](/desktop-app#anrufe-in-der-desktop-app) zeigt Chatnachrichten und Erwähnungen als Mitteilung, außer bei Nicht stören und in Ruhezeiten.
+In den [Apps für iPhone, iPad und Android](/mobile-apps) beantwortet **Antworten** eine Nachricht direkt aus ihrer Benachrichtigung – in ihren Thread, wenn sie dort eine Antwort war. Auf Android bietet **Teilen** in einer anderen App auch deine Unterhaltungen an: Text, Links und Dateien werden dort zu einer Nachricht. Die [Desktop-App](/desktop-app#anrufe-in-der-desktop-app) zeigt Chatnachrichten und Erwähnungen als Benachrichtigung, außer bei Nicht stören und in Ruhezeiten.
 
 ## Anwesenheit und Status {since=0.14.0}
 

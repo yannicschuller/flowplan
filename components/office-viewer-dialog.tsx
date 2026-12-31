@@ -17,6 +17,7 @@ import { useLocale, useT } from "./i18n";
 import { OfficeEditLink } from "./office-edit-link";
 import { useViewerDialog } from "./use-viewer-dialog";
 import { localeTag } from "@/lib/i18n";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { isPresentationKind, listNumbers, officeImageUrl, officeKindOf, officePreviewUrl, type OfficeBlock, type OfficePreview } from "@/lib/office-files";
 import "@/app/viewer3d.css";
 import "@/app/office-viewer.css";
@@ -100,6 +101,7 @@ function Blocks({ blocks, src }: { blocks: OfficeBlock[]; src: string }) {
 
 export default function OfficeViewerDialog({ src, title, onClose }: { src: string; title: string; onClose: () => void }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const locale = localeTag(useLocale());
   const name = title || "Office";
   const kind = officeKindOf(name);
@@ -270,13 +272,13 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
       </div>
       {slides && count > 0 && (
         <footer className="office-pager">
-          <button type="button" className="viewer3d-tool" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t("Vorherige Folie", "Previous slide")} title={t("Vorherige Folie (←)", "Previous slide (←)")}>
+          <button type="button" className="viewer3d-tool" onClick={() => go(index - 1)} disabled={index === 0} aria-label={t("Vorherige Folie", "Previous slide")} title={t("Vorherige Folie", "Previous slide") + keyHints.suffix("ArrowLeft")}>
             <CaretLeft size={18} aria-hidden />
           </button>
           <span className="office-pager-count" role="status" aria-label={t(`Folie ${number(index + 1)} von ${number(count)}`, `Slide ${number(index + 1)} of ${number(count)}`)}>
             {number(index + 1)} / {number(count)}
           </span>
-          <button type="button" className="viewer3d-tool" onClick={() => go(index + 1)} disabled={index >= count - 1} aria-label={t("Nächste Folie", "Next slide")} title={t("Nächste Folie (→)", "Next slide (→)")}>
+          <button type="button" className="viewer3d-tool" onClick={() => go(index + 1)} disabled={index >= count - 1} aria-label={t("Nächste Folie", "Next slide")} title={t("Nächste Folie", "Next slide") + keyHints.suffix("ArrowRight")}>
             <CaretRight size={18} aria-hidden />
           </button>
         </footer>

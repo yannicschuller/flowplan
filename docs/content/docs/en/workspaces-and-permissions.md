@@ -48,7 +48,7 @@ Say you build websites for clients A, B and C. Where does each one go?
   - **tags and page properties** – they can apply to [one space only](/page-tags#scope-workspace-or-space).
 - **Sub-pages** in one space when none of this differs. Single pages can still be shared on their own, and you can [focus a branch](/pages-and-spaces#focus-a-branch-in-the-sidebar) in the sidebar.
 
-For clients A, B and C you work on alone: one workspace, one private space "Clients" with a page for each client and the briefs, notes and a tasks database below it. If client B is to read along, or A's pages should go into a Git repository of their own, give that client a space of its own. Pages can be moved into another space later (**Move** in the page menu), so starting simple costs nothing.
+For clients A, B and C you work on alone: one workspace, one private space "Clients" with a page for each client and the briefs, notes and a tasks database below it. If client B is to read along, or A's pages should go into a Git repository of their own, give that client a space of its own. Pages can be moved into another space later (**Move …** in the page menu), so starting simple costs nothing.
 
 ## Roles
 

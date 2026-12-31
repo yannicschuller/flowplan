@@ -4,7 +4,7 @@ import { test, expect } from "@playwright/test";
 // filtered on a location. Ticking folds a record into "Erledigt (n)" of its
 // group, unticking brings it back; "+ Hinzufügen" creates a record with the
 // group's aisle and the filter's location; "Alle wieder öffnen" and
-// "Erledigte löschen" act on the done records after asking. The fold of
+// "Erledigte in den Papierkorb" act on the done records after asking. The fold of
 // "Erledigt" stays after a reload (kept in the account).
 test("a checklist ticks, adds with group and filter values, folds and tidies up", async ({ page }, testInfo) => {
   const errors: string[] = [];
@@ -106,10 +106,10 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   await expect(list.getByRole("checkbox", { name: "Butter abhaken" })).not.toBeChecked();
   await expect(list.getByRole("checkbox", { name: "Joghurt abhaken" })).not.toBeChecked();
 
-  // "Erledigte löschen" moves the done records to the trash.
+  // "Erledigte in den Papierkorb" moves the done records to the trash.
   await list.getByRole("checkbox", { name: "Butter abhaken" }).click();
-  await list.getByRole("button", { name: "Erledigte löschen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
+  await list.getByRole("button", { name: "Erledigte in den Papierkorb" }).click();
+  await page.getByRole("alertdialog", { name: "Den erledigten Eintrag in den Papierkorb legen?" }).getByRole("button", { name: "In den Papierkorb" }).click();
   await expect(list.getByText("Butter")).toHaveCount(0);
   await expect(list.getByText("Joghurt")).toBeVisible();
   expect(errors).toEqual([]);
@@ -145,5 +145,5 @@ test("a checklist is read-only where records cannot be changed", async ({ page }
   const list = page.getByRole("region", { name: "Checkliste" });
   await expect(list.getByRole("checkbox", { name: "Pass abhaken" })).toBeDisabled();
   await expect(list.getByRole("textbox")).toHaveCount(0);
-  await expect(list.getByRole("button", { name: "Erledigte löschen" })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Erledigte in den Papierkorb" })).toHaveCount(0);
 });

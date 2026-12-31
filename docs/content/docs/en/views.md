@@ -33,7 +33,7 @@ In tables, lists, feeds, boards and galleries, records can be dragged by their *
 
 - Edit cells directly; open records as a page via their title.
 - Drag columns by their header onto another column – they land before it (blue line) – and resize them at their edges. On touch screens, hold the header briefly first. Right-click it for [its menu](/properties-and-formulas#column-header-menu).
-- **Footer** {since=0.15.0}: **New row**, below it one slim line with the count and each column's calculation under it.
+- **Footer** {since=0.15.0}: **New record**, below it one slim line with the count and each column's calculation under it.
 - **Grouping:** the **Group** chip → **Group by** (**No grouping** by default) groups the table, **Sub-groups by** adds a level and **More levels …** up to five. Groups fold and show summaries.
 - **Freeze columns** {since=0.15.0}: the title column stays in place while the table scrolls sideways. **Freeze column** in the [column menu](/properties-and-formulas#column-header-menu) keeps more at the left, **Unfreeze column** lets them go; their cells stay editable. On a phone only the first stays (at most 40 % wide).
 - **Pages** {since=0.15.0} under **Configure view**: 20 to 200 records per page instead of loading while scrolling, turned in the footer ("1–50 of 65,904"). A new search, filter or sort starts on page 1.

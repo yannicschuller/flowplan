@@ -506,7 +506,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
             <div className="inbox-sort-actions">
               <button type="button" className="button danger" onClick={() => void remove()} disabled={busy} aria-keyshortcuts="Delete">
                 <Trash size={16} aria-hidden="true" />
-                {t("Löschen", "Delete")}
+                {t("In den Papierkorb", "Move to trash")}
               </button>
               <button type="button" className="button" onClick={skip} disabled={busy} aria-keyshortcuts="ArrowRight">
                 <ArrowRight size={16} aria-hidden="true" />

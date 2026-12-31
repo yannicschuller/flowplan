@@ -333,6 +333,8 @@ test("polls: moderators start them, everyone votes (guests too), anonymous ones 
   const r = polls.resultLines({ ...when, options: when.options }, ct);
   assert.equal(r.head, "Umfrage: Wann?");
   assert.deepEqual(r.lines, ["Montag: 1 (33 %) (Vera)", "Dienstag: 1 (33 %) (Gina)", "Mittwoch: 2 (67 %) (Vera, Ben)"]);
+  assert.match(r.foot, /^3 Stimmen/);
+  assert.match(polls.resultLines({ ...when, voters: 1 }, ct).foot, /^1 Stimme(?!n)/);
   await guestCall.guestLeaveCall(auth, call.id, gc);
   for (const [who, c] of [[ben, bc], [vera, vc], [mara, mc]] as const) await store.leaveCall(who, call.id, c);
   // The call ended: its polls are gone.

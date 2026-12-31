@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUUpLeft, Check, CheckCircle, PencilLine, Trash, X } from "@phosphor-icons/react";
 import type { CommentsSlice, SelectionCapture, TrackChangesSlice } from "superdoc/ui";
-import { useLocale, useT } from "../../i18n";
+import { useT } from "../../i18n";
 import { Avatar } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { replaced } from "./replaced";
 import { isComment, type DocView } from "./view";
 
@@ -17,7 +18,6 @@ type Change = TrackChangesSlice["items"][number];
 
 export function Review({ view, me, readOnly, run, draft, endDraft, close }: { view: DocView; me: { name: string }; readOnly: boolean; run: (act: (view: DocView) => unknown, focus?: boolean) => void; draft: NewComment | null; endDraft: () => void; close: () => void }) {
   const t = useT();
-  const locale = useLocale();
   const [comments, setComments] = useState<Comment[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [active, setActive] = useState<string[]>([]);
@@ -42,7 +42,7 @@ export function Review({ view, me, readOnly, run, draft, endDraft, close }: { vi
   }, [comments]);
   const when = (time: number | string | undefined) => {
     const date = time ? new Date(time) : null;
-    return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(locale, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "";
+    return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short", year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "";
   };
   // Two people of one name get a code behind it in the file.
   const by = (name: string | undefined, time: number | string | undefined) => (

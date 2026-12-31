@@ -144,7 +144,7 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
       </div>
       <div className="ws-field">
         <label htmlFor="inbound-senders">{t("Erlaubte Absender", "Allowed senders")}</label>
-        <input id="inbound-senders" required={!everyone} value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="@firma.de, ada@example.org" aria-describedby="inbound-senders-hint" />
+        <input id="inbound-senders" required={!everyone} value={senders} onChange={(e) => setSenders(e.target.value)} placeholder={t("@firma.de, ada@example.org", "@company.com, ada@example.org")} aria-describedby="inbound-senders-hint" />
         <small id="inbound-senders-hint">{t("Adressen oder ganze Domains (@firma.de), durch Komma getrennt.", "Addresses or whole domains (@company.com), separated by commas.")}</small>
       </div>
       <label className="ws-check">

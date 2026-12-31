@@ -20,7 +20,7 @@ test("a page moves into another workspace from the page menu", async ({ page }, 
   });
   await page.goto(`/#page=${moving.id}`);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
-  await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Verschieben …", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
   // Until the target workspace's spaces are there, "Verschieben" waits: it
   // used to send the page into its old space while the app followed it into

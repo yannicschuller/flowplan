@@ -17,7 +17,7 @@ Displays are off until an administrator switches on **Allow displays** under **S
 Every member pairs displays of their own under **Settings → Offline & devices → Displays**, such as the TV or Apple TV at home. Enter the code the screen shows there, or scan its QR code, and choose a workspace and a name. Then you set its [content](#content-and-read-rights) and [times](#times) and send it [messages](#message-identify-remove), as on any other display.
 
 - You see and change only displays you paired yourself, ten at most. Guests can't pair any.
-- If you leave the workspace or your account is deactivated, the display no longer shows your content and messages. You can still remove it.
+- If you leave the workspace or your account is blocked, the display no longer shows your content and messages. You can still remove it.
 - You can [present documents and whiteboards](/reading-and-presenting#show-on-a-display) on your displays right away and [send calls to them](#sending-a-call-to-a-display), in the workspace you paired them in. Others can't.
 - Displays for rooms and doors, the room overview and opening a display for everybody's presentations are up to the administrators.
 
@@ -54,7 +54,7 @@ The device stays paired, even after a restart. For permanent use, set up the bro
 
 Under **Edit → Content** you put the playlist together: dashboards, announcements (a database view), calendars, boards, documents, whiteboards as pictures, the room overview, a welcome page with guests and a picture from the media library, and QR codes. Every item can have a duration of its own, otherwise the **Rotation** applies.
 
-- You share content **with your own read rights**. Properties that only some people may read and private records are never shown, not even if you see them yourself. If you lose access, leave the workspace or your account is deactivated, the content disappears from the display. The list says with whose rights a display shows things.
+- You share content **with your own read rights**. Properties that only some people may read and private records are never shown, not even if you see them yourself. If you lose access, leave the workspace or your account is blocked, the content disappears from the display. The list says with whose rights a display shows things.
 - **Show with my rights** takes over content somebody else assigned.
 - Pages of end-to-end encrypted spaces, behind a journal PIN or with page protection can't be shown, not later either.
 - You don't see the titles of pages you may not read, not even in the administration.

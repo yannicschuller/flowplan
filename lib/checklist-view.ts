@@ -131,7 +131,7 @@ export function canTick(row: Pick<Row, "role">, who: { editable: boolean; readOn
   return ![...(who.readOnlyFields || [])].includes(rule.field.id);
 }
 
-// "Erledigte löschen" (one-off lists: into the trash, with "Undo") and
+// "Erledigte in den Papierkorb" (one-off lists: into the trash, with "Undo") and
 // "Alle wieder öffnen" (reusable lists, with "Undo"): the commands for the
 // done records this person may change. Online: rows.bulk in batches of at
 // most ROWS_BULK_MAX (all or nothing per batch, the workspace offers "Undo");

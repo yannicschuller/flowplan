@@ -102,7 +102,7 @@ Der Pfeil neben **Senden** bietet **Später senden …** (die Mail wartet in **E
 
 Die **Signatur** legst du je Konto unter **Konto bearbeiten** fest, als Text oder HTML. In Antworten steht sie über dem Zitat oder, mit **Unter dem Zitat**, am Ende. Eine HTML-Signatur geht als HTML-Teil der Mail hinaus.
 
-**Textbausteine** legst du in den Mail-Einstellungen an. Beim Schreiben tippst du `/` und den Anfang des Namens, oder du klickst auf **Textbaustein einfügen**. Unter **Kontakte aus Datenbank** wählst du eine Datenbank, deren Datensätze (Titel und E-Mail-Eigenschaften) als Empfänger vorgeschlagen werden. All das liegt verschlüsselt in deinem Mail-Tresor.
+**Textbausteine** legst du in den Mail-Einstellungen an. Beim Schreiben tippst du `/` und den Anfang des Namens, oder du klickst auf **Textbaustein einfügen**. Unter **Kontakte aus Datenbank** wählst du eine Datenbank, deren Einträge (Titel und E-Mail-Eigenschaften) als Empfänger vorgeschlagen werden. All das liegt verschlüsselt in deinem Mail-Tresor.
 
 ## Suchen {since=0.16.0}
 
@@ -114,12 +114,12 @@ Im Menü **…** einer Mail unter **In Flowplan übernehmen** {since=0.18.0}:
 
 - **Als Aufgabe …** erstellt eine Aufgabe in **Meine Aufgaben** mit dem Betreff als Titel, auf Wunsch mit Fälligkeit. Nur der Titel wird gespeichert.
 - **Als Seite …** erstellt eine Seite mit Absender, Datum und dem Text der Mail als Zitat.
-- **Zu Datensatz …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
+- **Als Eintrag …** macht daraus einen Eintrag einer Datenbank deiner Wahl.
 - **In Seite einfügen …** fügt eine Mail-Karte in ein Dokument ein (siehe unten).
 
 Was du so in Flowplan speicherst, ist eine **normale Seite oder Aufgabe**: Sie liegt unverschlüsselt auf dem Server und ist für alle sichtbar, die Zugriff auf den Ort haben. Der Dialog sagt das jedes Mal.
 
-Am Datensatz eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-datensatz)).
+Am Eintrag eines Kontakts siehst du die Mails mit ihm und hängst einzelne an ([CRM mit Flowplan](/crm#mails-am-eintrag)).
 
 ## Mail-Karten in Seiten {since=0.16.0}
 

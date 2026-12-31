@@ -772,14 +772,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           </div>
           {!conv.loaded ? (
             <LoadState error={null} onRetry={conv.retry}>
-              <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+              <p className="chat-loading muted">{t("Lädt …", "Loading …")}</p>
             </LoadState>
           ) : (
             renderList(conv.messages, false)
           )}
           {conv.hasNewer && (
             <div ref={bottom}>
-              <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+              <p className="chat-loading muted">{t("Lädt …", "Loading …")}</p>
             </div>
           )}
           {!conv.hasNewer && seenBy.length > 0 && (
@@ -871,7 +871,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (
               <LoadState size="sm" error={threadState.error} onRetry={() => void threadState.reload()}>
-                <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
+                <p className="chat-loading muted">{t("Lädt …", "Loading …")}</p>
               </LoadState>
             )}
           </div>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { GuestMeeting } from "@/components/scheduling/guest-meeting";
 
 // A meeting's guest link (#953, lib/scheduling/guests.ts): no account, no
@@ -8,5 +9,5 @@ export const metadata: Metadata = { title: "Meeting", robots: { index: false, fo
 
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  return <GuestMeeting token={token} />;
+  return <GuestMeeting token={token} footer={<PublicLegalFooter />} />;
 }

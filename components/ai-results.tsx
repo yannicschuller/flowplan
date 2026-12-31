@@ -496,7 +496,7 @@ export function AiResultsPanel({
             </button>
             {phase === "error" && (
               <button type="button" className="button" onClick={() => void load(true)}>
-                {t("Erneut", "Retry")}
+                {t("Erneut versuchen", "Try again")}
               </button>
             )}
             {(phase === "review" || phase === "running") && items.some(usable) && (

@@ -29,10 +29,10 @@ test("apply shows at once, commit resolves, a failure rolls back and reports", a
     onError: (e) => errors.push(e),
   });
   assert.equal(value, "newer", "visible before the server answered");
-  request.reject(new Error("Datensatz wurde geändert. Bitte neu laden."));
+  request.reject(new Error("Eintrag wurde geändert. Bitte neu laden."));
   assert.equal(await pending, undefined);
   assert.equal(value, "new", "rolled back");
-  assert.equal((errors[0] as Error).message, "Datensatz wurde geändert. Bitte neu laden.");
+  assert.equal((errors[0] as Error).message, "Eintrag wurde geändert. Bitte neu laden.");
 
   // Without onError the failure is thrown (after the rollback).
   await assert.rejects(

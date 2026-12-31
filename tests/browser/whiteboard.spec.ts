@@ -444,6 +444,8 @@ test("comment pins, tables, voting, timer and full screen", async ({
     .getByRole("dialog", { name: "Abstimmung" })
     .getByRole("button", { name: "Abstimmung starten" })
     .click();
+  // Without words of its own an element is called what it is.
+  await expect(wb.getByRole("button", { name: "Stimme für Tabelle: 0" })).toBeVisible();
   await wb.getByRole("button", { name: /Stimme für Option A: 0/ }).click();
   await expect(
     wb.getByRole("button", { name: /Stimme für Option A: 1/ }),

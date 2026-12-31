@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ page: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await bookingPage((await params).page);
-  return { title: page?.name ?? "Flowplan", robots: { index: false, follow: false } };
+  return { ...(page && { title: page.name }), robots: { index: false, follow: false } };
 }
 
 export default async function Page({ params, searchParams }: Props) {

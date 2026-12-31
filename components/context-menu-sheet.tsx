@@ -7,7 +7,7 @@ import { CaretLeft, CaretRight, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { useBackLayer } from "./use-back-layer";
-import type { ContextMenuItem, ContextMenuLevel } from "./context-menu";
+import { MenuShortcut, type ContextMenuItem, type ContextMenuLevel } from "./context-menu";
 import { nextMenuIndex } from "@/lib/menu-keys";
 
 // Up and Down move between the rows, as in the floating menu.
@@ -86,6 +86,7 @@ export function ContextMenuSheet({ title, items, onClose }: { title: string; ite
               {item.icon}
               <span>{item.label}</span>
               {item.hint && <span className="dropdown-item-hint">{item.hint}</span>}
+              {item.shortcut && <MenuShortcut combo={item.shortcut} />}
               {item.checked && <Check size={16} weight="bold" className="menu-sheet-check" aria-hidden />}
             </button>
           ),

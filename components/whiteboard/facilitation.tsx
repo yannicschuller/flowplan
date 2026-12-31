@@ -322,7 +322,7 @@ export function useFacilitation(o: FacilitationOptions) {
     !item
       ? t("Element nicht mehr auf dem Whiteboard", "Element no longer on the whiteboard")
       : item.type === "card"
-        ? o.rowCards.get(item.rowId || "")?.title || t("Datensatz", "Record")
+        ? o.rowCards.get(item.rowId || "")?.title || t("Eintrag", "Record")
         : item.text?.trim() || t("Zettel ohne Text", "Note without text");
   const targets = useMemo(() => {
     const chosen = o.items.filter((i) => o.selection.has(i.id));
@@ -549,7 +549,7 @@ export function useFacilitation(o: FacilitationOptions) {
           <p>
             {targets.length
               ? t(`${targets.length} Elemente werden nacheinander geschätzt.`, `${targets.length} elements are estimated one after another.`)
-              : t("Wähle zuerst Zettel, Datensatzkarten oder einen Rahmen aus.", "First select notes, record cards or a frame.")}
+              : t("Wähle zuerst Zettel, Eintragskarten oder einen Rahmen aus.", "First select notes, record cards or a frame.")}
           </p>
           <form
             onSubmit={(e) => {

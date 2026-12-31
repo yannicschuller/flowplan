@@ -3,10 +3,10 @@ import { useT } from "./i18n";
 import { useState } from "react";
 import {
   iconColors,
-  iconLibrary,
   libraryIconValue,
   parseLibraryIcon,
 } from "@/lib/icon-library";
+import { iconColorLabel, libraryIconNames } from "./icon-names";
 import { libraryIcons } from "./library-icons";
 
 // Symbols from the icon library in one of ten colours. `tinted` (tag
@@ -27,13 +27,7 @@ export function IconLibraryPicker({
     selected?.color || iconColors[1][1],
   );
   const [query, setQuery] = useState("");
-  const term = query.trim().toLocaleLowerCase("de");
-  const names = Object.keys(iconLibrary).filter(
-    (name) =>
-      !term ||
-      name.toLowerCase().includes(term) ||
-      iconLibrary[name].includes(term),
-  );
+  const icons = libraryIconNames(t, query);
   return (
     <div className={`icon-library${tinted ? " icon-library-tinted" : ""}`}>
       <input
@@ -45,13 +39,13 @@ export function IconLibraryPicker({
       />
       {!tinted && (
         <div className="icon-colors" role="radiogroup" aria-label={t("Symbolfarbe", "Icon colour")}>
-          {iconColors.map(([label, value]) => (
+          {iconColors.map(([, value]) => (
             <button
               key={value}
               type="button"
               role="radio"
               aria-checked={color === value}
-              aria-label={t(`Farbe ${label}`, `Colour ${label}`)}
+              aria-label={t(`Farbe ${iconColorLabel(value, t)}`, `Colour ${iconColorLabel(value, t)}`)}
               className="icon-color"
               style={{ background: value }}
               onClick={() => setColor(value)}
@@ -60,7 +54,7 @@ export function IconLibraryPicker({
         </div>
       )}
       <div className="icon-grid" role="listbox" aria-label={t("Symbole", "Icons")}>
-        {names.map((name) => {
+        {icons.map(({ name, label, words }) => {
           const Symbol = libraryIcons[name];
           const value = tinted ? `icon:${name}` : libraryIconValue(name, color);
           return (
@@ -69,15 +63,15 @@ export function IconLibraryPicker({
               type="button"
               role="option"
               aria-selected={current === value}
-              aria-label={t(`Symbol ${name}`, `Icon ${name}`)}
-              title={iconLibrary[name]}
+              aria-label={t(`Symbol ${label}`, `Icon ${label}`)}
+              title={words}
               onClick={() => onSelect(value)}
             >
               {tinted ? <Symbol size={22} weight="bold" /> : <Symbol size={22} color={color} weight="duotone" />}
             </button>
           );
         })}
-        {!names.length && <p className="muted">{t("Kein Symbol gefunden.", "No icon found.")}</p>}
+        {!icons.length && <p className="muted">{t("Kein Symbol gefunden.", "No icon found.")}</p>}
       </div>
     </div>
   );

@@ -898,7 +898,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       fields = (
         <>
           <PagePicker label={t("Seite", "Page")} value={c.pageId} pages={linkable} onChange={(id) => set({ pageId: id })} />
-          <Toggle label={t("Vorschau und Unterseiten zeigen", "Show a preview and sub pages")} checked={!!c.preview} onChange={(v) => set({ preview: v })} />
+          <Toggle label={t("Vorschau und Unterseiten zeigen", "Show a preview and sub-pages")} checked={!!c.preview} onChange={(v) => set({ preview: v })} />
         </>
       );
       break;

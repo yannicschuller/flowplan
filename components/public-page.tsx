@@ -96,8 +96,8 @@ import { appOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 import { pageRole } from "@/lib/permissions";
 import { compactHeaderOn } from "@/lib/compact-header";
-import { publicBranding } from "@/lib/publication-meta";
-import { requestBrand } from "@/lib/branding";
+import { brandHead, publicBranding } from "@/lib/publication-meta";
+import { PublicBrand } from "./public-brand";
 
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
@@ -153,10 +153,7 @@ export async function PublishedPage(props: PublishedPageProps) {
     const t = await serverT();
     return (
       <main className="public-page share-gate">
-        <a href="/" className="public-brand">
-          {/* The host's or the instance's own logo (#1127), else Flowplan's name. */}
-          <PublicBrandLogo logo={(await requestBrand())?.logo ?? null} alt={t("Startseite", "Home")} /> <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
-        </a>
+        <PublicBrand brand={await brandHead()} place={t("Geteilte Seite", "Shared page")} />
         <section className="share-gate-card">
           {state === "expired" ? (
             <>
@@ -221,9 +218,7 @@ async function renderPublishedPage({
   if (await moduleOff(pageModule(page)))
     return (
       <main className="public-page">
-        <a className="public-brand" href="/">
-          flowplan
-        </a>
+        <PublicBrand brand={await brandHead(root.workspace_id)} />
         <h1>{page.title || t("Ohne Titel", "Untitled")}</h1>
         <p>{t("Diese Seite ist nicht verfügbar: Seiten dieser Art sind auf dieser Instanz ausgeschaltet.", "This page is not available: pages of this kind are switched off on this instance.")}</p>
       </main>
@@ -445,11 +440,12 @@ async function renderPublishedPage({
             <img src={branding.logo} alt={branding.own ? branding.workspaceName : siteTitle} />
             {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
-        ) : (
+        ) : customHost ? (
           <a href="/" className="public-brand">
-            {customHost ? siteTitle : "flowplan"}{" "}
-            {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
+            {siteTitle}
           </a>
+        ) : (
+          <PublicBrand brand={{ logo: null, name: branding.siteName }} place={t("Geteilte Seite", "Shared page")} />
         )}
         <PublicThemeToggle />
       </header>
@@ -1021,12 +1017,4 @@ async function publicStudySection({
       memberHref={memberHref}
     />
   );
-}
-
-// The logo of a page before its content is known (a link's password or
-// end): the host's or the instance's own (#1127), else Flowplan's name.
-function PublicBrandLogo({ logo, alt }: { logo: string | null; alt: string }) {
-  if (!logo) return <>flowplan</>;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className="public-brand-logo" src={logo} alt={alt} />;
 }

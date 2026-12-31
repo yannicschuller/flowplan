@@ -270,7 +270,7 @@ export async function applyPageTemplate(
     )
       throw new HttpError(
         400,
-        "Doppelte Eigenschaft, Ansicht oder Datensatz-ID in Vorlage.",
+        "Doppelte Eigenschaft, Ansicht oder Eintrags-ID in Vorlage.",
       );
     const rowMap = new Map([...source.rows, ...(source.rowTemplates || [])].flatMap((r) => (r.id ? [[r.id, id()] as const] : [])));
     const nextFields = copiedRequiredRules(await mapAsync(fields, async (f): Promise<Field> => {
@@ -367,7 +367,7 @@ export async function applyPageTemplate(
       rows.some((r) => JSON.stringify(r.cells).length > 200000) ||
       templates.some((t) => JSON.stringify(t.cells).length > 200000)
     )
-      throw new HttpError(413, "Datensatz in Vorlage zu groß.");
+      throw new HttpError(413, "Eintrag in Vorlage zu groß.");
     if ((await hiddenRowIds(user, page)).size)
       throw new HttpError(
         403,

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import EmailChangeLink from "@/components/email-change-link";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("E-Mail-Adresse ändern · Flowplan", "Change e-mail address · Flowplan"),
+    title: await brandedTitle((await serverT())("E-Mail-Adresse ändern", "Change e-mail address")),
     referrer: "no-referrer",
   };
 }

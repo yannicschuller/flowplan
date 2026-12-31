@@ -337,6 +337,10 @@ export async function workspaceBrandingView(user: Identity, workspaceId: unknown
   return { assets: uploadsOf(await assetUrls(row?.id)) };
 }
 
+// A page's title in the tab, with the app's own name (the host's or the
+// instance's, #1127) behind it.
+export const brandedTitle = async (title: string) => `${title} · ${(await requestBrand())?.appName || DEFAULT_APP_NAME}`;
+
 // The branding of the request being answered (server pages); Flowplan's
 // own when anything fails.
 export async function requestBrand(): Promise<Brand | null> {

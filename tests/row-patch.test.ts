@@ -83,11 +83,11 @@ test("row.update: answers with the version, applies an untouched patch, refuses 
   );
   assert.deepEqual([(await row()).cells.title, (await row()).cells.status, (await row()).version], ["test", "In Arbeit", 3]);
   // Without a base an older version stays refused (API clients as before).
-  await assert.rejects(async () => await act({ action: "row.update", pageId, rowId, version: 1, cells: { priority: "Hoch" } }), /Datensatz wurde geändert/);
+  await assert.rejects(async () => await act({ action: "row.update", pageId, rowId, version: 1, cells: { priority: "Hoch" } }), /Eintrag wurde geändert/);
   // The status changed since the person saw it: a real conflict.
   await assert.rejects(
     async () => await act({ action: "row.update", pageId, rowId, version: 2, cells: { status: "Erledigt" }, base: { status: null } }),
-    /Datensatz wurde geändert/,
+    /Eintrag wurde geändert/,
   );
   assert.equal((await row()).cells.status, "In Arbeit");
   // Other changes of the record answer with its version too.

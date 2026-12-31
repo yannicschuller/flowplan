@@ -133,7 +133,7 @@ async function linkAccount(entry: LdapEntry, signInName: string, groups: string[
     // Dormant (lib/dormant-accounts.ts): the directory vouches for the
     // person, the account is active again. Locked by an administrator: stays.
     if (!row.locked) {
-      if (!(await wakeByProvider(row.user_id, "ldap"))) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+      if (!(await wakeByProvider(row.user_id, "ldap"))) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
     } else {
       await setUserDisabled(row.user_id, false);
       await audit("", "ldap.enable", row.user_id, entry.dn);
@@ -188,7 +188,7 @@ export async function ldapPasswordLogin(identifier: string, password: string, ad
   } finally {
     await attempt.end();
   }
-  if (entryLocked(entry)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (entryLocked(entry)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   const groups = groupNames(entry, config.groupAttribute);
   const userId = await transaction(async () => await linkAccount(entry, name, groups, t));
   await clearFailures(key);

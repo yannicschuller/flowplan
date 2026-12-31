@@ -1823,7 +1823,7 @@ export default function WorkspaceApp({
           offline: view.kind === "offline",
           // Errors stay a little longer; one with a retry until it is used.
           duration: retry ? 12000 : 8000,
-          ...(retry ? { action: { label: tr("Erneut versuchen", "Retry"), run: retry } } : {}),
+          ...(retry ? { action: { label: tr("Erneut versuchen", "Try again"), run: retry } } : {}),
         });
       }),
     [],
@@ -6884,7 +6884,7 @@ export default function WorkspaceApp({
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
               : []),
             ...(presentDisplays && ["document", "whiteboard"].includes(openPageData.page.kind) && !openPageData.locked && !openPageData.encrypted
-              ? [{ label: t("Auf Bildschirm zeigen", "Show on a display"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
+              ? [{ label: t("Auf Bildschirm zeigen …", "Show on a display …"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
               : []),
             // Folding headings (lib/heading-folds.ts): the page's text, or an open record's.
             ...(["document", "journal", "database"].includes(openPageData.page.kind)
@@ -6914,7 +6914,7 @@ export default function WorkspaceApp({
                 ]
               : []),
             { label: t("Versionsverlauf", "Version history"), keywords: "history versionen wiederherstellen", icon: ClockCounterClockwise, run: () => setHistory(true) },
-            { label: t("Teilen", "Share"), keywords: "share link freigeben", icon: ShareNetwork, run: () => setShare(true) },
+            { label: t("Teilen …", "Share …"), keywords: "share link freigeben", icon: ShareNetwork, run: () => setShare(true) },
           ]
         : []),
     ];
@@ -7906,7 +7906,7 @@ export default function WorkspaceApp({
                     setBulkDialog("move");
                   }}
                 >
-                  {t("Verschieben", "Move")}
+                  {t("Verschieben …", "Move …")}
                 </button>
                 <button
                   className="text-button"
@@ -7920,7 +7920,7 @@ export default function WorkspaceApp({
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
                   onClick={() => void bulkPages("delete")}
                 >
-                  {t("Papierkorb", "Trash")}
+                  {t("In den Papierkorb", "Move to trash")}
                 </button>
                 <Dropdown.Root modal={false}>
                   <Dropdown.Trigger asChild>
@@ -8634,7 +8634,7 @@ export default function WorkspaceApp({
                           {!data.encrypted && (
                             <PageMenu.Item className="dropdown-item" onSelect={() => setShare(true)}>
                               <ShareNetwork />
-                              {t("Teilen", "Share")}
+                              {t("Teilen …", "Share …")}
                             </PageMenu.Item>
                           )}
                           <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
@@ -8664,7 +8664,7 @@ export default function WorkspaceApp({
                           onSelect={() => setMove(true)}
                         >
                           <ArrowRight />
-                          {t("Verschieben", "Move")}
+                          {t("Verschieben …", "Move …")}
                           {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
@@ -8695,7 +8695,7 @@ export default function WorkspaceApp({
                           onSelect={() => setPageExport(true)}
                         >
                           <DownloadSimple />
-                          {t("Exportieren", "Export")}
+                          {t("Exportieren …", "Export …")}
                         </PageMenu.Item>
                       )}
                     </PageMenu.First>
@@ -8710,7 +8710,7 @@ export default function WorkspaceApp({
                         }}
                       >
                         <Flag />
-                        {t("Icon ändern", "Change icon")}
+                        {t("Seitensymbol ändern …", "Change page icon …")}
                       </PageMenu.Item>
                       )}
                       {!data.encrypted && !reading && (
@@ -8719,7 +8719,7 @@ export default function WorkspaceApp({
                           onSelect={() => setCoverPicker(true)}
                         >
                           <ImageIcon />
-                          {t("Cover ändern", "Change cover")}
+                          {t("Cover ändern …", "Change cover …")}
                         </PageMenu.Item>
                       )}
                       {/* With "Seiten in voller Breite anzeigen" on (#257) every
@@ -8899,7 +8899,7 @@ export default function WorkspaceApp({
                           onSelect={() => setTemplateName(true)}
                         >
                           <SquaresFour />
-                          {t("Als Vorlage speichern", "Save as template")}
+                          {t("Als Vorlage speichern …", "Save as template …")}
                           {readOnlyHint(data.page)}
                         </PageMenu.Item>
                       )}
@@ -11261,7 +11261,7 @@ export default function WorkspaceApp({
                         }}
                       >
                         <ArrowRight />
-                        {t("Verschieben", "Move")}
+                        {t("Verschieben …", "Move …")}
                       </Dropdown.Item>
                       <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => void bulkPages("duplicate")}>
                         <Copy />
@@ -11304,7 +11304,7 @@ export default function WorkspaceApp({
                         onSelect={() => openThen(() => setShare(true))}
                       >
                         <ShareNetwork />
-                        {t("Teilen", "Share")}
+                        {t("Teilen …", "Share …")}
                       </Dropdown.Item>
                       {!sheetMenus && (
                         <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
@@ -11326,7 +11326,7 @@ export default function WorkspaceApp({
                             onSelect={() => openThen(() => setMove(true))}
                           >
                             <ArrowRight />
-                            {t("Verschieben", "Move")}
+                            {t("Verschieben …", "Move …")}
                             {readOnlyHint(target)}
                           </Dropdown.Item>
                           <Dropdown.Item
@@ -11353,7 +11353,7 @@ export default function WorkspaceApp({
                           onSelect={() => openThen(() => setPageExport(true))}
                         >
                           <DownloadSimple />
-                          {t("Exportieren", "Export")}
+                          {t("Exportieren …", "Export …")}
                         </Dropdown.Item>
                       )}
                     </PageMenu.First>
@@ -11364,11 +11364,11 @@ export default function WorkspaceApp({
                           onSelect={() => openThen(() => setIconPicker(true))}
                         >
                           <Flag />
-                          {t("Icon ändern", "Change icon")}
+                          {t("Seitensymbol ändern …", "Change page icon …")}
                         </Dropdown.Item>
                         <PageMenu.Item className="dropdown-item" onSelect={() => openThen(() => setCoverPicker(true))}>
                           <ImageIcon />
-                          {t("Cover ändern", "Change cover")}
+                          {t("Cover ändern …", "Change cover …")}
                         </PageMenu.Item>
                         <PageMenu.CheckboxItem
                           className="dropdown-item"
@@ -11454,7 +11454,7 @@ export default function WorkspaceApp({
                             onSelect={() => addPage("document", target.id, target.space_id)}
                           >
                             <Plus />
-                            {t("Unterseite hinzufügen", "Add sub-page")}
+                            {t("Unterseite hinzufügen …", "Add sub-page …")}
                           </Dropdown.Item>
                           {target.kind === "folder" && (
                             <Dropdown.Item className="dropdown-item" onSelect={() => void downloadFolder(target.id)}>
@@ -11592,7 +11592,7 @@ export default function WorkspaceApp({
               const body = exportDocumentHtml(withShownRecordValues(html.current), { captionNumbers: !!data.page.caption_numbers });
               return {
                 name: `${data.page.title}.html`,
-                text: `<!doctype html><html lang="de"><meta charset="utf-8"><title>${data.page.title.replace(/[<>&]/g, "")}</title><body>${body}</body></html>`,
+                text: `<!doctype html><html><meta charset="utf-8"><title>${data.page.title.replace(/[<>&]/g, "")}</title><body>${body}</body></html>`,
                 mime: "text/html",
                 html: body,
               };

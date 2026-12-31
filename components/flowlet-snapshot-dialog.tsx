@@ -67,7 +67,7 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
         <p>
           {published && t("Flowlets laufen nicht auf veröffentlichten Seiten. ", "Flowlets do not run on published pages. ")}
           {t(
-            "Das Standbild zeigt, was du gerade siehst – auch Datensätze, die andere nicht sehen dürfen. Es erscheint für alle, die diese Seite veröffentlicht oder über einen Link öffnen, und in jedem Export und Ausdruck.",
+            "Das Standbild zeigt, was du gerade siehst – auch Einträge, die andere nicht sehen dürfen. Es erscheint für alle, die diese Seite veröffentlicht oder über einen Link öffnen, und in jedem Export und Ausdruck.",
             "The still picture shows what you see right now – including records others may not see. Everyone who opens this page published or through a link sees it, and it is part of every export and printout.",
           )}
         </p>

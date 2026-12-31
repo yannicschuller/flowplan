@@ -297,7 +297,7 @@ async function exporter(row: Row): Promise<{ owner: Identity; space: Space } | "
   if (user.disabled) return "disabled";
   return { owner, space };
 }
-const OWNER_DISABLED = "Das Konto des Besitzers ist deaktiviert – der Export pausiert.";
+const OWNER_DISABLED = "Das Konto des Besitzers ist gesperrt – der Export pausiert.";
 // Messages from Git servers may name addresses; the token never shows.
 const cleanError = (message: string, token: string) =>
   (token ? message.split(token).join("…") : message).replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "…").slice(0, 300);

@@ -68,7 +68,7 @@ test("add a room, book it for a meeting and a record, see it taken", async ({ br
 
     // Settings → Instance → Rooms.
     await page.goto(`${origin}/#settings/instance/rooms`);
-    await page.getByRole("button", { name: "Raum hinzufügen" }).first().click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Raum hinzufügen …" }).first().click({ timeout: 30_000 });
     const form = page.getByRole("dialog", { name: "Raum hinzufügen" });
     await form.getByLabel("Name", { exact: true }).fill(room);
     await form.getByLabel("Plätze", { exact: true }).fill("8");

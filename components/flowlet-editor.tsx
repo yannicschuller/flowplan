@@ -168,7 +168,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         ? t("Diese Datei gibt es schon.", "This file exists already.")
         : null;
   async function addFile() {
-    const path = await promptText(t("Name der neuen Datei", "Name of the new file"), { value: "script.js", confirm: t("Anlegen", "Create"), maxLength: 200, check: (value) => nameProblem(value) || (TEXT.test(value) ? null : t("Eine Textdatei wie .js, .css oder .html.", "A text file such as .js, .css or .html.")) });
+    const path = await promptText(t("Name der neuen Datei", "Name of the new file"), { value: "script.js", confirm: t("Erstellen", "Create"), maxLength: 200, check: (value) => nameProblem(value) || (TEXT.test(value) ? null : t("Eine Textdatei wie .js, .css oder .html.", "A text file such as .js, .css or .html.")) });
     if (!path) return;
     const file = { id: ++serial, path, text: "" };
     change([...now.current.files, file]);
@@ -503,7 +503,7 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
       {hash ? (
         <>
           <div ref={frame} />
-          <p className="flowlet-muted">{t("Mit Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Deine Datensätze werden hier nur gelesen, das Netzwerk bleibt gesperrt.", "With sample data until you bind a database under “Data sources”. Your records are only read here, the network stays blocked.")}</p>
+          <p className="flowlet-muted">{t("Mit Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Deine Einträge werden hier nur gelesen, das Netzwerk bleibt gesperrt.", "With sample data until you bind a database under “Data sources”. Your records are only read here, the network stays blocked.")}</p>
         </>
       ) : (
         <p className="flowlet-preview-start">

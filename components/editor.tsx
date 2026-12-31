@@ -819,7 +819,7 @@ function DocumentEditor({
       title = String(first.attrs.title || "").trim();
       content = first.content.content as PMNode[];
     } else title = first.textContent.replace(/\s+/g, " ").trim();
-    title = title.slice(0, 200) || t("Unbenannt", "Untitled");
+    title = title.slice(0, 200) || t("Ohne Titel", "Untitled");
     // A record just made has to be on the server before a page goes below it.
     if (rowId && !(await ensureCreated())) return;
     const created = await api<{ id: string }>("/api/command", {
@@ -4940,12 +4940,12 @@ function DocumentEditor({
             syncedPicker.map((block) => (
               <button key={block.id} className="synced-choice" onClick={() => insertSynced(block.id)}>
                 <strong>{block.preview}</strong>
-                {block.origin && <small>{t("aus „", "from “")}{block.origin}“</small>}
+                {block.origin && <small>{t(`aus „${block.origin}“`, `from “${block.origin}”`)}</small>}
               </button>
             ))
           ) : (
             <p className="muted">
-              {t("Noch keine synchronisierten Blöcke. Lege mit /sync einen an.", "No synced blocks yet. Create one with /sync.")}
+              {t("Noch keine synchronisierten Blöcke. Erstelle einen mit /sync.", "No synced blocks yet. Create one with /sync.")}
             </p>
           )}
         </div>
@@ -5115,7 +5115,7 @@ function DocumentEditor({
                     if (!view) {
                       setLinkedProblem(
                         t(
-                          `„${source.label}“ hat keine Relation zu dieser Datenbank. Lege dort zuerst eine Relation an.`,
+                          `„${source.label}“ hat keine Relation zu dieser Datenbank. Erstelle dort zuerst eine Relation.`,
                           `“${source.label}” has no relation to this database. Add a relation there first.`,
                         ),
                       );

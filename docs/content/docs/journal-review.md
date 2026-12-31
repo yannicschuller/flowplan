@@ -23,7 +23,7 @@ Serie, Heatmap und Tracker-Verlauf auf der Journalseite, dazu der Rückblick auf
 
 **Mit KI zusammenfassen** im Rückblick lässt die [KI](/ai-writing#zusammenfassungen) die gezeigte Woche oder den gezeigten Monat zusammenfassen: Höhepunkte und Erreichtes, ein chronologischer Überblick und was noch offen ist bzw. nachzuverfolgen bleibt – in der Sprache der Oberfläche. Grundlage sind der Text jedes Tages, die erledigten und noch offenen Aufgaben, die Tracker und Orte.
 
-- Das Ergebnis erscheint zuerst als **Vorschau**; gespeichert wird nichts. **Kopieren**, **Erneut** und **Verwerfen** stehen darunter.
+- Das Ergebnis erscheint zuerst als **Vorschau**; gespeichert wird nichts. **Kopieren**, **Erneut versuchen** und **Verwerfen** stehen darunter.
 - **Als Seite speichern** legt eine Unterseite des Journals an, etwa „KI-Zusammenfassung Oktober 2026“, mit dem Hinweis, dass sie mit KI erstellt wurde. Je Journal und Zeitraum gibt es eine solche Seite: Fragst du für denselben Zeitraum noch einmal, bietet der Rückblick **Öffnen** oder **Neu erstellen und ersetzen** an. Ersetzt wird der Inhalt der Seite; der vorige Stand bleibt im Versionsverlauf.
 - Ein Journal mit [PIN](/journal#pin-sperre) ist für die KI gesperrt, auch während es entsperrt ist. Tage, die für die KI gesperrt sind ([Seiten für die KI sperren](/ai#seiten-und-bereiche-fuer-die-ki-sperren)), bleiben mit allem, was zu ihnen gehört, draußen.
 - Den Knopf gibt es nur, wenn Zusammenfassungen für dich freigegeben sind und die KI das Journal lesen darf; sonst ist er ausgegraut oder fehlt. Lange Zeiträume liest die KI in Teilen.

@@ -3,11 +3,12 @@ import { cookies } from "next/headers";
 import LinkAccount from "@/components/link-account";
 import { pendingLinkInfo } from "@/lib/oidc-link";
 import { serverT } from "@/lib/i18n-server";
+import { brandedTitle } from "@/lib/branding";
 import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: (await serverT())("Konto verbinden · Flowplan", "Connect account · Flowplan"),
+    title: await brandedTitle((await serverT())("Konto verbinden", "Connect account")),
     referrer: "no-referrer",
   };
 }

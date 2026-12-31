@@ -12,7 +12,7 @@ Offline arbeitest du mit dem weiter, was das Gerät hat – im Browser mit einge
 
 - **Seiten und Einträge** der Offline-Kopie öffnen sich; du bearbeitest Text in Dokumenten und die Eigenschaften von Einträgen.
 - {since=0.16.0} **Anderswo gelöschter Eintrag:** Hat jemand einen Eintrag gelöscht, den du offline geändert hast, bringt **Als neuen Eintrag erstellen** im Konfliktdialog ihn so zurück, wie er auf diesem Gerät war – mit Titel, allen Eigenschaften und deiner Änderung.
-- **Neue Einträge** in einer Datenbank – **Neue Zeile** in der Tabelle, eine neue Karte im Board – erscheinen sofort und werden angelegt, sobald die Verbindung zurück ist (siehe [Datenbank-Einträge offline](/offline-and-apps#datenbank-eintraege-offline)). Auch das [Erfassen](/offline-and-apps#erfassen-in-eine-datenbank) wartet auf dem Gerät. {since=0.11.1} Der **Inhalt** eines neuen Eintrags öffnet sich als leeres Dokument, in das du gleich schreibst; der Text geht direkt nach dem Eintrag an den Server. **Datensatz-Versionen** und **Als Vorlage speichern** gibt es, sobald der Eintrag synchronisiert ist. Hat das Gerät keinen Platz mehr, steht beim Inhalt „Nur in diesem Fenster – auf dem Gerät ist kein Platz“: Der Text geht dann an den Server, solange das Fenster bis zur Verbindung offen bleibt.
+- **Neue Einträge** in einer Datenbank – **Neuer Eintrag** in der Tabelle, eine neue Karte im Board – erscheinen sofort und werden angelegt, sobald die Verbindung zurück ist (siehe [Datenbank-Einträge offline](/offline-and-apps#datenbank-eintraege-offline)). Auch das [Erfassen](/offline-and-apps#erfassen-in-eine-datenbank) wartet auf dem Gerät. {since=0.11.1} Der **Inhalt** eines neuen Eintrags öffnet sich als leeres Dokument, in das du gleich schreibst; der Text geht direkt nach dem Eintrag an den Server. **Versionen des Eintrags** und **Als Vorlage speichern** gibt es, sobald der Eintrag synchronisiert ist. Hat das Gerät keinen Platz mehr, steht beim Inhalt „Nur in diesem Fenster – auf dem Gerät ist kein Platz“: Der Text geht dann an den Server, solange das Fenster bis zur Verbindung offen bleibt.
 - {since=0.17.1} **Neuer Seitentitel:** Er wartet auf dem Gerät, bis der Server ihn annimmt. Hat inzwischen jemand anderes die Seite umbenannt, bleibt dessen Titel, und eine Meldung nennt dir beide.
 - {since=0.11.0} **Neue Seiten:** Dokumente (auch Unterseiten), Datenbanken, Whiteboards und Notizbücher legst du offline wie gewohnt über **Neue Seite** an – siehe [Offline neu anlegen](#offline-neu-anlegen).
 - {since=0.11.0} **Bilder und Dateien** in Dokumenten – neue und bestehende Seiten – bis 25 MB je Datei warten auf dem Gerät und werden hochgeladen, sobald die Verbindung zurück ist.
@@ -51,7 +51,7 @@ Manches braucht den Server. Offline sagt Flowplan dann **Geht nur mit Verbindung
 
 - {since=0.11.0} neue Journale, Dashboards und Workflows, Seiten in verschlüsselten Bereichen, neue Bereiche und Sammlungen
 - gespeicherte Vorlagen und das Duplizieren einer Seite
-- {since=0.11.0} Dateien über 25 MB, Titelbilder und Seiten-Icons hochladen, Bilder auf Whiteboards und in Notizbüchern, PDFs in Notizbücher
+- {since=0.11.0} Dateien über 25 MB, Titelbilder und Seitensymbole hochladen, Bilder auf Whiteboards und in Notizbüchern, PDFs in Notizbücher
 - Importe (Export-ZIP, Notion, BookStack, Jira, Trello und andere)
 - Antworten über das Formular einer Datenbank
 - Änderungen am Schema einer Datenbank (Eigenschaften und Ansichten)

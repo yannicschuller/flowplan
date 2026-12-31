@@ -6,6 +6,7 @@
 // cursor or the fingers, ‹/› by 80 % of the width, the two-row axis built
 // only for the visible part, and the remembered scroll position.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { distance, midpoint, pinchFactor, wheelFactor } from "@/lib/pinch-zoom";
 import { readCollapsed, writeCollapsed } from "@/lib/timeline-tree";
 import {
@@ -487,12 +488,13 @@ export function GoToDate({ frame, t }: { frame: TimelineFrame; t: Translate }) {
 }
 // ‹ Heute › and the zoom: −, slider, +, Einpassen.
 export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; t: Translate; extra?: React.ReactNode }) {
+  const keyHints = useKeyboardHints();
   return (
     <>
       <button className="icon-button" aria-label={t("Timeline: vorheriger Zeitraum", "Timeline: previous period")} title={t("Zurück", "Back")} onClick={() => frame.step(-1)}>
         <span aria-hidden="true">‹</span>
       </button>
-      <button className="button compact" onClick={frame.showToday} title={t("Heute (T)", "Today (T)")}>
+      <button className="button compact" onClick={frame.showToday} title={t("Heute", "Today") + keyHints.suffix("T")}>
         {t("Heute", "Today")}
       </button>
       <button className="icon-button" aria-label={t("Timeline: nächster Zeitraum", "Timeline: next period")} title={t("Weiter", "Forward")} onClick={() => frame.step(1)}>
@@ -505,16 +507,17 @@ export function TimelineNavigation({ frame, t, extra }: { frame: TimelineFrame; 
 // −, + and Einpassen in the header line; the slider (fine zoom) sits in
 // the settings.
 export function TimelineZoom({ frame, t }: { frame: TimelineFrame; t: Translate }) {
+  const keyHints = useKeyboardHints();
   const { dayWidth } = frame;
   return (
     <span className="timeline-zoom" role="group" aria-label={t("Zoom", "Zoom")}>
-      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={frame.zoomOut}>
+      <button className="icon-button" aria-label={t("Timeline: verkleinern", "Timeline: zoom out")} title={t("Verkleinern", "Zoom out") + keyHints.suffix("-")} disabled={dayWidth <= MIN_DAY_WIDTH} onClick={frame.zoomOut}>
         <span aria-hidden="true">−</span>
       </button>
-      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={frame.zoomIn}>
+      <button className="icon-button" aria-label={t("Timeline: vergrößern", "Timeline: zoom in")} title={t("Vergrößern", "Zoom in") + keyHints.suffix("Plus")} disabled={dayWidth >= MAX_DAY_WIDTH} onClick={frame.zoomIn}>
         <span aria-hidden="true">+</span>
       </button>
-      <button className="button compact" onClick={frame.fit} title={t("Alles einpassen (F)", "Fit everything (F)")}>
+      <button className="button compact" onClick={frame.fit} title={t("Alles einpassen", "Fit everything") + keyHints.suffix("F")}>
         {t("Einpassen", "Fit")}
       </button>
     </span>

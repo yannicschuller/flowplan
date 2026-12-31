@@ -46,7 +46,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry).toBeVisible();
-  await recordAction(page, entry, "Symbol hinzufügen");
+  await recordAction(page, entry, "Symbol hinzufügen", "Symbol hinzufügen …");
   const iconDialog = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
   // The same tabs as the page icon dialog, in the same order.
   await expect(iconDialog.getByRole("tab")).toHaveText(["Emoji", "Symbole", "Bild"]);
@@ -55,17 +55,17 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await iconDialog.getByRole("tab", { name: "Symbole", exact: true }).click();
   await iconDialog.getByLabel("Symbole durchsuchen").fill("ziel");
   await iconDialog.getByRole("radio", { name: "Farbe Rot" }).click();
-  await expect(iconDialog.getByRole("option", { name: "Symbol Target" }).locator('svg[fill="#d44c47"]')).toBeVisible();
+  await expect(iconDialog.getByRole("option", { name: "Symbol Ziel" }).locator('svg[fill="#d44c47"]')).toBeVisible();
   await page.screenshot({ path: `test-results/record-icon-library/${testInfo.project.name}-symbols.png` });
-  await iconDialog.getByRole("option", { name: "Symbol Target" }).click();
+  await iconDialog.getByRole("option", { name: "Symbol Ziel" }).click();
   await expect.poll(async () => (await find(row.id)).icon).toBe("icon:Target:#d44c47");
   await expect(iconDialog).toHaveCount(0);
   // The record header …
   await expect(entry.locator('h2 svg.row-title-icon[fill="#d44c47"]')).toBeVisible();
   // … and opened again: on the Symbole tab with the symbol chosen.
-  await recordAction(page, entry, "Symbol ändern");
+  await recordAction(page, entry, "Symbol ändern", "Symbol ändern …");
   await expect(iconDialog.getByRole("tab", { name: "Symbole", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(iconDialog.getByRole("option", { name: "Symbol Target" })).toHaveAttribute("aria-selected", "true");
+  await expect(iconDialog.getByRole("option", { name: "Symbol Ziel" })).toHaveAttribute("aria-selected", "true");
   await expect(iconDialog.getByRole("radio", { name: "Farbe Rot" })).toHaveAttribute("aria-checked", "true");
   await iconDialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(iconDialog).toHaveCount(0);
@@ -85,7 +85,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await page.goto(`/#page=${p.id}&row=${legacy.id}`);
   await expect(entry).toBeVisible();
   await expect(entry.locator('h2 svg.row-title-icon[fill="currentColor"]')).toBeVisible();
-  await recordAction(page, entry, "Symbol ändern");
+  await recordAction(page, entry, "Symbol ändern", "Symbol ändern …");
   await expect(iconDialog.getByRole("tab", { name: "Emoji", exact: true })).toHaveAttribute("aria-selected", "true");
   await iconDialog.getByRole("tab", { name: "Symbole", exact: true }).click();
   await expect(iconDialog.getByRole("option").first()).toBeVisible();

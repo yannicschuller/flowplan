@@ -334,7 +334,7 @@ function BackupList({
                             aria-label={t(`${entry.name} wiederherstellen`, `Restore ${entry.name}`)}
                             onClick={() => setConfirm({ target: listing.target, name: entry.name, at: entry.at })}
                           >
-                            {t("Wiederherstellen", "Restore")}
+                            {t("Wiederherstellen …", "Restore …")}
                           </button>
                         </td>
                       </tr>

@@ -97,7 +97,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   pinned: {
     icon: PushPin,
     name: { de: "Angeheftete Seite", en: "Pinned page" },
-    description: { de: "Eine Seite mit Vorschau und Unterseiten.", en: "One page with a preview and its sub pages." },
+    description: { de: "Eine Seite mit Vorschau und Unterseiten.", en: "One page with a preview and its sub-pages." },
     group: "write",
   },
   capture: {

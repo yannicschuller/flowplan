@@ -183,10 +183,13 @@ test("positions still hold only while the tasks are unchanged", () => {
 
 test("the question names the count and the open subtasks that stay", () => {
   const t = (_de: string, en: string) => en;
-  assert.match(deleteCheckedQuestion(t, { removed: 1, moved: 0 }).text, /^Delete 1 checked item\?/);
-  const many = deleteCheckedQuestion(t, { removed: 3, moved: 2 });
+  assert.match(deleteCheckedQuestion(t, { removed: 1, moved: 0 }, "").text, /^Delete 1 checked item\?/);
+  const many = deleteCheckedQuestion(t, { removed: 3, moved: 2 }, " (Ctrl + Z)");
   assert.match(many.text, /^Delete 3 checked items\? Open subtasks stay/);
+  // The keys as the device writes them, nothing without a keyboard.
+  assert.match(many.text, / This can be undone \(Ctrl \+ Z\)\.$/);
+  assert.match(deleteCheckedQuestion(t, { removed: 1, moved: 0 }, "").text, / This can be undone\.$/);
   assert.equal(many.confirm, "Delete");
   const de = (german: string) => german;
-  assert.match(deleteCheckedQuestion(de, { removed: 3, moved: 0 }).text, /^3 erledigte Aufgaben löschen\?/);
+  assert.match(deleteCheckedQuestion(de, { removed: 3, moved: 0 }, "").text, /^3 erledigte Aufgaben löschen\?/);
 });

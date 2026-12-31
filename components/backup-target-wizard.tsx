@@ -358,8 +358,8 @@ function KindStep({ draft, onChoose }: { draft: Draft; onChoose: (kind: BackupTa
       />
       <p className="wizard-hint">
         {t(
-          "S3 (Bucket mit Litestream) richtest du über die Umgebungsvariablen S3_* ein – siehe die Karte „Sicherungen“. SMB- oder NFS-Freigaben hängst du als Docker-Volume ein.",
-          "S3 (a bucket with Litestream) is set up through the S3_* environment variables – see the “Backups” card. Mount SMB or NFS shares as a Docker volume.",
+          "S3 (Bucket mit Litestream) richtest du über die Umgebungsvariablen S3_* ein – siehe die Karte „Einstellungen der Sicherung“. SMB- oder NFS-Freigaben hängst du als Docker-Volume ein.",
+          "S3 (a bucket with Litestream) is set up through the S3_* environment variables – see the “Backup settings” card. Mount SMB or NFS shares as a Docker volume.",
         )}
       </p>
     </div>
@@ -657,8 +657,8 @@ function ScheduleStep({ draft, change }: StepProps) {
     <div className="setup-step">
       <p className="wizard-hint">
         {t(
-          "Jede geplante Sicherung geht auch auf dieses Ziel. Den Zeitplan teilen sich alle Ziele (Datenordner, S3, SFTP); ändern kannst du ihn später unter „Sicherungen“.",
-          "Every scheduled backup also goes to this target. All targets (data folder, S3, SFTP) share the schedule; change it later under “Backups”.",
+          "Jede geplante Sicherung geht auch auf dieses Ziel. Den Zeitplan teilen sich alle Ziele (Datenordner, S3, SFTP); ändern kannst du ihn später unter „Einstellungen der Sicherung“.",
+          "Every scheduled backup also goes to this target. All targets (data folder, S3, SFTP) share the schedule; change it later under “Backup settings”.",
         )}
       </p>
       <div className="setup-switch-row">

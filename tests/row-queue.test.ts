@@ -66,7 +66,7 @@ test("a change carries the version the server answered the previous one with", a
   const send = async (body: Record<string, unknown>) => {
     sent.push(body);
     await new Promise((r) => setTimeout(r, 5));
-    if (body.version !== server) throw new Error("Datensatz wurde geändert.");
+    if (body.version !== server) throw new Error("Eintrag wurde geändert.");
     return { ok: true, rowVersion: ++server };
   };
   // The shown data stays at version 1 the whole time.

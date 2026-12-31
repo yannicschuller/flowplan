@@ -64,7 +64,7 @@ export async function availability(user: Identity, input: unknown, now = Date.no
   let own: string | undefined;
   if ("rowId" in q) {
     const { page } = await requireRow(user, q.pageId, q.rowId);
-    if (page.workspace_id !== q.workspaceId) fail(404, "Datensatz nicht gefunden.");
+    if (page.workspace_id !== q.workspaceId) fail(404, "Eintrag nicht gefunden.");
     times = (await eventTimes({ meeting_id: null, row_id: q.rowId, view_id: q.viewId ?? null, time_zone: q.timeZone }, now, now + HORIZON_MS)).times;
     own = (await one<{ id: string }>("SELECT id FROM room_bookings WHERE row_id=?", q.rowId))?.id;
   } else {

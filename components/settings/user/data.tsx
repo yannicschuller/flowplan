@@ -168,7 +168,7 @@ export default function DataSection() {
         <SettingRow
           label={t("Arbeitsbereich als ZIP", "Workspace as ZIP")}
           description={t(
-            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Datensatzvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
+            "Das ZIP-Inhaltsarchiv enthält zugängliche Seiten einschließlich Papierkorb, Datenbanken, interne Verknüpfungen, Seiten- und Eintragsvorlagen, Kommentare, Versionen, Favoriten und hochgeladene Dateien.",
             "The ZIP content archive contains accessible pages including the trash, databases, internal links, page and record templates, comments, versions, favourites and uploaded files.",
           )}
         >

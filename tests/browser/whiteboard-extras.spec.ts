@@ -121,7 +121,7 @@ test("mind map, arranging, stamps, drawn shapes, hidden voting, symbols and reco
   const media = page.getByRole("dialog", { name: "Bilder und Symbole" });
   await media.getByRole("tab", { name: "Symbole" }).click();
   await media.getByLabel("Symbole suchen").fill("rakete");
-  await media.getByRole("button", { name: "Symbol Rocket" }).click();
+  await media.getByRole("button", { name: "Symbol Rakete" }).click();
   await expect(wb.locator(".wb-icon-glyph svg")).toHaveCount(1);
 
   // A database record as a live card.

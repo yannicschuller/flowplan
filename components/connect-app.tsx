@@ -48,7 +48,7 @@ export function ConnectApp({ name, host, account, request, ...frame }: AuthFrame
     {
       value: "write" as const,
       label: t("Lesen und schreiben", "Read and write"),
-      text: t("Außerdem Seiten und Einträge anlegen, ändern und in den Papierkorb legen, Dateien hochladen und Chatnachrichten schreiben.", "Also create, change and trash pages and records, upload files and write chat messages."),
+      text: t("Außerdem Seiten und Einträge erstellen, ändern und in den Papierkorb legen, Dateien hochladen und Chatnachrichten schreiben.", "Also create, change and trash pages and records, upload files and write chat messages."),
     },
   ];
   return (

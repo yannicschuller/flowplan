@@ -1,5 +1,5 @@
 // #1180: a large database (#383, loaded in windows) opened as a page,
-// scrolled down step by step. The footer – "Neue Zeile", the count, the
+// scrolled down step by step. The footer – "Neuer Eintrag", the count, the
 // calculations – and the stand-in scrollbar stay at the pane's bottom while
 // the table goes on below it (#1099), and the browser moves them in the same
 // frame as the rows: a scroll-driven animation (components/

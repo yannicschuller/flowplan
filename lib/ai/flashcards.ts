@@ -125,7 +125,7 @@ async function loadSource(user: Identity, workspaceId: string, source: Flashcard
       if (page.kind === "database" && !source.rowId) throw new HttpError(400, "Wähle einen Eintrag der Datenbank, eine Seite oder einen Text.");
       if (source.rowId) {
         const row = await one<{ id: string; access: string; created_by: string | null }>("SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?", source.rowId, page.id);
-        if (!row || !(await rowRoleResolver(user, page))(row as never)) throw new HttpError(404, "Datensatz fehlt.");
+        if (!row || !(await rowRoleResolver(user, page))(row as never)) throw new HttpError(404, "Eintrag fehlt.");
       }
       // aiPageMarkdown checks the AI read access itself.
       return { text: await aiPageMarkdown(user, page, source.rowId), title: page.title, options: { workspaceId, pageId: page.id, rowId: source.rowId } };

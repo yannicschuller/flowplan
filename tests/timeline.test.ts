@@ -223,7 +223,7 @@ test("scheduling changes both dates atomically and enforces row, view, membershi
   for (const actor of [viewer, await user()])
     await assert.rejects(async () => await schedule(pid, rid, move, {}, actor), /Berechtigung/);
   await assert.rejects(async () => await schedule(pid, rid, move, { version: 1 }), /Ansicht/);
-  await assert.rejects(async () => await schedule(pid, rid, move, { rowVersion: 0 }), /Datensatz/);
+  await assert.rejects(async () => await schedule(pid, rid, move, { rowVersion: 0 }), /Eintrag/);
   await assert.rejects(
     async () => await schedule(pid, rid, move, { viewId: "missing" }),
     /Ansicht/,
@@ -256,7 +256,7 @@ test("scheduling changes both dates atomically and enforces row, view, membershi
   const foreign = await fixture();
   await assert.rejects(
     async () => await schedule(pid, foreign.rid, move, { rowVersion: 1 }),
-    /Datensatz/,
+    /Eintrag/,
   );
 });
 test("missing, identical and non-date fields cannot be changed; empty ranges can be scheduled explicitly", async () => {

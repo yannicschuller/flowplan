@@ -243,7 +243,7 @@ export function PageExportDialog({
         )}
         {page.kind === "database" && format !== "legacy" && (
           <p className="muted">
-            {t("Enthält alle Datensätze, Eigenschaften und Datensatzdokumente, unabhängig von Ansichtfiltern. Im ZIP liegt zusätzlich eine CSV-Tabelle.", "Contains all records, properties and record documents regardless of view filters. The ZIP also contains a CSV table.")}
+            {t("Enthält alle Einträge, Eigenschaften und Eintragsdokumente, unabhängig von Ansichtfiltern. Im ZIP liegt zusätzlich eine CSV-Tabelle.", "Contains all records, properties and record documents regardless of view filters. The ZIP also contains a CSV table.")}
           </p>
         )}
         <p className="muted">

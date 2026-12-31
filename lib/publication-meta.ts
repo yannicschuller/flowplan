@@ -152,6 +152,17 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
   };
 }
 
+// The logo and the name at the head of a public page (components/public-brand.tsx):
+// a workspace's, or without one the host's or the instance's.
+export async function brandHead(workspaceId?: string | null): Promise<{ logo: string | null; name: string }> {
+  if (workspaceId) {
+    const { logo, siteName } = await publicBranding(workspaceId);
+    return { logo, name: siteName };
+  }
+  const brand = await requestBrand();
+  return { logo: brand?.logo ?? null, name: brand?.name || brand?.appName || DEFAULT_APP_NAME };
+}
+
 // What a public page of a workspace shows of branding (#1127): the
 // workspace's own icon and name, else the host's or the instance's icon
 // and name, else Flowplan's. Never fails a page.

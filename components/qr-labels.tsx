@@ -16,6 +16,7 @@ import { Select } from "./select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 import { printPage } from "./print-page";
 import { cellText } from "@/lib/cell-text";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clipboardCell, type ClipboardContext } from "@/lib/database-clipboard";
 import { isFormattedText } from "@/lib/inline-markdown";
 import { QR_MAX_BYTES, qrBytes, qrFits, qrModules, qrPath, QR_QUIET_ZONE } from "@/lib/qr";
@@ -345,8 +346,8 @@ export default function QrLabelsDialog({
         {!problem && box.code < MIN_CODE_MM && (
           <p className="print-problem">
             {t(
-              `Der Code wird nur ${box.code.toLocaleString()} mm groß – kleiner als ${MIN_CODE_MM} mm lesen ihn viele Kameras schlecht.`,
-              `The code is only ${box.code.toLocaleString()} mm wide – below ${MIN_CODE_MM} mm many cameras read it poorly.`,
+              `Der Code wird nur ${box.code.toLocaleString(LOCALE_TAG)} mm groß – kleiner als ${MIN_CODE_MM} mm lesen ihn viele Kameras schlecht.`,
+              `The code is only ${box.code.toLocaleString(LOCALE_TAG)} mm wide – below ${MIN_CODE_MM} mm many cameras read it poorly.`,
             )}
           </p>
         )}

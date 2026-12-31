@@ -106,7 +106,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
     saveDevicePrefs(storage, ctx.userId, next);
     onPrefs(next);
   };
-  const minutesLabel = (m: number) => (m === 0 ? t("Nur beim Neuladen", "Only on reload") : m < 60 ? t(`Nach ${m} Minuten`, `After ${m} minutes`) : t(`Nach ${m / 60} Stunde(n)`, `After ${m / 60} hour(s)`));
+  const minutesLabel = (m: number) => (m === 0 ? t("Nur beim Neuladen", "Only on reload") : m < 60 ? t(`Nach ${m} Minuten`, `After ${m} minutes`) : m === 60 ? t("Nach 1 Stunde", "After 1 hour") : t(`Nach ${m / 60} Stunden`, `After ${m / 60} hours`));
   return (
     <Modal
       open
@@ -167,7 +167,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         <SiteIconsSection allowed={ctx.boot.icons} accounts={snapshot.accounts} on={settings.iconAccounts} onChange={(iconAccounts) => void change("icons", { iconAccounts })} />
         {settings.remoteSenders.length > 0 && (
           <p>
-            {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
+            {settings.remoteSenders.length === 1 ? t("Bilder werden immer geladen für 1 Absender.", "Images always load for 1 sender.") : t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} senders.`)}{" "}
             <button type="button" className="text-button" onClick={() => void clearSenders()}>
               {t("Liste leeren", "Clear the list")}
             </button>

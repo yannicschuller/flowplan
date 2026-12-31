@@ -231,7 +231,7 @@ export function StorageCounts({ data }: { data: StorageOverview }) {
     [t("Bereiche", "Spaces"), c.spaces],
     [t("Dokumente", "Documents"), c.documents],
     [t("Datenbanken", "Databases"), c.databases],
-    [t("Datensätze", "Records"), c.rows],
+    [t("Einträge", "Records"), c.rows],
     [t("Whiteboards", "Whiteboards"), c.whiteboards],
     [t("Journale", "Journals"), `${number(c.journals)} · ${counted(t, "days", c.journalDays)}`],
     [t("Dateien", "Files"), c.files],

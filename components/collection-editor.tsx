@@ -247,7 +247,7 @@ export default function CollectionEditor({
             ) : (
               <label className="collection-text">
                 <span>{t("Abfrage", "Query")}</span>
-                <textarea value={text} rows={3} maxLength={1000} spellCheck={false} onChange={(e) => setText(e.target.value)} placeholder={'created_by:me #Projekt -#Erledigt updated:-7d'} />
+                <textarea value={text} rows={3} maxLength={1000} spellCheck={false} onChange={(e) => setText(e.target.value)} placeholder={t("created_by:me #Projekt -#Erledigt updated:-7d", "created_by:me #Project -#Done updated:-7d")} />
                 <small>
                   {t(
                     "Wörter, #Tag, -#Tag, Eigenschaft:Wert, OR, NOT, Klammern, created_by:, updated_by:, created:, updated: (-7d, this-week, 2026-03 …), type:, in:\"Bereich\", title:",

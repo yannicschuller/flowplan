@@ -49,7 +49,7 @@ A deck as a template – built in, saved, exported or from the marketplace, wher
 
 ::: steps
 
-1. On a page, choose **Page actions → Save as template**.
+1. On a page, choose **Page actions → Save as template …**.
 2. Choose a name, category and visibility:
    - **Only me**,
    - **Workspace**: all members of this workspace,

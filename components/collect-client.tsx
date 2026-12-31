@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { ArrowClockwise, CheckCircle, SpinnerGap, UploadSimple, WarningCircle, X } from "@phosphor-icons/react";
 import { acceptOf, COLLECT_EMAIL_DAYS, COLLECT_TEXTS, COLLECT_TYPE_NAMES, extensionOf, typeOfName, type CollectPage, type CollectSent } from "@/lib/collect-config";
 import { collectApi, CollectError, isOffline, sendFile } from "@/lib/collect-queue";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
 import { FormHoneypot, useFormProof } from "./form-proof";
@@ -58,8 +59,8 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
   );
 
   useEffect(() => {
-    if (page.expiresAt) setUntil(new Date(page.expiresAt).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }));
-  }, [page.expiresAt, locale]);
+    if (page.expiresAt) setUntil(new Date(page.expiresAt).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" }));
+  }, [page.expiresAt]);
   // Back after a reload: what this visit has sent.
   useEffect(() => {
     let kept: string | null = null;

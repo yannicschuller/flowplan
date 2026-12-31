@@ -4,7 +4,7 @@
 // display, a name, the browser's own choice of screen, and then this page
 // stays open while the screen is shown: it keeps the share alive and follows
 // it into a call the room joins. The ticket lives in this tab's memory only.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCircle, MonitorArrowUp, XCircle } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "../i18n";
@@ -24,7 +24,7 @@ async function ask<T>(action: string, body: Record<string, unknown>): Promise<T>
 const letters = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 const spaced = (code: string) => letters(code).replace(/^(.{4})(.+)$/, "$1 $2");
 
-export function ShareScreen({ initial }: { initial: string }) {
+export function ShareScreen({ initial, footer }: { initial: string; footer?: ReactNode }) {
   const t = useT();
   const [step, setStep] = useState<Step>("code");
   const [code, setCode] = useState(spaced(initial));
@@ -210,6 +210,7 @@ export function ShareScreen({ initial }: { initial: string }) {
           </>
         )}
       </section>
+      {footer}
     </main>
   );
 }
