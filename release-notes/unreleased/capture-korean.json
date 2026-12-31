@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Schnellerfassung: Koreanische Datums- und Zeitangaben werden erkannt, zum Beispiel „내일 15시“, „다음 주 월요일“ oder „오후 3시 30분“.",
+  "en": "Quick capture recognises Korean dates and times, for example “내일 15시”, “다음 주 월요일” or “오후 3시 30분”.",
+  "fr": "La capture rapide reconnaît les dates et heures en coréen, par exemple « 내일 15시 », « 다음 주 월요일 » ou « 오후 3시 30분 ».",
+  "zh": "快速捕获现在可以识别韩语的日期和时间，例如“내일 15시”“다음 주 월요일”或“오후 3시 30분”。",
+  "issues": [
+    1997
+  ]
+}

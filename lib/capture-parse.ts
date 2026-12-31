@@ -1,6 +1,6 @@
 // Inline shorthand of quick capture: "Angebot schreiben morgen 15 Uhr
 // #kunde @anna !hoch >Website" – a due date (with time), tags, a person, a
-// priority and linked records (#821), in German, English and French. The
+// priority and linked records (#821), in German, English, French and Korean. The
 // desktop app's capture window shows them as chips under the text (POST
 // /api/capture/preview) and the same parse runs again when the capture is
 // saved (lib/desktop-capture.ts), so there is one parser for every client.
@@ -36,6 +36,10 @@
 // page (`headings` in the context, h1–h3 in document order): the capture
 // goes to the end of that heading's section. Case, accents and the spaces of
 // the heading (typed as "-" or "_") do not matter; the first match counts.
+//
+// Korean (#1997): "내일 15시", "다음 주 월요일", "오후 3시 30분", "12월 5일",
+// "15시부터 16시까지", "30분 동안" and "2시간 후". Its own rules (KO_* below):
+// they only match Hangul, so no other language reads differently.
 import { guessDueField } from "./database-settings-schema";
 
 export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation" | "heading";
@@ -62,7 +66,8 @@ export type CaptureToken = {
 };
 export type ParseContext = {
   today: string;
-  // "de" | "en" | "fr": decides 12/24 (December 24 in English, 12 December otherwise).
+  // "de" | "en" | "fr" | "ko": decides 12/24 (December 24 in English and
+  // Korean, 12 December otherwise). Without it a text in Hangul is Korean.
   locale?: string;
   // Chip ids the person removed: kept as text.
   literal?: readonly string[];
@@ -140,12 +145,74 @@ const LEAD = "(?:(?:bis\\s+(?:zum\\s+|zur\\s+)?|am\\s+|ab\\s+|fällig\\s+(?:am\\
 const B = "(?<![\\p{L}\\p{N}_])";
 const E = "(?![\\p{L}\\p{N}_])";
 
+// ---- Korean (#1997) ----
+
+// A particle belongs to the date it follows ("내일까지", "월요일에"); any other
+// letter after it makes another word ("오늘의", "3시간"). Dates and times are
+// also written without a space between them ("내일오후 3시").
+const KO_END = `(?:까지|부터|에)?(?:${E}|(?=(?:오전|오후|아침|저녁|새벽|낮|밤|정오)|\\d{1,2}시(?!간)))`;
+const KO_TIME_START = "(?:(?<![\\p{L}\\p{N}_])|(?<=(?:오늘|내일|모레|요일|\\d일)))";
+const KO_WEEKDAYS = "일월화수목금토";
+const KO_WEEKDAY = `([${KO_WEEKDAYS}])요일`;
+const KO_PART = "오전|오후|아침|저녁|새벽|낮|밤";
+const KO_HOURS = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한", "열두"];
+// "3시 30분", "3시 반"; the hour also as a word after 오전/오후 ("오후 세 시").
+const koClock = `(?:(${KO_PART})\\s*)?(?:(\\d{1,2})|(${KO_HOURS.slice(1).reverse().join("|")}))\\s?시(?!간)(?:\\s?(?:(\\d{1,2})\\s?분|(반)))?`;
+// The hour of the day an hour with 오전, 오후, 저녁 … means; null when it
+// does not say which day ("밤 12시": the midnight before or after).
+function koHour(part: string | undefined, hour: number): number | null {
+  if (!part || hour > 12) return hour;
+  if (hour < 1) return null;
+  if (part === "오전") return hour % 12;
+  if (part === "오후") return (hour % 12) + 12;
+  if (part === "아침") return hour >= 5 && hour <= 11 ? hour : null;
+  if (part === "새벽") return hour <= 6 ? hour : null;
+  if (part === "낮") return hour === 12 ? 12 : hour <= 5 ? hour + 12 : hour >= 10 ? hour : null;
+  if (part === "저녁") return hour >= 5 && hour <= 11 ? hour + 12 : null;
+  return hour >= 6 && hour <= 11 ? hour + 12 : null;
+}
+function koTime([part, digits, word, minutes, half]: (string | undefined)[], inherited?: string): string | null {
+  // A bare word needs its part of the day ("한시" is a word of its own).
+  if (word && !part) return null;
+  const hour = koHour(part || inherited, digits ? Number(digits) : KO_HOURS.indexOf(word || ""));
+  return hour === null ? null : hm(hour, half ? 30 : Number(minutes || 0));
+}
+
 type DateRule = { re: RegExp; day: (m: RegExpExecArray, today: string, locale: string) => string | null };
 const rule = (source: string, day: DateRule["day"]): DateRule => ({ re: new RegExp(`${B}${LEAD}${source}${E}`, "giu"), day });
 const nextWeekday = (today: string, wanted: number, skipToday = true) => {
   const delta = (wanted - weekday(today) + 7) % 7;
   return addDays(today, delta === 0 && skipToday ? 7 : delta);
 };
+const koRule = (source: string, day: DateRule["day"]): DateRule => ({ re: new RegExp(`${B}${source}${KO_END}`, "gu"), day });
+const KO_DATE_RULES: DateRule[] = [
+  koRule("(?:내일\\s?모레|모레)", (_m, t) => addDays(t, 2)),
+  // "오늘 밤", but "오늘 밤 11시" leaves 밤 to the time.
+  koRule("오늘(?:\\s?(?:저녁|밤)(?!\\s*\\d))?", (_m, t) => t),
+  koRule("내일", (_m, t) => addDays(t, 1)),
+  // The week starts on Monday: "다음 주 금요일" is the Friday of next week,
+  // "다음 주" its Monday; "이번 주 금요일" and "금요일" the next one.
+  koRule(`(다다음|다음|이번)\\s?주(?:\\s?${KO_WEEKDAY})?`, (m, t) => {
+    const wanted = m[2] ? KO_WEEKDAYS.indexOf(m[2]) : 1;
+    if (m[1] === "이번") return m[2] ? nextWeekday(t, wanted, false) : null;
+    return addDays(nextWeekday(t, 1), (m[1] === "다다음" ? 7 : 0) + ((wanted + 6) % 7));
+  }),
+  koRule(`(?:다음\\s?)?${KO_WEEKDAY}`, (m, t) => nextWeekday(t, KO_WEEKDAYS.indexOf(m[1]))),
+  // "다음 달" (its first day), "다음 달 5일"
+  koRule("다음\\s?달(?:\\s?(\\d{1,2})일)?", (m, t) => {
+    const [y, month] = [Number(t.slice(0, 4)), Number(t.slice(5, 7))];
+    return validDay(month === 12 ? y + 1 : y, month === 12 ? 1 : month + 1, Number(m[1] || 1));
+  }),
+  // "3일 후", "2주 뒤", "일주일 후"
+  koRule("(?:(\\d{1,3})\\s?(일|주일|주)|(일주일))\\s?(?:후|뒤)", (m, t) => {
+    const n = m[3] ? 1 : Number(m[1]);
+    return n && n <= 400 ? addDays(t, m[3] || m[2] !== "일" ? n * 7 : n) : null;
+  }),
+  // "12월 5일", "2026년 12월 5일", also with the weekday behind it: "12월 5일(토)"
+  koRule(`(?:(\\d{4})년\\s?)?(\\d{1,2})월\\s?(\\d{1,2})일(?:\\s?\\([${KO_WEEKDAYS}]\\)|\\s?${KO_WEEKDAY})?`, (m, t) => (m[1] ? validDay(Number(m[1]), Number(m[2]), Number(m[3])) : upcoming(t, Number(m[2]), Number(m[3])))),
+  // "2026. 12. 5."
+  rule("(\\d{4})\\.\\s?(\\d{1,2})\\.\\s?(\\d{1,2})\\.?", (m, _t, locale) => (locale === "ko" ? validDay(Number(m[1]), Number(m[2]), Number(m[3])) : null)),
+];
 const DATE_RULES: DateRule[] = [
   rule("(?:day\\s+after\\s+tomorrow|übermorgen|après-demain|apres-demain)", (_m, t) => addDays(t, 2)),
   rule("(?:heute\\s+abend|heute|today|aujourd'hui|aujourd’hui|tonight|ce\\s+soir)", (_m, t) => t),
@@ -172,7 +239,9 @@ const DATE_RULES: DateRule[] = [
   // ISO: 2026-12-24
   rule("(\\d{4})-(\\d{2})-(\\d{2})", (m) => validDay(Number(m[1]), Number(m[2]), Number(m[3]))),
   // 24.12. / 24.12.2026 / 24.12.26
-  rule("(\\d{1,2})\\.(\\d{1,2})\\.(?:(\\d{4}|\\d{2})(?![.\\d]))?", (m, t) => {
+  rule("(\\d{1,2})\\.(\\d{1,2})\\.(?:(\\d{4}|\\d{2})(?![.\\d]))?", (m, t, locale) => {
+    // Korean: month first ("12.5.").
+    if (locale === "ko") return m[3] ? null : upcoming(t, Number(m[1]), Number(m[2]));
     if (!m[3]) return upcoming(t, Number(m[2]), Number(m[1]));
     const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
     return validDay(year, Number(m[2]), Number(m[1]));
@@ -182,8 +251,8 @@ const DATE_RULES: DateRule[] = [
     // "24/7" alone means "always".
     if (m[0] === "24/7") return null;
     let [a, b] = [Number(m[1]), Number(m[2])];
-    // English: month first, unless the first number cannot be a month.
-    const monthFirst = locale === "en" ? a <= 12 : b > 12;
+    // English and Korean: month first, unless the first number cannot be a month.
+    const monthFirst = locale === "en" || locale === "ko" ? a <= 12 : b > 12;
     const [month, day] = monthFirst ? [a, b] : [b, a];
     [a, b] = [month, day];
     if (!m[3]) return upcoming(t, a, b);
@@ -200,6 +269,7 @@ const DATE_RULES: DateRule[] = [
     const month = MONTHS[m[1].toLowerCase()];
     return m[3] ? validDay(Number(m[3]), month, Number(m[2])) : upcoming(t, month, Number(m[2]));
   }),
+  ...KO_DATE_RULES,
 ];
 
 // Times: "15 Uhr", "um 15:30", "15.30 Uhr", "3pm", "at 3:30 pm", "15h", "à 15h30", "15:30".
@@ -225,7 +295,13 @@ const TIME_RULES: { re: RegExp; time: (m: RegExpExecArray) => string | null }[] 
     re: new RegExp(`${B}(?:(?:um|at|à|a|gegen|vers)\\s+)?([01]?\\d|2[0-3]):([0-5]\\d)${E}`, "giu"),
     time: (m) => hm(Number(m[1]), Number(m[2])),
   },
+  // Korean: "15시", "오후 3시 30분", "오후 3시 반", "오후 3:30", "정오".
+  { re: new RegExp(`${KO_TIME_START}${koClock}(?:까지|부터|에|쯤|경)?${E}`, "gu"), time: (m) => koTime(m.slice(1, 6)) },
+  { re: new RegExp(`${KO_TIME_START}(오전|오후)\\s*(\\d{1,2}):([0-5]\\d)(?:까지|부터|에)?${E}`, "gu"), time: (m) => koTime([m[1], m[2], undefined, m[3]]) },
+  { re: new RegExp(`${KO_TIME_START}정오(?:까지|부터|에)?${E}`, "gu"), time: () => "12:00" },
 ];
+// "15시부터 16시까지", "오후 3시~4시": the end takes 오전/오후 of the start.
+const KO_RANGE = new RegExp(`${KO_TIME_START}(${koClock})((?:\\s*[-–~〜]\\s*|부터\\s*)${koClock}(?:까지)?)${E}`, "gu");
 // A bare "15h": a time only right next to a date ("demain 15h").
 const WEAK_TIME = [{ re: new RegExp(`${B}(\\d{1,2})h${E}`, "giu"), time: (m: RegExpExecArray) => hm(Number(m[1]), 0) }];
 function hm(h: number, m: number) {
@@ -297,6 +373,19 @@ function ranges(text: string, taken: Span[]): Range[] {
       weak: !strong && !lead && !(a.weak && b.weak),
     });
   }
+  KO_RANGE.lastIndex = 0;
+  for (let m = KO_RANGE.exec(text); m; m = KO_RANGE.exec(text)) {
+    const start = m.index,
+      split = start + m[1].length,
+      end = start + m[0].length;
+    if (taken.some((s) => start < s.end && end > s.start)) continue;
+    const from = koTime(m.slice(2, 7));
+    // "오전 11시부터 1시까지": an end before the start is the afternoon.
+    const plain = koTime(m.slice(8, 13), m[2]);
+    const to = plain && from && !m[8] && m[2] && plain <= from ? koTime(m.slice(8, 13), "오후") : plain;
+    if (!from || !to || from === to) continue;
+    out.push({ start: { start, end: split, raw: m[1] }, end: { start: split, end, raw: m[7] }, from: minutesOf(from), to: minutesOf(to), weak: false });
+  }
   return out;
 }
 
@@ -331,6 +420,22 @@ function firstDuration(text: string, taken: Span[]) {
     if (taken.some((s) => start < s.end && end > s.start)) continue;
     const minutes = durationOf(m);
     if (minutes) return { start, end, raw: m[0], minutes };
+  }
+  return koSpan(KO_DURATION, text, taken);
+}
+// Korean: "30분 동안", "1시간 30분 동안", "2시간 반 동안" (a duration), "30분 후",
+// "2시간 뒤" (a moment from now).
+const KO_SPAN = `(?:(\\d{1,3}|${KO_HOURS.slice(1).reverse().join("|")})\\s?시간(?:\\s?(?:(\\d{1,2})\\s?분|(반)))?|(\\d{1,3})\\s?분)`;
+const KO_DURATION = new RegExp(`${B}${KO_SPAN}\\s?동안${E}`, "gu");
+const KO_FROM_NOW = new RegExp(`${B}${KO_SPAN}\\s?(?:후|뒤)(?:에)?${E}`, "gu");
+function koSpan(re: RegExp, text: string, taken: Span[]) {
+  re.lastIndex = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    const start = m.index,
+      end = m.index + m[0].length;
+    if (taken.some((s) => start < s.end && end > s.start)) continue;
+    const minutes = m[4] ? Number(m[4]) : (Number(m[1]) || KO_HOURS.indexOf(m[1])) * 60 + (m[3] ? 30 : Number(m[2] || 0));
+    if (minutes >= 1 && minutes <= MAX_DURATION) return { start, end, raw: m[0], minutes };
   }
   return null;
 }
@@ -389,7 +494,9 @@ function firstRelative(text: string, taken: Span[], zone: string, now: number) {
     if (!value) return null;
     return { start, end, raw: m[0], value };
   }
-  return null;
+  const korean = koSpan(KO_FROM_NOW, text, taken);
+  const value = korean && wallTime(now + korean.minutes * 60_000, zone);
+  return value ? { start: korean.start, end: korean.end, raw: korean.raw, value } : null;
 }
 
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -540,7 +647,7 @@ function relationTokens(text: string, relations: readonly CaptureProperty[]) {
 export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   const text = String(raw).slice(0, MAX_PARSE_TEXT);
   if (!DAY.test(context.today)) return [];
-  const locale = (context.locale || "de").slice(0, 2).toLowerCase();
+  const locale = (context.locale || (/[가-힣]/.test(text) ? "ko" : "de")).slice(0, 2).toLowerCase();
   const found: CaptureToken[] = [];
   const taken: Span[] = [];
   const push = (kind: CaptureTokenKind, span: Span, value: CaptureToken["value"]) => {

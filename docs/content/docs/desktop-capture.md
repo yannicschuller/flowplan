@@ -52,7 +52,7 @@ Was du in deine eigene Seite **Aufgaben** von Meine Aufgaben erfasst, wird immer
 
 ## Kürzel im Text
 
-Was du tippst, liest Flowplan beim Tippen mit und zeigt es als **Chips** unter dem Text, etwa für „Angebot schreiben morgen 15 Uhr #kunde @anna !hoch“:
+Was Flowplan erkennt, zeigt es als **Chips** unter dem Text, etwa für „Angebot schreiben morgen 15 Uhr #kunde @anna !hoch“:
 
 `Fällig: Di., 27. Okt., 15:00` · `Tags: Kunde` · `Zuständig: Anna Schmidt` · `Priorität: Hoch`
 
@@ -77,7 +77,8 @@ Was ein Chip übernimmt, verschwindet aus dem Titel. Ein **×** am Chip lässt d
 - Fällig wird die erste Datums-Eigenschaft (zuerst eine namens „Fällig“, „Due“, „Échéance“ …). Eine Uhrzeit gilt in der Zeitzone deines Computers, auch wenn der Eintrag erst später aus der Warteschlange gesendet wird.
 - `#27` ist eine Nummer, kein Schlagwort; `name@example.org` bleibt eine E-Mail-Adresse; ein Ausrufezeichen am Satzende bleibt eines, `!` und `!30m` nie Priorität.
 - Ohne Verbindung zeigt das Fenster keine Chips; die Kürzel werden beim Senden ausgewertet – mit dem Tag und der Zeitzone des Erfassens.
-- Die Kürzel liest der Server (eine Stelle für alle Apps).
+
+Auch Koreanisch: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.17.2}
 
 Ein Tag ohne Uhrzeit (`morgen`) füllt auch das Enddatum der Kalender- oder Timeline-Ansicht mit demselben Tag – ein ganztägiger Eintrag, auch in der Kalender-Synchronisierung. Ist das Fälligkeitsdatum das Ende, bekommt der Beginn den Tag. Genauso in „Aufgabe hinzufügen“ von Meine Aufgaben. {since=0.14.1}
 
