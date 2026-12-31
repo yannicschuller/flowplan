@@ -50,7 +50,7 @@ HTML mail shows cleaned up in a sealed-off frame: no scripts, no forms, links op
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. {since=0.17.1} **Undo** reverses that. The mail settings decide whether opening marks it read.
 
-Right-clicking a mail in the list (on phones long press, then **More**; context menu key or `Shift`+`F10`) opens the same actions as a menu, plus **Mark as read**, **As a task …**, **As a page …** and **Download as .eml**.
+Right-clicking a mail in the list (phones: long press, then **More**; keyboard: `Shift`+`F10`) opens the same actions as a menu, {since=0.17.2} forward, flag and **Download as .eml** under **More**.
 
 | Key | |
 | --- | --- |
@@ -65,7 +65,7 @@ Right-clicking a mail in the list (on phones long press, then **More**; context 
 
 `Ctrl`-click (Mac: `⌘`) selects a row, `Shift`-click a range; keyboard: `X`, `Shift`+`X`. `Delete` or `#` deletes the selection, `E` archives it, else the open mail; `Esc` clears it. Deleting for good asks first.
 
-On phones, long-press a mail, tap others. Below: **Move**, **More**, **Delete**. Back ends the selection.
+On phones, long-press a mail, tap others. Below: **Move**, **More**, **Move to trash**. Back ends the selection.
 
 See also: [new mail while locked](/mail-privacy#new-mail-checked-by-the-server), [Website icons](/mail-privacy#website-icons-beside-messages).
 
@@ -73,7 +73,7 @@ See also: [new mail while locked](/mail-privacy#new-mail-checked-by-the-server),
 
 Replies share one row with the mails before them, with the count and everyone involved. Flowplan finds them by the mails' headers and, if possible, the server's grouping; otherwise a reply ("Re:", "AW:") with the same subject joins if the conversation rested at most 14 days.
 
-Opened, read older mails are folded to a line; a click opens one, a click on its sender folds it. Quoted text waits behind **…**. An open mail's bar acts on that mail only; in the list and the right-click menu, mark as read, flag, move, archive and delete apply to the whole conversation. **Show as conversations** in the mail settings turns this off for you on this device.
+Older read mails are folded to a line; a click opens one, clicking its sender folds it. Quoted text is behind **…**. An open mail's bar acts only on it; in the list and its menu, read state, flag, move, archive and delete apply to the whole conversation. **Show as conversations** in the mail settings turns this off on this device.
 
 ## Writing and sending {since=0.16.0}
 
@@ -110,7 +110,7 @@ The search field above the list searches the folder: at once the mail already on
 
 ## Using mail in Flowplan {since=0.16.0}
 
-In a mail's **…** menu:
+In a mail's **…** menu under **Add to Flowplan** {since=0.17.2}:
 
 - **As a task …** creates a task in **My tasks** with the subject as its title, with a due date if you like. Only the title is saved.
 - **As a page …** creates a page with the sender, date and the mail's text as a quote.
@@ -123,7 +123,7 @@ A contact's record shows the mails with them; attach single ones on purpose ([CR
 
 ## Mail cards in pages {since=0.16.0}
 
-**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard for any page with blocks.
+**Insert into a page …** shows a preview of the card: subject, sender and date. It shows a **short excerpt of the text** only when you tick it (default: off). Choose a document and **Insert** – the card lands at the end of the page. **Copy** puts it on the clipboard for any block page.
 
 What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with **Open mail** (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date.
 

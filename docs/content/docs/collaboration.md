@@ -59,7 +59,7 @@ Deine eigenen Seiten- und Eintragskommentare kannst du nachträglich ändern ode
 
 ### Kommentare nach dem Absenden nicht mehr änderbar {since=0.14.3}
 
-Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü `⋯` der Datenbank schaltet **Kommentare nach dem Absenden nicht mehr änderbar** das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.
+Für Tickets, Freigaben oder Protokolle lässt sich eine Datenbank so einstellen, dass Kommentare zu ihren Einträgen bleiben, wie sie gesendet wurden: Im Menü `⋯` der Datenbank schaltet unter **Regeln** {since=0.17.2} **Kommentare nach dem Absenden nicht mehr änderbar** das ein oder aus. Das dürfen alle, die die Einstellungen der Datenbank ändern dürfen; standardmäßig ist es aus.
 
 - Niemand bearbeitet oder löscht diese Kommentare, auch ihre Verfasser nicht. Statt Stift und Papierkorb steht ein Schloss; sein Hinweis erklärt, dass eine Korrektur ein neuer Kommentar ist. Neue Kommentare, Reaktionen und **Als erledigt markieren** gehen weiter.
 - API, App und eine offline begonnene Änderung, die erst nach dem Einschalten ankommt, werden mit derselben Meldung abgelehnt.

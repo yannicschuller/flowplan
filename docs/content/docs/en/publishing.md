@@ -32,7 +32,7 @@ When a publication has more than one page, visitors see it like a website: on th
 
 ## Publish a whole space {since=0.16.0}
 
-`⋯` next to a space in the sidebar → **Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
+`⋯` next to a space in the sidebar → **More → Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
 
 - **Start page:** the page the link opens (preset: the first page at the top of the space). Another start page keeps the link, the look and the custom domain. A page that is already published on its own can't become the start page; the start page's **Web** tab is changed here, not there.
 - The same options as for a page: side bar, copying, arrow after links, look, password, expiry and [custom domain](#custom-domain). The domain's sitemap lists every page of the space.

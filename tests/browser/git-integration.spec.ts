@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { createHmac } from "node:crypto";
 
 // Set up the Git connection, send a signed GitHub webhook, see the commit.
@@ -31,6 +32,7 @@ test("Git connection links commits to records", async ({ page }, info) => {
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Suche", status: "Offen" } });
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Verbindungen");
   await page.getByRole("menuitem", { name: /Git-Anbindung/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Git-Anbindung einrichten" }).click();

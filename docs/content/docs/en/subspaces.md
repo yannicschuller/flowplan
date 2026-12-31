@@ -19,7 +19,7 @@ Sub-spaces go at most three levels deep: space → sub-space → sub-space → s
 
 In the sidebar a sub-space shows as a folder with the number of its pages, its pages and sub-spaces below it. A lock marks own access. The arrow expands and collapses the folder, a click on the name opens the overview page. When you open a page in a sub-space, its folders expand and the path at the top shows **Space / Sub-space / Page**.
 
-Give a sub-space an icon or a colour under **⋯ → Edit space …** and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}
+Give a sub-space an icon or a colour under **⋯ → Space settings …** and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}
 
 > [!TIP]
 > A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below.
@@ -39,7 +39,7 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 
 ## Who sees what {since=0.13.0}
 
-Under **⋯ → Edit space …** on the sub-space (or the gear on its overview page) you find **Who has access?**:
+Under **⋯ → Space settings …** on the sub-space (or the gear on its overview page) you find **Who has access?**:
 
 - **Like “Space”**: the sub-space follows the parent space. If that is private, so is the sub-space.
 - **Own access**: only the sub-space's owner and the people and [groups](/workspaces-and-permissions#groups) in the list – each with **View** (read and comment) or **Edit**. This may be narrower than the space: someone who sees “Company” does not see “HR” because of that.
@@ -53,7 +53,7 @@ The access is changed by whoever manages the sub-space: workspace owners and the
 
 ## Export sub-spaces {since=0.17.0}
 
-When you export a [whole space](/export#export-a-whole-space) as a Markdown ZIP, PDF or e-book, all sub-spaces you may read come along – as nested folders in the ZIP, otherwise as parts of their own. For the [Git export](/markdown-git-export#git-export-of-a-space) the switch **Include sub-spaces** decides. To export just one sub-space, use **⋯ → Export as Markdown …** on it.
+When you export a [whole space](/export#export-a-whole-space) as a Markdown ZIP, PDF or e-book, all sub-spaces you may read come along – as nested folders in the ZIP, otherwise as parts of their own. For the [Git export](/markdown-git-export#git-export-of-a-space) the switch **Include sub-spaces** decides. To export just one sub-space, use **⋯ → More → Export as Markdown …** on it.
 
 ## The overview page {since=0.13.0}
 
@@ -78,7 +78,7 @@ The choice applies to the sub-space and everyone who sees it; whoever may edit i
 
 ## Delete, restore, duplicate {since=0.13.0}
 
-- **Delete sub-space** asks where the pages go: **Move to “Space”** (pages and sub-spaces stay and get its access; only for someone who sees the sub-space and may edit in the space) or **Into the trash too**.
+- **⋯ → Move to trash …** {since=0.17.2} asks where the pages go: **Move to “Space”** (pages and sub-spaces stay and get its access; only for someone who sees the sub-space and may edit in the space) or **Into the trash too**.
 - A space in the trash takes its sub-spaces along; **Restore** brings back everything that went with it. A sub-space whose space is in the trash only comes back with it.
 - **Duplicate space** copies the sub-spaces you may see. Own access is not copied: the copy of a sub-space with own access is visible only to you at first.
 

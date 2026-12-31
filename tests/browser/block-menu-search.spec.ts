@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 
 // The block menu like Notion (#238): a search field over every action and
 // block type (↵ runs the first hit), "Umwandeln in" as a flyout with all
@@ -51,6 +52,14 @@ test("search, flyouts, all block types, colours and shortcuts in the block menu"
   await page.keyboard.press("Enter");
   await expect(editor.locator("details")).toHaveCount(2);
   await expect(editor.locator("details").first().locator(".toggle-title")).toHaveText("Alpha");
+  // What lies under "Mehr" is found as well and runs from the search.
+  await open("Charlie");
+  const entries = page.getByRole("dialog", { name: /Charlie$/ }).locator("[role^=menuitem]");
+  await expect(entries.last()).toHaveText(/^Löschen/);
+  await expect(page.getByRole("menuitem", { name: "Block darüber einfügen", exact: true })).toHaveCount(0);
+  await page.keyboard.type("links nach");
+  await page.keyboard.press("Enter");
+  await expect(editor.getByText("Charlie", { exact: true })).toHaveAttribute("dir", "ltr");
   // No hit: a note.
   await open("Bravo");
   await page.keyboard.type("xyzzy");
@@ -164,8 +173,17 @@ test("on phones the block menu keeps its levels in place, with the search field"
   await editor.getByText("Alpha").tap();
   await handle(page, "Alpha").tap();
   await expect(page.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" })).toBeVisible();
-  // Moving stays on the first level on phones.
-  await expect(page.getByRole("menuitem", { name: "Nach unten", exact: true })).toBeVisible();
+  // Short enough that Delete, the last entry, shows without scrolling.
+  const entries = page.locator(".block-menu-sheet [role^=menuitem]");
+  await expect(entries.last()).toHaveText(/^Löschen/);
+  await expect(entries.last()).toBeInViewport({ ratio: 1 });
+  // Levels within a level: back takes one step.
+  await blockMenuLevel(page);
+  await blockMenuLevel(page, "Textrichtung");
+  await page.getByRole("button", { name: "Zurück" }).tap();
+  await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Zurück" }).tap();
+  await expect(page.getByRole("menuitem", { name: "Duplizieren", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Umwandeln in …" }).tap();
   await expect(page.getByRole("button", { name: "Zurück" })).toBeVisible();
   await page.getByRole("menuitemradio", { name: "Überschrift 4", exact: true }).tap();

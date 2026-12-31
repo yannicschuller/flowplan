@@ -1395,7 +1395,8 @@ a.icon-button {
 }
 /* A long press opens the page menu instead of the system callout. */
 .page-nav,
-.favorite-nav {
+.favorite-nav,
+.space-toggle {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -20031,7 +20032,18 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   display: contents;
 }
 .whiteboard.wb-layout-dock .wb-style-bar {
+  flex-wrap: nowrap;
   padding: 2px;
+}
+/* Beside the scroller, always in view. */
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-delete {
+    flex: none;
+    justify-content: center;
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+    color: var(--danger);
+  }
 }
 /* Moved: it would cover the selection up there (placeDockBar). */
 .whiteboard.wb-layout-dock .wb-style-bar:not([data-moved]) {
@@ -29785,6 +29797,33 @@ h3 .block-reactions {
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   z-index: 2;
+}
+/* The bar's tools scroll sideways, Delete beside them stays in view. Up to
+   the bar's edges, so a focus ring is not cut off. */
+.ink-bar-scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: -4px 0 -4px -4px;
+  padding: 4px 0 4px 4px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ink-bar-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ink-bar-scroll > * {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-bar-delete {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+    color: var(--paint-red-75);
+  }
 }
 .ink-selection-bar button:disabled {
   opacity: var(--disabled-opacity);

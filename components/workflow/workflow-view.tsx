@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  DotsThree,
   DownloadSimple,
   Flask,
   GearSix,
@@ -25,11 +26,15 @@ import {
   SidebarSimple,
   Sparkle,
   Storefront,
+  Trash,
   TreeStructure,
   Users,
   Warning,
 } from "@phosphor-icons/react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useLocale } from "../i18n";
+import { MenuContent } from "../menu-sheet";
+import { safeCollisionPadding } from "../safe-area";
 import { PublishDialog, useMarketplace } from "../marketplace";
 import { api } from "../ui";
 import { StatusBadge } from "../settings-ui";
@@ -75,7 +80,7 @@ export type WorkflowViewProps = {
   onError: (error: unknown, retry?: () => void) => void;
 };
 
-const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
+const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]");
 
 // How many nodes and connections differ from the active version.
 function changes(draft: WorkflowGraph, active: WorkflowGraph | null) {
@@ -528,37 +533,44 @@ function Editor(props: EditorProps) {
           <button type="button" className="button compact" aria-pressed={view === "list"} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
             {view === "canvas" ? <ListBullets /> : <Graph />} {view === "canvas" ? t("Liste", "List") : t("Fläche", "Canvas")}
           </button>
-          {view === "canvas" && (
-            <button type="button" className="button compact" onClick={tidy} disabled={graph.nodes.length < 2}>
-              <TreeStructure /> {t("Aufräumen", "Tidy up")}
-            </button>
-          )}
           {props.editable && aiDraft && (
             <button type="button" className="button compact" onClick={() => setAiOpen(true)}>
               <Sparkle /> {t("Mit KI", "With AI")}
             </button>
           )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("Einstellungen des Workflows", "Workflow settings")}
-            title={t("Einstellungen des Workflows", "Workflow settings")}
-            aria-haspopup="dialog"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <GearSix />
-          </button>
           <button type="button" className="button compact" onClick={() => setTesting("dry")}>
             <Flask /> {t("Probelauf", "Dry run")}
           </button>
           <button type="button" className="button compact" onClick={() => setTesting("test")}>
             <Play /> {t("Testlauf", "Test run")}
           </button>
-          {state.active && changed !== 0 && (
-            <button type="button" className="button compact" onClick={discard}>
-              {t("Verwerfen", "Discard")}
-            </button>
-          )}
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <button type="button" className="icon-button" aria-label={t("Mehr", "More")} title={t("Mehr", "More")}>
+                <DotsThree size={20} />
+              </button>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                {view === "canvas" && (
+                  <Dropdown.Item className="dropdown-item" onSelect={tidy} disabled={graph.nodes.length < 2}>
+                    <TreeStructure /> {t("Aufräumen", "Tidy up")}
+                  </Dropdown.Item>
+                )}
+                <Dropdown.Item className="dropdown-item" onSelect={() => setSettingsOpen(true)}>
+                  <GearSix /> {t("Einstellungen des Workflows", "Workflow settings")}
+                </Dropdown.Item>
+                {state.active && changed !== 0 && (
+                  <>
+                    <Dropdown.Separator className="dropdown-separator" />
+                    <Dropdown.Item className="dropdown-item danger" onSelect={() => void discard()}>
+                      <Trash /> {t("Verwerfen", "Discard")}
+                    </Dropdown.Item>
+                  </>
+                )}
+              </MenuContent>
+            </Dropdown.Portal>
+          </Dropdown.Root>
           {(state.status !== "active" || changed !== 0) && (
             <button type="button" className="button compact primary" onClick={props.onActivate}>
               <MagicWand /> {state.status === "active" ? t("Änderungen aktivieren", "Activate changes") : t("Aktivieren", "Activate")}

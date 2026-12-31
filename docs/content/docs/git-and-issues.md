@@ -8,7 +8,7 @@ Datenbanken mit GitHub, GitLab und Forgejo verbinden: Branches, Commits und Pull
 
 ## Git-Anbindung
 
-**… → Git-Anbindung** verbindet die Datenbank mit GitHub, GitLab oder Gitea/Forgejo:
+**… → Verbindungen → Git-Anbindung** {since=0.17.2} verbindet die Datenbank mit GitHub, GitLab oder Gitea/Forgejo:
 
 ::: steps
 
@@ -59,7 +59,7 @@ Eine Datenbank kann sich mit den Issues eines GitHub-, GitLab- oder Forgejo/Gite
 
 Die Synchronisierung handelt als die Person, die die Verbindung eingerichtet hat: Sie braucht Bearbeitungsrechte an der Datenbank, und Einträge, die sie nicht lesen darf, werden übersprungen. Ist sie nicht mehr Eigentümer des Arbeitsbereichs, pausiert die Verbindung, bis jemand das Token neu speichert.
 
-**Datenbank zuordnen**: **… → Issues synchronisieren** in der Datenbank. Der Dialog ist wie die Einstellungen in Karten gegliedert: **Verbindung** (Verbindung und Repositorys), **Zuordnung**, **Synchronisierung** (Richtung *beide*, *nur Issues → Datenbank* oder *nur Datenbank → Issues*, Kommentare) und, sobald verbunden, **Status**. {since=0.15.0}
+**Datenbank zuordnen**: **… → Verbindungen → Issues synchronisieren** in der Datenbank {since=0.17.2}. Der Dialog ist wie die Einstellungen in Karten gegliedert: **Verbindung** (Verbindung und Repositorys), **Zuordnung**, **Synchronisierung** (Richtung *beide*, *nur Issues → Datenbank* oder *nur Datenbank → Issues*, Kommentare) und, sobald verbunden, **Status**. {since=0.15.0}
 
 Unter **Zuordnung** ordnest du Eigenschaften zu:
 

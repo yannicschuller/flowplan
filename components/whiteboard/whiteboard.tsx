@@ -4247,19 +4247,23 @@ export default function Whiteboard({
               <LockSimple size={16} />
             )}
           </button>
-          <button
-            aria-label={t("Löschen", "Delete")}
-            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
-            onClick={() => {
-              removeSelected();
-              setSelection(new Set());
-            }}
-          >
-            <Trash size={16} />
-          </button>
           </>
           )}
           </div>
+          {/* Outside the scroller: in view on phones without swiping. */}
+          {(layout.dock || !mind.hidesStyle(selected)) && (
+            <button
+              className="wb-style-delete"
+              aria-label={t("Löschen", "Delete")}
+              title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
+              onClick={() => {
+                removeSelected();
+                setSelection(new Set());
+              }}
+            >
+              <Trash size={16} />
+            </button>
+          )}
         </div>
       );
     })();

@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { onPhone, openRecord, recordAction } from "./phone-record";
+import { onPhone, openRecord, recordMenuItem } from "./phone-record";
 
 // Issue #449: the record layout's "Position der Unterseiten" – "Über dem
 // Inhalt" puts a record's sub-pages above its document, directly below the
@@ -58,7 +58,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   await page.goto(`/#page=${db.id}&row=${record.id}`);
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(entry.locator(".row-document")).toContainText("Absatz 40");
-  await recordAction(page, entry, "Layout anpassen");
+  await recordMenuItem(page, entry, "Layout anpassen");
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Unterseiten");
   await expect(place).toHaveValue("bottom");

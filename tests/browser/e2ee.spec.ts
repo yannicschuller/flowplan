@@ -353,8 +353,9 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   await expect(entry(name)).toBeVisible({ timeout: 20000 });
 
   // Renamed, a new version, and the earlier one restored.
-  const actions = async (file: string, item: string) => {
+  const actions = async (file: string, item: string, more = false) => {
     await entry(file).getByRole("button", { name: `Aktionen für ${file}` }).click();
+    if (more) await page.getByRole("menuitem", { name: /^Mehr( …)?$/ }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
   await actions(name, "Umbenennen");
@@ -364,10 +365,10 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   const renamed = `Bank-${MARKER}.txt`;
   await expect(entry(renamed)).toBeVisible();
   await page.getByTestId("encrypted-version-input").evaluate((input) => input.addEventListener("click", (e) => e.preventDefault()));
-  await actions(renamed, "Neue Version hochladen …");
+  await actions(renamed, "Neue Version hochladen …", true);
   await page.getByTestId("encrypted-version-input").setInputFiles({ name: "neu.txt", mimeType: "text/plain", buffer: Buffer.from("Zweiter Stand") });
   await expect.poll(() => (db.prepare("SELECT max(version) v FROM files WHERE page_id=?").get(papers) as { v: number }).v, { timeout: 15000 }).toBe(2);
-  await actions(renamed, "Versionen …");
+  await actions(renamed, "Versionen …", true);
   const versions = page.getByRole("dialog", { name: "Versionen" });
   await expect(versions.getByRole("listitem")).toHaveCount(2);
   await versions.getByRole("button", { name: "Version 1 wiederherstellen" }).click();
@@ -389,7 +390,7 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   await expect(entry("Scan.png")).toBeHidden();
   expect(db.prepare("SELECT count(*) n FROM files WHERE page_id=?").get(inner)).toEqual({ n: 1 });
   expect(readFilesWith(dir, MARKER)).toEqual([]);
-  await actions(renamed, "In Ordner kopieren …");
+  await actions(renamed, "In Ordner kopieren …", true);
   await choose("Für alle");
   await expect(page.getByRole("dialog")).toContainText("danach lesbar gespeichert");
   await page.screenshot({ path: "test-results/e2ee-folder-copy.png" });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 // The menu of a read-only page (#1934): what it keeps from working is
 // disabled and says so, in the page and in the page tree; the switch for it
 // stays, and with it off everything works again.
@@ -20,7 +21,7 @@ test("a read-only page greys out what does not work until it is switched off", a
     await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /^In den Papierkorb/ })).toBeVisible();
   };
-  const more = page.getByRole("menuitem", { name: "Mehr …", exact: true });
+  const more = page.getByRole("menuitem", { name: /^Mehr( …)?$/ });
   await open();
   for (const name of [/^Verschieben/, /^Darstellung/, /^In den Papierkorb/]) {
     const entry = page.getByRole("menuitem", { name }).first();
@@ -29,7 +30,7 @@ test("a read-only page greys out what does not work until it is switched off", a
   }
   // The copy is another page: duplicating stays.
   await expect(page.getByRole("menuitem", { name: "Duplizieren", exact: true })).toBeEnabled();
-  if (await more.isVisible()) await more.click();
+  await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: /^Archivieren/ })).toBeDisabled();
   await page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: true }).click();
   await expect(page.locator(".locked-notice")).toHaveCount(0);
@@ -58,13 +59,13 @@ test("a page one may only read offers no action that would be refused", async ({
   const changes = /^(Umbenennen|Verschieben|Duplizieren|Darstellung|Icon ändern|Unterseite hinzufügen|Archivieren|In den Papierkorb)/;
   const nothingChanges = async () => {
     const link = page.getByRole("menuitem", { name: "Link kopieren", exact: true });
-    const more = page.getByRole("menuitem", { name: "Mehr …", exact: true });
+    const more = page.getByRole("menuitem", { name: /^Mehr( …)?$/ });
     await expect(link.or(more).first()).toBeVisible();
     await expect(page.getByRole("menuitem", { name: changes })).toHaveCount(0);
     let kept = await link.isVisible();
     if (await more.isVisible()) {
-      await more.click();
-      await expect(page.getByRole("menuitem", { name: "Zurück", exact: true })).toBeVisible();
+      await menuLevel(page);
+      await expect(page.getByRole("menuitem", { name: /^(Zurück|QR-Code|In neuem .*Tab öffnen)$/ }).first()).toBeVisible();
       await expect(page.getByRole("menuitem", { name: changes })).toHaveCount(0);
       kept ||= await link.isVisible();
     }

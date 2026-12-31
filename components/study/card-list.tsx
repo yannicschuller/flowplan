@@ -16,6 +16,9 @@ import { handwritingText } from "@/lib/study-handwriting";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "../menu-sheet";
+import * as PageMenu from "../page-menu";
+import { useMedia } from "../use-media";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
@@ -92,6 +95,7 @@ export default function StudyCardList({
   onChanged: (overview: StudyOverview) => void;
 }) {
   const t = useT();
+  const sheetMenus = useMedia(SHEET_MEDIA);
   const states = useStateNames();
   const [listing, setListing] = useState<Listing | null>(null),
     [error, setError] = useState(""),
@@ -459,7 +463,7 @@ export default function StudyCardList({
                           </button>
                         </Dropdown.Trigger>
                         <Dropdown.Portal>
-                          <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+                          <PageMenu.Content sheet={sheetMenus} collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
                             <CardMenuItems
                               card={{
                                 studied: c.state !== "new",
@@ -472,7 +476,7 @@ export default function StudyCardList({
                               onEdit={onEdit ? () => onEdit(c.rowId) : undefined}
                               onDue={() => setDue([c])}
                             />
-                          </MenuContent>
+                          </PageMenu.Content>
                         </Dropdown.Portal>
                       </Dropdown.Root>
                     </td>

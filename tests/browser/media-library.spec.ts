@@ -169,10 +169,16 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
     return menu;
   };
   let menu = await openMenu();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", `Seite „Tabellenablage ${tag}“ öffnen`, "Als Datenbank", "Als Eintrag in Datenbank …", "In Seite einfügen …", "Umbenennen", "Neue Version hochladen …", "Versionen …", "In den Papierkorb"]);
+  // As in the file's folder (components/file-menu.tsx): the rarer entries on
+  // a second level, beside the menu or in the phone's sheet with a way back.
+  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", "Herunterladen", "Link kopieren", "Umbenennen", mobile ? "Mehr …" : "Mehr", "In den Papierkorb"]);
+  const more = page.getByRole("menu", { name: "Mehr", exact: true });
+  await menu.getByRole("menuitem", { name: /^Mehr/ }).click();
+  await expect(more.getByRole("menuitem")).toHaveText([...(mobile ? ["Zurück"] : []), "Neue Version hochladen …", "Versionen …", "Als Datenbank", "Als Eintrag in Datenbank …", "In Seite einfügen …", `Seite „Tabellenablage ${tag}“ öffnen`]);
   // The press did not also open the file.
   await expect(page.locator(".sheet-viewer")).toHaveCount(0);
   await page.screenshot({ path: `test-results/media-library-verification/menu-${testInfo.project.name}.png` });
+  if (mobile) await more.getByRole("menuitem", { name: "Zurück" }).click();
   // "Öffnen": the spreadsheet viewer, as a click on the file.
   await menu.getByRole("menuitem", { name: "Öffnen", exact: true }).click();
   const viewer = page.getByRole("dialog", { name: `zahlen-${tag}.csv` });
@@ -182,7 +188,8 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
   await expect(viewer).toBeHidden();
   // "Als Datenbank": next to the file's page, then opened.
   menu = await openMenu();
-  await menu.getByRole("menuitem", { name: "Als Datenbank", exact: true }).click();
+  await menu.getByRole("menuitem", { name: /^Mehr/ }).click();
+  await more.getByRole("menuitem", { name: "Als Datenbank", exact: true }).click();
   await expect(page.getByText(`Datenbank „zahlen-${tag}“ erstellt.`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".database").first()).toContainText("Bonn", { timeout: 15_000 });
   const id = /page=([0-9a-f-]{36})/.exec(page.url())![1];

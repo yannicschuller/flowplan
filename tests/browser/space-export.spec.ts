@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { readFileSync } from "node:fs";
 
 // Issue #33: a whole space as one Markdown ZIP, from the sidebar – through
@@ -21,10 +22,11 @@ test("a space is exported as Markdown from the sidebar's … menu", async ({ pag
   // Three tools in the header: …, Seiten auswählen, Seite hinzufügen.
   await expect(header.locator(".nav-section-tools > button")).toHaveCount(3);
   await expect(page.getByRole("button", { name: `${space.name} als Markdown exportieren` })).toHaveCount(0);
-  // With the keyboard: the menu opens with Enter, the entry is reached with the arrows.
+  // With the keyboard: the menu opens with Enter, the entry is reached with the arrows in "Mehr".
   const menuButton = page.getByRole("button", { name: `Bereich ${space.name} verwalten`, exact: true });
   await menuButton.focus();
   await page.keyboard.press("Enter");
+  await menuLevel(page);
   const item = page.getByRole("menuitem", { name: "Als Markdown exportieren …" });
   await expect(item).toBeVisible();
   for (let i = 0; i < 10 && !(await item.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowDown");

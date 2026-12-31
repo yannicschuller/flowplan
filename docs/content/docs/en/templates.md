@@ -131,7 +131,7 @@ A template cannot hold a database of its own, but it can hold a [linked database
 
 ### Apply a template to an existing record
 
-In the **…** menu of an open record, or by right-clicking a row, choose **Apply template …**, then the template and what happens to the existing content:
+In the **…** menu of an open record, or by right-clicking a row, choose **More → Apply template …** {since=0.17.2}, then the template and what happens to the existing content:
 
 - **Apply only if the content is empty** – if the record already has text, Flowplan says so and changes nothing.
 - **Append below** – the template's text goes below the existing text.

@@ -438,3 +438,15 @@ test("a cell still being written survives a reload, and a new version from outsi
   await saved(page);
   await end();
 });
+
+test("on a phone Data and Find and replace are in view beside the scrolling tools", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await expect(tools(page).getByRole("button", { name: "Daten", exact: true })).toBeInViewport({ ratio: 1 });
+  const find = tools(page).getByRole("button", { name: /^Suchen und ersetzen/ });
+  await expect(find).toBeInViewport({ ratio: 1 });
+  expect((await find.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await end();
+});

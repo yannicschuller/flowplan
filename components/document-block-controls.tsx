@@ -26,6 +26,7 @@ import {
   Copy,
   CopySimple,
   DotsThree,
+  DotsThreeOutline,
   FileText,
   Info,
   Link as LinkIcon,
@@ -2219,7 +2220,11 @@ export function DocumentBlockControls({
     const only = selected.current.length === 1 ? byPos.get(selected.current[0]) : undefined;
     const many = selected.current.length > 1;
     const chosenBlocks = all.filter((b) => selected.current.includes(b.pos));
-    const items: BlockMenuItem[] = [];
+    // The first level holds what people use most and what only this kind of
+    // block has; the rest is under "Mehr", which the search covers too.
+    const items: BlockMenuItem[] = [],
+      more: BlockMenuItem[] = [],
+      moreActions: BlockMenuItem[] = [];
     // "Turn into": the block types (one block), then a page and columns.
     const turns = [...(only ? turnItems(only) : []), ...wholeTurnItems()];
     if (turns.length) {
@@ -2241,34 +2246,6 @@ export function DocumentBlockControls({
           focusEditor();
         },
       });
-    // All tasks at once (#309): the checklist of a task, or the tasks in
-    // the chosen blocks – back to open (a packing list used again) or done.
-    const taskPositions = editor.isEditable ? blockMenuTasks(editor.state.doc, selected.current) : [];
-    if (taskPositions.length) {
-      items.push({
-        icon: <Square />,
-        label: t("Alle als offen markieren", "Mark all as open"),
-        keywords: "reset uncheck untick open all tasks zurücksetzen aufgaben",
-        disabled: !canBulkTasks(editor.state.doc, taskPositions, "open"),
-        run: () => setAllTasks(taskPositions, "open"),
-      });
-      items.push({
-        icon: <CheckSquareOffset />,
-        label: t("Alle abhaken", "Check all"),
-        keywords: "check tick done complete all tasks erledigt aufgaben",
-        disabled: !canBulkTasks(editor.state.doc, taskPositions, "done"),
-        run: () => setAllTasks(taskPositions, "done"),
-      });
-      // The checked ones out (#1052), after a question with the count.
-      items.push({
-        icon: <ListChecks />,
-        label: t("Erledigte löschen", "Delete checked items"),
-        keywords: "delete remove clear checked done completed tasks erledigte löschen entfernen aufgaben",
-        danger: true,
-        disabled: !canDeleteChecked(editor.state.doc, taskPositions),
-        run: () => void deleteChecked(taskPositions),
-      });
-    }
     // Block colours (#238): text and background, for the blocks that take one.
     if (chosenBlocks.length && chosenBlocks.every((b) => colorable(b.node))) {
       items.push({ icon: <Palette />, label: t("Farbe", "Colour"), keywords: "colour color farbe background hintergrund", view: "blockColor" });
@@ -2290,7 +2267,7 @@ export function DocumentBlockControls({
       const icon = calloutIcon(only.node.attrs.icon),
         color = calloutColor(only.node.attrs.color),
         colorLabels = calloutColorLabels(t);
-      items.push({ icon: <Smiley />, label: t("Symbol", "Symbol"), view: "calloutSymbol" });
+      more.push({ icon: <Smiley />, label: t("Symbol", "Symbol"), view: "calloutSymbol" });
       views.calloutSymbol = {
         title: t("Symbol", "Symbol"),
         items: [
@@ -2343,45 +2320,6 @@ export function DocumentBlockControls({
         disabled: offline,
         run: () => onSheetToTable(only.pos),
       });
-    }
-    // The uploaded file's stored name (#1138): downloads, search and the
-    // media library show it.
-    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable)
-      items.push({
-        icon: <PencilSimple />,
-        label: t("Umbenennen", "Rename"),
-        keywords: "rename file name datei umbenennen dateiname",
-        run: () => onRenameFile(only.pos),
-      });
-    // Another content under the same address (#1659).
-    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable) {
-      const file = { id: renamableFileId(only.node.attrs.src)!, name: String(only.node.attrs.title || only.node.attrs.alt || ""), ...(only.node.type.name === "image" ? { mime: "image/*" } : {}) };
-      items.push(
-        {
-          icon: <UploadSimple />,
-          label: t("Neue Version hochladen …", "Upload new version …"),
-          keywords: "replace file version upload datei ersetzen hochladen",
-          run: () => uploadFileVersion(file),
-        },
-        {
-          icon: <ClockCounterClockwise />,
-          label: t("Versionen …", "Versions …"),
-          keywords: "file versions history restore datei versionen verlauf wiederherstellen",
-          run: () => openFileVersions(file),
-        },
-      );
-    }
-    if (only?.node.type.name === "media") {
-      items.push({ icon: <ArrowsOutLineHorizontal />, label: t("Breite", "Width"), view: "width" });
-      views.width = {
-        title: t("Breite", "Width"),
-        items: MEDIA_WIDTHS.map((w) => ({
-          icon: <ArrowsOutLineHorizontal />,
-          label: `${w} %`,
-          checked: Number(only.node.attrs.width || 100) === w,
-          run: () => setAttribute(only, { width: w }),
-        })),
-      };
     }
     // A file block at the content's full width or as the small card (#1000).
     // A PDF also with all its pages (#2001): three choices in a view.
@@ -2439,7 +2377,10 @@ export function DocumentBlockControls({
     // full width; a compact one keeps its search here.
     if (only?.node.type.name === "linkedDatabase" && editor.isEditable) {
       const options = linkedBlockOptions(only.node.attrs);
-      items.push({
+      const display: BlockMenuItem[] = [];
+      items.push({ icon: <Rows />, label: t("Anzeige", "Display"), view: "linkedDisplay" });
+      views.linkedDisplay = { title: t("Anzeige", "Display"), items: display };
+      display.push({
         icon: <Rows />,
         label: t("Kompakt", "Compact"),
         keywords: "compact clean minimal header toolbar kompakt kopfzeile leiste",
@@ -2450,7 +2391,7 @@ export function DocumentBlockControls({
       // Only the frame (#1347): header, tabs and toolbar stay. A compact
       // block has no frame anyway.
       if (!options.compact)
-        items.push({
+        display.push({
           icon: <SelectionIcon />,
           label: t("Ohne Rahmen", "No border"),
           keywords: "border frame borderless outline rahmen ohne rand",
@@ -2458,7 +2399,7 @@ export function DocumentBlockControls({
           stay: true,
           run: () => setAttribute(only, { borderless: !options.borderless }),
         });
-      items.push({
+      display.push({
         icon: <ArrowsOutLineHorizontal />,
         label: t("Volle Breite", "Full width"),
         keywords: "full width wide breit volle breite",
@@ -2496,17 +2437,120 @@ export function DocumentBlockControls({
       if (menuOfCells(editor.state) === "cells")
         items.push({ icon: <Table />, label: t("Zellen bearbeiten …", "Edit cells …"), keywords: "cells merge split zellen verbinden teilen", run: open("cells") });
     }
+    if (items.length) items.push("separator");
+    // Comment on the block (#238).
+    const target = only && editor.isEditable ? only : undefined;
+    if (target && comments)
+      items.push({
+        icon: <ChatCircle />,
+        label: t("Kommentieren", "Comment"),
+        keywords: "comment kommentar",
+        shortcut: "Mod+Alt+M",
+        run: () => commentOn(target),
+      });
+    items.push({
+      icon: <Copy />,
+      label: t("Duplizieren", "Duplicate"),
+      keywords: "duplicate copy",
+      disabled: !rangeValid || !copyAllowed,
+      run: () => perform("duplicate"),
+      shortcut: "Mod+D",
+    });
+    // The link of a block, for every kind of block (#88).
+    if (only && onCopyLink)
+      items.push({ icon: <LinkIcon />, label: t("Link zum Block kopieren", "Copy link to block"), keywords: "link copy", shortcut: "Mod+Shift+L", run: () => onCopyLink(only.pos) });
+    // Moving in one level: with a mouse a flyout with the shortcuts (#238),
+    // on phones without dragging, which needs a hold there.
+    const moves: BlockMenuItem[] = [
+      // On phones the sheet stays open for the next step (#1315).
+      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, run: () => shift(-1), shortcut: "Mod+Shift+ArrowUp", stay: phone },
+      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, run: () => shift(1), shortcut: "Mod+Shift+ArrowDown", stay: phone },
+      { icon: <ArrowBendDownRight />, label: t("Verschieben nach …", "Move to …"), keywords: "move to below unter nach", disabled: !rangeValid, view: "move" },
+    ];
+    if (phone && editor.isEditable)
+      moves.push({
+        icon: <ArrowsDownUp />,
+        label: t("Blöcke anordnen", "Arrange blocks"),
+        keywords: "arrange reorder blocks anordnen sortieren reihenfolge",
+        // After the menu's sheet has closed.
+        run: () => setTimeout(() => startArranging(), 60),
+      });
+    items.push({ icon: <ArrowsDownUp />, label: t("Verschieben", "Move"), keywords: "move", view: "moveTo" });
+    views.moveTo = { title: t("Verschieben", "Move"), items: moves };
+    views.move = {
+      title: t("Verschieben nach …", "Move to …"),
+      items: moveItems(),
+    };
+    if (!views.move.items.length) views.move.note = t("Keine andere Stelle möglich.", "No other place available.");
+    // All tasks at once (#309): the checklist of a task, or the tasks in
+    // the chosen blocks – back to open (a packing list used again) or done.
+    const taskPositions = editor.isEditable ? blockMenuTasks(editor.state.doc, selected.current) : [];
+    if (taskPositions.length) {
+      more.push({
+        icon: <Square />,
+        label: t("Alle als offen markieren", "Mark all as open"),
+        keywords: "reset uncheck untick open all tasks zurücksetzen aufgaben",
+        disabled: !canBulkTasks(editor.state.doc, taskPositions, "open"),
+        run: () => setAllTasks(taskPositions, "open"),
+      });
+      more.push({
+        icon: <CheckSquareOffset />,
+        label: t("Alle abhaken", "Check all"),
+        keywords: "check tick done complete all tasks erledigt aufgaben",
+        disabled: !canBulkTasks(editor.state.doc, taskPositions, "done"),
+        run: () => setAllTasks(taskPositions, "done"),
+      });
+    }
+    // The uploaded file's stored name (#1138): downloads, search and the
+    // media library show it.
+    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable)
+      more.push({
+        icon: <PencilSimple />,
+        label: t("Umbenennen", "Rename"),
+        keywords: "rename file name datei umbenennen dateiname",
+        run: () => onRenameFile(only.pos),
+      });
+    // Another content under the same address (#1659).
+    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable) {
+      const file = { id: renamableFileId(only.node.attrs.src)!, name: String(only.node.attrs.title || only.node.attrs.alt || ""), ...(only.node.type.name === "image" ? { mime: "image/*" } : {}) };
+      more.push(
+        {
+          icon: <UploadSimple />,
+          label: t("Neue Version hochladen …", "Upload new version …"),
+          keywords: "replace file version upload datei ersetzen hochladen",
+          run: () => uploadFileVersion(file),
+        },
+        {
+          icon: <ClockCounterClockwise />,
+          label: t("Versionen …", "Versions …"),
+          keywords: "file versions history restore datei versionen verlauf wiederherstellen",
+          run: () => openFileVersions(file),
+        },
+      );
+    }
+    if (only?.node.type.name === "media") {
+      more.push({ icon: <ArrowsOutLineHorizontal />, label: t("Breite", "Width"), view: "width" });
+      views.width = {
+        title: t("Breite", "Width"),
+        items: MEDIA_WIDTHS.map((w) => ({
+          icon: <ArrowsOutLineHorizontal />,
+          label: `${w} %`,
+          checked: Number(only.node.attrs.width || 100) === w,
+          run: () => setAttribute(only, { width: w }),
+        })),
+      };
+    }
     // Captions of images, tables and code (lib/block-captions.ts).
     if (only && CAPTION_KINDS[only.node.type.name]) {
       const caption = captionText(only.node.attrs.caption);
       // After the menu has closed (the sheet keeps the focus until then).
       const edit = () => setTimeout(() => editor && !editor.isDestroyed && editCaption(editor.view, only.pos), 60);
-      items.push({ icon: <Subtitles />, label: caption ? t("Beschriftung bearbeiten", "Edit caption") : t("Beschriftung hinzufügen", "Add caption"), run: edit });
+      more.push({ icon: <Subtitles />, label: caption ? t("Beschriftung bearbeiten", "Edit caption") : t("Beschriftung hinzufügen", "Add caption"), run: edit });
       if (only.node.attrs.caption !== null)
-        items.push({ icon: <SubtitlesSlash />, label: t("Beschriftung entfernen", "Remove caption"), run: () => setAttribute(only, { caption: null }) });
+        more.push({ icon: <SubtitlesSlash />, label: t("Beschriftung entfernen", "Remove caption"), run: () => setAttribute(only, { caption: null }) });
       // The caption also as the image's description for screen readers.
       if (only.node.type.name === "image" && caption && caption !== only.node.attrs.alt)
-        items.push({ icon: <Subtitles />, label: t("Beschriftung als Alternativtext", "Use caption as alt text"), run: () => setAttribute(only, { alt: caption }) });
+        more.push({ icon: <Subtitles />, label: t("Beschriftung als Alternativtext", "Use caption as alt text"), run: () => setAttribute(only, { alt: caption }) });
     }
     // Text direction: automatic (by the text), left to right, right to left
     // – for the blocks and everything inside them.
@@ -2524,7 +2568,7 @@ export function DocumentBlockControls({
     if (turnable.length) {
       const values = new Set(turnable.map((b) => textDirection(b.node.attrs.dir) || ""));
       const value = values.size === 1 ? [...values][0] : "mixed";
-      items.push({ icon: <ArrowsLeftRight />, label: t("Textrichtung", "Text direction"), view: "direction" });
+      more.push({ icon: <ArrowsLeftRight />, label: t("Textrichtung", "Text direction"), view: "direction" });
       views.direction = {
         title: t("Textrichtung", "Text direction"),
         items: ([
@@ -2542,7 +2586,7 @@ export function DocumentBlockControls({
     // Indent and outdent (#302): what Tab / ⇧Tab do, without a keyboard –
     // for all chosen blocks that can move, in one step.
     if (editor.isEditable) {
-      items.push({
+      more.push({
         icon: <TextIndent />,
         label: t("Einrücken", "Indent"),
         keywords: "indent nest einrücken tab",
@@ -2550,7 +2594,7 @@ export function DocumentBlockControls({
         run: () => indent(false),
         shortcut: "Tab",
       });
-      items.push({
+      more.push({
         icon: <TextOutdent />,
         label: t("Ausrücken", "Outdent"),
         keywords: "outdent unindent lift ausrücken",
@@ -2559,22 +2603,8 @@ export function DocumentBlockControls({
         shortcut: "Shift+Tab",
       });
     }
-    // Moving: on phones on this level (no shortcuts there, dragging needs
-    // a hold); with a mouse in a flyout, next to their shortcuts (#238).
-    const moves: BlockMenuItem[] = [
-      // On phones the sheet stays open for the next step (#1315).
-      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, run: () => shift(-1), shortcut: "Mod+Shift+ArrowUp", stay: phone },
-      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, run: () => shift(1), shortcut: "Mod+Shift+ArrowDown", stay: phone },
-      { icon: <ArrowBendDownRight />, label: t("Verschieben nach …", "Move to …"), keywords: "move to below unter nach", disabled: !rangeValid, view: "move" },
-    ];
-    views.move = {
-      title: t("Verschieben nach …", "Move to …"),
-      items: moveItems(),
-    };
-    if (!views.move.items.length) views.move.note = t("Keine andere Stelle möglich.", "No other place available.");
-    items.push("separator");
     // Copy and cut (#263): as ⌘C and ⌘X on chosen blocks.
-    items.push({
+    moreActions.push({
       icon: <CopySimple />,
       label: t("Kopieren", "Copy"),
       keywords: "copy kopieren clipboard zwischenablage",
@@ -2582,7 +2612,7 @@ export function DocumentBlockControls({
       run: () => toClipboard(false),
       shortcut: "Mod+C",
     });
-    items.push({
+    moreActions.push({
       icon: <Scissors />,
       label: t("Ausschneiden", "Cut"),
       keywords: "cut ausschneiden clipboard zwischenablage",
@@ -2590,57 +2620,26 @@ export function DocumentBlockControls({
       run: () => toClipboard(true),
       shortcut: "Mod+X",
     });
-    items.push({
-      icon: <Copy />,
-      label: t("Duplizieren", "Duplicate"),
-      keywords: "duplicate copy",
-      disabled: !rangeValid || !copyAllowed,
-      run: () => perform("duplicate"),
-      shortcut: "Mod+D",
-    });
-    if (phone) {
-      items.push(...moves);
-      if (editor.isEditable)
-        items.push({
-          icon: <ArrowsDownUp />,
-          label: t("Blöcke anordnen", "Arrange blocks"),
-          keywords: "arrange reorder blocks anordnen sortieren reihenfolge",
-          // After the menu's sheet has closed.
-          run: () => setTimeout(() => startArranging(), 60),
-        });
-    } else {
-      items.push({ icon: <ArrowsDownUp />, label: t("Verschieben", "Move"), keywords: "move", view: "moveTo" });
-      views.moveTo = { title: t("Verschieben", "Move"), items: moves };
-    }
     // An empty block below or above (#261): what "+" beside the handle
     // does, also on touch screens (no "+" there) and for every kind of
     // block.
     if (only && editor.isEditable) {
-      items.push({
+      moreActions.push({
         icon: <Plus />,
         label: t("Block darunter einfügen", "Add block below"),
         keywords: "add insert new block below darunter einfügen neu",
         run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, false), 60),
       });
-      items.push({
+      moreActions.push({
         icon: <ArrowLineUp />,
         label: t("Block darüber einfügen", "Add block above"),
         keywords: "add insert new block above darüber einfügen neu",
         run: () => setTimeout(() => editor && !editor.isDestroyed && addBlock(only, true), 60),
       });
     }
-    // Comment on the block and ask the AI about it (#238).
-    const target = only && editor.isEditable ? only : undefined;
-    if (target && comments)
-      items.push({
-        icon: <ChatCircle />,
-        label: t("Kommentieren", "Comment"),
-        keywords: "comment kommentar",
-        shortcut: "Mod+Alt+M",
-        run: () => commentOn(target),
-      });
+    // Ask the AI about the block (#238).
     if (target && onAskAi && target.node.textContent.trim())
-      items.push({
+      moreActions.push({
         icon: <Sparkle />,
         label: t("KI fragen", "Ask AI"),
         keywords: "ask ai ki assistant",
@@ -2650,12 +2649,20 @@ export function DocumentBlockControls({
           setTimeout(() => editor && !editor.isDestroyed && onAskAi(from, to), 60);
         },
       });
-    items.push("separator");
-    // The link of a block, for every kind of block (#88).
-    if (only && onCopyLink)
-      items.push({ icon: <LinkIcon />, label: t("Link zum Block kopieren", "Copy link to block"), keywords: "copy link", shortcut: "Mod+Shift+L", run: () => onCopyLink(only.pos) });
     if (!pickingRef.current)
-      items.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", run: startPicking });
+      moreActions.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", run: startPicking });
+    // The checked ones out (#1052), after a question with the count.
+    if (taskPositions.length)
+      moreActions.push("separator", {
+        icon: <ListChecks />,
+        label: t("Erledigte löschen", "Delete checked items"),
+        keywords: "checked done completed delete remove clear tasks erledigte löschen entfernen aufgaben",
+        danger: true,
+        disabled: !canDeleteChecked(editor.state.doc, taskPositions),
+        run: () => void deleteChecked(taskPositions),
+      });
+    items.push({ icon: <DotsThreeOutline />, label: t("Mehr", "More"), view: "more" }, "separator");
+    views.more = { title: t("Mehr", "More"), items: [...more, ...(more.length ? ["separator" as const] : []), ...moreActions] };
     items.push({ icon: <Trash />, label: t("Löschen", "Delete"), keywords: "delete remove", danger: true, disabled: !rangeValid, run: () => perform("delete") });
     views.main = {
       title: many

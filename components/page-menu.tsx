@@ -12,9 +12,10 @@
 // A sheet has levels: First holds the handful of entries people look for,
 // Sub ("Darstellung …") and More ("Mehr …") open a level of their own in
 // the same sheet, with a way back at its top; the browser's and the app's
-// back take the same step (lib/app-back.ts). In the dropdown Sub is a
-// submenu and More's entries follow in the list. The page tree's own menu
-// (Content) is built from the same parts, so both read alike.
+// back take the same step (lib/app-back.ts). In the dropdown both are
+// submenus, so the first level is the same everywhere and ends with "In den
+// Papierkorb". The page tree's own menu and that of a space (Content) are
+// built from the same parts, so they read alike.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent, MenuSubContent } from "./menu-sheet";
 import { Children, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
@@ -327,13 +328,12 @@ export function Sub({ label, icon, blocked, children }: { label: string; icon: R
   );
 }
 
-// The rarer entries: "Mehr …" in the sheet, part of the list elsewhere.
+// The rarer entries: "Mehr", a level of its own in the sheet.
 export function More({ children }: { children: ReactNode }) {
   const t = useT();
-  if (!useContext(Levels)) return <>{children}</>;
   return (
-    <Level label={t("Mehr", "More")} icon={<DotsThreeOutline />}>
+    <Sub label={t("Mehr", "More")} icon={<DotsThreeOutline />}>
       {children}
-    </Level>
+    </Sub>
   );
 }

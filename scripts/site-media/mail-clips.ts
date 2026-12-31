@@ -112,10 +112,12 @@ async function mailScene(page: Page, lang: Lang, server: FakeMailServer) {
     await clickOn(page, page.locator(".mail-row", { hasText: subject }).locator("a").first(), 700);
     await page.locator(".mail-reader").getByText(subject).first().waitFor();
     await sleep(1600);
-    // Turn it into a task: "Weitere Aktionen" → "Als Aufgabe …" → create.
+    // Turn it into a task: "Weitere Aktionen" → "In Flowplan übernehmen" → "Als Aufgabe …" → create.
     const bar = page.getByRole("toolbar", { name: exact("Aktionen für diese Mail", "Actions for this mail") });
     await clickOn(page, bar.getByRole("button", { name: exact("Weitere Aktionen", "More actions") }), 650);
     await sleep(500);
+    await clickOn(page, page.getByRole("menuitem", { name: exact("In Flowplan übernehmen", "Add to Flowplan") }), 500);
+    await sleep(300);
     await clickOn(page, page.getByRole("menuitem", { name: exact("Als Aufgabe …", "As a task …") }), 500);
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();

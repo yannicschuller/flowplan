@@ -302,3 +302,18 @@ test("a slide dragged above the first one in a single move goes there", async ({
   await expect(slides.nth(1)).toHaveAccessibleName("Folie 2: Erste Folie");
   await tidy();
 });
+
+test("on a phone Delete slide is in view beside the scrolling tools", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Phones only.");
+  test.setTimeout(90_000);
+  const { tidy } = await made(page, "Folie weg");
+  await twoSlides(page);
+  // Nothing on the slide is chosen: the bar is the slide's.
+  await room(page).focus();
+  await page.keyboard.press("Escape");
+  const remove = page.getByRole("button", { name: "Folie löschen", exact: true });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.click();
+  await expect(page.locator(".os-slide-button")).toHaveCount(1);
+  await tidy();
+});

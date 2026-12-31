@@ -51,7 +51,7 @@ test("a journal's Heute favourite: added from the page menu, opens today's day, 
   // The page menu adds it; the journal page's own favourite stays off.
   const actions = await openPageMenu(page);
   await menuLevel(page);
-  await actions.getByRole("menuitem", { name: "Heute zu Favoriten", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Heute zu Favoriten", exact: true }).click();
   await expect.poll(async () => (await s.bootstrap()).todayFavorites).toContain(s.journalId);
   expect((await s.bootstrap()).favorites).not.toContain(s.journalId);
   // The menu now offers to remove it.
@@ -108,6 +108,7 @@ test("the sidebar's page menu of a journal adds the Heute favourite; trashing th
   await page.goto(`/#page=${s.docId}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
   await page.locator(`.page-nav[data-page-id="${s.journalId}"]`).click({ button: "right" });
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Heute zu Favoriten", exact: true }).click();
   const today = page.locator("#favorites-list").getByRole("button", { name: `${s.title} – Heute`, exact: true });
   await expect(today).toBeVisible();
