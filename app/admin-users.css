@@ -454,6 +454,7 @@
     gap: 8px;
   }
   .ux-sort-label {
+    margin: 0;
     color: var(--secondary);
     font-size: var(--text-md);
     white-space: nowrap;
@@ -476,11 +477,13 @@
   .ux-table thead {
     display: none;
   }
+  /* The details in two columns, at the same place on every card. */
   .ux-table tr {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
+    justify-items: start;
     gap: 6px 12px;
     padding: 12px 52px 12px 48px;
     border-top: 1px solid var(--border);
@@ -530,7 +533,16 @@
     height: 18px;
   }
   .ux-table td.who {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  /* A badge goes below a name it leaves no room for. */
+  .ux-table .admin-who strong {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .ux-table .ux-name {
+    max-width: 100%;
   }
   .ux-table .admin-who small {
     font-size: var(--text-sm);
