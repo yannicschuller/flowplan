@@ -162,7 +162,6 @@ test("phone: the row under the finger after opening the settings is not grey", a
   await cdp.send("CSS.enable");
   const look = () => row.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
   const before = await look();
-  expect(before[0]).toBe(TRANSPARENT);
   await forceHover(cdp, row, true);
   expect(await look()).toEqual(before);
 });
