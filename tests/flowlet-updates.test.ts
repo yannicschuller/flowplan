@@ -95,8 +95,8 @@ test("reads every page of the list", async () => {
 test("a version for a newer Flowplan says which one it needs", async () => {
   const wid = await workspace("Needs");
   const pid = await install(wid, "later", 1);
-  list = [{ slug: "later", version: 2, minVersion: "0.18.0" }];
-  assert.deepEqual((await checkFlowletUpdates(owner, { workspaceId: wid }, market, T0)).updates, { [pid]: { version: 2, needs: "0.18.0" } });
+  list = [{ slug: "later", version: 2, minVersion: "0.19.0" }];
+  assert.deepEqual((await checkFlowletUpdates(owner, { workspaceId: wid }, market, T0)).updates, { [pid]: { version: 2, needs: "0.19.0" } });
 });
 
 test("asks at most once a minute, and a failure keeps what was known", async () => {
