@@ -160,6 +160,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-30: a settings section at 1094.1 KB, 0.1 KB over its budget; main was at 1093.4. Its value was still that of 2026-12-16. The third test round adds 0.7 KB to every signed-in page (whose encryption keys these are, known from the start; the start of the quiet hours' report to the phone app, which loads only there; the language of dates in the inbox) - no library slipped in. Measured settings section 1094.1 KB.
 // 2026-12-31: a document at 1613.9 KB, 1.9 KB over its budget; main was at 1609.1. Its value was still that of 2026-12-27. Of the nine changes of #2005, columns inside columns (#1955), icons and colours of tabs (#1954), conditions of required properties (#1953) and the tab sets' start (#1961) add 4.8 KB to a document and 2.6 to 3.5 KB to the other pages; the tab sets' menu, the icon choice and the graph's options load when they open - no library slipped in.
 // 2026-12-31: a database at 1264.0 KB, settings at 1069.1 and the instance at 1068.5 KB, up to 1 KB over their budgets; the last merged state was at 1254.1, 1061.6 and 1061.0. Their values were still those of 2026-12-27. The changes of 0.17.2 add 7 to 10 KB to the signed-in pages, spread over some 28 of them (rollups of records, relations and record templates in the database); no new library. The workflow moves with them (1313.3).
+// 2026-12-31: home at 1031.1 KB, 0.1 KB over its budget, monitoring and push status within 1 KB of theirs; main was at 1027.7, 1089.0 and 1077.0. Their values were still those of 2026-12-28. The shared controls (#2024) add 3.4 KB to every signed-in page: the arrow keys of choices and tabs (components/choice-keys.ts), the upload button, the choice field's announcement and the names of buttons in rows; the colours' names load with the views that show them - no library slipped in: measured home 1031.1, monitoring 1092.5, push status 1080.4 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -226,16 +227,16 @@ const PAGES = [
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 1010.2, ready: ".home-grid" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 1031.1, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1069.1, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1094.1, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1068.5, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1071.4, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1092.5, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1059.5, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 1080.4, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
