@@ -3409,7 +3409,8 @@ async function runCommand(
           // Refused above the size cap (lib/document-size.ts) – before the
           // document is rendered or anything is written.
           requireDocumentSize(merged, existing?.state?.byteLength || 0);
-          const canonical = stateHtml(d);
+          const key = documentKey(p.id, null, existing!.generation);
+          const canonical = stateHtml(d, key);
           // Tasks: people given a task are told once (not also as mention).
           const assigned = await syncDocTasks(user, p, null, d);
           for (const match of canonical.matchAll(/data-mention="([^"]+)"/g)) {
@@ -3440,7 +3441,6 @@ async function runCommand(
           edited = canonical !== existing?.html;
           if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
-          const key = documentKey(p.id, null, existing!.generation);
           afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newerLayouts(canonical) > 0));
         } finally {
           d.destroy();
