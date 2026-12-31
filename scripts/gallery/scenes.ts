@@ -2738,11 +2738,11 @@ const pages: Scene[] = [
     covers: ["components/chat/chat-conversation.tsx"],
     steps: async (page, ctx) => {
       const { id } = await chatChannel(ctx, "launch-notes", "What happens until the launch", async (channelId) => {
-        for (let i = 1; i <= 24; i++) await ctx.command({ action: "chat.send", channelId, text: `Step ${i}: checked and ticked off.` });
+        for (let i = 1; i <= 40; i++) await ctx.command({ action: "chat.send", channelId, text: `Step ${i}: checked and ticked off.` });
       });
       await ctx.open(`#chat/${id}`);
       const list = page.locator(".chat-main .chat-messages");
-      await list.getByText("Step 24:").waitFor();
+      await list.getByText("Step 40:").waitFor();
       await list.evaluate((el) => el.scrollTo(0, 0));
       await page.locator(".chat-latest-button").waitFor();
     },

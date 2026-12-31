@@ -73,13 +73,14 @@ export function useToolbarKeys<T extends HTMLElement = HTMLElement>() {
     changes.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
     // Runs once after the first layout, then when the bar appears or its
     // width hides buttons.
-    const resize = new ResizeObserver(sync);
-    resize.observe(bar);
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(sync);
+    if (resize) resize.observe(bar);
+    else sync();
     bar.addEventListener("focusin", focus);
     bar.addEventListener("keydown", key);
     return () => {
       changes.disconnect();
-      resize.disconnect();
+      resize?.disconnect();
       bar.removeEventListener("focusin", focus);
       bar.removeEventListener("keydown", key);
     };
