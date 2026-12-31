@@ -42,7 +42,15 @@ function move(event: KeyboardEvent<HTMLElement>, selector: string, next: (key: s
   if (event.key === "Tab") {
     const before = items.map((item) => item.getAttribute("tabindex"));
     items.forEach((item, i) => (item.tabIndex = i === at ? 0 : -1));
-    setTimeout(() => items.forEach((item, i) => (before[i] === null ? item.removeAttribute("tabindex") : item.setAttribute("tabindex", before[i]))));
+    // Back as soon as the focus leaves: a quick Shift+Tab already looks for the
+    // chosen one. The timer is for a Tab that leads nowhere.
+    const restore = () => {
+      clearTimeout(timer);
+      row.removeEventListener("focusout", restore);
+      items.forEach((item, i) => (before[i] === null ? item.removeAttribute("tabindex") : item.setAttribute("tabindex", before[i])));
+    };
+    const timer = setTimeout(restore);
+    row.addEventListener("focusout", restore);
     return;
   }
   // Right-to-left languages: Left is the next one.

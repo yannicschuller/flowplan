@@ -81,8 +81,9 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
   await expect(dialog).toHaveCount(0);
   await expect(question).toHaveCount(0);
 
-  // Opened again, the eraser removes the arrow it crosses, the line stays.
-  await image.dblclick();
+  // Opened again, the eraser removes the arrow it crosses, the line stays. At
+  // another place: the editor takes four quick clicks at one for a triple click.
+  await image.dblclick({ position: { x: 40, y: 200 } });
   await expect(dialog.getByRole("button", { name: "Rückgängig" })).toBeEnabled();
   await dialog.getByRole("radio", { name: "Radierer" }).click();
   // The arrow keys choose a colour (#2024).

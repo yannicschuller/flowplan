@@ -191,8 +191,8 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     expect(state()).toBe("confirmed");
 
     // The member sees who booked, with the answer.
-    await own.goto(`${origin}/#meetings`);
-    await own.goto(`${origin}/#settings/appointments`);
+    // Loaded anew: there and back by the address alone can be too quick for that.
+    await own.reload();
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
     await expect(own.getByRole("link", { name: email })).toBeVisible();

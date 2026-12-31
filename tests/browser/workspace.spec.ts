@@ -62,6 +62,9 @@ test("workspace, documents, databases and mobile navigation", async ({
     .getByRole("button", { name: "Produkt-Roadmap", exact: true })
     .first()
     .click();
+  // The database opens in the view this account used last, on the same server
+  // the calendar this test ends with in the other project.
+  await page.getByRole("button", { name: "Alle Aufgaben", exact: true }).click();
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();
