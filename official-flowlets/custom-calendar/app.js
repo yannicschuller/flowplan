@@ -137,7 +137,24 @@
   // they are wanted.
   const LINKED = ["year", "era", "month", "dayOfMonth", "week", "weekday"];
   const linked = () => LINKED.filter((k) => mapped(k) && (k !== "era" || C.parts(cal, 0).era));
-  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, C.parts(cal, start)[k]])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}) });
+  // Eras the record's select has no option for: written as empty, so that
+  // everything else still gets there.
+  const lost = new Set();
+  const part = (k, start) => {
+    const value = C.parts(cal, start)[k];
+    return k === "era" && lost.has(value) ? null : value;
+  };
+  async function withoutEra(change, write) {
+    try {
+      return await write(change);
+    } catch (error) {
+      if (!change.era) throw error;
+      const answer = await write({ ...change, era: null });
+      lost.add(change.era);
+      return answer;
+    }
+  }
+  const values = (start, end) => ({ day: start, ...Object.fromEntries(linked().map((k) => [k, part(k, start)])), ...(end !== null && mapped("end") ? { end } : {}), ...(mapped("dateText") ? { dateText: kit.clip(C.period(cal, start, end ?? start), 480) } : {}) });
   const mapped = (property) => !!kit.info.bindings[SOURCE]?.properties.includes(property);
 
   // Shown at once, taken back when Flowplan refuses it.
@@ -149,7 +166,12 @@
     Object.assign(row.values, change);
     kit.draw();
     try {
-      await flowlet.records.update(SOURCE, id, change);
+      await withoutEra(change, async (values) => {
+        await flowlet.records.update(SOURCE, id, values);
+        if (values === change) return;
+        const now = list.rows.find((r) => r.id === id);
+        if (now) now.values.era = null;
+      });
     } catch (error) {
       const now = list.rows.find((r) => r.id === id);
       if (now) Object.assign(now.values, before);
@@ -174,7 +196,7 @@
   }
   async function create(title, n) {
     try {
-      const answer = await flowlet.records.create(SOURCE, { title, ...values(n, null) });
+      const answer = await withoutEra({ title, ...values(n, null) }, (values) => flowlet.records.create(SOURCE, values));
       const record = answer?.record ?? answer;
       if (record?.id && !list.rows.some((r) => r.id === record.id)) list.rows.push({ id: record.id, values: { ...record.values } });
       kit.notice(t(`${quoted(kit.clip(title, 60))} eingetragen: ${C.format(cal, n)}`, `Added ${quoted(kit.clip(title, 60))}: ${C.format(cal, n)}`));
@@ -955,7 +977,7 @@
   function stale(e) {
     if (e.wrong) return null;
     const wanted = values(e.start, C.read(e.values.end) === null ? null : e.end);
-    const old = Object.entries(wanted).filter(([k, v]) => (typeof v === "string" ? String(e.values[k] ?? "").trim() !== v : e.values[k] !== v));
+    const old = Object.entries(wanted).filter(([k, v]) => (typeof v === "string" ? String(e.values[k] ?? "").trim() !== v : (e.values[k] || null) !== (v || null)));
     return old.length ? Object.fromEntries(old) : null;
   }
   // A date typed into a record goes into its other properties by itself. A
@@ -979,6 +1001,10 @@
     const wrong = dated.filter((e) => e.wrong);
     const hints = wrong.slice(0, 3).map((e) => h("div", { key: `wrong-${e.id}`, class: "kit-row hint" }, h("span", null, t(`Das Datum im Eintrag ${quoted(kit.clip(e.title, 60))} gibt es nicht. Im Kalender bleibt es bei: ${C.format(cal, e.start)}.`, `The date in the record ${quoted(kit.clip(e.title, 60))} does not exist. The calendar keeps: ${C.format(cal, e.start)}.`)), button(t("Eintrag öffnen", "Open the record"), () => openRecord(e.id))));
     if (!canChange()) return hints;
+    if (lost.size && linked().includes("era")) {
+      const names = [...lost].map((n) => quoted(kit.clip(n, 40))).join(", ");
+      hints.push(h("div", { key: "lost", class: "kit-row hint" }, h("span", null, t(`Die verknüpfte Eigenschaft für das Zeitalter kennt ${names} nicht. Lege den Namen dort als Option an.`, `The property connected for the era does not know ${names}. Add the name there as an option.`)), button(t("Noch einmal versuchen", "Try again"), () => { lost.clear(); written.clear(); kit.draw(); })));
+    }
     const old = dated.map((e) => ({ e, change: stale(e) })).filter((x) => x.change);
     follow(old);
     // Those that are on their way need no button.

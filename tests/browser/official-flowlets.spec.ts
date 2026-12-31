@@ -272,7 +272,17 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   await app.getByRole("button", { name: /^Speichern/ }).click();
   // An event from before gets its numbers with a click.
   await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
-  await expect.poll(cells, SLOW).toMatchObject({ day: 12, year: 1, month: 1, week: 2, weekday: 3, era: "n. R.", text: "3-ten of 2nd, Tethmarifrin, Jahr 1" });
+  await expect.poll(cells, SLOW).toMatchObject({ day: 12, year: 1, month: 1, week: 2, weekday: 3, text: "3-ten of 2nd, Tethmarifrin, Jahr 1" });
+  // The select has no option with the era's name: everything else is written,
+  // and with the option the era is too.
+  const missing = app.getByText("Die verknüpfte Eigenschaft für das Zeitalter kennt „n. R.“ nicht.");
+  await expect(missing).toBeVisible(SLOW);
+  const { database: made } = await (await page.request.get(`/api/pages/${events}`)).json();
+  await command(page, { action: "database.update", pageId: events, version: made.version, fields: made.fields.map((f: Field) => (f.id === "era" ? { ...f, options: ["Andere", "n. R."] } : f)), views: made.views });
+  await app.getByRole("button", { name: "Noch einmal versuchen" }).click();
+  await expect(missing).toHaveCount(0);
+  await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
+  await expect.poll(cells, SLOW).toMatchObject({ day: 12, era: "n. R." });
   // Typed into the record: the event moves, the rest follows by itself.
   await change({ month: 2, week: 4 });
   await expect(app.locator(".chip")).toHaveCount(0, SLOW);
@@ -293,16 +303,19 @@ test("Custom calendar: a date changed in the record, and a second calendar with 
   await app.getByRole("button", { name: "Als Heute der Geschichte setzen" }).click();
   await expect(app.getByRole("button", { name: "Heute", exact: true })).toBeVisible();
   await page.locator(".document-editor .flowlet-block").hover({ position: { x: 20, y: 5 } });
-  await page.getByRole("button", { name: /^Blockaktionen: (?!Text)/ }).first().click();
+  await page.getByRole("button", { name: "Blockaktionen: pluginBlock" }).click();
   await page.getByRole("menuitem", { name: "Duplizieren" }).click();
   const frames = page.locator(".document-editor .flowlet-block iframe.plugin-block-frame");
   await expect(frames).toHaveCount(2, SLOW);
   const second = frames.nth(1).contentFrame().locator("#app");
   await expect(second.getByRole("button", { name: "Heute", exact: true })).toBeVisible(SLOW);
-  await expect(second.getByRole("heading", { name: "Monat 2, Jahr 1 n. R." })).toBeVisible();
+  const era = (app: typeof second) => app.getByRole("textbox", { name: "Zeitalter", exact: true });
   await second.getByRole("button", { name: "Einrichten" }).click();
-  await second.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("anders");
+  await expect(era(second)).toHaveValue("n. R.");
+  await era(second).fill("anders");
   await second.getByRole("button", { name: /^Speichern/ }).click();
-  await expect(second.getByRole("heading", { name: "Monat 2, Jahr 1 anders" })).toBeVisible();
-  await expect(frames.nth(0).contentFrame().locator("#app").getByRole("heading", { name: "Monat 2, Jahr 1 n. R." })).toBeVisible();
+  await expect(era(second)).toHaveCount(0);
+  const first = frames.nth(0).contentFrame().locator("#app");
+  await first.getByRole("button", { name: "Einrichten" }).click();
+  await expect(era(first)).toHaveValue("n. R.");
 });
