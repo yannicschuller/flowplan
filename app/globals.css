@@ -40789,18 +40789,25 @@ html.keyboard-docked .app-shell.keyboard-open .split-row > * > :has(~ .main-scro
 html.keyboard-docked .app-shell.keyboard-open .main > .topbar {
   background: var(--bg);
 }
+/* The comments beside a page lie over the text as a panel of their own
+   (z-index 30): the bar goes over its upper part as well. */
+html.keyboard-docked .app-shell.keyboard-open .main:has(.comments-panel) > .topbar {
+  z-index: 31;
+}
 /* A chat starts below the bar: its name and the newest messages stay in
    view above the message field, also when there are only a few. */
 html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
   padding-top: var(--keyboard-visible-top, 0px);
 }
-/* A phone turned while writing: iOS moves the page for the message field
-   only with the next letter. The chat ends above the keyboard; its name
-   makes room, little more than the field fits there. */
+/* A phone or tablet turned while writing, either way: iOS moves the page for
+   the message field only with the next letter. The chat and its thread end
+   above the keyboard; --keyboard-cover is what iOS has not moved yet. */
+html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat-thread) {
+  padding-bottom: var(--keyboard-cover, 0px);
+}
+/* On a phone held sideways its name makes room: little more than the field
+   fits there. */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
-    padding-bottom: var(--keyboard-cover, 0px);
-  }
   html.keyboard-docked .app-shell.keyboard-open .chat-main > .chat-header {
     display: none;
   }

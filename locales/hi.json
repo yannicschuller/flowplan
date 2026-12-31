@@ -123,7 +123,7 @@
   "::query takes space= or page=, not both.": "::query में space= या page= में से एक ही दें, दोनों नहीं।",
   "::synced needs id= of an existing synced block; :::synced … ::: creates a new one.": "::synced के लिए किसी मौजूदा सिंक्ड ब्लॉक का id= चाहिए; :::synced … ::: एक नया बनाता है।",
   "!id:server or #alias:server": "!id:server या #alias:server",
-  ". Open it to confirm your account – you are signed in right away.": "। अपने खाते की पुष्टि करने के लिए इसे खोलें – आप तुरंत साइन इन हो जाएँगे।",
+  ". Open it to confirm your account. If it opens in a different browser, for example from the app, you choose a new password there to be safe and then sign in here with it.": "। अपने खाते की पुष्टि करने के लिए इसे खोलें। अगर यह किसी दूसरे ब्राउज़र में खुलता है, जैसे ऐप से, तो सुरक्षा के लिए वहाँ नया पासवर्ड चुनें और फिर उसी से यहाँ साइन इन करें।",
   ". Weeks start on Monday. Dates without a time stay calendar days; timestamps are evaluated in the chosen time zone.": "। सप्ताह सोमवार से शुरू होते हैं। बिना समय वाली तारीखें कैलेंडर दिन ही रहती हैं; टाइमस्टैम्प चुने गए टाइम ज़ोन में आँके जाते हैं।",
   "… {0} blocks": "… {0} ब्लॉक",
   "… 1 block": "… 1 ब्लॉक",

@@ -75,3 +75,89 @@ test("undo in a toggle's title takes back the title, not the text around it", as
   await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr<\/summary><div><p[^>]*>Geheim und lang<\/p><p[^>]*>Zweite Zeile<\/p><\/div>[\s\S]*Ende gut, alles gut/);
   expect(errors).toEqual([]);
 });
+
+// "Bearbeiten → Widerrufen / Wiederholen": the browser's own commands, no
+// keys. Chromium has a redo only for what it undid itself; with the undo
+// taken over by the editor there was none, and the menu did nothing.
+test("the menu's undo and redo work in the text and in a toggle's title", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile" || info.project.use.browserName !== "chromium", "The Edit menu of Chromium and the desktop app.");
+  test.setTimeout(120_000);
+  const f = await fixture(page, `Menü zurück ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  const session = await page.context().newCDPSession(page);
+  const menu = async (command: "undo" | "redo") => {
+    await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "F13", commands: [command] });
+    await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "F13" });
+  };
+  const texts = () => editor.locator("p").allTextContents();
+
+  await editor.getByText("Ende", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" gut", { delay: 20 });
+  await page.waitForTimeout(800);
+  await page.keyboard.type(", alles gut", { delay: 20 });
+  const at = (end: string) => ["Intro", "Geheim", "Zweite Zeile", end];
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut"));
+  await menu("undo");
+  await expect.poll(texts).toEqual(at("Ende gut"));
+  await menu("undo");
+  await expect.poll(texts).toEqual(at("Ende"));
+  await menu("redo");
+  await expect.poll(texts).toEqual(at("Ende gut"));
+  await menu("redo");
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut"));
+  // The caret is still where one writes.
+  await page.keyboard.type("!");
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut!"));
+  await page.waitForTimeout(800);
+
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Infos", { delay: 20 });
+  await menu("undo");
+  await expect(title).toHaveText("Mehr");
+  await menu("redo");
+  await expect(title).toHaveText("Mehr Infos");
+  expect(await texts()).toEqual(at("Ende gut, alles gut!"));
+});
+
+// iOS and Android: ↵ of the on-screen keyboard need not come as a key.
+test("Enter of an on-screen keyboard leaves the title for the content", async ({ page }, info) => {
+  test.skip(info.project.use.browserName !== "chromium", "Needs the DevTools protocol.");
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Enter ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await title.click();
+  await page.keyboard.press("End");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Unidentified", windowsVirtualKeyCode: 229, commands: ["insertParagraph"] });
+  await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  await page.keyboard.type("Ganz ");
+  await expect(editor.locator("details p").first()).toHaveText("Ganz Geheim");
+  await expect(title).toHaveText("Mehr");
+  await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr<\/summary><div><p[^>]*>Ganz Geheim/);
+});
+
+test("the toolbar's undo leaves the caret in the title", async ({ page }) => {
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Leiste ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await page.waitForTimeout(800);
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ab", { delay: 20 });
+  await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(title).toHaveText("Mehr");
+  await page.keyboard.type(" neu");
+  await expect(title).toHaveText("Mehr neu");
+  expect(await editor.locator("p").allTextContents()).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
+});

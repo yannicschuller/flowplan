@@ -141,7 +141,7 @@ import { flushOpenDocuments, registerDocumentFlush } from "@/lib/document-flush"
 import { subPageCreator } from "./sub-page-create";
 import { insertNewDatabase, type NewDatabaseView } from "./new-database-block";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
-import { togglesAround, withTitleFocus } from "@/lib/toggle-view";
+import { togglesAround, undoInTitle, withTitleFocus } from "@/lib/toggle-view";
 import { toggleDocumentKey } from "@/lib/toggle-memory";
 import { Tab, Tabs } from "@/lib/tabs-block";
 import { newTabs } from "@/lib/tabs-commands";
@@ -4103,11 +4103,14 @@ function DocumentEditor({
                   </Dropdown.Item>
                 </>
               );
+              const stepBack = (step: "undo" | "redo") => {
+                if (editor && !undoInTitle(editor.view, step)) editor.chain().focus()[step]().run();
+              };
               const buttons: Record<ToolbarButton, () => ReactNode> = {
                 undo: () => (
                   <button
                     title={t("Rückgängig", "Undo")}
-                    onClick={() => editor?.chain().focus().undo().run()}
+                    onClick={() => stepBack("undo")}
                   >
                     <ArrowUUpLeft />
                   </button>
@@ -4115,7 +4118,7 @@ function DocumentEditor({
                 redo: () => (
                   <button
                     title={t("Wiederholen", "Redo")}
-                    onClick={() => editor?.chain().focus().redo().run()}
+                    onClick={() => stepBack("redo")}
                   >
                     <ArrowUUpRight />
                   </button>
@@ -4425,8 +4428,8 @@ function DocumentEditor({
               // A group: one button opening a menu of its buttons.
               const chain = () => editor?.chain().focus();
               const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {
-                undo: { label: t("Rückgängig", "Undo"), icon: <ArrowUUpLeft />, run: () => chain()?.undo().run() },
-                redo: { label: t("Wiederholen", "Redo"), icon: <ArrowUUpRight />, run: () => chain()?.redo().run() },
+                undo: { label: t("Rückgängig", "Undo"), icon: <ArrowUUpLeft />, run: () => stepBack("undo") },
+                redo: { label: t("Wiederholen", "Redo"), icon: <ArrowUUpRight />, run: () => stepBack("redo") },
                 bold: { label: t("Fett", "Bold"), icon: <TextB />, run: () => chain()?.toggleBold().run(), active: !!editor?.isActive("bold") },
                 italic: { label: t("Kursiv", "Italic"), icon: <TextItalic />, run: () => chain()?.toggleItalic().run(), active: !!editor?.isActive("italic") },
                 underline: { label: t("Unterstrichen", "Underline"), icon: <TextUnderline />, run: () => chain()?.toggleUnderline().run(), active: !!editor?.isActive("underline") },

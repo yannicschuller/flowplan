@@ -25,9 +25,9 @@ const hidden = (page: Page, selector: string) =>
       vv = window.visualViewport!;
     return Math.round(Math.max(0, vv.offsetTop - box.top, box.bottom - vv.offsetTop - vv.height));
   });
-async function turn(page: Page) {
-  await page.setViewportSize({ width: 844, height: 390 });
-  await keyboard(page, 200);
+async function turn(page: Page, size = { width: 844, height: 390 }, height = 200) {
+  await page.setViewportSize(size);
+  await keyboard(page, height);
 }
 
 test("a chat's message field stays above the keyboard when the phone is turned", async ({ page }) => {
@@ -42,6 +42,31 @@ test("a chat's message field stays above the keyboard when the phone is turned",
   await page.keyboard.type("Hallo");
   await turn(page);
   await expect.poll(() => hidden(page, ".chat-composer textarea")).toBe(0);
+  // And back: iOS moves the page for the field only with the next letter.
+  await turn(page, { width: 390, height: 844 }, 336);
+  await expect.poll(() => hidden(page, ".chat-composer textarea")).toBe(0);
+  // Moved by iOS after all: no more room than what is still covered.
+  await keyboard(page, 336, 336);
+  await expect.poll(() => hidden(page, ".chat-composer textarea")).toBe(0);
+  await expect.poll(() => page.locator(".chat-main").evaluate((el) => getComputedStyle(el).paddingBottom)).toBe("0px");
+});
+
+test("a tablet turned while writing in a chat, both ways", async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 });
+  const { boot, command } = await signIn(page);
+  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["chat"] });
+  const list = await (await page.request.get(`/api/chat/channels?workspace=${boot.workspace.id}`)).json();
+  await page.goto(`/#chat/${list.channels.find((c: { general: boolean }) => c.general).id}`);
+  const field = page.locator(".chat-composer textarea").first();
+  await expect(field).toBeEnabled({ timeout: 60_000 });
+  await field.tap();
+  await keyboard(page, 340, 340);
+  await page.keyboard.type("Hallo");
+  await turn(page, { width: 1194, height: 834 }, 420);
+  await expect.poll(() => hidden(page, ".chat-composer textarea")).toBe(0);
+  await turn(page, { width: 834, height: 1194 }, 340);
+  await expect.poll(() => hidden(page, ".chat-composer textarea")).toBe(0);
+  await expect(page.locator(".chat-main > .chat-header")).toBeVisible();
 });
 
 test("a whiteboard's open note stays above the keyboard when the phone is turned", async ({ page }) => {

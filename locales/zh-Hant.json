@@ -123,7 +123,7 @@
   "::query takes space= or page=, not both.": "::query 接受 space= 或 page=，不能同時使用。",
   "::synced needs id= of an existing synced block; :::synced … ::: creates a new one.": "::synced 需要現有已同步區塊的 id=；:::synced … ::: 會新建一個。",
   "!id:server or #alias:server": "!id:伺服器 或 #別名:伺服器",
-  ". Open it to confirm your account – you are signed in right away.": "開啟它以確認你的帳號——你會立即登入。",
+  ". Open it to confirm your account. If it opens in a different browser, for example from the app, you choose a new password there to be safe and then sign in here with it.": "開啟它以確認你的帳號。如果它在其他瀏覽器中開啟（例如從 App 開啟），為安全起見請在那裡設定新密碼，再用它在這裡登入。",
   ". Weeks start on Monday. Dates without a time stay calendar days; timestamps are evaluated in the chosen time zone.": "星期從星期一開始。沒有時間的日期保持為行事曆日；時間戳在所選時區進行評估。",
   "… {0} blocks": "… {0} 個區塊",
   "… 1 block": "… 1 個區塊",

@@ -742,6 +742,11 @@
   margin-left: -10px;
   margin-right: -10px;
 }
+/* With the keyboard open iOS moves the visible area down the page: the bar
+   follows its top like the workspace's (app/globals.css). */
+html.keyboard-docked .record-dialog-phone > .modal-heading {
+  top: calc(var(--keyboard-visible-top, 0px) - var(--modal-pad-top));
+}
 .record-dialog-phone > .modal-heading h2 {
   position: absolute;
   width: 1px;

@@ -422,6 +422,19 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await expect(newest.locator(".mail-text")).not.toContainText("ich schaue es mir an");
     await newest.getByRole("button", { name: "Zitierten Text zeigen" }).click();
     await expect(newest.locator(".mail-text")).toContainText("> Danke, ich schaue es mir an.");
+    // An iPad upright with the sidebar: every action stays inside the reader.
+    await page.setViewportSize({ width: 834, height: 1194 });
+    const pastTheEdge = () =>
+      newest.getByRole("toolbar", { name: "Aktionen für diese Mail" }).evaluate((bar) => {
+        const edge = bar.closest(".mail-thread-item")!.getBoundingClientRect().right;
+        return [...bar.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().right > edge).map((b) => b.getAttribute("aria-label"));
+      });
+    await expect.poll(pastTheEdge).toEqual([]);
+    // The invitation's button stays inside its card.
+    const card = await page.locator(".mail-invite").first().boundingBox();
+    const add = await page.locator(".mail-invite > button").first().boundingBox();
+    expect(add!.x + add!.width).toBeLessThanOrEqual(card!.x + card!.width);
+    await page.setViewportSize({ width: 1440, height: 1000 });
 
     // Opening the folded one; archiving it leaves the other two.
     await folded.click();

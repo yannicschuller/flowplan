@@ -27,7 +27,7 @@ import { browserStorage, readClosedToggles, writeClosedToggles } from "./toggle-
 import { emptyTitleToParagraph, titleToParagraph, toggleAfter } from "./toggle-commands";
 import { nestToggle } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
-import { editorUndo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
+import { editorUndo, keepNativeRedo, nativeUndoStep, undoKeyStep, type UndoStep } from "./native-undo";
 import { linkableBlocks, newBlockId, validBlockId } from "./block-ids";
 import { blockIdsKey } from "./block-ids-plugin";
 
@@ -369,12 +369,13 @@ function caretAtStart(el: HTMLElement) {
 
 // The caret at the start of the toggle's content (opening it).
 function enterContent(view: EditorView, pos: number) {
+  // First: the focus may bring a change of its own (block ids, a line at the end).
+  view.focus();
   const node = view.state.doc.nodeAt(pos);
   if (!node) return;
   const target = Selection.findFrom(view.state.doc.resolve(pos + 1), 1, true);
   const trn = view.state.tr;
   if (target && target.from < pos + node.nodeSize) trn.setSelection(target);
-  view.focus();
   view.dispatch(trn.scrollIntoView());
 }
 
@@ -486,6 +487,22 @@ export function toggleEdgeKeys(viewOf: () => EditorView): Record<string, () => b
 
 const CARET =
   '<svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M181.66 133.66l-80 80a8 8 0 0 1-11.32-11.32L164.69 128 90.34 53.66a8 8 0 0 1 11.32-11.32l80 80a8 8 0 0 1 0 11.32Z"/></svg>';
+
+// The titles on screen, and how each takes a step back or forth.
+const titleHistory = new WeakMap<Element, (step: UndoStep) => void>();
+/** Undo or redo of a toolbar while one writes in a toggle's title: the caret
+ *  stays there. The editor's own focus put it at the start of the page on an
+ *  iPhone. False: the focus is not in a title. */
+export function undoInTitle(view: EditorView, step: UndoStep): boolean {
+  const field = view.dom.ownerDocument.activeElement;
+  const go = field && view.dom.contains(field) ? titleHistory.get(field) : undefined;
+  go?.(step);
+  return !!go;
+}
+
+/** Whether an input in a title is the ↵ of an on-screen keyboard. */
+export const titleEnter = (e: Pick<InputEvent, "inputType" | "data">) =>
+  e.inputType === "insertParagraph" || e.inputType === "insertLineBreak" || (e.inputType === "insertText" && e.data === "\n");
 
 // Not taken from the node's attributes: the title is the summary (not a
 // tooltip), open is plugin state, classes come from decorations too.
@@ -632,10 +649,48 @@ export function toggleNodeView({
     title.textContent = text;
     title.ownerDocument.getSelection()?.collapse(title, title.childNodes.length);
   };
+  titleHistory.set(title, takeBack);
+  const intoContent = (pos: number) => {
+    commit();
+    if (!open) openToggles(view, [pos]);
+    enterContent(view, pos);
+  };
+  const enter = (pos: number) => {
+    // ↵ in an empty title (#230): the toggle becomes a paragraph, its
+    // content stays after it.
+    if (editable() && !(title.textContent || "").trim()) {
+      const trn = emptyTitleToParagraph(view.state, pos);
+      if (!trn) return;
+      view.focus();
+      view.dispatch(trn.scrollIntoView());
+      return;
+    }
+    // ↵ at the end of a closed toggle's title (#230): a new closed toggle
+    // right after it, the caret in its title – a list of toggles.
+    if (editable() && !open && caretAtEnd(title)) {
+      commit();
+      const made = toggleAfter(view.state, pos);
+      if (!made) return;
+      view.dispatch(made.tr.setMeta(toggleKey, { toggle: made.pos, focusTitle: true } satisfies ToggleMeta).scrollIntoView());
+      return;
+    }
+    // Else into the content (opening it).
+    intoContent(pos);
+  };
   title.addEventListener("beforeinput", (e) => {
+    // ↵ of an on-screen keyboard, which need not come as a key: a title has
+    // one line, and a second one ran into it once saved.
+    if (titleEnter(e)) {
+      e.preventDefault();
+      const pos = getPos();
+      if (typeof pos === "number" && editable()) enter(pos);
+      return;
+    }
     const step = nativeUndoStep(e.inputType);
     if (step || !editable()) e.preventDefault();
-    if (step && title.ownerDocument.activeElement === title) takeBack(step);
+    if (!step || title.ownerDocument.activeElement !== title) return;
+    takeBack(step);
+    if (step === "undo") keepNativeRedo(view);
   });
   title.addEventListener("input", (e) => {
     if ((e as InputEvent).isComposing) return;
@@ -685,16 +740,6 @@ export function toggleNodeView({
       view.focus();
       return;
     }
-    // ↵ in an empty title (#230): the toggle becomes a paragraph, its
-    // content stays after it.
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && editable() && !(title.textContent || "").trim()) {
-      e.preventDefault();
-      const trn = emptyTitleToParagraph(view.state, pos);
-      if (!trn) return;
-      view.focus();
-      view.dispatch(trn.scrollIntoView());
-      return;
-    }
     // ⌫ at the very start of the title (#244), empty or not: the toggle
     // becomes a paragraph with the title's text, its content after it; one
     // undo brings it back, ⌫ again joins the paragraph with the block above.
@@ -709,22 +754,16 @@ export function toggleNodeView({
       view.dispatch(trn.scrollIntoView());
       return;
     }
-    // ↵ at the end of a closed toggle's title (#230): a new closed toggle
-    // right after it, the caret in its title – a list of toggles.
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && editable() && !open && caretAtEnd(title)) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      commit();
-      const made = toggleAfter(view.state, pos);
-      if (!made) return;
-      view.dispatch(made.tr.setMeta(toggleKey, { toggle: made.pos, focusTitle: true } satisfies ToggleMeta).scrollIntoView());
+      if (e.isComposing) intoContent(pos);
+      else enter(pos);
       return;
     }
-    // ↵ or ↓: into the content (opening it).
-    if ((e.key === "Enter" && !e.shiftKey) || e.key === "ArrowDown") {
+    // ↓: into the content (opening it).
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      commit();
-      if (!open) openToggles(view, [pos]);
-      enterContent(view, pos);
+      intoContent(pos);
     }
   });
 

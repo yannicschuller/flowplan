@@ -54,7 +54,9 @@ export function keepCaretAboveKeyboard(view: EditorView) {
   // the visible area's top, moved down by what iOS moved the visible area
   // down the page (#307, app/globals.css): the text shows below it.
   const moved = parseFloat(document.documentElement.style.getPropertyValue("--keyboard-visible-top")) || 0;
-  const coverBottom = pane.matches(".app-shell.keyboard-open .main-scroll") ? box.top + moved : null;
+  // In a phone's record its own bar does the same (app/database-phone.css).
+  const heading = pane.matches(".record-dialog-phone") ? pane.querySelector(":scope > .modal-heading") : null;
+  const coverBottom = heading ? heading.getBoundingClientRect().bottom : pane.matches(".app-shell.keyboard-open .main-scroll") ? box.top + moved : null;
   // Measured on something not laid out (#789): the caret's block instead;
   // nothing to go by, ProseMirror's own scrolling.
   let block: DOMRect | null = null;

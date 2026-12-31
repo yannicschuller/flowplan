@@ -123,7 +123,7 @@
   "::query takes space= or page=, not both.": "::query에는 space= 또는 page= 중 하나만 사용할 수 있습니다.",
   "::synced needs id= of an existing synced block; :::synced … ::: creates a new one.": "::synced에는 기존 동기화된 블록의 id=가 필요합니다. 새 블록은 :::synced … :::로 만듭니다.",
   "!id:server or #alias:server": "!id:server 또는 #alias:server",
-  ". Open it to confirm your account – you are signed in right away.": "링크를 열어 계정을 확인하면 바로 로그인됩니다.",
+  ". Open it to confirm your account. If it opens in a different browser, for example from the app, you choose a new password there to be safe and then sign in here with it.": "링크를 열어 계정을 확인하세요. 앱에서 여는 경우처럼 다른 브라우저에서 열리면 안전을 위해 그곳에서 새 비밀번호를 정한 다음, 그 비밀번호로 여기에서 로그인하세요.",
   ". Weeks start on Monday. Dates without a time stay calendar days; timestamps are evaluated in the chosen time zone.": ". 한 주는 월요일에 시작합니다. 시간이 없는 날짜는 날짜 그대로 처리되고, 타임스탬프는 선택한 시간대를 기준으로 처리됩니다.",
   "… {0} blocks": "… 블록 {0}개",
   "… 1 block": "… 블록 1개",
