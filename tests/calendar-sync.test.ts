@@ -498,7 +498,8 @@ test("the round takes every due calendar, several accounts at once, the calendar
     if (!account) return;
     refreshing.add(account);
     most = Math.max(most, refreshing.size);
-    await new Promise((done) => setTimeout(done, 3));
+    // The first ones wait for each other: how many come together.
+    for (let i = 0; i < 100 && most < 5; i++) await new Promise((done) => setTimeout(done, 5));
     refreshing.delete(account);
   };
   try {
