@@ -9920,7 +9920,7 @@
    "anchor": "ueberblick-auf-der-journalseite",
    "paragraphs": [
     "– Serie: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.",
-    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag. Mit der Tastatur wandern ↑/↓ von Eintrag zu Eintrag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.17.2}",
+    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag; auf dem Handy zeigt ein Tipp den Monat als Kalender, dort öffnest du den Tag. Mit der Tastatur wandern ↑/↓ von Eintrag zu Eintrag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.17.2}",
     "– An diesem Tag: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.",
     "– Letzte 30 Tage: der Verlauf jedes Trackers.",
     "– Liste oder Kalender: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.",
@@ -32865,7 +32865,7 @@
    "anchor": "overview-on-the-journal-page",
    "paragraphs": [
     "– Streak: how many days in a row you have written, plus the longest streak, entries and words.",
-    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day. With the keyboard, ↑/↓ go from entry to entry, ←/→ by a week, Home/End to the first and last one. {since=0.17.2}",
+    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day; on a phone a tap shows the month as a calendar, where you open the day. With the keyboard, ↑/↓ go from entry to entry, ←/→ by a week, Home/End to the first and last one. {since=0.17.2}",
     "– On this day: entries from a week, a month, half a year and whole years ago.",
     "– Last 30 days: the course of every tracker.",
     "– List or calendar: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.",
