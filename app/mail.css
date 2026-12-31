@@ -103,8 +103,10 @@
   color: var(--accent);
   text-align: left;
 }
-.mail-passkey-hint .text-button:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .mail-passkey-hint .text-button:hover {
+    text-decoration: underline;
+  }
 }
 .mail-form {
   display: flex;
@@ -414,8 +416,10 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.mail-row a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .mail-row a:hover {
+    background: var(--hover);
+  }
 }
 .mail-row a:focus-visible {
   outline: none;
@@ -959,9 +963,13 @@ html.keyboard-docked .mail-compose-foot {
 .mail-suggestions li .muted {
   font-size: var(--text-sm);
 }
-.mail-suggestions li[aria-selected="true"],
-.mail-suggestions li:hover {
+.mail-suggestions li[aria-selected="true"] {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .mail-suggestions li:hover {
+    background: var(--hover);
+  }
 }
 .mail-compose-body {
   flex: 1;
@@ -1093,8 +1101,10 @@ html.keyboard-docked .mail-compose-foot {
   text-align: left;
   cursor: pointer;
 }
-.mail-thread-line:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .mail-thread-line:hover {
+    background: var(--hover);
+  }
 }
 .mail-thread-item[data-unread] .mail-thread-from {
   font-weight: 600;
@@ -1167,10 +1177,15 @@ html.keyboard-docked .mail-compose-foot {
   line-height: 1.2;
   cursor: pointer;
 }
-.mail-quote-toggle:hover,
 .mail-quote-toggle[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .mail-quote-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 
 /* ---- Writing: signature, snippets (components/mail/compose-helpers.tsx) ---- */
@@ -1422,8 +1437,10 @@ label.mail-search-scope {
   text-align: start;
   cursor: pointer;
 }
-.mail-time-choice:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .mail-time-choice:hover {
+    background: var(--hover);
+  }
 }
 .mail-time-custom {
   display: flex;

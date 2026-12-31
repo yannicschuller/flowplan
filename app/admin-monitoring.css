@@ -35,9 +35,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.mon-tabs [role="tab"]:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .mon-tabs [role="tab"]:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .mon-tabs [role="tab"][aria-selected="true"] {
   color: var(--text);
@@ -181,8 +183,10 @@
   color: var(--text);
   text-decoration: none;
 }
-.mon-kpi:hover {
-  border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
+@media (hover: hover) {
+  .mon-kpi:hover {
+    border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
+  }
 }
 .mon-kpi.tone-error {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border));

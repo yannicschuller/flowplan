@@ -78,8 +78,10 @@
   hyphens: auto;
   color: var(--text);
 }
-.np-type:hover {
-  background: var(--surface);
+@media (hover: hover) {
+  .np-type:hover {
+    background: var(--surface);
+  }
 }
 .np-type:focus-visible {
   outline: 2px solid var(--blue);

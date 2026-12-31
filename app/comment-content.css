@@ -15,8 +15,10 @@
   color: var(--text);
   text-decoration: none;
 }
-.comment-rich-body a.comment-page-mention:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .comment-rich-body a.comment-page-mention:hover {
+    text-decoration: underline;
+  }
 }
 .comment-page-mention.no-access {
   color: var(--secondary);
@@ -94,8 +96,10 @@
   color: var(--text);
   text-decoration: none;
 }
-.comment-file-chip:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .comment-file-chip:hover {
+    background: var(--hover);
+  }
 }
 .comment-file-thumb {
   display: grid;
@@ -186,8 +190,10 @@
   text-decoration: none;
   min-width: 0;
 }
-.comment-link-card a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .comment-link-card a:hover {
+    background: var(--hover);
+  }
 }
 .comment-link-card img {
   flex: none;
@@ -470,8 +476,10 @@
   font-weight: 600;
   color: var(--secondary);
 }
-.page-comments-inline .related-pages-toggle:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .page-comments-inline .related-pages-toggle:hover {
+    color: var(--text);
+  }
 }
 .page-comments-inline .related-pages-label {
   font-weight: inherit;
@@ -615,10 +623,15 @@
   color: var(--secondary);
   cursor: pointer;
 }
-.comment-inline-tools button:hover:not(:disabled),
 .comment-inline-tools button[aria-pressed="true"] {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .comment-inline-tools button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .comment-inline-tools button:focus-visible {
   outline: 2px solid var(--blue);

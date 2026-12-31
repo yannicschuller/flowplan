@@ -16,8 +16,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.call-running:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-running:hover {
+    background: var(--hover);
+  }
 }
 .call-running:focus-visible {
   outline: 2px solid var(--blue);
@@ -138,8 +140,10 @@
   color: var(--muted);
   cursor: pointer;
 }
-.other-device-call-close:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .other-device-call-close:hover {
+    background: var(--hover);
+  }
 }
 @media print {
   .other-device-call {

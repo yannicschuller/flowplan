@@ -89,9 +89,13 @@
   text-align: left;
   color: var(--muted);
 }
-.chat-nav-row.chat-nav-add:hover,
 .chat-nav-row.chat-nav-add:focus-visible {
   color: var(--text);
+}
+@media (hover: hover) {
+  .chat-nav-row.chat-nav-add:hover {
+    color: var(--text);
+  }
 }
 
 /* The sidebar's Chat tab (#1082): the section's name as a plain heading
@@ -360,9 +364,13 @@
   padding-top: 1px;
   padding-bottom: 1px;
 }
-.chat-message:hover,
 .chat-message:focus-within {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .chat-message:hover {
+    background: var(--hover);
+  }
 }
 .chat-message.flash {
   background: var(--mark-bg);
@@ -491,8 +499,10 @@
   font-weight: 600;
   background: none;
 }
-.chat-thread-link:hover {
-  background: var(--blue-light);
+@media (hover: hover) {
+  .chat-thread-link:hover {
+    background: var(--blue-light);
+  }
 }
 .chat-message-failed {
   margin: 4px 0 0;
@@ -622,8 +632,10 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
-.chat-composer-image a:hover {
-  border-color: var(--focus-border);
+@media (hover: hover) {
+  .chat-composer-image a:hover {
+    border-color: var(--focus-border);
+  }
 }
 .chat-composer-image a:focus-visible {
   outline: 2px solid var(--blue);

@@ -87,8 +87,10 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.viewer2d-link:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .viewer2d-link:hover {
+    text-decoration: underline;
+  }
 }
 .viewer2d-layers ul {
   flex: 1;
@@ -111,8 +113,10 @@
   font-weight: 400;
   cursor: pointer;
 }
-.viewer2d-layers label:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .viewer2d-layers label:hover {
+    background: var(--hover);
+  }
 }
 .viewer2d-layers label input {
   flex-shrink: 0;

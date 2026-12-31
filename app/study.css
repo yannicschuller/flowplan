@@ -464,8 +464,10 @@
     min-height: 90px;
   }
 }
-.study-rate:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .study-rate:hover {
+    background: var(--hover);
+  }
 }
 .study-summary {
   justify-content: center;
@@ -1342,8 +1344,10 @@
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
-.study-deck-name:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .study-deck-name:hover {
+    background: var(--hover);
+  }
 }
 .study-deck-name span {
   overflow: hidden;
@@ -2382,9 +2386,13 @@ body:has(.modal.study-over) .modal-overlay {
   font: inherit;
   cursor: pointer;
 }
-.study-list-sort:hover,
 .study-list-sort.is-active {
   color: var(--text);
+}
+@media (hover: hover) {
+  .study-list-sort:hover {
+    color: var(--text);
+  }
 }
 .study-list-sort:focus-visible {
   outline: 2px solid var(--blue);

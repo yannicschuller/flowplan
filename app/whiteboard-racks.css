@@ -86,9 +86,13 @@
   text-align: center;
   cursor: grab;
 }
-.wb-rack-presets button:hover,
 .wb-rack-presets button:focus-visible {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .wb-rack-presets button:hover {
+    background: var(--hover);
+  }
 }
 .wb-rack-lib-list {
   display: grid;
@@ -113,10 +117,15 @@
   text-align: left;
   cursor: grab;
 }
-.wb-rack-lib-device:hover,
 .wb-rack-lib-device:focus-visible {
   background: var(--hover);
   border-color: var(--border);
+}
+@media (hover: hover) {
+  .wb-rack-lib-device:hover {
+    background: var(--hover);
+    border-color: var(--border);
+  }
 }
 .wb-rack-lib-device:focus-visible {
   outline: 2px solid var(--blue);
@@ -152,8 +161,10 @@
   color: var(--muted);
   border: 1px solid var(--border);
 }
-.wb-rack-lib-delete:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .wb-rack-lib-delete:hover {
+    color: var(--text);
+  }
 }
 .wb-rack-lib-actions {
   display: flex;
@@ -382,8 +393,10 @@
   color: var(--text);
   font-size: var(--text-md);
 }
-.wb-rack-devices button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .wb-rack-devices button:hover {
+    background: var(--hover);
+  }
 }
 .wb-rack-devices .u {
   font-variant-numeric: tabular-nums;
@@ -412,8 +425,10 @@
   font: inherit;
   text-align: left;
 }
-.wb-rack-form .link:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .wb-rack-form .link:hover {
+    text-decoration: underline;
+  }
 }
 .wb-rack-ports {
   display: flex;
@@ -469,9 +484,11 @@
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
-.wb-rack-port-main .icon:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-rack-port-main .icon:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-rack-port-dot {
   display: inline-block;
@@ -750,8 +767,10 @@
   border-radius: var(--radius-full);
   color: inherit;
 }
-.wb-rack-role button:hover {
-  background: color-mix(in srgb, currentColor 14%, transparent);
+@media (hover: hover) {
+  .wb-rack-role button:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
 }
 .wb-rack-role-suggestions {
   display: flex;
@@ -850,10 +869,12 @@
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
-.wb-device-card-close:hover,
-.wb-device-card-copy:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-device-card-close:hover,
+  .wb-device-card-copy:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-device-card-roles {
   display: flex;

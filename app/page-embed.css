@@ -32,8 +32,10 @@
   color: var(--secondary);
   text-decoration: none;
 }
-a.page-embed-source:hover .page-embed-title {
-  text-decoration: underline;
+@media (hover: hover) {
+  a.page-embed-source:hover .page-embed-title {
+    text-decoration: underline;
+  }
 }
 .page-embed-title {
   font-weight: 600;
@@ -74,11 +76,16 @@ a.page-embed-source:hover .page-embed-title {
 .ProseMirror-selectednode .page-embed-gear {
   opacity: 1;
 }
-.page-embed-refresh:hover,
-.page-embed-gear:hover,
 .page-embed-gear.active {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .page-embed-refresh:hover,
+  .page-embed-gear:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 @media (hover: none), (any-pointer: coarse) {
   .page-embed-refresh,
@@ -193,10 +200,14 @@ a.page-embed-source:hover .page-embed-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.page-embed-hit:hover,
 .page-embed-hit:focus-visible,
 .page-embed-hit.active {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .page-embed-hit:hover {
+    background: var(--hover);
+  }
 }
 .page-embed-actions {
   display: flex;

@@ -30,10 +30,15 @@
   flex: none;
   color: var(--blue);
 }
-.import-wizard-drop:hover,
 .import-wizard-drop[data-over] {
   border-color: var(--blue);
   background: var(--blue-light);
+}
+@media (hover: hover) {
+  .import-wizard-drop:hover {
+    border-color: var(--blue);
+    background: var(--blue-light);
+  }
 }
 .import-wizard-drop:has(input:focus-visible) {
   outline: 2px solid var(--blue);
@@ -139,8 +144,10 @@
 .import-wizard-tile > svg {
   color: var(--secondary);
 }
-.import-wizard-tile:hover {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+@media (hover: hover) {
+  .import-wizard-tile:hover {
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+  }
 }
 .import-wizard-tile:has(input:focus-visible) {
   outline: 2px solid var(--blue);

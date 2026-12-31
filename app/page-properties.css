@@ -90,9 +90,11 @@ button.page-tag {
   padding: 0 9px;
   color: var(--tag-fg);
 }
-button.page-tag-name:hover,
-button.page-tag:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  button.page-tag-name:hover,
+  button.page-tag:hover {
+    text-decoration: underline;
+  }
 }
 button.page-tag-name:focus-visible,
 button.page-tag:focus-visible,
@@ -149,10 +151,15 @@ button.page-tag:focus-visible,
   font-size: var(--text-sm);
   border-radius: var(--radius-full);
 }
-.page-properties-add:hover,
 .page-properties-add[data-state="open"] {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .page-properties-add:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 /* Empty: a quiet line in the muted colour – not faded further, so the
    button keeps a 4.5:1 contrast (quality budgets, axe). */
@@ -206,8 +213,10 @@ button.page-tag:focus-visible,
   color: var(--text);
   font: inherit;
 }
-.page-property dd input:not([type="checkbox"]):hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .page-property dd input:not([type="checkbox"]):hover {
+    background: var(--hover);
+  }
 }
 .page-property dd input:not([type="checkbox"]):focus {
   border-color: var(--border);
@@ -251,8 +260,10 @@ button.page-tag:focus-visible,
   flex: 1;
   margin-left: -6px;
 }
-.page-property-link-edit:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .page-property-link-edit:hover {
+    background: var(--hover);
+  }
 }
 @media (pointer: coarse) and (max-width: 767.98px) {
   .page-property-links {
@@ -354,9 +365,11 @@ button.page-tag:focus-visible,
   color: var(--muted);
   border-radius: var(--radius-sm);
 }
-.page-properties-toggle:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .page-properties-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .page-properties-caret {
   flex: none;
@@ -389,9 +402,11 @@ button.page-tag:focus-visible,
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.page-properties-summary:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .page-properties-summary:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .page-properties-summary:focus-visible,
 .page-properties-toggle:focus-visible {
@@ -526,10 +541,12 @@ button.page-tag:focus-visible,
 .record-properties-toggle .page-properties-caret {
   transform: rotate(90deg);
 }
-.record-properties-toggle:hover,
-.record-properties-summary:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .record-properties-toggle:hover,
+  .record-properties-summary:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .record-properties-toggle:focus-visible,
 .record-properties-summary:focus-visible {
@@ -834,8 +851,10 @@ button.page-tag:focus-visible,
   border-radius: 0;
   color: var(--text);
 }
-.tag-view-page:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .tag-view-page:hover {
+    background: var(--hover);
+  }
 }
 .tag-view-page:focus-visible {
   outline: 2px solid var(--blue);
@@ -1071,8 +1090,10 @@ button.page-tag:focus-visible,
   border-radius: 50%;
   color: inherit;
 }
-.search-token-remove:hover {
-  background: color-mix(in srgb, currentColor 15%, transparent);
+@media (hover: hover) {
+  .search-token-remove:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
 }
 
 /* ---- Search: finding a tag by typing (#328, components/tag-suggestions.tsx) ---- */
@@ -1288,9 +1309,11 @@ button.page-tag:focus-visible,
   text-align: left;
   font-size: var(--text-sm);
 }
-.property-type-list > button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .property-type-list > button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .property-type-list > button.selected {
   border-color: var(--blue);
@@ -1351,8 +1374,10 @@ button.page-tag:focus-visible,
 .tag-mention.linked {
   cursor: pointer;
 }
-.tag-mention.linked:hover {
-  background: color-mix(in srgb, var(--tag-fg) 14%, var(--tag-bg));
+@media (hover: hover) {
+  .tag-mention.linked:hover {
+    background: color-mix(in srgb, var(--tag-fg) 14%, var(--tag-bg));
+  }
 }
 .ProseMirror-selectednode.tag-mention {
   outline: 2px solid var(--blue);

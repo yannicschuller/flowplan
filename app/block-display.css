@@ -81,10 +81,12 @@
 .pdf-inline-open {
   margin-left: auto;
 }
-.pdf-inline-open:hover,
-.pdf-inline-nav button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .pdf-inline-open:hover,
+  .pdf-inline-nav button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .pdf-inline-nav button {
   border-color: var(--border);

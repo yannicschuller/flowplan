@@ -38,10 +38,15 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.serial-mail-chip:hover,
 .serial-mail-chip:focus-visible {
   color: var(--text);
   border-color: var(--accent);
+}
+@media (hover: hover) {
+  .serial-mail-chip:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
 }
 .serial-mail-note {
   margin: 0;

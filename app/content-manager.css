@@ -99,9 +99,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.content-manager-title:hover > span,
 .content-manager-title:focus-visible > span {
   text-decoration: underline;
+}
+@media (hover: hover) {
+  .content-manager-title:hover > span {
+    text-decoration: underline;
+  }
 }
 .content-manager-meta {
   overflow-wrap: anywhere;

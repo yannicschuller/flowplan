@@ -37,9 +37,11 @@
   border-radius: var(--radius-md);
   color: var(--muted);
 }
-.wb-lib-head button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-lib-head button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-lib-search {
   display: flex;
@@ -80,8 +82,10 @@
   color: var(--secondary);
   background: transparent;
 }
-.wb-lib-sets button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .wb-lib-sets button:hover {
+    background: var(--hover);
+  }
 }
 .wb-lib-sets button.active {
   background: var(--blue-light);
@@ -121,10 +125,15 @@
   color: var(--text);
   cursor: grab;
 }
-.wb-lib-shape:hover,
 .wb-lib-shape:focus-visible {
   background: var(--hover);
   border-color: var(--border);
+}
+@media (hover: hover) {
+  .wb-lib-shape:hover {
+    background: var(--hover);
+    border-color: var(--border);
+  }
 }
 .wb-lib-shape:focus-visible {
   outline: 2px solid var(--blue);
@@ -335,9 +344,13 @@
   font-size: var(--text-md);
   color: var(--text);
 }
-.wb-arrange-menu button:hover,
 .wb-arrange-menu button:focus-visible {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .wb-arrange-menu button:hover {
+    background: var(--hover);
+  }
 }
 .wb-link-select {
   display: inline-flex;
@@ -393,9 +406,13 @@
   color: inherit;
   background: transparent;
 }
-.wb-player-bar button:hover:not(:disabled),
 .wb-player-bar button.active {
   background: var(--light-12);
+}
+@media (hover: hover) {
+  .wb-player-bar button:hover:not(:disabled) {
+    background: var(--light-12);
+  }
 }
 .wb-player-bar button:disabled {
   opacity: 0.35;
@@ -429,11 +446,16 @@
   outline: none;
   transition: fill 0.15s, stroke 0.15s;
 }
-.wb-hotspot:hover,
 .wb-hotspot:focus-visible,
 .wb-player-stage.hint .wb-hotspot {
   fill: color-mix(in srgb, var(--accent, #3b3fd8) 14.902%, transparent);
   stroke: var(--accent, #3b3fd8);
+}
+@media (hover: hover) {
+  .wb-hotspot:hover {
+    fill: color-mix(in srgb, var(--accent) 14.902%, transparent);
+    stroke: var(--accent);
+  }
 }
 .wb-hotspot.broken:hover,
 .wb-player-stage.hint .wb-hotspot.broken {
@@ -469,8 +491,10 @@
   fill: transparent;
   cursor: ew-resize;
 }
-.wb-timeline.editable .wb-timeline-bar:hover .wb-timeline-grip {
-  fill: var(--light-35);
+@media (hover: hover) {
+  .wb-timeline.editable .wb-timeline-bar:hover .wb-timeline-grip {
+    fill: var(--light-35);
+  }
 }
 
 /* ---- timeline editor ---- */
@@ -552,9 +576,11 @@
   border-radius: var(--radius-sm);
   color: var(--muted);
 }
-.wb-timeline-row button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-timeline-row button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-timeline-rows > .text-button {
   align-self: flex-start;

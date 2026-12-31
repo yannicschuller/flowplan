@@ -27,8 +27,10 @@
   margin-inline-end: 0.3em;
   border-radius: var(--radius-sm);
 }
-.document-header.icon-inline .large-page-icon:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .document-header.icon-inline .large-page-icon:hover {
+    background: var(--hover);
+  }
 }
 /* Whatever the icon is – an emoji, an icon of the set or an uploaded
    picture – and whatever size was chosen for it above the title. */
@@ -97,8 +99,10 @@
   .document-header.icon-inline {
     --page-title-size: 24pt;
   }
-  .document-header.icon-inline .large-page-icon:hover {
-    background: none;
+  @media (hover: hover) {
+    .document-header.icon-inline .large-page-icon:hover {
+      background: none;
+    }
   }
 }
 

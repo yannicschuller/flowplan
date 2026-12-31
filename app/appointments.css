@@ -101,9 +101,11 @@ html:has(.booking-embed-clear) {
   text-align: left;
   text-decoration: none;
 }
-.booking-types a:hover,
-.booking-own-type:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .booking-types a:hover,
+  .booking-own-type:hover {
+    background: var(--hover);
+  }
 }
 .booking-types a:focus-visible {
   outline: 2px solid var(--blue);

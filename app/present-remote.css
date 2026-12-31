@@ -29,8 +29,10 @@
   text-align: start;
   cursor: pointer;
 }
-.present-dialog-list li > button:first-child:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .present-dialog-list li > button:first-child:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .present-dialog-list li > button:first-child > svg {
   flex: none;

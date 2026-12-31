@@ -146,3 +146,23 @@ test("phone: a swipe that scrolls the page tree leaves no row grey (#1155)", asy
   await expect(page.getByRole("menu", { name: /^Aktionen für/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// Tapping "Settings" leaves the finger's place on a row of the page that
+// just opened: it looked chosen. Every highlight for the mouse stands in a
+// (hover: hover) block now (tests/hover-touch.test.ts), here the settings' list.
+test("phone: the row under the finger after opening the settings is not grey", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Touch is the phone's.");
+  await setUp(page);
+  await page.goto("/#settings");
+  const row = page.locator(".sv-side-list a:not([aria-current])").first();
+  await expect(row).toBeVisible();
+  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const look = () => row.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
+  const before = await look();
+  expect(before[0]).toBe(TRANSPARENT);
+  await forceHover(cdp, row, true);
+  expect(await look()).toEqual(before);
+});

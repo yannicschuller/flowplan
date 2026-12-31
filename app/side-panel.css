@@ -508,6 +508,8 @@
   font-size: var(--text-md);
   line-height: 1.45;
 }
-.notebook-source-chip:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .notebook-source-chip:hover {
+    text-decoration: underline;
+  }
 }

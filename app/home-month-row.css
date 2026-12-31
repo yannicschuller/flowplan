@@ -70,8 +70,10 @@
   height: var(--control-sm);
   border-radius: var(--radius-full);
 }
-.home-month-day:hover > span {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-month-day:hover > span {
+    background: var(--hover);
+  }
 }
 .home-month-day:focus-visible {
   outline: none;
@@ -175,8 +177,10 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow);
 }
-.recent-row .recent-row-arrow:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .recent-row .recent-row-arrow:hover {
+    background: var(--hover);
+  }
 }
 .recent-row .recent-row-arrow[hidden] {
   display: none;

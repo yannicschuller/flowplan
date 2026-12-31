@@ -51,8 +51,10 @@
   cursor: default;
   opacity: var(--disabled-opacity);
 }
-.step-dialog-steps button:not(:disabled):hover {
-  color: var(--text);
+@media (hover: hover) {
+  .step-dialog-steps button:not(:disabled):hover {
+    color: var(--text);
+  }
 }
 .step-dialog-steps li[data-done] button {
   color: var(--secondary);

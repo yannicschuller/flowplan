@@ -44,9 +44,11 @@
   font-size: var(--text-md);
   font-weight: 600;
 }
-.wb-private-banner button:hover,
-.wb-fac-notice button:hover {
-  background: color-mix(in srgb, var(--blue) 20%, var(--bg));
+@media (hover: hover) {
+  .wb-private-banner button:hover,
+  .wb-fac-notice button:hover {
+    background: color-mix(in srgb, var(--blue) 20%, var(--bg));
+  }
 }
 .wb-fac-notice button[aria-label] {
   padding: 4px;
@@ -123,9 +125,11 @@
   border-radius: var(--radius-md);
   color: var(--muted);
 }
-.wb-poker header button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .wb-poker header button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .wb-poker p {
   margin: 0;
@@ -155,8 +159,10 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.wb-poker-card:hover:not(:disabled) {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .wb-poker-card:hover:not(:disabled) {
+    border-color: var(--blue);
+  }
 }
 .wb-poker-card[aria-pressed="true"] {
   background: var(--blue);
