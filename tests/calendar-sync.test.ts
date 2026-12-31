@@ -540,6 +540,40 @@ test("Google: an event created although the answer was an error is not created t
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", second);
 });
 
+test("Google: a change it does not allow is left out, a limit on the requests ends the run", async () => {
+  const pageId = await calendarDatabase("Termine Nein");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  let reason = "forbiddenForNonOrganizer";
+  const forbidding: Handler = (r) => (r.method === "PATCH" && r.url.endsWith("/invited") ? { status: 403, body: { error: { errors: [{ reason }] } } } : undefined);
+  handlers = [tokenEndpoint(() => ""), forbidding, google.handler];
+  // Somebody else's appointment, and one of one's own.
+  google.touch({ id: "invited", status: "confirmed", summary: "Einladung", start: { date: soon(4) }, end: { date: soon(5) } });
+  const own = (await act({ action: "row.create", pageId, cells: { title: "Eigener", start: soon(6) } })).id;
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  await sync.syncCalendarMapping(mapping);
+  const invited = (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id='invited' AND mapping_id=?", mapping))!.row_id;
+  const rename = async (rowId: string, title: string) => await act({ action: "row.update", pageId, rowId, version: await version(rowId), cells: { title } });
+  await rename(invited, "Umbenannt");
+  await rename(own, "Eigener neu");
+  const result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.pushed, result.skipped], [1, 1]);
+  assert.ok([...google.events.values()].some((e) => e.summary === "Eigener neu"));
+  assert.equal((await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError, null);
+
+  for (reason of ["quotaExceeded", "rateLimitExceeded"]) await assert.rejects(sync.syncCalendarMapping(mapping), /begrenzt gerade die Anfragen/);
+  // Nothing at all taken: the reason is not the number of requests.
+  reason = "forbidden";
+  for (let i = 0; i < 6; i++) google.touch({ id: `x${i}`, status: "confirmed", summary: `X ${i}`, start: { date: soon(7) }, end: { date: soon(8) } });
+  await sync.syncCalendarMapping(mapping);
+  handlers = [tokenEndpoint(() => ""), (r) => (r.method === "PATCH" ? { status: 403, body: { error: { errors: [{ reason }] } } } : undefined), google.handler];
+  for (const i of await all<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE mapping_id=? AND event_id LIKE 'x%'", mapping)) await rename(i.row_id, "Neu");
+  await sync.syncCalendarMapping(mapping);
+  assert.equal((await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError, "Der Kalenderanbieter meldet einen Fehler.");
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
 /* ---------- Microsoft ---------- */
 
 test("Microsoft Graph: delta link, UTC times, all-day events and removals", async () => {

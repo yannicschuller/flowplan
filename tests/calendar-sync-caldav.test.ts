@@ -763,3 +763,76 @@ test("an event sent again after an error of the server is still one event", asyn
   assert.deepEqual([(await sync.syncCalendarMapping(mapping)).created, s.events().length], [0, 1]);
   await act({ action: "calendarSync.unmap", id: mapping });
 });
+
+const refusedRows = async (mapping: string) => (JSON.parse((await one<{ sync_token: string }>("SELECT sync_token FROM calendar_sync_mappings WHERE id=?", mapping))!.sync_token).refused || []) as string[];
+const stateOf = async (pageId: string) => {
+  const m = (await sync.calendarSyncStatus(owner, pageId)).mappings[0];
+  return [m.lastError, m.failures];
+};
+
+test("an event the calendar does not take is left out; everything else goes on, in both directions", async () => {
+  const s = await pair("Einer abgelehnt", some(6));
+  const mapping = await s.map();
+  // One the server finds invalid, one it answers with a conflict although it is new.
+  mock.options.refuse = (_, __, ics) => (/SUMMARY:Termin 1\r/.test(ics) ? 400 : /SUMMARY:Termin 3\r/.test(ics) ? 412 : undefined);
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 4);
+  assert.deepEqual(s.events(), ["Termin 0", "Termin 2", "Termin 4", "Termin 5"]);
+  assert.deepEqual((await refusedRows(mapping)).sort(), [s.rows[1], s.rows[3]].sort());
+  assert.deepEqual(await stateOf(s.pageId), [null, 0]);
+
+  // Next time the others come first: a new record, a changed one, a deleted one, an event from there.
+  mock.putEvent(s.cal, "there.ics", ics(["BEGIN:VEVENT", "UID:there", `DTSTART;VALUE=DATE:${compact(soon(20))}`, "SUMMARY:Von dort", "END:VEVENT"]));
+  await act({ action: "row.create", pageId: s.pageId, cells: { title: "Neu", start: soon(21) } });
+  await act({ action: "row.update", pageId: s.pageId, rowId: s.rows[0], version: await version(s.rows[0]), cells: { title: "Umbenannt" } });
+  await act({ action: "row.delete", pageId: s.pageId, rowId: s.rows[2] });
+  mock.requests.length = 0;
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.created, result.pushed, result.removed], [1, 2, 1]);
+  assert.deepEqual(s.events(), ["Neu", "Termin 4", "Termin 5", "Umbenannt", "Von dort"]);
+  // Refused twice: said in the status, without holding the calendar up.
+  assert.match(String((await stateOf(s.pageId))[0]), /lehnt Änderungen an Terminen wiederholt ab/);
+  assert.equal((await stateOf(s.pageId))[1], 0);
+
+  // Taken after all.
+  delete mock.options.refuse;
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 2);
+  assert.deepEqual([await stateOf(s.pageId), await refusedRows(mapping)], [[null, 0], []]);
+  assert.equal((await sync.syncCalendarMapping(mapping)).created, 0);
+  await act({ action: "calendarSync.unmap", id: mapping });
+});
+
+test("a calendar one may only read: few tries, its own words in the status, and its events still come in", async () => {
+  const s = await pair("Nur lesen", some(12));
+  const mapping = await s.map();
+  mock.options.refuse = () => 403;
+  for (const round of [1, 2]) {
+    mock.putEvent(s.cal, `r${round}.ics`, ics(["BEGIN:VEVENT", `UID:r${round}`, `DTSTART;VALUE=DATE:${compact(soon(20))}`, `SUMMARY:Von dort ${round}`, "END:VEVENT"]));
+    mock.requests.length = 0;
+    const result = await sync.syncCalendarMapping(mapping);
+    assert.deepEqual([result.created, result.pushed, s.writes()], [1, 0, 5]);
+    assert.deepEqual(await stateOf(s.pageId), ["Der Kalenderserver erlaubt diese Änderung nicht.", 0]);
+  }
+  // Those not tried yet come first: one that is taken is not held up by the others.
+  const last = s.rows[11];
+  mock.options.refuse = (_, __, ics) => (/SUMMARY:Termin 11\r/.test(ics) ? undefined : 403);
+  await sync.syncCalendarMapping(mapping);
+  await sync.syncCalendarMapping(mapping);
+  assert.ok(await one("SELECT 1 FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapping, last));
+  await act({ action: "calendarSync.unmap", id: mapping });
+});
+
+test("too many requests, a failing server and a refused sign-in end the run", async () => {
+  const s = await pair("Server", some(3));
+  const mapping = await s.map();
+  for (const [status, text] of [[429, /begrenzt gerade die Anfragen/], [503, /meldet einen Fehler/]] as const) {
+    let writes = 0;
+    mock.options.refuse = () => (writes++, status);
+    await assert.rejects(sync.syncCalendarMapping(mapping), text);
+    // The first one with its repeats, no other.
+    assert.equal(writes, 5);
+    assert.ok(Number((await stateOf(s.pageId))[1]) > 0);
+  }
+  await act({ action: "calendarSync.unmap", id: mapping });
+});

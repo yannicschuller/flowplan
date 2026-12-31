@@ -41,6 +41,9 @@ export type MockOptions = {
   weakEtags?: boolean;
   // Refuse every write to an event (412), with or without If-Match (#968).
   refuseWrites?: boolean;
+  // The status a single PUT or DELETE is refused with (403, 413 …), by what
+  // it writes; undefined: handled as usual.
+  refuse?: (method: string, file: string, ics: string) => number | undefined;
   // The ETag header of a PUT's answer, from the etag stored (a server that
   // names the etag of what it received, not of what it stored, #977).
   putEtag?: (etag: string) => string;
@@ -235,6 +238,8 @@ export class CalDavMock {
     if (req.method === "PUT" || req.method === "DELETE") {
       this.options.beforeWrite?.(req.method, id, file);
       existing = cal.events.get(file);
+      const refused = this.options.refuse?.(req.method, file, req.method === "PUT" ? body : existing?.ics || "");
+      if (refused) return send(refused);
     }
     if (req.method === "PUT") {
       if (req.headers["if-none-match"] === "*" && existing) return send(412);
