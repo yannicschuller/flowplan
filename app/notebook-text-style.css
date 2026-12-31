@@ -240,3 +240,17 @@
     color: var(--blue);
   }
 }
+/* "Mehr" in the bars over a selection (components/ink/ink-size-menu.tsx). */
+@media (pointer: coarse) {
+  .ink-selection-bar .ink-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+}
+/* "Größe …" (components/size-dialog.tsx) is also opened in the PDF viewer,
+   so above it. */
+.modal.size-dialog {
+  z-index: calc(var(--z-viewer) + 2);
+}
+body:has(.modal.size-dialog) .modal-overlay {
+  z-index: calc(var(--z-viewer) + 1);
+}

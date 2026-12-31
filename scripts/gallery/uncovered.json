@@ -63,7 +63,6 @@
     "components/whiteboard/board-comment.tsx",
     "components/whiteboard/crop-dialog.tsx",
     "components/whiteboard/facilitation.tsx",
-    "components/whiteboard/item-tools.tsx",
     "components/whiteboard/pdf-pages-dialog.tsx",
     "components/whiteboard/prototype-player.tsx",
     "components/whiteboard/rack-card.tsx",

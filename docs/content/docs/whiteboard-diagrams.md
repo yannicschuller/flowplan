@@ -44,6 +44,15 @@ Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux <kbd>Strg<
 
 Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl.
 
+## Größe und Verbindungen ohne Ziehen {since=0.17.2}
+
+Der Knopf **…** (**Mehr**) in der Leiste eines ausgewählten Elements ändert, was sonst nur die Griffe tun:
+
+- **Größe …**: Breite, Höhe und Drehung in Grad als Zahlen. Zettel, Bilder und Emojis behalten ihr Seitenverhältnis, gedrehte Elemente ihre Mitte. Felder, die ein Element nicht hat, fehlen: Ein Rahmen lässt sich nicht drehen, und die Höhe eines mitwachsenden Texts richtet sich nach seinen Zeilen.
+- **Start …** und **Ende …** (Verbindungslinien): das Element wählen, an dem dieses Ende hängt. **Nicht verbunden** löst es und lässt es dort, wo es ist.
+
+Racks und Geräte ändern ihre Höhe in ganzen Höheneinheiten in ihren Details.
+
 ## Diagramme: Formenbibliotheken
 
 **Formenbibliothek** unter **+** (oder **Weitere Formen …** im Formmenü) öffnet ein durchsuchbares Seitenfeld, auf dem Telefon als Blatt von unten. Ein Klick oder <kbd>Enter</kbd> legt die Form in die Mitte der Ansicht, oder du ziehst sie an die gewünschte Stelle; Pfeiltasten wandern durch die Formen. Gesucht wird auf Deutsch und Englisch („Raute“, „decision“, „Gateway“ …). Die Bibliothek bleibt offen, wenn du zu einer anderen Seite wechselst und zurückkommst – mit der gewählten Kategorie und an derselben Stelle; die Suche beginnt leer. Auf dem Telefon öffnet sie sich nicht von selbst. {since=0.14.0}

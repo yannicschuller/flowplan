@@ -5,7 +5,8 @@
 // duplicate, to the front or back, "In Text umwandeln" or "Mit KI auswerten"
 // (ai-convert.tsx), "Als Überschrift
 // ins Inhaltsverzeichnis" (text in the selection, notebooks), "Als Sticker
-// speichern" (notebooks) and delete; with text in the selection a second
+// speichern" (notebooks), "Mehr" with the size (ink-size-menu.tsx) and
+// delete; with text in the selection a second
 // row for its look (components/ink/text-style-bar.tsx). Every
 // button is one undo step. Kept inside the page surface's width.
 import dynamic from "next/dynamic";
@@ -31,9 +32,11 @@ import type { Box } from "@/lib/ink/geometry";
 import type { InkItem } from "@/lib/ink/model";
 import { PEN_COLORS } from "@/lib/ink/presets";
 import { sharedWidthStep, WIDTH_STEPS } from "@/lib/ink/selection";
+import { resizeInk } from "@/lib/ink/size";
 import { sharedTextLook } from "@/lib/ink/text-style";
 import { TextStyleBar } from "./text-style-bar";
 import { MenuAvoid } from "./menu-placement";
+import { InkSizeMenu } from "./ink-size-menu";
 import { useAiAvailability, useAiBlockedHint } from "../ai-context";
 import { ColorPicker } from "./color-picker";
 import { InkPopover } from "./ink-style-picker";
@@ -207,6 +210,7 @@ export function InkSelectionBar({
           : pens && onConvert && button(t("In Text umwandeln", "Convert to text"), <TextAa size={17} />, onConvert, "", { className: "ink-convert" })}
         {onOutline && heading && button(t("Als Überschrift ins Inhaltsverzeichnis", "Add to the contents as a heading"), <TextHOne size={17} />, () => onOutline(heading, Math.max(0, box.y)), "", { className: "ink-outline" })}
         {onSticker && button(t("Als Sticker speichern", "Save as sticker"), <Sticker size={17} />, () => onSticker(items), "", { className: "ink-sticker" })}
+        <InkSizeMenu items={items} onSave={(to) => editor.change(page, (list) => resizeInk(list, new Set(items.map((i) => i.id)), to))} />
         {button(t("Auswahl löschen", "Delete selection"), <Trash size={17} />, () => editor.deleteSelection(), "Delete")}
       </div>
       {look && <TextStyleBar className="ink-selection-row" look={look} onChange={(patch, merge) => editor.styleSelectionText(patch, merge)} />}

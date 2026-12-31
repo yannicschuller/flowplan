@@ -49637,7 +49637,11 @@ html.native-app body {
   stroke-width: 1;
 }
 .ink-shape-bar {
-  transform: translateX(-50%);
+  /* In the middle of the two sides shape-editor.tsx gives it. No transform:
+     its "Mehr" menu would be placed in the bar instead of the window, and
+     cut off at the edge of a drawing block. */
+  width: max-content;
+  margin-inline: auto;
   flex-wrap: nowrap;
   /* The fill swatches open above the bar (.ink-shape-fills): the selection
      bar's scrolling would clip them, and a click went to the shape below. */

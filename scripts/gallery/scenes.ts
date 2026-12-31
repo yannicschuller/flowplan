@@ -7601,6 +7601,44 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // Size, rotation and the ends of lines without dragging (#2026).
+  ...(
+    [
+      ["menu", "Whiteboard: the ⋯ menu of a connector", ["components/whiteboard/element-menu.tsx", "components/whiteboard/whiteboard.tsx"], ""],
+      ["end", "Whiteboard: what a connector ends at", ["components/whiteboard/element-menu.tsx"], "End …"],
+      ["more", "Whiteboard: More, with the element's size", ["components/whiteboard/item-tools.tsx"], ""],
+      ["size", "Whiteboard: size and rotation of an element", ["components/size-dialog.tsx"], "Size …"],
+    ] as const
+  ).map(
+    ([id, title, covers, entry]): Scene => ({
+      id: `whiteboard-element-${id}`,
+      group: "Whiteboard",
+      title,
+      covers: [...covers],
+      steps: async (page, ctx) => {
+        const line = id === "menu" || id === "end";
+        const board = await ctx.fixture({ kind: "whiteboard", title: "Order process" });
+        await boardItems(ctx, board, {
+          order: { type: "shape", shape: "rounded", x: 0, y: 0, w: 180, h: 90, z: 1, text: "Order received", fill: "#dbe4ff" },
+          check: { type: "shape", shape: "diamond", x: 0, y: 260, w: 180, h: 120, z: 2, rotation: line ? 0 : 15, text: "In stock?", fill: "#fff3bf" },
+          ...(line ? { line: { type: "connector", x: 0, y: 0, w: 0, h: 0, z: 3, from: { id: "order", x: 90, y: 90 }, to: { id: "check", x: 90, y: 260 } } } : {}),
+        });
+        await ctx.open(`#page=${board}`);
+        await loaded(page);
+        await page.locator('[data-item="check"]').waitFor();
+        // Selected by keyboard: a line is hard to hit.
+        await page.locator(".whiteboard").focus();
+        await page.keyboard.press(line ? "ControlOrMeta+Home" : "ControlOrMeta+End");
+        if (line) await page.keyboard.press("ControlOrMeta+ArrowDown");
+        await page.locator(".wb-style-bar").getByRole("button", { name: "More", exact: true }).click();
+        if (entry) {
+          await page.locator(".wb-arrange-menu").getByRole(line ? "menuitem" : "button", { name: entry, exact: true }).click();
+          await page.getByRole("dialog").last().waitFor();
+        }
+        await ctx.settle();
+      },
+    }),
+  ),
   {
     // #1799: vocabulary terms marked on a board, the same card.
     id: "vocabulary-whiteboard",
@@ -10219,6 +10257,63 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();
     },
   },
+  // Size and rotation of what is selected, without dragging (#2026).
+  ...(["menu", "dialog"] as const).map(
+    (id): Scene => ({
+      id: `notebook-size-${id}`,
+      group: "Dialogs",
+      title: id === "menu" ? "Notebook: More, over a selection" : "Notebook: size and rotation of a selection",
+      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx"] : ["components/size-dialog.tsx"],
+      steps: async (page, ctx) => {
+        const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
+        await ctx.open(`#page=${notebook}`);
+        const sheet = page.locator(".notebook-sheet").first();
+        await sheet.waitFor();
+        await sheet.focus();
+        await page.keyboard.press("t");
+        await page.keyboard.press("Enter");
+        const field = page.getByRole("textbox", { name: "Text on the page" });
+        await field.fill("Cells divide");
+        await field.press("Enter");
+        await page.keyboard.press("l");
+        await page.keyboard.press("Enter");
+        await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "More", exact: true }).click();
+        if (id === "dialog") {
+          await page.getByRole("menuitem", { name: "Size …" }).click();
+          await page.getByRole("dialog").last().waitFor();
+        }
+        await ctx.settle();
+      },
+    }),
+  ),
+  ...(["picture", "shape"] as const).map(
+    (id): Scene => ({
+      id: `notebook-size-${id}`,
+      group: "Dialogs",
+      title: `Notebook: More, over a ${id}`,
+      covers: [id === "picture" ? "components/ink/ink-picture.tsx" : "components/ink/shape-editor.tsx"],
+      steps: async (page, ctx) => {
+        const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
+        const surface = (await (await ctx.api.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+        const item =
+          id === "picture"
+            ? { id: "heart", type: "image", sticker: "heart", x: 160, y: 200, w: 120, h: 120 }
+            : { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [260, 250, 200, 100, 0] }, points: [160, 200, 0.5, 360, 200, 0.5, 360, 300, 0.5, 160, 300, 0.5, 160, 200, 0.5] };
+        const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { [surface]: [item] } };
+        const saved = await ctx.api.post(`/api/pages/${notebook}/ink?surface=${surface}`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
+        if (!saved.ok()) throw new Error(await saved.text());
+        await ctx.open(`#page=${notebook}`);
+        const sheet = page.locator(".notebook-sheet").first();
+        await sheet.waitFor();
+        await sheet.focus();
+        await page.keyboard.press("l");
+        await page.keyboard.press("Enter");
+        await page.getByRole("toolbar", { name: id === "picture" ? "Sticker" : "Edit shape" }).getByRole("button", { name: "More", exact: true }).click();
+        await page.getByRole("menuitem", { name: "Size …" }).waitFor();
+        await ctx.settle();
+      },
+    }),
+  ),
   // Settings → Appearance & language → Editor: where the page's comments go
   // (#1282); Appearance: the sub-page list (#1283).
   {

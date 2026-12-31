@@ -227,6 +227,18 @@ test("holding the pen snaps a line; the lasso moves and recolours it; ⌘S saves
   // bar and handles (components/ink/shape-editor.tsx), not the selection bar.
   const bar = page.getByRole("toolbar", { name: "Form bearbeiten" });
   await expect(bar).toBeVisible();
+  // Its size as numbers (#2026): the dialog is above the viewer.
+  await bar.getByRole("button", { name: "Mehr", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Größe …" }).click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await expect(size.getByRole("spinbutton")).toHaveCount(2);
+  await size.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(size).toHaveCount(0);
+  // The keys are the line's again, in the viewer too.
+  await expect(page.locator(".pdf-viewer-pages-area")).toBeFocused();
+  const drawn = (await strokes(page, 1).getAttribute("d"))!;
+  await page.keyboard.press("ArrowDown");
+  await expect(strokes(page, 1)).not.toHaveAttribute("d", drawn);
   await page.mouse.move(start.x + 150, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 150, start.y + 100, { steps: 6 });

@@ -120,6 +120,7 @@ export type BoardApi = {
   insertDrafts: (drafts: Draft[]) => WhiteboardItem[];
   upload: (file: File) => Promise<{ url: string }>;
   onError: (message: string) => void;
+  openSize: (id: string) => void;
   dock: boolean;
   templatesOpen: boolean;
   setTemplatesOpen: (open: boolean) => void;
@@ -889,6 +890,7 @@ export function useBoardExtras(api: BoardApi) {
         setGalleryTab("save");
         api.setTemplatesOpen(true);
       }}
+      onSize={api.openSize}
     />
   );
   const viewActions: ExtraAction[] = [

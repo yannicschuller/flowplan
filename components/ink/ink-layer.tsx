@@ -1121,7 +1121,8 @@ export function InkLayer({
       onPointerMove={onPointerMove}
       onPointerUp={(e) => onPointerUp(e)}
       onPointerCancel={(e) => onPointerUp(e, true)}
-      onContextMenu={active ? (e) => e.preventDefault() : undefined}
+      // Not in a dialog opened from a bar: its fields keep the browser's menu.
+      onContextMenu={active ? (e) => e.currentTarget.contains(e.target as Node) && e.preventDefault() : undefined}
     >
       <svg className="ink-highlights" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">
         <defs>

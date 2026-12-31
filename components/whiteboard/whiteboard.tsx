@@ -238,6 +238,8 @@ import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remap
 import { DeviceCard, useDeviceCard } from "./rack-card";
 import { fitBarMenu } from "./item-tools";
 import { TableTools } from "./table-tools";
+import { ElementDialogs, ElementMenu, type ElementDialog } from "./element-menu";
+import { elementEntries, keepsRatio } from "@/lib/whiteboard-element-menu";
 import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
@@ -671,6 +673,8 @@ export default function Whiteboard({
     [stamp, setStamp] = useState(stampChoices[0]),
     [following, setFollowing] = useState(true),
     [arrangeOpen, setArrangeOpen] = useState(false),
+    // "Größe …", "Start …" or "Ende …" of an element (#2026, element-menu.tsx).
+    [elementDialog, setElementDialog] = useState<ElementDialog | null>(null),
     [imagesOpen, setImagesOpen] = useState(false),
     [rowCards, setRowCards] = useState<Map<string, RowCard>>(new Map()),
     [cardDb, setCardDb] = useState<{ id: string; title: string; rows: { id: string; title: string }[] | null } | null>(null),
@@ -2823,12 +2827,7 @@ export default function Whiteboard({
         }
         return;
       }
-      const keepRatio =
-        (e.shiftKey ||
-          item?.type === "sticky" ||
-          item?.type === "image" ||
-          item?.type === "emoji") &&
-        handle.length === 2;
+      const keepRatio = (e.shiftKey || (!!item && keepsRatio(item))) && handle.length === 2;
       // The edges being dragged snap like moving does (#942): to other
       // elements' edges and centres while snapping is on, else to the grid;
       // Alt turns it off. Not for rotated elements, and not at corners that
@@ -3743,6 +3742,7 @@ export default function Whiteboard({
     insertDrafts,
     upload,
     onError,
+    openSize: (id) => setElementDialog({ id, entry: "size" }),
     dock: layout.dock,
     templatesOpen,
     setTemplatesOpen,
@@ -3843,7 +3843,7 @@ export default function Whiteboard({
   const activeLabel = useMemo(
     () => (active ? [itemName(t, active, byId, cardTitle), itemPlace(t, active, items, byId)].filter(Boolean).join(", ") : ""),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [active?.id, active?.text, active?.messages?.length, active?.resolved, active?.locked, active?.covered, t, cardTitle],
+    [active?.id, active?.text, active?.messages?.length, active?.resolved, active?.locked, active?.covered, active?.from?.id, active?.to?.id, t, cardTitle],
   );
   const readerProps = (item: WhiteboardItem) =>
     isMindTopic(item) || isMindLine(item)
@@ -4357,6 +4357,10 @@ export default function Whiteboard({
           <span className="wb-sep" />
           {boardAi.pictureButton(selected)}
           {boardAi.recordsButton(selected)}
+          {/* Elements with text have it in their "Mehr" (item-tools.tsx). */}
+          {single && !["sticky", "text", "shape"].includes(single.type) && elementEntries(single).length > 0 && (
+            <ElementMenu key={single.id} item={single} onOpen={setElementDialog} />
+          )}
           <button
             aria-label={t("Nach vorne", "Bring forward")}
             title={t("Nach vorne", "Bring forward")}
@@ -5292,9 +5296,7 @@ export default function Whiteboard({
                 {handle(single, "ne", single.x + single.w, single.y)}
                 {handle(single, "sw", single.x, single.y + single.h)}
                 {handle(single, "se", single.x + single.w, single.y + single.h)}
-                {single.type !== "sticky" &&
-                  single.type !== "image" &&
-                  single.type !== "emoji" && (
+                {!keepsRatio(single) && (
                     <>
                       {handle(single, "n", single.x + single.w / 2, single.y)}
                       {handle(
@@ -5960,6 +5962,16 @@ export default function Whiteboard({
       )}
       {stylePanel}
       {extras.overlays}
+      {elementDialog && (
+        <ElementDialogs
+          board={boardApi}
+          dialog={elementDialog}
+          card={cardTitle}
+          comments={showComments && commentsShown}
+          onClose={() => setElementDialog(null)}
+          returnFocus={() => container.current?.focus({ preventScroll: true })}
+        />
+      )}
       <div
         className={`wb-toolbar${layout.dock ? " wb-dock" : ""}`}
         role="toolbar"

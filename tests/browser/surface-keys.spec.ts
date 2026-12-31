@@ -4,7 +4,8 @@ import { samplePdf } from "../helpers/pdf";
 // Surfaces with the keyboard and for screen readers (#2026): the calendar's
 // hours, a chart's points and the journal's year are one Tab stop each with
 // arrow keys inside; notebook sheets take Enter for what a pen or the mouse
-// does; the HTML preview scrolls, a PDF page and a sheet have their text.
+// does, and what is selected has its size as numbers; the HTML preview
+// scrolls, a PDF page and a sheet have their text.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test.beforeEach(({}, info) => {
@@ -151,6 +152,85 @@ test("notebook: Enter writes text, picks it and sticks tape; its text is there t
   await page.keyboard.press("Delete");
   await expect(strip).toHaveCount(0);
   await expect(sheet).toBeFocused();
+});
+
+test("notebook: a selection, a picture and a shape get their size and rotation as numbers", async ({ page }) => {
+  const { create, read } = await setup(page);
+  const id = await create("notebook", "Größe");
+  const surface = (await read(id)).notebook.sheets[0].id as string;
+  const doc = {
+    format: "flowplan-ink", version: 1, unit: "pt",
+    pages: {
+      [surface]: [
+        { id: "text", type: "text", color: "#1f1f1f", size: 20, x: 60, y: 60, text: "Zellen" },
+        { id: "heart", type: "image", sticker: "heart", x: 60, y: 160, w: 80, h: 40 },
+        { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [160, 350, 200, 100, 0] }, points: [60, 300, 0.5, 260, 300, 0.5, 260, 400, 0.5, 60, 400, 0.5, 60, 300, 0.5] },
+      ],
+    },
+  };
+  expect((await page.request.post(`/api/pages/${id}/ink?surface=${surface}`, { headers: { origin }, data: { base: 0, doc } })).ok()).toBe(true);
+  await page.goto(`/#page=${id}`);
+  const sheet = page.locator(".notebook-sheet").first();
+  await expect(sheet.locator(".ink-strokes text")).toHaveCount(1, { timeout: 30_000 });
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  const field = (name: string) => size.getByLabel(name);
+  const open = async (bar: string) => {
+    await page.keyboard.press("Enter");
+    const more = sheet.getByRole("toolbar", { name: bar }).getByRole("button", { name: "Mehr", exact: true });
+    await more.press("Enter");
+    const entry = sheet.getByRole("menu", { name: "Mehr" }).getByRole("menuitem");
+    await expect(entry).toHaveText(["Größe …"]);
+    await expect(entry).toBeFocused();
+    // Escape is the menu's and leaves the selection.
+    await page.keyboard.press("Escape");
+    await expect(entry).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(entry).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(field("Breite")).toBeFocused();
+  };
+  await sheet.focus();
+  await page.keyboard.press("l");
+
+  // The text: width and height follow each other, Escape changes nothing.
+  await open("Auswahl");
+  const width = Number(await field("Breite").inputValue()),
+    height = Number(await field("Höhe").inputValue());
+  await page.keyboard.type(String(width * 2));
+  expect(Math.abs(Number(await field("Höhe").inputValue()) - height * 2)).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(size).toHaveCount(0);
+  await expect(sheet).toBeFocused();
+  await expect(sheet.locator(".ink-strokes text")).toHaveAttribute("font-size", "20");
+
+  // The sticker, turned around its middle; then its keys go on working.
+  const sticker = sheet.locator('.ink-strokes [data-image="heart"]');
+  await open("Sticker");
+  await page.keyboard.type("160");
+  await expect(field("Höhe")).toHaveValue("80");
+  await field("Drehung").fill("90");
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeFocused();
+  await expect(sticker).toHaveAttribute("transform", "rotate(90 100 180)");
+  await expect(sticker.locator("svg").first()).toHaveAttribute("width", "160");
+  await page.keyboard.press("ArrowRight");
+  await expect(sticker).toHaveAttribute("transform", "rotate(90 101 180)");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(sticker).not.toHaveAttribute("transform");
+  await expect(sticker.locator("svg").first()).toHaveAttribute("width", "80");
+
+  // The shape: Undo dropped the selection, so it is the third again.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await open("Form bearbeiten");
+  await expect(field("Breite")).toHaveValue("200");
+  await page.keyboard.type("104");
+  await expect(field("Höhe")).toHaveValue("100");
+  await page.keyboard.press("Enter");
+  await expect(sheet).toBeFocused();
+  await expect.poll(async () => (await read(id)).notebook.sheets[0].ink.pages[surface].find((i: { id: string }) => i.id === "box").shape.box, { timeout: 15_000 }).toEqual([112, 350, 104, 100, 0]);
 });
 
 test("notebook: the overview's tools are in the Tab order, the menu key opens a sheet's menu", async ({ page }) => {

@@ -73,7 +73,7 @@ Sticky notes, shapes and texts know a few formats right in the text:
 | `1. item` | Numbered list; <kbd>Enter</kbd> continues, an empty line ends it |
 | `**bold**`, `*italic*`, `__underline__` | Emphasis, while typing ++⌘ B++, ++⌘ I++, ++⌘ U++ |
 | `[text](https://…)` | Link – or **Insert a link into the text** in the bar |
-| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2} |
+| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom [**Size …**](/whiteboard-diagrams#size-and-connections-without-dragging) {since=0.17.2} |
 
 Links may only point to `https://`, `http://` and `mailto:` or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a **link** of its own (chain icon in the bar); a small icon at its corner leads there.
 

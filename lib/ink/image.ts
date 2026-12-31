@@ -113,6 +113,10 @@ export function rotateImage(base: InkImage, p: XY, { steps = false }: { steps?: 
     const right = Math.round(degrees / 90) * 90;
     if (Math.abs(degrees - right) < 4) degrees = right;
   }
+  return turnImage(base, degrees);
+}
+// The picture at this turn, around its middle.
+export function turnImage(base: InkImage, degrees: number): InkImage {
   const normal = round2((((degrees % 360) + 540) % 360) - 180);
   const next = { ...base };
   if (normal) next.rotation = normal;

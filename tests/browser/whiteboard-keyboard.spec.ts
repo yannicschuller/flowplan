@@ -107,3 +107,88 @@ test("a focused control keeps its keys; search and embeds work without a pointer
   await expect(wb.locator('[data-item="video"] iframe')).toHaveCount(0);
   await expect(wb.locator("[data-item]")).toHaveCount(2);
 });
+
+test("size, rotation and the ends of a line are set from the ⋯ menu", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  const wb = await open(page, `Größe ${Date.now()}`, {
+    a: sticky(0, 0, "Erster"),
+    b: sticky(400, 0, "Zweiter"),
+    c: { type: "shape", shape: "rectangle", x: 0, y: 500, h: 100, text: "Kasten", textFit: "grow" },
+    line: { type: "connector", x: 0, y: 0, w: 0, h: 0, from: { id: "a", x: 100, y: 100 }, to: { id: "b", x: 500, y: 100 } },
+  });
+  const active = () => wb.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") || "")?.getAttribute("aria-label"));
+  const more = wb.locator(".wb-style-bar").getByRole("button", { name: "Mehr", exact: true });
+  const frame = wb.locator(".wb-selection");
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+End");
+  await expect.poll(active).toBe("Form: Kasten");
+  await more.press("Enter");
+  await wb.getByRole("button", { name: "Größe …" }).press("Enter");
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await expect(size.getByLabel("Breite")).toBeFocused();
+  await expect(size.getByLabel("Breite")).toHaveValue("200");
+  await page.keyboard.type("300");
+  await size.getByLabel("Drehung").fill("90");
+  await page.keyboard.press("Enter");
+  await expect(size).toHaveCount(0);
+  await expect(wb).toBeFocused();
+  // Around the middle it had, and one step to undo.
+  await expect(frame).toHaveAttribute("transform", "rotate(90 100 550)");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(frame).not.toHaveAttribute("transform");
+  await more.press("Enter");
+  await wb.getByRole("button", { name: "Größe …" }).press("Enter");
+  await expect(size.getByLabel("Breite")).toHaveValue("200");
+  await page.keyboard.press("Escape");
+  await expect(size).toHaveCount(0);
+
+  await expect(wb).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+ArrowUp");
+  await expect.poll(active).toBe("Verbindungslinie von „Erster“ zu „Zweiter“");
+  await expect(more).toHaveCount(1);
+  await more.press("Enter");
+  const menu = wb.getByRole("menu", { name: "Mehr" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Start …", "Ende …"]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const end = page.getByRole("dialog", { name: "Ende der Verbindung" });
+  const target = end.getByLabel("Verbunden mit");
+  await expect(target).toBeFocused();
+  await expect(target).toHaveValue("b");
+  await expect(target.locator("option")).toHaveText(["Nicht verbunden", "Notizzettel: Zweiter", "Form: Kasten"]);
+  await target.selectOption("c");
+  await target.press("Enter");
+  await expect(end).toHaveCount(0);
+  await expect(wb).toBeFocused();
+  await expect.poll(active).toBe("Verbindungslinie von „Erster“ zu „Kasten“");
+  // Escape leaves the line as it is, and selected.
+  await more.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Start der Verbindung" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(wb).toBeFocused();
+  await expect(wb.locator('[data-item="line"]')).toHaveClass(/selected/);
+});
+
+test("on phones the ⋯ menu has large targets, and an emoji keeps its proportions", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The phone's bar.");
+  const wb = await open(page, `Emoji ${Date.now()}`, { e: { type: "emoji", emoji: "🎉", x: 0, y: 0, w: 100, h: 50 } });
+  await wb.locator('[data-item="e"]').click();
+  await wb.locator(".wb-style-bar").getByRole("button", { name: "Mehr", exact: true }).click();
+  const entry = wb.getByRole("menuitem", { name: "Größe …" });
+  expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await entry.click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await size.getByLabel("Breite").fill("160");
+  await expect(size.getByLabel("Höhe")).toHaveValue("80");
+  await size.getByLabel("Breite").fill("");
+  await expect(size.getByLabel("Höhe")).toHaveValue("50");
+  // Below the smallest size the proportions stay too.
+  await size.getByLabel("Breite").fill("10");
+  await size.getByRole("button", { name: "Speichern" }).click();
+  await expect(size).toHaveCount(0);
+  await wb.locator(".wb-style-bar").getByRole("button", { name: "Mehr", exact: true }).click();
+  await entry.click();
+  await expect(size.getByLabel("Breite")).toHaveValue("40");
+  await expect(size.getByLabel("Höhe")).toHaveValue("20");
+});
