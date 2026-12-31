@@ -1537,6 +1537,13 @@ p.wb-frame-notes {
   font-family: "Patrick Hand", "Comic Sans MS", cursive;
   font-size: var(--text-base);
 }
+/* "Größe …", "Start …" and "Ende …" (#2026, element-menu.tsx). */
+@media (pointer: coarse) {
+  .whiteboard .wb-style-bar .wb-arrange-menu.wb-element-menu button,
+  .whiteboard .wb-style-bar .wb-arrange-menu button.wb-element-entry {
+    min-height: 44px;
+  }
+}
 
 /* ---------- Mind maps (components/whiteboard/mindmap.tsx) ---------- */
 /* Lines are drawn from the tree: never hit, selected or dragged. */

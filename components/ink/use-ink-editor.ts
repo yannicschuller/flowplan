@@ -507,7 +507,9 @@ export const INK_TOOL_KEYS: Record<string, InkTool> = { p: "pen", h: "highlighte
 // it wait (and the other way round).
 let panelInk = false;
 export const setPanelInkFocus = (on: boolean) => void (panelInk = on);
-export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { tools = false, panel = false }: { tools?: boolean; panel?: boolean } = {}) {
+// `dialog`: the selector of the dialog the surface is in itself (the PDF
+// viewer, the cover drawing); keys in any other dialog are that dialog's.
+export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { tools = false, panel = false, dialog }: { tools?: boolean; panel?: boolean; dialog?: string } = {}) {
   const ref = useRef(editor);
   ref.current = editor;
   const toolsRef = useRef(tools);
@@ -518,7 +520,9 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
       const ed = ref.current;
       if (!ed || panelInk !== panel) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog]")) return;
+      if (target?.closest?.("input, textarea, [contenteditable=true], [role=menu]")) return;
+      const within = target?.closest?.("[role=dialog]");
+      if (within && !(dialog && within.matches(dialog))) return;
       const mod = event.metaKey || event.ctrlKey;
       const k = shortcutLetter(event);
       if (mod && k === "z") {
@@ -564,5 +568,5 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [enabled, panel]);
+  }, [enabled, panel, dialog]);
 }

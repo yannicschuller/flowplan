@@ -208,3 +208,30 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   await page.mouse.click(again.x + 4, again.y + again.height / 2);
   await expect(bar.getByRole("button", { name: "Schrift", exact: true })).toHaveAttribute("title", /Caveat/);
 });
+
+test("notebook text on the phone: its size from the ⋯ menu of the selection", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The phone's bar.");
+  const { create } = await setup(page);
+  const notebook = await create(`Heft ${Date.now()}`, "notebook");
+  const sheetId = (await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+  const plain = { id: "t1", type: "text", color: "#000000", size: 20, x: 200, y: 300, text: "Zellen" };
+  const saved = await page.request.post(`/api/pages/${notebook}/ink?surface=${sheetId}`, {
+    headers: { origin },
+    data: { base: 0, doc: { format: "flowplan-ink", version: 1, unit: "pt", pages: { [sheetId]: [plain] } } },
+  });
+  expect(saved.ok()).toBe(true);
+  await openNotebook(page, notebook);
+  await expect(sheetText(page)).toHaveText(["Zellen"]);
+  await page.locator(".notebook-sheet").focus();
+  await page.keyboard.press("l");
+  await page.keyboard.press("Enter");
+  await page.getByRole("toolbar", { name: "Auswahl" }).getByRole("button", { name: "Mehr", exact: true }).click();
+  const entry = page.getByRole("menuitem", { name: "Größe …" });
+  expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await entry.click();
+  const size = page.getByRole("dialog", { name: "Größe", exact: true });
+  await size.getByLabel("Drehung").fill("90");
+  await size.getByRole("button", { name: "Speichern" }).click();
+  await expect(size).toHaveCount(0);
+  await expect(sheetText(page)).toHaveAttribute("transform", /^rotate\(90 /);
+});

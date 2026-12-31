@@ -73,7 +73,7 @@ In Zetteln, Formen und Texten gibt es einfache Formatierungen im Text selbst:
 | `1. Punkt` | Nummerierte Liste; <kbd>Enter</kbd> setzt die Liste fort, eine leere Zeile beendet sie |
 | `**fett**`, `*kursiv*`, `__unterstrichen__` | Einzelne Wörter hervorheben – beim Schreiben mit ++⌘ B++, ++⌘ I++, ++⌘ U++ |
 | `[Text](https://…)` | Link – oder **Link in den Text einfügen** in der Leiste |
-| **Mehr** (**…** neben den Listen) | Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2} |
+| **Mehr** (**…** neben den Listen) | Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten [**Größe …**](/whiteboard-diagrams#groesse-und-verbindungen-ohne-ziehen) {since=0.17.2} |
 
 Links dürfen nur auf `https://`, `http://` und `mailto:` zeigen oder auf ein Element desselben Boards (siehe unten); andere Adressen bleiben einfacher Text. Web-Links öffnen sich in einem neuen Tab. Daneben kann jedes Element einen eigenen **Link** tragen (Kettensymbol in der Leiste); ein kleines Symbol an der Ecke führt dorthin.
 

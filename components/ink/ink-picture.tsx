@@ -3,7 +3,8 @@
 // in the ink layer, and the frame around the picked one – move it, resize
 // it at the corners (proportions kept, Shift: free) or edges, turn it at
 // the handle above, crop it, bring it to the front or send it behind the
-// ink, change its opacity, duplicate, delete or save it as a sticker. All
+// ink, change its opacity, duplicate, delete or save it as a sticker, or give
+// it a size and turn as numbers (ink-size-menu.tsx). All
 // with pen, finger or mouse; one undo step per gesture. Keyboard: arrows
 // move (Shift: further), Delete, ⌘D, Escape (useInkShortcuts).
 import { createContext, memo, useContext, useEffect, useRef, useState } from "react";
@@ -28,7 +29,9 @@ import {
 import { copyItems } from "@/lib/ink/geometry";
 import type { InkImage, InkItem } from "@/lib/ink/model";
 import { builtinSticker, stickerSvgElements } from "@/lib/ink/stickers";
+import { resizeInk } from "@/lib/ink/size";
 import { palmLikely } from "@/lib/stylus";
+import { InkSizeMenu } from "./ink-size-menu";
 
 export const fileSrc = (file: string) => `/api/files/${file}`;
 // Where pictures of the page come from: its files, or – for guests of an
@@ -297,6 +300,7 @@ export function ImageFrame({
                   <Sticker size={17} />
                 </button>
               )}
+              <InkSizeMenu items={[item]} onSave={(to) => change(resizeInk(items, new Set([item.id]), to))} />
               <button
                 type="button"
                 aria-label={t("Löschen", "Delete")}

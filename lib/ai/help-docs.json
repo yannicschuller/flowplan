@@ -14915,7 +14915,8 @@
    "heading": "Auswählen mit dem Lasso",
    "anchor": "auswaehlen-mit-dem-lasso",
    "paragraphs": [
-    "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen."
+    "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen.",
+    "{since=0.17.2} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
    ]
   },
   {
@@ -21839,6 +21840,18 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagramme, Mindmaps und Prototypen",
+   "heading": "Größe und Verbindungen ohne Ziehen",
+   "anchor": "groesse-und-verbindungen-ohne-ziehen",
+   "paragraphs": [
+    "Der Knopf … (Mehr) in der Leiste eines ausgewählten Elements ändert, was sonst nur die Griffe tun:",
+    "– Größe …: Breite, Höhe und Drehung in Grad als Zahlen. Zettel, Bilder und Emojis behalten ihr Seitenverhältnis, gedrehte Elemente ihre Mitte. Felder, die ein Element nicht hat, fehlen: Ein Rahmen lässt sich nicht drehen, und die Höhe eines mitwachsenden Texts richtet sich nach seinen Zeilen.",
+    "– Start … und Ende … (Verbindungslinien): das Element wählen, an dem dieses Ende hängt. Nicht verbunden löst es und lässt es dort, wo es ist.",
+    "Racks und Geräte ändern ihre Höhe in ganzen Höheneinheiten in ihren Details."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagramme, Mindmaps und Prototypen",
    "heading": "Diagramme: Formenbibliotheken",
    "anchor": "diagramme-formenbibliotheken",
    "paragraphs": [
@@ -22117,7 +22130,7 @@
     "1. Punkt Nummerierte Liste; Enter setzt die Liste fort, eine leere Zeile beendet sie",
     "fett, kursiv, unterstrichen Einzelne Wörter hervorheben – beim Schreiben mit ⌘ B, ⌘ I, ⌘ U",
     "Text Link – oder Link in den Text einfügen in der Leiste",
-    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}",
+    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten Größe … {since=0.17.2}",
     "Links dürfen nur auf https://, http:// und mailto: zeigen oder auf ein Element desselben Boards (siehe unten); andere Adressen bleiben einfacher Text. Web-Links öffnen sich in einem neuen Tab. Daneben kann jedes Element einen eigenen Link tragen (Kettensymbol in der Leiste); ein kleines Symbol an der Ecke führt dorthin.",
     "Schlagwörter an Zetteln erscheinen als farbige Chips an der Unterkante – jedes Schlagwort hat immer dieselbe Farbe. In der Board-Suche hebt Nur Zettel mit Schlagwort alle Zettel mit diesem Schlagwort hervor und blendet den Rest ab.",
     "Neben jeder Farbpalette öffnet + das Farbrad aus den PDF-Anmerkungen (Hex-Wert, Pipette, zuletzt benutzte eigene Farben dieses Geräts) – für Zettel, Formen, Rahmen, Verbindungslinien, Striche, Text und den Stift. Eigene Farben bleiben auf der dunklen Fläche, wie gewählt. {since=0.11.4}"
@@ -37825,7 +37838,8 @@
    "heading": "Selecting with the lasso",
    "anchor": "selecting-with-the-lasso",
    "paragraphs": [
-    "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own."
+    "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own.",
+    "{since=0.17.2} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines only have a length (as the width) and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
    ]
   },
   {
@@ -44746,6 +44760,18 @@
   {
    "slug": "whiteboard-diagrams",
    "page": "Diagrams, mind maps and prototypes",
+   "heading": "Size and connections without dragging",
+   "anchor": "size-and-connections-without-dragging",
+   "paragraphs": [
+    "The … button (More) in the bar of a selected element changes what otherwise only the handles do:",
+    "– Size …: width, height and rotation in degrees as numbers. Sticky notes, images and emojis keep their proportions, rotated elements their centre. Fields an element does not have are left out: a frame cannot be rotated, and the height of a text that grows follows its lines.",
+    "– Start … and End … (connectors): choose the element this end is attached to. Not connected detaches it and leaves it where it is.",
+    "Racks and devices change their height in whole rack units in their details."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagrams, mind maps and prototypes",
    "heading": "Diagrams: shape libraries",
    "anchor": "diagrams-shape-libraries",
    "paragraphs": [
@@ -45024,7 +45050,7 @@
     "1. item Numbered list; Enter continues, an empty line ends it",
     "bold, italic, underline Emphasis, while typing ⌘ B, ⌘ I, ⌘ U",
     "text Link – or Insert a link into the text in the bar",
-    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}",
+    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom Size … {since=0.17.2}",
     "Links may only point to https://, http:// and mailto: or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a link of its own (chain icon in the bar); a small icon at its corner leads there.",
     "Tags on sticky notes show as coloured chips along the bottom edge – a tag always has the same colour. In the board search, Only notes tagged highlights all notes with that tag and dims the rest.",
     "Next to every colour palette, + opens the colour wheel known from PDF annotations (hex value, eyedropper, recent custom colours of this device) – for notes, shapes, frames, connectors, strokes, text and the pen. Custom colours stay as chosen on the dark canvas. {since=0.11.4}"

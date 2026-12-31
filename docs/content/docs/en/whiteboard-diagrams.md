@@ -44,6 +44,15 @@ While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> 
 
 Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped.
 
+## Size and connections without dragging {since=0.17.2}
+
+The **…** button (**More**) in the bar of a selected element changes what otherwise only the handles do:
+
+- **Size …**: width, height and rotation in degrees as numbers. Sticky notes, images and emojis keep their proportions, rotated elements their centre. Fields an element does not have are left out: a frame cannot be rotated, and the height of a text that grows follows its lines.
+- **Start …** and **End …** (connectors): choose the element this end is attached to. **Not connected** detaches it and leaves it where it is.
+
+Racks and devices change their height in whole rack units in their details.
+
 ## Diagrams: shape libraries
 
 **Shape library** under **+** (or **More shapes …** in the shape menu) opens a searchable side panel – a sheet from the bottom on phones. A click or <kbd>Enter</kbd> puts the shape in the middle of the view, or drag it where you want it; arrow keys move between the shapes. Search works in English and German (“decision”, “Raute”, “gateway” …). The library stays open when you switch to another page and come back – with the chosen category and at the same spot; the search starts empty. On phones it does not open by itself. {since=0.14.0}

@@ -3,7 +3,8 @@
 // corners and ends, rotating (snaps to 15°) and resizing (squares and
 // circles within 8 %), moving by its body, ends and corners pulled onto
 // other shapes' corners. A bar below it changes colour, fill, dashes and
-// arrow heads, turns it back into freehand, duplicates or deletes it.
+// arrow heads, turns it back into freehand, duplicates or deletes it, and has
+// its size as numbers (ink-size-menu.tsx).
 //
 // While a handle is dragged nothing re-renders: the shape and handles are
 // repainted from a ref once per frame; the change is one undo step at the end.
@@ -26,6 +27,8 @@ import {
   type InkShapeDash,
   type XY,
 } from "@/lib/ink/shapes";
+import { resizeInk } from "@/lib/ink/size";
+import { InkSizeMenu } from "./ink-size-menu";
 import type { InkEditor } from "./use-ink-editor";
 
 type Drag = { id: string; pointer: number; from: XY; base: InkShape; shape: InkShape };
@@ -235,7 +238,9 @@ export function ShapeEditor({
         role="toolbar"
         aria-label={t("Form bearbeiten", "Edit shape")}
         style={{
-          left: percent(bounds.x + bounds.w / 2, size.width),
+          // Centred under the shape (.ink-shape-bar): wider than any bar.
+          left: `calc(${percent(bounds.x + bounds.w / 2, size.width)} - 400px)`,
+          right: `calc(${percent(size.width - bounds.x - bounds.w / 2, size.width)} - 400px)`,
           top: below ? `calc(${percent(bounds.y + bounds.h, size.height)} + 26px)` : `calc(${percent(bounds.y, size.height)} - ${reach * scale + 56}px)`,
         }}
         onPointerDown={(e) => e.stopPropagation()}
@@ -300,6 +305,7 @@ export function ShapeEditor({
         <button type="button" aria-label={t("Duplizieren", "Duplicate")} title={t("Duplizieren", "Duplicate")} onClick={() => editor.duplicateSelection()}>
           <CopySimple size={17} />
         </button>
+        <InkSizeMenu items={[item]} onOpen={() => setFillOpen(false)} onSave={(to) => editor.change(page, (list) => resizeInk(list, new Set([item.id]), to))} />
         <button type="button" aria-label={t("Form löschen", "Delete shape")} title={t("Form löschen", "Delete shape")} onClick={() => editor.deleteSelection()}>
           <Trash size={17} />
         </button>

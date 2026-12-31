@@ -2,7 +2,8 @@
 // More buttons in the board's style bar: group, ungroup (one level or all
 // levels at once, #985), italic and underline, a heading line (#1084),
 // bullet and numbered lists, "Mehr" (sizes, an emoji or symbol, the
-// typeface and a sticky note's cover, #1084, text-style-tools.tsx), a link
+// typeface, a sticky note's cover, #1084, text-style-tools.tsx, and the
+// element's size, #2026), a link
 // (web address or an element of this board), tags on notes, "Link zu diesem Element kopieren", cropping pictures, exporting the selection
 // and saving it as a template.
 // While a text is being edited, headings, lists and links go into the text
@@ -32,6 +33,7 @@ import { boardFont, stickyCover, type BoardFont } from "@/lib/whiteboard-text-st
 import type { useTextStyle } from "./text-style-tools";
 import { addTag, boardTags, itemTags, removeTag, tagColor } from "@/lib/whiteboard-tags";
 import { frameSequence } from "@/lib/whiteboard-frames";
+import { elementEntries } from "@/lib/whiteboard-element-menu";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useBackLayer } from "../use-back-layer";
@@ -56,6 +58,8 @@ type Props = {
   onCrop: (id: string) => void;
   onExport: () => void;
   onSaveTemplate: () => void;
+  // "Größe …" (element-menu.tsx).
+  onSize: (id: string) => void;
 };
 // The menus of the style bar's buttons (arrange, link, tags) open in view:
 // below the bar, or above it where there is more room (the bar can sit low
@@ -346,7 +350,8 @@ export function ItemTools(props: Props) {
   );
 }
 
-// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover.
+// "Mehr" (#1084): sizes, an emoji or symbol, the typeface, a note's cover,
+// the element's size (#2026).
 // Every choice closes it, as a menu does: left open, it stayed over the
 // board – over the text being written – after a size or a typeface.
 function MoreMenu(props: Props & { close: () => void }) {
@@ -452,6 +457,18 @@ function MoreMenu(props: Props & { close: () => void }) {
             </button>
           )}
         </>
+      )}
+      {single && elementEntries(single).includes("size") && (
+        <button
+          {...keep}
+          className="wb-element-entry"
+          onClick={() => {
+            props.close();
+            props.onSize(single.id);
+          }}
+        >
+          {t("Größe …", "Size …")}
+        </button>
       )}
     </span>
   );

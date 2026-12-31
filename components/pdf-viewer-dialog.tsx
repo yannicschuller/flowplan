@@ -68,7 +68,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   const { editor, ink, save, saveOrDiscard, notice, setNotice } = ann;
   const [cards, setCards] = useState(false);
   useEffect(() => setCards(!!fileIdOf(src) && flashcardsAvailable()), [src]);
-  useInkShortcuts(editor, annotating);
+  useInkShortcuts(editor, annotating, { dialog: ".pdf-viewer" });
   async function finish() {
     if (!(await saveOrDiscard())) return;
     editor.setSelection(null);
