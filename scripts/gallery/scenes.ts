@@ -533,6 +533,16 @@ async function pageWithRecords(ctx: SceneContext) {
   await ctx.command({ action: "page.properties", pageId: page, values: { [def.id]: rows.slice(0, 2).map((r: { id: string }) => r.id) } });
   return page;
 }
+// A record with two sub-pages of its own and the records of a relation that
+// show with them (#2013).
+async function recordWithLinkedSubPages(ctx: SceneContext) {
+  const { orders, order } = await relationFilterExample(ctx);
+  const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+  await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, showWithSubPages: true } : f)) });
+  for (const title of ["Briefing", "Schedule"])
+    await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title, kind: "document", parentId: orders, parentRowId: order });
+  return { orders, order };
+}
 // A page of a book, with the book's contents and the shelf's books in its
 // text (#1980).
 async function pageInBook(ctx: SceneContext) {
@@ -5770,6 +5780,26 @@ const editorScenes: Scene[] = [
       await dialog(page, "Customers").getByRole("checkbox").first().waitFor();
     },
   },
+  // The records of such a relation below the page (#2013). A relation of its
+  // own: the shared one keeps showing among the properties alone.
+  {
+    id: "properties-relation-sub-pages",
+    group: "Documents & editor",
+    title: "Below a page: linked records after its sub-pages",
+    covers: ["components/page-linked-sub-pages.tsx", "components/linked-sub-pages.tsx", "components/page-chrome.tsx"],
+    steps: async (page, ctx) => {
+      const { customers, records } = await relationFilterExample(ctx);
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const spaceId = (await ctx.command({ action: "space.create", ...at, name: `Workshops ${ctx.variant.id}` })).id as string;
+      const relation = (await ctx.command({ action: "property.save", ...at, spaceId, name: "Attendees", type: "relation", relationPage: customers, showWithSubPages: true })).id as string;
+      const id = (await ctx.command({ action: "page.create", ...at, spaceId, title: "Workshop", kind: "document" })).id as string;
+      await ctx.command({ action: "page.create", ...at, spaceId, title: "Agenda", kind: "document", parentId: id });
+      await ctx.command({ action: "page.properties", pageId: id, values: { [relation]: records.slice(0, 2) } });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".linked-subpage").nth(1).waitFor();
+      await page.locator(".subpages").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "property-new-rollup",
     group: "Documents & editor",
@@ -6743,6 +6773,32 @@ const databaseScenes: Scene[] = [
       await openRequiredWhen(page, ctx);
       await page.getByRole("button", { name: "Edit conditions" }).click();
       await waitDialog(page, "“Quantity” is required if …");
+    },
+  },
+  // A relation's records after the sub-pages (#2013), and its switch.
+  {
+    id: "record-linked-sub-pages",
+    group: "Databases",
+    title: "Record – linked records after its sub-pages",
+    covers: ["components/linked-sub-pages.tsx", "components/record-sub-pages.tsx", "lib/linked-sub-pages.ts"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await recordWithLinkedSubPages(ctx);
+      await ctx.open(`#page=${orders}&row=${order}&full=1`);
+      await page.locator(".linked-subpage").nth(1).waitFor();
+      await page.locator(".record-subpages").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "relation-show-with-sub-pages",
+    group: "Databases",
+    title: "Property settings (relation shown with the sub-pages)",
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const { orders } = await recordWithLinkedSubPages(ctx);
+      await ctx.open(`#page=${orders}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("checkbox", { name: /^Show with the sub-pages/ }).scrollIntoViewIfNeeded();
     },
   },
   // The filter the picker opens with (#1709), in the relation's settings.

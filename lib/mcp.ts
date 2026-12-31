@@ -407,6 +407,7 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   // Several people (#535): the value is a list.
   ...(isMultiPerson(f) ? { multiple: true } : {}),
   ...(f.relationPage ? { relationDatabaseId: f.relationPage } : {}),
+  ...(f.type === "relation" && f.showWithSubPages ? { showWithSubPages: true } : {}),
   // What add_property/update_property set (#912).
   ...(f.type === "rollup" && f.relationField ? { relationProperty: f.relationField, rollupProperty: f.rollupField, aggregate: f.aggregate || "count" } : {}),
   ...(f.type === "formula" && f.formula ? { formula: rewriteFormulaReferences(f.formula, fields, "display") } : {}),

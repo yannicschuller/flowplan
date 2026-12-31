@@ -66,7 +66,7 @@ Mit vielen Tags und Eigenschaften wird die Leiste lang. Der Pfeil ganz links kla
 
 Formeln sind Eigenschaften von [Datenbanken](/properties-and-formulas); wer sie bei **Neue Eigenschaft …** sucht, bekommt einen Link und einen Knopf zu den Eigenschaften einer verknüpften Datenbank. {since=0.13.0}
 
-{since=0.17.2} **Relation und Rollup:** Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen [wie in Datenbanken](/properties-and-formulas#rollups) und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt.
+{since=0.17.2} **Relation und Rollup:** Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen [wie in Datenbanken](/properties-and-formulas#rollups) und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt. **Bei den Unterseiten zeigen** listet die Einträge einer Relation auch [unter den Unterseiten der Seite](/databases#unterseiten-eines-eintrags) auf.
 
 **Wer was darf:**
 

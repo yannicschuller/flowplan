@@ -5207,12 +5207,13 @@
    "anchor": "unterseiten-eines-eintrags",
    "paragraphs": [
     "Ein Eintrag kann eigene Seiten enthalten, etwa Notizen und Flussdiagramme:",
-    "– Unterseite hinzufügen unter dem Dokument des Eintrags (im Dialog und als ganze Seite) legt eine Seite unter dem Eintrag an und öffnet sie. Darüber stehen seine Unterseiten.",
+    "– Unterseite hinzufügen unter dem Dokument des Eintrags (im Dialog und als ganze Seite) legt eine Seite unter dem Eintrag an.",
     "– Alle Seitenarten {since=0.17.1}, etwa Whiteboard, Ordner oder Dashboard. Auch im Dokument des Eintrags Angelegtes liegt unter dem Eintrag.",
     "– Layout anpassen → Position der Unterseiten {since=0.11.4}: Über dem Inhalt zeigt sie direkt unter den Eigenschaften, vor dem Dokument – überall, auch geteilt; ohne Unterseiten steht dort nur Unterseite hinzufügen.",
-    "– Vorhandene Seiten kommen per Seitenaktionen → Verschieben dorthin (Datenbank als übergeordnete Seite, dann Unter Eintrag wählen) oder per Drag and Drop auf die Unterseiten des Eintrags oder auf den Eintrag in der Seitenleiste. Mehrere ausgewählte Seiten gehen auf einen Eintrag, der schon Unterseiten hat.",
-    "– In der Seitenleiste erscheinen unter der aufgeklappten Datenbank die Einträge, die Unterseiten haben, mit ihren Unterseiten; die übrigen Einträge bleiben in der Datenbank. Der Pfad in der Kopfzeile zeigt Datenbank → Eintrag → Unterseite.",
-    "– Unterseiten folgen den Rechten des Eintrags: Wer einen privaten Eintrag nicht sieht, sieht auch seine Unterseiten nicht; ein schreibgeschützter Eintrag macht sie für Bearbeitende schreibgeschützt. Anlegen und Hineinverschieben braucht Bearbeitungsrechte am Eintrag.",
+    "– Auch verknüpfte Einträge {since=0.17.2}: Schalte in den Einstellungen einer Relation Bei den Unterseiten zeigen ein. Ihre Einträge stehen dann nach den Unterseiten, einklappbar unter dem Namen der Eigenschaft. Sie bleiben mit eigenen Rechten in ihrer Datenbank; die Liste änderst du über die Relation. Nur nicht verlinkte in der Unterseiten-Liste gilt auch für sie.",
+    "– Vorhandene Seiten kommen per Seitenaktionen → Verschieben dorthin (Datenbank als übergeordnete Seite, dann Unter Eintrag wählen) oder gezogen auf die Unterseiten des Eintrags oder den Eintrag in der Seitenleiste, auch mehrere zugleich.",
+    "– In der Seitenleiste erscheinen unter der aufgeklappten Datenbank die Einträge mit Unterseiten. Die Kopfzeile zeigt Datenbank → Eintrag → Unterseite.",
+    "– Unterseiten folgen den Rechten des Eintrags: Ein privater Eintrag verbirgt sie mit, ein schreibgeschützter macht sie für Bearbeitende schreibgeschützt. Anlegen und Hineinverschieben braucht Bearbeitungsrechte am Eintrag.",
     "– Löschen des Eintrags verschiebt seine Unterseiten mit in den Papierkorb; Wiederherstellen holt sie zurück, endgültiges Löschen entfernt sie. Verschieben nach … in eine andere Datenbank nimmt sie mit; In Seite umwandeln macht sie zu Unterseiten der neuen Seite. Duplizieren und Kopieren nach … kopieren nur den Eintrag selbst; eine Kopie der ganzen Datenbank enthält die Unterseiten.",
     "– Ersatzseiten aus einer früheren Notion-Übernahme: ihre Unterseiten unter den Eintrag verschieben, dann die Seite löschen."
    ]
@@ -5249,7 +5250,7 @@
    "heading": "Eintrag in eine Seite umwandeln",
    "anchor": "eintrag-in-eine-seite-umwandeln",
    "paragraphs": [
-    "In Seite umwandeln … (im Menü … des Eintrags oder per Rechtsklick) nimmt einen Eintrag aus seiner Datenbank und macht ihn zu einer eigenständigen Dokumentseite. Dafür brauchst du Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:",
+    "In Seite umwandeln … (Menü … des Eintrags oder Rechtsklick) macht aus einem Eintrag eine eigenständige Dokumentseite. Du brauchst Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:",
     "– Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder bleiben dieselben (sie gehören dann zur Seite).",
     "– Die Eigenschaften bleiben als Liste „Eigenschaft: Wert“ oben auf der Seite (auch im Markdown-Export); der Dialog kann sie weglassen.",
     "– Die Tags aus Mehrfachauswahlen mit den Tags des Arbeitsbereichs werden zu Tags der Seite.",
@@ -5266,7 +5267,7 @@
    "heading": "Einträge kopieren und verschieben",
    "anchor": "eintraege-kopieren-und-verschieben",
    "paragraphs": [
-    "Ein Rechtsklick auf einen Eintrag öffnet in jeder Ansicht sein Menü: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch Verschieben / kopieren nach ….",
+    "Ein Rechtsklick auf einen Eintrag öffnet: Öffnen, Duplizieren, Kopieren nach …, Verschieben nach …, In Seite umwandeln … und Löschen. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl hat auch Verschieben / kopieren nach ….",
     "Einträge kopieren: Wähle Einträge in der Tabelle aus und dann Kopieren in der Leiste der Auswahl (oder ⌘/Strg C, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.",
     "Im Dialog wählst du die Ziel-Datenbank desselben Arbeitsbereichs:",
     "– Kopieren legt neue Einträge an – mit Eigenschaften, Inhalt, Symbol und Cover. Dateien und Bilder der Quell-Datenbank, die du sehen darfst und die nicht im Papierkorb liegen, werden mitkopiert; ein Verweis auf eine andere Datei bleibt ein Verweis und behält deren Berechtigungen.",
@@ -16315,7 +16316,7 @@
     "Relation, Rollup Einträge einer Datenbank, eine Berechnung über sie",
     "Erstellt am, Geändert am, Erstellt von, Geändert von werden automatisch aus der Seite gelesen",
     "Formeln sind Eigenschaften von Datenbanken; wer sie bei Neue Eigenschaft … sucht, bekommt einen Link und einen Knopf zu den Eigenschaften einer verknüpften Datenbank. {since=0.13.0}",
-    "{since=0.17.2} Relation und Rollup: Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen wie in Datenbanken und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt.",
+    "{since=0.17.2} Relation und Rollup: Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen wie in Datenbanken und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt. Bei den Unterseiten zeigen listet die Einträge einer Relation auch unter den Unterseiten der Seite auf.",
     "Wer was darf:",
     "– Tags und Werte einer Seite setzt, wer die Seite bearbeiten darf – auch Gäste mit Bearbeitungsrecht auf der Seite.",
     "– Neue Tags legen Mitglieder mit Bearbeitungsrecht beim Vergeben an – für den Bereich der Seite. Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer. Gäste und Leser wählen nur vorhandene.",
@@ -28100,10 +28101,10 @@
     "– Open as page (arrows at the top of the record) shows a record once as a full page, in a new tab with ⌘/Ctrl-click or the middle mouse button. Path, back button or arrows lead back.",
     "– Also at the top right: the star for favourites, Copy link, Share for only this record (Share a single record), the lock for its permissions and the sliders for the layout of all records. Icon (emoji, icon library in ten colours {since=0.12.4} or image) and Cover appear on hovering the title.",
     "– Reading mode (book icon or ⌘ ⌥ E) opens the text for reading only, remembered per record. As a full page, Full width gives the text the whole screen.",
-    "– An open record has its own address (/#page=&row=, as a full page with &full=1). It can be shared, bookmarked or linked with @; back and forward work. Below the properties, Linked from shows the records and pages that refer or link to it.",
+    "– An open record has its own address (/#page=&row=, as a full page with &full=1). Share, bookmark or link it with @; back and forward work. Below the properties, Linked from shows the records and pages that refer or link to it.",
     "– Record templates give new records properties and content. One template can be the default for new records.",
     "– Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.16.0} The checkbox in the table's header selects only the page or the records loaded so far, Select all 501 in the selection bar the rest.",
-    "– Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: Undo in the notice (or ⌘ Z) – also for bulk edits, drags into another column, removed dates and deleted properties.",
+    "– Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (without two-way links to records deleted meanwhile). Quicker right after deleting: Undo in the notice (or ⌘ Z) – also for bulk edits, drags into another column, removed dates and deleted properties.",
     "– Activity {since=0.14.3}: Above the comments are Comments, Activity and History {since=0.16.0}. The activity shows by day who changed what when (old→new), plus created, duplicated, moved, imported, deleted and restored – only readable properties, kept as long as the versions."
    ]
   },
@@ -28114,13 +28115,14 @@
    "anchor": "sub-pages-of-a-record",
    "paragraphs": [
     "A record can hold pages of its own, such as notes and flowcharts:",
-    "– Add sub-page below the record's document (in the dialog and as a full page) creates a page below the record and opens it.",
-    "– Every page type {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in the record's document is placed below the record too.",
+    "– Add sub-page below the record's document (in the dialog and as a full page) creates a page below the record.",
+    "– Every page type {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in its document lands there too.",
     "– Adjust layout → Position of sub-pages {since=0.11.4}: Above the content shows them right below the properties, before the document – everywhere, shared records too.",
-    "– Move existing pages there with Page actions → Move (database as parent, then Below record) or by dragging them onto the record's sub-pages or onto the record in the sidebar – several at once too.",
+    "– Linked records too {since=0.17.2}: switch on Show with the sub-pages in a relation's settings. Its records then follow the sub-pages, foldable under the property's name. They stay in their database with their own permissions; the relation decides what is listed. Only unlinked in the sub-page list counts too.",
+    "– Move existing pages there with Page actions → Move (database as parent, then Below record) or drag them onto the record's sub-pages or the record in the sidebar, several at once too.",
     "– In the sidebar, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.",
-    "– Sub-pages follow the record's permissions: whoever does not see a private record does not see its sub-pages either; a read-only record makes them read-only for editors. Adding or moving pages there needs edit rights on the record.",
-    "– Deleting the record moves its sub-pages to the trash too; restoring brings them back, deleting for good removes them. Move to … another database takes them along; Convert to page makes them sub-pages of the new page. Duplicate and Copy to … copy only the record; copying the database includes the sub-pages.",
+    "– Sub-pages follow the record's permissions: a private record hides them too, a read-only one makes them read-only for editors. Adding or moving pages there needs edit rights on the record.",
+    "– Deleting the record trashes its sub-pages too; restoring brings them back, deleting for good removes them. Move to … another database takes them along; Convert to page makes them sub-pages of the new page. Duplicate and Copy to … copy only the record; copying the database includes the sub-pages.",
     "– Stand-in pages from an earlier Notion migration: move their sub-pages below the record, then delete them."
    ]
   },
@@ -28147,7 +28149,7 @@
    "heading": "Drop files onto a database",
    "anchor": "drop-files-onto-a-database",
    "paragraphs": [
-    "Drag files from your computer onto the empty area of a database view – or choose Import → Files (one record each), also on phones {since=0.13.3}. Each file becomes a record named after it, with the file in the Files property and the default template; with several Files properties or none, Flowplan asks. {since=0.13.4} Pictures, PDFs and videos also show in the record's document. Undo removes the new records. It needs the right to create records."
+    "Drag files onto the empty area of a database view – or choose Import → Files (one record each), also on phones {since=0.13.3}. Each file becomes a record named after it, with the file in the Files property and the default template; with several Files properties or none, Flowplan asks. {since=0.13.4} Pictures, PDFs and videos also show in the record's document. Undo removes the new records. It needs the right to create records."
    ]
   },
   {
@@ -28156,7 +28158,7 @@
    "heading": "Turn a record into a page",
    "anchor": "turn-a-record-into-a-page",
    "paragraphs": [
-    "Turn into page … (in the record's … menu or with a right-click) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:",
+    "Turn into page … (the record's … menu or a right-click) makes a record a standalone document page. You need edit access to the record and write access at the target:",
     "– Title, icon and cover come along, the record's document becomes the page's content; files and images stay the same (they then belong to the page).",
     "– The properties stay as a \"Property: value\" list at the top of the page (also in Markdown exports); the dialog can drop them.",
     "– The tags from multi-selects with the workspace's tags become the page's tags.",
@@ -28173,9 +28175,9 @@
    "heading": "Copy and move records",
    "anchor": "copy-and-move-records",
    "paragraphs": [
-    "A right-click on a record opens its menu in every view: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.",
-    "Copying records: select records and choose Copy in the selection bar (or ⌘/Ctrl C with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.",
-    "In the dialog you choose the target database in the same workspace:",
+    "A right-click on a record opens: Open, Duplicate, Copy to …, Move to …, Turn into page … and Delete. With several selected, it applies to all.",
+    "Copying records: select them, then Copy in the selection bar (or ⌘/Ctrl C with no text selected). The clipboard gets the visible columns as header row and the values as shown.",
+    "The dialog asks for the target database in the same workspace:",
     "– Copy creates new records – with properties, content, icon and cover. Files and images of the source database that you may see are copied too, except from the trash; references to other files keep their permissions.",
     "– Move takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).",
     "– Properties are matched by name, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. Create missing properties in the target adds the rest.",
@@ -39203,8 +39205,8 @@
    "heading": "Collapsing the bar",
    "anchor": "collapsing-the-bar",
    "paragraphs": [
-    "With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or Enter/Space while it has focus – expands the bar again.",
-    "– Your choice is per page and only yours. It is stored in your account, so it applies on all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.",
+    "With many tags and properties the bar gets long. The arrow at its far left collapses it into one line: the first tags as small chips (two on a phone, three otherwise), “+3” for the rest and the number of properties, e.g. “6 properties”. Clicking the line – or Enter/Space while it has focus – expands it.",
+    "– Your choice is per page and only yours. Your account keeps it for all your devices; others keep seeing the page the way they chose. This works in reading mode and without edit rights too.",
     "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.",
     "– An empty bar (only + Tag and + Property) cannot be collapsed.",
     "– Printing and exports always show all tags and properties, even when the bar is collapsed.",
@@ -39220,7 +39222,7 @@
     "Relation, rollup records of a database, a calculation over them",
     "Created at, edited at, created by, edited by read from the page automatically",
     "Formulas are properties of databases only. {since=0.13.0}",
-    "{since=0.17.2} Relation and rollup: choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate as in databases and appear with their relation. The database gets no property leading back.",
+    "{since=0.17.2} Relation and rollup: choose the database in the property, the records per page. A record you may not read shows as “Not available”. Rollups work as in databases and follow their relation. The database gets no property leading back. Show with the sub-pages lists the records there too.",
     "Who may do what:",
     "– A page's tags and values are set by whoever may edit the page – including guests with edit rights on it.",
     "– New tags are created by members with edit rights while tagging – for the page's space. Tags for the whole workspace are created by owners only. Guests and readers only pick existing ones.",

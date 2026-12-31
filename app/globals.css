@@ -3514,14 +3514,16 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .subpages {
   margin-top: 25px;
 }
-.subpages > button {
+.subpages > button,
+.subpage-group-list > button {
   display: flex;
   justify-content: flex-start;
   width: 100%;
   padding: 9px 5px;
   gap: 10px;
 }
-.subpages > button > svg:last-child {
+.subpages > button > svg:last-child,
+.subpage-group-list > button > svg:last-child {
   margin-left: auto;
 }
 .subpages > .text-button {
@@ -3543,7 +3545,8 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 .record-subpages .subpages {
   margin-top: 0;
 }
-.record-subpages .record-subpage {
+.record-subpages .record-subpage,
+.linked-subpage {
   display: flex;
   align-items: center;
   width: 100%;
@@ -3558,8 +3561,45 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
     background: var(--hover);
   }
 }
-.record-subpages .record-subpage > svg:last-child {
+.record-subpages .record-subpage > svg:last-child,
+.linked-subpage > svg:last-child {
+  flex: none;
   margin-left: auto;
+}
+.linked-subpage > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Linked records after the sub-pages (#2013, components/linked-sub-pages.tsx):
+   one group per relation, each with a heading that folds it. */
+.subpage-group h3 {
+  margin: 0 0 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.subpages > :not(.subpage-group) + .subpage-group,
+.subpage-group + .subpage-group {
+  margin-top: 12px;
+}
+.subpage-group .related-pages-toggle {
+  font-size: var(--text-md);
+}
+.subpage-group .related-pages-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subpage-group-list[hidden] {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .linked-subpage:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .linked-subpage {
+    min-height: 44px;
+  }
 }
 /* Above the document (#449): directly below the properties; an empty
    list is only its "Add sub-page" action. */
