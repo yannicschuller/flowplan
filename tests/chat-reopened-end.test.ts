@@ -66,10 +66,12 @@ const stored = Array.from({ length: 200 }, (_, i) => ({
   createdAt: i * 1000, editedAt: null, deleted: false, reactions: [], attachments: [], links: [], mayEdit: false, mayDelete: false,
 }));
 const channel = { id: CHANNEL, kind: "channel", general: true, name: "", lastSeq: 200, unread: 0, mentions: 0, notify: "all", encrypted: false, mayPost: false, rules: {} };
+// How long the newer messages are on their way.
+let newerTakes = 30;
 globalThis.fetch = (async (url: string) => {
   const { pathname, searchParams: q } = new URL(url, "https://flowplan.test");
   // On its way: what is there meanwhile is drawn.
-  await new Promise((done) => setTimeout(done, 30));
+  await new Promise((done) => setTimeout(done, q.has("after") ? newerTakes : 30));
   void document.querySelector(".chat-messages")?.scrollTop;
   if (pathname === "/api/chat/thread") return Response.json({ parent: stored.find((m) => m.id === q.get("message")), replies: [], refs: { users: {}, pages: {} } });
   if (pathname !== "/api/chat/messages") return Response.json({ scheduled: [], channels: [], direct: [] });
@@ -88,31 +90,35 @@ const ctx = { workspaceId: "w", me: { id: "me", name: "Ada" }, members: [], spac
 
 // In a high window both ends of the part around the link are near: the older
 // and the newer messages are fetched at once and drawn together.
-test("a linked message far back stays in view when older and newer ones come at once", async () => {
-  Object.assign(globalThis, {
-    IntersectionObserver: class {
-      timer?: ReturnType<typeof setTimeout>;
-      constructor(readonly seen: (entries: { isIntersecting: boolean }[]) => void) {}
-      observe() { this.timer = setTimeout(() => this.seen([{ isIntersecting: true }]), 0); }
-      disconnect() { clearTimeout(this.timer); }
-    },
+// Whichever is drawn first, and however late it is drawn.
+for (const takes of [30, 5, 70])
+  test(`a linked message far back stays in view when older messages come and newer ones after ${takes} ms`, async () => {
+    newerTakes = takes;
+    Object.assign(globalThis, {
+      IntersectionObserver: class {
+        timer?: ReturnType<typeof setTimeout>;
+        constructor(readonly seen: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe() { this.timer = setTimeout(() => this.seen([{ isIntersecting: true }]), 0); }
+        disconnect() { clearTimeout(this.timer); }
+      },
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: uuid(60), pane: false, onBack: null })));
+      const box = host.querySelector<HTMLElement>(".chat-messages")!;
+      const seqs = () => lines(box).map((el) => Number(el.getAttribute("data-chat-message")!.slice(-12)));
+      for (const end = Date.now() + 10_000; seqs().length < 200 && Date.now() < end; ) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+      assert.deepEqual(seqs(), stored.map((m) => m.seq));
+      const { top, bottom } = lines(box)[59].getBoundingClientRect();
+      assert.ok(top >= 0 && bottom <= HEIGHT, `message 60 at ${top}`);
+    } finally {
+      newerTakes = 30;
+      await act(async () => root.unmount());
+      Reflect.deleteProperty(globalThis, "IntersectionObserver");
+    }
   });
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  try {
-    await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: uuid(60), pane: false, onBack: null })));
-    const box = host.querySelector<HTMLElement>(".chat-messages")!;
-    const seqs = () => lines(box).map((el) => Number(el.getAttribute("data-chat-message")!.slice(-12)));
-    for (const end = Date.now() + 10_000; seqs().length < 200 && Date.now() < end; ) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
-    assert.deepEqual(seqs(), stored.map((m) => m.seq));
-    const { top, bottom } = lines(box)[59].getBoundingClientRect();
-    assert.ok(top >= 0 && bottom <= HEIGHT, `message 60 at ${top}`);
-  } finally {
-    await act(async () => root.unmount());
-    Reflect.deleteProperty(globalThis, "IntersectionObserver");
-  }
-});
 
 test("the conversation itself, opened from a linked message far back, shows its newest messages", async () => {
   const host = document.createElement("div");

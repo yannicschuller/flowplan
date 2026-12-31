@@ -1154,8 +1154,20 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
     min-width: var(--control-touch);
     min-height: var(--control-touch);
   }
+  /* One row: attaching and mentioning first, the formatting scrolls in. */
   .chat-composer-tools {
-    flex-wrap: wrap;
+    flex: 1 1 180px;
+    gap: 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chat-composer-tools > .chat-format {
+    order: 1;
+  }
+  .chat-composer-bar > .chat-later {
+    flex: 1 0 100%;
+    order: 2;
   }
 }
 @media (hover: none), (any-pointer: coarse) {

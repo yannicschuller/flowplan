@@ -20085,34 +20085,34 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange > button {
   flex: none;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch), .fp-select) {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
   min-height: 40px;
   white-space: nowrap;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch) {
+.whiteboard.wb-layout-dock .wb-style-scroll button:not(.wb-swatch, .wb-own-color-button) {
   min-width: 40px;
   justify-content: center;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
   position: relative;
   width: 28px;
   height: 28px;
   margin: 6px;
 }
-.whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch::after {
+.whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
   content: "";
   position: absolute;
   inset: -7px;
 }
 @media (pointer: coarse) {
-  .whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch), .fp-select) {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch, .wb-own-color-button), .fp-select) {
     min-width: var(--control-touch);
     min-height: var(--control-touch);
   }
-  .whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button) {
     margin: 8px;
   }
-  .whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch::after {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(.wb-swatch, .wb-own-color-button)::after {
     inset: min(0px, calc((100% - var(--control-touch)) / 2));
   }
 }
@@ -44706,6 +44706,7 @@ label.ws-search input {
 .notebook-menu button {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 36px;
