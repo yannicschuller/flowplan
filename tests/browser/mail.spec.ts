@@ -430,11 +430,20 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
         return [...bar.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().right > edge).map((b) => b.getAttribute("aria-label"));
       });
     await expect.poll(pastTheEdge).toEqual([]);
+    // The list makes room there (#1986): the conversation has the whole width beside the sidebar.
+    const pane = page.getByRole("region", { name: "Posteingang" });
+    const back = thread.getByRole("button", { name: "Zurück zur Liste" });
+    await expect(pane).toBeHidden();
+    await expect(back).toBeVisible();
+    expect((await thread.boundingBox())!.width).toBeGreaterThan(450);
     // The invitation's button stays inside its card.
     const card = await page.locator(".mail-invite").first().boundingBox();
     const add = await page.locator(".mail-invite > button").first().boundingBox();
     expect(add!.x + add!.width).toBeLessThanOrEqual(card!.x + card!.width);
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // With room for both, both are there and nothing leads back.
+    await expect(pane).toBeVisible();
+    await expect(back).toBeHidden();
 
     // Opening the folded one; archiving it leaves the other two.
     await folded.click();
@@ -479,6 +488,15 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     const sent = fake.sent[0].data;
     expect(sent.indexOf("Viele Gr")).toBeGreaterThan(-1);
     expect(sent.indexOf("Beispiel GmbH")).toBeGreaterThan(sent.indexOf("Dienstag um 10 Uhr passt"));
+
+    // Taking turns on an iPad upright (#1986): back to the list, and a row opens again.
+    await page.setViewportSize({ width: 834, height: 1194 });
+    await back.click();
+    await expect(pane).toBeVisible();
+    await expect(page.locator(".mail-reader-pane")).toBeHidden();
+    await offer.locator("a").click();
+    await expect(thread).toBeVisible();
+    await expect(pane).toBeHidden();
     expect(errors, errors.join("\n")).toEqual([]);
   } finally {
     await fake.close();

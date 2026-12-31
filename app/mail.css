@@ -320,7 +320,8 @@
 
 .mail-workspace {
   display: grid;
-  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  /* The list gives way first: 380 px only where the mail keeps its room. */
+  grid-template-columns: clamp(280px, 37cqi, 380px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -1224,6 +1225,37 @@ html.keyboard-docked .mail-compose-foot {
 .mail-setting-note {
   margin-top: 0;
   font-size: var(--text-sm);
+}
+
+/* ---- A narrow main area (an iPad upright with the sidebar, #1986): the
+   list or the reader, taking turns as on phones. The list leaves only for a
+   reader with its way back (.mail-reader-back). ---- */
+
+.ui-icon-button.mail-reader-back {
+  display: none;
+}
+@container main (max-width: 767.98px) {
+  .mail-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mail-list-pane {
+    border-right: 0;
+  }
+  .mail-workspace:has(.mail-reader-back) > .mail-list-pane,
+  .mail-workspace:not(:has(.mail-reader-back)) > .mail-list-pane + .mail-reader-pane {
+    display: none;
+  }
+  .ui-icon-button.mail-reader-back {
+    display: inline-flex;
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  /* The way back stays on top. */
+  .mail-reader-pane > .mail-team {
+    order: 1;
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+  }
 }
 
 /* ---- Phones: the list or the reader, 44 px targets ---- */

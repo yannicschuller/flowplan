@@ -11993,6 +11993,23 @@ const mailScenes: Scene[] = [
       await page.locator(".mail-attachment").first().waitFor();
     },
   },
+  {
+    // An iPad upright with the sidebar open (#1986): list and mail take turns.
+    id: "mail-reader-ipad",
+    instanceSettings: MAIL_ON,
+    group: "Pages",
+    title: "Mail: reading on an iPad held upright",
+    devices: ["desktop"],
+    viewport: { width: 834, height: 1194 },
+    e2eBuild: true,
+    realTime: true,
+    covers: ["components/mail/mail-reader.tsx", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.locator(".mail-row", { hasText: "Website relaunch proposal" }).locator("a").click();
+      await page.locator(".mail-attachment").first().waitFor();
+    },
+  },
   // Conversations (docs/specs/mail.md "Conversations"): the offer's two
   // mails in one row with its count; opened, the older one folded to a
   // line, the newest open with its own actions.

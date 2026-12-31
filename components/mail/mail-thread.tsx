@@ -66,7 +66,7 @@ export default function MailConversation({
   return (
     <section className="mail-thread" aria-labelledby="mail-reader-subject">
       <header className="mail-thread-head">
-        {onBack && <IconButton label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
+        {onBack && <IconButton className="mail-reader-back" label={t("Zurück zur Liste", "Back to the list")} icon={<CaretLeft size={18} />} onClick={onBack} />}
         <h2 id="mail-reader-subject" tabIndex={-1}>
           {subject}
         </h2>

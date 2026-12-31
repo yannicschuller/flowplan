@@ -985,7 +985,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
                 key={envelopeKey(selectedRow.messages[0])}
                 row={selectedRow}
                 selected={selected}
-                onBack={ctx.phone ? () => open(null) : undefined}
+                onBack={() => open(null)}
                 onReply={(kind, mail, envelope, aiText) => replyTo(kind, mail, envelope, aiText)}
                 onLink={(action, mail, envelope) => setLink({ action, envelope, mail })}
                 onOpen={open}
@@ -998,7 +998,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
             <MailReader
               key={envelopeKey(selected)}
               envelope={selected}
-              onBack={ctx.phone ? () => open(null) : undefined}
+              onBack={() => open(null)}
               onReply={reply}
               onLink={onLink}
               onClosed={() => selectedRow && closeRow(selectedRow)}
