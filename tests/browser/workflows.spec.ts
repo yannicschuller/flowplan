@@ -78,6 +78,20 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await page.locator(".react-flow__node").nth(2).focus();
   await page.keyboard.press("Control+z");
   await expect(nodes).toHaveCount(2);
+  // Without a keyboard (#2029): "Verbinden …" in the panel opens the same
+  // dialog, and a selected connection has a button that removes it.
+  await nodes.first().click();
+  await panel.getByRole("button", { name: "Verbinden …" }).click();
+  await expect(page.getByRole("dialog", { name: "„Neue Compose-Seite“ verbinden" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const edge = page.locator(".react-flow__edge");
+  await expect(page.locator(".wf-edge-remove")).toHaveCount(0);
+  await edge.locator(".react-flow__edge-interaction").dispatchEvent("click");
+  await page.locator(".wf-edge-remove").click();
+  await expect(edge).toHaveCount(0);
+  await nodes.first().focus();
+  await page.keyboard.press("Control+z");
+  await expect(edge).toHaveCount(1);
   await nodes.first().focus();
   await page.keyboard.press("l");
   await expect(page.getByRole("list", { name: "Ablauf als Liste" }).getByRole("button")).toHaveCount(2);

@@ -283,3 +283,23 @@
 .task-due-calendar .dp-calendar {
   margin: 0 auto;
 }
+
+/* Touch: days as large as a finger, seven of them still fit the phone. */
+@media (pointer: coarse) {
+  .dp-calendar {
+    --calendar-cell: min(var(--control-touch), calc((100vw - 60px) / 7));
+  }
+  .dp-head .dp-nav {
+    position: relative;
+  }
+  .dp-head .dp-nav::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+  /* Beside its field, often with a button on the other side. */
+  .date-picker-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}

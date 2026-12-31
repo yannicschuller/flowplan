@@ -8,7 +8,7 @@ import { useLocale } from "../i18n";
 import { localizedMessage } from "@/lib/i18n-errors";
 import { Select } from "../select";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
-import { labelSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
+import { labelSchema, nodePorts, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
 import { ConfigForm } from "./config-form";
 import { PartBoundary } from "./part-boundary";
 import { duration, issuesOf, specName, type Issue, type TimelineStep, type Workspace, useStableT } from "./model";
@@ -27,6 +27,7 @@ export function NodePanel({
   values,
   editable,
   onChange,
+  onConnect,
   onDelete,
   onClose,
 }: {
@@ -41,6 +42,8 @@ export function NodePanel({
   values: Map<string, unknown>;
   editable: boolean;
   onChange: (node: WorkflowNode) => void;
+  // Opens the dialog that connects this node and takes connections away.
+  onConnect: () => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
@@ -190,6 +193,11 @@ export function NodePanel({
               </>
             )}
           </details>
+        )}
+        {editable && nodePorts(node).length > 0 && (
+          <button type="button" className="button compact" onClick={onConnect}>
+            {t("Verbinden …", "Connect …")}
+          </button>
         )}
         {editable && (
           <button type="button" className="button compact danger" onClick={onDelete}>

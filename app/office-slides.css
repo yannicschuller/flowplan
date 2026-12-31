@@ -1101,6 +1101,18 @@
     display: none;
   }
 }
+@media (pointer: coarse) {
+  .os-bar {
+    min-height: 48px;
+  }
+  .os-bar :is(.ui-button, .ui-icon-button, .os-font, .os-size) {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .os-bar :is(.os-font, .os-size) select {
+    height: 100%;
+  }
+}
 
 /* All slides for the print dialog and as pictures (slides/pictures.tsx):
    laid out, not seen. */
