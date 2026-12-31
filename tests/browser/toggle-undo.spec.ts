@@ -123,3 +123,23 @@ test("the menu's undo and redo work in the text and in a toggle's title", async 
   await expect(title).toHaveText("Mehr Infos");
   expect(await texts()).toEqual(at("Ende gut, alles gut!"));
 });
+
+// iOS and Android: ↵ of the on-screen keyboard need not come as a key.
+test("Enter of an on-screen keyboard leaves the title for the content", async ({ page }, info) => {
+  test.skip(info.project.use.browserName !== "chromium", "Needs the DevTools protocol.");
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Enter ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await title.click();
+  await page.keyboard.press("End");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Unidentified", windowsVirtualKeyCode: 229, commands: ["insertParagraph"] });
+  await session.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  await page.keyboard.type("Ganz ");
+  await expect(editor.locator("details p").first()).toHaveText("Ganz Geheim");
+  await expect(title).toHaveText("Mehr");
+  await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr<\/summary><div><p[^>]*>Ganz Geheim/);
+});
