@@ -32,7 +32,7 @@ The import writes into properties; it does not fill a side that comes from the r
 2. Choose the file and the target space. The preview shows the decks with their sub-decks, the number of notes, cards and media files, and notes on what changes. {since=0.11.0} If the package has sub-decks, choose under **Sub-decks** what they become: **Into the property “Deck”** (the default) or **As databases of their own**.
 3. Check per note type what its fields become – **Front**, **Back**, **Hint**, **Extra** or **skip** – plus the card type and **Also ask in reverse** (not for cloze and image occlusion). The suggestion is what Anki itself shows on front and back; a sample card is shown below. {since=0.11.0} It shows gaps as **[…]** and, revealed, marked; the masks of an image occlusion as **Mask 1** and so on – not as `{{c1::…}}`.
 4. If you like, **Take over my learning state**.
-5. **Import … notes**. Then **Open the deck** opens the first deck. If you close the window before that, the import goes on and a message gives the result. {since=0.17.2} {since=0.11.0} If the package has no notes, the wizard says so instead of offering a button.
+5. **Import … notes**. Then **Open the deck** opens the first deck. If you close the window before that, the import goes on and a message gives the result. {since=0.18.0} {since=0.11.0} If the package has no notes, the wizard says so instead of offering a button.
 
 | Anki | Flowplan |
 | --- | --- |

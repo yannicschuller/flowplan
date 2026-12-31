@@ -180,6 +180,36 @@
   width: 44px;
   height: 44px;
 }
+/* A database inside a page or record (components/database-phone-embed.tsx):
+   its tabs scroll beside the tools, which stay on the same line. */
+.database-tab-row.phone-embed-row {
+  flex-wrap: nowrap;
+  column-gap: var(--space-1);
+}
+.database-tab-row.phone-embed-row > .scroll-fade {
+  flex: 1 1 0;
+}
+.database-tab-tools.phone-embed-tools {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+.phone-embed-tools button {
+  justify-content: center;
+  min-width: var(--control-touch);
+  min-height: var(--control-touch);
+  padding-inline: var(--space-1);
+  color: var(--secondary);
+}
+.phone-embed-tools .button.primary {
+  padding-inline: var(--space-2);
+  color: var(--on-accent);
+}
+.phone-embed-tools .phone-tool.active {
+  color: var(--accent-strong);
+}
+.phone-embed-tools .phone-tool span {
+  max-width: 56px;
+}
 .phone-filter-chip {
   display: inline-flex;
   align-items: center;
@@ -1122,7 +1152,7 @@ html.keyboard-docked .record-dialog-phone > .modal-heading {
 }
 .phone-date-chip {
   flex: 1 1 auto;
-  min-height: 40px;
+  min-height: var(--control-touch);
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
@@ -1381,6 +1411,31 @@ input.phone-quick-title:focus {
 }
 .phone-tool-sheet .chip-panel-actions .button {
   min-height: 44px;
+}
+/* One's own filters: 44 px for a finger. */
+.phone-tool-sheet .personal-filter-bar button {
+  min-width: var(--control-touch);
+  min-height: var(--control-touch);
+}
+/* The visible properties as one group of rows. */
+.phone-tool-sheet .chip-property-list {
+  gap: 0;
+  max-height: none;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+.phone-tool-sheet .chip-property-list .checkbox-label {
+  min-height: 50px;
+  padding-block: var(--space-3);
+  font-size: var(--text-base);
+}
+.phone-tool-sheet .chip-property-list .checkbox-label + .checkbox-label {
+  border-top: 1px solid var(--border);
+}
+.phone-tool-sheet .chip-panel-actions .text-button {
+  min-height: var(--control-touch);
 }
 /* Grouping: the properties as one group of choices. */
 .phone-tool-sheet .group-chip-panel > label[data-active] {

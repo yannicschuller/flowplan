@@ -167,6 +167,12 @@
     padding-bottom: min(58dvh, 620px);
   }
 }
+@media (max-width: 600px) {
+  .side-panel-pdf .side-panel-head .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
 :root[data-theme="dark"] .side-panel:not(.side-panel-inline) {
   box-shadow: none;
 }

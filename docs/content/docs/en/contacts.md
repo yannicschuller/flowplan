@@ -33,7 +33,7 @@ At the top is the **contact card**: photo (or initials), position and company, c
 
 The photo is the record's icon: **Change icon → Image** sets one; vCard and LDAP imports bring it along.
 
-The contact card is a layout setting: **⋯ → More → Adjust layout** in the record → **Contact card on top** {since=0.17.2}. That way an existing database gets a contact card too, if its properties have the IDs `firstName`, `lastName`, `company`, `email` …
+The contact card is a layout setting: **⋯ → More → Adjust layout** in the record → **Contact card on top** {since=0.18.0}. That way an existing database gets a contact card too, if its properties have the IDs `firstName`, `lastName`, `company`, `email` …
 
 ## Mention contacts
 

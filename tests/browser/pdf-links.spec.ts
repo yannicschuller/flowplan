@@ -79,7 +79,10 @@ test("PDF viewer: internal links jump, external links ask, the contents list jum
   await page.getByRole("alertdialog").getByRole("button", { name: "Abbrechen" }).click();
 
   // The contents: nested, a tap jumps.
-  await viewer.getByRole("button", { name: "Inhalt" }).click();
+  if (info.project.name === "mobile") {
+    await viewer.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Inhalt" }).click();
+  } else await viewer.getByRole("button", { name: "Inhalt" }).click();
   const contents = viewer.getByRole("navigation", { name: "Inhalt" });
   await expect(contents.getByRole("button")).toHaveText(["Kapitel 11", "Abschnitt 1.12", "Kapitel 22", "Anhang3", "Anhang A3"]);
   await viewer.locator(".pdf-viewer-pages-area").evaluate((el) => el.scrollTo({ top: 0 }));

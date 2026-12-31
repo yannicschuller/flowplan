@@ -36,7 +36,7 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **Order of properties** {since=0.9.8}: whoever may change the structure reorders the properties in an open record – drag the handle (`⋮⋮`), or tap or click it for **To the top**, **Move up**, **Move down** and **To the end** (with the keyboard also ++⌥ ↑/↓++ on the handle). It applies to all records, also shared, printed or exported; views keep their column order.
 - **Previous/next record** {since=0.15.0}: the arrows at the top of the record, ++⌥ ↑/↓++ or <kbd>K</kbd>/<kbd>J</kbd> follow the view's order; **Back to …** returns to where you opened it.
 - **Open as page** (arrows at the top of the record) shows a record once as a full page, in a new tab with ++⌘/Ctrl++-click or the middle mouse button. Path, back button or arrows lead back.
-- Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), and **⋯**, with permissions, layout and **Full width** under **More** {since=0.17.2}. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
+- Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), and **⋯**, with permissions, layout and **Full width** under **More** {since=0.18.0}. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
 - **Reading mode** (book icon or ++⌘ ⌥ E++) opens the text for reading only, remembered per record. As a full page, **Full width** gives the text the whole screen.
 - An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared, bookmarked or linked with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
 - **Record templates** give new records properties and content. One template can be the default for new records.
@@ -94,7 +94,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.17.2}. With several selected, it applies to all; the selection's bar stays while you scroll.
+A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.18.0}. With several selected, it applies to all; the selection's bar stays while you scroll.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 
@@ -122,7 +122,7 @@ Every view has its own settings:
 
 - **Filters** with AND/OR groups; for date fields also relative periods ("this week", "last 30 days") that update every day. On people, the value **Me** stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}
 - **Moving dates:** “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}
-- **Rollups of records:** choose them from a list, as for a relation. {since=0.17.2}
+- **Rollups of records:** choose them from a list, as for a relation. {since=0.18.0}
 - **Dates and time zone:** on **Created at**, **Edited at** and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.
 - **Sorting** by several properties. People and sprints sort by name, relations by the linked record's title.
 - **Grouping** by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).

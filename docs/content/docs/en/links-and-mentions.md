@@ -34,7 +34,7 @@ A sentence can show a property's current value. Find the record with `@`, press 
 
 When the record changes, the text follows; a click opens the record. Everyone sees the value with their own permissions; whoever may not read it sees **Not available**, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.
 
-In a record's own text, `@` also finds the record's properties, under **This record**, once you start typing. Or type `{{Property name}}`: it becomes the value, and undo gives the text back. Unknown names stay. [Templates](/templates#placeholders) use `{{…}}` differently. {since=0.17.2}
+In a record's own text, `@` also finds the record's properties, under **This record**, once you start typing. Or type `{{Property name}}`: it becomes the value, and undo gives the text back. Unknown names stay. [Templates](/templates#placeholders) use `{{…}}` differently. {since=0.18.0}
 
 Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=0.17.0}
 
@@ -42,7 +42,7 @@ Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=
 
 Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.
 
-A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date**. The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
+A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date** (on phones **No date**). The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
 
 **Date or journal link?** `@today` lists both: first **Link to journal day**, a page link to today's entry, which lists it under **Linked from**; below it **Insert date**, a date and nothing else. For every other date (`@tomorrow`, `@yesterday`, `@2026-10-27` …) the date comes first. Existing journal links stay as they are.
 
@@ -50,7 +50,7 @@ What is stored is an unambiguous value: the day, with a time together with its t
 
 ### Picking a date in the calendar {since=0.15.0}
 
-Every small date picker shows the same calendar: a month in your language's weekday order, with today highlighted and the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is open right away; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.
+Every small date picker shows the same calendar: a month in your language's weekday order, today highlighted, the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is already open; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, on a phone also the system's picker.
 
 With the keyboard: <kbd>Alt</kbd>+<kbd>↓</kbd> in a date field opens the calendar. The arrow keys move by a day or a week, <kbd>Page ↑</kbd>/<kbd>Page ↓</kbd> by a month (with <kbd>Shift</kbd> by a year), <kbd>Home</kbd>/<kbd>End</kbd> to the start and end of the week; <kbd>Enter</kbd> or <kbd>Space</kbd> picks, <kbd>Esc</kbd> closes.
 
@@ -117,7 +117,7 @@ The network icon at the bottom of the sidebar (or `> graph` in the quick search)
 - **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; it gathers the links of all its days, a click opens the journal) or **show each day**.
 - Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see.
 
-### Only certain spaces or databases {since=0.17.2}
+### Only certain spaces or databases {since=0.18.0}
 
 - **Show** narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while **Pages without connections** is on. **Include what is directly linked** adds their neighbours.
 - **Connect relations** draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.

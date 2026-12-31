@@ -28,7 +28,7 @@ function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
  * comes after it. A second level ("Mehr …") takes the sheet's place, with a
  * way back at its top, as in the page's menu (components/page-menu.tsx).
  */
-export function ContextMenuSheet({ title, items, onClose }: { title: string; items: ContextMenuItem[]; onClose: () => void }) {
+export function ContextMenuSheet({ title, items, className = "", onClose }: { title: string; items: ContextMenuItem[]; className?: string; onClose: () => void }) {
   const t = useT();
   const [open, setOpen] = useState<string | null>(null);
   const level = items.find((item): item is ContextMenuLevel => item !== "separator" && !!item.items && item.label === open);
@@ -48,7 +48,7 @@ export function ContextMenuSheet({ title, items, onClose }: { title: string; ite
   // No separator at either end or twice in a row.
   const rows = shown.filter((item, i) => item !== "separator" || (i > 0 && i < shown.length - 1 && shown[i - 1] !== "separator"));
   return (
-    <Modal open title={level?.label ?? title} onClose={onClose} className="context-menu-sheet">
+    <Modal open title={level?.label ?? title} onClose={onClose} className={`context-menu-sheet ${className}`.trim()}>
       <div ref={list} className="menu-sheet-list" role="menu" aria-label={level?.label ?? title} onKeyDown={moveFocus}>
         {level && (
           <>

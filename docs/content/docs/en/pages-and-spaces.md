@@ -32,7 +32,7 @@ Sub-pages listed below a page or record: **Settings → Appearance & language �
 
 ## Page actions
 
-The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with **Appearance**, **More** (**Edit**, **Share & export**, **View**, **Manage**) and **Move to trash**. {since=0.17.2}
+The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with **Appearance**, **More** (**Edit**, **Share & export**, **View**, **Manage**) and **Move to trash**. {since=0.18.0}
 
 {{screenshot:page-menu-desktop}}
 
@@ -63,7 +63,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**. {since=0.17.2} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
@@ -96,7 +96,7 @@ The star in the header (on a phone **Favourite** in the `⋯` menu) puts a page 
 
 {{screenshot:space-manager-desktop}}
 
-Spaces and sub-spaces have the same menu: `…` next to the name, right click or long press; what is rarer is under **More**, **Move to trash …** comes last. {since=0.17.2} **Space settings …** in it or **Settings → Spaces**:
+Spaces and sub-spaces have the same menu: `…` next to the name, right click or long press; what is rarer is under **More**, **Move to trash …** comes last. {since=0.18.0} **Space settings …** in it or **Settings → Spaces**:
 
 - rename it, give it an emoji or an icon from the icon library {since=0.12.4} and one of nine colours, or an image of your own: **Upload image** next to **Choose icon** crops a PNG, JPEG, WebP or GIF to a small square; only people who can see the space receive it, and **Remove** goes back to the default folder icon,
 - switch the visibility between open (all members) and private,
@@ -152,7 +152,7 @@ Right-click a page with sub-pages (a long press on a phone) or `⋯` on the open
 
 ## Trash
 
-Deleted pages and spaces end up in the **Trash** at the bottom of the sidebar, deleted [database records](/databases) below them under **Deleted records**. Files deleted from [Media](/media-and-files#deleting-media) are listed under **Deleted files**. There they can be restored or deleted permanently. Publications, share links and forms are switched off when deleting and are not switched on again automatically when restoring.
+Deleted pages and spaces end up in the **Trash** at the bottom of the sidebar, deleted [database records](/databases) below them under **Deleted records**. Files deleted from [Media](/media-and-files#deleting-media) are listed under **Deleted files**. Publications, share links and (for spaces) forms stay off after restoring; before a page with a [public link](/sharing#links-with-their-own-permissions) Flowplan asks. {since=0.18.0}
 
 - **Restore** brings a page back with the sub-pages that were deleted together with it. Sub-pages that were already in the trash before stay there – with their own retention period.
 - **Delete permanently** next to a page deletes it together with its sub-pages in the trash. The dialog names the page and how many sub-pages go with it. You need the same right as for deleting it: editing the page. Sub-pages you may not edit stay in the trash on their own.

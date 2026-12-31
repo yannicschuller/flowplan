@@ -140,5 +140,5 @@ export const publishMeta = (f: PublishFields) => ({
   language: f.language,
 });
 
-// A safe file name for "Als Datei herunterladen".
+// A safe file name for "Herunterladen".
 export const packageFileName = (title: string) => `${(title.replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, "-").trim() || "vorlage").slice(0, 80)}${PACKAGE_EXTENSION}`;

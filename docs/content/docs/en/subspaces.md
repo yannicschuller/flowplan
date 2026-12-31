@@ -78,7 +78,7 @@ The choice applies to the sub-space and everyone who sees it; whoever may edit i
 
 ## Delete, restore, duplicate {since=0.13.0}
 
-- **⋯ → Move to trash …** {since=0.17.2} asks where the pages go: **Move to “Space”** (pages and sub-spaces stay and get its access; only for someone who sees the sub-space and may edit in the space) or **Into the trash too**.
+- **⋯ → Move to trash …** {since=0.18.0} asks where the pages go: **Move to “Space”** (pages and sub-spaces stay and get its access; only for someone who sees the sub-space and may edit in the space) or **Into the trash too**.
 - A space in the trash takes its sub-spaces along; **Restore** brings back everything that went with it. A sub-space whose space is in the trash only comes back with it.
 - **Duplicate space** copies the sub-spaces you may see. Own access is not copied: the copy of a sub-space with own access is visible only to you at first.
 

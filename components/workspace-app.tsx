@@ -10,9 +10,11 @@ import { setPageModeOverride } from "@/lib/read-mode";
 import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/lib/page-mode-client";
 import { foldAllSections } from "@/lib/heading-folds";
 import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
+import { trashQuestion } from "@/lib/trash-question";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { isSettingsOverview } from "@/lib/settings-back";
 import { useSettingsBack } from "./settings-back";
+import { useListBack } from "./list-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
@@ -3908,6 +3910,7 @@ export default function WorkspaceApp({
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   const settingsBack = useSettingsBack(describeStep);
+  const listBack = useListBack();
   // The settings' callbacks, stable: the settings are memoised and render
   // again only when their data changes, not with every render of the app.
   const settingsLatest = useRef({ switchWorkspace, chooseTheme });
@@ -5063,6 +5066,36 @@ export default function WorkspaceApp({
     setPageId(null);
     go("home");
   }
+  // Before pages go to the trash (page menu, page tree, selection): the
+  // question when public links end with them, asked once for all of them. A
+  // page made offline has none, and offline the command itself says so.
+  // A second click while the server is asked does nothing.
+  const askingTrash = useRef(false);
+  async function mayTrash(pageIds: string[]) {
+    if (askingTrash.current) return false;
+    const ids = pageIds.filter((id) => !localWaiting(id));
+    if (!ids.length || deviceOffline()) return true;
+    askingTrash.current = true;
+    try {
+      const { linked } = await api<{ linked: string[] }>("/api/command", { action: "page.trashCheck", pageIds: ids });
+      const pages = bootRef.current.pages;
+      const question = trashQuestion(pageIds.map((id) => pages.find((p) => p.id === id) ?? { id }), linked);
+      return !question || (await confirmDanger(question, t("In den Papierkorb", "Move to trash")));
+    } catch (e) {
+      notifyError(e);
+      return false;
+    } finally {
+      askingTrash.current = false;
+    }
+  }
+  // One page: gone at once; a refusal opens it again.
+  async function trashPage(id: string) {
+    if (!(await mayTrash([id]))) return;
+    const open = screenRef.current === "page" && currentId.current === id;
+    const pending = act({ action: "page.delete", pageId: id });
+    if (open) leaveDeleted(id);
+    if (!(await pending) && open) void openPage(id);
+  }
   function goStart(b: Bootstrap, keepNav: boolean) {
     const place = tabsRef.current.switchTo(b.workspace.id, validPlaceIn(b.pages, !!b.user.isAdmin));
     if (!place || place === "home") return go("home", keepNav);
@@ -5336,6 +5369,7 @@ export default function WorkspaceApp({
         (plan) => bulkPages("move", destination, plan ?? ({} as MetaPlan)),
       );
     }
+    if (operation === "delete" && !(await mayTrash(selectedPages))) return;
     setBulkBusy(true);
     const since = toastSerial();
     try {
@@ -8370,13 +8404,14 @@ export default function WorkspaceApp({
               <ListDashes size={20} />
             </button>}
             {/* Phones: none on the main tabs (the bar below leads there);
-                in the settings the one arrow says where it leads. */}
+                in the settings the one arrow says where it leads, from an
+                open mail or meeting it leads to the list. */}
             {!(phone && (screen === "home" || screen === "inbox")) && (
               <HistoryButtons
                 backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
                 forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
                 describe={describeStep}
-                named={phone && screen === "settings" ? settingsBack : undefined}
+                named={!phone ? undefined : screen === "settings" ? settingsBack : listBack}
               />
             )}
             <a className="breadcrumb-workspace" href="#home" title={boot.workspace.name}>{boot.workspace.name}</a>
@@ -9164,13 +9199,7 @@ export default function WorkspaceApp({
                     <PageMenu.Item
                       className="dropdown-item danger"
                       disabled={!!data.page.locked}
-                      onSelect={async () => {
-                        // Gone at once; a refusal opens the page again.
-                        const deleted = pageId;
-                        const pending = act({ action: "page.delete", pageId: deleted });
-                        leaveDeleted(deleted);
-                        if (!(await pending) && deleted) void openPage(deleted);
-                      }}
+                      onSelect={() => void trashPage(data.page.id)}
                     >
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
@@ -11498,12 +11527,7 @@ export default function WorkspaceApp({
                         <Dropdown.Item
                           className="dropdown-item danger"
                           disabled={!!target.locked}
-                          onSelect={async () => {
-                            const open = screen === "page" && pageId === target.id;
-                            const pending = act({ action: "page.delete", pageId: target.id });
-                            if (open) leaveDeleted(target.id);
-                            if (!(await pending) && open) void openPage(target.id);
-                          }}
+                          onSelect={() => void trashPage(target.id)}
                         >
                           <Trash />
                           {t("In den Papierkorb", "Move to trash")}

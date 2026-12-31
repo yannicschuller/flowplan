@@ -66,7 +66,7 @@ import { cleanRecordLayout, parseRecordLayout } from "./record-layout";
 import { withOptionColors } from "./option-colors";
 
 export const savedRowTemplateSchema = z.object({
-  // Since 0.17.2: views name their record template (#2004).
+  // Since 0.18.0: views name their record template (#2004).
   id: z.string().uuid().optional(),
   name: z.string().min(1).max(500),
   cells: z.record(z.string(), z.unknown()),

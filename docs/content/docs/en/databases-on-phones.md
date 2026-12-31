@@ -23,14 +23,15 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 - In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. **Add condition** adds another, **Reset** removes them all, **Done** closes the sheet; beside them you see how many records remain. A condition without a value goes when you close it. {since=0.17.0} Sort and Group have the same buttons at the bottom.
 - Active filters are chips below the bar; a chip's ✕ removes its filter.
 - Scrolling down folds the bar away, scrolling up brings it back.
+- A database **inside a page or record** has a single row: the views' tabs on the left, beside them **Search**, **View**, **New** and **⋯**. **View** holds **Sort**, **Filter**, **Group** and **Properties**; import and export are under **⋯**. {since=0.18.0}
 
 ## Opening and paging through records {since=0.14.0}
 
 - A record always opens full screen – from every view, linked databases, **My tasks**, the search and links {since=0.17.0}: a slim bar at the top, then the title in large type and the properties as rows of one group – the name on the left, the value on the right. A tap on a row opens its editor as a sheet from the bottom (status, person, tags …). The content follows below; the formatting bar only appears while you write in the text.
 - The bar says where the record stands in the view, e.g. **3 of 24**. Swiping sideways, or the arrows next to it, opens the previous or next record – in the view's order and with its filters. If you came from elsewhere, back leads there again, and **Go to database** to the other records. {since=0.17.0}
-- **⋯** at the top right gathers everything else: favourite, copy link and share, reading mode, **Duplicate**, **Remind me …**, **Move to …** and **Copy to …**, with **Move to trash** at the very bottom. **More …** has export and printing, icon and cover, permissions, **Arrange properties** and **Adjust layout**. A card's **⋯** opens the same menu. {since=0.17.2}
+- **⋯** at the top right gathers everything else: favourite, copy link and share, reading mode, **Duplicate**, **Remind me …**, **Move to …** and **Copy to …**, with **Move to trash** at the very bottom. **More …** has export and printing, icon and cover, permissions, **Arrange properties** and **Adjust layout**. A card's **⋯** opens the same menu. {since=0.18.0}
 - **Arrange properties** shows a handle in front of each property; a tap on it offers **Move up** and **Move down**. **Done** hides the handles again.
-- **Dates:** a tap on a date opens a sheet of its own with **Today**, **Tomorrow**, **Next week** and **No date**, a calendar, the **Time** switch with hour and minute (in the 24- or 12-hour format of your setting) and the **Reminder**. Every choice applies at once; **Done** closes the sheet. A reminder that is set shows in small type below the date.
+- **Dates:** a tap on a date opens a sheet of its own with **Today**, **Tomorrow**, **Next week** and **No date**, a calendar, the **Time** switch with hour and minute (in the 24- or 12-hour format of your setting) and the **Reminder**. Every choice applies at once; **Done** closes the sheet. A reminder that is set shows in small type below the date. The same sheet opens for a date in a table's cell and for a [date in the text](/links-and-mentions). {since=0.18.0}
 - Whoever may only read sees the values without an editor; locked pages and locked properties cannot be changed here either.
 
 ## Swiping cards {since=0.14.0}

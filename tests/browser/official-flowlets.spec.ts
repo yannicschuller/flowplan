@@ -160,6 +160,8 @@ test("Retro board: columns, a card and a vote", async ({ page }) => {
   const app = await open("retro-board");
   await app.getByRole("button", { name: "Lief gut · Lief nicht gut · Maßnahmen" }).click(SLOW);
   await expect(app.locator("section.column")).toHaveCount(3);
+  // The content keeps a distance to the block's frame (#2063).
+  await expect(app.locator("xpath=..")).toHaveCSS("padding", "12px");
   const first = app.locator("section.column").first();
   await expect(first).toContainText("Noch keine Karten.");
   await first.getByRole("textbox", { name: "Neue Karte" }).fill("Gutes Release");

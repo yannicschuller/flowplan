@@ -27,12 +27,12 @@ Listenpunkte und Aufgaben bleiben beim Verschieben, was sie sind: Außerhalb ihr
 
 Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am Handy von unten). <kbd>Esc</kbd> schließt das Menü, der Block bleibt [ausgewählt](#mehrere-bloecke-auswaehlen). {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist, darüber ein **Suchfeld**: Tippen filtert alle Aktionen und Blocktypen, auch die unter **Mehr**, <kbd>Enter</kbd> führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.
 
-- **Umwandeln in …** – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, [aufklappbarer Block](/documents#aufklappbare-bloecke), aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, **Seite** (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder **2, 3 oder 4 Spalten** {since=0.17.2}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen
+- **Umwandeln in …** – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, [aufklappbarer Block](/documents#aufklappbare-bloecke), aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, **Seite** (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder **2, 3 oder 4 Spalten** {since=0.18.0}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen
   **Text** auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}
 - **Farbe** – Text- oder Hintergrundfarbe für den ganzen Block (siehe [Blockfarben](/formatting#blockfarben))
 - **Hinweistyp** (Hinweise) und **Anzeige** (PDFs, verknüpfte Datenbanken, siehe unten)
 - **Kommentieren**, **Duplizieren** (++⌘ D++), **Link zum Block kopieren** und **Verschieben** (nach oben, nach unten oder mit **Verschieben nach …** an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0})
-- **Mehr** – **Textrichtung**, **Einrücken**, **Ausrücken**, **Kopieren** (++⌘ C++), **Ausschneiden** (++⌘ X++), **Block darunter einfügen**, **Block darüber einfügen**, **KI fragen** und **Mehrere auswählen** (der Auswahlmodus auf Touch-Geräten), dazu passend zum Block **Symbol**, **Breite**, Beschriftung und Dateiversionen {since=0.17.2}
+- **Mehr** – **Textrichtung**, **Einrücken**, **Ausrücken**, **Kopieren** (++⌘ C++), **Ausschneiden** (++⌘ X++), **Block darunter einfügen**, **Block darüber einfügen**, **KI fragen** und **Mehrere auswählen** (der Auswahlmodus auf Touch-Geräten), dazu passend zum Block **Symbol**, **Breite**, Beschriftung und Dateiversionen {since=0.18.0}
 - **Löschen** – immer als Letztes
 
 ### Neue Datenbank in der Seite {since=0.17.0}
@@ -41,7 +41,7 @@ Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am 
 
 ### Verknüpfte Datenbanken: Kompakt und Volle Breite {since=0.13.0}
 
-Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat unter **Anzeige** diese Schalter: {since=0.17.2}
+Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat unter **Anzeige** diese Schalter: {since=0.18.0}
 
 - **Kompakt** blendet den Kopf (*Verknüpfte Datenbank · Quelle ↗*) und die Leiste der Ansicht aus – Ansichten, Filter, Sortierung, Gruppierung, Eigenschaften, Suche, KI, Export, **Neu** und **⋯**. Alle, die die Seite lesen, sehen nur die Einträge, etwa als saubere Liste zum Einsprechen; Einträge öffnen sich wie bisher. Wer die Seite bearbeitet, erreicht die Optionen über einen kleinen Griff oben rechts im Block – er erscheint beim Darüberfahren und mit <kbd>Tab</kbd>, auf Touch-Geräten immer. Dort und im Blockmenü gibt es **Suchen**, und dort schaltest du **Kompakt** wieder aus. Auf veröffentlichten Seiten fehlen Titelzeile und Suchfeld der Tabelle.
 - **Ohne Rahmen** {since=0.16.0} blendet nur den Rahmen um den Block aus: Kopf, Ansichten und Leiste bleiben, die Ansicht steht bündig mit dem Text darum. Kompakte Blöcke haben ohnehin keinen Rahmen, dort fehlt der Schalter.
@@ -59,7 +59,7 @@ Auf Touch-Geräten startet **Mehrere auswählen** im Blockmenü unter **Mehr** d
 
 Ohne Maus und ohne Tastatur geht es so:
 
-- **Griff antippen:** Jeder Block zeigt links einen blassen Griff. Ein Tipp wählt den Block und öffnet das Blockmenü, ohne dass die Tastatur aufgeht. **Nach oben** und **Nach unten** unter **Verschieben** lassen das Menü offen, du kannst also mehrmals tippen; der Block bleibt dabei im Bild. {since=0.17.2}
+- **Griff antippen:** Jeder Block zeigt links einen blassen Griff. Ein Tipp wählt den Block und öffnet das Blockmenü, ohne dass die Tastatur aufgeht. **Nach oben** und **Nach unten** unter **Verschieben** lassen das Menü offen, du kannst also mehrmals tippen; der Block bleibt dabei im Bild. {since=0.18.0}
 - **Griff halten und ziehen:** Nach einem kurzen Halten hebt sich der Block, die Seite scrollt am oberen und unteren Rand mit – je näher am Rand, desto schneller. Tableiste und Tastatur zählen nicht als Rand. In der iPhone- und iPad-App nimmt die Zurück-Wischgeste vom linken Rand einen gehaltenen Griff nicht mehr weg (mit einer aktuellen App). Spalten legst du am Handy über **Nebeneinander** im Blockmenü an. {since=0.17.0}
 - **Verschieben nach …** ebendort listet jede Stelle der Seite: **An den Anfang**, unter jedem Block (Überschriften mit ihrer Ebene) und **Ans Ende**.
 - **Blöcke anordnen** (ebendort und im Menü **⋯** der Seite) zeigt alle Blöcke der Seite als kompakte Zeilen mit Art und einer Zeile Text. Halte den Griff rechts kurz und zieh die Zeile an ihren Platz, oder tippe auf ++↑++/++↓++. **Fertig** schließt die Ansicht.
@@ -79,7 +79,7 @@ Mit dem Block **Tabs** legst du Inhalte in Reitern übereinander – etwa Anleit
 
 - **Hinzufügen:** **+** rechts in der Tableiste – den Namen tippst du gleich ein.
 - **Umbenennen:** Doppelklick auf den Tab oder <kbd>F2</kbd>.
-- **Symbol und Textfarbe:** im Menü **⋯** rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. **Symbol entfernen** und **Standard** nehmen sie wieder weg. {since=0.17.2}
+- **Symbol und Textfarbe:** im Menü **⋯** rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. **Symbol entfernen** und **Standard** nehmen sie wieder weg. {since=0.18.0}
 - **Verschieben:** den Tab mit der Maus ziehen oder ++⌘ ⇧ ←++/++⌘ ⇧ →++ (Windows/Linux: <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>).
 - **Löschen:** <kbd>Entf</kbd> auf dem Tab; **Rückgängig** holt ihn zurück. Der letzte Tab bleibt – den ganzen Block löschst du über sein Blockmenü.
 - **Am Handy:** Die Tableiste lässt sich wischen, alle Aktionen stehen im Menü **⋯**.
@@ -89,7 +89,7 @@ Welchen Tab du siehst, merkt sich Flowplan für dich auf diesem Gerät. Andere s
 
 **Umwandeln in → Tabs** macht aus markierten Blöcken Tabs: Jede Überschrift beginnt einen neuen Tab. **Umwandeln in → Überschriften mit Inhalt** macht daraus wieder normalen Text.
 
-Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.17.2}
+Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.18.0}
 
 **Markdown:** Flowplan schreibt und liest das Format des Obsidian-Plugins „Tabs“:
 
@@ -103,7 +103,7 @@ Installiere das Paket mit deinem Paketmanager.
 ```
 ````
 
-Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter `tab:`, etwa `<!-- flowplan:tab icon=emoji color=blue -->`; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.17.2}
+Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter `tab:`, etwa `<!-- flowplan:tab icon=emoji color=blue -->`; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.18.0}
 
 ## Inhaltsverzeichnis, Unterseiten und Zuletzt geändert {since=0.13.0}
 
@@ -112,7 +112,7 @@ Drei Blöcke halten eine Wissensdatenbank zusammen. Du fügst sie mit `/` ein; d
 - **Inhaltsverzeichnis** (`/inhaltsverzeichnis`, `/toc`) listet die Überschriften der Seite bis zur gewählten Ebene (1–4); ein Klick springt dorthin. Es folgt jeder Änderung sofort.
 - **Unterseiten** (`/unterseiten`) listet die Unterseiten dieser Seite – nur die direkten oder bis zu drei Ebenen, wie im Seitenbaum, nach Titel oder zuletzt geänderte zuerst. Mit **Nur mit Tag** zeigt er nur Seiten mit diesem Tag, als eine Liste.
 - **Zuletzt geändert** (`/zuletzt`) zeigt die 5, 10, 20 oder 50 zuletzt bearbeiteten Seiten dieses Bereichs oder des ganzen Arbeitsbereichs, mit Bearbeiter und Zeit. Journaltage blendest du bei Bedarf ein.
-- **Buch oder Regal** (`/regal`) zeigt ein [Buch oder Regal der Bibliothek](/library#buch-oder-regal-in-einer-seite) zum Navigieren. {since=0.17.2}
+- **Buch oder Regal** (`/regal`) zeigt ein [Buch oder Regal der Bibliothek](/library#buch-oder-regal-in-einer-seite) zum Navigieren. {since=0.18.0}
 
 Die Listen sind live: Neue, umbenannte oder geänderte Seiten erscheinen nach wenigen Sekunden. Jede Person sieht nur Seiten, die sie öffnen darf; Seiten im Papierkorb, [archivierte Seiten](/archive-and-upkeep), Journale hinter einer PIN und verschlüsselte Seiten fehlen. Auf [veröffentlichten Seiten](/publishing) und über Freigabelinks zeigen Unterseiten und Zuletzt geändert nichts – das Inhaltsverzeichnis schon. Exporte (Markdown-Download, Word, PDF, EPUB) enthalten die Listen so, wie sie beim Export für dich aussehen; Sicherungen und Git-Synchronisation schreiben nur einen Hinweis, der Confluence-Export die passenden Makros.
 

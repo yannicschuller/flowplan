@@ -106,7 +106,7 @@ export function MediaTargetDialog({
       onEscapeKeyDown={searchHoldsEscape}
       title={mode === "record" ? t("Als Eintrag in Datenbank", "As a record in a database") : t("In Seite einfügen", "Insert into page")}
       subtitle={file.name}
-      actions={
+      footer={
         <>
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}

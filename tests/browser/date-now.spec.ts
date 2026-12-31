@@ -53,6 +53,34 @@ test("#904: Jetzt fills in today and the current time in the viewer's zone, edit
   page.on("pageerror", (e) => errors.push(e.message));
   const { tr, cells } = await setup(page);
   const cell = tr.locator("td").nth(2);
+  if (info.project.name === "mobile") {
+    // Phones open the date sheet of a record (#2063): saved at once.
+    const sheet = page.getByRole("dialog", { name: "Beginn ändern", exact: true });
+    const hour = sheet.getByLabel("Beginn: Stunde", { exact: true });
+    const minute = sheet.getByLabel("Beginn: Minute", { exact: true });
+    await cell.click();
+    await sheet.getByRole("button", { name: "Jetzt: Beginn", exact: true }).click();
+    await expect(hour).toHaveValue("14");
+    await expect(minute).toHaveValue("37");
+    await expect(sheet.getByText("Zeitzone: Europe/Berlin")).toBeVisible();
+    await expect.poll(async () => (await cells()).start).toBe("2026-12-05T13:37:00Z");
+    for (const chip of await sheet.locator(".phone-date-chip").all()) expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    // Filled in once, not a timestamp: the time can be changed as usual.
+    await hour.selectOption("15");
+    await expect.poll(async () => (await cells()).start).toBe("2026-12-05T14:37:00Z");
+    await minute.selectOption("5");
+    await expect.poll(async () => (await cells()).start).toBe("2026-12-05T14:05:00Z");
+    await sheet.getByRole("button", { name: "Fertig", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(cell).toContainText("15:05");
+    // A date property without time offers no "Jetzt".
+    await tr.locator("td").nth(3).click();
+    const day = page.getByRole("dialog", { name: "Tag ändern", exact: true });
+    await expect(day.getByRole("button", { name: "Heute", exact: true })).toBeVisible();
+    await expect(day.getByRole("button", { name: "Jetzt: Tag", exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+    return;
+  }
   const editor = page.getByRole("dialog", { name: "Beginn", exact: true });
   const date = editor.getByLabel("Beginn", { exact: true });
   const time = editor.getByLabel("Beginn: Uhrzeit", { exact: true });
@@ -67,13 +95,6 @@ test("#904: Jetzt fills in today and the current time in the viewer's zone, edit
   await expect(editor.getByText("Zeitzone: Europe/Berlin")).toBeVisible();
   // It stays where it was: the button keeps its place after the click.
   await expect(now).toBeVisible();
-  // On a phone each of the date's buttons is 44 px to hit.
-  if (info.project.name === "mobile")
-    for (const button of await editor.locator(".date-actions button").all()) {
-      const box = (await button.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.width).toBeGreaterThanOrEqual(44);
-    }
   await page.mouse.move(0, 0);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForTimeout(600); // The colours' transition.

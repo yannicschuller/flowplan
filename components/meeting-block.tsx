@@ -1256,7 +1256,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         onClose={() => setCorrected(0)}
         title={t("Erneut transkribieren", "Transcribe again")}
         className="meeting-retranscribe"
-        actions={
+        footer={
           <>
             <button type="button" className="button danger" onClick={() => void retranscribe(true)}>
               {t("Ersetzen", "Replace")}
@@ -1284,7 +1284,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         onClose={() => setConsentOpen(false)}
         title={t("Einwilligung", "Consent")}
         className="meeting-consent"
-        actions={
+        footer={
           <>
             <button type="button" className="button" onClick={playConsent}>
               <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}

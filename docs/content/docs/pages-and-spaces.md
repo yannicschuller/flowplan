@@ -32,7 +32,7 @@ Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache 
 
 ## Seitenaktionen
 
-Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Es endet mit **Darstellung**, **Mehr** (**Bearbeiten**, **Teilen & Export**, **Ansicht**, **Verwaltung**) und **In den Papierkorb**. {since=0.17.2}
+Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Es endet mit **Darstellung**, **Mehr** (**Bearbeiten**, **Teilen & Export**, **Ansicht**, **Verwaltung**) und **In den Papierkorb**. {since=0.18.0}
 
 {{screenshot:page-menu-desktop}}
 
@@ -63,7 +63,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 ### Rechtsklick in der Seitenleiste
 
-Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen**. {since=0.17.2} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
+Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen**. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
 
 ### Seiten filtern
 
@@ -98,7 +98,7 @@ Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt ein
 
 {{screenshot:space-manager-desktop}}
 
-Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtsklick oder langes Drücken; Selteneres steht unter **Mehr**, **In den Papierkorb …** am Ende. {since=0.17.2} **Bereichseinstellungen …** darin oder **Einstellungen → Bereiche**:
+Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtsklick oder langes Drücken; Selteneres steht unter **Mehr**, **In den Papierkorb …** am Ende. {since=0.18.0} **Bereichseinstellungen …** darin oder **Einstellungen → Bereiche**:
 
 - umbenennen, ein Emoji oder ein Symbol aus der Symbolbibliothek {since=0.12.4} und eine von neun Farben vergeben oder ein eigenes Bild: **Bild hochladen** neben **Symbol auswählen** schneidet ein PNG, JPEG, WebP oder GIF quadratisch zu; nur wer den Bereich sehen darf, bekommt es, und **Entfernen** führt zurück zum Standard-Ordnersymbol,
 - Sichtbarkeit zwischen öffentlich (alle Mitglieder) und privat wechseln,
@@ -154,7 +154,7 @@ Rechtsklick auf eine Seite mit Unterseiten (auf dem Smartphone langes Drücken) 
 
 ## Papierkorb
 
-Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Dort lassen sie sich wiederherstellen oder endgültig löschen. Veröffentlichungen, Freigabelinks und Formulare werden beim Löschen deaktiviert und bei der Wiederherstellung nicht automatisch wieder eingeschaltet.
+Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Veröffentlichungen, Freigabelinks und (bei Bereichen) Formulare bleiben nach dem Wiederherstellen aus; vor einer Seite mit [öffentlichem Link](/sharing#links-mit-eigenen-berechtigungen) fragt Flowplan nach. {since=0.18.0}
 
 - **Wiederherstellen** holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.
 - **Endgültig löschen** neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.

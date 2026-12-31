@@ -19,7 +19,7 @@ A date's **Time format** **Automatic** follows the reader's [time format](/langu
 
 You add a new property in any view with **⋯ → Add property …**, in tables also with **+** at the end of the column headers. {since=0.13.0}
 
-In an open record: **⋯ → More → Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.17.2}
+In an open record: **⋯ → More → Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.18.0}
 
 A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
 

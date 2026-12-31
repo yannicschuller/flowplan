@@ -98,6 +98,8 @@ test("a Flowlet as a start page widget: approved there, records in its frame, a 
   // The widget is the frame (#1730): no caption, its actions in the heading.
   await expect(widget.locator(".flowlet-caption")).toHaveCount(0);
   await expect(widget.locator(".plugin-block-body")).toHaveCSS("border-top-width", "0px");
+  // The card has the padding, the Flowlet leaves out its own (#2063).
+  await expect(page.frameLocator('[data-widget-id="tasks"] iframe.plugin-block-frame').locator("body")).toHaveCSS("padding-left", "2px");
   await widget.hover();
   const more = widget.getByRole("button", { name: "Flowlet-Menü" });
   await expect(more).toHaveCSS("opacity", "1");

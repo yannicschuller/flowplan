@@ -35,7 +35,7 @@ Geplant wird in Schritten: **Was** (Titel, fester Termin oder Terminabstimmung),
 
 Mit **Ganztägig** im Schritt **Wann** (oder beim Bearbeiten) belegt ein Meeting einen Tag ohne Uhrzeit, etwa einen Teamtag. Es steht für alle an diesem Tag, gleich in welcher Zeitzone, und die Kalenderdatei der Einladung enthält nur das Datum. Einen Anruf und einen Gastlink hat es nicht, und es belegt niemandes Zeit: **Zeit finden** und dein Status übergehen es. Ein Raum ist dagegen den ganzen Tag gebucht. Wiederholen lässt es sich; Terminabstimmungen und gebuchte Termine haben immer eine Uhrzeit.
 
-Als **Erinnerung** wählst du **Am Morgen des Tages** (9 Uhr) oder **Am Abend davor** (18 Uhr). Sie kommt um diese Uhrzeit dort, wo jede Person gerade ist: Es gilt die Zeitzone des Geräts, auf dem sie Flowplan zuletzt geöffnet hat, sonst die des Meetings. {since=0.17.2}
+Als **Erinnerung** wählst du **Am Morgen des Tages** (9 Uhr) oder **Am Abend davor** (18 Uhr). Sie kommt um diese Uhrzeit dort, wo jede Person gerade ist: Es gilt die Zeitzone des Geräts, auf dem sie Flowplan zuletzt geöffnet hat, sonst die des Meetings. {since=0.18.0}
 
 Am schnellsten planst du es [aus „Alle Kalender“](/device-calendars#ein-meeting-vom-kalender-aus-planen). Machst du aus einem Meeting mit Uhrzeit ein ganztägiges, gilt sein Gastlink nicht mehr.
 

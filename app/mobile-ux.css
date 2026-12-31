@@ -259,6 +259,20 @@
   background: var(--bg);
   touch-action: none;
 }
+/* Its title and close button stay below the handle while the tools scroll. */
+.wb-sheet {
+  --modal-bg: var(--bg);
+  --modal-pad-top: 0px;
+}
+.wb-sheet > .modal-heading {
+  top: 8px;
+  margin: 0 0 var(--space-1);
+  padding: 0 0 var(--space-1) 6px;
+}
+.wb-sheet > .modal-heading > .icon-button {
+  width: var(--control-touch);
+  height: var(--control-touch);
+}
 /* While a finger holds a sheet nothing in it reacts to hovering. */
 [data-sheet-dragging] {
   user-select: none;
@@ -1569,6 +1583,64 @@ label.hit-check {
   min-height: 44px;
 }
 
+/* A chip's panel as a sheet (components/chip-popover.tsx). The search of
+   "Neue Aufgaben landen in" has its frame around the field here as well,
+   and a filter's controls are 44 px high. */
+.chip-sheet .my-tasks-target-search {
+  margin-bottom: var(--space-2);
+}
+.chip-sheet .my-tasks-target-search input {
+  flex: 1;
+  width: auto;
+  min-height: var(--control-touch);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.chip-sheet .chip-condition,
+.chip-sheet .chip-condition:has(.moving-date) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--control-touch);
+}
+/* One's own filter is removed at its chip: no column for the button here. */
+.chip-sheet .chip-condition:not(:has(> .icon-button)) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.chip-sheet .chip-condition :is(.fp-select, input:not([type="checkbox"], [type="radio"]), .icon-button) {
+  min-height: var(--control-touch);
+}
+.chip-sheet .chip-condition .icon-button {
+  width: var(--control-touch);
+}
+.chip-sheet .chip-option,
+.chip-sheet .chip-panel > .checkbox-label,
+.chip-sheet .chip-property-list .checkbox-label,
+.chip-sheet .chip-panel-actions .text-button {
+  min-height: var(--control-touch);
+}
+.chip-sheet .chip-property-list {
+  max-height: none;
+}
+
+/* The options of a code block as a sheet (components/code-block-menu.tsx). */
+.code-block-sheet hr {
+  margin: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.code-block-sheet .code-option-check {
+  min-height: var(--control-touch);
+  font-size: var(--text-base);
+}
+.code-block-sheet .code-option-field {
+  margin-bottom: var(--space-3);
+}
+.code-block-sheet .code-option-field :is(input, select) {
+  min-height: var(--control-touch);
+  font-size: var(--text-lg);
+}
+
 /* ===== A page on a phone (and in a narrow column on a touch tablet): the
    same margin left and right (#645). The page's column moves in by the
    editor's gutter so its head starts where the text starts (#603,
@@ -1839,59 +1911,6 @@ label.hit-check {
 }
 
 /* ===== Editing on phones, part 2 (#1354): documents and databases ===== */
-@media (max-width: 600px) {
-  /* A table cell's date editor as a sheet along the bottom edge (components/
-     cell-popover.tsx): next to the cell it was a small box at the screen's
-     edge. Over the tab bar, like the other sheets; its own placement and
-     following are left out. */
-  .fp-select-list.cell-popover.cell-popover-sheet {
-    position: fixed;
-    inset: auto 0 0;
-    width: auto;
-    max-width: none;
-    max-height: var(--sheet-max-height);
-    overflow: auto;
-    overscroll-behavior-y: contain;
-    padding: var(--space-4) calc(var(--space-5) + var(--safe-right)) calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
-    border-width: 1px 0 0;
-    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-    font-size: var(--text-lg);
-    /* Not moved up by its height as above a cell near the bottom (.up). */
-    transform: none;
-    transform-origin: bottom center;
-    animation: sheet-in var(--motion-slow) var(--ease-standard) backwards;
-  }
-  .cell-popover-title {
-    margin-bottom: var(--space-3);
-    overflow: hidden;
-    font-size: var(--text-lg);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* With the keyboard up it ends at the keyboard's top edge, placed from the
-     top like the other sheets (#120). */
-  html.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
-    top: var(--keyboard-visible-end);
-    bottom: auto;
-    translate: 0 -100%;
-    max-height: max(160px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
-    padding-bottom: var(--space-4);
-  }
-  /* Room at the end for "Tastatur ausblenden" (components/hide-keyboard-
-     button.tsx) like the other sheets: it sat on the last button ("+ Zeit"). */
-  html.hide-keyboard-fab-shown .fp-select-list.cell-popover.cell-popover-sheet {
-    padding-bottom: calc(76px + var(--safe-bottom));
-  }
-  html.hide-keyboard-fab-shown.keyboard-docked .fp-select-list.cell-popover.cell-popover-sheet {
-    padding-bottom: 76px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fp-select-list.cell-popover.cell-popover-sheet {
-    animation: fade-in 0.01s both;
-  }
-}
 @media (pointer: coarse) and (max-width: 767.98px) {
   /* The way back from a second level of the "/" menu (the callout's kinds,
      components/slash-menu.tsx): 44 px to hit, drawn as before. */

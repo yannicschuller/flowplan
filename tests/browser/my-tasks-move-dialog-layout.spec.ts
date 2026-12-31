@@ -2,9 +2,9 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // "In Seite verschieben" with a long task title (#1036): the title under the
 // dialog's heading takes at most two lines (full text as the tooltip), the
-// buttons stay on one row below it, clear of the title and the close button,
-// and nothing makes the dialog scroll sideways – with spaces in the title
-// and without, on desktop and on phones.
+// buttons stay on one row at the dialog's foot (#2063), and nothing makes the
+// dialog scroll sideways – with spaces in the title and without, on desktop
+// and on phones.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function command(page: Page, data: Record<string, unknown>) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
@@ -72,7 +72,7 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
     const s = await box(subtitle);
     expect(s.x + s.width).toBeLessThanOrEqual(d.x + d.width);
 
-    // The buttons: one row, inside the dialog, below the title, not over ✕.
+    // The buttons: one row, inside the dialog, below the list; the title not over ✕.
     const close = await box(dialog.getByRole("button", { name: "Schließen" }));
     const heading = await box(dialog.locator(".modal-heading h2"));
     expect(heading.x + heading.width).toBeLessThanOrEqual(close.x + 1);
@@ -81,6 +81,7 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
       dialog.getByRole("button", { name: "Abbrechen", exact: true }),
       dialog.getByRole("button", { name: "Verschieben", exact: true }),
     ];
+    const list = await box(dialog.locator(".move-target-list"));
     const boxes = [];
     for (const b of buttons) boxes.push(await box(b));
     for (const b of boxes) {
@@ -88,13 +89,12 @@ test("the move dialog stays tidy with a long task title", async ({ page }, info)
       expect(b.height).toBeLessThanOrEqual(boxes[2].height + 1);
       expect(b.x).toBeGreaterThanOrEqual(d.x);
       expect(b.x + b.width).toBeLessThanOrEqual(d.x + d.width);
-      expect(b.y).toBeGreaterThanOrEqual(heading.y + heading.height - 1);
-      expect(b.y).toBeGreaterThanOrEqual(close.y + close.height - 1);
+      expect(b.y).toBeGreaterThanOrEqual(list.y + list.height);
+      expect(b.y + b.height).toBeLessThanOrEqual(viewport.height);
     }
     for (let i = 1; i < boxes.length; i++) expect(boxes[i].x).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width);
 
     // The destination list keeps the dialog's width.
-    const list = await box(dialog.locator(".move-target-list"));
     expect(list.x).toBeGreaterThanOrEqual(d.x);
     expect(list.x + list.width).toBeLessThanOrEqual(d.x + d.width);
 

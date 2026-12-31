@@ -5,6 +5,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { toggleReadingMode } from "./page-top-bar";
+import { embedTools, openEmbedTool } from "./database-controls";
 
 // Block options of a linked database (#852): "Kompakt" hides the header
 // and the view's toolbar for the editor (a handle stays) and for a reader;
@@ -15,7 +16,8 @@ import { toggleReadingMode } from "./page-top-bar";
 // (#1347): no "Entfernen" in the header, "Ohne Rahmen" keeps header and
 // toolbar, the page's formatting toolbar rests while one works in the
 // view, and reading mode leaves out Group, Properties and the settings
-// (filter, sort and search as plain icons beside the tabs).
+// (filter, sort and search as plain icons beside the tabs). Phones have one
+// row of tools beside the tabs (#2063).
 const LOAD = 30_000;
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "test-results/linked-database-options";
@@ -388,12 +390,10 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
     await expect(block.getByRole("button", { name: /^Eigenschaften/ })).toHaveCount(0);
     await expect(block.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
   } else {
-    const tools = block.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
-    if (await tools.count()) {
-      await expect(tools.getByRole("button", { name: "Filter", exact: true })).toBeVisible();
-      await expect(tools.getByRole("button", { name: "Gruppieren", exact: true })).toHaveCount(0);
-      await expect(tools.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })).toHaveCount(0);
-    }
+    await embedTools(block).getByRole("button", { name: "Ansicht", exact: true }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Sortieren", "Filtern"]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem")).toHaveCount(0);
   }
   await block.screenshot({ path: `${shots}/reading-${info.project.name}.png` });
   await toggleReadingMode(page, "Bearbeiten");
@@ -404,5 +404,69 @@ test("quieter linked views (#1347): no Entfernen, Ohne Rahmen, the toolbar rests
     await page.getByRole("menuitem", { name: "Löschen", exact: true }).click();
     await expect(block).toHaveCount(0);
   }
+  expect(errors).toEqual([]);
+});
+
+test("on a phone a linked database has one row: tabs, Suchen, Ansicht, Neu and …", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Computers keep the toolbar below the tabs.");
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const f = await fixture(page, `${Date.now()}`);
+  await f.seed(`<p>Lines for the recording.</p>${f.linked()}<p>End of the script.</p>`);
+  await page.goto(`/#page=${f.host.id}`);
+  const block = page.locator(".linked-database");
+  await expect(block.locator("tbody tr")).toHaveCount(3, { timeout: LOAD });
+  await expect(block.locator(".database-toolbar")).toHaveCount(0);
+  const tools = embedTools(block);
+  const buttons = tools.getByRole("button");
+  await expect(buttons).toHaveCount(4);
+  for (const [i, name] of ["Suchen", "Ansicht", "Neu", "Weitere Werkzeuge"].entries()) await expect(buttons.nth(i)).toHaveAccessibleName(name);
+  // Beside the tabs on one line, all of them on screen, 44 px for a finger.
+  const tab = (await block.locator(".database-tabs").getByRole("button", { name: "Tabelle", exact: true }).boundingBox())!;
+  for (const button of await buttons.all()) {
+    const box = (await button.boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - (tab.y + tab.height / 2))).toBeLessThan(6);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(box.width).toBeGreaterThanOrEqual(43.5);
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+  }
+  await block.screenshot({ path: `${shots}/one-row-mobile.png` });
+
+  // "Ansicht" names the tools; each opens its sheet.
+  await tools.getByRole("button", { name: "Ansicht", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Sortieren", "Filtern", "Gruppieren", "Eigenschaften", "Ansicht und Eigenschaften"]);
+  await page.getByRole("menuitem", { name: "Eigenschaften", exact: true }).click();
+  const properties = page.getByRole("dialog", { name: "Sichtbare Eigenschaften", exact: true });
+  // Shown once the document has taken it: click(), not uncheck()/check().
+  await properties.getByRole("checkbox", { name: "Status", exact: true }).click();
+  await expect(block.locator("thead")).not.toContainText("Status");
+  await properties.getByRole("button", { name: "Fertig", exact: true }).click();
+  await expect(properties).toHaveCount(0);
+  await openEmbedTool(page, block, /^Gruppieren/);
+  const grouping = page.getByRole("dialog", { name: "Gruppierung", exact: true });
+  await grouping.getByRole("radio", { name: "Status", exact: true }).click();
+  await expect(grouping.getByRole("radio", { name: "Status", exact: true })).toBeChecked();
+  await grouping.getByRole("button", { name: "Fertig", exact: true }).click();
+  // What is set stands in the menu; a grouped table folds from there.
+  await tools.getByRole("button", { name: "Ansicht", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: /^Gruppieren/ })).toContainText("Nach Status");
+  await expect(page.getByRole("menuitem", { name: "Alle Gruppen einklappen", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Import and export are in the "…".
+  await tools.getByRole("button", { name: "Weitere Werkzeuge", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Importieren …", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Exportieren …", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "CSV (aktuelle Ansicht)", exact: true })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Zurück", exact: true }).click();
+  await page.keyboard.press("Escape");
+
+  await tools.getByRole("button", { name: "Suchen", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Suchen", exact: true });
+  await search.getByRole("searchbox", { name: "Datenbank durchsuchen" }).fill("Beta");
+  await search.getByRole("button", { name: "Fertig", exact: true }).click();
+  await expect(block.locator("tbody .title-cell")).toHaveText(["Beta"]);
+  await expect(tools.getByRole("button", { name: "„Beta“", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

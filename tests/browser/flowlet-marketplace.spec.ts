@@ -144,7 +144,7 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   // The English title and a summary are required.
   await publish.getByLabel("Titel (Englisch)").fill("Task list");
   await publish.getByLabel("Kurzbeschreibung (Englisch)").fill("Tasks of a database.");
-  await expect(publish.getByRole("button", { name: "Als Datei herunterladen" })).toBeEnabled();
+  await expect(publish.getByRole("button", { name: "Herunterladen", exact: true })).toBeEnabled();
 
   // As if both versions had come from the Marketplace.
   const second = await upload(page, workspaceId, "1.1.0", first.id);

@@ -30,7 +30,7 @@ Guests never publish anything.
 1. Choose **Publish to the marketplace …** on the template, the workflow or in the settings.
 2. In the dialog, check the title in German (optional) and English {since=0.9.6}, the summary (German and English), category, tags and language, and add up to **four preview pictures** (PNG, JPEG or WebP, 1 MB each at most). For documents and databases a screenshot pays off – Flowplan doesn't create one itself.
 3. Submit directly or **Open in the marketplace**: Flowplan builds the file, opens the marketplace's submit page in a new window and hands it over there. You sign in, choose the **licence** (default CC BY 4.0, also CC0 and MIT), confirm that you hold the rights to the content and submit.
-4. Or **Download as a file**: upload the `.flowplan-template` file on the submit page yourself.
+4. Or **Download** {since=0.18.0}: upload the `.flowplan-template` file on the submit page yourself.
 
 :::
 
@@ -42,7 +42,7 @@ The marketplace shows visitors the title in their language – switch between **
 
 1. Choose **Connect …** in the dialog. A small window of the marketplace opens: sign in there, check the address of your Flowplan and choose **Allow**. You do this only once.
 2. Back in the dialog, choose the **licence** and confirm that you hold the rights to the content.
-3. Choose **Submit for review**. **View the submission** then leads to the state of the review.
+3. Choose **Submit** {since=0.18.0}. **View the submission** then leads to the state of the review.
 
 :::
 
@@ -136,7 +136,7 @@ A [Flowlet](/flowlets) is code that runs in your pages, so the rules are stricte
 
 Flowplan refuses:
 
-- Flowlets without the marketplace's signature – also your own file from **Download as a file**. Upload your own Flowlets as a ZIP.
+- Flowlets without the marketplace's signature – also your own file from **Download**. Upload your own Flowlets as a ZIP.
 - Files changed after signing, and signatures for another Flowlet, another version or somebody else.
 - Versions older than the newest one ever installed in the workspace.
 - Updates by somebody other than before.

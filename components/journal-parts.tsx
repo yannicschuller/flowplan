@@ -463,7 +463,7 @@ export function JournalSettingsDialog({
                 {todayId && (
                   <button
                     type="button"
-                    className="text-button"
+                    className="button compact"
                     disabled={busy}
                     title={t("Der Inhalt des heutigen Tages wird zur Vorlage für jeden neuen Tag.", "Today's content becomes the template for every new day.")}
                     onClick={() => void setTemplate({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
@@ -472,12 +472,12 @@ export function JournalSettingsDialog({
                   </button>
                 )}
                 {workspaceId && (
-                  <button type="button" className="text-button" disabled={busy || savedLoading} aria-expanded={!!saved} aria-controls="journal-saved-templates" onClick={() => void openSaved()}>
+                  <button type="button" className="button compact" disabled={busy || savedLoading} aria-expanded={!!saved} aria-controls="journal-saved-templates" onClick={() => void openSaved()}>
                     {t("Aus Vorlage wählen …", "Choose from templates …")}
                   </button>
                 )}
                 {current.template && (
-                  <button type="button" className="text-button" disabled={busy} onClick={() => void setTemplate({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
+                  <button type="button" className="button compact" disabled={busy} onClick={() => void setTemplate({ template: "" }, t("Vorlage entfernt.", "Template removed."))}>
                     {t("Entfernen", "Remove")}
                   </button>
                 )}

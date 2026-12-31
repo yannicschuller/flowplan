@@ -250,7 +250,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
         open={!!confirm}
         onClose={() => setConfirm(null)}
         title={t("Notfallzugriff anfragen?", "Request emergency access?")}
-        actions={
+        footer={
           <>
             <button className="button" onClick={() => setConfirm(null)}>
               {t("Abbrechen", "Cancel")}

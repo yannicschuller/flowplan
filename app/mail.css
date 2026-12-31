@@ -1273,7 +1273,8 @@ html.keyboard-docked .mail-compose-foot {
 
 /* ---- A narrow main area (an iPad upright with the sidebar, #1986): the
    list or the reader, taking turns as on phones. The list leaves only for a
-   reader with its way back (.mail-reader-back). ---- */
+   reader with its way back (.mail-reader-back; on phones the top bar's
+   arrow is the one way back). ---- */
 
 .ui-icon-button.mail-reader-back {
   display: none;

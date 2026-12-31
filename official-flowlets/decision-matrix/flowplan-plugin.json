@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Decision matrix",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Optionen nach gewichteten Kriterien bewerten, mit Rangliste. / Rate options by weighted criteria, with a live ranking.",
   "entry": "index.html",
   "blocks": [

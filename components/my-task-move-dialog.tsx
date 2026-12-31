@@ -110,7 +110,7 @@ export function MyTaskMoveDialog({
       title={t("In Seite verschieben", "Move to page")}
       subtitle={title}
       className="my-task-move-modal"
-      actions={
+      footer={
         <>
           {onOpenSource && (
             <button type="button" className="button my-task-move-open" disabled={busy} onClick={onOpenSource} title={t(`„${where}“ öffnen`, `Open “${where}”`)}>

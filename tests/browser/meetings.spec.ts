@@ -168,6 +168,16 @@ test("the meeting view fits the screen on desktop and phone", async ({ page, bro
     // The guest link stays one line, however long.
     const field = await org.locator(".mv-link-field").boundingBox();
     expect(field!.height).toBeLessThan(60);
+    // Phones: one way back, the top bar's arrow – to all meetings, although
+    // the link opened this one without a list before it.
+    const back = org.getByRole("button", { name: "Zurück zur Liste", exact: true });
+    await expect(org.getByRole("link", { name: "Alle Meetings" })).toHaveCount(0);
+    if (width < 768) {
+      await expect(back).toHaveCount(1);
+      await back.click();
+      await expect(org.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible();
+      expect(await org.evaluate(() => location.hash)).toBe("#meetings");
+    } else await expect(back).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await orgContext.close();

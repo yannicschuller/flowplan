@@ -95,14 +95,17 @@ import {
 } from "@phosphor-icons/react";
 import { confirmDanger } from "../confirm-dialog";
 import { useNotSaved } from "../not-saved";
-import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
+import { Modal, PageIcon, SHEET_MEDIA, api, isTransient, requireConnection, sessionEnded } from "../ui";
+import { SheetHeader } from "../ui-kit/panels";
+import { ContextMenuSheet } from "../context-menu-sheet";
+import { useMedia } from "../use-media";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
 import { boardStore, OFFLINE_BOARD_GENERATION } from "../offline-uploads";
 import { accountHeaders, openPartWriter, waitingParts, type BoardPart, type PartWriter } from "../unsent-store";
 import { shareBoardUrl, type ShareGuest } from "../share-guest";
-import { SHEET_HANDLE, useSheetDrag } from "../sheet-drag";
+import { useSheetDrag } from "../sheet-drag";
 import {
   BOARD_IMPORT_LIMITS,
   boardFileName,
@@ -1504,9 +1507,12 @@ export default function Whiteboard({
     return () => cancelAnimationFrame(frame);
   }, []);
   // The tool sheet, the "+" panel, the moderation menu and the actions menu
-  // close on a tap elsewhere or Escape.
+  // close on a tap elsewhere or Escape. (On phones the moderation menu is a
+  // sheet above the board, which does so by itself.)
+  const moderationSheet = useMedia(SHEET_MEDIA);
+  const moderationMenu = moderationOpen && !moderationSheet;
   useEffect(() => {
-    if (!moreOpen && !actionsOpen && !plusOpen && !moderationOpen) return;
+    if (!moreOpen && !actionsOpen && !plusOpen && !moderationMenu) return;
     const close = () => {
       setMoreOpen(false);
       setActionsOpen(false);
@@ -1521,7 +1527,7 @@ export default function Whiteboard({
       e.stopPropagation();
       close();
       // Back to the button that opened the popover, as with menus.
-      const trigger = (plusOpen ? plusButton : moderationOpen ? moderationButton : actionsOpen ? actionsButton : moreButton).current;
+      const trigger = (plusOpen ? plusButton : moderationMenu ? moderationButton : actionsOpen ? actionsButton : moreButton).current;
       (trigger || container.current)?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", down, true);
@@ -1530,8 +1536,8 @@ export default function Whiteboard({
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("keydown", key, true);
     };
-  }, [moreOpen, actionsOpen, plusOpen, moderationOpen]);
-  useBackLayer(moreOpen || actionsOpen || plusOpen || moderationOpen, () => {
+  }, [moreOpen, actionsOpen, plusOpen, moderationMenu]);
+  useBackLayer(moreOpen || actionsOpen || plusOpen || moderationMenu, () => {
     setMoreOpen(false);
     setActionsOpen(false);
     setPlusOpen(false);
@@ -4910,8 +4916,8 @@ export default function Whiteboard({
   // The menu takes the keyboard when it opens; so do the view and actions,
   // which stand before their button in the document.
   useEffect(() => {
-    if (moderationOpen) container.current?.querySelector<HTMLButtonElement>(".wb-moderation > button")?.focus({ preventScroll: true });
-  }, [moderationOpen]);
+    if (moderationMenu) container.current?.querySelector<HTMLButtonElement>(".wb-moderation > button")?.focus({ preventScroll: true });
+  }, [moderationMenu]);
   useEffect(() => {
     if (actionsOpen) container.current?.querySelector<HTMLButtonElement>(".wb-actions button:not(:disabled)")?.focus({ preventScroll: true });
   }, [actionsOpen]);
@@ -5879,7 +5885,7 @@ export default function Whiteboard({
           {moderationToggle}
         </div>
       )}
-      {moderationOpen && (
+      {moderationMenu && (
         <div
           className="wb-actions wb-moderation"
           role="dialog"
@@ -5913,7 +5919,13 @@ export default function Whiteboard({
           aria-label={t("Weitere Werkzeuge", "More tools")}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <div className={SHEET_HANDLE} aria-hidden />
+          <SheetHeader
+            title={t("Weitere Werkzeuge", "More tools")}
+            onClose={() => {
+              closeMore();
+              moreButton.current?.focus({ preventScroll: true });
+            }}
+          />
           {panelBody(true)}
         </div>
       )}
@@ -6382,6 +6394,14 @@ export default function Whiteboard({
       <RackInspector board={boardApi} beside={diagram?.kind === "library" || diagram?.kind === "racks"} />
       {deviceCardView()}
     </div>
+    {/* Beside the board, whose keys (space, arrows) are not the sheet's. */}
+    {moderationOpen && moderationSheet && (
+      <ContextMenuSheet
+        title={t("Moderation", "Facilitation")}
+        items={meetingActions.map(({ icon, label, active, run }) => ({ icon, label, run, ...(active ? { checked: true, checkbox: true } : {}) }))}
+        onClose={() => setModerationOpen(false)}
+      />
+    )}
     </BoardColors>
     </VocabularyPage.Provider>
     </BoardContext.Provider>

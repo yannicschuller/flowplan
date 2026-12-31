@@ -7,7 +7,7 @@ new: when-is-a-record-due 2026-11-13
 
 Tools for teams that work with tickets – all optional: a database behaves as before until you set one of them up.
 
-Most of them sit in the **…** menu on the right of a database's toolbar: record templates, **Time report**, under **Rules** **Automations**, **Status rules and done** and **SLA (deadlines)**, under **Connections** **Git connection**. {since=0.17.2}
+Most of them sit in the **…** menu on the right of a database's toolbar: record templates, **Time report**, under **Rules** **Automations**, **Status rules and done** and **SLA (deadlines)**, under **Connections** **Git connection**. {since=0.18.0}
 
 **More on this topic:** [Git and issues](/git-and-issues)
 

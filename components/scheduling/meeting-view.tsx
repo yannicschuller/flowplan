@@ -8,7 +8,7 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useContext, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
@@ -242,17 +242,8 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             </nav>
           )}
           {selected && (
+            // On phones the top bar's arrow leads back to the list (components/list-back.ts).
             <div className="meeting-detail">
-              <a
-                className="button compact meetings-back"
-                href={meetingHash()}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(meetingHash());
-                }}
-              >
-                <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
-              </a>
               <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
             </div>
           )}

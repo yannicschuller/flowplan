@@ -1,4 +1,4 @@
-import { boardModeration } from "./whiteboard-ui";
+import { boardModeration, moderationEntry, moderationPanel } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -205,9 +205,9 @@ test("moderation: one setup panel at a time, panels fit, running tools in one co
   await expect(wb.getByRole("dialog", { name: "Privater Modus" })).toBeVisible();
   // The moderation menu closes the open panel.
   await wb.getByRole("button", { name: "Moderation", exact: true }).click();
-  await expect(wb.getByRole("dialog", { name: "Moderation" })).toBeVisible();
+  await expect(moderationPanel(wb)).toBeVisible();
   await expect(panels).toHaveCount(0);
-  await wb.getByRole("dialog", { name: "Moderation" }).getByRole("button", { name: "Privater Modus", exact: true }).click();
+  await moderationEntry(wb, "Privater Modus").click();
   await wb.getByRole("dialog", { name: "Privater Modus" }).getByRole("button", { name: "Privaten Modus starten" }).click();
   await expect(wb.locator(".wb-private-banner")).toBeVisible();
   // Timer, "Folge mir" and private mode run together: one below the other.

@@ -317,7 +317,7 @@ function Summary({ plan, place, onCancel, onStart }: { plan: TreePlan; place: Tr
       open
       onClose={onCancel}
       title={roots.length === 1 ? t(`„${roots[0]}“ hochladen`, `Upload “${roots[0]}”`) : t("Ordner hochladen", "Upload folders")}
-      actions={
+      footer={
         nothing ? (
           <Button variant="primary" onClick={onCancel}>
             {t("Schließen", "Close")}

@@ -450,6 +450,47 @@ test("tablets: connect by tapping an output, then the target", async ({ browser 
   await context.close();
 });
 
+test("the side panel hides neither the opened step nor the next one, and nothing moves without need", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones have no canvas.");
+  test.setTimeout(120_000);
+  const { command, workflow } = await setup(page, "Panel");
+  await command({
+    action: "workflow.draft",
+    pageId: workflow,
+    graph: {
+      nodes: [n("n_start001", "trigger.manual", "Start", { inputs: [] }), n("n_set00001", "logic.set", "Danach", { values: [] }, 320, 0)],
+      edges: [e("e_1", "n_start001", "n_set00001")],
+    },
+  });
+  await open(page, workflow);
+  const start = page.locator(".react-flow__node", { hasText: "Start" }),
+    after = page.locator(".react-flow__node", { hasText: "Danach" }),
+    view = page.locator(".react-flow__viewport");
+  // Both lie in the canvas, left of the panel.
+  const clear = async () => {
+    const canvas = (await page.locator(".wf-canvas").boundingBox())!,
+      panel = (await page.locator(".wf-panel").boundingBox())!;
+    for (const box of [(await start.boundingBox())!, (await after.boundingBox())!]) if (box.x < canvas.x - 1 || box.x + box.width > panel.x + 1) return false;
+    return true;
+  };
+  await start.click();
+  await expect(page.locator(".wf-panel").getByRole("heading", { name: "Start" })).toBeVisible();
+  await expect.poll(clear).toBe(true);
+  // Both are in view: neither the next step nor closing and opening again moves the canvas.
+  const settled = async () => {
+    let last = "";
+    await expect.poll(async () => { const now = (await view.getAttribute("style")) || "", same = now === last; last = now; return same; }, { intervals: [300] }).toBe(true);
+    return last;
+  };
+  const before = await settled();
+  await after.click();
+  await expect(page.locator(".wf-panel").getByRole("heading", { name: "Danach" })).toBeVisible();
+  await page.getByRole("button", { name: "Panel schließen" }).click();
+  await start.click();
+  await expect(page.locator(".wf-panel").getByRole("heading", { name: "Start" })).toBeVisible();
+  expect(await settled()).toBe(before);
+});
+
 test.describe("time zone", () => {
   test.use({ timezoneId: "Europe/Berlin" });
   test("a schedule shows a zone that is not yours; the workflow's settings choose the zone", async ({ page }, info) => {

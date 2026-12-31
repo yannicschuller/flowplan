@@ -108,8 +108,9 @@
   font-size: var(--text-md);
   color: var(--danger);
 }
-.marketplace-actions {
-  flex-wrap: wrap;
+/* The download at the left, the way on at the right. */
+.marketplace-form .marketplace-actions > .button:first-child {
+  margin-right: auto;
 }
 .marketplace-preview header h3 {
   margin: 0 0 4px;

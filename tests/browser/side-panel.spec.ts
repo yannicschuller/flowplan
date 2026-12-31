@@ -331,6 +331,18 @@ test("phones: a long press on a PDF opens the menu, the panel is a bottom sheet"
   expect(Math.round(sheet.width)).toBe(390);
   await expect(panel.locator(".pdf-page-wrap .ink-layer")).toHaveCount(2, { timeout: 15_000 });
   await shoot(page, "pdf-panel-phone", info.project.name);
+  // Beside the file's name: the download, "…" and closing.
+  const tools = panel.locator(".side-panel-head").locator("button, a");
+  await expect(tools).toHaveCount(3);
+  for (const size of await tools.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))) expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+  await panel.getByRole("button", { name: "Weitere Aktionen" }).tap();
+  const more = page.getByRole("dialog", { name: "Weitere Aktionen" });
+  for (const name of ["Umbenennen", "Versionen"]) await expect(more.getByRole("menuitem", { name })).toBeVisible();
+  await more.getByRole("menuitem", { name: "Im PDF-Viewer öffnen" }).tap();
+  const viewer = page.getByRole("dialog", { name: "Fahrplan.pdf" });
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole("button", { name: "Schließen", exact: true }).tap();
+  await expect(viewer).toHaveCount(0);
   await panel.getByRole("button", { name: "Seitenfenster schließen" }).tap();
   await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);

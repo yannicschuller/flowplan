@@ -108,6 +108,8 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await settings.getByRole("button", { name: /Arbeitslog/ }).click();
   await expect(settings.locator(".journal-template-preview")).toContainText("Blockiert");
   await expect(settings.getByRole("button", { name: "Heutigen Tag als Vorlage speichern" })).toHaveAttribute("title", /Vorlage für jeden neuen Tag/);
+  // Buttons, not lines that look like the note above them (#2063).
+  expect(await settings.locator(".js-current-actions button").evaluateAll((all) => all.map((b) => getComputedStyle(b).borderTopWidth))).toEqual(["1px", "1px", "1px"]);
   // A saved document template, copied as the daily template (#316); the
   // database template is not offered.
   const templateName = `Morgenroutine ${info.project.name} ${Date.now()}`;

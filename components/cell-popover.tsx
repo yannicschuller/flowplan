@@ -13,17 +13,12 @@
 // the first) saves and goes on from the cell. A click elsewhere saves and
 // closes. The focus goes back to the row after Enter and Escape.
 //
-// On phones (SHEET_MEDIA, the table a view shows there on request, #1013)
-// the popover is a sheet along the bottom edge with the property's name on
-// top (#1354, app/mobile-ux.css): next to a cell it was a small box at the
-// screen's edge, its calendar's days too close for a finger. It stays put
-// while the table scrolls; the rest (keys, saving, closing) is the same.
+// Not on phones: there a date cell opens the date sheet of a record
+// (components/database-phone-date.tsx, #2063).
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { listPlacement, type ListPlacement } from "./select";
 import { useFollowScroll } from "@/lib/scroll-follow";
-import { SHEET_MEDIA } from "@/lib/sheet-media";
-import { useMedia } from "./use-media";
 import { useBackLayer } from "./use-back-layer";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -49,7 +44,6 @@ export function CellPopover({
   const anchor = useRef<HTMLSpanElement>(null),
     box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<ListPlacement | null>(null);
-  const sheet = useMedia(SHEET_MEDIA);
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const closed = useRef(false),
     discarded = useRef(false);
@@ -117,7 +111,7 @@ export function CellPopover({
   });
   // From there it moves with the cell while the page or the table scrolls
   // (#1189).
-  useFollowScroll(box, sheet ? null : place?.scroll);
+  useFollowScroll(box, place?.scroll);
   // The editor's first field takes the focus once the popover is placed.
   const placed = !!place;
   useEffect(() => {
@@ -198,7 +192,7 @@ export function CellPopover({
             role="dialog"
             aria-label={label}
             data-layer=""
-            className={`fp-select-list cell-popover${place.up ? " up" : ""}${place.fixed ? " fixed" : ""}${sheet ? " cell-popover-sheet" : ""}`}
+            className={`fp-select-list cell-popover${place.up ? " up" : ""}${place.fixed ? " fixed" : ""}`}
             onKeyDown={keyDown}
             onBlur={(e) => left(e.relatedTarget as Node | null)}
             // A press on the popover's background keeps the focus in the
@@ -208,11 +202,6 @@ export function CellPopover({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {sheet && (
-              <div className="cell-popover-title" aria-hidden="true">
-                {label}
-              </div>
-            )}
             {children(() => !discarded.current)}
           </div>,
           place.host,

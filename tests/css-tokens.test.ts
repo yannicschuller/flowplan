@@ -190,3 +190,13 @@ test("--warn keeps 3:1 as a bar on the page, the surface and the bars' track, li
   for (const text of [block(":root {"), block('[data-theme="dark"] {')])
     for (const bg of ["bg", "surface", "hover"]) assert.ok(contrast(token(text, "warn"), token(text, bg)) >= 3, `--warn on --${bg}`);
 });
+
+// Large numbers are read, not looked at (DESIGN.md, #2063): the display face
+// keeps to entrances, a key figure stands in the interface's font.
+test("no rule for numbers uses the display face", () => {
+  const found: string[] = [];
+  for (const { file, css } of sheets)
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      if (/var\(--font-display\)/.test(m[2]) && /tabular-nums/.test(m[2])) found.push(`${file} ${m[1].trim()}`);
+  assert.deepEqual(found, [], "use var(--font-ui), weight 600");
+});

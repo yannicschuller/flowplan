@@ -2,12 +2,12 @@
 // sub-pages of a record that goes to the trash, lib/record-pages.ts).
 // Inside the command transaction.
 import { all, nowText, run } from "./db";
-import { requirePage } from "./permissions";
-import { requireUnlocked } from "./journal-extras";
+import { pageRole, requirePage } from "./permissions";
+import { journalLocked, requireUnlocked } from "./journal-extras";
 import { revokeRecordSharesOfPage } from "./record-share";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
-import { forEachAsync } from "./each-async";
-import type { Identity } from "./types";
+import { filterAsync, forEachAsync } from "./each-async";
+import type { Identity, Page } from "./types";
 
 // The pages moved to the trash, all with the same date (`deletedAt`), so
 // restoring brings them back together. Sub-pages already in the trash stay
@@ -35,4 +35,28 @@ export async function trashPageTree(user: Identity, pageId: string, deletedAt = 
   const { trashWorkflows } = await import("./workflows/store");
   await trashWorkflows(subtree, user.id);
   return subtree;
+}
+
+// Before the question "Its public link ends for good" ("page.trashCheck"):
+// the pages of these trees with a way in from outside that trashPageTree
+// ends and restoring does not bring back – published, a link to the page or
+// to one of its records, a link to collect files. Only what opens now: no
+// expired or paused link, none that a call made for its guests. A page that
+// only goes along in the publication or link of a page above has none.
+// Told are only pages the person may edit and has unlocked; with another one
+// in the tree the trash refuses anyway.
+export async function publicPagesOf(user: Identity, pageIds: string[]): Promise<string[]> {
+  await forEachAsync(pageIds, async (pageId) => await requirePage(user, pageId, true));
+  const now = Date.now();
+  const open = (table: string, where: string) => `EXISTS(SELECT 1 FROM ${table} l WHERE ${where} AND (l.expires_at IS NULL OR l.expires_at>?))`;
+  const pages = await all<Page>(
+    `WITH RECURSIVE tree(id) AS (SELECT id FROM pages WHERE id IN (${pageIds.map(() => "?").join(",")}) UNION SELECT p.id FROM pages p JOIN tree t ON p.parent_id=t.id)
+    SELECT p.* FROM pages p JOIN tree t ON t.id=p.id WHERE p.deleted_at IS NULL AND (
+      (p.public_token IS NOT NULL AND NOT EXISTS(SELECT 1 FROM publications u WHERE u.page_id=p.id AND u.expires_at<=?))
+      OR ${open("share_links", "l.root_id=p.id AND l.call_id IS NULL")}
+      OR ${open("record_shares", "l.page_id=p.id")}
+      OR ${open("collect_links", "l.page_id=p.id AND l.enabled=1")})`,
+    ...pageIds, now, now, now, now,
+  );
+  return (await filterAsync(pages, async (p) => ["editor", "owner"].includes((await pageRole(user, p)) || "") && !(await journalLocked(user, p)))).map((p) => p.id);
 }

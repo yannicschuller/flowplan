@@ -93,8 +93,8 @@ export function MailReader({
   focusOnLoad?: boolean;
   // "Zurückstellen …" (components/mail/organise-ui.tsx).
   onSnooze?: (messages: ListedEnvelope[]) => void;
-  // Back to the list, where list and reader take turns (phones and a
-  // narrow main area: app/mail.css .mail-reader-back).
+  // Back to the list, where list and reader take turns (a narrow main area:
+  // app/mail.css .mail-reader-back; not on phones, whose top bar leads there).
   onBack?: () => void;
   // `draft`: the AI's reply text to start with.
   onReply: (kind: ReplyKind, mail: ParsedMail, draft?: string) => void;
