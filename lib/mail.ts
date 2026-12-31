@@ -590,12 +590,15 @@ export function startMailWorker() {
       } catch (error) {
         console.error("E-Mail-Zusammenfassung fehlgeschlagen", error);
       }
-      // The weekly digest (Monday 07:00 in each person's time zone) goes into
-      // the same queue; loaded lazily, it imports this module.
+    });
+    // The weekly digest (Monday 07:00 in each person's time zone) goes into
+    // the same queue; loaded lazily, it imports this module. A duty of its
+    // own that nothing here waits for: with AI summaries its round is long.
+    void leaderDuty("weekly-digest", async () => {
       await import("./weekly-digest")
         .then((digest) => digest.queueWeeklyDigests())
         .catch((error) => console.error("Wöchentliche Zusammenfassung fehlgeschlagen", error));
-    });
+    }).catch(() => {});
     void dispatchMail();
   }, 60_000);
   runtime.flowplanMailTimer.unref?.();
