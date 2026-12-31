@@ -87,7 +87,7 @@ export function FocusBar({
   };
   const progress = goal ? Math.min(1, words / goal) : 0;
   return (
-    <div ref={bar} className="focus-bar" role="group" aria-label={t("Fokusmodus", "Focus mode")}>
+    <div ref={bar} className="focus-bar" role="region" aria-label={t("Fokusmodus", "Focus mode")}>
       <span className="focus-count">
         <strong>{words.toLocaleString(LOCALE_TAG)}</strong> {t("Wörter", "words")}
         {words - start > 0 && <small>+{(words - start).toLocaleString(LOCALE_TAG)} {t("in dieser Sitzung", "in this session")}</small>}

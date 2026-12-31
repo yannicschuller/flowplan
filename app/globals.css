@@ -31536,8 +31536,9 @@ h3 .block-reactions {
 .sprint-setup svg {
   color: var(--blue);
 }
-.sprint-setup h3 {
+.sprint-setup h2 {
   margin: 0;
+  font-size: var(--text-base);
 }
 .sprints {
   display: grid;
@@ -31582,7 +31583,7 @@ h3 .block-reactions {
   gap: 8px;
   margin-bottom: 10px;
 }
-.sprint-section h3 {
+.sprint-section h2 {
   display: flex;
   align-items: center;
   gap: 8px;

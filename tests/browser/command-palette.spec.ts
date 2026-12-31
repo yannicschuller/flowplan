@@ -39,7 +39,7 @@ test("⌘K runs commands; focus mode counts words towards a goal", async ({ page
   await page.keyboard.type("Eins zwei drei vier fünf");
   await (await openPalette(page)).fill(">fokus");
   await page.getByLabel("Suchen oder Befehl").press("Enter");
-  const bar = page.getByRole("group", { name: "Fokusmodus" });
+  const bar = page.getByRole("region", { name: "Fokusmodus" });
   await expect(bar).toContainText("5 Wörter");
   await expect(page.locator(".sidebar")).toBeHidden();
   await bar.getByLabel("Wortziel").fill("10");
