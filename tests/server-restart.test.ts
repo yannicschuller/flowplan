@@ -43,3 +43,173 @@ test("Flowplan's own answers and other requests pass through", async () => {
   const fresh = worker(() => new Response("<p>fresh</p>", { status: 200, headers: { "X-Flowplan-Build": "b2" } }));
   assert.equal(await (await fresh()).text(), "<p>fresh</p>");
 });
+
+// A device with a connection whose requests get no answer (a home server
+// without the VPN): the whole worker, with a network that answers when told.
+function hangingWorker(extra: Record<string, string> = {}) {
+  const data = new Map<string, Response>(Object.entries({ "/": STORED, "/api/bootstrap?workspace=w": "copy", "/api/pages/p": "copy", ...extra }).map(([key, body]) => [key, new Response(body)]));
+  const files = new Map<string, Response>();
+  const named: Record<string, Map<string, Response>> = { "flowplan-settings": new Map([["/__flowplan-offline", new Response("{}")]]), "flowplan-data-v1": data };
+  const find = (map: Map<string, Response>, key: string) => map.get(key)?.clone();
+  const waiting: { path: string; answer: (response: Response) => void; fail: () => void }[] = [];
+  let listener: (event: unknown) => void = () => {};
+  const context: Record<string, unknown> = {
+    self: { addEventListener: (type: string, l: typeof listener) => type === "fetch" && (listener = l), location: { origin: ORIGIN } },
+    URL,
+    URLSearchParams,
+    Response,
+    setTimeout: (...args: Parameters<typeof setTimeout>) => setTimeout(...args),
+    clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+    fetch: (request: { url: string }) =>
+      new Promise<Response>((resolve, reject) => {
+        const { pathname, search } = new URL(request.url);
+        waiting.push({ path: pathname + search, answer: resolve, fail: () => reject(new TypeError("Failed to fetch")) });
+      }),
+    caches: {
+      open: async (name: string) => {
+        const map = (named[name] ??= new Map());
+        return { match: async (key: string) => find(map, key), put: async (key: string, response: Response) => void map.set(key, response), delete: async (key: string) => map.delete(key) };
+      },
+      match: async (key: string) => find(files, key),
+    },
+  };
+  runInNewContext(readFileSync("public/sw.js", "utf8"), context);
+  // `text` stays undefined while the page still waits for its answer.
+  const ask = (path: string, { mode = "cors", method = "GET", type = "" } = {}) => {
+    const asked: { text?: string; error?: unknown; answered: boolean } = { answered: false };
+    listener({
+      request: { url: ORIGIN + path, mode, method, headers: new Headers(type ? { "content-type": type } : {}) },
+      waitUntil: () => undefined,
+      respondWith: (answer: Promise<Response>) => {
+        asked.answered = true;
+        answer.then(async (r) => (asked.text = await r.text()), (error) => (asked.error = error));
+      },
+    });
+    return asked;
+  };
+  const from = (body: string, init: ResponseInit = {}) => {
+    const response = new Response(body, { ...init, headers: { "X-Flowplan-Build": "b1", ...(init.headers as object) } });
+    return Object.defineProperty(response, "type", { value: "basic" });
+  };
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { ask, waiting, data, files, from, settle, open: () => ask("/", { mode: "navigate" }) };
+}
+
+test("a start without an answer opens the copy after four seconds, and what the page asks for comes from it until the server answers", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const w = hangingWorker();
+  const page = w.open();
+  await w.settle();
+  t.mock.timers.tick(3900);
+  await w.settle();
+  assert.equal(page.text, undefined, "the server still has time");
+  t.mock.timers.tick(100);
+  await w.settle();
+  assert.equal(page.text, STORED);
+  // No waiting again for each of the page's requests; each still goes out.
+  const boot = w.ask("/api/bootstrap?workspace=w"),
+    one = w.ask("/api/pages/p"),
+    unknown = w.ask("/api/pages/not-kept");
+  await w.settle();
+  assert.deepEqual([boot.text, one.text, unknown.text], ["copy", "copy", undefined]);
+  assert.deepEqual(w.waiting.map((r) => r.path), ["/", "/api/bootstrap?workspace=w", "/api/pages/p", "/api/pages/not-kept"]);
+  // An answer of the browser's own cache or of a proxy is none of the server.
+  w.ask("/_next/static/chunks/a.js");
+  w.ask("/api/pages/p");
+  await w.settle();
+  w.waiting.find((r) => r.path.startsWith("/_next/"))!.answer(w.from("script"));
+  w.waiting.findLast((r) => r.path === "/api/pages/p")!.answer(new Response("bad gateway", { status: 502 }));
+  await w.settle();
+  const still = w.ask("/api/pages/p");
+  await w.settle();
+  assert.equal(still.text, "copy");
+  // The first answer ends it, and has renewed the copy.
+  w.waiting[1].answer(w.from("fresh"));
+  await w.settle();
+  assert.equal(await w.data.get("/api/bootstrap?workspace=w")!.clone().text(), "fresh");
+  const later = w.ask("/api/pages/p");
+  await w.settle();
+  assert.equal(later.text, undefined, "waits for the server again");
+  w.waiting.at(-1)!.answer(w.from("now"));
+  await w.settle();
+  assert.equal(later.text, "now");
+});
+
+test("a page that comes late renews the copy; one of a signed-out session or a protected one does not stay in it", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const cases: [string, ResponseInit, string | undefined][] = [
+    ["<p>new app</p>", {}, "<p>new app</p>"],
+    ['<html data-signed-out="">', {}, STORED],
+    ["<p>protected</p>", { headers: { "X-Flowplan-No-Copy": "1" } }, undefined],
+  ];
+  for (const [answer, init, kept] of cases) {
+    const w = hangingWorker();
+    const page = w.open();
+    await w.settle();
+    t.mock.timers.tick(4000);
+    await w.settle();
+    assert.equal(page.text, STORED);
+    w.waiting[0].answer(w.from(answer, init));
+    await w.settle();
+    assert.equal(await w.data.get("/")?.clone().text(), kept);
+    // From now on the server is asked first, which ends the session here too.
+    const next = w.ask("/api/pages/p");
+    await w.settle();
+    assert.equal(next.text, undefined);
+  }
+});
+
+test("without a whole copy, and while one works, an answer is waited for", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // A file of the stored page is missing.
+  const partial = hangingWorker({ "/": '<script src="/_next/static/chunks/a.js"></script>' });
+  const page = partial.open();
+  await partial.settle();
+  t.mock.timers.tick(60_000);
+  await partial.settle();
+  assert.equal(page.text, undefined);
+  partial.waiting[0].answer(partial.from("live"));
+  await partial.settle();
+  assert.equal(page.text, "live");
+  // The app is open: a slow answer to a refresh after an own change is never
+  // replaced by the copy of before it.
+  const w = hangingWorker();
+  const start = w.open();
+  await w.settle();
+  w.waiting[0].answer(w.from("live"));
+  await w.settle();
+  assert.equal(start.text, "live");
+  const refresh = w.ask("/api/bootstrap?workspace=w");
+  await w.settle();
+  t.mock.timers.tick(60_000);
+  await w.settle();
+  assert.equal(refresh.text, undefined);
+});
+
+test("after a change made in a page from the copy, the page reads what the server has", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const upload of [false, true]) {
+    const w = hangingWorker();
+    w.open();
+    await w.settle();
+    t.mock.timers.tick(4000);
+    await w.settle();
+    const change = w.ask("/api/command", { method: "POST", type: upload ? "multipart/form-data; boundary=x" : "application/json" });
+    await w.settle();
+    // An upload passes the worker by, everything else is seen answered.
+    assert.equal(change.answered, !upload);
+    if (!upload) {
+      w.waiting.at(-1)!.answer(w.from("saved"));
+      await w.settle();
+      assert.equal(change.text, "saved");
+    }
+    const refresh = w.ask("/api/bootstrap?workspace=w");
+    await w.settle();
+    assert.equal(refresh.text, undefined);
+    w.waiting.at(-1)!.answer(w.from("after"));
+    await w.settle();
+    assert.equal(refresh.text, "after");
+  }
+});

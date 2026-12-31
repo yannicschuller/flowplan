@@ -143,12 +143,60 @@ async function store(cacheName, key, response) {
     // Not kept; the network answer is used as it is.
   }
 }
+/* A device that has a connection but gets no answer (a home server without the
+   VPN, one bar of reception): a request may hang for a minute and more. The
+   app's page waits this long for the server, then opens from the copy. From
+   there on the copy also answers what the page asks for, until the server
+   answers anything: each request still goes out as well. Only a start sets
+   this. While someone works, a slow answer is waited for: the copy would show
+   the state from before their own change. */
+const START_LIMIT = 4000;
+let unanswered = false;
+// Flowplan has answered, or something that is no proxy's error page.
+function answered(response) {
+  if (!fromProxy(response)) unanswered = false;
+}
+// Files may come from the browser's own cache: those say nothing about the
+// server.
+const fromServer = (key) => key === "/" || key.startsWith("/api/bootstrap") || key.startsWith("/api/pages/");
+// The stored answer to a request; a page only with every file it loads.
+async function storedAnswer(request, cacheName, key, anyCache) {
+  const rows = appRows(key);
+  for (const lookup of rows ? rows.lookups : [key]) {
+    const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
+    if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
+  }
+  return undefined;
+}
+async function copyWhileUnanswered(event, cacheName, key, anyCache) {
+  const { request } = event;
+  const start = request.mode === "navigate";
+  const network = networkFirst(request, cacheName, key, anyCache);
+  if (!start && !unanswered) return network;
+  let done = false;
+  const settled = network.then(
+    () => (done = true),
+    () => (done = true),
+  );
+  if (start) {
+    let timer;
+    await Promise.race([settled, new Promise((resolve) => (timer = setTimeout(resolve, START_LIMIT)))]);
+    clearTimeout(timer);
+  }
+  const cached = done ? undefined : await storedAnswer(request, cacheName, key, anyCache);
+  if (!cached || done) return network;
+  if (start) unanswered = true;
+  // The answer renews the copy, however late it comes; nobody reads it.
+  event.waitUntil(network.then((response) => response.body?.cancel()).catch(() => undefined));
+  return cached;
+}
 // Network first; the stored copy is used only when the network fails. The
 // app's files are looked up in every build's cache: unchanged files keep
 // their names across releases.
 async function networkFirst(request, cacheName, key, anyCache = false) {
   try {
     const response = await fetch(request);
+    if (fromServer(key)) answered(response);
     // A file of an older build the server no longer has (#61): the stored
     // page that asks for it gets it from the copy instead of a 404.
     if (!response.ok && anyCache) {
@@ -176,11 +224,8 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     if (response.ok && response.type === "basic" && keptAs && !(await signedOut(request, response))) await store(cacheName, keptAs, response);
     return response;
   } catch (error) {
-    const rows = appRows(key);
-    for (const lookup of rows ? rows.lookups : [key]) {
-      const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
-      if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
-    }
+    const cached = await storedAnswer(request, cacheName, key, anyCache);
+    if (cached) return cached;
     throw error;
   }
 }
@@ -235,13 +280,27 @@ function fileKey(url) {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   const kind = offlineKind(event.request, url);
+  // What the page writes: once it is answered, the page reads what the server
+  // has now. An upload passes the worker by (its progress is not reported
+  // through one) and ends the use of the copy right away.
+  if (unanswered && url.origin === self.location.origin && event.request.method !== "GET" && event.request.mode !== "navigate") {
+    if (!/^application\/json\b/.test(event.request.headers.get("content-type") || "")) unanswered = false;
+    else
+      event.respondWith(
+        fetch(event.request).then((response) => {
+          answered(response);
+          return response;
+        }),
+      );
+    return;
+  }
   if (!kind || offlineEnabled === false) return;
   event.respondWith(
     (async () => {
       if (!(await offlineReady())) return fetch(event.request);
       if (kind === "drawio") return drawioFile(event.request, url);
-      return networkFirst(
-        event.request,
+      return copyWhileUnanswered(
+        event,
         kind === "static" ? await currentStaticCache() : DATA_CACHE,
         event.request.mode === "navigate" ? "/" : fileKey(url),
         kind === "static",

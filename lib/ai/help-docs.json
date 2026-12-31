@@ -21532,7 +21532,8 @@
     "– {since=0.11.0} Neue Seiten: Dokumente (auch Unterseiten), Datenbanken, Whiteboards und Notizbücher legst du offline wie gewohnt über Neue Seite an – siehe Offline neu anlegen.",
     "– {since=0.11.0} Bilder und Dateien in Dokumenten – neue und bestehende Seiten – bis 25 MB je Datei warten auf dem Gerät und werden hochgeladen, sobald die Verbindung zurück ist.",
     "– Der heutige Journal-Eintrag: Heute in der Seitenleiste, das + neben einem Journal, Heute auf der Journalseite und die Tagesauswahl öffnen den Tag – seine gespeicherte Seite, wenn die Offline-Kopie sie hat, sonst einen Eintrag auf diesem Gerät. Oben steht dann „Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist“. Was du dort schreibst, bleibt auf dem Gerät, auch wenn du die App schließt. Sobald die Verbindung zurück ist, legt Flowplan den Tag wie gewohnt an – mit Vorlage und übernommenen Aufgaben – und fügt deinen Text darin ein; die Seite des Tages öffnet sich an seiner Stelle. Siehe auch Journal.",
-    "– {since=0.10.0} Lernkarten: Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server (Offline lernen)."
+    "– {since=0.10.0} Lernkarten: Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server (Offline lernen).",
+    "Antwortet der Server nicht, obwohl das Gerät ein Netz hat (das VPN ist aus, der Empfang schwach), öffnet sich Flowplan beim Start nach vier Sekunden aus der Offline-Kopie. Sobald der Server antwortet, siehst du wieder den aktuellen Stand. {since=0.18.0}"
    ]
   },
   {
@@ -44420,7 +44421,8 @@
     "– {since=0.11.0} New pages: documents (sub-pages too), databases, whiteboards and notebooks you create offline through New page as usual – see Creating offline.",
     "– {since=0.11.0} Pictures and files in documents – new and existing pages – up to 25 MB per file wait on the device and are uploaded as soon as the connection is back.",
     "– Today's journal entry: Today in the sidebar, the + next to a journal, Today on the journal page and the day picker open the day – its stored page when the offline copy has it, otherwise an entry on this device. The top bar then says \"Offline draft – created once the connection is back\". What you write there stays on the device, also when you close the app. As soon as the connection is back, Flowplan creates the day as usual – with its template and carried-over tasks – and adds your text to it; the day's page opens in its place. See also Journal.",
-    "– {since=0.10.0} Flashcards: decks you studied in the last 14 days you keep studying offline; the ratings wait on the device (\"2 ratings are waiting for the connection\") and go to the server with the connection (Studying offline)."
+    "– {since=0.10.0} Flashcards: decks you studied in the last 14 days you keep studying offline; the ratings wait on the device (\"2 ratings are waiting for the connection\") and go to the server with the connection (Studying offline).",
+    "If the server does not answer although the device has a network (the VPN is off, reception is poor), Flowplan opens from the offline copy four seconds after the start. As soon as the server answers, you see the current state again. {since=0.18.0}"
    ]
   },
   {
