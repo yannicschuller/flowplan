@@ -468,7 +468,11 @@ export function TextMenu({
     if (open || !held.current) return;
     held.current = false;
     const frame = requestAnimationFrame(() => {
-      if (usingKeyboard() && editor && !editor.isDestroyed && (!document.activeElement || document.activeElement === document.body)) editor.view.focus();
+      if (!usingKeyboard() || !editor || editor.isDestroyed) return;
+      // The focus went with the menu: to the page, or to the dialog around
+      // the text, which keeps it inside (a record).
+      const now = document.activeElement;
+      if (!now || (now !== editor.view.dom && now.contains(editor.view.dom))) editor.view.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [open, editor]);

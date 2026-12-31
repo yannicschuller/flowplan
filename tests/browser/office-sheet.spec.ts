@@ -180,7 +180,9 @@ test("a sheet's tab opens its actions from the keyboard and takes the focus back
     await tab.focus();
     await page.keyboard.press(keys);
     await expect(menu).toBeVisible();
-    await expect(menu.locator(":focus")).toHaveCount(1);
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Umbenennen" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(tab).toBeFocused();

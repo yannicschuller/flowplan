@@ -195,7 +195,7 @@ test("a table's row, column and cell menus open with the keyboard alone (#2023)"
   await expect(page.getByRole("menuitem", { name: "Spalte bearbeiten …" })).toBeVisible();
   await page.keyboard.type("Zeile bearbeiten");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("searchbox")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.type("Zeile löschen");
   await page.keyboard.press("Enter");
   await expect.poll(() => texts(page)).toEqual(["Aufgabe Wer Wann", "Planen Anna Mo", "Prüfen Cem Mi"]);
@@ -206,7 +206,7 @@ test("a table's row, column and cell menus open with the keyboard alone (#2023)"
   await page.keyboard.press("Shift+ArrowRight");
   await expect(page.locator(".table-cells-button")).toBeVisible();
   await page.keyboard.press("Alt+F10");
-  await expect(page.getByRole("dialog", { name: "Zellen" }).getByRole("searchbox")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Zellen" }).getByRole("menuitem").first()).toBeFocused();
   await page.keyboard.type("Zellen verbinden");
   await page.keyboard.press("Enter");
   await expect(editor.locator('td[colspan="2"]')).toHaveCount(1);

@@ -171,11 +171,15 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
     await expect(button).toBeFocused();
   };
   await back(wb.getByRole("button", { name: "Ansicht und Aktionen", exact: true }), "Ansicht und Aktionen");
-  await wb.locator(".wb-sticky", { hasText: "Eins" }).click();
+  // One note alone: both are still chosen.
   const bar = wb.getByRole("toolbar", { name: "Element gestalten" });
+  await wb.focus();
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await wb.locator(".wb-sticky", { hasText: "Eins" }).click();
   await back(bar.getByRole("button", { name: "Link", exact: true }), "Link");
   await back(bar.getByRole("button", { name: "Tags", exact: true }), "Tags");
-  await back(bar.getByRole("button", { name: "Mehr Textformate", exact: true }), "Mehr Textformate");
+  await back(bar.getByRole("button", { name: "Mehr", exact: true }), "Mehr Textformate");
   // The note is still chosen: Escape was the popover's.
   await expect(bar).toBeVisible();
   expect(errors).toEqual([]);
