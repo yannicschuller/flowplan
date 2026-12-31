@@ -50,8 +50,9 @@ Object.defineProperties(proto, {
 });
 proto.getBoundingClientRect = function (this: HTMLElement) {
   const box = this.closest<HTMLElement>(".chat-messages");
-  if (!box || box === this) return { top: 0, height: HEIGHT } as DOMRect;
-  return { top: lines(box).indexOf(this) * LINE - box.scrollTop, height: LINE } as DOMRect;
+  const top = !box || box === this ? 0 : lines(box).indexOf(this) * LINE - box.scrollTop;
+  const height = !box || box === this ? HEIGHT : LINE;
+  return { top, height, bottom: top + height } as DOMRect;
 };
 
 const { act, createElement: h } = await import("react");
@@ -72,12 +73,48 @@ globalThis.fetch = (async (url: string) => {
   void document.querySelector(".chat-messages")?.scrollTop;
   if (pathname === "/api/chat/thread") return Response.json({ parent: stored.find((m) => m.id === q.get("message")), replies: [], refs: { users: {}, pages: {} } });
   if (pathname !== "/api/chat/messages") return Response.json({ scheduled: [], channels: [], direct: [] });
+  const limit = Number(q.get("limit")),
+    after = q.get("after"),
+    refs = { users: {}, pages: {} };
+  if (after !== null) {
+    const all = stored.filter((m) => m.seq > Number(after));
+    return Response.json({ channel, messages: all.slice(0, limit), refs, hasNewer: all.length > limit });
+  }
   const all = stored.filter((m) => m.seq < Number(q.get("before") ?? Infinity));
-  return Response.json({ channel, messages: all.slice(-Number(q.get("limit"))), refs: { users: {}, pages: {} }, hasOlder: all.length > Number(q.get("limit")) });
+  return Response.json({ channel, messages: all.slice(-limit), refs, hasOlder: all.length > limit });
 }) as typeof fetch;
 
+const ctx = { workspaceId: "w", me: { id: "me", name: "Ada" }, members: [], spaces: [], writableSpaces: null, pages: [], onOpenPage() {}, navigate() {} } as ChatContext;
+
+// In a high window both ends of the part around the link are near: the older
+// and the newer messages are fetched at once and drawn together.
+test("a linked message far back stays in view when older and newer ones come at once", async () => {
+  Object.assign(globalThis, {
+    IntersectionObserver: class {
+      timer?: ReturnType<typeof setTimeout>;
+      constructor(readonly seen: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { this.timer = setTimeout(() => this.seen([{ isIntersecting: true }]), 0); }
+      disconnect() { clearTimeout(this.timer); }
+    },
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(ChatConversation, { ctx, channelId: CHANNEL, messageId: uuid(60), pane: false, onBack: null })));
+    const box = host.querySelector<HTMLElement>(".chat-messages")!;
+    const seqs = () => lines(box).map((el) => Number(el.getAttribute("data-chat-message")!.slice(-12)));
+    for (const end = Date.now() + 10_000; seqs().length < 200 && Date.now() < end; ) await act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+    assert.deepEqual(seqs(), stored.map((m) => m.seq));
+    const { top, bottom } = lines(box)[59].getBoundingClientRect();
+    assert.ok(top >= 0 && bottom <= HEIGHT, `message 60 at ${top}`);
+  } finally {
+    await act(async () => root.unmount());
+    Reflect.deleteProperty(globalThis, "IntersectionObserver");
+  }
+});
+
 test("the conversation itself, opened from a linked message far back, shows its newest messages", async () => {
-  const ctx = { workspaceId: "w", me: { id: "me", name: "Ada" }, members: [], spaces: [], writableSpaces: null, pages: [], onOpenPage() {}, navigate() {} } as ChatContext;
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

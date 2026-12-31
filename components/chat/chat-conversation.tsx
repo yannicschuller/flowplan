@@ -44,6 +44,13 @@ const MessageToDialog = dynamic(() => loadView(() => import("./chat-dialogs").th
 const RemindDialog = dynamic(() => loadView(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog }))), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => loadView(() => import("../e2ee").then((m) => ({ default: m.E2eeUnlockDialog }))), { ssr: false });
 const nearEnd = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+// How far below the list's top edge a message ends.
+const endOf = (box: HTMLElement, el: Element) => el.getBoundingClientRect().bottom - box.getBoundingClientRect().top;
+// What one reads: the first message in view, and where it ends.
+function reading(box: HTMLElement) {
+  const el = [...box.querySelectorAll("[data-chat-message]")].find((message) => endOf(box, message) > 0);
+  return el ? { id: el.getAttribute("data-chat-message"), end: endOf(box, el) } : null;
+}
 
 export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null }) {
   const t = useT();
@@ -144,7 +151,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const bottom = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastTop = useRef(0);
-  const anchor = useRef<{ first?: string; height: number; top: number } | null>(null);
+  const anchor = useRef<{ first?: string; at: ReturnType<typeof reading> } | null>(null);
   // Newer messages were still to load; something was written meanwhile.
   const behind = useRef(false);
   const toEnd = useRef(false);
@@ -166,12 +173,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     }
     behind.current = conv.hasNewer;
     if (anchor.current) {
-      // Newer messages came before the older ones: measured anew.
-      if (conv.messages[0]?.id === anchor.current.first) anchor.current = { ...anchor.current, height: box.scrollHeight, top: box.scrollTop };
-      else {
-        box.scrollTop = box.scrollHeight - anchor.current.height + anchor.current.top;
-        anchor.current = null;
-      }
+      // Newer messages came before the older ones: the place is still to keep.
+      if (conv.messages[0]?.id === anchor.current.first) return;
+      // By the message, not by the list's height: newer ones can come along,
+      // and a browser may have kept the place already.
+      const { at } = anchor.current;
+      const el = at && box.querySelector(`[data-chat-message="${at.id}"]`);
+      if (el) box.scrollTop += endOf(box, el) - at.end;
+      anchor.current = null;
       return;
     }
     const key = `${channelId}:${target.id ?? ""}`;
@@ -219,7 +228,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting || !conv.hasOlder) return;
-        anchor.current = { first: first.current, height: box.scrollHeight, top: box.scrollTop };
+        anchor.current = { first: first.current, at: reading(box) };
         void conv.loadOlder().then(() => {
           // Nothing came: no place to keep.
           requestAnimationFrame(() => (anchor.current = null));
@@ -651,6 +660,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             if (!near && atEnd.current && box.scrollTop >= lastTop.current) box.scrollTop = box.scrollHeight;
             else atEnd.current = near && !conv.hasNewer;
             lastTop.current = box.scrollTop;
+            // Scrolled on while older messages are on their way.
+            if (anchor.current) anchor.current.at = reading(box);
             if (atEnd.current) markRead();
           }}
         >
