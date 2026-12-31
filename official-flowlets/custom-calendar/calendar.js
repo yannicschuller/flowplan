@@ -4,12 +4,13 @@
 // negative. Weeks run on across months and years, every year is as long as
 // the other. A calendar as the block's state keeps it:
 //   { week: [name], start, months: [{ n: name, d: days }], first, era,
-//     before, format: [{ p: piece, s: style, a: text after it }] }
+//     before, format: [{ p: piece, s: style, a: text after it }],
+//     years: [{ y: year, n: name }] }
 // start: the weekday of day 0 (index into week), first: the first year.
 (function () {
   "use strict";
-  const LIMITS = { week: 40, months: 60, days: 200, format: 12, year: 1000000, day: 1000000000 };
-  const PIECES = ["day", "weekday", "weekdayNumber", "week", "month", "monthNumber", "year", "era"];
+  const LIMITS = { week: 40, months: 60, days: 200, format: 12, years: 300, year: 1000000, day: 1000000000 };
+  const PIECES = ["day", "weekday", "weekdayNumber", "week", "month", "monthNumber", "year", "yearName", "era"];
   // "1", "1st" or "1.": part of the calendar, so everybody reads the same date.
   const NUMBERS = ["day", "weekdayNumber", "week", "monthNumber", "year"];
   const STYLES = ["plain", "th", "dot"];
@@ -31,6 +32,14 @@
     if (!whole(raw.first, -LIMITS.year, LIMITS.year)) return ["first"];
     if (!whole(raw.start, 0, raw.week.length - 1)) return ["start"];
     if (!whole(raw.format.length, 1, LIMITS.format) || raw.format.some((f) => !PIECES.includes(f?.p))) return ["format"];
+    // Names of years came later: a calendar may have none.
+    const named = raw.years ?? [];
+    if (!Array.isArray(named) || named.length > LIMITS.years) return ["broken"];
+    for (const [i, y] of named.entries()) {
+      if (!whole(y?.y, -LIMITS.year, LIMITS.year)) return ["namedYear", i];
+      if (typeof y.n !== "string" || !y.n.trim()) return ["yearName", i];
+      if (named.findIndex((x) => x.y === y.y) < i) return ["yearTwice", i];
+    }
     return null;
   }
   // A calendar to reckon with, or null when the stored one is unusable.
@@ -51,6 +60,7 @@
       era: text(raw.era, 60).trim(),
       before: text(raw.before, 40),
       format: raw.format.map((f) => ({ piece: f.p, style: STYLES.includes(f.s) ? f.s : "plain", after: text(f.a, 40) })),
+      years: new Map((raw.years ?? []).map((y) => [y.y, y.n.trim().slice(0, 60)])),
     };
   }
 
@@ -92,6 +102,21 @@
     );
   }
 
+  // Whether dates are given by weekday and week ("2-ten of 3rd"): where they
+  // are written with the week and without the day of the month.
+  const byWeek = (c) => c.format.some((f) => f.piece === "week") && !c.format.some((f) => f.piece === "day");
+  // The day of the month on a weekday (from 0) of a week (from 1); null when
+  // the month has none there. With `near`, the closest day of that week, or
+  // of the last week the month has.
+  function dayAt(c, { year, month, weekday: column, week }, near = false) {
+    if (!whole(year, -2 * LIMITS.year, 2 * LIMITS.year) || !c.months[month]) return null;
+    const grid = rows(c, { year, month });
+    const row = grid[(near ? Math.min(week, grid.length) : week) - 1] ?? [];
+    let n = row[column] ?? null;
+    if (n === null && near) n = row.filter((x) => x !== null).sort((a, b) => Math.abs(weekday(c, a) - column) - Math.abs(weekday(c, b) - column))[0];
+    return n === null ? null : n - firstOf(c, { year, month }) + 1;
+  }
+
   function numeral(n, style) {
     if (style === "dot") return `${n}.`;
     if (style !== "th") return String(n);
@@ -100,8 +125,12 @@
   }
   function format(c, n) {
     const d = toDate(c, n);
-    const values = { day: d.day, weekday: c.week[d.weekday], weekdayNumber: d.weekday + 1, week: d.week, month: c.months[d.month].name, monthNumber: d.month + 1, year: d.year, era: c.era };
-    return (c.before + c.format.map(({ piece, style, after }) => (NUMBERS.includes(piece) ? numeral(values[piece], style) : values[piece]) + after).join("")).trim();
+    const values = { day: d.day, weekday: c.week[d.weekday], weekdayNumber: d.weekday + 1, week: d.week, month: c.months[d.month].name, monthNumber: d.month + 1, year: d.year, yearName: c.years.get(d.year) ?? "", era: c.era };
+    // A year without a name leaves its piece out, at the end also the text
+    // that leads to it ("2709 the …").
+    const pieces = c.format.filter((f) => f.piece !== "yearName" || values.yearName);
+    const cut = c.format.at(-1).piece === "yearName" && !values.yearName;
+    return (c.before + pieces.map(({ piece, style, after }, i) => (NUMBERS.includes(piece) ? numeral(values[piece], style) : values[piece]) + (cut && i === pieces.length - 1 ? "" : after)).join("")).trim();
   }
   const period = (c, start, end) => (end > start ? `${format(c, start)} – ${format(c, end)}` : format(c, start));
 
@@ -127,5 +156,5 @@
       });
   }
 
-  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, numeral, format, period, shifts, lanes };
+  globalThis.calendar = { LIMITS, PIECES, NUMBERS, STYLES, problem, make, read, weekday, toDate, toNumber, firstOf, addMonths, rows, byWeek, dayAt, numeral, format, period, shifts, lanes };
 })();

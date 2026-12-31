@@ -204,9 +204,20 @@ test("Custom calendar: an event of the database, a new one by clicking a day, bo
   await expect(app.locator(".chip").getByText("Duell <b>")).toBeVisible();
   await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 22, text: "3-ten of 3rd, Tethmarifrin, Jahr 1" }));
   await app.getByRole("button", { name: "Datum von „Duell <b>“ ändern" }).press("Enter");
-  await app.getByRole("spinbutton", { name: "Tag", exact: true }).fill("40");
-  await app.getByRole("spinbutton", { name: "Tag", exact: true }).press("Enter");
+  // Dates written with the week are given by weekday and week.
+  await app.getByRole("combobox", { name: "Woche", exact: true }).selectOption({ label: "4th" });
+  await app.getByRole("combobox", { name: "Wochentag", exact: true }).selectOption({ label: "10-ten" });
+  await app.getByRole("button", { name: "Datum speichern" }).press("Enter");
   await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 39, text: "10-ten of 4th, Tethmarifrin, Jahr 1" }));
+  // A name for the year, as the last piece of a date.
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("button", { name: "Einem Jahr einen Namen geben" }).click();
+  await app.getByRole("textbox", { name: "Name in Zeile 1" }).fill("Jahr der Schreie");
+  await app.getByRole("textbox", { name: "Text nach Stück 4" }).fill(", ");
+  await app.getByRole("button", { name: "Stück hinzufügen" }).click();
+  await app.getByRole("combobox", { name: "Stück 5", exact: true }).selectOption({ label: "Name des Jahres" });
+  await app.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie" })).toBeVisible();
   // The calendar is the block's state: there after loading the page again.
   await expect(page.getByText("Gespeichert").first()).toBeAttached(SLOW);
   await page.waitForTimeout(2500);

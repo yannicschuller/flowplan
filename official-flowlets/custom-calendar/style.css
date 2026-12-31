@@ -104,6 +104,8 @@ legend small { font-weight: 400; }
 .week { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .months { grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); }
 .settings li .days { flex: none; width: 66px; }
+.years { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.settings .years .numbered { flex: none; width: 84px; }
 .pieces li > span.style, .style { flex: none; width: 62px; }
 .settings .kit-icon:disabled { opacity: .3; cursor: default; }
 .settings .kit-icon { font-size: 15px; }

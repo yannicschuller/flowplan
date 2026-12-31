@@ -51,7 +51,7 @@
     cursor = null;
     kit.draw();
   };
-  const yearName = (at) => `${at.year}${cal.era ? ` ${cal.era}` : ""}`;
+  const yearName = (at) => `${at.year}${cal.era ? ` ${cal.era}` : ""}${cal.years.has(at.year) ? `, ${cal.years.get(at.year)}` : ""}`;
   const monthName = (at) => `${cal.months[at.month].name}, ${t("Jahr", "year")} ${yearName(at)}`;
 
   // ---- Calendars to start with ----
@@ -179,24 +179,51 @@
   // ---- A date in three fields ----
   // value: { year, month, day }; year and day as typed, so "" is possible.
   const typed = (e) => (e.target.value === "" ? "" : Number(e.target.value));
-  const toFields = (n) => {
-    const { year, month, day } = C.toDate(cal, n);
-    return { year, month, day };
-  };
+  const toFields = (n) => C.toDate(cal, n);
   const dateFields = (label, value, onchange, focus) =>
     h(
       "div",
       { class: "date", role: "group", "aria-label": label },
-      h("label", null, h("span", null, t("Tag", "Day")), h("input", { class: "fp-input", type: "number", min: 1, max: cal.months[value.month].days, value: value.day, "data-focus": focus, oninput: (e) => onchange({ ...value, day: typed(e) }) })),
+      C.byWeek(cal)
+        ? weekFields(value, onchange, focus)
+        : h("label", null, h("span", null, t("Tag", "Day")), h("input", { class: "fp-input", type: "number", min: 1, max: cal.months[value.month].days, value: value.day, "data-focus": focus, oninput: (e) => onchange({ ...value, day: typed(e) }) })),
       h(
         "label",
         { class: "wide" },
         h("span", null, t("Monat", "Month")),
-        h("select", { class: "kit-select", value: value.month, onchange: (e) => onchange({ ...value, month: Number(e.target.value) }) }, cal.months.map((m, i) => h("option", { value: i }, m.name))),
+        h("select", { class: "kit-select", value: value.month, onchange: (e) => onchange(moved({ ...value, month: Number(e.target.value) })) }, cal.months.map((m, i) => h("option", { value: i }, m.name))),
       ),
-      h("label", null, h("span", null, t("Jahr", "Year")), h("input", { class: "fp-input", type: "number", value: value.year, oninput: (e) => onchange({ ...value, year: typed(e) }) })),
+      h("label", null, h("span", null, t("Jahr", "Year")), h("input", { class: "fp-input", type: "number", value: value.year, oninput: (e) => onchange(moved({ ...value, year: typed(e) })) })),
     );
-  const noDate = ({ month }) => t(`Dieses Datum gibt es nicht: ${cal.months[month].name} hat ${cal.months[month].days} Tage.`, `There is no such date: ${cal.months[month].name} has ${cal.months[month].days} days.`);
+  // "2-ten of 3rd": the weekday and the week of the month instead of the day.
+  function weekFields(value, onchange, focus) {
+    const { style } = cal.format.find((f) => f.piece === "week");
+    const weeks = Math.max(value.week, Number.isInteger(value.year) ? C.rows(cal, value).length : 0);
+    const pick = (label, key, options, more) =>
+      h(
+        "label",
+        null,
+        h("span", null, label),
+        h("select", { class: "kit-select", value: value[key], ...more, onchange: (e) => { const next = { ...value, [key]: Number(e.target.value) }; onchange({ ...next, day: C.dayAt(cal, next) }); } }, options.map(([v, name]) => h("option", { value: v }, name))),
+      );
+    return [
+      pick(t("Wochentag", "Weekday"), "weekday", cal.week.map((name, i) => [i, name]), { "data-focus": focus }),
+      pick(t("Woche", "Week"), "week", Array.from({ length: weeks }, (_, i) => [i + 1, C.numeral(i + 1, style)])),
+    ];
+  }
+  // In another month or year the weekday and week stay, as far as it has them.
+  function moved(value) {
+    if (!C.byWeek(cal)) return value;
+    const day = C.dayAt(cal, value, true);
+    const n = day === null ? null : C.toNumber(cal, { ...value, day });
+    return n === null ? { ...value, day } : { ...value, day, weekday: C.toDate(cal, n).weekday, week: C.toDate(cal, n).week };
+  }
+  const noDate = (value) => {
+    const month = cal.months[value.month];
+    if (!Number.isInteger(value.year)) return t("Das Jahr fehlt noch.", "The year is still missing.");
+    if (C.byWeek(cal) && value.day === null) return t(`Diesen Tag gibt es nicht: In ${month.name} hat Woche ${value.week} kein ${quoted(cal.week[value.weekday])}.`, `There is no such day: week ${value.week} of ${month.name} has no ${quoted(cal.week[value.weekday])}.`);
+    return t(`Dieses Datum gibt es nicht: ${month.name} hat ${month.days} Tage.`, `There is no such date: ${month.name} has ${month.days} days.`);
+  };
 
   // ---- One event in a list, with its date to change ----
   function startMoving(event, around) {
@@ -528,6 +555,7 @@
     month: t("Name des Monats", "Name of the month"),
     monthNumber: t("Nummer des Monats", "Number of the month"),
     year: t("Jahr", "Year"),
+    yearName: t("Name des Jahres", "Name of the year"),
     era: t("Zeitalter", "Era"),
   });
   const wrongText = ([code, i]) =>
@@ -538,6 +566,9 @@
       month: t(`Monat ${i + 1} hat noch keinen Namen.`, `Month ${i + 1} has no name yet.`),
       days: t(`Monat ${i + 1} braucht 1 bis ${C.LIMITS.days} Tage.`, `Month ${i + 1} needs 1 to ${C.LIMITS.days} days.`),
       first: t("Das erste Jahr muss eine ganze Zahl sein.", "The first year must be a whole number."),
+      namedYear: t(`Der Name in Zeile ${i + 1} braucht ein Jahr.`, `The name in line ${i + 1} needs a year.`),
+      yearName: t(`Das Jahr ${draft.years?.[i]?.y} hat noch keinen Namen.`, `Year ${draft.years?.[i]?.y} has no name yet.`),
+      yearTwice: t(`Das Jahr ${draft.years?.[i]?.y} steht zweimal da.`, `Year ${draft.years?.[i]?.y} is there twice.`),
       format: t("Das Datum braucht mindestens ein Stück.", "The date needs at least one piece."),
     })[code] || t("Der Kalender ist noch nicht vollständig.", "The calendar is not complete yet.");
   // Each change is a function of the draft, drawn at once.
@@ -596,6 +627,7 @@
   function saveSettings() {
     const next = structuredClone(draft);
     if (!C.make(next)) return;
+    next.years?.sort((a, b) => a.y - b.y);
     const before = state.data.cal;
     // Where the calendar stood may be a month that no longer exists.
     if (!state.change((d) => (d.cal = next))) return;
@@ -610,6 +642,14 @@
     const sum = draft.months.reduce((n, m) => n + (Number(m.d) || 0), 0);
     const after = wrong ? [] : consequences(next, dated);
     const names = pieces();
+    const years = draft.years ?? [];
+    // The story's year first, then one after the other.
+    const nameYear = () => {
+      const used = years.map((y) => y.y).filter(Number.isInteger);
+      const now = cal && storyToday() !== null ? C.toDate(cal, storyToday()).year : draft.first;
+      kit.focus(`year-name-${years.length}`);
+      edit((d) => (d.years = [...years, { y: used.includes(now) || !Number.isInteger(now) ? Math.max(...used, 0) + 1 : now, n: "" }]));
+    };
     return h(
       "section",
       { key: "settings", class: "settings", "aria-label": t("Kalender einrichten", "Set up the calendar") },
@@ -658,6 +698,26 @@
         { key: "years" },
         h("legend", null, t("Jahre", "Years")),
         h("div", { class: "date" }, h("label", null, h("span", null, t("Erstes Jahr", "First year")), input(t("Erstes Jahr", "First year"), draft.first, (d, v) => (d.first = v), { type: "number", step: 1 })), h("label", { class: "wide" }, h("span", null, t("Zeitalter (freiwillig)", "Era (optional)")), input(t("Zeitalter", "Era"), draft.era, (d, v) => (d.era = v)))),
+        years.length > 0 &&
+          h(
+            "ol",
+            { class: "years" },
+            years.map((y, i) =>
+              h(
+                "li",
+                null,
+                input(t(`Jahr in Zeile ${i + 1}`, `Year in line ${i + 1}`), y.y, (d, v) => (d.years[i].y = v), { type: "number", step: 1, class: "fp-input numbered", "data-focus": `year-${i}` }),
+                input(t(`Name in Zeile ${i + 1}`, `Name in line ${i + 1}`), y.n, (d, v) => (d.years[i].n = v), { placeholder: t("Jahr der Schreie", "Year of Screams"), "data-focus": `year-name-${i}` }),
+                icon(t(`Name in Zeile ${i + 1} löschen`, `Delete the name in line ${i + 1}`), "×", () => edit((d) => d.years.splice(i, 1))),
+              ),
+            ),
+          ),
+        h(
+          "div",
+          { class: "kit-row" },
+          button(t("Einem Jahr einen Namen geben", "Give a year a name"), nameYear, { disabled: years.length >= C.LIMITS.years }),
+          years.length > 0 && !draft.format.some((f) => f.p === "yearName") && h("small", { class: "fp-muted" }, t("Im Datum steht er mit dem Stück „Name des Jahres“.", "Dates show it with the piece “Name of the year”.")),
+        ),
       ),
       h(
         "fieldset",

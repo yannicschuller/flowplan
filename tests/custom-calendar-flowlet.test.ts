@@ -17,6 +17,8 @@ type Module = {
   toNumber(c: Calendar, date: Fields): number | null;
   addMonths(c: Calendar, at: { year: number; month: number }, by: number): { year: number; month: number };
   rows(c: Calendar, at: { year: number; month: number }): (number | null)[][];
+  byWeek(c: Calendar): boolean;
+  dayAt(c: Calendar, at: { year: number; month: number; weekday: number; week: number }, near?: boolean): number | null;
   numeral(n: number, style: string): string;
   format(c: Calendar, n: number): string;
   period(c: Calendar, start: number, end: number): string;
@@ -115,6 +117,38 @@ test("dates as text: pieces, numerals, the text between them", () => {
   assert.equal(C.period(c, 0, 0), "on W1, 1st of M1 (1.) 1492 DR");
   assert.match(C.period(c, 0, 1), / – /);
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map((n) => C.numeral(n, "th")), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
+});
+
+test("names of years: in the date, and nothing left over without one", () => {
+  const named = (format: object[]) => C.make(raw(10, [40], { first: 2708, years: [{ y: 2709, n: " Year of Screams " }], format }))!;
+  const end = named([{ p: "month", a: ", " }, { p: "year", a: " the " }, { p: "yearName", a: "!" }]);
+  assert.equal(C.format(end, 40), "M1, 2709 the Year of Screams!");
+  assert.equal(C.format(end, 0), "M1, 2708");
+  const middle = named([{ p: "month", a: ", " }, { p: "yearName", a: ", " }, { p: "year" }]);
+  assert.deepEqual([C.format(middle, 40), C.format(middle, 0)], ["M1, Year of Screams, 2709", "M1, 2708"]);
+  assert.equal(C.format(named([{ p: "yearName" }]), 0), "");
+  const wrong = (years: unknown) => C.problem(raw(7, [30], { years }));
+  assert.equal(wrong([]), null);
+  assert.deepEqual([wrong("x"), wrong([{ y: "", n: "A" }]), wrong([{ y: 1, n: " " }]), wrong([{ y: 1, n: "A" }, { y: 1, n: "B" }]), wrong([null])], [["broken"], ["namedYear", 0], ["yearName", 0], ["yearTwice", 1], ["namedYear", 0]]);
+});
+
+test("a date by weekday and week: every day has one, the others do not exist", () => {
+  assert.equal(C.byWeek(tendays), true);
+  assert.equal(C.byWeek(uneven), false);
+  assert.equal(C.dayAt(tendays, { year: 2764, month: 0, weekday: 7, week: 3 }), 28);
+  for (const c of [tendays, uneven, C.make(raw(10, [3, 25]))!])
+    for (let n = -c.length; n < 2 * c.length; n++) {
+      const d = C.toDate(c, n);
+      assert.equal(C.dayAt(c, d), d.day);
+      assert.equal(C.dayAt(c, d, true), d.day);
+    }
+  // The holiday of one day: only its own weekday, but near any other.
+  const holiday = C.toDate(uneven, 31);
+  assert.equal(C.dayAt(uneven, { ...holiday, weekday: (holiday.weekday + 1) % 7 }), null);
+  assert.equal(C.dayAt(uneven, { ...holiday, weekday: (holiday.weekday + 1) % 7, week: 4 }, true), 1);
+  assert.equal(C.dayAt(tendays, { year: 1, month: 0, weekday: 0, week: 5 }), null);
+  assert.equal(C.dayAt(tendays, { year: 1, month: 0, weekday: 0, week: 5 }, true), 31);
+  assert.equal(C.dayAt(tendays, { year: "" as unknown as number, month: 0, weekday: 0, week: 1 }, true), null);
 });
 
 test("what an unusable calendar is missing", () => {
