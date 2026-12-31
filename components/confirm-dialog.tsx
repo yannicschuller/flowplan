@@ -23,6 +23,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
 
 // "danger": the confirming button red; "ask": the primary one; "prompt": a
 // text field above the buttons, its value the answer (null: cancelled).
@@ -35,7 +36,7 @@ type Kind = "danger" | "ask" | "prompt" | "which";
 // `choices`: a few ways to make what is named, the first one chosen; each
 // with the name it suggests, taken over as long as nothing was typed.
 type Choices = { label: string; list: { name: string; value: string }[]; onChoose: (index: number) => void };
-type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; values?: { label: string; text: string }[]; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
+type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; values?: { label: string; text: string }[]; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; choices?: Choices; resolve: (answer: string | null) => void; returnTo: FocusMark };
 // The safe button's label: the question's own, else "Abbrechen" – or
 // "Zurück" when the confirming button is already called "Abbrechen".
 export function dismissLabel(confirm: string, dismiss: string | undefined, t: (de: string, en: string) => string) {
@@ -45,9 +46,8 @@ export function dismissLabel(confirm: string, dismiss: string | undefined, t: (d
 }
 
 let current: Question | null = null;
-// Where the focus goes once the dialog has closed (Radix returns it only to
-// a Dialog.Trigger, and this dialog has none).
-let returnTo: HTMLElement | null = null;
+// Where the focus goes once the dialog has closed (./dialog-focus.ts).
+let returnTo: FocusMark = [];
 let serial = 0;
 let hosts = 0;
 const listeners = new Set<() => void>();
@@ -56,18 +56,6 @@ const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-
-// What had the focus when the question was asked – for an entry of a
-// dropdown (which closes now), the dropdown's trigger.
-function focusOrigin() {
-  const active = document.activeElement as HTMLElement | null;
-  const menu = active?.closest<HTMLElement>("[role=menu], [data-radix-menu-content]");
-  if (menu) {
-    const trigger = menu.getAttribute("aria-labelledby");
-    return trigger ? document.getElementById(trigger) : null;
-  }
-  return active && active !== document.body ? active : null;
-}
 
 // Escape while a question is open cancels it, heard on the window before
 // anyone else. Radix adds the question's layer only a render after the
@@ -99,7 +87,7 @@ function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: 
   if (current?.kind === "which") return which.then(() => ask(kind, text, confirm, value, maxLength, dismiss, extra));
   settle(false);
   return new Promise<string | null>((resolve) => {
-    current = { id: ++serial, kind, text, confirm, dismiss, value, maxLength, ...extra, resolve, returnTo: focusOrigin() };
+    current = { id: ++serial, kind, text, confirm, dismiss, value, maxLength, ...extra, resolve, returnTo: markFocus() };
     // Added while the Escape that asked is still on its way: listeners added
     // to the window then do not hear that one, only the next.
     window.addEventListener("keydown", escape, true);
@@ -205,9 +193,8 @@ export function ConfirmHost() {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const target = returnTo;
-            returnTo = null;
-            if (target?.isConnected) target.focus({ preventScroll: true });
+            returnFocus(returnTo, event.target as Element | null);
+            returnTo = [];
           }}
         >
           <form

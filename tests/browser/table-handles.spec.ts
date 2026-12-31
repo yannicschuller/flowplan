@@ -184,3 +184,30 @@ test("on a phone a tap into a cell shows the handles and the + bars", async ({ p
   await sheet.getByRole("menuitem", { name: "Zeile darunter einfügen" }).tap();
   await expect(editor.locator("table tr")).toHaveCount(5);
 });
+
+test("a table's row, column and cell menus open with the keyboard alone (#2023)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "a keyboard");
+  const { editor } = await tablePage(page, "Tabelle mit Tasten", TABLE);
+  await editor.locator("td", { hasText: "Ben" }).click();
+  // Esc chooses the table, "/" opens its menu, which leads to the row's.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("menuitem", { name: "Spalte bearbeiten …" })).toBeVisible();
+  await page.keyboard.type("Zeile bearbeiten");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.type("Zeile löschen");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => texts(page)).toEqual(["Aufgabe Wer Wann", "Planen Anna Mo", "Prüfen Cem Mi"]);
+  await expect(editor).toBeFocused();
+  // Cells selected with the keyboard: Alt + F10 opens their menu.
+  await editor.locator("td", { hasText: "Anna" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator(".table-cells-button")).toBeVisible();
+  await page.keyboard.press("Alt+F10");
+  await expect(page.getByRole("dialog", { name: "Zellen" }).getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.type("Zellen verbinden");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator('td[colspan="2"]')).toHaveCount(1);
+});

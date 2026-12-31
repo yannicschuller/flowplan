@@ -2617,7 +2617,7 @@
    "heading": "Nachrichten bearbeiten",
    "anchor": "nachrichten-bearbeiten",
    "paragraphs": [
-    "Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur ihre Werkzeuge: Reagieren, Im Thread antworten und ⋯.",
+    "Über einer Nachricht erscheinen beim Darüberfahren oder mit der Tastatur (↑/↓, Enter) {since=0.17.2} ihre Werkzeuge: Reagieren, Im Thread antworten und ⋯.",
     "Im Menü ⋯ Was passiert",
     "Bearbeiten Eigene Nachrichten bleiben für immer bearbeitbar; sie zeigen dann „(bearbeitet)“.",
     "Als Aufgabe Ein Eintrag in deiner Erfassungsdatenbank mit dem Text und einem Link zurück zur Nachricht – ohne eine solche fragt Flowplan nach der Datenbank.",
@@ -6153,7 +6153,7 @@
     "Fußnote /fußnote, /footnote Nummerierte Anmerkung am Seitenende (Fußnoten)",
     "Literaturzitat /literaturzitat, /cite Quelle zitieren – DOI, BibTeX oder Zotero (Zitate)",
     "Literaturverzeichnis /literatur, /bibliography Alle zitierten Werke als Liste",
-    "Tabellen: Tabellen sind kompakt – niedrige Zeilen, linksbündige Kopfzeile, so breit wie ihr Inhalt (gezogene Spaltenbreiten bleiben). Zeigst du auf eine Spaltengrenze, erscheint eine blaue Linie; zieh sie, um die Spalte breiter oder schmaler zu machen. {since=0.9.6} Zeigst du auf eine Zelle, erscheinen zwei Griffe ⋮⋮: links am Rand ihrer Zeile und oben am Rand ihrer Spalte. Ein Klick wählt die Zeile oder Spalte aus (blau umrandet) und öffnet ihr Menü: Suchfeld, Farbe (Text oder Hintergrund), Zeile darüber/darunter einfügen bzw. Spalte links/rechts einfügen, Duplizieren (⌘ D), Inhalt löschen, Zeile/Spalte löschen, Kopfzeile bzw. Kopfspalte, Beschriftung und In Datenbank umwandeln. Ziehst du einen Griff, verschiebst du die Zeile oder Spalte – eine Linie zeigt, wo sie landet; die Kopfzeile bleibt dabei die erste Zeile. Mit ausgewählter Zeile verschiebt ⌘ ⇧ ↑/↓ sie (⌘ ⇧ ←/→ eine Spalte). Die +-Leisten unter der Tabelle und an ihrem rechten Rand fügen eine Zeile bzw. Spalte am Ende an. Ziehst du über mehrere Zellen, bekommt die Auswahl oben rechts einen Knopf mit Farbe, Inhalt löschen, Zellen verbinden und Zelle teilen. Zeilen über verbundene Zellen hinweg und Spalten in Tabellen mit verbundenen Zellen lassen sich nicht verschieben. Auf Smartphone und Tablet erscheinen Griffe und +-Leisten an der Zelle, in die du tippst; das Menü öffnet sich als Blatt von unten. Zellfarben bleiben im Markdown-Export erhalten (als Kommentar vor der Tabelle, den andere Programme ignorieren) und werden beim Import wieder zu Farben. Tab springt zur nächsten Zelle und legt in der letzten Zelle eine neue Zeile an.",
+    "Tabellen: Tabellen sind kompakt – niedrige Zeilen, linksbündige Kopfzeile, so breit wie ihr Inhalt (gezogene Spaltenbreiten bleiben). Zeigst du auf eine Spaltengrenze, erscheint eine blaue Linie; zieh sie, um die Spalte breiter oder schmaler zu machen. {since=0.9.6} Zeigst du auf eine Zelle, erscheinen zwei Griffe ⋮⋮: links am Rand ihrer Zeile und oben am Rand ihrer Spalte. Ein Klick wählt die Zeile oder Spalte aus (blau umrandet) und öffnet ihr Menü: Suchfeld, Farbe (Text oder Hintergrund), Zeile darüber/darunter einfügen bzw. Spalte links/rechts einfügen, Duplizieren (⌘ D), Inhalt löschen, Zeile/Spalte löschen, Kopfzeile bzw. Kopfspalte, Beschriftung und In Datenbank umwandeln. Ziehst du einen Griff, verschiebst du die Zeile oder Spalte – eine Linie zeigt, wo sie landet; die Kopfzeile bleibt dabei die erste Zeile. Mit ausgewählter Zeile verschiebt ⌘ ⇧ ↑/↓ sie (⌘ ⇧ ←/→ eine Spalte). Die +-Leisten unter der Tabelle und an ihrem rechten Rand fügen eine Zeile bzw. Spalte am Ende an. Ziehst du über mehrere Zellen, bekommt die Auswahl oben rechts einen Knopf mit Farbe, Inhalt löschen, Zellen verbinden und Zelle teilen. Zeilen über verbundene Zellen hinweg und Spalten in Tabellen mit verbundenen Zellen lassen sich nicht verschieben. Auf Smartphone und Tablet erscheinen Griffe und +-Leisten an der Zelle, in die du tippst; das Menü öffnet sich als Blatt von unten. Zellfarben bleiben im Markdown-Export erhalten (als Kommentar vor der Tabelle, den andere Programme ignorieren) und werden beim Import wieder zu Farben. Tab springt zur nächsten Zelle und legt in der letzten Zelle eine neue Zeile an. Ohne Maus, in Dokumenten: Esc wählt die Tabelle aus, / öffnet ihr Menü mit Zeile bearbeiten … und Spalte bearbeiten …. {since=0.17.2}",
     "Tabelle in Datenbank umwandeln: Wird aus einer Tabelle mehr, wählst du im Menü eines Zeilen- oder Spaltengriffs In Datenbank umwandeln. Flowplan legt daraus eine Datenbank unter dem Dokument an und setzt an die Stelle der Tabelle eine eingebettete Ansicht davon. Die erste Zeile liefert die Spaltennamen, die erste Spalte wird zum Titel der Einträge. Die übrigen Spalten bekommen ihren Typ aus den ausgefüllten Zellen: Zahl (mit deutschem oder englischem Trennzeichen), Datum (2026-11-04 oder 04.11.2026), Checkbox (✓, x, ja/nein, yes/no, true/false), URL, sonst Text. Benannt wird die Datenbank nach der Beschriftung der Tabelle, sonst nach der nächsten Überschrift darüber, sonst „Tabelle“. Mit ⌘/Strg Z kommt die Tabelle zurück. Umwandeln lassen sich Tabellen bis 80 Spalten und 5.000 Zeilen, größere importierst du als CSV. Die Datenbank selbst hat kein festes Limit. In verschlüsselten Bereichen gibt es den Punkt nicht; in einem Datenbankeintrag landet die neue Datenbank unter dem Eintrag.",
     "Tastatur ausblenden (Handy): Beim Schreiben sitzt die Formatierungsleiste über der Bildschirmtastatur. Der letzte Knopf rechts, Tastatur ausblenden, schließt die Tastatur, damit du mehr vom Dokument siehst; Text und Cursorposition bleiben. Ein Tipp in den Text holt sie zurück. Im Inhalt eines Datenbank-Eintrags sitzt die Leiste beim Schreiben genauso über der Tastatur. Bei allen anderen Textfeldern – Titel von Seiten, Datenbanken und Einträgen, Tags, Eigenschaften, der Name im Dialog Neue Seite, Suchfelder, Kommentare – erscheint derselbe Knopf als runder Knopf rechts direkt über der Tastatur. Das gilt im Browser und in den Apps."
    ]
@@ -10240,7 +10240,7 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert zuerst das Feld.",
+    "Das Suchfeld oben filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
     "– Kombinationen ohne ⌘, Strg oder ⌥ (wie ?) wirken nur außerhalb von Textfeldern und dem Editor.",
@@ -10284,6 +10284,7 @@
     "⌘ ⇧ ← / → Bei ausgewählter Tabellenspalte: Spalte nach links / rechts",
     "⌘ D Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte",
     "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}",
+    "⌥ F10 Textmenü öffnen, bei ausgewählten Tabellenzellen deren Menü {since=0.17.2}",
     "⌘ A Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6}",
     "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden – ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
     "⌘ ⌥ Enter In einer Überschrift: ihren Abschnitt ein- oder ausklappen; in einem aufklappbaren Block: ihn ein- oder ausklappen",
@@ -22531,7 +22532,7 @@
     "Taste Wirkung",
     "Tab / Umschalt Tab zwischen Knoten",
     "Pfeiltasten (mit Umschalt weiter) gewählten Knoten verschieben",
-    "Enter / Esc Panel öffnen / schließen",
+    "Enter / Esc ins Panel des Knotens / zurück zum Knoten, noch einmal schließt es {since=0.17.2}",
     "A Knoten anhängen",
     "C verbinden mit …",
     "Entf löschen",
@@ -25510,14 +25511,14 @@
    "heading": "Working with messages",
    "anchor": "working-with-messages",
    "paragraphs": [
-    "Hovering a message, or reaching it with the keyboard, shows its tools: React, Reply in thread and ⋯.",
+    "Hovering a message, or reaching it by keyboard (↑/↓, Enter) {since=0.17.2}, shows its tools: React, Reply in thread and ⋯.",
     "In the ⋯ menu What happens",
     "Edit Your own messages stay editable for good; they then show \"(edited)\".",
-    "As a task A record in your capture database with the text and a link back to the message – without one, Flowplan asks for the database.",
+    "As a task A record in your capture database with the text and a link back to the message – without one, Flowplan asks for one.",
     "As a page A document in the channel's space with the text and a link back.",
     "Remind me later In one hour, three hours, tomorrow or next Monday at 9:00 a reminder arrives in your inbox.",
     "Pin The message joins the pinned messages (the pin in the conversation's header).",
-    "Copy link A link that opens exactly this message.",
+    "Copy link A link to this message.",
     "Delete Your own messages; whoever manages the space deletes others' too. The place stays as \"This message was deleted\", the thread stays.",
     "What was made shows as a link below it."
    ]
@@ -29046,7 +29047,7 @@
     "Footnote /footnote, /fußnote Numbered note at the end of the page (Footnotes)",
     "Citation /cite, /citation Cite a source – DOI, BibTeX or Zotero (Citations)",
     "Bibliography /bibliography, /references All cited works as a list",
-    "Tables: tables are compact – low rows, a left-aligned header, as wide as their content (dragged column widths stay). Point at a column border to see a blue line; drag it to make the column wider or narrower. {since=0.9.6} Point at a cell and two handles ⋮⋮ appear: on the left edge of its row and on the top edge of its column. A click selects the row or column (outlined in blue) and opens its menu: a search field, Colour (text or background), Insert row above/below or Insert column left/right, Duplicate (⌘ D), Clear contents, Delete row/column, Header row or Header column, Caption and Convert to database. Drag a handle to move the row or column – a line shows where it lands; the header row stays the first row. With a row selected, ⌘ ⇧ ↑/↓ moves it (⌘ ⇧ ←/→ a column). The + bars below the table and at its right edge add a row or a column at the end. Drag across several cells and the selection gets a button at its top right with Colour, Clear contents, Merge cells and Split cell. Rows across merged cells, and columns in tables with merged cells, cannot be moved. On phones and tablets the handles and + bars belong to the cell you tap; the menu opens as a sheet from the bottom. Cell colours survive the Markdown export (as a comment before the table that other tools ignore) and come back as colours on import. Tab moves to the next cell and adds a row in the last one.",
+    "Tables: tables are compact – low rows, left-aligned header, as wide as their content (dragged column widths stay). Point at a column border to see a blue line; drag it to make the column wider or narrower. {since=0.9.6} Point at a cell and two handles ⋮⋮ appear: on the left edge of its row and on the top edge of its column. A click selects the row or column (outlined in blue) and opens its menu: a search field, Colour (text or background), Insert row above/below or Insert column left/right, Duplicate (⌘ D), Clear contents, Delete row/column, Header row or Header column, Caption and Convert to database. Drag a handle to move the row or column – a line shows where it lands; the header row stays the first row. With a row selected, ⌘ ⇧ ↑/↓ moves it (⌘ ⇧ ←/→ a column). The + bars below and right of the table add a row or column. Selecting several cells shows a button at the top right with Colour, Clear contents, Merge cells and Split cell. Rows across merged cells, and columns in tables with merged cells, cannot be moved. On phones and tablets the handles and + bars belong to the cell you tap; the menu opens as a sheet from the bottom. Cell colours survive Markdown export and import (as a comment before the table that other tools ignore). Tab moves to the next cell and adds a row in the last one. In documents, Esc, then / opens the table's menu with Edit row … and Edit column …. {since=0.17.2}",
     "Convert a table to a database: when a table outgrows itself, choose Convert to database in the menu of a row or column handle. Flowplan creates a database from it below the document and puts an embedded view of it where the table was. The first row gives the column names, the first column becomes the records' titles. The other columns get their type from the filled cells: number (German or English separators), date (2026-11-04 or 04.11.2026), checkbox (✓, x, yes/no, ja/nein, true/false), URL, otherwise text. The database is named after the table's caption, else the nearest heading above it, else \"Table\". ⌘/Ctrl Z brings the table back. Tables of up to 80 columns and 5,000 rows can be converted; import larger ones as CSV. The database itself has no fixed limit. Encrypted spaces don't offer it; in a database record the new database is placed below the record.",
     "Hiding the keyboard (phone): while you write, the formatting bar sits above the on-screen keyboard. Its last button on the right, Hide keyboard, closes the keyboard so you see more of the document; the text and the cursor position stay. A tap into the text brings it back. In the content of a database record the bar sits above the keyboard in the same way while you write. For every other text field – titles of pages, databases and records, tags, properties, the name in the New page dialog, search fields, comments – the same button appears as a round button on the right, just above the keyboard. This works in the browser and in the apps."
    ]
@@ -33129,8 +33130,8 @@
    "heading": "Your own shortcuts",
    "anchor": "your-own-shortcuts",
    "paragraphs": [
-    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
-    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
+    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? in the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button, then press the new combination – Esc cancels. It applies at once, for your account on all devices.",
+    "The search field at the top filters by action or keys – Ctrl, Cmd and ⌘ are the same, as are Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
     "– Combinations without ⌘, Ctrl or ⌥ (like ?) only work outside text fields and the editor.",
@@ -33174,6 +33175,7 @@
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
     "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
     "Esc Select the block with the cursor (selecting several blocks); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6}",
+    "⌥ F10 Open the text menu, with table cells selected their menu {since=0.17.2}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
     "⌘ C / ⌘ X With blocks selected: copy / cut the blocks – ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
@@ -45410,7 +45412,7 @@
     "Key Action",
     "Tab / Shift Tab between nodes",
     "Arrow keys (further with Shift) move the selected node",
-    "Enter / Esc open / close the panel",
+    "Enter / Esc into the node's panel / back to the node, once more closes it {since=0.17.2}",
     "A append a node",
     "C connect to …",
     "Delete delete",

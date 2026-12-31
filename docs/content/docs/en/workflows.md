@@ -151,7 +151,7 @@ Content archives and the [instance move](/move-instance) take workflows along wi
 | --- | --- |
 | <kbd>Tab</kbd> / ++Shift Tab++ | between nodes |
 | Arrow keys (further with <kbd>Shift</kbd>) | move the selected node |
-| <kbd>Enter</kbd> / <kbd>Esc</kbd> | open / close the panel |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | into the node's panel / back to the node, once more closes it {since=0.17.2} |
 | <kbd>A</kbd> | append a node |
 | <kbd>C</kbd> | connect to … |
 | <kbd>Delete</kbd> | delete |

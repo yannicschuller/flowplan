@@ -183,8 +183,11 @@ test("transitions: chosen for a slide, for all of them, taken back and played", 
   await room(page).focus();
   await page.keyboard.press("Escape");
   await menu.click();
-  await entry("Schieben").click();
+  const kind = (name: string) => page.getByRole("menuitemradio", { name });
+  await kind("Schieben").click();
   await menu.click();
+  await expect(kind("Schieben")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
   await entry("Für alle Folien übernehmen").click();
   await menu.click();
   await expect(entry("Für alle Folien übernehmen")).toHaveAttribute("aria-disabled", "true");

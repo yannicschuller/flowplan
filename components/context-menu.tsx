@@ -1,5 +1,5 @@
 "use client";
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { loadView } from "./load-view";
 import { safeInsets } from "./safe-area";
 import { useMedia } from "./use-media";
@@ -7,6 +7,9 @@ import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { phoneChunk } from "@/lib/phone-chunk";
 import { useBackLayer } from "./use-back-layer";
 import { onWindowResize } from "./window-resize";
+import { markFocus, returnFocus } from "./dialog-focus";
+import { menuItems } from "./menu-keys";
+import { nextMenuIndex } from "@/lib/menu-keys";
 
 // The phone's sheet loads when a menu first opens there: the Modal
 // (components/ui.tsx) stays out of the pages that only import this file
@@ -38,8 +41,9 @@ export function ContextMenu(props: ContextMenuProps) {
   return <FloatingContextMenu {...props} />;
 }
 
-// At the pointer: arrow keys move, Escape, scrolling or a click elsewhere
-// close it.
+// At the pointer: arrow keys, Home and End move; Escape, Tab, scrolling or a
+// click elsewhere close it. The focus goes back to where it was, unless the
+// chosen entry or the caller moved it.
 function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -55,8 +59,13 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
     document.addEventListener("keydown", key);
     window.addEventListener("scroll", scrolled, true);
     const unwatch = onWindowResize({ close: shut });
-    menu.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus();
+    const el = menu.current;
+    // Opened with nothing focused (a right click on something that takes no
+    // focus): nowhere to go back to.
+    const opener = document.activeElement === document.body ? [] : markFocus(el);
+    if (el) menuItems(el)[0]?.focus();
     return () => {
+      returnFocus(opener, el);
       document.removeEventListener("mousedown", away, true);
       document.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scrolled, true);
@@ -64,13 +73,23 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
     };
   }, []);
   useBackLayer(true, onClose);
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Closed before the browser moves on: Tab goes on from where the menu
+    // was opened.
+    if (e.key === "Tab") return onClose();
+    const items = menuItems(e.currentTarget);
+    const next = nextMenuIndex(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+    if (next === null) return;
+    e.preventDefault();
+    items[next].focus();
+  };
   // Stays inside the window and out of its safe areas (notch, home indicator).
   const height = items.length * 36;
   const safe = safeInsets();
   const left = Math.max(8 + safe.left, Math.min(x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 240 - safe.right));
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
   return (
-    <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} style={{ position: "fixed", left, top }}>
+    <div ref={menu} className="dropdown record-menu" role="menu" aria-label={label} data-layer="" style={{ position: "fixed", left, top }} onKeyDown={onKeyDown}>
       {items.map((item, index) =>
         item === "separator" ? (
           <div key={index} className="dropdown-separator" />
@@ -85,12 +104,6 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
             onClick={() => {
               if (!item.keepOpen) onClose();
               item.run();
-            }}
-            onKeyDown={(e) => {
-              const all = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") || [])];
-              const i = all.indexOf(e.currentTarget);
-              if (e.key === "ArrowDown") (e.preventDefault(), all[(i + 1) % all.length]?.focus());
-              if (e.key === "ArrowUp") (e.preventDefault(), all[(i - 1 + all.length) % all.length]?.focus());
             }}
           >
             {item.icon}

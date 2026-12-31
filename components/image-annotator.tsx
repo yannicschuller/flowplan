@@ -73,6 +73,7 @@ import {
   type Shape,
 } from "@/lib/image-markup-edit";
 import { Modal } from "./ui";
+import { useToolbarKeys } from "./toolbar-keys";
 import { shortcutLetter } from "@/lib/keymap";
 
 export { parseShapes, shapeHit, type Shape };
@@ -188,6 +189,7 @@ export function ImageAnnotator({
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // Markings are drawn on the original; an image without one is its own.
   const base = original || src;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -993,7 +995,7 @@ export function ImageAnnotator({
   return (
     <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
       <div className="annotator">
-        <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
+        <div ref={toolbarKeys} className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
             {tools.map(([id, label, icon]) => (
               <button

@@ -10283,7 +10283,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: image or sticker",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/notebook/notebook-insert.tsx"],
+    covers: ["components/notebook/notebook-insert.tsx", "components/ink/ink-menu.tsx"],
     steps: async (page) => {
       await button(page, "Insert picture or sticker").click();
       await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();

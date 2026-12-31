@@ -152,6 +152,10 @@
   background: var(--blue-light);
   color: var(--accent-strong);
 }
+/* Its tint instead of the check of radio items (app/option-colors.css). */
+.os-widths .dropdown-item[role="menuitemradio"][aria-checked="true"][data-on]::after {
+  content: none;
+}
 .os-shapes {
   display: grid;
   grid-template-columns: repeat(4, 44px);

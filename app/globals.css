@@ -275,6 +275,32 @@ input:is([type="checkbox"], [type="radio"]):focus-visible {
 html[data-modality="pointer"] :is(button, a, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"], [role="button"]):focus-visible {
   outline: none !important;
 }
+/* The entry of a menu or list the arrow keys are on: the ring of the
+   buttons, inside its edge – the hover grey alone is hardly to be seen
+   (1.2:1). One rule for all of them; menus of real buttons without a style
+   of their own have the ring already. */
+html[data-modality="keyboard"] :is(
+    .dropdown-item[data-highlighted],
+    .fp-select-option.active,
+    .people-picker-option.active,
+    .move-target-option.active,
+    .code-language-option.active,
+    .palette-option.active,
+    .slash-menu-list > button[data-active="true"],
+    .reference-list button[data-active="true"],
+    .block-menu-item:focus-visible,
+    .ai-model-list [role="option"]:focus-visible,
+    .meeting-option:is(.active, :focus-visible),
+    .chat-suggest li.active,
+    .tag-picker-list li.active,
+    .viewer3d-menu button:focus-visible,
+    .wb-rack-table tbody tr:focus-visible,
+    .sheet-border[data-highlighted],
+    .os-shape[data-highlighted]
+  ) {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 
 /* ---------- Text selection ----------
    Only meaningful text can be selected and copied: a long press on the tab
@@ -7969,9 +7995,16 @@ td:hover .link-cell-edit,
   cursor: pointer;
   outline: none;
 }
+.color-swatch[aria-checked="true"] {
+  border-color: currentcolor;
+  box-shadow: inset 0 0 0 1px currentcolor;
+}
 .color-swatch[data-highlighted] {
   border-color: var(--blue);
   box-shadow: 0 0 0 1px var(--blue);
+}
+.color-swatch[aria-checked="true"][data-highlighted] {
+  box-shadow: inset 0 0 0 1px currentcolor, 0 0 0 1px var(--blue);
 }
 .color-swatches .color-swatch {
   font-size: var(--text-base);
@@ -25187,7 +25220,7 @@ button.task-assignee {
 }
 .slash-menu-empty {
   margin: 0;
-  padding: 10px;
+  padding: 4px 16px 16px;
   font-size: var(--text-md);
   color: var(--muted);
 }
@@ -28011,7 +28044,7 @@ h3 .block-reactions {
   align-items: center;
   gap: 9px;
 }
-.text-menu-sub .text-menu-sub-item > span {
+.text-menu-sub .text-menu-sub-item > span:not(.text-menu-sub-check) {
   flex: 1;
 }
 .text-menu-sub .text-menu-sub-item.active {
@@ -35747,6 +35780,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   content: none;
 }
 .document-editor sup.footnote-ref.ProseMirror-selectednode,
+.document-editor sup.meeting-cite.ProseMirror-selectednode,
+.document-editor sup.meeting-cite:focus-visible,
 .document-editor sup.footnote-ref:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
@@ -35988,6 +36023,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     0 18px 40px -12px var(--shade-25);
   animation: ai-panel-in var(--motion-fast) var(--ease-standard) both;
 }
+/* The panel itself has the focus while the answer is written. */
+.ai-writer:focus-visible {
+  outline: none;
+}
 @keyframes ai-panel-in {
   from {
     opacity: 0;
@@ -36054,7 +36093,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
 }
-.ai-writer-actions button[role="menuitem"] {
+.ai-writer-actions button.ai-writer-action {
   display: grid;
   justify-content: start;
   justify-items: start;
@@ -36064,11 +36103,11 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   text-align: left;
   transition: background-color var(--motion-base) var(--ease-out, ease);
 }
-.ai-writer-actions button[role="menuitem"]:focus-visible {
+.ai-writer-actions button.ai-writer-action:focus-visible {
   background: var(--hover);
 }
 @media (hover: hover) {
-  .ai-writer-actions button[role="menuitem"]:hover {
+  .ai-writer-actions button.ai-writer-action:hover {
     background: var(--hover);
   }
 }
@@ -36596,7 +36635,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .ProseMirror .ai-inserted {
     background: none;
   }
-  .ai-writer-actions button[role="menuitem"] {
+  .ai-writer-actions button.ai-writer-action {
     transition: none;
   }
 }
@@ -45509,6 +45548,7 @@ label.ws-search input {
 /* Presenting */
 .notebook-presentation {
   position: fixed;
+  outline: none;
   z-index: 2147483000;
   inset: 0;
   display: flex;

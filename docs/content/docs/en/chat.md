@@ -71,16 +71,16 @@ While someone is writing, "Olga is typing …" shows under the conversation (and
 
 ## Working with messages {since=0.14.0}
 
-Hovering a message, or reaching it with the keyboard, shows its tools: **React**, **Reply in thread** and **⋯**.
+Hovering a message, or reaching it by keyboard (<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd>) {since=0.17.2}, shows its tools: **React**, **Reply in thread** and **⋯**.
 
 | In the **⋯** menu | What happens |
 |---|---|
 | **Edit** | Your own messages stay editable for good; they then show "(edited)". |
-| **As a task** | A record in your capture database with the text and a link back to the message – without one, Flowplan asks for the database. |
+| **As a task** | A record in your capture database with the text and a link back to the message – without one, Flowplan asks for one. |
 | **As a page** | A document in the channel's space with the text and a link back. |
 | **Remind me later** | In one hour, three hours, tomorrow or next Monday at 9:00 a reminder arrives in your inbox. |
 | **Pin** | The message joins the pinned messages (the pin in the conversation's header). |
-| **Copy link** | A link that opens exactly this message. |
+| **Copy link** | A link to this message. |
 | **Delete** | Your own messages; whoever manages the space deletes others' too. The place stays as "This message was deleted", the thread stays. |
 
 What was made shows as a link below it.

@@ -30,7 +30,15 @@ export function Palette({ onPick, autoFocus = false, triggers = true, compact = 
   }, [query, t, triggers]);
   const flat = groups.flatMap((g) => g.items);
   useEffect(() => setActive(0), [query]);
+  // Chosen with the arrows: into view (not under the pointer, which would move the list).
+  const byKey = useRef(false);
+  useEffect(() => {
+    if (!byKey.current) return;
+    byKey.current = false;
+    search.current?.closest(".wf-palette")?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   const key = (e: KeyboardEvent) => {
+    byKey.current = e.key === "ArrowDown" || e.key === "ArrowUp";
     if (e.key === "ArrowDown") setActive((a) => Math.min(flat.length - 1, a + 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(0, a - 1));
     else if (e.key === "Enter" && flat[active]) onPick(flat[active].type);

@@ -104,10 +104,12 @@ export function Menu({ label, trigger, children, className = "", grid, align: si
     </Dropdown.Root>
   );
 }
+// With `checked` (also false) one of several choices.
 export function Item({ icon, children, hint, checked, danger, disabled, onSelect, keep }: { icon?: ReactNode; children: ReactNode; hint?: string; checked?: boolean; danger?: boolean; disabled?: boolean; onSelect: () => void; keep?: boolean }) {
   return (
     <Dropdown.Item
       className={`dropdown-item${danger ? " danger" : ""}`}
+      {...(checked === undefined ? {} : { role: "menuitemradio", "aria-checked": checked })}
       disabled={disabled}
       onSelect={(event) => {
         if (keep) event.preventDefault();
@@ -117,7 +119,7 @@ export function Item({ icon, children, hint, checked, danger, disabled, onSelect
       {icon}
       <span>{children}</span>
       {hint && <span className="sheet-menu-hint">{hint}</span>}
-      {checked !== undefined && (checked ? <Check className="sheet-menu-check" aria-label="✓" /> : null)}
+      {checked && <Check className="sheet-menu-check" data-state="checked" aria-hidden />}
     </Dropdown.Item>
   );
 }
@@ -130,7 +132,7 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
     [recent, setRecent] = useState(loadRecentColors),
     [picked, setPicked] = useState(/^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : "#1c6fd6");
   const one = (colour: string) => (
-    <Dropdown.Item key={colour} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
+    <Dropdown.Item key={colour} className="sheet-swatch" role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
   );
   if (own)
     return (
@@ -341,6 +343,8 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
             <Dropdown.Item
               key={colour}
               className="sheet-swatch"
+              role="menuitemradio"
+              aria-checked={line.colour === colour}
               ref={swatch(colour)}
               aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)}
               data-active={line.colour === colour || undefined}

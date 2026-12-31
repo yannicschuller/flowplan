@@ -65,6 +65,7 @@ import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { SideTools, speak, stopSpeaking } from "./speak";
 import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useDialogFocus } from "../dialog-focus";
 
 // The scratchpad brings the ink engine: loaded when it is first opened.
 const Scratchpad = dynamic(() => loadView(() => import("./scratchpad")), { ssr: false });
@@ -304,9 +305,7 @@ export function FocusSession({
       setPhase("done");
     });
   }, [load]);
-  useEffect(() => {
-    root.current?.focus();
-  }, []);
+  useDialogFocus(root);
   useEffect(() => {
     const visibility = () => {
       const now = performance.now();

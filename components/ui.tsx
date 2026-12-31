@@ -26,6 +26,7 @@ import { keepDialogForLayer } from "./layer-host";
 import { noteCreated } from "@/lib/page-mode-client";
 import { noteLocked } from "@/lib/unlock-signal";
 import { usingKeyboard } from "./input-modality";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   X,
@@ -227,7 +228,16 @@ export function Modal({
     [notice, setNotice] = useState<{ text: string; copy?: string } | null>(null),
     content = useRef<HTMLDivElement>(null),
     alertRef = useRef<HTMLDivElement>(null),
-    overlay = useRef<HTMLDivElement>(null);
+    overlay = useRef<HTMLDivElement>(null),
+    opener = useRef<FocusMark>([]),
+    pressedInside = useRef(false);
+  // Noted as it happens: what was pressed may be gone with the click.
+  useEffect(() => {
+    if (!open) return;
+    const press = (event: PointerEvent) => void (pressedInside.current = !!content.current?.contains(event.target as Node | null));
+    document.addEventListener("pointerdown", press, true);
+    return () => document.removeEventListener("pointerdown", press, true);
+  }, [open]);
   // One message at a time: the newer one replaces the other.
   const showAlert = useCallback((e: ShownError | null) => {
     setAlert(e);
@@ -237,6 +247,9 @@ export function Modal({
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const contentRef = useCallback((node: HTMLDivElement | null) => {
     content.current = node;
+    // Here already: with a field that has autoFocus, onOpenAutoFocus is
+    // never called.
+    if (node) opener.current = markFocus(node);
     setElement(node);
   }, []);
   useSheetDrag(element, sheet && open, { onDismiss: onClose, media: SHEET_MEDIA, backdrop: () => overlay.current });
@@ -308,8 +321,12 @@ export function Modal({
             // one: taken from it, what is typed went into the page.
             if (content.current && content.current !== event.target) return event.preventDefault();
             onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            returnFocus(opener.current, event.target as Element | null);
           }}
           onOpenAutoFocus={(event) => {
+            opener.current = markFocus(content.current);
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented) return;
             // A field with autoFocus had it already, and the dialog below (a
@@ -327,6 +344,9 @@ export function Modal({
             content.current?.focus({ preventScroll: true });
           }}
           onInteractOutside={(event) => {
+            // In the dialog, only not in its part of React's tree: a file
+            // viewer drawn in it (components/viewer-layer.tsx).
+            if (pressedInside.current) return event.preventDefault();
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
@@ -392,7 +412,8 @@ function activeDialog() {
   const el = sink?.el();
   if (!sink || !el || typeof document === "undefined") return null;
   const focus = document.activeElement;
-  return !focus || focus === document.body || el.contains(focus) ? sink : null;
+  // In a file viewer drawn in the dialog the message would stand behind it.
+  return !focus || focus === document.body || (el.contains(focus) && focus.closest('[aria-modal="true"]') === el) ? sink : null;
 }
 // `background`: a request the reader did not ask for (a revalidation, a
 // refresh): when it failed only because the device is offline, the offline

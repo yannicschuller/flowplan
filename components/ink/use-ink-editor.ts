@@ -514,7 +514,7 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
       const ed = ref.current;
       if (!ed || panelInk !== panel) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog]")) return;
+      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog], [role=menu]")) return;
       const mod = event.metaKey || event.ctrlKey;
       const k = shortcutLetter(event);
       if (mod && k === "z") {

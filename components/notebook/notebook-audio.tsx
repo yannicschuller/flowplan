@@ -31,7 +31,7 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { api, downloadBlob, Modal } from "../ui";
-import { useMenuPlacement } from "../ink/menu-placement";
+import { InkMenu } from "../ink/ink-menu";
 import type { InkEditor } from "../ink/use-ink-editor";
 import { addChunk, durable, pendingSessions, removeSession, saveSession, sessionBlob, type StoredSession } from "./audio-store";
 import { clientToPage } from "@/lib/ink/coords";
@@ -53,7 +53,6 @@ import {
 } from "@/lib/ink/audio-sync";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { useBackLayer } from "../use-back-layer";
 
 type Info = { recordings: NotebookRecording[]; canEdit: boolean; room: number | null; chunkBytes: number };
 type Live = {
@@ -111,7 +110,6 @@ export function useNotebookAudio({
   onError: (message: string) => void;
 }) {
   const t = useT();
-  const placeMenu = useMenuPlacement();
   const base = `/api/pages/${pageId}/recordings`;
   const [info, setInfo] = useState<Info | null>(null);
   const [status, setStatusState] = useState<Status>({ kind: "idle" });
@@ -593,24 +591,6 @@ export function useNotebookAudio({
   }, [scroller, seekMode]);
 
   // ---- The menu ----
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-audio-anchor")) setMenu(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setMenu(false);
-    };
-    document.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", escape, true);
-    return () => {
-      document.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", escape, true);
-    };
-  }, [menu]);
-  useBackLayer(menu, () => setMenu(false));
   const download = async (recording: NotebookRecording) => {
     setMenu(false);
     try {
@@ -666,7 +646,7 @@ export function useNotebookAudio({
         <Microphone size={18} weight={recordingNow ? "fill" : "regular"} />
       </button>
       {menu && (
-        <div ref={placeMenu} className="ink-menu notebook-menu notebook-menu-end notebook-audio-menu" role="menu" aria-label={t("Aufnahmen", "Recordings")}>
+        <InkMenu label={t("Aufnahmen", "Recordings")} className="notebook-menu notebook-menu-end notebook-audio-menu" orientation="both" close={() => setMenu(false)}>
           {mayRecord && (
             <button type="button" role="menuitem" className="notebook-audio-record" disabled={status.kind !== "idle" && status.kind !== "failed"} onClick={() => void start()}>
               <span className="notebook-audio-dot" aria-hidden="true" /> {recordingNow ? t("Aufnahme läuft …", "Recording …") : t("Aufnahme starten", "Start recording")}
@@ -675,9 +655,9 @@ export function useNotebookAudio({
           {recordings.length === 0 ? (
             <p className="notebook-audio-empty">{t("Noch keine Aufnahmen. Während einer Aufnahme Geschriebenes erscheint beim Abspielen im Takt.", "No recordings yet. What you write during a recording appears in step when it plays.")}</p>
           ) : (
-            <ul className="notebook-audio-list" aria-label={t("Aufnahmen dieses Notizbuchs", "Recordings of this notebook")}>
+            <ul className="notebook-audio-list" role="group" aria-label={t("Aufnahmen dieses Notizbuchs", "Recordings of this notebook")}>
               {recordings.map((r) => (
-                <li key={r.id} className={current?.id === r.id ? "is-current" : undefined}>
+                <li key={r.id} role="none" className={current?.id === r.id ? "is-current" : undefined}>
                   <button type="button" role="menuitem" className="notebook-audio-item" onClick={() => open(r)}>
                     <Play size={15} weight="fill" />
                     <span className="notebook-audio-name">
@@ -688,13 +668,14 @@ export function useNotebookAudio({
                     </span>
                   </button>
                   <span className="notebook-audio-actions">
-                    <button type="button" className="icon-button" aria-label={t(`„${r.name}“ herunterladen`, `Download “${r.name}”`)} title={t("Herunterladen", "Download")} onClick={() => void download(r)}>
+                    <button type="button" role="menuitem" className="icon-button" aria-label={t(`„${r.name}“ herunterladen`, `Download “${r.name}”`)} title={t("Herunterladen", "Download")} onClick={() => void download(r)}>
                       <DownloadSimple size={15} />
                     </button>
                     {mayRecord && (
                       <>
                         <button
                           type="button"
+                          role="menuitem"
                           className="icon-button"
                           aria-label={t(`„${r.name}“ umbenennen`, `Rename “${r.name}”`)}
                           title={t("Umbenennen", "Rename")}
@@ -702,7 +683,7 @@ export function useNotebookAudio({
                         >
                           <PencilSimple size={15} />
                         </button>
-                        <button type="button" className="icon-button danger" aria-label={t(`„${r.name}“ löschen`, `Delete “${r.name}”`)} title={t("Löschen", "Delete")} onClick={() => (setMenu(false), setDeleting(r))}>
+                        <button type="button" role="menuitem" className="icon-button danger" aria-label={t(`„${r.name}“ löschen`, `Delete “${r.name}”`)} title={t("Löschen", "Delete")} onClick={() => (setMenu(false), setDeleting(r))}>
                           <Trash size={15} />
                         </button>
                       </>
@@ -712,7 +693,7 @@ export function useNotebookAudio({
               ))}
             </ul>
           )}
-        </div>
+        </InkMenu>
       )}
     </div>
   ) : null;

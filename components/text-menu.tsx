@@ -86,12 +86,14 @@ import {
   ListChecks,
 } from "@phosphor-icons/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent } from "./menu-sheet";
+import { ColourItems, FormatMenuContent } from "./format-menus";
+import { menuItems } from "./menu-keys";
+import { nextMenuIndex } from "@/lib/menu-keys";
+import { takeEscape } from "./layer-host";
+import { usingKeyboard } from "./input-modality";
 import { NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/lib/block-turn";
-import { highlightColors, textColors } from "@/lib/text-marks";
-import { blockColorLabels } from "@/lib/block-colors";
 import { CLEARED_MARKS, currentTextBlock, sameKind, type TextBlockKind } from "@/lib/text-menu-turn";
 import type { AiAvailability } from "./ai-context";
 import { hasLatexText } from "@/lib/chat-paste";
@@ -117,8 +119,9 @@ import { onWindowResize } from "./window-resize";
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
 // a selection made by touch (#917) – below the handles, clear of the
-// system's selection bar (lib/text-menu-placement.ts touchMenuTop).
-type Place = { x: number; y: number; bottom?: number; mode: "selection" | "context"; touch?: boolean };
+// system's selection bar (lib/text-menu-placement.ts touchMenuTop). `enter`:
+// asked for with the keyboard, so the focus goes into the menu.
+type Place = { x: number; y: number; bottom?: number; mode: "selection" | "context"; touch?: boolean; enter?: boolean };
 // The space between a selection and the menu.
 const GAP = 10;
 
@@ -204,8 +207,6 @@ export function TextMenu({
   tools?: TextMenuTools;
 }) {
   const t = useT();
-  // The swatches' names, translated (#1294).
-  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const [place, setPlace] = useState<Place | null>(null);
@@ -230,6 +231,8 @@ export function TextMenu({
   // Where a right click has the menu open now (not a long press).
   const contextAt = useRef<{ x: number; y: number } | null>(null);
   contextAt.current = place?.mode === "context" && !place.touch ? place : null;
+  // The next request for a menu gets the browser's own.
+  const browserMenu = useRef(false);
   useEffect(() => {
     if (!editor) return;
     // After selecting with the mouse or keyboard: above the selection.
@@ -243,12 +246,12 @@ export function TextMenu({
     // its spelling suggestions. The menu goes at the press already – where it
     // had to move over the pointer (at the window's edge) it would take the
     // click instead of the text.
-    let browserMenu = false;
     const onPointerDown = (event: PointerEvent) => {
       lastInput = pointerInput(event.pointerType, coarse);
       const right = event.button === 2 || (event.button === 0 && event.ctrlKey);
-      browserMenu = right && lastInput === "mouse" && sameSpot(contextAt.current, { x: event.clientX, y: event.clientY });
-      if (!browserMenu) return;
+      menuKey = false;
+      browserMenu.current = right && lastInput === "mouse" && sameSpot(contextAt.current, { x: event.clientX, y: event.clientY });
+      if (!browserMenu.current) return;
       if (menu.current) menu.current.style.display = "none";
       setPlace(null);
     };
@@ -359,28 +362,47 @@ export function TextMenu({
         return null;
       }
     };
+    // With the keyboard: the context menu key and Shift + F10 (as the
+    // browser's contextmenu event), or Alt + F10, also where no such key is.
+    let menuKey = false;
+    const openByKey = (mode: Place["mode"]) => {
+      const box = selectionBox();
+      setSpelling(mode === "context" && editableRef.current ? misspelledAt(editor.state.selection.from) : null);
+      setPlace(mode === "context" ? { x: box.x, y: box.bottom, mode, enter: true } : { ...box, mode, enter: true });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      menuKey = event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+      if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !inEditor(event)) return;
+      const { selection } = editor.state;
+      if (selection instanceof NodeSelection || selection instanceof CellSelection) return;
+      event.preventDefault();
+      openByKey(selection.empty ? "context" : "selection");
+    };
     const onContext = (event: MouseEvent) => {
       // A file card's right click opens its block's menu (#796).
-      if (event.shiftKey || event.defaultPrevented || !inEditor(event)) return;
+      const keyed = menuKey;
+      menuKey = false;
+      if ((event.shiftKey && !keyed) || event.defaultPrevented || !inEditor(event)) return;
       // Images, videos and embedded files keep the browser's own menu
       // (copy image, save image …).
       if ((event.target as HTMLElement | null)?.closest?.("img, video, audio, canvas, iframe, object, embed")) return;
       // A long press (#917): the browser selects the word and shows its
       // handles and its own bar – nothing of that is prevented, and the
       // menu waits until the selection has settled (settle).
-      if (longPressContext((event as Partial<PointerEvent>).pointerType, lastInput)) {
+      if (!keyed && longPressContext((event as Partial<PointerEvent>).pointerType, lastInput)) {
         longPress = { x: event.clientX, y: event.clientY };
         setPlace(null);
         settle();
         return;
       }
       // The context menu key sends no press: the menu is still open then.
-      if (browserMenu || sameSpot(contextAt.current, { x: event.clientX, y: event.clientY })) {
-        browserMenu = false;
+      if (browserMenu.current || sameSpot(contextAt.current, { x: event.clientX, y: event.clientY })) {
+        browserMenu.current = false;
         setPlace(null);
         return;
       }
       event.preventDefault();
+      if (keyed) return openByKey("context");
       // Right click outside the selection moves the caret there first.
       const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
       const { from, to } = editor.state.selection;
@@ -409,6 +431,7 @@ export function TextMenu({
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("mousedown", onMouseDown, true);
     document.addEventListener("mouseup", onMouseUp);
+    document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("keyup", onKeyUp);
     document.addEventListener("contextmenu", onContext);
     editor.on("selectionUpdate", onSelection);
@@ -417,6 +440,7 @@ export function TextMenu({
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("mousedown", onMouseDown, true);
       document.removeEventListener("mouseup", onMouseUp);
+      document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("contextmenu", onContext);
       editor.off("selectionUpdate", onSelection);
@@ -434,6 +458,24 @@ export function TextMenu({
     floatingMenuOpened(dom, "text");
     return onOtherFloatingMenu(dom, "text", close);
   }, [open, editor, close]);
+  // Asked for with the keyboard: the focus goes in, and back to the text when
+  // the menu closes with it (unless what was chosen took it).
+  const held = useRef(false);
+  useEffect(() => {
+    if (place?.enter && menu.current) menuItems(menu.current)[0]?.focus({ preventScroll: true });
+  }, [place]);
+  useEffect(() => {
+    if (open || !held.current) return;
+    held.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (!usingKeyboard() || !editor || editor.isDestroyed) return;
+      // The focus went with the menu: to the page, or to the dialog around
+      // the text, which keeps it inside (a record).
+      const now = document.activeElement;
+      if (!now || (now !== editor.view.dom && now.contains(editor.view.dom))) editor.view.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, editor]);
   useEffect(() => {
     if (!place) return;
     const outside = (event: MouseEvent) => {
@@ -443,7 +485,15 @@ export function TextMenu({
       // Its lists open beside it (components/text-menu.tsx subMenu).
       if (!menu.current?.contains(target) && !target?.closest?.(".text-menu-sub")) close();
     };
-    const key = (event: KeyboardEvent) => event.key === "Escape" && !(event.target as HTMLElement | null)?.closest?.(".text-menu-sub") && close();
+    // Only the menu, not a dialog around the text; its lists take their own.
+    // Outside a dialog, Escape in the text also chooses the block.
+    const unescape = takeEscape((event) => {
+      const target = event.target as Node;
+      const text = !!editor && !editor.isDestroyed && editor.view.dom.contains(target);
+      if (!text && target !== document.body && !menu.current?.contains(target)) return false;
+      close();
+      if (text && !editor.view.dom.closest('[role="dialog"]')) return false;
+    });
     const typing = (event: KeyboardEvent) => {
       // Not for keys in the menu's own lists (their type-ahead).
       if (menu.current?.contains(event.target as Node) || (event.target as HTMLElement | null)?.closest?.(".text-menu-sub")) return;
@@ -452,7 +502,6 @@ export function TextMenu({
     document.addEventListener("mousedown", outside, true);
     // A block handle cancels the press, so no mousedown follows it.
     document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
     // A selection menu follows its text (also the one a long press opened,
     // #917) – it moves with the document while it scrolls
@@ -468,7 +517,7 @@ export function TextMenu({
     return () => {
       document.removeEventListener("mousedown", outside, true);
       document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", key);
+      unescape();
       document.removeEventListener("keydown", typing);
       window.removeEventListener("scroll", moved, true);
       unwatch();
@@ -720,34 +769,45 @@ export function TextMenu({
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
-        <MenuContent
+        <FormatMenuContent
           className="dropdown text-menu-sub"
           side="bottom"
           align="start"
           sideOffset={6}
           // Clear of the notch and the home indicator (#708).
           collisionPadding={safeCollisionPadding()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {props.children}
-        </MenuContent>
+        </FormatMenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>
   );
-  const subItem = (label: string, icon: React.ReactNode, action: () => void, active = false, key?: string) => (
-    <Dropdown.Item
-      key={key ?? label}
-      className={`dropdown-item text-menu-sub-item${active ? " active" : ""}`}
-      onSelect={() => {
+  // `active`: something that is on or off, with `one` one of a choice.
+  const subItem = (label: string, icon: React.ReactNode, action: () => void, active?: boolean, one = false) => {
+    const props = {
+      className: `dropdown-item text-menu-sub-item${active ? " active" : ""}`,
+      onSelect: () => {
         action();
         close();
-      }}
-    >
-      {icon}
-      <span>{label}</span>
-      {active && <Check size={14} className="text-menu-sub-check" aria-hidden />}
-    </Dropdown.Item>
-  );
+      },
+    };
+    if (active === undefined)
+      return (
+        <Dropdown.Item key={label} {...props}>
+          {icon}
+          <span>{label}</span>
+        </Dropdown.Item>
+      );
+    return (
+      <Dropdown.CheckboxItem key={label} {...props} checked={active} role={one ? "menuitemradio" : "menuitemcheckbox"}>
+        {icon}
+        <span>{label}</span>
+        <Dropdown.ItemIndicator className="text-menu-sub-check">
+          <Check size={14} aria-hidden />
+        </Dropdown.ItemIndicator>
+      </Dropdown.CheckboxItem>
+    );
+  };
   // A result's row: inserting it after the selection; the button at its
   // end copies it (a sibling, so Tab reaches it and Enter on either does
   // only its own thing).
@@ -831,6 +891,25 @@ export function TextMenu({
       {icon}
     </button>
   );
+  // Its entries stand in rows: all four arrows go through them in order, and
+  // so does Tab, which leaves a menu only with Escape (the text takes it).
+  const menuKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Not from its lists, which are elsewhere in the page.
+    if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+    if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      // A second time: the browser's menu, as with the right button (#1689).
+      browserMenu.current = true;
+      close();
+      return editor.view.focus();
+    }
+    const items = menuItems(event.currentTarget);
+    const key = event.key === "Tab" ? (event.shiftKey ? "ArrowUp" : "ArrowDown") : event.key;
+    const next = nextMenuIndex(key, items.indexOf(document.activeElement as HTMLElement), items.length, "both");
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[next].focus();
+  };
   return (
     <div
       ref={menu}
@@ -838,6 +917,14 @@ export function TextMenu({
       className={`text-menu ${place.mode}${below ? " below" : ""}${place.touch ? " touch" : ""}`}
       role="menu"
       aria-label={t("Textmenü", "Text menu")}
+      // Also from its lists (React's tree): they belong to it.
+      onFocus={() => {
+        held.current = true;
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget) held.current = false;
+      }}
+      onKeyDown={menuKeys}
       onMouseDown={(e) => {
         if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
       }}
@@ -916,7 +1003,7 @@ export function TextMenu({
               children: (
                 <>
                   <Dropdown.Label className="text-menu-sub-label">{t("Umwandeln in", "Turn into")}</Dropdown.Label>
-                  {turnLabels.map(([kind, label, icon]) => subItem(label, icon, () => turnInto(kind), sameKind(kind, current.kind)))}
+                  {turnLabels.map(([kind, label, icon]) => subItem(label, icon, () => turnInto(kind), sameKind(kind, current.kind), true))}
                   <Dropdown.Item
                     className="dropdown-item text-menu-sub-item"
                     onSelect={() => {
@@ -938,51 +1025,21 @@ export function TextMenu({
               trigger: <Palette size={16} />,
               children: (
                 <div className="color-menu">
-                  <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
-                  <div className="color-swatches">
-                    {textColors.map(([id, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
-                        title={colorNames[id]}
-                        style={{ color }}
-                        onSelect={() => {
-                          chain().setTextColor(color).run();
-                          close();
-                        }}
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
-                  <div className="color-swatches">
-                    {highlightColors.map(([id, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
-                        title={colorNames[id]}
-                        style={{ background: color }}
-                        onSelect={() => {
-                          chain().setHighlight({ color }).run();
-                          close();
-                        }}
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => {
+                  <ColourItems
+                    editor={editor}
+                    onText={(color) => {
+                      chain().setTextColor(color).run();
+                      close();
+                    }}
+                    onHighlight={(color) => {
+                      chain().setHighlight({ color }).run();
+                      close();
+                    }}
+                    onClear={() => {
                       chain().unsetTextColor().unsetHighlight().run();
                       close();
                     }}
-                  >
-                    {t("Farben entfernen", "Remove colours")}
-                  </Dropdown.Item>
+                  />
                 </div>
               ),
             })}
@@ -1026,7 +1083,7 @@ export function TextMenu({
                   {subItem(t("Verdecken (Spoiler)", "Hide (spoiler)"), <EyeSlash size={16} />, () => chain().toggleMark("spoiler").run(), editor.isActive("spoiler"))}
                   {editor.schema.marks.cloze &&
                     (editor.isActive("cloze")
-                      ? subItem(t("Lücke entfernen", "Remove cloze"), <Cards size={16} />, () => chain().unsetCloze().run(), true)
+                      ? subItem(t("Lücke entfernen", "Remove cloze"), <Cards size={16} />, () => chain().unsetCloze().run())
                       : (
                         <>
                           {subItem(t("Als Lücke (neue Nummer)", "As cloze (new number)"), <Cards size={16} />, () => chain().setCloze().run())}
@@ -1034,18 +1091,15 @@ export function TextMenu({
                         </>
                       ))}
                   <Dropdown.Separator className="dropdown-separator" />
-                  {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run())}
-                  {subItem(t("Zentrieren", "Centre||action"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
-                  {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
+                  {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run(), !["center", "right", "justify"].some((textAlign) => editor.isActive({ textAlign })), true)}
+                  {subItem(t("Zentrieren", "Centre||action"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }), true)}
+                  {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }), true)}
                   <Dropdown.Separator className="dropdown-separator" />
                   {subItem(t("Block nach oben", "Move block up"), <ArrowUp size={16} />, () => tools.moveBlock(-1))}
                   {subItem(t("Block nach unten", "Move block down"), <ArrowDown size={16} />, () => tools.moveBlock(1))}
                   <Dropdown.Separator className="dropdown-separator" />
-                  {subItem(
-                    tools.suggesting ? t("Vorschlagen beenden", "Stop suggesting") : t("Vorschlagen", "Suggest"),
-                    <PencilLine size={16} />,
-                    () => tools.setSuggesting(!tools.suggesting),
-                    tools.suggesting,
+                  {subItem(tools.suggesting ? t("Vorschlagen beenden", "Stop suggesting") : t("Vorschlagen", "Suggest"), <PencilLine size={16} />, () =>
+                    tools.setSuggesting(!tools.suggesting),
                   )}
                   {subItem(t("Autoren anzeigen", "Show authors"), <UsersThree size={16} />, () => tools.setAuthors(!tools.authors), tools.authors)}
                   {subItem(t("Inhaltsverzeichnis", "Table of contents"), <TreeView size={16} />, () => tools.outline())}

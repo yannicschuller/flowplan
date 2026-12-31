@@ -311,9 +311,9 @@ export default function DashboardView({
             ...tileSizes.map(
               (size): ContextMenuItem => ({
                 icon: <ArrowsOutLineHorizontal size={16} />,
-                label: (menuTile.size === size ? "✓ " : "") + sizeNames[size],
-                disabled: menuTile.size === size,
-                run: () => void save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))),
+                label: sizeNames[size],
+                checked: menuTile.size === size,
+                run: () => menuTile.size !== size && void save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))),
               }),
             ),
             "separator",

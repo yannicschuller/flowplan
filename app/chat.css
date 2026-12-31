@@ -407,6 +407,11 @@
 .chat-message:focus-within {
   background: var(--hover);
 }
+/* Reached with the arrow keys (components/chat/message-keys.ts). */
+html[data-modality="keyboard"] .chat-message:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 @media (hover: hover) {
   .chat-message:hover {
     background: var(--hover);
@@ -928,22 +933,29 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   border-radius: var(--radius-md);
   background: var(--bg);
 }
-.cs-page-results button {
+.cs-page-results li {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
   padding: 8px;
-  border: 0;
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  text-align: left;
+  cursor: pointer;
+}
+.cs-page-results li[aria-selected="true"] {
+  background: var(--hover);
 }
 @media (hover: hover) {
-  .cs-page-results button:hover {
+  .cs-page-results li:hover {
     background: var(--hover);
   }
+}
+@media (pointer: coarse) {
+  .cs-page-results li {
+    min-height: var(--control-touch);
+  }
+}
+.cs-page-search > .cs-empty {
+  margin-top: 4px;
 }
 .cs-empty {
   margin: 0;

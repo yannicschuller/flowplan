@@ -355,6 +355,10 @@ function Editor(props: EditorProps) {
   const narrow = useMedia("(max-width: 1100px)");
   useEffect(() => setPalette(!narrow), [narrow]);
   props.live.current = { graph, flush: draft.flush, select: (id) => setSelected(id) };
+  // From a node into its settings and back (the panel stands after the whole canvas).
+  const workspace = useRef<HTMLDivElement>(null);
+  const toPanel = () => requestAnimationFrame(() => workspace.current?.querySelector<HTMLElement>(".wf-panel h2")?.focus());
+  const toNode = (id: string) => workspace.current?.querySelector<HTMLElement>(`:is(.react-flow__node[data-id="${CSS.escape(id)}"], [data-node="${CSS.escape(id)}"])`)?.focus({ preventScroll: true });
 
   // The check: the structure at once, the references from the server.
   const local = useMemo(() => checkGraph(parsed(graph) as WorkflowGraph).map((i) => ({ ...i, message: issueMessage(i, locale) })), [graph, locale]);
@@ -473,6 +477,7 @@ function Editor(props: EditorProps) {
     selected,
     statuses,
     onSelect: setSelected,
+    onOpen: toPanel,
     onMove: (moves) => change((g) => ({ ...g, nodes: g.nodes.map((n) => { const m = moves.find((x) => x.id === n.id); return m ? { ...n, position: { x: m.x, y: m.y } } : n; }) })),
     onConnect: connectNodes,
     onDeleteNode: deleteNode,
@@ -583,7 +588,7 @@ function Editor(props: EditorProps) {
           </button>
         </div>
       )}
-      <div className={`wf-workspace${palette ? " with-palette" : ""}${selectedNode ? " with-panel" : ""}`}>
+      <div ref={workspace} className={`wf-workspace${palette ? " with-palette" : ""}${selectedNode ? " with-panel" : ""}`}>
         {props.editable && (
           <div className={`wf-side${palette ? " open" : ""}`}>
             <button type="button" className="icon-button wf-palette-toggle" aria-expanded={palette} aria-label={palette ? t("Knotenliste ausblenden", "Hide the node list") : t("Knotenliste zeigen", "Show the node list")} onClick={() => setPalette(!palette)}>
@@ -631,7 +636,11 @@ function Editor(props: EditorProps) {
             editable={props.editable}
             onChange={(node) => change((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) }))}
             onDelete={() => deleteNode(selectedNode.id)}
-            onClose={() => setSelected(null)}
+            onBack={() => toNode(selectedNode.id)}
+            onClose={() => {
+              toNode(selectedNode.id);
+              setSelected(null);
+            }}
           />
         )}
       </div>

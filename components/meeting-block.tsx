@@ -89,6 +89,7 @@ import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
 import { localeTag, textLocale } from "@/lib/i18n";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { NodeSelection } from "@tiptap/pm/state";
 import { streamAiFrom } from "@/lib/ai/client";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { AnchoredPopover } from "./meeting-popover";
@@ -314,7 +315,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     );
   }, [recorder]);
 
-  // ---- Citation chips: hover and click (they are document content) ----
+  // ---- Citation chips: hover, focus and click (they are document content) ----
   const segmentElement = useCallback((sid: string) => root.current?.querySelector<HTMLElement>(`[data-meeting-part="transcript"] [data-segment="${CSS.escape(sid)}"]`) || null, []);
   const openSegment = useCallback(
     (sid: string) => {
@@ -351,7 +352,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     const el = root.current;
     if (!el) return;
     const chip = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<HTMLElement>("sup[data-meeting-cite]") || null;
-    const over = (event: MouseEvent) => {
+    const over = (event: Event) => {
       const c = chip(event.target);
       if (!c) return setHover(null);
       const segment = segmentElement(c.getAttribute("data-meeting-cite") || "");
@@ -372,11 +373,20 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       event.stopPropagation();
       setHover(null);
       openSegment(c.getAttribute("data-meeting-cite") || "");
+      // By key: the chip goes with its tab, the focus to the open one.
+      if (!event.detail) requestAnimationFrame(() => el.querySelector<HTMLElement>('.meeting-tabs [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }));
+    };
+    const left = (event: FocusEvent) => {
+      if (chip(event.target)) setHover(null);
     };
     el.addEventListener("mouseover", over);
+    el.addEventListener("focusin", over);
+    el.addEventListener("focusout", left);
     el.addEventListener("click", click, true);
     return () => {
       el.removeEventListener("mouseover", over);
+      el.removeEventListener("focusin", over);
+      el.removeEventListener("focusout", left);
       el.removeEventListener("click", click, true);
     };
   }, [segmentElement, openSegment, t]);
@@ -1530,13 +1540,33 @@ export const MeetingTranscriptView = MeetingTranscript.extend({
 // from the meeting's transcript (so chips stored with a number ①② show it
 // too), named for screen readers ("Quelle 08:17: …"). Drawn again when the
 // document changes; the transcript's index is shared by all chips of a
-// meeting while the transcript stays the same.
+// meeting while the transcript stays the same. A button: Enter and Space
+// open the passage, also with the chip selected in the text, where Tab does
+// not lead to it.
 const citedSegments = new WeakMap<PMNode, Map<string, CitedSegment>>();
 export const MeetingCiteView = MeetingCite.extend({
+  selectable: true,
+  addKeyboardShortcuts() {
+    const open = () => {
+      const { selection } = this.editor.state;
+      if (!(selection instanceof NodeSelection) || selection.node.type !== this.type) return false;
+      const dom = this.editor.view.nodeDOM(selection.from);
+      if (dom instanceof HTMLElement) dom.click();
+      return true;
+    };
+    return { Enter: open, Space: open };
+  },
   addNodeView() {
     return ({ node, getPos, editor }) => {
       const dom = document.createElement("sup");
       dom.className = "meeting-cite";
+      dom.setAttribute("role", "button");
+      dom.tabIndex = 0;
+      dom.addEventListener("keydown", (event) => {
+        if ((event.key !== "Enter" && event.key !== " ") || event.isComposing) return;
+        event.preventDefault();
+        dom.click();
+      });
       let current = node;
       const segment = () => {
         try {
@@ -1577,6 +1607,8 @@ export const MeetingCiteView = MeetingCite.extend({
           return true;
         },
         ignoreMutation: () => true,
+        // The keys while the chip itself has the focus.
+        stopEvent: (event) => event.type.startsWith("key") && event.target === dom,
         destroy: () => {
           editor.off("update", draw);
         },

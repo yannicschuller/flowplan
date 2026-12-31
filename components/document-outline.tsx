@@ -13,6 +13,7 @@ import type { Editor } from "@tiptap/react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView, X } from "@phosphor-icons/react";
 import { setAllFolded } from "@/lib/heading-folds-plugin";
 import { useT } from "./i18n";
+import { takeEscape } from "./layer-host";
 import { reveal } from "@/lib/motion";
 import { followScroll, stopFollowing } from "@/lib/scroll-follow";
 
@@ -204,27 +205,39 @@ export function DocumentOutline({
         (nav.querySelector<HTMLElement>('li button[aria-current="location"]') || nav.querySelector<HTMLElement>("li > button") || nav.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }),
       );
     });
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      e.preventDefault();
-      e.stopPropagation();
+    // Only the list, not a dialog around the text (a record).
+    const unescape = takeEscape((e) => {
+      const target = e.target as Node;
+      if (target !== document.body && !nav.contains(target) && !button?.contains(target)) return false;
       closeRef.current();
       button?.focus({ preventScroll: true });
-    };
+    });
     const down = (e: PointerEvent) => {
       const target = e.target as Node;
       // Its own buttons (the toggle, the toolbar's) toggle it themselves.
       if (nav.contains(target) || button?.contains(target) || (target instanceof Element && target.closest("[data-outline-toggle]"))) return;
       closeRef.current();
     };
-    document.addEventListener("keydown", key, true);
     document.addEventListener("pointerdown", down, true);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", key, true);
+      unescape();
       document.removeEventListener("pointerdown", down, true);
     };
   }, [isPopover, nav, button]);
+  // Beside the text: Escape in the list closes it as well (#259) and goes
+  // back to its toggle.
+  useEffect(() => {
+    if (isPopover || !nav) return;
+    return takeEscape((e) => {
+      if (!nav.contains(e.target as Node)) return false;
+      const toggle = nav.parentElement?.querySelector<HTMLElement>(":scope > .outline-toggle");
+      closeRef.current();
+      // The toggle is hidden while the list is open beside the text:
+      // focusable again once the list has gone.
+      requestAnimationFrame(() => requestAnimationFrame(() => toggle?.focus({ preventScroll: true })));
+    });
+  }, [isPopover, nav]);
   const top = Math.min(...headings.map((h) => h.level), 3);
   // The heading the reader is in: the last one above the upper fifth of the window.
   const key = headings.map((h) => h.pos).join(",");
@@ -262,22 +275,6 @@ export function DocumentOutline({
       id={popover ? OUTLINE_POPOVER_ID : undefined}
       className={`document-outline${popover ? " outline-popover" : ""}`}
       aria-label={t("Inhaltsverzeichnis", "Table of contents")}
-      // Beside the text: Escape in the list closes it as well (#259) and
-      // goes back to its toggle (the popover has its own handler above).
-      onKeyDown={
-        popover
-          ? undefined
-          : (e) => {
-              if (e.key !== "Escape" || e.defaultPrevented) return;
-              e.preventDefault();
-              e.stopPropagation();
-              const toggle = nav?.parentElement?.querySelector<HTMLElement>(":scope > .outline-toggle");
-              onClose();
-              // The toggle is hidden while the list is open beside the text:
-              // focusable again once the list has gone.
-              requestAnimationFrame(() => requestAnimationFrame(() => toggle?.focus({ preventScroll: true })));
-            }
-      }
     >
       <div className="document-outline-head">
         <strong>

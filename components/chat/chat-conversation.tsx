@@ -22,6 +22,7 @@ import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
 import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
+import { useMessageKeys } from "./message-keys";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
@@ -139,6 +140,20 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   // Scrolling: to the target or the "Neu" line first, else to the end; the
   // end stays in view while one is there; older pages keep the place.
   const list = useRef<HTMLDivElement>(null);
+  const keys = useMessageKeys(),
+    threadKeys = useMessageKeys();
+  const listKeys = keys.ref;
+  const listRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      list.current = el;
+      const end = listKeys(el);
+      return () => {
+        list.current = null;
+        end?.();
+      };
+    },
+    [listKeys],
+  );
   const top = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   // The newest message when the end was left (null: one is there), so the
@@ -430,6 +445,21 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       .catch(reportError);
   };
 
+  // Muted for a while (the channel's settings): shown at the bell, over when
+  // its time is – nothing comes from the server then.
+  const { setChannel } = conv;
+  const mutedUntil = channel?.mutedUntil ?? null;
+  const unmuted = useCallback(() => {
+    setChannel({ mutedUntil: null });
+    patchConversation(ctx.workspaceId, channelId, { mutedUntil: null });
+  }, [setChannel, ctx.workspaceId, channelId]);
+  useEffect(() => {
+    if (mutedUntil === null) return;
+    const timer = window.setTimeout(unmuted, Math.max(0, mutedUntil - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [mutedUntil, unmuted]);
+  const unmute = () => void api("/api/command", { action: "chat.notify", channelId, mutedUntil: null }).then(unmuted, reportError);
+
   const title = channel ? conversationTitle(channel, me, words) : "";
   const placeholder = channel
     ? channel.kind === "direct"
@@ -451,6 +481,10 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     mentions: t("Nur Erwähnungen", "Mentions only"),
     muted: t("Stumm", "Muted"),
   };
+
+  const paused = mutedUntil !== null && channel?.notify !== "muted";
+  const pausedText = paused ? new Date(mutedUntil).toLocaleString(LOCALE_TAG, clockOptions({ weekday: "short", hour: "2-digit", minute: "2-digit" })) : "";
+  const bellText = paused ? t(`Stumm bis ${pausedText}`, `Muted until ${pausedText}`) : channel ? levelLabel[channel.notify] : "";
 
   const renderList = (messages: ChatMessage[], inThread: boolean) => {
     let lastDay = "";
@@ -558,8 +592,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           )}
           {channel && (
             <Dropdown.Root>
-              <Dropdown.Trigger className="icon-button" aria-label={t(`Benachrichtigungen: ${levelLabel[channel.notify]}`, `Notifications: ${levelLabel[channel.notify]}`)} title={levelLabel[channel.notify]}>
-                {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
+              <Dropdown.Trigger className="icon-button" aria-label={t(`Benachrichtigungen: ${bellText}`, `Notifications: ${bellText}`)} title={bellText}>
+                {paused || channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
                 <MenuContent className="dropdown chat-menu" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
@@ -571,13 +605,19 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                       </Dropdown.RadioItem>
                     ))}
                   </Dropdown.RadioGroup>
-                  {channel.notifyOwn && (
+                  {(paused || channel.notifyOwn) && <Dropdown.Separator className="dropdown-separator" />}
+                  {paused && (
                     <>
-                      <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
-                        {t("Standard", "Default")}
+                      <Dropdown.Label className="menu-label">{bellText}</Dropdown.Label>
+                      <Dropdown.Item className="dropdown-item" onSelect={unmute}>
+                        {t("Stummschaltung aufheben", "Unmute")}
                       </Dropdown.Item>
                     </>
+                  )}
+                  {channel.notifyOwn && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
+                      {t("Auf Standard zurücksetzen", "Reset to default")}
+                    </Dropdown.Item>
                   )}
                 </MenuContent>
               </Dropdown.Portal>
@@ -613,7 +653,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         )}
         <div
           className="chat-messages"
-          ref={list}
+          ref={listRef}
+          onKeyDown={keys.onKeyDown}
           role="log"
           aria-live="polite"
           aria-relevant="additions"
@@ -734,7 +775,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <X size={18} />
             </button>
           </header>
-          <div className="chat-messages chat-thread-messages" role="log" aria-label={t("Antworten", "Replies")}>
+          <div ref={threadKeys.ref} onKeyDown={threadKeys.onKeyDown} className="chat-messages chat-thread-messages" role="log" aria-label={t("Antworten", "Replies")}>
             {threadState.parent ? (
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (

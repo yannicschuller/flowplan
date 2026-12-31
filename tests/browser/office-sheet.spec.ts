@@ -168,6 +168,28 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
   await end();
 });
 
+test("a sheet's tab opens its actions from the keyboard and takes the focus back", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Keys on the desktop layout");
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  const tab = page.getByRole("tablist", { name: "Blätter" }).getByRole("tab", { selected: true });
+  await expect(tab).toHaveAttribute("aria-haspopup", "menu");
+  const menu = page.getByRole("menu", { name: /^Aktionen für / });
+  for (const keys of ["Alt+ArrowDown", "Shift+F10"]) {
+    await tab.focus();
+    await page.keyboard.press(keys);
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Umbenennen" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(tab).toBeFocused();
+  }
+  await end();
+});
+
 test("sorting keeps the heading and moves whole rows, search finds and replaces", async ({ page }, info) => {
   test.setTimeout(90_000);
   const { file, end } = await workbook(page, info.project.name);
@@ -222,8 +244,15 @@ test("a dropdown list is made, chosen from with the keyboard and refuses other v
   await expect(panel).toHaveCount(0);
   await goTo(page, "B2");
   await page.getByRole("button", { name: "Liste öffnen" }).click();
-  await page.getByRole("menuitem", { name: "geprüft" }).click();
+  await page.getByRole("menuitemradio", { name: "geprüft" }).click();
   await reads(page, "B2", "geprüft");
+  // The entry in the cell is the checked one.
+  await goTo(page, "B2");
+  await page.getByRole("button", { name: "Liste öffnen" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "geprüft" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
   await goTo(page, "B3");
   await page.keyboard.press("Alt+ArrowDown");
   const menu = page.getByRole("menu", { name: "Liste öffnen" });
