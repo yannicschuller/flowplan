@@ -6,7 +6,7 @@ import { personIds } from "./person-values";
 import { requireModule } from "./instance-modules";
 import { z } from "zod";
 import { hiddenRowIds, visibleRows } from "./row-access";
-import { HIDDEN_FIELD_MESSAGE, fieldWriteMessage, publicWritable } from "./field-access";
+import { HIDDEN_FIELD_MESSAGE, fieldWriteMessage, publicHiddenFieldIds, publicWritable } from "./field-access";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
 import { isGuest, pageRole, requireMember, requirePage } from "./permissions";
@@ -16,6 +16,7 @@ import {
   EMPTY_FORM_ANSWER,
   emptyFormAnswer,
   formConfigSchema,
+  formRules,
   orderedFormFields,
   suggestionList,
   validateFormValues,
@@ -31,6 +32,7 @@ import { translate } from "./i18n";
 import { mailConfig, queueFormConfirmationMail } from "./mail";
 import { allow, mailAllowed } from "./action-limits";
 import { withDefaults } from "./field-defaults";
+import { withoutHiddenRules } from "./field-required";
 import { cleanHtml, escaped as escapedHtml, htmlState } from "./document-server";
 export async function formSettings(pageId: string) {
   const raw = await one<{
@@ -85,7 +87,8 @@ export async function getForm(token: string, user: Identity | null) {
   const guest = internal && await isGuest(user!, f.workspace_id);
   // Properties with a read or write rule are never asked in a form
   // (lib/field-access.ts).
-  const questions = orderedFormFields(fields, config, internal).filter((q) =>
+  // Conditions of required properties (#1953) name only questions asked here.
+  const questions = orderedFormFields(askedRules(fields, config, internal), config, internal).filter((q) =>
     publicWritable(q, fields),
   );
   return {
@@ -112,6 +115,10 @@ export async function getForm(token: string, user: Identity | null) {
     related: internal ? (await relationChoices(user!, questions)) : {},
   };
 }
+// The rules a form follows (lib/form-settings.ts formRules): whoever answers
+// counts as someone without an account, as for everything a form asks.
+const askedRules = (fields: Field[], config: FormConfig, internal: boolean) =>
+  formRules(withoutHiddenRules(fields, publicHiddenFieldIds(fields)), config, internal, (f) => publicWritable(f, fields));
 async function relationChoices(user: Identity, fields: Field[]) {
   const related: Record<string, { id: string; cells: { title: string } }[]> =
     {};
@@ -182,7 +189,8 @@ export async function saveFormSubmission(
   // A property that got a read or write rule is no longer asked, so it is
   // no longer required either.
   // Required properties of the database (#443) are required questions too.
-  const asked = withRequiredProperties(fields, config);
+  // Those with conditions (#1953) where these answers match them.
+  const asked = withRequiredProperties(askedRules(fields, config, internal), config, values, internal);
   const result = validateFormValues(
     fields,
     {
@@ -265,7 +273,7 @@ export async function saveFormSubmission(
     : "";
   // Questions hidden or left empty get the property's default (#411); "Ersteller"
   // is the person who sends it (nobody for an anonymous answer).
-  const stored = withDefaults(fields, escaped, { creator: form?.anonymous ? null : user?.id || null });
+  const stored = withDefaults(withoutHiddenRules(fields, publicHiddenFieldIds(fields)), escaped, { creator: form?.anonymous ? null : user?.id || null });
   await run(
     "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
     rid,

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Tabs im Dokument: Jeder Tab kann jetzt ein Symbol und eine Textfarbe haben, über das Menü ⋯ in der Tableiste.",
+  "en": "Tabs in documents: each tab can now have an icon and a text colour, from the ⋯ menu in the tab strip.",
+  "fr": "Onglets dans les documents : vous pouvez maintenant donner à chaque onglet une icône et une couleur de texte, depuis le menu ⋯ de la barre d’onglets.",
+  "zh": "文档中的标签页：现在可以通过标签栏的 ⋯ 菜单为每个标签页设置图标和文字颜色。",
+  "issues": [
+    1954
+  ]
+}

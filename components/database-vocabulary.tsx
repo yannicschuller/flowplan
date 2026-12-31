@@ -75,6 +75,16 @@ export function DatabaseVocabulary({
       />
       {now && (
         <>
+          <SwitchRow
+            label={t("Auch mit -s am Ende markieren", "Also mark with an -s at the end")}
+            description={t("„Teams“ gehört dann zu „Team“ und „APIs“ zu „API“, ohne eigene Aliasse.", "“Teams” then belongs to “Team” and “APIs” to “API”, without aliases of their own.")}
+            checked={!!now.plural}
+            disabled={!editable}
+            onChange={(on) => {
+              const { plural: _off, ...rest } = now;
+              void change(on ? { ...rest, plural: true } : rest);
+            }}
+          />
           <fieldset className="vocabulary-choice" disabled={!editable}>
             <legend>{t("Markierung", "Mark")}</legend>
             <div className="vocabulary-styles">

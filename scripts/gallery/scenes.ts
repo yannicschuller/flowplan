@@ -458,6 +458,32 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// A price list whose quantity is required only for prices (#1953), with the
+// settings of that property open.
+async function openRequiredWhen(page: Page, ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Catalogue" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  const is = (field: string, value: string) => ({ kind: "condition", field, op: "eq", value });
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "quantity", name: "Quantity", type: "number", required: true, requiredWhen: { kind: "group", join: "or", rules: [is("type", "Price"), is("unit", "Piece")] } },
+      { id: "type", name: "Type", type: "select", options: ["Price", "Text"] },
+      { id: "unit", name: "Unit", type: "select", options: ["Piece", "Hour"] },
+    ],
+    views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+  });
+  for (const cells of [{ title: "Chair", type: "Price", quantity: 4 }, { title: "Table", type: "Price" }, { title: "Introduction", type: "Text" }])
+    await ctx.command({ action: "row.create", pageId: db, cells });
+  // Phones: as a table, whose heads open the settings.
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+  await ctx.open(`#page=${db}`);
+  await page.locator(".data-table th").getByRole("button", { name: "Quantity" }).click();
+  await waitDialog(page, "Edit property");
+}
 // An order whose customer is chosen from a database with a status and a
 // country (#1694); one linked customer is not active.
 async function relationFilterExample(ctx: SceneContext) {
@@ -2038,6 +2064,13 @@ async function editorWith(page: Page, ctx: SceneContext, html: string, title = "
   await editor(page).waitFor();
   await editor(page).locator("p, h1, h2, h3, li, table").first().waitFor();
   return id;
+}
+
+// The graph of the tickets and contacts databases, its choice still open.
+async function chooseInGraph(page: Page) {
+  await page.getByRole("button", { name: /^Show: / }).click();
+  const dialog = page.getByRole("dialog", { name: "Show" });
+  for (const name of [/^Tickets/, /^Contacts/]) await dialog.getByRole("checkbox", { name }).first().check();
 }
 
 // Puts the caret at the end of a paragraph with this text.
@@ -3725,7 +3758,35 @@ const pages: Scene[] = [
       await filters.getByRole("group", { name: "Only for records from databases" }).waitFor();
     },
   },
-  { id: "graph", group: "Pages", title: "Graph", path: "#graph" },
+  { id: "graph", group: "Pages", title: "Graph", path: "#graph", covers: ["components/page-graph.tsx"] },
+  // Two databases and their relations (#1956), chosen in a panel on larger
+  // screens, in a sheet with the switches on phones.
+  {
+    id: "graph-places",
+    group: "Pages",
+    title: "Graph – choose spaces and databases",
+    path: "#graph",
+    covers: ["components/graph-options.tsx"],
+    steps: async (page) => {
+      await chooseInGraph(page);
+      await page.getByRole("dialog", { name: "Show" }).getByRole("checkbox", { name: /^Contacts/ }).first().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "graph-relations",
+    group: "Pages",
+    title: "Graph – relations between two databases",
+    path: "#graph",
+    covers: ["components/page-graph.tsx"],
+    steps: async (page) => {
+      await chooseInGraph(page);
+      const relations = page.getByRole("checkbox", { name: "Connect relations" });
+      await relations.check();
+      const close = page.getByRole("dialog", { name: "Show" }).getByRole("button", { name: "Close" });
+      if (await close.count()) await close.click();
+      await page.getByRole("list", { name: "Lines in the graph" }).waitFor();
+    },
+  },
   { id: "trash", group: "Pages", title: "Trash", path: "#trash" },
   { id: "media", group: "Pages", title: "Media library", path: "#media", covers: ["components/media-library.tsx", "components/file-thumb.tsx", "components/item-menu.ts"] },
   // A space shown as a library (#329): "New book" asks for a name only.
@@ -4397,6 +4458,25 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "columns",
+    group: "Documents & editor",
+    title: "Four columns, and columns in a column",
+    covers: ["app/columns-block.css", "lib/columns-block.ts", "lib/columns-view.ts", "components/editor.tsx", "components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      const column = (html: string) => `<div data-column="true">${html}</div>`;
+      const columns = (...parts: string[]) => `<div data-columns="true">${parts.map(column).join("")}</div>`;
+      await editorWith(
+        page,
+        ctx,
+        `<p>The trip at a glance.</p>${columns("<h3>Friday</h3><p>Arrival</p>", "<h3>Saturday</h3><p>Museum</p>", "<h3>Sunday</h3><p>Hike</p>", "<h3>Monday</h3><p>Way home</p>")}` +
+          columns(`<h3>Packing</h3>${columns("<p>Rain jacket</p><p>Hiking socks</p>", "<p>Passport</p><p>Train tickets</p>")}<p>Two bags at most.</p>`, "<h3>Notes</h3><p>The hut has no shop.</p>"),
+      );
+      // The caret in one: the dividing lines around it show.
+      await caretAfter(page, "Passport");
+      await ctx.settle();
+    },
+  },
+  {
     id: "link-database",
     group: "Documents & editor",
     title: "Link database, or create a new one",
@@ -4487,6 +4567,25 @@ const editorScenes: Scene[] = [
         ctx,
         '<aside data-callout="note"><p>Note: The deadline is on Friday.</p></aside><aside data-callout="tip"><p>Tip: Templates save time.</p></aside><aside data-callout="warning"><p>Warning: Do not forget.</p></aside><p>End</p>',
       );
+    },
+  },
+  {
+    id: "tabs-look",
+    group: "Documents & editor",
+    title: "Tabs with icons and text colours, the tab's menu",
+    covers: ["components/tabs-tools.tsx", "lib/tabs-view.ts", "app/tabs-block.css"],
+    steps: async (page, ctx) => {
+      const tab = (title: string, look: string, body: string) =>
+        `<section data-tab="true"><h4 class="editor-tab-title"${look}>${title}</h4><div data-tab-body="true"><p>${body}</p></div></section>`;
+      await editorWith(
+        page,
+        ctx,
+        `<p>Install Flowplan</p><div data-tabs="true" data-block-id="gallerytabs">${tab("Mac", ' data-block-color="purple" data-tab-icon="icon:Rocket:#9065b0"', "Drag the app into the folder Applications.")}${tab("Linux", ' data-block-color="green" data-tab-icon="🐧"', "Use your package manager.")}${tab("Windows", ' data-block-color="yellow"', "Run the installer.")}${tab("Help", "", "Ask in the forum.")}</div><p>End</p>`,
+      );
+      await editor(page).getByRole("button", { name: "Tab actions" }).click();
+      await page.getByRole("menuitem", { name: /^Text colou?r$/ }).click();
+      await page.getByRole("menuitemradio", { name: "Purple" }).waitFor();
+      await ctx.settle();
     },
   },
   {
@@ -4742,6 +4841,41 @@ const editorScenes: Scene[] = [
       await editor(page).waitFor();
       await pageAction(page, "Change cover");
       await page.locator(".cover-image-unused").first().waitFor();
+    },
+  },
+  {
+    // #831, #1960: the image library's results (answered here, no provider is
+    // asked); two of its thumbnails did not load.
+    id: "cover-library",
+    group: "Documents & editor",
+    title: "Cover picker: image library, two previews missing",
+    covers: ["components/cover-library.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const titles = ["Mountain lake", "Morning fog over the valley", "Coast road", "Autumn forest", "Old harbour", "Snowy ridge"];
+      const photos = titles.map((alt, i) => ({
+        id: `00000000-0000-4000-8000-00000000000${i}`,
+        width: 1200,
+        height: 800,
+        alt,
+        color: "",
+        thumbnail: `/api/image-library/thumb?src=${i}`,
+        credit: { provider: "openverse", author: `Photographer ${i + 1}`, authorUrl: "", sourceUrl: "", title: alt, license: "CC BY 2.0", licenseUrl: "" },
+      }));
+      await page.route("**/api/image-library/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/status")) return route.fulfill({ json: { enabled: true, provider: "openverse" } });
+        if (url.pathname.endsWith("/search")) return route.fulfill({ json: { provider: "openverse", photos, page: 1, more: true } });
+        const i = Number(url.searchParams.get("src"));
+        return i === 1 || i === 4 ? route.fulfill({ status: 502, json: { error: "" } }) : route.fulfill({ contentType: "image/png", body: diagramPng(360 + i, 240) });
+      });
+      const id = await ctx.fixture({ html: RICH_HTML, title: "Draft" });
+      await ctx.command({ action: "page.update", pageId: id, patch: { cover: "#cdded8" } });
+      await ctx.open(`#page=${id}`);
+      await editor(page).waitFor();
+      await pageAction(page, "Change cover");
+      await page.getByRole("tab", { name: "Image library", exact: true }).click();
+      await page.locator(".cover-library-missing").nth(1).waitFor();
     },
   },
   {
@@ -6252,6 +6386,29 @@ const databaseScenes: Scene[] = [
       await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
     },
   },
+  // A property required only in some records (#1953): its settings with two
+  // conditions, and the editor for them.
+  {
+    id: "required-when-settings",
+    group: "Databases",
+    title: "Property settings (required only under conditions)",
+    covers: ["components/field-required.tsx", "components/database-view.tsx", "lib/field-required.ts"],
+    steps: async (page, ctx) => {
+      await openRequiredWhen(page, ctx);
+      await page.getByRole("button", { name: "Edit conditions" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "required-when-conditions",
+    group: "Databases",
+    title: "Conditions of a required property",
+    covers: ["components/field-required.tsx", "components/database-filter-editor.tsx"],
+    steps: async (page, ctx) => {
+      await openRequiredWhen(page, ctx);
+      await page.getByRole("button", { name: "Edit conditions" }).click();
+      await waitDialog(page, "“Quantity” is required if …");
+    },
+  },
   // The filter the picker opens with (#1709), in the relation's settings.
   {
     id: "relation-default-filter-settings",
@@ -6345,7 +6502,8 @@ const databaseScenes: Scene[] = [
     },
   },
   {
-    // #1799: the switch, how terms are marked and by which property coloured.
+    // #1799: the switch, the -s at the end (#1965), how terms are marked and
+    // by which property coloured.
     id: "database-vocabulary",
     group: "Databases",
     title: "Vocabulary settings of a database",
@@ -8434,6 +8592,39 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill(">");
+    },
+  },
+  {
+    // Tab sets (#1961): opened from the quick search with one tab, then the
+    // menu at the end of the tab bar. The sets are added to the answer, so
+    // the account of the other scenes has none.
+    id: "tab-sets-menu",
+    group: "Dialogs",
+    title: "Tab sets: the menu at the end of the tab bar",
+    devices: ["desktop"],
+    covers: ["components/tab-sets.tsx", "components/frame-tabs.tsx", "lib/tab-sets.ts"],
+    steps: async (page, ctx) => {
+      const tab = (id: string) => ({ stack: [`page=${id}`], index: 0 });
+      const { documentId, databaseId, whiteboardId } = ctx.ids;
+      const design = { v: 1, focused: 0, frames: [{ active: 0, tabs: [{ ...tab(databaseId), pinned: true }, { ...tab(documentId), group: 0 }, { ...tab(whiteboardId), group: 0 }], groups: [{ name: "Sketches", color: "green" }] }] };
+      await page.route(
+        (url) => url.pathname === "/api/bootstrap",
+        async (route) => {
+          const response = await route.fetch();
+          if (response.status() !== 200) return route.fulfill({ response });
+          const boot = await response.json();
+          boot.tabSets = ["Design", "Development", "Weekly planning"].map((name, i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name, layout: design }));
+          await route.fulfill({ response, json: boot });
+        },
+      );
+      await ctx.open("#home");
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">Open tab set: Design");
+      await page.getByRole("option", { name: "Open tab set: Design" }).waitFor();
+      await page.getByLabel("Search or command").press("Enter");
+      await loaded(page);
+      await button(page, "Tab sets").click();
+      await menu(page).waitFor();
     },
   },
   {

@@ -364,6 +364,8 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
   await run("DELETE FROM collections WHERE owner_id=? AND workspace_id=?", userId, wid);
   // Their calendars by iCal link there (#1924).
   await run("DELETE FROM ical_subscriptions WHERE user_id=? AND workspace_id=?", userId, wid);
+  // Their tab sets there (#1961).
+  await run("DELETE FROM tab_sets WHERE user_id=? AND workspace_id=?", userId, wid);
   // Their booking page (#1655): upcoming appointments are cancelled.
   await (await import("./appointments/lifecycle")).endAppointments({ userId, workspaceId: wid });
   // Invitations to the workspace's meetings (#953) leave with the person.

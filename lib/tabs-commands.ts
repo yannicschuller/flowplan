@@ -5,6 +5,7 @@
 import { Fragment, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { Selection, type Transaction } from "@tiptap/pm/state";
 import { newBlockId, validBlockId } from "./block-ids";
+import { tabColor, tabIcon, withTabEmoji, type TabLook } from "./tab-look";
 
 // Upper bound of tabs in one block (the strip scrolls long before).
 export const MAX_TABS = 30;
@@ -28,10 +29,10 @@ export function tabsOf(doc: PMNode, pos: number): TabEntry[] {
 }
 
 // A new tab with an empty paragraph (or the blocks given).
-export function newTab(schema: Schema, title: string, content?: PMNode[] | Fragment) {
+export function newTab(schema: Schema, title: string, content?: PMNode[] | Fragment, look?: TabLook) {
   const { tab, paragraph } = schema.nodes;
   const body = content && (Array.isArray(content) ? content.length : content.childCount) ? content : paragraph.create();
-  return tab.create({ title: tabTitle(title) }, body);
+  return tab.create({ title: tabTitle(title), ...look }, body);
 }
 // A new tabs block with these titles, each tab with an empty paragraph.
 export function newTabs(schema: Schema, titles: string[]) {
@@ -70,6 +71,20 @@ export function renameTab(trn: Transaction, pos: number, index: number, title: s
   return true;
 }
 
+// A tab's icon or text colour (#1954); null removes it.
+export function setTabLook(trn: Transaction, pos: number, index: number, look: TabLook): boolean {
+  const tab = tabsOf(trn.doc, pos)[index];
+  if (!tab) return false;
+  const next = {
+    icon: look.icon === undefined ? tab.node.attrs.icon : tabIcon(look.icon),
+    color: look.color === undefined ? tab.node.attrs.color : tabColor(look.color),
+  };
+  if (next.icon === tab.node.attrs.icon && next.color === tab.node.attrs.color) return false;
+  if (next.icon !== tab.node.attrs.icon) trn.setNodeAttribute(tab.pos, "icon", next.icon);
+  if (next.color !== tab.node.attrs.color) trn.setNodeAttribute(tab.pos, "color", next.color);
+  return true;
+}
+
 // Moves the tab at `from` to index `to` (counted before the move).
 export function moveTab(trn: Transaction, pos: number, from: number, to: number): boolean {
   const tabs = tabsOf(trn.doc, pos);
@@ -98,7 +113,8 @@ export function deleteTab(trn: Transaction, pos: number, index: number): boolean
 
 // "Turn into tabs" for neighbouring blocks (from `from` to `to`, one
 // level): each heading of the highest level among them starts a tab named
-// after it; without headings they all go into one tab. Not inside a tab.
+// after it, in the heading's text colour; without headings they all go into
+// one tab. Not inside a tab.
 export function blocksToTabs(trn: Transaction, from: number, to: number, fallbackTitle: (n: number) => string): boolean {
   const { schema } = trn.doc.type;
   if (!schema.nodes.tabs) return false;
@@ -109,16 +125,16 @@ export function blocksToTabs(trn: Transaction, from: number, to: number, fallbac
   for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === "tab") return false;
   const levels = blocks.filter((b) => b.type.name === "heading").map((b) => Number(b.attrs.level) || 1);
   const top = levels.length ? Math.min(...levels) : 0;
-  const parts: { title: string; content: PMNode[] }[] = [];
+  const parts: { title: string; color?: unknown; content: PMNode[] }[] = [];
   for (const block of blocks) {
     if (top && block.type.name === "heading" && Number(block.attrs.level) === top) {
-      parts.push({ title: block.textContent, content: [] });
+      parts.push({ title: block.textContent, color: block.attrs.blockColor, content: [] });
       continue;
     }
     if (!parts.length) parts.push({ title: "", content: [] });
     parts[parts.length - 1].content.push(block);
   }
-  const tabs = parts.slice(0, MAX_TABS).map((part, i) => newTab(schema, part.title || fallbackTitle(i + 1), part.content));
+  const tabs = parts.slice(0, MAX_TABS).map((part, i) => newTab(schema, part.title || fallbackTitle(i + 1), part.content, { color: tabColor(part.color) }));
   // More tabs than allowed: the rest goes into the last one.
   for (const part of parts.slice(MAX_TABS)) {
     const last = tabs[tabs.length - 1];
@@ -133,17 +149,19 @@ export function blocksToTabs(trn: Transaction, from: number, to: number, fallbac
 }
 
 // A tabs block back into plain blocks: each tab's title as a heading of
-// `level`, its content after it (the reverse of blocksToTabs).
+// `level`, its content after it (the reverse of blocksToTabs). The text
+// colour becomes the heading's, an emoji leads its text; a library symbol
+// has no place in a heading.
 export function tabsToBlocks(trn: Transaction, pos: number, level = 3): boolean {
   const node = trn.doc.nodeAt(pos);
   if (node?.type.name !== "tabs") return false;
   const { schema } = trn.doc.type;
   const blocks: PMNode[] = [];
   node.forEach((tab, _offset, index) => {
-    const title = tabTitle(tab.attrs.title);
+    const title = withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon);
     blocks.push(
       schema.nodes.heading.create(
-        { level, blockId: index === 0 ? validBlockId(node.attrs.blockId) : null },
+        { level, blockId: index === 0 ? validBlockId(node.attrs.blockId) : null, blockColor: tabColor(tab.attrs.color) },
         title ? schema.text(title) : null,
       ),
     );

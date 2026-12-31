@@ -1,4 +1,5 @@
 "use client";
+import { formatHeaders } from "@/lib/document-format";
 import { serverMessage } from "@/lib/server-message";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
@@ -43,7 +44,7 @@ import { browserZone } from "@/lib/date-values";
 import { endedSession, friendlyError, Modal, sessionEnded } from "./ui";
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
-import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
+import { boardStore, documentStores, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStores } from "./offline-uploads";
 import { alone, isListKey, openList, tabLocks, whenFree } from "@/lib/offline-lists";
 import { rowChanges } from "@/lib/row-queue";
 import { forgetUnsent } from "./unsent-store";
@@ -79,13 +80,13 @@ async function answer(response: Response, url: string) {
 async function post(body: Record<string, unknown>, key?: string, url = "/api/command") {
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}) },
+    headers: { "Content-Type": "application/json", ...formatHeaders, ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}) },
     body: JSON.stringify(body),
   });
   return await answer(response, url);
 }
 async function currentDatabase(pageId: string): Promise<{ rows: Row[]; fields?: Field[]; readOnlyFields: string[] }> {
-  const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
+  const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store", headers: formatHeaders });
   if (retryLater(response.status)) throw new NotYet();
   const body = await response.json().catch(() => null);
   if (body === null && !response.ok) throw new NotYet(); // a proxy's page (#284)
@@ -129,6 +130,14 @@ async function storedUpdate(name: string): Promise<Uint8Array | null> {
     await persistence.destroy().catch(() => {});
     doc.destroy();
   }
+}
+// This editor's store, else the one an older one kept (lib/document-format.ts).
+async function firstUpdate(names: string[]) {
+  for (const name of names) {
+    const update = await storedUpdate(name);
+    if (update) return update;
+  }
+  return null;
 }
 const base64 = (bytes: Uint8Array) => {
   let binary = "";
@@ -397,11 +406,11 @@ export function useOfflineQueue({
         if (c.kind === "upload") void dropUpload(c.fileId);
         if (c.kind === "create") {
           forgetUnsent(userId, c.pageId, c.rowId);
-          dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
+          for (const name of rowDocumentStores(userId, c.pageId, c.rowId)) dropStore(name);
         }
         if (c.kind === "page") {
           forgetUnsent(userId, c.pageId);
-          dropStore(documentStore(userId, c.pageId));
+          for (const name of documentStores(userId, c.pageId)) dropStore(name);
           dropStore(boardStore(userId, c.pageId));
           dropInk(c.pageId);
         }
@@ -465,9 +474,9 @@ export function useOfflineQueue({
   const sendPage = useCallback(
     async (change: OfflinePageChange) => {
       const key = change.key || change.id;
-      const docStore = documentStore(userId, change.pageId);
+      const docStores = documentStores(userId, change.pageId);
       if (!change.created) {
-        const content = change.pageKind === "document" ? await storedUpdate(docStore) : null;
+        const content = change.pageKind === "document" ? await firstUpdate(docStores) : null;
         await once(post(createCommand(change, !!content), key));
         const after = afterCreate(change, !!content);
         if (after) await once(post(after, `${key.slice(0, 110)}-after`));
@@ -483,14 +492,14 @@ export function useOfflineQueue({
         }
       }
       if (change.pageKind === "document") {
-        const update = await storedUpdate(docStore);
+        const update = await firstUpdate(docStores);
         // Without a key: CRDT updates merge, sent twice they change nothing.
         if (update) await post({ action: "document.sync", pageId: change.pageId, generation: "1", update: base64(update) });
       } else if (change.pageKind === "whiteboard") {
         const name = boardStore(userId, change.pageId);
         const update = await storedUpdate(name);
         if (update) {
-          const response = await fetch(`/api/pages/${change.pageId}`, { cache: "no-store" });
+          const response = await fetch(`/api/pages/${change.pageId}`, { cache: "no-store", headers: formatHeaders });
           const page = await answer(response, `/api/pages/${change.pageId}`);
           const generation = (page as { whiteboard?: { generation?: string } }).whiteboard?.generation;
           if (!generation) throw new NotYet();
@@ -514,7 +523,7 @@ export function useOfflineQueue({
   const sendTitle = useCallback(
     async (change: OfflineTitleChange) => {
       const url = `/api/pages/${change.pageId}`;
-      const { page } = (await answer(await fetch(url, { cache: "no-store" }), url)) as { page?: { title?: string } };
+      const { page } = (await answer(await fetch(url, { cache: "no-store", headers: formatHeaders }), url)) as { page?: { title?: string } };
       const current = page?.title ?? "";
       const outcome = titleOutcome(change, current);
       if (outcome === "send") await once(post({ action: "page.update", pageId: change.pageId, patch: { title: change.title } }, change.key || change.id));
@@ -536,15 +545,14 @@ export function useOfflineQueue({
   // template) is asked for, and the content merges into it.
   const sendRowDocument = useCallback(
     async (pageId: string, rowId: string) => {
-      const name = rowDocumentStore(userId, pageId, rowId);
-      const update = await storedUpdate(name).catch(() => null);
+      const update = await firstUpdate(rowDocumentStores(userId, pageId, rowId)).catch(() => null);
       if (!update) return;
       const sync = (generation: string) => post({ action: "row.document.sync", pageId, rowId, generation, update: base64(update) });
       try {
         await sync(offlineRowGeneration(rowId));
       } catch (e) {
         if (!(e instanceof HttpFailure && e.status === 409)) throw e;
-        const response = await fetch(`/api/pages/${pageId}/rows/${rowId}`, { cache: "no-store" });
+        const response = await fetch(`/api/pages/${pageId}/rows/${rowId}`, { cache: "no-store", headers: formatHeaders });
         const document = (await answer(response, `/api/pages/${pageId}/rows/${rowId}`)) as { generation?: string };
         if (!document.generation) throw new NotYet();
         await sync(document.generation);
@@ -679,7 +687,7 @@ export function useOfflineQueue({
             continue;
           }
           notify(tr(`Offline-Änderung verworfen: ${reason}`, `Offline change discarded: ${reason}`));
-          if (change.kind === "create") dropStore(rowDocumentStore(userId, change.pageId, change.rowId));
+          if (change.kind === "create") for (const name of rowDocumentStores(userId, change.pageId, change.rowId)) dropStore(name);
         }
         removeById(change.id);
       }

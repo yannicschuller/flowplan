@@ -117,6 +117,12 @@ export const field = z.object({
   // "Pflichtfeld" (#443, lib/field-required.ts): new records get a value
   // where one can be found, and the value cannot be cleared.
   required: z.boolean().optional(),
+  // "Nur wenn …" (#1953): its conditions.
+  requiredWhen: filterGroupSchema
+    .optional()
+    .describe(
+      "Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save.",
+    ),
   // "Als Symbol" (#1079, lib/cell-links.ts): URL properties and formulas
   // with the format "Link" show an icon instead of the address.
   linkDisplay: z.enum(LINK_DISPLAYS).optional(),

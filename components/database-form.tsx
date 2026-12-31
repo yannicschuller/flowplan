@@ -30,9 +30,10 @@ import {
   formSuggestionsAllowed,
   suggestible,
   type SuggestionScope,
+  formRules,
   withRequiredProperties,
 } from "@/lib/form-settings";
-import { isRequired } from "@/lib/field-required";
+import { alwaysRequired } from "@/lib/field-required";
 import type { Field, Page, Row } from "@/lib/types";
 import { SurveyBuilder } from "./survey-builder";
 import { SurveyRunner } from "./survey-runner";
@@ -154,7 +155,9 @@ export default function DatabaseForm({
   const updateBlock = (id: string, patch: Partial<FormBlock>) => setDraft({ ...draft, blocks: draft.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
   const removeBlock = (id: string) => setDraft({ ...draft, blocks: draft.blocks.filter((b) => b.id !== id) });
   // The preview asks required properties (#443) as the form does.
-  const asked = withRequiredProperties(fields, config);
+  // With conditions (#1953) as the form has them.
+  const formFields = useMemo(() => formRules(fields, config, true), [fields, config]);
+  const asked = useMemo(() => withRequiredProperties(formFields, config), [formFields, config]);
   const survey = asked.survey?.enabled ? asked.survey : null;
   // Fixed suggestion lists (#385): cleaned on saving; too long ones block it.
   const listsInvalid = Object.values(draft.suggestionLists || {}).some((lines) => !!suggestionListProblem(cleanSuggestionList(lines)));
@@ -195,7 +198,7 @@ export default function DatabaseForm({
         <SurveyRunner
           key={done ? "again" : "first"}
           survey={survey}
-          fields={fields}
+          fields={formFields}
           texts={{ title: config.title || page.title, description: config.description, ...texts }}
           onSubmit={async (answers) => {
             const files = Object.values(answers).some((v) => Array.isArray(v) && v.some((x) => x instanceof File));
@@ -253,7 +256,7 @@ export default function DatabaseForm({
           members={members}
           related={related}
           upload={upload}
-          fields={fields}
+          fields={formFields}
           config={asked}
           disabled={!editable}
           suggest={suggest}
@@ -479,9 +482,9 @@ export default function DatabaseForm({
                     aria-label={t(`${f.name} ist Pflichtfeld`, `${f.name} is required`)}
                     // A required property of the database (#443) is a
                     // required question wherever it is asked.
-                    title={isRequired(f) ? t("Pflichtfeld der Datenbank", "Required in the database") : undefined}
-                    disabled={draft.hiddenFields.includes(f.id) || isRequired(f)}
-                    checked={draft.requiredFields.includes(f.id) || isRequired(f)}
+                    title={alwaysRequired(f) ? t("Pflichtfeld der Datenbank", "Required in the database") : undefined}
+                    disabled={draft.hiddenFields.includes(f.id) || alwaysRequired(f)}
+                    checked={draft.requiredFields.includes(f.id) || alwaysRequired(f)}
                     onChange={(e) =>
                       setDraft({
                         ...draft,

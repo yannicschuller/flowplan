@@ -114,6 +114,71 @@ test("in chosen spaces only (#1879): each text by its own space", () => {
   assert.equal(compileVocabulary({ vocabularies: [list("x", [{ id: "x1", names: ["Team"] }], ["a"])] }).within("b").size, 0);
 });
 
+const plural = (terms: Record<string, string[]>, more: Partial<VocabularyList> = {}) => compileVocabulary({ vocabularies: [list(terms, { plural: true, ...more })] });
+
+test("with an -s at the end (#1965): titles and aliases, only where it is switched on", () => {
+  const terms = { lt: ["LandTaler", "LT"], dod: ["Definition of Done"], cafe: ["Café"] };
+  const text = "LandTalers, LTs, landtalers; Definition of Dones, Cafés, Cafe\u0301s";
+  assert.deepEqual(found(matcher(terms), text), []);
+  assert.deepEqual(found(plural(terms, { plural: undefined }), text), []);
+  const m = plural(terms);
+  assert.deepEqual(found(m, text), ["lt:LandTalers", "lt:LTs", "lt:landtalers", "dod:Definition of Dones", "cafe:Cafés", "cafe:Cafe\u0301s"]);
+  // The name itself, and an apostrophe, as before.
+  assert.deepEqual(found(m, "LandTaler, LT’s LT's LandTalers' LTs’"), ["lt:LandTaler", "lt:LT", "lt:LT", "lt:LandTalers", "lt:LTs"]);
+  // One small s, and the word ends there: "LTS" is another abbreviation.
+  assert.deepEqual(found(m, "LTss LTsx LTs1 LTS LANDTALERS vorLTs LT s"), ["lt:LT"]);
+  // Next to linked text and code the word goes on.
+  assert.deepEqual(found(m, "LT\uE0FF LTs\uE0FF"), []);
+  // Its own record.
+  assert.deepEqual(found(m, "LTs", "lt"), []);
+});
+
+test("which names get an -s (#1965)", () => {
+  const m = plural({ bus: ["Bus"], sms: ["SMS"], box: ["Box"], quiz: ["Quiz"], mass: ["Maß"], cpp: ["C++"], net: ["Node.js"], v: ["Version 3"], mp3: ["MP3"], gr: ["Λόγος", "Μήνυμα"], cy: ["Сервер"], cn: ["数据库"], jp: ["カタカナ"], api: ["API"] });
+  assert.deepEqual(found(m, "Buss SMSs Boxs Quizs Maßs Node.jss Version 3s Μήνυμαs Серверs"), []);
+  assert.deepEqual(found(m, "Bus SMS Box Quiz Maß MP3s"), ["bus:Bus", "sms:SMS", "box:Box", "quiz:Quiz", "mass:Maß", "mp3:MP3s"]);
+  // A sign and scripts without spaces end the word by themselves, as before.
+  assert.deepEqual(found(m, "C++s 数据库s カタカナs"), ["cpp:C++", "cn:数据库", "jp:カタカナ"]);
+  // A Latin term between characters of such a script.
+  assert.deepEqual(found(m, "这些APIs很好"), ["api:APIs"]);
+});
+
+test("a name written with the -s wins over the automatic form, also across vocabularies (#1965)", () => {
+  const two = (first: VocabularyList, second: VocabularyList) => compileVocabulary({ vocabularies: [first, { ...second, id: "v2" }] });
+  const on = list({ news: ["New"], lt: ["LT"] }, { plural: true });
+  // As an alias too, in either order, with the other list's switch off.
+  for (const m of [two(on, list({ a: ["News"], b: ["Long terms", "LTs"] })), two(list({ a: ["News"], b: ["Long terms", "LTs"] }), on)]) {
+    assert.deepEqual(found(m, "New News LT LTs"), ["news:New", "a:News", "lt:LT", "b:LTs"]);
+    assert.equal(m.exact("LTs")?.term.id, "b");
+    // On the record itself: the automatic form of the other one.
+    assert.deepEqual(found(m, "LTs", "b"), ["lt:LTs"]);
+  }
+  // Within one vocabulary; there "LTss" is nothing.
+  assert.deepEqual(found(plural({ lt: ["LT"], lts: ["LTs"] }), "LT LTs LTss"), ["lt:LT", "lts:LTs"]);
+  // Two automatic ones: the title before the alias.
+  assert.deepEqual(found(plural({ a: ["Service Level", "SLA"], b: ["SLA"] }), "SLAs"), ["b:SLAs"]);
+  // The name of its own does not apply in this space: the automatic form does.
+  const scoped = two(on, list({ b: ["LTs"] }, { spaces: ["s"] }));
+  assert.equal(scoped.within("s").find("LTs")[0].term.id, "b");
+  assert.equal(scoped.within("x").find("LTs")[0].term.id, "lt");
+});
+
+test("the longest term still wins with an -s (#1965)", () => {
+  const m = plural({ d: ["Definition"], dod: ["Definition of Done"], ds: ["Definitions list"], t: ["Team"], tl: ["Team lead"] });
+  assert.deepEqual(found(m, "Definitions of Done, Definitions list, Definition of Dones, Definitions"), ["d:Definitions", "ds:Definitions list", "dod:Definition of Dones", "d:Definitions"]);
+  assert.deepEqual(found(m, "Team leads, Teams lead, Teams Teams"), ["tl:Team leads", "t:Teams", "t:Teams", "t:Teams"]);
+});
+
+test("the lookup by name knows the form with an -s (#1965)", () => {
+  const m = plural({ lt: ["LandTaler", "LT"], box: ["Box"] });
+  for (const name of ["LT", "lts", " LandTalers ", "LTs"]) assert.equal(m.exact(name)?.term.id, "lt", name);
+  // What is not marked can be added as a term of its own.
+  for (const name of ["LTS", "LTss", "LT's", "LT s", "Boxs", "s", "landtalersx"]) assert.equal(m.exact(name), null, name);
+  assert.equal(m.exact("LTs", "v1")?.term.id, "lt");
+  assert.equal(m.exact("LTs", "v2"), null);
+  assert.equal(matcher({ lt: ["LT"] }).exact("LTs"), null);
+});
+
 test("what is marked at all", () => {
   assert.equal(markable("A"), false);
   assert.equal(markable("数据"), true);
@@ -122,18 +187,19 @@ test("what is marked at all", () => {
   assert.equal(foldTerm("  Señor’s   Haus "), "senor's haus");
 });
 
-test("2,000 terms over 200,000 characters stay fast", () => {
+for (const on of [false, true]) test(`5,000 terms over 200,000 characters stay fast${on ? ", with an -s at the end" : ""}`, () => {
   const syllables = ["ka", "lo", "mi", "ter", "bon", "sul", "ra", "ven", "dor", "pel"];
   const word = (n: number) => [...String(n)].map((d) => syllables[Number(d)]).join("");
-  const terms = Object.fromEntries(Array.from({ length: 2000 }, (_, i) => [`t${i}`, [word(i + 1000), `${word(i + 1000)} ${word(i + 3000)}`]]));
+  const terms = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`t${i}`, [word(i + 1000), `${word(i + 1000)} ${word(i + 3000)}`]]));
   let text = "";
-  for (let i = 0; text.length < 200_000; i++) text += `${word((i * 7919) % 9000)} ${i % 9 ? "" : "und die "}`;
+  for (let i = 0; text.length < 200_000; i++) text += `${word((i * 7919) % 9000)}${i % 2 ? "s" : ""} ${i % 9 ? "" : "und die "}`;
   const started = performance.now();
-  const m = matcher(terms);
+  const m = compileVocabulary({ vocabularies: [list(terms, on ? { plural: true } : {})] });
   const compiled = performance.now();
   const marks = m.find(text);
   const done = performance.now();
   assert.ok(marks.length > 1000, String(marks.length));
+  assert.equal(marks.some((x) => text.slice(x.from, x.to).endsWith("s")), on);
   // Generous: some 20 ms on a desktop, slower machines and CI included.
   assert.ok(compiled - started < 1500, `compiled in ${compiled - started} ms`);
   assert.ok(done - compiled < 1500, `read in ${done - compiled} ms`);
@@ -205,6 +271,20 @@ test("replacing the whole document keeps the marks of unchanged blocks", () => {
   e.send("read");
   assert.deepEqual(e.read, ["Neue API"]);
   assert.equal(e.marks().length, 3);
+});
+
+test("editor, read-only HTML and whiteboards mark the -s alike (#1965)", () => {
+  const m = plural({ api: ["API"] });
+  const e = editor("<p>Viele API<strong>s</strong> und API<code>s</code></p>", m);
+  e.send("reset");
+  e.send("read");
+  assert.deepEqual(e.marks(), ["APIs"]);
+  const { window } = new JSDOM("<div id=root><p>Viele API<strong>s</strong> und API<code>s</code></p></div>");
+  const root = window.document.getElementById("root")!;
+  decorateVocabulary(root, m);
+  assert.deepEqual([...root.querySelectorAll("[data-vocabulary]")].map((x) => x.textContent), ["API", "s"]);
+  const spans = markSpans([{ text: "Viele API" }, { text: "s" }, { text: " und" }], m);
+  assert.deepEqual(spans.map((x) => [x.span.text, x.match?.term.id]), [["Viele ", undefined], ["API", "api"], ["s", "api"], [" und", undefined]]);
 });
 
 // ---- Read-only HTML ----

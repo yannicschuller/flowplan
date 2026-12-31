@@ -27,7 +27,7 @@ Relationen, Rollups und Formeln sind unter [Eigenschaften, Formeln und Rollups](
 
 ### Mehrere Personen {since=0.11.6}
 
-Schalte in den Einstellungen einer Personen-Eigenschaft **Mehrere Personen** ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips: Tippe einen Namen, Enter nimmt die Person, ✕ oder die Rücktaste entfernt sie wieder. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste.
+Schalte in den Einstellungen einer Personen-Eigenschaft **Mehrere Personen** ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste.
 
 ### Eigenschaften im Eintrag {since=0.11.6}
 
@@ -40,7 +40,7 @@ Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigensch
 Unter dem Titel eines Eintrags klappt der Pfeil **Eigenschaften** die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben – gerade auf dem Telefon.
 
 - Die Wahl gilt für **alle Einträge der Datenbank** und wird in deinem Konto gespeichert, **getrennt für Telefon und Computer**: Wer auf dem Telefon einklappt, sieht am Computer weiter alles.
-- Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt, damit du ihn ausfüllen kannst.
+- Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt.
 - Einklappen ändert keine Werte und keine Rechte und gilt nur für dich. Drucken und Exporte zeigen immer alle Eigenschaften – außer du schaltest sie in den [Druckoptionen](/print-and-pdf#drucken-und-pdf) ab.
 - Für normale Seiten gibt es dasselbe in der [Leiste mit Tags und Eigenschaften](/page-tags#leiste-einklappen).
 - **Verwandte Seiten** unter den Eigenschaften klappt genauso; eingeklappt (der Standard) zeigt die Zeile nur die Anzahl, etwa „Verwandte Seiten · 3“. Auch diese Wahl merkt sich Flowplan pro Datenbank in deinem Konto. {since=0.11.6}
@@ -53,7 +53,7 @@ In den Einstellungen einer Eigenschaft (Klick auf die Spaltenüberschrift) legt 
 - **Dynamisch:** **Heute** für ein Datum ohne Uhrzeit, **Jetzt** für eines mit Uhrzeit; **Ersteller** für eine Person – wer den Eintrag anlegt.
 - **Wann:** nur beim **Anlegen** eines Eintrags, wenn der Wert fehlt oder leer ist – in Tabelle, Board und jeder anderen Ansicht, über [Formulare](/forms) (auch für ausgeblendete und leer gelassene Fragen; eine anonyme Antwort hat keinen Ersteller), Automationen und [Workflows](/workflows), Schnellerfassung, [E-Mail-Eingänge](/inbound-email), Freigabelinks, MCP und die API. Werte einer [Datensatzvorlage](/templates#datensatzvorlagen) gehen vor. **Vorhandene Einträge ändern sich nie** – auch nicht, wenn du einen Standardwert neu setzt.
 - **Import:** CSV-, Markdown- und vCard-Importe füllen nur Eigenschaften, für die die Datei keine Spalte hat. Ist eine Spalte in einer Zeile leer, bleibt der Wert leer – die Datei sagt es so. Kopien, Wiederherstellungen, Duplikate, wiederkehrende Einträge und Abgleiche mit Kalendern, Issue-Trackern oder LDAP behalten, was sie mitbringen.
-- **Offline** angelegte Einträge zeigen ihre Standardwerte sofort; **Heute** und **Jetzt** zählen ab dem Moment, in dem du den Eintrag erstellt hast, nicht ab dem Senden.
+- **Offline** angelegte Einträge zeigen ihre Standardwerte sofort; **Heute** und **Jetzt** zählen ab dem Erstellen.
 - Wird eine Option umbenannt, zieht der Standardwert mit; wird sie gelöscht oder der Typ geändert, entfällt er.
 - **API und MCP:** `database.update` nimmt und liefert `defaultValue` je Eigenschaft: `{"kind": "value", "value": "Offen"}`, `{"kind": "now"}` oder `{"kind": "creator"}`.
 
@@ -67,21 +67,28 @@ In den Einstellungen einer Eigenschaft schaltest du **Pflichtfeld – Darf nicht
 - **Beim Einschalten** zeigen die Einstellungen, wie viele Einträge noch keinen Wert haben. Sie bleiben unverändert, bis du sie ausfüllst.
 - **In Formularen** ist ein Pflichtfeld automatisch eine Pflichtfrage.
 
+**Nur in manchen Einträgen** {since=0.17.2}: **Nur wenn …** unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei [Filtern](/views). „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.
+
+- Macht eine andere Änderung eine leere Eigenschaft zur Pflicht, wird sie trotzdem gespeichert; die Eigenschaft steht als **Wert fehlt** da.
+- Formulare fragen sie als Pflichtfrage, solange die Antworten passen.
+- Berechnete Eigenschaften wie Formeln und Rollups gehen nicht als Bedingung. Löschst du eine Eigenschaft, entfällt ihre Bedingung; ohne die letzte schaltet sich **Pflichtfeld** aus.
+- Darfst du eine Eigenschaft in einer Bedingung nicht lesen, gilt die Regel für dich nicht.
+
 ### Optionen suchen und anlegen {since=0.11.1}
 
-Bei vielen Optionen musst du nicht mehr scrollen: Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.
+Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.
 
-- **Tippen filtert:** Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt ohne Änderung. Auf dem Telefon tippst du auf die Option.
+- **Tippen filtert:** Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> schließt ohne Änderung.
 - **Neue Option:** Gibt es das Getippte noch nicht, steht in der Liste **„…“ erstellen** – <kbd>Enter</kbd> oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.
 - **Mehrfachauswahl:** Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. <kbd>Esc</kbd> schließt.
-- **Abwählen:** Was gewählt ist, steht beim Öffnen als Chips über dem Suchfeld – auch bei langen Listen, ohne zu scrollen. ✕ am Chip entfernt den Wert. Mit der Tastatur: <kbd>Rückschritt</kbd> im leeren Suchfeld entfernt den zuletzt gewählten Wert (bei einer Auswahl leert er das Feld); <kbd>←</kbd> springt vom leeren Suchfeld zu den Chips, <kbd>←</kbd> und <kbd>→</kbd> wechseln zwischen ihnen, <kbd>Entf</kbd> oder <kbd>Rückschritt</kbd> entfernt den Chip, auf dem du stehst. Wie jede Änderung an einem Eintrag lässt sich das rückgängig machen.
+- **Abwählen:** Was gewählt ist, steht als Chips über dem Suchfeld. ✕ am Chip entfernt den Wert. Mit der Tastatur entfernt <kbd>Rückschritt</kbd> im leeren Suchfeld den letzten; <kbd>←</kbd> und <kbd>→</kbd> wechseln zwischen den Chips, <kbd>Entf</kbd> entfernt den, auf dem du stehst. Das lässt sich rückgängig machen.
 - **Wer darf anlegen:** Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer [verknüpften Datenbank](/views#verknuepfte-datenbanken)), finden nur vorhandene Optionen; Leser ändern nichts.
 - Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.
 - **Aus Text:** {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld **Optionen** sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas.
 
 ### Farben der Optionen
 
-Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben – Grau, Blau, Grün, Rot, Gelb, Orange, Lila, Rosa oder Türkis, dieselben Farben wie bei den [Tags](/page-tags). Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.
+Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben, dieselben neun wie bei den [Tags](/page-tags). Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.
 
 - **Ändern:** In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; **Rückgängig** im Hinweis stellt die alte Farbe wieder her.
 - **Neue Optionen** bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, [beim Auswählen anlegst](#optionen-suchen-und-anlegen) oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.

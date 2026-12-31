@@ -699,6 +699,64 @@ export type Field = {
     kind: "creator";
   };
   required?: boolean;
+  /** Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+  requiredWhen?: {
+    kind: "group";
+    join: "and" | "or";
+    rules: ({
+      field: string;
+      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+      value: string;
+      timeZone?: string;
+      days?: number;
+      values?: string[];
+      to?: string;
+      kind: "condition";
+    } | {
+      kind: "group";
+      join: "and" | "or";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+      } | {
+        kind: "group";
+        join: "and" | "or";
+        rules: ({
+          field: string;
+          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+          value: string;
+          timeZone?: string;
+          days?: number;
+          values?: string[];
+          to?: string;
+          kind: "condition";
+        } | {
+          kind: "group";
+          join: "and" | "or";
+          rules: ({
+            field: string;
+            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+            value: string;
+            timeZone?: string;
+            days?: number;
+            values?: string[];
+            to?: string;
+            kind: "condition";
+          })[];
+        })[];
+      })[];
+    })[];
+  };
   linkDisplay?: "icon";
   searchable?: boolean;
 };
@@ -1436,7 +1494,7 @@ export type CommandResult = Record<string, unknown>;
 
 /** Every other action the interface sends. The server validates the fields of each; see lib/api.ts command() in the source. */
 export type CommandOther = {
-  action: "workspace.delete" | "workspace.leave" | "workspace.import" | "workspace.look" | "workspace.font.rename" | "workspace.font.delete" | "workspace.uiTheme" | "theme.list" | "theme.save" | "theme.delete" | "theme.choose" | "profile.onboarded" | "gettingStarted.start" | "gettingStarted.mark" | "gettingStarted.hide" | "sample.create" | "sample.remove" | "profile.language" | "notification.reset" | "notification.email" | "home.reset" | "home.note" | "home.config" | "home.default" | "account.deletePlan" | "account.delete" | "account.keepLink" | "space.delete" | "space.restore" | "space.purge" | "space.duplicate" | "space.gitExport" | "page.import" | "pages.bulk" | "page.snapshot" | "page.publish" | "page.share" | "page.shareUpdate" | "share.request" | "share.request.withdraw" | "share.request.decide" | "page.fromShare" | "record.toPage" | "tag.delete" | "tag.merge" | "tag.reorder" | "property.delete" | "property.reorder" | "favorite.row" | "synced.create" | "table.toDatabase" | "mention.link" | "journal.settings" | "journal.lock" | "journal.unlock" | "journal.relock" | "journal.entry" | "journal.roll" | "journal.link" | "journal.removeEmpty" | "journal.summary" | "journal.aiSummary" | "linked.command" | "document.sync" | "document.rescue" | "document.markdown" | "document.markdown.apply" | "snapshot.restoreBlock" | "snapshot.restore" | "database.recordLayout" | "row.move" | "row.schedule" | "row.access" | "row.appearance" | "row.recurrence" | "row.detachOccurrence" | "row.document.sync" | "row.document.rescue" | "row.snapshot" | "row.snapshot.restore" | "row.template.save" | "row.template.default" | "row.template.delete" | "row.template.apply" | "row.trash.restore" | "row.trash.purge" | "rows.bulk" | "rows.linkCheck" | "rows.transfer" | "timeline.cascade" | "timeline.link" | "timeline.unlink" | "timeline.restore" | "citation.import" | "citation.remove" | "whiteboard.sync" | "notebook.paper" | "notebook.sheet.duplicate" | "notebook.sheet.delete" | "notebook.sheet.move" | "notebook.sheet.paper" | "notebook.import" | "notebook.attach" | "notebook.detach" | "notebook.pictures" | "notebook.stickers" | "notebook.sticker.save" | "notebook.sticker.rename" | "notebook.sticker.delete" | "notebook.sticker.insert" | "notebook.templates" | "notebook.template.update" | "notebook.template.delete" | "notebook.sheet.meta" | "notebook.sheet.links" | "notebook.sheet.tapes" | "notebook.outline" | "notebook.outline.add" | "notebook.sheets.duplicate" | "notebook.sheets.delete" | "notebook.trash.restore" | "notebook.sheets.transfer" | "search.save" | "search.delete" | "collection.delete" | "collection.restore" | "collection.duplicate" | "collection.reorder" | "thread.create" | "thread.reply" | "thread.resolve" | "thread.color" | "thread.reanchor" | "thread.edit" | "thread.deleteMessage" | "thread.react" | "comment.react" | "reminder.set" | "notification.prefs" | "notification.read" | "notification.mark" | "notification.delete" | "notification.bulk" | "share.create" | "share.revoke" | "share.protect" | "share.role" | "publication.protect" | "publication.copy" | "publication.theme" | "space.publication" | "space.publish" | "record.shares" | "record.share.create" | "record.share.revoke" | "record.share.protect" | "record.share.fields" | "record.publish" | "record.publication.protect" | "domain.add" | "domain.remove" | "plugin.update" | "plugin.delete" | "flowlet.activate" | "flowlet.version.delete" | "flowlet.approve" | "form.update" | "form.submit" | "survey.save" | "sprint.setup" | "sprint.create" | "sprint.update" | "sprint.start" | "sprint.complete" | "sprint.delete" | "sprint.points" | "recordView.save" | "recordView.delete" | "git.setup" | "git.disable" | "git.token" | "time.start" | "time.stop" | "time.add" | "time.delete" | "ticket.reply" | "chat.channel.delete" | "chat.channel.members" | "chat.channel.leave" | "chat.toPage" | "invite.cancel" | "invite.resend" | "member.role" | "member.guest" | "member.changeName" | "sso.mapping.add" | "sso.mapping.delete" | "grant.set" | "group.create" | "group.member" | "group.rights" | "template.save" | "template.update" | "template.delete" | "template.restore" | "template.apply" | "capture.record" | "capture.target" | "bookmarks.import" | "calendar.caldav" | "calendar.caldav.revoke" | "e2ee.identity.setup" | "e2ee.identity.update" | "e2ee.identity.reset" | "e2ee.member.add" | "e2ee.member.remove" | "e2ee.rotate" | "e2ee.compact" | "e2ee.title" | "workflow.sync" | "workflow.draft" | "workflow.validate" | "workflow.activate" | "workflow.pause" | "workflow.test" | "workflow.run" | "workflow.run.cancel" | "workflow.restore" | "workflow.fromRule" | "workflow.run.retry" | "workflow.approve" | "workflow.hook" | "workflow.credential.set" | "workflow.credential.remove" | "workflow.import";
+  action: "workspace.delete" | "workspace.leave" | "workspace.import" | "workspace.look" | "workspace.font.rename" | "workspace.font.delete" | "workspace.uiTheme" | "theme.list" | "theme.save" | "theme.delete" | "theme.choose" | "profile.onboarded" | "gettingStarted.start" | "gettingStarted.mark" | "gettingStarted.hide" | "sample.create" | "sample.remove" | "profile.language" | "notification.reset" | "notification.email" | "home.reset" | "home.note" | "home.config" | "home.default" | "tabSet.create" | "tabSet.update" | "tabSet.delete" | "account.deletePlan" | "account.delete" | "account.keepLink" | "space.delete" | "space.restore" | "space.purge" | "space.duplicate" | "space.gitExport" | "page.import" | "pages.bulk" | "page.snapshot" | "page.publish" | "page.share" | "page.shareUpdate" | "share.request" | "share.request.withdraw" | "share.request.decide" | "page.fromShare" | "record.toPage" | "tag.delete" | "tag.merge" | "tag.reorder" | "property.delete" | "property.reorder" | "favorite.row" | "synced.create" | "table.toDatabase" | "mention.link" | "journal.settings" | "journal.lock" | "journal.unlock" | "journal.relock" | "journal.entry" | "journal.roll" | "journal.link" | "journal.removeEmpty" | "journal.summary" | "journal.aiSummary" | "linked.command" | "document.sync" | "document.rescue" | "document.markdown" | "document.markdown.apply" | "snapshot.restoreBlock" | "snapshot.restore" | "database.recordLayout" | "row.move" | "row.schedule" | "row.access" | "row.appearance" | "row.recurrence" | "row.detachOccurrence" | "row.document.sync" | "row.document.rescue" | "row.snapshot" | "row.snapshot.restore" | "row.template.save" | "row.template.default" | "row.template.delete" | "row.template.apply" | "row.trash.restore" | "row.trash.purge" | "rows.bulk" | "rows.linkCheck" | "rows.transfer" | "timeline.cascade" | "timeline.link" | "timeline.unlink" | "timeline.restore" | "citation.import" | "citation.remove" | "whiteboard.sync" | "notebook.paper" | "notebook.sheet.duplicate" | "notebook.sheet.delete" | "notebook.sheet.move" | "notebook.sheet.paper" | "notebook.import" | "notebook.attach" | "notebook.detach" | "notebook.pictures" | "notebook.stickers" | "notebook.sticker.save" | "notebook.sticker.rename" | "notebook.sticker.delete" | "notebook.sticker.insert" | "notebook.templates" | "notebook.template.update" | "notebook.template.delete" | "notebook.sheet.meta" | "notebook.sheet.links" | "notebook.sheet.tapes" | "notebook.outline" | "notebook.outline.add" | "notebook.sheets.duplicate" | "notebook.sheets.delete" | "notebook.trash.restore" | "notebook.sheets.transfer" | "search.save" | "search.delete" | "collection.delete" | "collection.restore" | "collection.duplicate" | "collection.reorder" | "thread.create" | "thread.reply" | "thread.resolve" | "thread.color" | "thread.reanchor" | "thread.edit" | "thread.deleteMessage" | "thread.react" | "comment.react" | "reminder.set" | "notification.prefs" | "notification.read" | "notification.mark" | "notification.delete" | "notification.bulk" | "share.create" | "share.revoke" | "share.protect" | "share.role" | "publication.protect" | "publication.copy" | "publication.theme" | "space.publication" | "space.publish" | "record.shares" | "record.share.create" | "record.share.revoke" | "record.share.protect" | "record.share.fields" | "record.publish" | "record.publication.protect" | "domain.add" | "domain.remove" | "plugin.update" | "plugin.delete" | "flowlet.activate" | "flowlet.version.delete" | "flowlet.approve" | "form.update" | "form.submit" | "survey.save" | "sprint.setup" | "sprint.create" | "sprint.update" | "sprint.start" | "sprint.complete" | "sprint.delete" | "sprint.points" | "recordView.save" | "recordView.delete" | "git.setup" | "git.disable" | "git.token" | "time.start" | "time.stop" | "time.add" | "time.delete" | "ticket.reply" | "chat.channel.delete" | "chat.channel.members" | "chat.channel.leave" | "chat.toPage" | "invite.cancel" | "invite.resend" | "member.role" | "member.guest" | "member.changeName" | "sso.mapping.add" | "sso.mapping.delete" | "grant.set" | "group.create" | "group.member" | "group.rights" | "template.save" | "template.update" | "template.delete" | "template.restore" | "template.apply" | "capture.record" | "capture.target" | "bookmarks.import" | "calendar.caldav" | "calendar.caldav.revoke" | "e2ee.identity.setup" | "e2ee.identity.update" | "e2ee.identity.reset" | "e2ee.member.add" | "e2ee.member.remove" | "e2ee.rotate" | "e2ee.compact" | "e2ee.title" | "workflow.sync" | "workflow.draft" | "workflow.validate" | "workflow.activate" | "workflow.pause" | "workflow.test" | "workflow.run" | "workflow.run.cancel" | "workflow.restore" | "workflow.fromRule" | "workflow.run.retry" | "workflow.approve" | "workflow.hook" | "workflow.credential.set" | "workflow.credential.remove" | "workflow.import";
   [key: string]: unknown;
 };
 
@@ -3842,7 +3900,7 @@ export type CommandRowRepeatResult = {
   ok: true;
 };
 
-/** Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. `vocabulary` (since 0.17.0, #1799) makes the database a vocabulary: the titles and aliases of its records are marked wherever they stand in documents, records and whiteboards of the workspace, for everyone who may read the database (GET /api/vocabulary); `style` is `background`, `solid`, `dashed`, `dotted` (default) or `wavy`, `color` one of the option colours, `colorField` the id of a select property whose option colour a term takes instead, `spaces` (since 0.17.1, #1879) the ids of the spaces its terms are marked in, their sub-spaces included (without it: the whole workspace; at least one, that the caller can see and that is not encrypted, else 400; spaces chosen before that the caller cannot see are kept and told as `otherSpaces: true`); `null` switches it off. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.16.0, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`. */
+/** Change the settings of a database (done rule, due date, workflow, automations, sprints, SLA, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. `vocabulary` (since 0.17.0, #1799) makes the database a vocabulary: the titles and aliases of its records are marked wherever they stand in documents, records and whiteboards of the workspace, for everyone who may read the database (GET /api/vocabulary); `style` is `background`, `solid`, `dashed`, `dotted` (default) or `wavy`, `color` one of the option colours, `colorField` the id of a select property whose option colour a term takes instead, `plural: true` (since 0.17.2, #1965) also marks each title and alias with an `s` at the end ("APIs" for "API"), except names ending in s, ß, x, z or a sign, `spaces` (since 0.17.1, #1879) the ids of the spaces its terms are marked in, their sub-spaces included (without it: the whole workspace; at least one, that the caller can see and that is not encrypted, else 400; spaces chosen before that the caller cannot see are kept and told as `otherSpaces: true`); `null` switches it off. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them. `sla` (since 0.16.0, #1264): SLA tracking – `enabled`, the working `hours` (`days` 1–7 = Monday–Sunday, `from`/`to` as HH:MM, `to` may be "24:00", `timeZone`), `holidays` (YYYY-MM-DD, no working time), the targets in minutes of working time – `response` (first response) and `resolution`, by default and per value of the select property `field` in `rules` (`{ value, response, resolution }`, `null`: no target) –, `status` (a select property; its first change away from the record's first status, or a comment by a member other than the record's creator, is the first response; default the done rule's select), `pause` (its values that stop the clock) and `warn` (`{ unit: "percent" | "minutes", value }`: at risk this long before a deadline). Switched on, the database gets a property of the type `sla` whose cells hold each record's state (`ok`, `risk`, `missed`, `paused`, `met`; filterable); records created before (`since`, set by the server) have none. Automations take the trigger `{ type: "sla", level: "risk" | "missed", target: "any" | "response" | "resolution" }`. The state of one record: GET /api/pages/{pageId}/rows/{rowId}/sla; records in `GET /api/pages/{pageId}` carry it as `sla`. */
 export type CommandDatabaseSettings = {
   action: "database.settings";
   pageId: string;
@@ -3951,6 +4009,7 @@ export type CommandDatabaseSettings = {
       style?: "background" | "solid" | "dashed" | "dotted" | "wavy";
       color?: "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal";
       colorField?: string;
+      plural?: boolean;
       spaces?: string[];
     } | null;
     compactHeader?: boolean | null;
@@ -5291,6 +5350,64 @@ export type CommandDatabaseUpdate = {
       kind: "creator";
     };
     required?: boolean;
+    /** Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+    requiredWhen?: {
+      kind: "group";
+      join: "and" | "or";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+      } | {
+        kind: "group";
+        join: "and" | "or";
+        rules: ({
+          field: string;
+          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+          value: string;
+          timeZone?: string;
+          days?: number;
+          values?: string[];
+          to?: string;
+          kind: "condition";
+        } | {
+          kind: "group";
+          join: "and" | "or";
+          rules: ({
+            field: string;
+            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+            value: string;
+            timeZone?: string;
+            days?: number;
+            values?: string[];
+            to?: string;
+            kind: "condition";
+          } | {
+            kind: "group";
+            join: "and" | "or";
+            rules: ({
+              field: string;
+              op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+              /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+              value: string;
+              timeZone?: string;
+              days?: number;
+              values?: string[];
+              to?: string;
+              kind: "condition";
+            })[];
+          })[];
+        })[];
+      })[];
+    };
     linkDisplay?: "icon";
     searchable?: boolean;
   })[];
@@ -5522,7 +5639,7 @@ export type CommandDatabaseUpdateResult = {
   [key: string]: unknown;
 };
 
-/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Since 0.16.1 a call with an API token is refused (400, the message names the property, nothing is created) when `cells` holds a value that does not fit its property, an unknown property or a computed one; before, such values were stored. Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
+/** Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). One with `requiredWhen` (since 0.17.2) only in records that match these conditions, judged after the plain defaults. Since 0.16.1 a call with an API token is refused (400, the message names the property, nothing is created) when `cells` holds a value that does not fit its property, an unknown property or a computed one; before, such values were stored. Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it. */
 export type CommandRowCreate = {
   action: "row.create";
   /** Page ID of the database */
@@ -5577,7 +5694,7 @@ export type CommandRowCreateResult = {
   };
 };
 
-/** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Values that do not fit their property and unknown properties are refused (400, the message names the property). Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`. */
+/** Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Values that do not fit their property and unknown properties are refused (400, the message names the property). Clearing a property with `required: true` that has a value is refused (400); with `requiredWhen` (since 0.17.2) only while the record matches its conditions after the change. The answer holds the record's new `rowVersion`. */
 export type CommandRowUpdate = {
   action: "row.update";
   pageId: string;
@@ -8154,7 +8271,7 @@ export class FlowplanClient {
   }
 
   /** Links between pages as a graph (GET /api/graph) */
-  async graph(query: { workspace: string; days?: "hide" | "month" | "show" }, options?: RequestOptions): Promise<Record<string, unknown>> {
+  async graph(query: { workspace: string; days?: "hide" | "month" | "show"; spaces?: string; databases?: string; linked?: "0" | "1"; relations?: "0" | "1" }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/graph`, { query }, options);
   }
 
@@ -8951,6 +9068,8 @@ export class FlowplanClient {
       title: string;
       style: "background" | "solid" | "dashed" | "dotted" | "wavy";
       color?: string;
+      /** Each name is also marked with an `s` at the end; a term that has this very name comes first */
+      plural?: boolean;
       add?: boolean;
       field: string;
       /** The first text property without read restrictions that the caller may write, for an explanation (only with `add`) */
@@ -8973,6 +9092,8 @@ export class FlowplanClient {
       title: string;
       style: "background" | "solid" | "dashed" | "dotted" | "wavy";
       color?: string;
+      /** Each name is also marked with an `s` at the end; a term that has this very name comes first */
+      plural?: boolean;
       add?: boolean;
       field: string;
       /** The first text property without read restrictions that the caller may write, for an explanation (only with `add`) */

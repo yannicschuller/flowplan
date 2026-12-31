@@ -8,6 +8,7 @@ import { FormText } from "./inline-text";
 import { DraftControls, FormThanks, useFocusFirstError, type Draft } from "./form-flow";
 import { logicPages } from "@/lib/form-logic";
 import { isQuestion, questionFields, range, surveyLogic, surveyLogicItems, validateSurvey, type Survey, type SurveyItem, type SurveyQuestion } from "@/lib/survey";
+import { surveyRequired } from "@/lib/form-settings";
 import type { Field } from "@/lib/types";
 
 type Texts = { title: string; description: string; submitLabel: string; successTitle: string; successMessage: string };
@@ -28,7 +29,7 @@ function shuffled<T>(list: T[], seed: string) {
 // A survey for the person answering it: welcome screen, pages with a
 // progress bar, all question types, conditions, thank-you screen.
 export function SurveyRunner({
-  survey,
+  survey: given,
   fields,
   texts,
   onSubmit,
@@ -58,8 +59,10 @@ export function SurveyRunner({
 }) {
   const t = useT();
   const locale = useLocale();
-  const [started, setStarted] = useState(!survey.welcome.enabled || !!initial);
+  const [started, setStarted] = useState(!given.welcome.enabled || !!initial);
   const [values, setValues] = useState<Record<string, unknown>>(initial?.cells || {});
+  // Properties required under conditions (#1953): as the answers so far have it.
+  const survey = useMemo(() => surveyRequired(given, fields, values), [given, fields, values]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, unknown> | null>(null);

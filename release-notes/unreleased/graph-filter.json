@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Der Graph zeigt auf Wunsch nur bestimmte Bereiche und Datenbanken: Wähl sie unter „Zeigen“, auch mit allem, was direkt damit verlinkt ist. „Relationen verbinden“ zeichnet Relationen zwischen Einträgen als eigene Linien, etwa von einer Figur zu ihrem Ort.",
+  "en": "The graph can show only certain spaces and databases: choose them under \"Show\", with what is directly linked if you like. \"Connect relations\" draws the relations between records as lines of their own, such as from a character to their place.",
+  "fr": "Le graphe peut n’afficher que certains espaces et bases de données : choisissez-les sous « Afficher », avec ce qui leur est directement lié si vous le souhaitez. « Relier les relations » trace les relations entre enregistrements, par exemple d’un personnage à son lieu.",
+  "zh": "图谱现在可以只显示特定的空间和数据库：在“显示”中选择，也可以包含与其直接链接的内容。“连接关系”会把记录之间的关系画成单独的线，例如从角色到其所在地点。",
+  "issues": [
+    1956
+  ]
+}

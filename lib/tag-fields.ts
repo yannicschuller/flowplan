@@ -24,6 +24,7 @@ import { isGuest, pageRole } from "./permissions";
 import { lockedPageIds } from "./journal-extras";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor } from "./field-access";
+import { changeRequiredRules } from "./field-required";
 import { followInPickerFilters } from "./relation-default-filter-server";
 import { databaseSnapshot } from "./database-operations";
 import { groupKey } from "./database-groups";
@@ -374,6 +375,11 @@ export async function rewriteTagNames(user: Identity, workspaceId: string, chang
     // Relations that filter their picker by these tags (#1709).
     const tagIds = new Set(db.fields.filter(isTagField).map((f) => f.id));
     await followInPickerFilters(db.page, (c) => rewriteCondition(c, tagIds, map));
+    // …and "Pflichtfeld" conditions on them (#1953); read again, the picker
+    // filters may just have changed.
+    const stored = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db.page.id))!.fields) as Field[];
+    const ruled = changeRequiredRules(stored, (c) => rewriteCondition(c, tagIds, map));
+    if (ruled !== stored) await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(ruled), db.page.id);
     if (touched) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), db.page.id);
   }
 }

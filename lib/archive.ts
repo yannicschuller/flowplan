@@ -44,6 +44,7 @@ import {
 } from "./page-appearance";
 import { validateCover, validateIcon } from "./page-covers";
 import { remapViewReferences } from "./view-references";
+import { copiedRequiredRules } from "./field-required";
 import { copiedPickerFilter } from "./relation-default-filter";
 import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
@@ -58,6 +59,7 @@ import {
   insertRelationPair,
   validateRelationGraph,
 } from "./relation-sync";
+import { exportTabSets, importTabSets } from "./tab-sets-server";
 import { formConfigSchema } from "./form-settings";
 import { indexPageTasks } from "./doc-tasks";
 import {
@@ -267,6 +269,8 @@ export const archiveSchema = z.object({
     .optional(),
   // The exporter's start page of the workspace (lib/home-layout-schema.ts).
   home: z.unknown().optional(),
+  // The exporter's tab sets (#1961, lib/tab-sets-server.ts).
+  tabSets: z.unknown().optional(),
   // The workspace's look (#196, lib/workspace-fonts.ts): its theme and the
   // faces its owners uploaded (fonts/<id>). Taken over on import by an owner
   // into a workspace with Flowplan's own look. Checked there like the
@@ -572,6 +576,7 @@ async function snapshotFor(user: Identity, wid: string) {
           },
         }),
     ...(await exportHomeLayout(user.id, wid)),
+    ...(await exportTabSets(user, wid, pages)),
     // The look, for members (guests export only what their pages carry).
     ...((await isGuest(user, wid))
       ? {}
@@ -1570,7 +1575,7 @@ async function importEntries(
           return { tagName, attribs: attrs };
         });
       const rewriteFields = (fields: Field[]) =>
-        fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f));
+        copiedRequiredRules(fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f)), rowMap);
       const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
         Object.fromEntries(
           Object.entries(values).map(([key, value]) => {
@@ -2064,10 +2069,17 @@ async function importEntries(
               appearance: rewrittenAppearance,
               database: {
                 page_id: templatePage,
-                fields: rewriteFields(fields).map((f, i) =>
-                  fields[i].relationPage === sourcePage && sourcePage
-                    ? copiedPickerFilter({ ...fields[i], relationPage: templatePage }, rowMap)
-                    : f,
+                // Conditions of "Pflichtfeld" (#1953) after the relations to
+                // the template itself are bound again.
+                fields: copiedRequiredRules(
+                  fields.map((f) =>
+                    f.relationPage && f.relationPage === sourcePage
+                      ? copiedPickerFilter({ ...f, relationPage: templatePage }, rowMap)
+                      : f.relationPage
+                        ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap)
+                        : f,
+                  ),
+                  rowMap,
                 ),
                 views: remapViewReferences(
                   parsed.database.views,
@@ -2124,6 +2136,7 @@ async function importEntries(
       for (const pair of remapPairs(data.relationPairs))
         await insertRelationPair(pair);
       await importHomeLayout(user.id, wid, data.home, { pages: pageMap, rows: rowMap, spaces: spaceMap, rewriteUrl });
+      await importTabSets(user.id, wid, data.tabSets, [pageMap, rowMap, spaceMap]);
       // The workspace's look, when an owner imports into a workspace that
       // has none yet (lib/workspace-fonts.ts importLook), and its link
       // rules, added to the workspace's own (lib/auto-link-rules.ts).

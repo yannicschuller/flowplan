@@ -264,6 +264,9 @@ export type Field = {
   // "Pflichtfeld" (#443, lib/field-required.ts): new records get a value
   // where one can be found, and the value cannot be cleared.
   required?: boolean;
+  // "Nur wenn …" (#1953): required only in the records that match these
+  // conditions on other properties. Unset: in every record.
+  requiredWhen?: FilterGroup;
   // "url" and formulas with the format "Link": "Als Symbol" (#1079,
   // lib/cell-links.ts showsLinkIcon) – a small icon by the file type instead
   // of the address. Unset: the address as a link.
@@ -616,6 +619,8 @@ export type Bootstrap = {
   favoriteRows?: { pageId: string; rowId: string; title: string; icon?: string }[];
   // Records that readable pages sit under (#231, lib/record-pages.ts).
   recordParents?: { pageId: string; rowId: string; title: string; icon: string }[];
+  // The person's tab sets of this workspace (#1961, lib/tab-sets.ts).
+  tabSets?: import("./tab-sets").TabSet[];
   collections?: import("./collections").CollectionInfo[];
   // Tags and property definitions of pages, the tags of the pages shown
   // (lib/page-properties-server.ts workspaceTaxonomy).

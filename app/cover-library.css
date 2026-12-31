@@ -14,6 +14,13 @@
   flex: 1 1 200px;
   min-width: 0;
 }
+.cover-library-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
 .cover-library-caption {
   margin: 0;
   font-size: var(--text-md);
@@ -53,6 +60,25 @@
   width: 100%;
   aspect-ratio: 3 / 2;
   object-fit: cover;
+}
+/* A thumbnail that did not load: as large as one, with the picture's title. */
+.cover-library-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  aspect-ratio: 3 / 2;
+  padding: var(--space-2) var(--space-2) var(--space-6);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.cover-library-missing span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .cover-library-pick:focus-visible {
   outline: 2px solid var(--blue);

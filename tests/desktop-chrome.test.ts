@@ -78,7 +78,7 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
 });
 
 test("the kept tab layout is skipped when the desktop app's restoreLayout is false", () => {
-  assert.match(read("components/frame-tabs.tsx"), /if \(!next && plain && desktopApp\(\)\?\.restoreLayout !== false\) next = restore\(readStored\(\(\) => localStorage, key\)/);
+  assert.match(read("components/frame-tabs.tsx"), /if \(!next && plain && desktopApp\(\)\?\.restoreLayout !== false\) next = restore\(\(kept = readStored\(\(\) => localStorage, key\)\)/);
 });
 
 test("deep links: #meeting/<id>?join=1 joins, #journal/today opens today's page", () => {

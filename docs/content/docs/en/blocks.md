@@ -27,7 +27,7 @@ List items and tasks stay what they are when moved: outside their list they form
 
 A click on the handle selects the block and opens the **block menu** (from the bottom on phones). <kbd>Esc</kbd> closes the menu and keeps the block [selected](#selecting-several-blocks). {since=0.9.6} With a mouse it opens to the left of the handle, so the block stays visible; only without room on the left does it open to the right. Its heading names the kind of block. At its top is a **search field**: typing filters every action and block type, <kbd>Enter</kbd> runs the first hit. With a mouse, submenus open to the side – further left, or over the menu when there is no room, never over the block; on phones in place. Entries show their keyboard shortcuts.
 
-- **Turn into …** – text, heading 1–4, bulleted list, numbered list, task list, [toggle](/documents#toggles), toggle heading 1–4, quote, callout, code, block equation, **page** (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or **2 or 3 columns**; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved
+- **Turn into …** – text, heading 1–4, bulleted list, numbered list, task list, [toggle](/documents#toggles), toggle heading 1–4, quote, callout, code, block equation, **page** (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or **2, 3 or 4 columns** {since=0.17.2}; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved
   **Text** on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}
 - **Colour** – text or background colour for the whole block (see [block colours](/formatting#block-colours))
 - **Add block below** and **Add block above** – an empty block with the block menu with /, also on touch devices {since=0.9.6}
@@ -76,20 +76,21 @@ Every move is a step of its own to undo, and everyone who has the page open sees
 
 ## Tabs {since=0.9.6}
 
-The **Tabs** block stacks content in tabs – for example instructions for different systems or variants of a text. Type `/tabs` to insert it. Each tab has a title and can hold any blocks: paragraphs, lists, tables, images, toggles and even more tabs.
+The **Tabs** block (`/tabs`) stacks content in tabs – for example instructions for different systems. Each tab has a title and can hold any blocks, even more tabs.
 
-- **Add:** **+** at the right of the tab strip – type its name right away.
+- **Add:** **+** at the right of the tab strip.
 - **Rename:** double-click the tab or press <kbd>F2</kbd>.
+- **Icon and text colour:** in the **⋯** menu, for the tab shown. **Remove icon** and **Default** take them away. {since=0.17.2}
 - **Reorder:** drag the tab or press ++⌘ ⇧ ←++/++⌘ ⇧ →++ (Windows/Linux: <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd>).
-- **Delete:** <kbd>Delete</kbd> on the tab; **Undo** brings it back. The last tab stays – delete the whole block from its block menu.
-- **On phones:** swipe the tab strip; every action is in the **⋯** menu.
+- **Delete:** <kbd>Delete</kbd> on the tab; **Undo** brings it back. The last tab goes with its block.
+- **On phones:** swipe the strip; the **⋯** menu has every action.
 - **Keyboard:** <kbd>←</kbd>/<kbd>→</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> switch tabs, <kbd>Enter</kbd> jumps into the tab's content.
 
-Flowplan remembers which tab you're looking at, for you on this device. Others see their own tab, and switching never creates a new version. You can write in different tabs at the same time.
+Flowplan remembers your tab on this device. Others see their own, and switching creates no version.
 
-**Turn into → Tabs** makes tabs from selected blocks, each heading starting a new tab. **Turn into → Headings with content** turns them back into plain text.
+**Turn into → Tabs** makes tabs from selected blocks, one per heading; **Turn into → Headings with content** turns them back.
 
-Printing, PDF, e-books, the HTML export and published pages show all tabs one after another, each with its title as a heading; Word, Confluence and Jira also get a heading per tab.
+Printing, exports and published pages show all tabs one after another, each with its title as a heading. The text colour is exported too, an emoji except to PDF; icons show only in print and on published pages. {since=0.17.2}
 
 **Markdown:** Flowplan writes and reads the format of the Obsidian "Tabs" plugin:
 
@@ -103,7 +104,7 @@ Install the package with your package manager.
 ```
 ````
 
-If a tab contains code blocks itself, the outer fence gets longer (`` ````tabs ``) – or use `~~~tabs`. A plugin options line such as `top, multi` is ignored on import.
+If a tab contains code blocks, the outer fence gets longer (`` ````tabs ``) – or use `~~~tabs`. A plugin options line (`top, multi`) is ignored on import. Icon and text colour go in a comment below `tab:`: `<!-- flowplan:tab icon=emoji color=blue -->`. {since=0.17.2}
 
 ## Table of contents, sub-pages and recently updated {since=0.13.0}
 

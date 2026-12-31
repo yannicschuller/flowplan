@@ -240,7 +240,7 @@ import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
 import { shortcutLetter } from "@/lib/keymap";
-import { placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
+import { placeDockBar, placeStyleBar, turnedBounds, type ScreenRect } from "@/lib/whiteboard-style-bar";
 import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
 import { boardPalette } from "@/lib/whiteboard-display-colors";
 // Pen and highlighter, own colours, collapsible frames (#455).
@@ -1402,7 +1402,7 @@ export default function Whiteboard({
   // while dragging there is no bar.
   const styleBar = useRef<HTMLDivElement | null>(null),
     styleBarObserver = useRef<ResizeObserver | null>(null);
-  const [barSize, setBarSize] = useState<{ w: number; h: number; boardW: number; boardH: number; fieldH: number } | null>(null);
+  const [barSize, setBarSize] = useState<{ w: number; h: number; boardW: number; boardH: number; free: number; dockTop: number | null; fieldH: number } | null>(null);
   const measureBar = useCallback(() => {
     const bar = styleBar.current,
       el = container.current;
@@ -1412,16 +1412,21 @@ export default function Whiteboard({
     const field = el.querySelector<HTMLElement>("textarea.wb-editor");
     // Down to the view bar at the bottom (undo, zoom, actions): the bar
     // does not cover it.
-    const viewBar = el.querySelector<HTMLElement>(":scope > .wb-zoom");
+    // The compact layout has its tools there instead, and the bar's own
+    // place below the corner buttons (app/globals.css: 56 px, they 8 px).
+    const viewBar = el.querySelector<HTMLElement>(":scope > .wb-zoom, :scope > .wb-toolbar.wb-dock");
+    const corner = el.querySelector<HTMLElement>(":scope > .wb-corner-start");
     const next = {
       w: bar.offsetWidth,
       h: bar.offsetHeight,
       boardW: el.clientWidth,
       boardH: viewBar ? Math.min(el.clientHeight, viewBar.offsetTop) : el.clientHeight,
+      free: el.querySelector<HTMLElement>(":scope > .wb-side-panel")?.offsetLeft ?? el.clientWidth,
+      dockTop: corner ? corner.offsetTop + 48 : null,
       fieldH: field?.offsetHeight ?? 0,
     };
     setBarSize((s) =>
-      s && s.w === next.w && s.h === next.h && s.boardW === next.boardW && s.boardH === next.boardH && s.fieldH === next.fieldH
+      s && s.w === next.w && s.h === next.h && s.boardW === next.boardW && s.boardH === next.boardH && s.free === next.free && s.dockTop === next.dockTop && s.fieldH === next.fieldH
         ? s
         : next,
     );
@@ -3792,25 +3797,36 @@ export default function Whiteboard({
       // and the text field while one is edited.
       const field = editingItem ? screenRect(editorBox(editingItem), 2) : null;
       if (field && barSize) field.bottom = Math.max(field.bottom, field.top + 4 + barSize.fieldH);
+      const turned = turnedBounds(selectionBox, selected.filter((i) => i.type !== "connector"));
       // Topics of a mind map: the bar keeps clear of the whole map.
-      const avoid = screenRect(mind.barBox(selected) ?? selectionBox, 6);
+      const avoid = screenRect(mind.barBox(selected) ?? turned, 6);
+      // The elements alone, where there is no room outside their handles.
+      const element = screenRect(turned, 4);
       const rotateHandle =
         single && !single.locked && !editing && !["connector", "pen", "comment", "frame", "rack", "device"].includes(single.type);
       // The arrow handles around a shape stay free too (#942).
       avoid.top -= Math.max(connectHandles ? 44 : rotateHandle ? 30 : 0, selected.some((i) => i.type === "frame") ? 28 * view.zoom : 0);
       if (connectHandles) Object.assign(avoid, { left: avoid.left - 44, right: avoid.right + 44, bottom: avoid.bottom + 44 });
       if (field)
-        Object.assign(avoid, {
-          left: Math.min(avoid.left, field.left),
-          top: Math.min(avoid.top, field.top),
-          right: Math.max(avoid.right, field.right),
-          bottom: Math.max(avoid.bottom, field.bottom),
-        });
+        for (const box of [avoid, element])
+          Object.assign(box, {
+            left: Math.min(box.left, field.left),
+            top: Math.min(box.top, field.top),
+            right: Math.max(box.right, field.right),
+            bottom: Math.max(box.bottom, field.bottom),
+          });
       // Measured after the first render (styleBarRef); until then where a
       // one-row bar would go.
       const place = barSize
-        ? placeStyleBar({ w: barSize.w, h: barSize.h }, { w: barSize.boardW, h: barSize.boardH }, avoid, field)
+        ? placeStyleBar({ w: barSize.w, h: barSize.h }, { w: barSize.boardW, h: barSize.boardH, free: barSize.free }, avoid, field, element)
         : { left: Math.max(8, avoid.left), top: Math.max(8, avoid.top - 44) };
+      // The compact layout: in its row at the top (app/globals.css) unless it
+      // would cover the selection there (#1958). While writing on a touch
+      // screen it stays: the keyboard may cover the room below.
+      const dockBar =
+        layout.dock && barSize?.dockTop != null && !(editing && matchMedia("(pointer: coarse)").matches)
+          ? placeDockBar({ w: barSize.w, h: barSize.h, top: barSize.dockTop }, { w: barSize.boardW, h: barSize.boardH }, avoid, element)
+          : null;
       const types = new Set(selected.map((i) => i.type));
       const first = selected[0];
       const cablesOnly = selected.every(isCable);
@@ -3832,7 +3848,8 @@ export default function Whiteboard({
           role="toolbar"
           aria-label={t("Element gestalten", "Style element")}
           ref={styleBarRef}
-          style={{ left: place.left, top: place.top }}
+          data-moved={dockBar === null ? undefined : ""}
+          style={{ left: place.left, top: dockBar ?? place.top }}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {/* Phones: one row that scrolls sideways (app/globals.css); the

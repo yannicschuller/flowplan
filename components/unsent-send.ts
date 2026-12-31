@@ -7,6 +7,7 @@ import type { UnsentEntry } from "@/lib/unsent";
 import { reasonOf, sendUnsent, type SendResult } from "@/lib/unsent-sender";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER } from "@/lib/idempotency-key";
 import { ACCOUNT_CHANGED, ACCOUNT_HEADER } from "@/lib/account-header";
+import { formatHeaders, storeKnowsFormat } from "@/lib/document-format";
 import { hasPendingUploads, isPendingPage, isPendingRow } from "@/lib/offline-pending";
 import { emptyInk, type InkItem } from "@/lib/ink/model";
 import { deviceLabel } from "@/lib/device-name";
@@ -27,11 +28,14 @@ const base64 = (bytes: Uint8Array) => {
 type Answer = { ok: true; body: Record<string, unknown> } | { ok: false; status: number; result: SendResult };
 // One request as the person the text belongs to: signed in as someone else
 // meanwhile (another tab), the server refuses it (lib/account-header.ts).
-async function request(userId: string, url: string, body: unknown, key?: string): Promise<Answer> {
+// `known` false: what an older editor wrote (lib/document-format.ts). A
+// document it does not know refuses it like another generation; then it goes
+// through the rescue, which never takes a newer layout away.
+async function request(userId: string, url: string, body: unknown, key?: string, known = true): Promise<Answer> {
   const response = await fetch(url, {
     method: body ? "POST" : "GET",
     cache: "no-store",
-    headers: { "Content-Type": "application/json", [ACCOUNT_HEADER]: userId, "X-Flowplan-Offline": "1", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}) },
+    headers: { "Content-Type": "application/json", [ACCOUNT_HEADER]: userId, "X-Flowplan-Offline": "1", ...(known ? formatHeaders : {}), ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
@@ -81,7 +85,7 @@ async function sendDocument(userId: string, entry: UnsentEntry): Promise<SendRes
     }
     const target = { pageId: entry.pageId, ...(entry.rowId ? { rowId: entry.rowId } : {}), update: base64(update) };
     const row = entry.rowId ? "row." : "";
-    const answer = await request(userId, "/api/command", { action: `${row}document.sync`, generation: entry.generation, ...target });
+    const answer = await request(userId, "/api/command", { action: `${row}document.sync`, generation: entry.generation, ...target }, undefined, storeKnowsFormat(entry.name));
     if (answer.ok) return { done: true };
     if (answer.status !== 409 || !("refused" in answer.result)) return answer.result;
     // Replaced meanwhile (a version restored …, #943): merged where it fits,

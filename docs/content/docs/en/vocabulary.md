@@ -26,6 +26,16 @@ In the same dialog you choose for each vocabulary:
 - **Colour:** one of the option colours, or none.
 - **Colour of each term by:** a select property, such as **Area**. Each term then takes the colour of its option; terms without a value keep the vocabulary's colour.
 
+## Mark plurals with an -s {since=0.17.2}
+
+Switch on **Also mark with an -s at the end** in the same dialog: “APIs” then belongs to “API” and “Teams” to “Team”, without aliases of their own. It covers every title and alias of the vocabulary and is off at first.
+
+- **One small s at the end of the word:** “LTS” stays another abbreviation than “LT”.
+- **No automatic -s** for names that end in s, ß, x, z, a sign or a number on its own, such as “Box”, “C++” or “Version 3”, and names in other scripts. “MP3s” is recognised.
+- **Names of their own come first:** if “News” is itself a title or alias, also in another vocabulary that applies there, that record is shown, not “New”.
+
+Other forms, such as “companies”, are still added as aliases.
+
 ## Mark only in certain spaces {since=0.17.1}
 
 A vocabulary applies in the whole workspace. If it is meant for one team only, choose **Only in chosen spaces** under **Applies** in the same dialog and tick the spaces. Sub-spaces are included.
@@ -52,7 +62,7 @@ The explanation goes into the first text property that everyone may read. If the
 
 ## What is marked {since=0.17.0}
 
-- **Whole words, everywhere:** every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.
+- **Whole words, everywhere:** every occurrence, whatever its case or accents. “API” in “APIs” is not marked unless you switch on [plurals with an -s](#mark-plurals-with-an-s); aliases are there for other forms. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.
 - **The longest term wins:** “Definition of Done” comes before “Definition”.
 - **Titles before aliases** {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.
 - **Not marked** are links, code, formulas and mentions, the term's own record, and presentations.

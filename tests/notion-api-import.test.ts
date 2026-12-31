@@ -368,10 +368,12 @@ test("blocks, sub-pages, databases with relations and rollups, files, synced blo
   assert.match(html, /<figcaption>Ein Bild<\/figcaption>/);
   assert.match(html, /href="https:\/\/example\.com\/artikel"/);
   assert.match(html, /Synchron/);
-  // Columns stay side by side (#1831): equal ones without a width, more
-  // than three in rows, columns inside a column one after the other.
+  // Columns stay side by side (#1831): equal ones without a width, four in
+  // one row, columns inside a column as columns there (#1955).
   assert.match(html, /<div data-columns="true"[^>]*><div data-column="true"(?![^>]*data-width)[^>]*><p[^>]*>Spalte links<\/p><\/div><div data-column="true"[^>]*><p[^>]*>Spalte rechts<\/p><\/div><\/div>/);
-  assert.match(html, /<div data-width="80"[^>]*><p[^>]*>Innen eins<\/p><p[^>]*>Innen zwei<\/p><\/div><div data-width="20"[^>]*><p[^>]*>Schmal<\/p><\/div><\/div><div data-columns="true"[^>]*><div data-column="true"[^>]*><p[^>]*>Dritte<\/p>/);
+  const plainColumns = html.replace(/ class="editor-columns?"/g, "").replace(/ data-block-id="[^"]*"/g, "");
+  const boxes = (...inner: string[]) => `<div data-columns="true">${inner.map((x) => `<div data-column="true">${x}</div>`).join("")}</div>`;
+  assert.ok(plainColumns.includes(boxes(boxes("<p>Innen eins</p>", "<p>Innen zwei</p>"), "<p>Schmal</p>", "<p>Dritte</p>", "<p></p>")));
   // Heading 4 and the text of kinds Flowplan does not know stay (#1832).
   assert.match(html, /<h4[^>]*>Kleine Überschrift<\/h4>/);
   assert.match(html, /<p[^>]*>Text einer neuen Art<\/p>/);

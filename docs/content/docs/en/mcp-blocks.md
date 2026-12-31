@@ -36,7 +36,7 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `::subpages{depth=1 sort=tree}` | The sub-page list (`depth` 1–3, `sort` `tree`, `title` or `updated`) |
 | `::recent{scope=space limit=10}` | Recently updated pages (`scope` `space` or `workspace`) |
 
-Columns are a container: two or three `:::column` blocks inside `::::columns`, each closed by a line of its own colons. `width` is the share in percent (20–80):
+Columns are a container: two to four `:::column` blocks inside `::::columns`, each closed by a line of its own colons. `width` is the share in percent (20–80):
 
 ```markdown
 ::::columns
@@ -49,6 +49,8 @@ Text and lists as usual.
 :::
 ::::
 ```
+
+{since=0.17.2} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: `::::::columns` and `:::::column` outside, `::::columns` and `:::column` inside.
 
 Attributes are `name=value`; values with spaces go in double quotes. A label in square brackets is Markdown text (`\]` for a bracket). Only the names above are directives – other text like `10:30` or `:smile:` stays as it is, and `\::toc` writes `::toc` as text.
 

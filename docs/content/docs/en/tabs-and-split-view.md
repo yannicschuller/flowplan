@@ -1,5 +1,5 @@
 ---
-keywords: tabs, split view, document list, page list, notes list, three panes, three columns, side by side, stacked, horizontal split, top and bottom, four views, split a view, divider, history, middle mouse button, open centred, open beside, open full, peek
+keywords: tabs, tab sets, saved tabs, session, split view, document list, page list, notes list, three panes, three columns, side by side, stacked, horizontal split, top and bottom, four views, split a view, divider, history, middle mouse button, open centred, open beside, open full, peek
 ---
 
 # Tabs and split view
@@ -22,6 +22,19 @@ On computers and tablets you open pages in **tabs**, as in a code editor. <kbd>�
 - **Remembered:** your device remembers the tabs and views per workspace and restores them after a reload; a new window on the start address takes them over, a link to a specific page starts with one tab. Pages moved to the trash or no longer readable for you are left out.
 - **Browser tab** {since=0.14.2}: the browser's tab (and the desktop app's window) is titled with what is open – a page's or record's title, otherwise the view's name – followed by the workspace, or “Flowplan” if you have only one. In [encrypted spaces](/encrypted-spaces) it shows only the space's name, because browsers keep tab titles in their history.
 - Phones have no tabs – everything stays as before.
+
+### Tab sets {since=0.17.2}
+
+Save the open tabs under a name and switch between such **tab sets** later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a [tab group](#tabs): a group sorts the tabs that are open, a set replaces them.
+
+The **Tab sets** button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search. It saves and opens tab sets and updates the one in use.
+
+- **Save:** **Save open tabs as a tab set …** and enter a name.
+- **Open:** click a set. It replaces the open tabs. If they are in no set, **Undo** brings them back.
+- **Update:** changes to your tabs do not change the set by themselves. **Update with open tabs** and the set's name put what is open now into it.
+- **Rename** and **Delete** a set in the same menu. Deleting a set deletes no pages, and **Undo** brings it back.
+
+Tab sets belong to you alone and to one workspace, and are there on all your computers and tablets (up to 30 per workspace). Pages in the trash or no longer readable for you are left out when a set opens. A tab's history is not part of a set.
 
 ## Split view
 

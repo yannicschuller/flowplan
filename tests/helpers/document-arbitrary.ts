@@ -102,31 +102,23 @@ const blocks = (options: Options) => {
         ),
     },
     { weight: 1, arbitrary: quote },
-    // Columns (lib/columns-block.ts), some resized; not in Markdown, which
+    // Columns (lib/columns-block.ts), also in a column; not in Markdown, which
     // shows them one after another.
     ...(markdown
       ? []
       : [
           {
             weight: 1,
-            arbitrary: fc
-              .array(
-                fc.tuple(
-                  fc.array(fc.oneof(paragraph, heading, quote), { minLength: 1, maxLength: 2 }),
-                  fc.option(fc.integer({ min: 20, max: 80 }), { nil: undefined }),
-                ),
-                { minLength: 2, maxLength: 3 },
-              )
-              .map(
-                (columns) =>
-                  `<div data-columns="true">${columns
-                    .map(([inner, width]) => `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${inner.join("")}</div>`)
-                    .join("")}</div>`,
-              ),
+            arbitrary: columnsOf(fc.oneof({ weight: 5, arbitrary: fc.oneof(paragraph, heading, quote) }, { weight: 1, arbitrary: columnsOf(fc.oneof(paragraph, heading)) })),
           },
         ]),
   );
 };
+// Two to four columns, some resized.
+const columnsOf = (block: fc.Arbitrary<string>) =>
+  fc
+    .array(fc.tuple(fc.array(block, { minLength: 1, maxLength: 2 }), fc.option(fc.integer({ min: 20, max: 80 }), { nil: undefined })), { minLength: 2, maxLength: 4 })
+    .map((columns) => `<div data-columns="true">${columns.map(([inner, width]) => `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${inner.join("")}</div>`).join("")}</div>`);
 // Random documents. `markdown`: only what Markdown can hold (see above);
 // `marks: false`: no marks and links.
 export const documentHtml = (options: Options = {}) => fc.array(blocks(options), { minLength: 1, maxLength: 5 }).map((parts) => parts.join(""));

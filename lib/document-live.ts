@@ -9,7 +9,8 @@ import { pagesChanged } from "./workspace-live";
 import { audienceEvent, documentRoom, joinAudience } from "./live-audience";
 import type { CursorPeer } from "./cursor-protocol";
 
-type Listener = { clientId: string; send: (event: string) => void };
+// `older`: an editor that does not know every block (lib/document-format.ts).
+type Listener = { clientId: string; send: (event: string) => void; older?: boolean };
 
 const hub = globalThis as unknown as {
   flowplanDocuments?: Map<string, Set<Listener>>;
@@ -39,15 +40,22 @@ function notifyPrefix(key: string, type: "check" | "presence", except?: string) 
   const listeners = prefixes.get(prefix);
   if (listeners) send(listeners, { type }, except);
 }
-function broadcast(key: string, payload: { type: string; [key: string]: unknown }, except?: string) {
+function broadcast(key: string, payload: { type: string; [key: string]: unknown }, except?: string, newer?: boolean) {
   notifyPrefix(key, payload.type === "presence" ? "presence" : "check", except);
   const listeners = documents.get(key);
-  if (listeners) send(listeners, payload, except);
+  if (!listeners) return;
+  // A change of a document with newer blocks (or not known to be without):
+  // an older editor only checks – and is told to reload.
+  if (payload.type === "update" && newer !== false && [...listeners].some((l) => l.older)) {
+    send(new Set([...listeners].filter((l) => l.older)), { type: "check" }, except);
+    return send(new Set([...listeners].filter((l) => !l.older)), payload, except);
+  }
+  send(listeners, payload, except);
 }
 
 // What the other instances may ask this hub to deliver (cluster mode).
 type Signal =
-  | { k: "update"; key: string; update: string; from?: string }
+  | { k: "update"; key: string; update: string; from?: string; newer?: boolean }
   | { k: "e2ee"; key: string; update: { seq: number; version: number; data: string }; from?: string }
   | { k: "presence"; key: string; from?: string }
   | { k: "cursor"; key: string; peer: CursorPeer | { id: string; cursor: null }; from?: string; guests?: boolean }
@@ -62,7 +70,7 @@ if (!bus.flowplanDocumentBus) {
 function deliver(signal: Signal) {
   switch (signal.k) {
     case "update":
-      return broadcast(signal.key, { type: "update", update: signal.update }, signal.from);
+      return broadcast(signal.key, { type: "update", update: signal.update }, signal.from, signal.newer);
     case "e2ee": {
       const listeners = documents.get(signal.key);
       if (listeners) send(listeners, { type: "e2ee", ...signal.update }, signal.from);
@@ -92,8 +100,10 @@ function signal(message: Signal) {
 }
 
 // A Yjs update (base64) that was just stored; the sender already has it.
-export function publishDocumentUpdate(key: string, update: string, from?: string) {
-  signal({ k: "update", key, update, from });
+// `newer`: whether the document now holds blocks older editors do not know
+// (lib/document-format.ts); left out, they are treated as if it did.
+export function publishDocumentUpdate(key: string, update: string, from?: string, newer?: boolean) {
+  signal({ k: "update", key, update, from, ...(newer === undefined ? {} : { newer }) });
 }
 
 // An encrypted document update was appended (lib/e2ee-server.ts): the
@@ -199,13 +209,13 @@ export function liveHubCounts() {
 // read after the listener is in place – a change saved before is in it, one
 // saved after comes as its update – and sent with "ready", so the editor
 // needs no full check of the page when the channel opens.
-export function watchDocument(key: string, clientId: string, send: (event: string) => void, catchUp?: () => Promise<Record<string, unknown> | null>) {
+export function watchDocument(key: string, clientId: string, send: (event: string) => void, catchUp?: () => Promise<Record<string, unknown> | null>, older = false) {
   let listeners = documents.get(key);
   if (!listeners) {
     listeners = new Set();
     documents.set(key, listeners);
   }
-  const listener = { clientId, send };
+  const listener: Listener = { clientId, send, older };
   listeners.add(listener);
   const ready = (extra: Record<string, unknown> | null) => {
     try {

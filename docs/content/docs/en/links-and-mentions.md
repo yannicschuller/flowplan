@@ -10,15 +10,15 @@ Link pages, records and people with @, point at single blocks and see in the gra
 
 `@` searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, <kbd>Enter</kbd> inserts the highlighted one. `@` opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (`ada@example.org`) it is simply typed. <kbd>Esc</kbd> (or <kbd>Enter</kbd> without a hit) closes the list and types the `@` and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. `@today`, `@yesterday` (also `@heute`, `@gestern`) or a date such as `@2026-10-27` offer a link to that day of the [journal](/journal#days-in-lists-search-graph-and-export) under **Link to journal day**. The day is also offered as a date to insert – right below the journal link for `@today`, above it for other days (see [Dates and times](#dates-and-times)). {since=0.14.0} Records appear with their database, such as "Heating – maintenance · Notes"; only records you may read are offered. Mentioning a person notifies them in the inbox.
 
-A link to a page, record or block (from `/page`, `@` or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ++⇧ ←++/++⇧ →++ selects it whole, ++⌫++ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Older links are converted automatically the next time the document is opened; links with their own formatting in the middle stay normal links. The Markdown export still writes it as `[Title](…)`.
+A link to a page, record or block (from `/page`, `@` or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ++⇧ ←++/++⇧ →++ selects it whole, ++⌫++ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as `[Title](…)`.
 
 Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under **Linked from** – including records whose text contains the link. Records and pages you may not read do not appear there.
 
-Below a page, the arrow before **Linked from · 4** folds the list, as for **Related pages** and **Unlinked mentions**. Your choice applies to all pages and stays in your account. {since=0.15.0}
+Below a page, the arrow before **Linked from · 4** folds the list, as for **Related pages** and **Unlinked mentions**, on all pages and devices. {since=0.15.0}
 
-A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the `@` list, **Linked from**, **Related pages** and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.
+A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere, also in comments, search and published pages. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.
 
-Links have a thin underline; web links carry a small outward arrow after their text. **Settings → Appearance & language → Icon on external links** switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the **Share** dialog's **Web** tab, **Show ↗ arrow after links** changes it per publication ([Publish on the web](/publishing)). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead.
+Links have a thin underline; web links carry a small outward arrow after their text. **Settings → Appearance & language → Icon on external links** switches the arrow off on all devices and for pages you publish; in the **Share** dialog's **Web** tab, **Show ↗ arrow after links** changes it per publication ([Publish on the web](/publishing)). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead.
 
 ### Page links as cards {since=0.14.0}
 
@@ -38,7 +38,7 @@ Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=
 
 ### Dates and times {since=0.14.0}
 
-Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. The same words set a date when you capture tasks. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.
+Type a date in words after `@` and the list offers it at the top under **Insert date**: `@today`, `@tomorrow`, `@next friday 2pm`, `@in 3 days`, `@12/24` or `@2026-12-24` – and in German `@heute`, `@morgen`, `@übermorgen`, `@nächsten Freitag`, `@Freitag 14 Uhr` or `@in 3 Tagen`. A word you are still typing (`@tomor`) offers its date after the pages. <kbd>Enter</kbd> inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter "friday 2pm" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.
 
 A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change date**: pick another day, add or remove a time, **Now** or **Remove date**. The chip changes at once, also for everyone writing along. **Open journal day** goes to that day of your [journal](/journal) when it has an entry or is today.
 
@@ -54,7 +54,7 @@ With the keyboard: <kbd>Alt</kbd>+<kbd>↓</kbd> in a date field opens the calen
 
 ### Adding links to the web {since=0.11.6}
 
-**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. Changing only the address keeps the text, and a changed text keeps formatting such as bold. Saving is one undo step, <kbd>Esc</kbd> cancels.
+**Link** in the formatting toolbar opens a dialog with **Text** and **Address**. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, <kbd>Esc</kbd> cancels.
 
 ### Automatic links
 
@@ -91,7 +91,6 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 - Preview and link text only show what you may read: for a page you cannot read, only "Linked block" appears, without text.
 - In [encrypted spaces](/encrypted-spaces) block links work within the space as well; the server does not know the text there, so there is no text preview.
 - People who may only read a page can copy links to its blocks, too.
-- **Align left** no longer has a keyboard shortcut (++⌘ ⇧ L++ now copies the block link); left is the default alignment and stays in the toolbar.
 
 ## Embedding pages {since=0.13.0}
 
@@ -108,13 +107,21 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 
 ## Graph of links
 
-The network icon at the bottom of the sidebar (or `> graph` in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked; a click opens the record. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.
+The network icon at the bottom of the sidebar (or `> graph` in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.
 
-- Drag to pan, scroll or use two fingers to zoom, click to open a page.
+- Drag to pan, scroll or use two fingers to zoom, click to open a page or record.
 - Hovering highlights a page and its neighbours; **Highlight** marks pages by title.
-- **Connect sub-pages** also shows the page hierarchy (dashed), **Pages without links** shows or hides single pages.
-- **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; the dot gathers the links of all days of the month, a click opens the journal) or **show each day**. The line at the top counts pages and journal days separately.
+- **Connect sub-pages** also shows the page hierarchy (dashed), **Pages without connections** shows or hides single pages.
+- **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; it gathers the links of all its days, a click opens the journal) or **show each day**.
 - Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see.
+
+### Only certain spaces or databases {since=0.17.2}
+
+- **Show** narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while **Pages without connections** is on. **Include what is directly linked** adds their neighbours.
+- **Connect relations** draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.
+- The graph shows at most 2,000 dots and 6,000 lines, starting from the best connected ones. A note tells when something is missing.
+
+The device remembers the choice. On phones all of it is under **Show**.
 
 ## Unlinked mentions
 

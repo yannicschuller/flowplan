@@ -176,7 +176,7 @@ test("block equations and columns", () => {
   assert.equal(trn.doc.child(0).childCount, 3);
   assert.equal(trn.doc.child(0).child(2).textContent, "");
   // More than the columns the editor allows: refused.
-  assert.equal(blocksToColumns(s.tr, 0, s.doc.content.size, 4), false);
+  assert.equal(blocksToColumns(s.tr, 0, s.doc.content.size, 5), false);
 });
 
 // "Text" on tasks and list items (#464): the items leave their list, the

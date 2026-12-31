@@ -13,13 +13,16 @@
 // A tab's content is ordinary Markdown. When it holds code blocks the
 // outer fence is longer (````tabs) or uses tildes (~~~tabs). A line of
 // options before the first tab ("top, multi") is the plugin's own and is
-// ignored. Written by lib/markdown.ts, read by lib/markdown-html.ts.
+// ignored. A tab's icon and text colour (#1954) stand in a comment below
+// its "tab:" line (lib/tab-look.ts), which Obsidian does not show. Written
+// by lib/markdown.ts, read by lib/markdown-html.ts.
+import { readTabComment, tabComment, withTabEmoji, type TabLook } from "./tab-look";
 
 const TAB_LINE = /^tab:[ \t]?(.*)$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const OPTIONS = /^\s*(?:top|left|right|bottom|one|multi)(?:\s*,\s*(?:top|left|right|bottom|one|multi))*\s*$/i;
 
-export type MarkdownTab = { title: string; body: string };
+export type MarkdownTab = { title: string; body: string } & TabLook;
 
 // Walks the lines of Markdown, telling for each whether it is inside a
 // fenced code block (its fence lines count as inside).
@@ -58,7 +61,10 @@ export function splitTabs(text: string): MarkdownTab[] {
   // Text before the first tab that is no option line: a tab of its own.
   const lead = before.filter((line) => line.trim() && !OPTIONS.test(line));
   if (lead.length) tabs.push({ title: "", body: before.filter((line) => !OPTIONS.test(line)).join("\n").trim() });
-  for (const part of parts) tabs.push({ title: part.title, body: part.lines.join("\n").trim() });
+  for (const part of parts) {
+    const look = readTabComment(part.lines[0] ?? "", part.title);
+    tabs.push({ title: part.title, ...look, body: part.lines.slice(look ? 1 : 0).join("\n").trim() });
+  }
   return tabs;
 }
 
@@ -70,9 +76,8 @@ const protect = (body: string) => eachLine(body, (line, fenced) => (!fenced && T
 export function tabsMarkdown(tabs: MarkdownTab[]) {
   const text = tabs
     .map((tab) => {
-      const title = tab.title.replace(/\s+/g, " ").trim();
-      const body = protect(tab.body.trim());
-      return `tab: ${title}${body ? `\n${body}` : ""}`;
+      const title = withTabEmoji(tab.title.replace(/\s+/g, " ").trim(), tab.icon);
+      return [`tab: ${title}`, tabComment(tab), protect(tab.body.trim())].filter(Boolean).join("\n");
     })
     .join("\n\n");
   // Longer than any backtick run inside (code blocks in a tab).

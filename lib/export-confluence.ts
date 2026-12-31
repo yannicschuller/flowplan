@@ -9,6 +9,7 @@
 // absolute addresses of this instance.
 import { recentConfig, statusColor, statusText, subPagesConfig, tocLevel } from "./page-blocks";
 import { tabTitle } from "./tabs-commands";
+import { tabColorHex, withTabEmoji } from "./tab-look";
 import type { Node } from "@tiptap/pm/model";
 import { calloutType } from "./document-schema";
 import { continuedSuffix, shownStatusOf } from "./task-status";
@@ -86,7 +87,11 @@ export function documentConfluence(html: string, context: TextExportContext): st
         // Tabs (#272): each tab's title as a heading, its content below.
         case "tabs": {
           let result = "";
-          node.forEach((tab) => (result += `<h4>${xml(tabTitle(tab.attrs.title))}</h4>${render.children(tab)}`));
+          node.forEach((tab) => {
+            const color = tabColorHex(tab.attrs.color);
+            const title = xml(withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon));
+            result += `<h4>${color ? `<span style="color:${color}">${title}</span>` : title}</h4>${render.children(tab)}`;
+          });
           return result;
         }
         // Knowledge-base blocks (#807) as the macros they came from on import.

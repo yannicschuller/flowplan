@@ -1,5 +1,6 @@
 import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor, stripCells } from "./field-access";
+import { withoutHiddenRules } from "./field-required";
 import { all, one, run, transaction, nowText, daysAgoText } from "./db";
 import { instanceSettings } from "./instance-settings";
 import { HttpError } from "./auth";
@@ -129,7 +130,7 @@ export async function snapshotChanges(
       const hidden = new Set([...hiddenNow, ...await hiddenFieldsFor(user, page, state.database.fields)]);
       return hidden.size
         ? {
-            database: { ...state.database, fields: state.database.fields.filter((f) => !hidden.has(f.id)) },
+            database: { ...state.database, fields: withoutHiddenRules(state.database.fields, hidden).filter((f) => !hidden.has(f.id)) },
             rows: state.rows.map((r) => ({ ...r, cells: stripCells(r.cells, hidden) })),
           }
         : state;

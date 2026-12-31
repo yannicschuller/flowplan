@@ -156,12 +156,13 @@ async function seedTasks(
     const id = await create("database", title);
     const current = (await (await api.get(`/api/pages/${id}`)).json()).database;
     await command({ action: "database.update", pageId: id, version: current.version, fields, views: current.views });
-    for (const cells of rows) await command({ action: "row.create", pageId: id, cells });
-    return id;
+    const rowIds: string[] = [];
+    for (const cells of rows) rowIds.push((await command({ action: "row.create", pageId: id, cells })).id as string);
+    return { id, rowIds };
   };
   // Contacts (as from LDAP) the tickets link to: the import can find them by
   // their e-mail address (#1268, the scene "database-import-relation-match").
-  const contactsId = await database(
+  const { id: contactsId, rowIds: contacts } = await database(
     "Contacts",
     [
       { id: "title", name: "Name", type: "text" },
@@ -174,7 +175,7 @@ async function seedTasks(
       { title: "Ada Byron", mail: "ada.byron@example.org", login: "abyron" },
     ],
   );
-  const ticketsId = await database(
+  const { id: ticketsId } = await database(
     "Tickets",
     [
       { id: "title", name: "Title", type: "text" },
@@ -185,9 +186,9 @@ async function seedTasks(
       { id: "requester", name: "Requester", type: "relation", relationPage: contactsId },
     ],
     [
-      { title: "Sign-in on the tablet does not work", status: "In progress", who: me, due: "2026-10-13" },
-      { title: "Check the PDF export", status: "Open", who: me, due: "2026-10-15" },
-      { title: "Translate the help texts", status: "Open", who: me, due: "2026-10-19" },
+      { title: "Sign-in on the tablet does not work", status: "In progress", who: me, due: "2026-10-13", requester: [contacts[0]] },
+      { title: "Check the PDF export", status: "Open", who: me, due: "2026-10-15", requester: [contacts[0]] },
+      { title: "Translate the help texts", status: "Open", who: me, due: "2026-10-19", requester: [contacts[1]] },
       { title: "Tune the colours in dark mode", status: "In progress", who: me },
     ],
   );

@@ -41,7 +41,7 @@ At the start of a line or after a space, `/` opens the block menu right at the c
 | Query, task query {since=0.13.0} | `/query`, `/task query` | Pages and records of a collection or filter, or tasks – live and with the reader's permissions ([Query block](/query-block)) |
 | Table of contents, sub-pages, recently updated {since=0.13.0} | `/toc`, `/sub-pages`, `/recent` | The page's headings, its sub-pages or the pages changed last – live ([more](/blocks#table-of-contents-sub-pages-and-recently-updated)) |
 | Status badge {since=0.13.0} | `/status` | A coloured label in the text ([Status badge](/blocks#status-badge)) |
-| Columns | `/columns` | Two or three columns side by side ([Columns](#columns)) |
+| Columns | `/columns` | Two to four columns side by side ([Columns](#columns)) |
 | Embed | `/embed` | Players for YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs and Maps on a click; a link card otherwise |
 | Spoiler | `/spoiler` | Hidden text, revealed by a click |
 | Voice note | `/voice` | Record (up to two hours) and insert as audio, optionally also as a transcript |
@@ -97,13 +97,15 @@ A synced block (`/sync` → **Synced block**) is content that is the same in sev
 
 ## Columns
 
-`/columns` puts **2 or 3 columns** side by side – two PDFs, say, a picture next to its text or three metrics. A column takes any block except more columns, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}
+`/columns` puts **2, 3 or 4 columns** side by side – two PDFs, say, or a picture next to its text. A column takes any block, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}
 
-- **Create:** `/columns` → **2 columns** or **3 columns**. Or drag a block by its handle to the left or right edge of another. Or select two or three blocks and choose **Side by side** in the block menu.
-- **Width:** drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths are saved with the page and apply for everyone who reads it.
+- **Create:** `/columns` → **2 columns**, **3 columns** or **4 columns** {since=0.17.2}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose **Side by side**.
+- {since=0.17.2} **Columns in columns:** `/columns` inside a column creates columns once more, one level deep.
+- {since=0.17.2} **Dividing line:** shown only under the mouse or while you write in a column.
+- **Width:** drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths apply for everyone.
 - **Remove:** in an empty column, <kbd>⌫</kbd> deletes the column. When only one is left, its content flows back into the page.
-- **Little room:** columns stand side by side while each can be about 200 pixels wide – three fit at normal page width. On phones and in narrow windows they are stacked.
-- **Files and PDFs** shrink to their column; a click opens them as usual.
+- **Little room:** columns stand side by side while each can be about 200 pixels wide (four, and columns in a column, 140) – four fit at normal page width. On phones and in narrow windows they are stacked.
+- **Files and PDFs** shrink to their column.
 - **Export:** print, PDF and Word show columns side by side with their widths (Word as a table without borders). Markdown has no columns: there they follow one another, each headed **Column 1**, **Column 2** … E-books, Jira and Confluence show them one after another too. Search finds the text in every column.
 
 ## More blocks

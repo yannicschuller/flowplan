@@ -1,4 +1,5 @@
 "use client";
+import { formatHeaders } from "@/lib/document-format";
 import { serverMessage } from "@/lib/server-message";
 // A synced block inside a document: the content of its synced page, edited
 // right here with its own live editor. Changes show up on every page that
@@ -49,7 +50,7 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
     let alive = true;
     const load = async () => {
       try {
-        const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
+        const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store", headers: formatHeaders });
         const body = await response.json();
         if (!response.ok)
           throw new Error(

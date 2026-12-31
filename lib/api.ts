@@ -55,6 +55,7 @@ import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
 import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, userFeatureModules } from "./user-feature-modules";
+import { createTabSet, deleteTabSet, tabSets, updateTabSet } from "./tab-sets-server";
 import { addIcal, readNewIcal, removeIcal, updateIcal } from "./ical-calendars";
 import { addedOffFields, addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
 import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceModules, storedWorkspaceModules, workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
@@ -213,7 +214,7 @@ import { adminConfirmEmail, adminCreateAccount, adminResendWelcome } from "./acc
 import { adminChangeEmail } from "./email-change";
 import { renameMember } from "./member-name";
 import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
-import { cleanRequired } from "./field-required";
+import { cleanRequired, copiedRequiredRules } from "./field-required";
 import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
@@ -233,6 +234,8 @@ import {
   readableDatabase,
   mergeHiddenFields,
   publicHiddenFieldIds,
+  keepRequiredRules,
+  ruledFields,
   readOnlyFieldIds,
   stripCells,
   unwritableFieldIds,
@@ -717,6 +720,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     )).map((f) => f.page_id),
     // Journals with a "Heute" favourite (#537, lib/today-favorites.ts).
     todayFavorites: await todayFavoriteIds(user.id, pages),
+    // The person's tab sets (#1961, lib/tab-sets-server.ts).
+    tabSets: await tabSets(user, workspace.id, pages),
     // Own and shared collections, in the person's order (lib/collections.ts).
     collections: await listCollections(user, workspace.id),
     // Tags and property definitions, and the tags of the pages shown
@@ -846,7 +851,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
             const { settings, ...rest } = await database(p.id);
             // Not the spaces it applies in (#1879).
             moveVocabularySpaces(settings?.vocabulary);
-            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
+            return { ...rest, fields: await readablePickerFilters(user, await ruledFields(user, p, rest.fields)), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -1262,12 +1267,12 @@ async function restorableImage(
   }
 }
 // The commands that change the caller's own settings (#945): profile.*
-// (but the reads), the notification settings, the own shortcuts and the own
-// start page with its notes (#1651: copied on one device, pasted on another). Their
+// (but the reads), the notification settings, the own shortcuts, tab sets and
+// the own start page with its notes (#1651: copied on one device, pasted on another). Their
 // other tabs and apps hear of it over the live channel
 // (lib/workspace-live.ts profileChanged) and load the bootstrap again.
 const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState"]);
-const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config"]);
+const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config", "tabSet.create", "tabSet.update", "tabSet.delete"]);
 export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
   "space.gitExport",
@@ -1630,6 +1635,16 @@ async function runCommand(
         break;
       case "home.default":
         result = await setTeamDefault(user, b);
+        break;
+      // Tab sets (#1961, lib/tab-sets-server.ts).
+      case "tabSet.create":
+        result = await createTabSet(user, b);
+        break;
+      case "tabSet.update":
+        await updateTabSet(user, b);
+        break;
+      case "tabSet.delete":
+        await deleteTabSet(user, b);
         break;
       // Flowplan's own look instead of the workspaces' (#196).
       case "profile.plainLook":
@@ -2239,8 +2254,9 @@ async function runCommand(
                   .max(MAX_ARCHIVE_ROWS),
               })
               .parse(p.data);
-            const fields = d.database.fields.map((f) =>
-              copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds),
+            const fields = copiedRequiredRules(
+              d.database.fields.map((f) => copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds)),
+              rowIds,
             );
             // Exports from before #868: their options get their colours.
             fillOptionColors(fields);
@@ -3350,6 +3366,8 @@ async function runCommand(
             409,
             "Eine neue Dokumentversion ist verfügbar. Die Seite wird neu geladen.",
           );
+        // An editor of before an update (lib/document-format.ts): its answer would carry the text.
+        requireKnownBlocks(b.olderEditor === true, existing?.html);
         // Writes without an editor (MCP update_page): based on the revision
         // they read, checked under the lock – a change saved since (also
         // from a collaborator's editor) refuses them (lib/document-revision.ts).
@@ -3417,7 +3435,7 @@ async function runCommand(
           if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
           const key = documentKey(p.id, null, existing!.generation);
-          afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
+          afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newerLayouts(canonical) > 0));
         } finally {
           d.destroy();
         }
@@ -3766,6 +3784,8 @@ async function runCommand(
         // "Filter beim Auswählen" of relations (#1709): only conditions that
         // work, and those hidden from this person as they were.
         await keepPickerFilters(user, await write(), fields, d.fields);
+        // "Pflichtfeld" with conditions (#1953): the same for its conditions.
+        await keepRequiredRules(user, await write(), fields, d.fields);
         // A new option written like another one of its property (case and
         // accents aside) would be a second "Erledigt" (#423).
         const twin = duplicateNewOptions(fields, d.fields);
@@ -3906,7 +3926,7 @@ async function runCommand(
         // options take theirs along.
         cleanDefaults(fields, optionRenamesSchema.parse(b.optionRenames ?? []));
         // "Pflichtfeld" (#443): only where the property can be required.
-        cleanRequired(fields);
+        cleanRequired(fields, d.fields);
         await validateDatabaseRelations(user, await write(), fields, d.fields);
         await validateTicketPrefix(await write(), fields);
         for (const v of views) {
@@ -4130,7 +4150,7 @@ async function runCommand(
                 Object.fromEntries(Object.entries(b.filterCells as Record<string, unknown>).filter(([key]) => !(key in given))),
               )
             : {};
-        const withDefault = withDefaults((await database(pid())).fields, { ...fromTemplate, ...fromFilters, ...given }, {
+        const withDefault = withDefaults(await ruledFields(user, await write(), (await database(pid())).fields), { ...fromTemplate, ...fromFilters, ...given }, {
           creator: user.id,
           timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
           now: historical ?? creationTime(b.createdAt),
@@ -4211,14 +4231,15 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const { changed, ...synced } = (await syncRowDocument(
+        const { changed, newer, ...synced } = (await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
           b.generation,
           b.update,
           b.revision,
-        )) as { state: string; changed: boolean };
+          b.olderEditor === true,
+        )) as { state: string; changed: boolean; newer: boolean };
         edited = changed;
         {
           const stored = await one<{ state: Uint8Array }>(
@@ -4235,7 +4256,7 @@ async function runCommand(
         result = { ...synced, state: liveDiff(synced.state, b.vector) };
         const key = documentKey(pid(), uuid.parse(b.rowId), String(b.generation));
         const update = String(b.update);
-        afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
+        afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client), newer));
         break;
       }
       case "row.document.rescue": {
@@ -4488,6 +4509,7 @@ async function runCommand(
         // and birthdays repeat, as for records typed in.
         const contactsImport = await isContactsDatabase(pid());
         // One "imported" entry per record in its activity (#1091).
+        const ruledImport = await ruledFields(user, await write(), importFields);
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
           const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
@@ -4503,7 +4525,7 @@ async function runCommand(
             // file has no column for get their default (#411); an empty
             // value of a column stays empty.
             JSON.stringify(
-              withDefaults(importFields, await tagCells(user, await write(), importFields, cells, false), {
+              withDefaults(ruledImport, await tagCells(user, await write(), importFields, cells, false), {
                 creator: user.id,
                 timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
                 mode: "missing",
@@ -6622,6 +6644,8 @@ import {
   importInlineComments,
 } from "./inline-comment-archive";
 import { ensureRowDocument } from "./row-documents";
+import { newerLayouts } from "./document-format";
+import { requireKnownBlocks } from "./document-format-guard";
 import { createCalendarFeed, revokeCalendarFeed } from "./calendar-feed";
 import { createApiToken, revokeApiToken } from "./api-tokens";
 import { deleteWebhook, emitWebhook, mentionWebhook } from "./webhooks";

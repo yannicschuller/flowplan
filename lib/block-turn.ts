@@ -10,8 +10,7 @@ import { newBlockId, validBlockId } from "./block-ids";
 import { titleText, turnIntoToggle } from "./toggle-commands";
 import { toggleHeading } from "./document-schema";
 import { BLOCK_COLOR_TYPES, blockColor } from "./block-colors";
-import { MAX_COLUMNS } from "./document-blocks";
-import { containsColumns } from "./columns-block";
+import { MAX_COLUMNS, MAX_COLUMN_LEVELS, columnLevel, columnLevels } from "./columns-block";
 import { blockPlainText } from "./inline-text";
 import { beginUndoStep } from "./node-target";
 
@@ -236,8 +235,9 @@ export function blocksToColumns(trn: Transaction, from: number, to: number, coun
   if (!columns || !column || count < 2 || count > MAX_COLUMNS) return false;
   const blocks: PMNode[] = [];
   trn.doc.slice(from, to).content.forEach((node) => blocks.push(node));
-  // No columns inside columns (lib/columns-block.ts).
-  if (!blocks.length || blocks.some((b) => b.type === column || LIST_ITEMS.includes(b.type.name) || containsColumns(b))) return false;
+  if (!blocks.length || blocks.some((b) => b.type === column || LIST_ITEMS.includes(b.type.name))) return false;
+  // Columns inside columns on one level only (lib/columns-block.ts).
+  if (columnLevel(trn.doc, from) + 1 + Math.max(...blocks.map(columnLevels)) > MAX_COLUMN_LEVELS) return false;
   const per = Math.ceil(blocks.length / count);
   const parts: PMNode[] = [];
   for (let i = 0; i < count; i++) {
@@ -246,9 +246,6 @@ export function blocksToColumns(trn: Transaction, from: number, to: number, coun
   }
   const fragment = Fragment.from(columns.create(null, parts));
   if (!canReplace(trn, from, to, fragment)) return false;
-  // Not inside another column layout.
-  const $from = trn.doc.resolve(from);
-  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type === column) return false;
   trn.replaceWith(from, to, fragment);
   trn.setSelection(Selection.near(trn.doc.resolve(from + 2)));
   return true;

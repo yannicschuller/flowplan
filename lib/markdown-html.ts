@@ -17,6 +17,7 @@ import { formatTaskRepeat } from "./task-repeat";
 import { findRepeatPhrase } from "./task-repeat-parse";
 import { taskAssigneesValue } from "./task-assignee";
 import { splitTabs } from "./tabs-markdown";
+import { tabColor, tabIcon } from "./tab-look";
 import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
 import { dollarMathAt } from "./math-dollars";
@@ -492,7 +493,7 @@ export function markdownToRawHtml(
           if (!tabs.length) return "";
           const sections = tabs.map(
             (tab) =>
-              `<section data-tab="true"><h4 class="editor-tab-title">${escaped(tab.title)}</h4><div data-tab-body="true">${tab.body ? (marked.parse(tab.body) as string) : "<p></p>"}</div></section>`,
+              `<section data-tab="true"><h4 class="editor-tab-title"${tabIcon(tab.icon) ? ` data-tab-icon="${escaped(tab.icon!)}"` : ""}${tabColor(tab.color) ? ` data-block-color="${tab.color}"` : ""}>${escaped(tab.title)}</h4><div data-tab-body="true">${tab.body ? (marked.parse(tab.body) as string) : "<p></p>"}</div></section>`,
           );
           return `<div data-tabs="true">${sections.join("")}</div>\n`;
         }

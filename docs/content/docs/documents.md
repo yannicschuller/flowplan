@@ -41,7 +41,7 @@ Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an
 | Abfrage, Aufgaben-Abfrage {since=0.13.0} | `/abfrage`, `/aufgaben-abfrage` | Seiten und Einträge einer Sammlung oder eines Filters bzw. Aufgaben, live und mit den Rechten der lesenden Person ([Abfrage-Block](/query-block)) |
 | Inhaltsverzeichnis, Unterseiten, Zuletzt geändert {since=0.13.0} | `/inhaltsverzeichnis`, `/unterseiten`, `/zuletzt` | Überschriften der Seite, ihre Unterseiten oder die zuletzt geänderten Seiten – live ([mehr](/blocks#inhaltsverzeichnis-unterseiten-und-zuletzt-geaendert)) |
 | Status-Badge {since=0.13.0} | `/status` | Farbiges Etikett im Text ([Status-Badge](/blocks#status-badge)) |
-| Spalten | `/spalten` | Zwei oder drei Spalten nebeneinander ([Spalten](#spalten)) |
+| Spalten | `/spalten` | Zwei bis vier Spalten nebeneinander ([Spalten](#spalten)) |
 | Einbetten | `/embed` | Player für YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs und Maps per Klick; sonst Linkkarte |
 | Spoiler | `/spoiler` | Verdeckter Text, per Klick sichtbar |
 | Sprachnotiz | `/sprachnotiz` | Aufnehmen (bis zu zwei Stunden) und als Audio, auf Wunsch auch als Transkript einfügen |
@@ -97,13 +97,15 @@ Ein synchronisierter Block (`/sync` → **Synchronisierter Block**) ist Inhalt, 
 
 ## Spalten
 
-Mit `/spalten` stellst du **2 oder 3 Spalten** nebeneinander – etwa zwei PDFs, ein Bild neben seinem Text oder drei Kennzahlen. In eine Spalte passt jeder Block außer weiteren Spalten, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}
+Mit `/spalten` stellst du **2, 3 oder 4 Spalten** nebeneinander – etwa zwei PDFs oder ein Bild neben seinem Text. In eine Spalte passt jeder Block, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}
 
-- **Anlegen:** `/spalten` → **2 Spalten** oder **3 Spalten**. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis drei Blöcke aus und nimm im Blockmenü **Nebeneinander**.
-- **Breite:** Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten werden mit der Seite gespeichert und gelten für alle, die sie lesen.
+- **Anlegen:** `/spalten` → **2 Spalten**, **3 Spalten** oder **4 Spalten** {since=0.17.2}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü **Nebeneinander**.
+- {since=0.17.2} **Spalten in Spalten:** `/spalten` in einer Spalte legt noch einmal Spalten an, eine Ebene tief.
+- {since=0.17.2} **Trennlinie:** erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.
+- **Breite:** Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten gelten für alle.
 - **Entfernen:** In einer leeren Spalte löscht <kbd>⌫</kbd> die Spalte. Bleibt nur eine übrig, fließt ihr Inhalt zurück in die Seite.
-- **Wenig Platz:** Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann – drei passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.
-- **Dateien und PDFs** werden so schmal wie ihre Spalte; ein Klick öffnet sie wie sonst.
+- **Wenig Platz:** Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann (vier und Spalten in einer Spalte: 140) – vier passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.
+- **Dateien und PDFs** werden so schmal wie ihre Spalte.
 - **Export:** Drucken, PDF und Word zeigen Spalten nebeneinander mit ihren Breiten (Word als Tabelle ohne Rahmen). Markdown kennt keine Spalten: Dort stehen sie nacheinander, jede mit **Spalte 1**, **Spalte 2** … davor. E-Book, Jira und Confluence zeigen sie ebenfalls nacheinander. Die Suche findet den Text in allen Spalten.
 
 ## Weitere Blöcke

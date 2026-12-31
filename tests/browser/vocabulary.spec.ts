@@ -197,6 +197,43 @@ test("a page link in the explanation opens here, an external one in a new tab", 
   await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
 });
 
+// #1965: one switch per vocabulary, off at first.
+test("with an -s at the end: switched on in the dialog, marked and found by name", async ({ page }, info) => {
+  const { db, doc, row, term, command } = await setup(page, `Mehrzahl ${info.project.name} ${Date.now()}`);
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${doc}`)).json();
+  await command({ action: "document.sync", pageId: doc, generation, update: Buffer.from(htmlState(`<p>Zwei ${term}s im Labor.</p>`)).toString("base64") });
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: { style: "dotted" } } });
+  const stored = async () => (await (await page.request.get(`/api/pages/${db}`)).json()).database.settings?.vocabulary;
+  const editor = page.locator(".split-primary .ProseMirror").first();
+  const mark = editor.locator(`[data-vocabulary="${db}:${row}"]`);
+
+  // Only the name itself.
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  await expect(editor).toContainText(`${term}s`);
+  await expect(mark).toHaveText([term], { timeout: 30_000 });
+
+  await page.goto(`/#page=${db}`);
+  await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await page.getByRole("menuitem", { name: /^Vokabular/ }).click();
+  const plural = page.getByRole("dialog", { name: /^Vokabular ·/ }).getByRole("switch", { name: "Auch mit -s am Ende markieren" });
+  await expect(plural).not.toBeChecked();
+  await plural.click();
+  await expect.poll(stored).toEqual({ style: "dotted", plural: true });
+  await expect(plural).toBeChecked();
+
+  await page.goto(`/#page=${doc}`);
+  await page.reload();
+  await expect.poll(async () => (await mark.allTextContents()).sort(), { timeout: 30_000 }).toEqual([term, `${term}s`]);
+  // "Zum Vokabular hinzufügen" with this form opens the term.
+  await page.evaluate((text) => window.dispatchEvent(new CustomEvent("flowplan:vocabulary-add", { detail: { text } })), `${term}s`);
+  // Beside the text or in its place: the address names the vocabulary.
+  await expect(page).toHaveURL(new RegExp(db));
+  await expect(page.getByRole("dialog", { name: "Zum Vokabular hinzufügen" })).toHaveCount(0);
+  await command({ action: "database.settings", pageId: db, settings: { vocabulary: null } });
+});
+
 // #1879: chosen in the same dialog; each page follows its own space.
 test("only in chosen spaces: marked there, not elsewhere", async ({ page }, info) => {
   const { db, doc, row, term, command } = await setup(page, `Bereich ${info.project.name} ${Date.now()}`);

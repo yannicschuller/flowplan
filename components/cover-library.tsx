@@ -7,7 +7,7 @@
 // when the tab opens (components/cover-picker.tsx).
 import "@/app/cover-library.css";
 import { useEffect, useRef, useState } from "react";
-import { CaretLeft, CaretRight, MagnifyingGlass, Shuffle } from "@phosphor-icons/react";
+import { ArrowClockwise, CaretLeft, CaretRight, ImageBroken, MagnifyingGlass, Shuffle } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { needsConnection } from "./ui";
 import { serverMessage } from "@/lib/server-message";
@@ -44,6 +44,10 @@ export function CoverLibrary({
   // What the results show: the query sent and the page of results.
   const [shown, setShown] = useState({ q: "", page: 1 });
   const [photos, setPhotos] = useState<LibraryPhoto[]>([]);
+  // Thumbnails that did not load, by the picture's id: shown as such instead
+  // of a broken image, and asked again on request (`tries` makes a new
+  // address, or the browser would keep the failure).
+  const [previews, setPreviews] = useState<Record<string, { failed: boolean; tries: number }>>({});
   const [more, setMore] = useState(false);
   const [provider, setProvider] = useState<ProviderId | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,6 +66,7 @@ export function CoverLibrary({
           await fetch(`/api/image-library/search?${params}`, { signal: controller.signal, cache: "no-store" }),
           failed,
         );
+        setPreviews({});
         setPhotos(result.photos);
         setMore(result.more);
         if (result.provider) setProvider(result.provider);
@@ -123,6 +128,12 @@ export function CoverLibrary({
     list.current?.focus();
   };
 
+  const incomplete = !loading && photos.some((photo) => previews[photo.id]?.failed);
+  const reloadPreviews = () => {
+    setPreviews((prior) => Object.fromEntries(Object.entries(prior).map(([id, p]) => [id, p.failed ? { failed: false, tries: p.tries + 1 } : p])));
+    list.current?.focus();
+  };
+
   return (
     <div className="cover-library">
       <form
@@ -150,19 +161,29 @@ export function CoverLibrary({
           {t("Zufällig", "Random")}
         </button>
       </form>
-      <p className="cover-library-caption muted" aria-live="polite">
-        {loading
-          ? t("Fotos werden geladen …", "Loading photos …")
-          : photos.length
-            ? shown.q
-              ? t(`Fotos zu „${shown.q}“`, `Photos for “${shown.q}”`)
-              : t("Ausgewählte Fotos", "Curated photos")
-            : t("Keine Fotos gefunden.", "No photos found.")}
-      </p>
+      <div className="cover-library-status">
+        <p className="cover-library-caption muted" aria-live="polite">
+          {loading
+            ? t("Fotos werden geladen …", "Loading photos …")
+            : photos.length
+              ? shown.q
+                ? t(`Fotos zu „${shown.q}“`, `Photos for “${shown.q}”`)
+                : t("Ausgewählte Fotos", "Curated photos")
+              : t("Keine Fotos gefunden.", "No photos found.")}
+          {incomplete && <> · {t("Nicht alle Vorschaubilder konnten geladen werden.", "Not all previews could be loaded.")}</>}
+        </p>
+        {incomplete && (
+          <button type="button" className="button" onClick={reloadPreviews}>
+            <ArrowClockwise size={16} aria-hidden />
+            {t("Vorschaubilder neu laden", "Reload previews")}
+          </button>
+        )}
+      </div>
       <ul className="cover-library-grid" ref={list} tabIndex={-1} aria-label={t("Fotos", "Photos")} aria-busy={loading}>
         {photos.map((photo) => {
           // Openverse's works may have no known creator: their title instead.
           const byline = photo.credit.author || photo.credit.title || photo.credit.license || "";
+          const preview = previews[photo.id];
           return (
             <li key={photo.id}>
               <button
@@ -172,8 +193,21 @@ export function CoverLibrary({
                 aria-busy={choosing === photo.id}
                 onClick={() => void choose(photo)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.thumbnail} alt="" loading="lazy" />
+                {preview?.failed ? (
+                  // Still to be chosen: by its title, where it has one.
+                  <span className="cover-library-missing">
+                    <ImageBroken size={20} aria-hidden />
+                    <span>{photo.alt || t("Keine Vorschau", "No preview")}</span>
+                  </span>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={preview?.tries ? `${photo.thumbnail}&retry=${preview.tries}` : photo.thumbnail}
+                    alt=""
+                    loading="lazy"
+                    onError={() => setPreviews((prior) => ({ ...prior, [photo.id]: { failed: true, tries: prior[photo.id]?.tries ?? 0 } }))}
+                  />
+                )}
                 <span className="cover-library-author">{byline}</span>
               </button>
             </li>

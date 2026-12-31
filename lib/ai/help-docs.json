@@ -1855,7 +1855,7 @@
    "anchor": "blockmenue",
    "paragraphs": [
     "Ein Klick auf den Griff wählt den Block aus und öffnet das Blockmenü (am Handy von unten). Esc schließt das Menü, der Block bleibt ausgewählt. {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist. Oben steht ein Suchfeld: Tippen filtert alle Aktionen und Blocktypen, Enter führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.",
-    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2 bzw. 3 Spalten; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
+    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2, 3 oder 4 Spalten {since=0.17.2}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
     "– Farbe – Text- oder Hintergrundfarbe für den ganzen Block (siehe Blockfarben)",
     "– Block darunter einfügen und Block darüber einfügen – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}",
     "– Kopieren (⌘ C), Ausschneiden (⌘ X) {since=0.9.6}, Duplizieren (⌘ D), Verschieben (nach oben, nach unten oder mit Verschieben nach … an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0}), Kommentieren, KI fragen, Link zum Block kopieren und Löschen",
@@ -1931,17 +1931,18 @@
     "Mit dem Block Tabs legst du Inhalte in Reitern übereinander – etwa Anleitungen für verschiedene Systeme oder Varianten eines Textes. Tippe /tabs, um ihn einzufügen. Jeder Tab hat einen Titel und kann beliebige Blöcke enthalten: Absätze, Listen, Tabellen, Bilder, aufklappbare Blöcke und sogar weitere Tabs.",
     "– Hinzufügen: + rechts in der Tableiste – den Namen tippst du gleich ein.",
     "– Umbenennen: Doppelklick auf den Tab oder F2.",
+    "– Symbol und Textfarbe: im Menü ⋯ rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. Symbol entfernen und Standard nehmen sie wieder weg. {since=0.17.2}",
     "– Verschieben: den Tab mit der Maus ziehen oder ⌘ ⇧ ←/⌘ ⇧ → (Windows/Linux: Strg+Umschalt+←/→).",
     "– Löschen: Entf auf dem Tab; Rückgängig holt ihn zurück. Der letzte Tab bleibt – den ganzen Block löschst du über sein Blockmenü.",
     "– Am Handy: Die Tableiste lässt sich wischen, alle Aktionen stehen im Menü ⋯.",
     "– Tastatur: ←/→, Pos1 und Ende wechseln den Tab, Enter springt in seinen Inhalt.",
     "Welchen Tab du siehst, merkt sich Flowplan für dich auf diesem Gerät. Andere sehen ihren eigenen Tab, und durchs Umschalten entsteht keine neue Version. Ihr könnt gleichzeitig in verschiedenen Tabs schreiben.",
     "Umwandeln in → Tabs macht aus markierten Blöcken Tabs: Jede Überschrift beginnt einen neuen Tab. Umwandeln in → Überschriften mit Inhalt macht daraus wieder normalen Text.",
-    "Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab.",
+    "Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.17.2}",
     "Markdown: Flowplan schreibt und liest das Format des Obsidian-Plugins „Tabs“:",
     "tab: Windows Lade das Installationsprogramm herunter.",
     "tab: Linux Installiere das Paket mit deinem Paketmanager.",
-    "Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (` ``tabs ) – oder du nimmst ~~~tabs. Eine Optionszeile des Plugins wie top, multi` wird beim Import ignoriert."
+    "Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (` ``tabs ) – oder du nimmst ~~~tabs. Eine Optionszeile des Plugins wie top, multi wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter tab:, etwa `; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.17.2}"
    ]
   },
   {
@@ -4877,7 +4878,7 @@
    "heading": "Mehrere Personen",
    "anchor": "mehrere-personen",
    "paragraphs": [
-    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips: Tippe einen Namen, Enter nimmt die Person, ✕ oder die Rücktaste entfernt sie wieder. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
+    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
    ]
   },
   {
@@ -4898,7 +4899,7 @@
    "paragraphs": [
     "Unter dem Titel eines Eintrags klappt der Pfeil Eigenschaften die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben – gerade auf dem Telefon.",
     "– Die Wahl gilt für alle Einträge der Datenbank und wird in deinem Konto gespeichert, getrennt für Telefon und Computer: Wer auf dem Telefon einklappt, sieht am Computer weiter alles.",
-    "– Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt, damit du ihn ausfüllen kannst.",
+    "– Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt.",
     "– Einklappen ändert keine Werte und keine Rechte und gilt nur für dich. Drucken und Exporte zeigen immer alle Eigenschaften – außer du schaltest sie in den Druckoptionen ab.",
     "– Für normale Seiten gibt es dasselbe in der Leiste mit Tags und Eigenschaften.",
     "– Verwandte Seiten unter den Eigenschaften klappt genauso; eingeklappt (der Standard) zeigt die Zeile nur die Anzahl, etwa „Verwandte Seiten · 3“. Auch diese Wahl merkt sich Flowplan pro Datenbank in deinem Konto. {since=0.11.6}"
@@ -4915,7 +4916,7 @@
     "– Dynamisch: Heute für ein Datum ohne Uhrzeit, Jetzt für eines mit Uhrzeit; Ersteller für eine Person – wer den Eintrag anlegt.",
     "– Wann: nur beim Anlegen eines Eintrags, wenn der Wert fehlt oder leer ist – in Tabelle, Board und jeder anderen Ansicht, über Formulare (auch für ausgeblendete und leer gelassene Fragen; eine anonyme Antwort hat keinen Ersteller), Automationen und Workflows, Schnellerfassung, E-Mail-Eingänge, Freigabelinks, MCP und die API. Werte einer Datensatzvorlage gehen vor. Vorhandene Einträge ändern sich nie – auch nicht, wenn du einen Standardwert neu setzt.",
     "– Import: CSV-, Markdown- und vCard-Importe füllen nur Eigenschaften, für die die Datei keine Spalte hat. Ist eine Spalte in einer Zeile leer, bleibt der Wert leer – die Datei sagt es so. Kopien, Wiederherstellungen, Duplikate, wiederkehrende Einträge und Abgleiche mit Kalendern, Issue-Trackern oder LDAP behalten, was sie mitbringen.",
-    "– Offline angelegte Einträge zeigen ihre Standardwerte sofort; Heute und Jetzt zählen ab dem Moment, in dem du den Eintrag erstellt hast, nicht ab dem Senden.",
+    "– Offline angelegte Einträge zeigen ihre Standardwerte sofort; Heute und Jetzt zählen ab dem Erstellen.",
     "– Wird eine Option umbenannt, zieht der Standardwert mit; wird sie gelöscht oder der Typ geändert, entfällt er.",
     "– API und MCP: database.update nimmt und liefert defaultValue je Eigenschaft: {\"kind\": \"value\", \"value\": \"Offen\"}, {\"kind\": \"now\"} oder {\"kind\": \"creator\"}."
    ]
@@ -4931,7 +4932,12 @@
     "– Leeren geht nicht mehr – auch nicht über die API, per Massenbearbeitung oder durch Verschieben einer Karte in die leere Spalte eines Boards. Ein Workflow-Schritt, der den Wert leeren würde, schlägt mit dieser Meldung fehl.",
     "– Gruppieren: Gruppierst du nach einem Pflichtfeld, entfällt die Gruppe ohne Wert. Nur solange ältere Einträge noch leer sind, erscheint sie als Wert fehlt (Pflichtfeld).",
     "– Beim Einschalten zeigen die Einstellungen, wie viele Einträge noch keinen Wert haben. Sie bleiben unverändert, bis du sie ausfüllst.",
-    "– In Formularen ist ein Pflichtfeld automatisch eine Pflichtfrage."
+    "– In Formularen ist ein Pflichtfeld automatisch eine Pflichtfrage.",
+    "Nur in manchen Einträgen {since=0.17.2}: Nur wenn … unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei Filtern. „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.",
+    "– Macht eine andere Änderung eine leere Eigenschaft zur Pflicht, wird sie trotzdem gespeichert; die Eigenschaft steht als Wert fehlt da.",
+    "– Formulare fragen sie als Pflichtfrage, solange die Antworten passen.",
+    "– Berechnete Eigenschaften wie Formeln und Rollups gehen nicht als Bedingung. Löschst du eine Eigenschaft, entfällt ihre Bedingung; ohne die letzte schaltet sich Pflichtfeld aus.",
+    "– Darfst du eine Eigenschaft in einer Bedingung nicht lesen, gilt die Regel für dich nicht."
    ]
   },
   {
@@ -4940,11 +4946,11 @@
    "heading": "Optionen suchen und anlegen",
    "anchor": "optionen-suchen-und-anlegen",
    "paragraphs": [
-    "Bei vielen Optionen musst du nicht mehr scrollen: Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.",
-    "– Tippen filtert: Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, Enter übernimmt, Esc schließt ohne Änderung. Auf dem Telefon tippst du auf die Option.",
+    "Klickst du in der Tabelle auf eine Zelle einer Auswahl oder Mehrfachauswahl – oder im Eintrag und im Feed auf den Wert –, öffnet sich die Liste der Optionen mit einem Suchfeld.",
+    "– Tippen filtert: Groß- und Kleinschreibung und Akzente zählen nicht („cafe“ findet „Café“); Optionen, die mit dem Getippten beginnen, stehen oben. Mit den Pfeiltasten wählst du aus, Enter übernimmt, Esc schließt ohne Änderung.",
     "– Neue Option: Gibt es das Getippte noch nicht, steht in der Liste „…“ erstellen – Enter oder ein Tipp darauf legt die Option in der Eigenschaft an (mit der nächsten Farbe der Reihe, wie in den Einstellungen) und setzt sie gleich im Eintrag. Den Umweg über die Spaltenüberschrift brauchst du dafür nicht mehr.",
     "– Mehrfachauswahl: Die Liste bleibt nach jeder Wahl offen, damit du gleich die nächste Option suchen kannst. Esc schließt.",
-    "– Abwählen: Was gewählt ist, steht beim Öffnen als Chips über dem Suchfeld – auch bei langen Listen, ohne zu scrollen. ✕ am Chip entfernt den Wert. Mit der Tastatur: Rückschritt im leeren Suchfeld entfernt den zuletzt gewählten Wert (bei einer Auswahl leert er das Feld); ← springt vom leeren Suchfeld zu den Chips, ← und → wechseln zwischen ihnen, Entf oder Rückschritt entfernt den Chip, auf dem du stehst. Wie jede Änderung an einem Eintrag lässt sich das rückgängig machen.",
+    "– Abwählen: Was gewählt ist, steht als Chips über dem Suchfeld. ✕ am Chip entfernt den Wert. Mit der Tastatur entfernt Rückschritt im leeren Suchfeld den letzten; ← und → wechseln zwischen den Chips, Entf entfernt den, auf dem du stehst. Das lässt sich rückgängig machen.",
     "– Wer darf anlegen: Nur wer die Eigenschaften der Datenbank ändern darf. Alle anderen, die Einträge bearbeiten (etwa in einer verknüpften Datenbank), finden nur vorhandene Optionen; Leser ändern nichts.",
     "– Eine Option, die es in anderer Schreibweise schon gibt („erledigt“ neben „Erledigt“), wird nicht doppelt angelegt – die vorhandene wird gewählt. Optionen sind höchstens 100 Zeichen lang.",
     "– Aus Text: {since=0.16.0} Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre Werte zu Optionen – schon vor dem Speichern im Feld Optionen sichtbar, höchstens 1000 (die häufigsten); eine Mehrfachauswahl teilt an Kommas."
@@ -4956,7 +4962,7 @@
    "heading": "Farben der Optionen",
    "anchor": "farben-der-optionen",
    "paragraphs": [
-    "Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben – Grau, Blau, Grün, Rot, Gelb, Orange, Lila, Rosa oder Türkis, dieselben Farben wie bei den Tags. Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.",
+    "Jede Option einer Auswahl oder Mehrfachauswahl kann ihre eigene Farbe haben, dieselben neun wie bei den Tags. Die Farbe zeigt sich überall, wo der Wert steht: Tabelle, Board-Spalten, Liste, Galerie, Feed, Gruppen, Filter, im Eintrag, bei Mehrfachauswahlen in Formularen und auf veröffentlichten Seiten.",
     "– Ändern: In den Einstellungen der Eigenschaft (Klick auf die Spaltenüberschrift) steht unter den Optionen jede Option als Chip – ein Klick darauf öffnet die Farben. Schneller geht es am Wert selbst: Rechtsklick auf einen Chip in der Tabelle oder auf die Überschrift einer Board-Spalte, Farbe wählen. Das wird sofort gespeichert; Rückgängig im Hinweis stellt die alte Farbe wieder her.",
     "– Neue Optionen bekommen von selbst die nächste Farbe der Reihe, die in der Eigenschaft noch frei ist – ob du sie in den Einstellungen tippst, auf dem Board eine Spalte anlegst, beim Auswählen anlegst oder sie per Import, API, Vorlage oder KI dazukommen; „Erledigt“, „In Arbeit“, „Hoch“ und „Mittel“ bleiben grün, blau, rot und gelb. {since=0.13.2} Eine umbenannte Option behält ihre Farbe.",
     "– Reihenfolge: {since=0.14.3} Zieh eine Option in den Einstellungen am Griff an eine andere Stelle (Touchscreen: lange drücken) oder nutze Alt+Pfeiltaste bzw. Nach vorn/Nach hinten im Menü der Option. Board-Spalten und Sortierung folgen ihr.",
@@ -6131,7 +6137,7 @@
     "Abfrage, Aufgaben-Abfrage {since=0.13.0} /abfrage, /aufgaben-abfrage Seiten und Einträge einer Sammlung oder eines Filters bzw. Aufgaben, live und mit den Rechten der lesenden Person (Abfrage-Block)",
     "Inhaltsverzeichnis, Unterseiten, Zuletzt geändert {since=0.13.0} /inhaltsverzeichnis, /unterseiten, /zuletzt Überschriften der Seite, ihre Unterseiten oder die zuletzt geänderten Seiten – live (mehr)",
     "Status-Badge {since=0.13.0} /status Farbiges Etikett im Text (Status-Badge)",
-    "Spalten /spalten Zwei oder drei Spalten nebeneinander (Spalten)",
+    "Spalten /spalten Zwei bis vier Spalten nebeneinander (Spalten)",
     "Einbetten /embed Player für YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs und Maps per Klick; sonst Linkkarte",
     "Spoiler /spoiler Verdeckter Text, per Klick sichtbar",
     "Sprachnotiz /sprachnotiz Aufnehmen (bis zu zwei Stunden) und als Audio, auf Wunsch auch als Transkript einfügen",
@@ -6200,12 +6206,14 @@
    "heading": "Spalten",
    "anchor": "spalten",
    "paragraphs": [
-    "Mit /spalten stellst du 2 oder 3 Spalten nebeneinander – etwa zwei PDFs, ein Bild neben seinem Text oder drei Kennzahlen. In eine Spalte passt jeder Block außer weiteren Spalten, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}",
-    "– Anlegen: /spalten → 2 Spalten oder 3 Spalten. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis drei Blöcke aus und nimm im Blockmenü Nebeneinander.",
-    "– Breite: Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten werden mit der Seite gespeichert und gelten für alle, die sie lesen.",
+    "Mit /spalten stellst du 2, 3 oder 4 Spalten nebeneinander – etwa zwei PDFs oder ein Bild neben seinem Text. In eine Spalte passt jeder Block, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}",
+    "– Anlegen: /spalten → 2 Spalten, 3 Spalten oder 4 Spalten {since=0.17.2}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü Nebeneinander.",
+    "– {since=0.17.2} Spalten in Spalten: /spalten in einer Spalte legt noch einmal Spalten an, eine Ebene tief.",
+    "– {since=0.17.2} Trennlinie: erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.",
+    "– Breite: Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten gelten für alle.",
     "– Entfernen: In einer leeren Spalte löscht ⌫ die Spalte. Bleibt nur eine übrig, fließt ihr Inhalt zurück in die Seite.",
-    "– Wenig Platz: Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann – drei passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.",
-    "– Dateien und PDFs werden so schmal wie ihre Spalte; ein Klick öffnet sie wie sonst.",
+    "– Wenig Platz: Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann (vier und Spalten in einer Spalte: 140) – vier passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.",
+    "– Dateien und PDFs werden so schmal wie ihre Spalte.",
     "– Export: Drucken, PDF und Word zeigen Spalten nebeneinander mit ihren Breiten (Word als Tabelle ohne Rahmen). Markdown kennt keine Spalten: Dort stehen sie nacheinander, jede mit Spalte 1, Spalte 2 … davor. E-Book, Jira und Confluence zeigen sie ebenfalls nacheinander. Die Suche findet den Text in allen Spalten."
    ]
   },
@@ -10948,11 +10956,11 @@
    "anchor": "seitenlinks-und-erwaehnungen",
    "paragraphs": [
     "@ sucht Seiten, Einträge aus Datenbanken und Personen – einfach weitertippen, um die Liste zu filtern. Die Pfeiltasten wandern durch die Treffer, Enter fügt den markierten ein. @ öffnet die Liste am Zeilenanfang, nach einem Leerzeichen oder nach einer öffnenden Klammer oder einem Anführungszeichen; mitten im Wort – etwa in einer E-Mail-Adresse wie ada@example.org – wird @ einfach geschrieben. Esc (oder Enter ohne Treffer) schließt die Liste und schreibt @ und den gesuchten Text in den Text. Personen dieses Namens stehen zuerst, Textstellen zuletzt. {since=0.17.1} Journaltage stehen hinter den übrigen Seiten. @heute, @gestern oder ein Datum wie @2026-10-27 bieten unter Link zum Journal-Tag einen Link auf diesen Tag des Journals an. Den Tag als Datum zum Einfügen gibt es dazu – bei @heute direkt unter dem Journal-Link, bei anderen Tagen darüber (siehe Datum und Uhrzeit). {since=0.14.0} Einträge erscheinen mit ihrer Datenbank, etwa „Heizung – Wartung · Notizen“; angeboten werden nur Einträge, die du lesen darfst. Eine Erwähnung einer Person benachrichtigt sie im Posteingang.",
-    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Ältere Links werden beim nächsten Öffnen des Dokuments automatisch umgestellt; Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
+    "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
     "Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter Verlinkt von (Seiten) bzw. Verknüpft von (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.",
-    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Offen ist der Standard; deine Wahl gilt für alle Seiten und bleibt in deinem Konto, auch nach dem Neuladen und auf anderen Geräten. {since=0.15.0}",
-    "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt auch im Lesemodus, in Kommentaren, auf veröffentlichten Seiten, in der Vorschau beim Darüberfahren, in der @-Liste, unter Verlinkt von, bei Verwandte Seiten und in der Suche. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
-    "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt für dein Konto auf allen Geräten. Veröffentlichst du eine Seite, übernimmt die Veröffentlichung deine Einstellung; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
+    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Deine Wahl gilt für alle Seiten und auf allen Geräten. {since=0.15.0}",
+    "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
+    "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt auf allen Geräten und für Seiten, die du veröffentlichst; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
    ]
   },
   {
@@ -10970,7 +10978,7 @@
    "heading": "Erwähnungen in Farbe",
    "anchor": "erwaehnungen-in-farbe",
    "paragraphs": [
-    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Die Vorschau beim Darüberfahren bleibt wie gewohnt. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
+    "Eine Datenbank kann die Erwähnungen ihrer Einträge einfärben – etwa Figuren nach ihrer Rolle oder Aufgaben nach ihrem Status. Öffne in der Datenbank das Menü ⋯, wähl Erwähnungen färben nach … und dort eine Auswahl-Eigenschaft; Ohne Farbe schaltet es wieder ab. Jeder Seitenlink und jede @-Erwähnung eines Eintrags – in Dokumenten, im Lesemodus, in Kommentaren und im Chat – zeigt dann die Farbe der Option, die der Eintrag gerade hat (die Farben der Optionen legst du in den Eigenschaften fest). Änderst du den Wert oder die Farbe, folgen die Erwähnungen nach einem Moment, ohne neu zu laden. Wer den Eintrag oder die Eigenschaft nicht lesen darf, sieht die Erwähnung ohne Farbe; auf veröffentlichten Seiten und in Exporten bleiben Erwähnungen schlicht."
    ]
   },
   {
@@ -10990,7 +10998,7 @@
    "heading": "Datum und Uhrzeit",
    "anchor": "datum-und-uhrzeit",
    "paragraphs": [
-    "Tippst du nach @ ein Datum in Worten, steht es oben in der Liste unter Datum einfügen: @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr, @in 3 Tagen, @24.12. oder @2026-12-24 – und auf Englisch @today, @tomorrow, @next friday 2pm oder @in 3 days. Es sind dieselben Wörter, die auch beim schnellen Erfassen von Aufgaben ein Datum setzen. Ein Wort, das du noch tippst (@übermo), bietet sein Datum hinter den Seiten an. Enter fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.",
+    "Tippst du nach @ ein Datum in Worten, steht es oben in der Liste unter Datum einfügen: @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr, @in 3 Tagen, @24.12. oder @2026-12-24 – und auf Englisch @today, @tomorrow, @next friday 2pm oder @in 3 days. Ein Wort, das du noch tippst (@übermo), bietet sein Datum hinter den Seiten an. Enter fügt das Datum als Baustein in den Text ein. Jede Person sieht ihn in ihrem eigenen Format: in ihrer Sprache, mit 12 oder 24 Stunden je nach Sprache (etwa „English (US)“) und in ihrer Zeitzone. Wer in Berlin „Freitag 14 Uhr“ einträgt, dem zeigt der Baustein 14:00 – in New York steht dort 8:00, und der Tooltip nennt die Zeit, wie sie eingetragen wurde.",
     "Ein Klick auf den Baustein (oder Enter, wenn er markiert ist) öffnet Datum ändern: einen anderen Tag wählen, eine Uhrzeit hinzufügen oder entfernen, Jetzt oder Datum entfernen. Der Baustein ändert sich sofort, auch bei allen, die gerade mitschreiben. Journal-Tag öffnen springt zu diesem Tag deines Journals, wenn es dafür einen Eintrag gibt oder der Tag heute ist.",
     "Datum oder Journal-Link? Bei @heute stehen beide untereinander: oben wie bisher Link zum Journal-Tag – ein Seitenlink auf den heutigen Eintrag, der dort unter Verlinkt von erscheint; Enter fügt ihn ein –, direkt darunter Datum einfügen – ein Datum, sonst nichts (↓ und Enter). Bei allen anderen Daten (@morgen, @gestern, @2026-10-27 …) steht das Datum oben. Bestehende Journal-Links bleiben, wie sie sind.",
     "Gespeichert wird ein eindeutiger Wert: der Tag, mit Uhrzeit samt Zeitzone. Die Suche findet ihn als ISO-Datum (2026-12-24); beim Kopieren als Text und im Markdown-Export steht er so da (2026-12-24, mit Uhrzeit 2026-12-24T14:00+01:00). Über MCP lautet er :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – so geschrieben wird er auch beim Markdown-Import wieder ein Baustein. Im Lesemodus und auf veröffentlichten Seiten erscheint er im Format der lesenden Person. Erinnerungen an einen Datums-Baustein gibt es nicht; dafür gibt es Erinnerungen an Seiten."
@@ -11012,7 +11020,7 @@
    "heading": "Links ins Web setzen",
    "anchor": "links-ins-web-setzen",
    "paragraphs": [
-    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Nur die Adresse zu ändern lässt den Text stehen, ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
+    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
    ]
   },
   {
@@ -11047,8 +11055,7 @@
     "– Ein Block behält seinen Link beim Bearbeiten, Verschieben (auch Ausschneiden und Einfügen) und Umwandeln. Kopien – Duplizieren oder Kopieren und Einfügen im selben Dokument – bekommen einen eigenen Link. Wird ein Block mit Enter geteilt, bleibt der Link beim ersten Teil.",
     "– Vorschau und Linktext zeigen nur, was du lesen darfst: Für eine Seite ohne Leserecht erscheint nur „Verlinkter Block“, ohne Text.",
     "– In verschlüsselten Bereichen funktionieren Blocklinks innerhalb des Bereichs ebenso; der Server kennt den Text dort nicht, deshalb gibt es keine Textvorschau.",
-    "– Auch wer eine Seite nur lesen darf, kann Links auf ihre Blöcke kopieren.",
-    "– Für Text links ausrichten gibt es kein Tastenkürzel mehr (⌘ ⇧ L kopiert jetzt den Blocklink); links ist die Standardausrichtung, die Werkzeugleiste bietet sie weiter an."
+    "– Auch wer eine Seite nur lesen darf, kann Links auf ihre Blöcke kopieren."
    ]
   },
   {
@@ -11074,12 +11081,24 @@
    "heading": "Graph der Verlinkungen",
    "anchor": "graph-der-verlinkungen",
    "paragraphs": [
-    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind; ein Klick öffnet den Eintrag. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
-    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet die Seite.",
+    "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen als eigene Punkte, sobald sie verlinken oder verlinkt sind. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
+    "– Ziehen verschiebt, Mausrad oder zwei Finger zoomen, ein Klick öffnet Seite oder Eintrag.",
     "– Überfahren hebt eine Seite und ihre Nachbarn hervor; Hervorheben markiert Seiten nach Titel.",
     "– Unterseiten verbinden zeigt zusätzlich die Seitenhierarchie (gestrichelt), Seiten ohne Verbindung blendet einzelne Seiten ein oder aus.",
-    "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen. Die Zeile oben nennt Seiten und Journaltage getrennt.",
+    "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen.",
     "– Als Verbindung zählen Links auf Seiten und Einträge (auch aus dem Text eines Eintrags), eingebettete Seiten und Whiteboards, verknüpfte Datenbanken und synchronisierte Blöcke. Der Graph zeigt nur, was du sehen darfst."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, Erwähnungen und Graph",
+   "heading": "Nur bestimmte Bereiche oder Datenbanken",
+   "anchor": "nur-bestimmte-bereiche-oder-datenbanken",
+   "paragraphs": [
+    "– Zeigen grenzt den Graph auf Bereiche (samt Unterbereichen) und Datenbanken ein, auch mehrere zugleich. Eine gewählte Datenbank zeigt auch Einträge ohne Links, solange Seiten ohne Verbindung an ist. Direkt Verlinktes mitzeigen ergänzt, was daran hängt.",
+    "– Relationen verbinden zeichnet Relationen zwischen Einträgen als gebogene Strichpunktlinien, etwa von einer Figur zu ihrem Ort. Wähl dafür beide Datenbanken oder nimm direkt Verlinktes dazu.",
+    "– Höchstens 2.000 Punkte und 6.000 Linien erscheinen, ausgehend von den am besten verbundenen. Fehlt etwas, steht es darüber.",
+    "Das Gerät merkt sich die Auswahl. Auf dem Telefon liegen alle Schalter unter Zeigen."
    ]
   },
   {
@@ -11886,10 +11905,11 @@
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
-    "Spalten sind ein Behälter: zwei oder drei :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
+    "Spalten sind ein Behälter: zwei bis vier :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
     "## Links",
     "Text und Listen wie gewohnt.",
     "## Rechts",
+    "{since=0.17.2} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen ::::::columns und :::::column, innen ::::columns und :::column.",
     "Attribute stehen als name=wert; Werte mit Leerzeichen in doppelten Anführungszeichen. Ein Label in eckigen Klammern ist Markdown-Text (\\] für eine Klammer). Nur die Namen oben sind Direktiven – anderer Text wie 10:30 oder :smile: bleibt, wie er ist, und \\::toc schreibt ::toc als Text."
    ]
   },
@@ -20033,6 +20053,21 @@
   {
    "slug": "tabs-and-split-view",
    "page": "Tabs und geteilte Ansicht",
+   "heading": "Tab-Sets",
+   "anchor": "tab-sets",
+   "paragraphs": [
+    "Speichere die offenen Tabs unter einem Namen und wechsle später zwischen solchen Tab-Sets, zum Beispiel „Entwicklung“ und „Design“. Ein Tab-Set merkt sich alle Ansichten mit ihren Tabs in ihrer Reihenfolge, angeheftete Tabs, Tab-Gruppen und den aktiven Tab. Es ist keine Tab-Gruppe: Eine Gruppe ordnet die offenen Tabs, ein Tab-Set ersetzt sie.",
+    "Der Knopf Tab-Sets am Ende der Tab-Leiste der Hauptansicht öffnet das Menü; das benutzte Tab-Set hat ein Häkchen. Mit nur einem Tab gibt es keine Tab-Leiste: Tippe dann „Tab-Set“ in die Schnellsuche. Dort speicherst und öffnest du Tab-Sets und aktualisierst das benutzte.",
+    "– Speichern: Offene Tabs als Tab-Set speichern … und einen Namen eingeben.",
+    "– Öffnen: auf ein Tab-Set klicken. Es ersetzt die offenen Tabs. Sind diese in keinem Tab-Set, holt Rückgängig sie zurück.",
+    "– Aktualisieren: Änderst du deine Tabs, ändert sich das Tab-Set nicht von selbst. Mit offenen Tabs aktualisieren und der Name des Tab-Sets übernehmen, was gerade offen ist.",
+    "– Umbenennen und Löschen gehen im selben Menü. Löschen entfernt keine Seiten, und Rückgängig holt das Tab-Set zurück.",
+    "Tab-Sets gehören nur dir und zu einem Arbeitsbereich und sind auf allen deinen Computern und Tablets da (höchstens 30 je Arbeitsbereich). Seiten im Papierkorb oder ohne Leserecht für dich bleiben beim Öffnen weg. Der Verlauf eines Tabs gehört nicht zum Tab-Set."
+   ]
+  },
+  {
+   "slug": "tabs-and-split-view",
+   "page": "Tabs und geteilte Ansicht",
    "heading": "Geteilte Ansicht",
    "anchor": "geteilte-ansicht",
    "paragraphs": [
@@ -21260,6 +21295,19 @@
   {
    "slug": "vocabulary",
    "page": "Vokabular",
+   "heading": "Mehrzahl mit -s markieren",
+   "anchor": "mehrzahl-mit-s-markieren",
+   "paragraphs": [
+    "Schalte im selben Dialog Auch mit -s am Ende markieren ein, dann gehören „APIs“ zu „API“ und „Teams“ zu „Team“, ohne eigene Aliasse. Das gilt für alle Titel und Aliasse des Vokabulars und ist zuerst ausgeschaltet.",
+    "– Ein kleines s am Wortende: „LTS“ bleibt eine andere Abkürzung als „LT“.",
+    "– Kein automatisches -s bekommen Namen, die auf s, ß, x, z, ein Zeichen oder eine einzelne Zahl enden, etwa „Box“, „C++“ oder „Version 3“, und Namen in anderen Schriften. „MP3s“ wird erkannt.",
+    "– Eigene Namen gehen vor: Ist „News“ selbst Titel oder Alias, auch in einem anderen Vokabular, das dort gilt, erscheint dieser Eintrag und nicht „New“.",
+    "Andere Formen wie „Verträge“ trägst du weiter als Alias ein."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vokabular",
    "heading": "Nur in bestimmten Bereichen markieren",
    "anchor": "nur-in-bestimmten-bereichen-markieren",
    "paragraphs": [
@@ -21298,7 +21346,7 @@
    "heading": "Was markiert wird",
    "anchor": "was-markiert-wird",
    "paragraphs": [
-    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
+    "– Ganze Wörter, überall: jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert, außer du schaltest die Mehrzahl mit -s ein; für andere Formen gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.",
     "– Der längste Begriff gewinnt: „Definition of Done“ geht vor „Definition“.",
     "– Titel vor Alias {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.",
     "– Nicht markiert wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.",
@@ -24635,7 +24683,7 @@
    "anchor": "block-menu",
    "paragraphs": [
     "A click on the handle selects the block and opens the block menu (from the bottom on phones). Esc closes the menu and keeps the block selected. {since=0.9.6} With a mouse it opens to the left of the handle, so the block stays visible; only without room on the left does it open to the right. Its heading names the kind of block. At its top is a search field: typing filters every action and block type, Enter runs the first hit. With a mouse, submenus open to the side – further left, or over the menu when there is no room, never over the block; on phones in place. Entries show their keyboard shortcuts.",
-    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2 or 3 columns; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
+    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2, 3 or 4 columns {since=0.17.2}; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
     "– Colour – text or background colour for the whole block (see block colours)",
     "– Add block below and Add block above – an empty block with the block menu with /, also on touch devices {since=0.9.6}",
     "– Copy (⌘ C), Cut (⌘ X) {since=0.9.6}, Duplicate (⌘ D), Move (up, down, or with Move to … to the top, below any block of the page or to the end {since=0.16.0}), Comment, Ask AI, Copy link to block and Delete",
@@ -24708,20 +24756,21 @@
    "heading": "Tabs",
    "anchor": "tabs",
    "paragraphs": [
-    "The Tabs block stacks content in tabs – for example instructions for different systems or variants of a text. Type /tabs to insert it. Each tab has a title and can hold any blocks: paragraphs, lists, tables, images, toggles and even more tabs.",
-    "– Add: + at the right of the tab strip – type its name right away.",
+    "The Tabs block (/tabs) stacks content in tabs – for example instructions for different systems. Each tab has a title and can hold any blocks, even more tabs.",
+    "– Add: + at the right of the tab strip.",
     "– Rename: double-click the tab or press F2.",
+    "– Icon and text colour: in the ⋯ menu, for the tab shown. Remove icon and Default take them away. {since=0.17.2}",
     "– Reorder: drag the tab or press ⌘ ⇧ ←/⌘ ⇧ → (Windows/Linux: Ctrl+Shift+←/→).",
-    "– Delete: Delete on the tab; Undo brings it back. The last tab stays – delete the whole block from its block menu.",
-    "– On phones: swipe the tab strip; every action is in the ⋯ menu.",
+    "– Delete: Delete on the tab; Undo brings it back. The last tab goes with its block.",
+    "– On phones: swipe the strip; the ⋯ menu has every action.",
     "– Keyboard: ←/→, Home and End switch tabs, Enter jumps into the tab's content.",
-    "Flowplan remembers which tab you're looking at, for you on this device. Others see their own tab, and switching never creates a new version. You can write in different tabs at the same time.",
-    "Turn into → Tabs makes tabs from selected blocks, each heading starting a new tab. Turn into → Headings with content turns them back into plain text.",
-    "Printing, PDF, e-books, the HTML export and published pages show all tabs one after another, each with its title as a heading; Word, Confluence and Jira also get a heading per tab.",
+    "Flowplan remembers your tab on this device. Others see their own, and switching creates no version.",
+    "Turn into → Tabs makes tabs from selected blocks, one per heading; Turn into → Headings with content turns them back.",
+    "Printing, exports and published pages show all tabs one after another, each with its title as a heading. The text colour is exported too, an emoji except to PDF; icons show only in print and on published pages. {since=0.17.2}",
     "Markdown: Flowplan writes and reads the format of the Obsidian \"Tabs\" plugin:",
     "tab: Windows Download the installer.",
     "tab: Linux Install the package with your package manager.",
-    "If a tab contains code blocks itself, the outer fence gets longer (` ``tabs ) – or use ~~~tabs. A plugin options line such as top, multi` is ignored on import."
+    "If a tab contains code blocks, the outer fence gets longer (` ``tabs ) – or use ~~~tabs. A plugin options line (top, multi) is ignored on import. Icon and text colour go in a comment below tab:: `. {since=0.17.2}"
    ]
   },
   {
@@ -27657,7 +27706,7 @@
    "heading": "Several people",
    "anchor": "several-people",
    "paragraphs": [
-    "Turn on Several people in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips: type a name, Enter adds the person, ✕ or Backspace removes them again. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first."
+    "Turn on Several people in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first."
    ]
   },
   {
@@ -27676,9 +27725,9 @@
    "heading": "Collapsing properties in a record",
    "anchor": "collapsing-properties-in-a-record",
    "paragraphs": [
-    "Below a record's title, the Properties arrow folds the properties into one line: the two or three most relevant values as small chips (status first, then selects, dates and people) and “+4 properties”. A tap on the line opens it again. The record's content moves up – especially useful on a phone.",
+    "Below a record's title, the Properties arrow folds the properties into one line: the two or three most relevant values as small chips (status first, then selects, dates and people) and “+4 properties”. A tap on the line opens it again.",
     "– The choice applies to all records of the database and is stored in your account, separately for phone and computer: collapsing on the phone leaves everything visible on the computer.",
-    "– Without a choice of your own, properties are expanded on a computer; on a phone they are collapsed as soon as the record shows more than four properties. A record you have just created always opens expanded so you can fill it in.",
+    "– Without a choice of your own, properties are expanded on a computer; on a phone they are collapsed as soon as the record shows more than four properties. A record you have just created always opens expanded.",
     "– Collapsing changes no values and no permissions and only applies to you. Printing and exports always show all properties – unless you turn them off in the print options.",
     "– Ordinary pages have the same in the bar with tags and properties.",
     "– Related pages below the properties folds the same way; folded (the default), the line shows only the count, e.g. “Related pages · 3”. Flowplan remembers this choice per database in your account too. {since=0.11.6}"
@@ -27695,7 +27744,7 @@
     "– Dynamic: Today for a date without time, Now for one with time; Creator for a person – whoever creates the record.",
     "– When: only when a record is created and the value is missing or empty – in a table, board or any other view, through forms (also for hidden questions and those left empty; an anonymous answer has no creator), automations and workflows, quick capture, inbound e-mail, share links, MCP and the API. Values of a record template come first. Existing records never change – not even when you set a new default.",
     "– Import: CSV, Markdown and vCard imports fill only properties the file has no column for. If a column is empty in a row, the value stays empty – that is what the file says. Copies, restores, duplicates, repeating records and syncs with calendars, issue trackers or LDAP keep what they bring.",
-    "– Records created offline show their defaults right away; Today and Now count from the moment you created the record, not from when it was sent.",
+    "– Records created offline show their defaults right away; Today and Now count from their creation.",
     "– When an option is renamed, the default follows; when it is deleted or the type changes, the default goes.",
     "– API and MCP: database.update accepts and returns defaultValue per property: {\"kind\": \"value\", \"value\": \"Open\"}, {\"kind\": \"now\"} or {\"kind\": \"creator\"}."
    ]
@@ -27711,7 +27760,12 @@
     "– Clearing is no longer possible – not through the API, a bulk edit or by moving a card to a board's empty column either. A workflow step that would clear the value fails with this message.",
     "– Grouping: grouped by a required property, the group without a value is gone. It shows up as Value missing (required) only while older records are still empty.",
     "– When you switch it on, the settings show how many records have no value yet. They stay as they are until you fill them in.",
-    "– In forms, a required property is automatically a required question."
+    "– In forms, a required property is automatically a required question.",
+    "Only in some records {since=0.17.2}: Only if … below the switch takes conditions on other properties, combined with And, Or and groups as in filters. “Quantity” is then required only when Type is “Price”.",
+    "– A change that makes an empty property required is saved anyway; the property is marked Value missing.",
+    "– Forms ask it as required while the answers match.",
+    "– Conditions can't use computed properties such as formulas and rollups. If a property is deleted, its condition goes; without the last one, Required switches off.",
+    "– If you may not read a property a condition uses, the rule does not apply to you."
    ]
   },
   {
@@ -27721,12 +27775,12 @@
    "anchor": "finding-and-creating-options",
    "paragraphs": [
     "Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.",
-    "– Typing filters: case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, Enter picks, Esc closes without a change. On a phone, tap the option.",
-    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option to the property (with the next colour in turn, as in the settings) and sets it on the record right away.",
+    "– Typing filters: case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, Enter picks, Esc closes without a change.",
+    "– New option: if what you typed does not exist yet, the list shows Create “…” – Enter or a tap adds the option to the property and sets it on the record right away.",
     "– Multi-select: the list stays open after each pick so you can look for the next option. Esc closes.",
-    "– Deselecting: what is chosen shows as chips above the search field when it opens – even with long lists, without scrolling. ✕ on a chip removes the value. With the keyboard: Backspace in the empty search field removes the last chosen value (for a select it clears the field); ← goes from the empty search field to the chips, ← and → move between them, Delete or Backspace removes the chip you are on. Like any change to a record, it can be undone.",
+    "– Deselecting: what is chosen shows as chips above the search field. ✕ on a chip removes the value. With the keyboard, Backspace in the empty search field removes the last one; ← and → move between the chips, Delete removes the one you are on. It can be undone.",
     "– Who can create: only people who may change the database's properties. Everyone else who edits records (for example in a linked database) only finds existing options; readers change nothing.",
-    "– An option that exists in another spelling (“done” next to “Done”) is not created twice – the existing one is picked. Options are at most 100 characters long.",
+    "– An option that exists in another spelling (“done” next to “Done”) is not created twice. Options are at most 100 characters long.",
     "– From text: {since=0.16.0} a text property turned into a select brings its values as options."
    ]
   },
@@ -27736,8 +27790,8 @@
    "heading": "Option colours",
    "anchor": "option-colours",
    "paragraphs": [
-    "Every option of a select or multi-select can have its own colour – grey, blue, green, red, yellow, orange, purple, pink or teal, the same colours as tags. The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.",
-    "– Changing it: in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. It is saved at once; Undo in the notice brings the old colour back.",
+    "Every option of a select or multi-select can have its own colour, the same nine as tags. The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.",
+    "– Changing it: in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. Undo in the notice brings the old colour back.",
     "– New options get the next free colour in turn by themselves – whether you type them in the settings, add a board column, create them while picking or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.",
     "– Order: {since=0.14.3} drag an option's handle or press Alt+arrows; board columns and sorting follow.",
     "– Assign colours automatically colours all options of the property in turn at once (replacing the colours set so far). Undo next to it or closing without saving discards it, Save keeps it.",
@@ -28911,7 +28965,7 @@
     "Query, task query {since=0.13.0} /query, /task query Pages and records of a collection or filter, or tasks – live and with the reader's permissions (Query block)",
     "Table of contents, sub-pages, recently updated {since=0.13.0} /toc, /sub-pages, /recent The page's headings, its sub-pages or the pages changed last – live (more)",
     "Status badge {since=0.13.0} /status A coloured label in the text (Status badge)",
-    "Columns /columns Two or three columns side by side (Columns)",
+    "Columns /columns Two to four columns side by side (Columns)",
     "Embed /embed Players for YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs and Maps on a click; a link card otherwise",
     "Spoiler /spoiler Hidden text, revealed by a click",
     "Voice note /voice Record (up to two hours) and insert as audio, optionally also as a transcript",
@@ -28980,12 +29034,14 @@
    "heading": "Columns",
    "anchor": "columns",
    "paragraphs": [
-    "/columns puts 2 or 3 columns side by side – two PDFs, say, a picture next to its text or three metrics. A column takes any block except more columns, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}",
-    "– Create: /columns → 2 columns or 3 columns. Or drag a block by its handle to the left or right edge of another. Or select two or three blocks and choose Side by side in the block menu.",
-    "– Width: drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths are saved with the page and apply for everyone who reads it.",
+    "/columns puts 2, 3 or 4 columns side by side – two PDFs, say, or a picture next to its text. A column takes any block, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}",
+    "– Create: /columns → 2 columns, 3 columns or 4 columns {since=0.17.2}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose Side by side.",
+    "– {since=0.17.2} Columns in columns: /columns inside a column creates columns once more, one level deep.",
+    "– {since=0.17.2} Dividing line: shown only under the mouse or while you write in a column.",
+    "– Width: drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths apply for everyone.",
     "– Remove: in an empty column, ⌫ deletes the column. When only one is left, its content flows back into the page.",
-    "– Little room: columns stand side by side while each can be about 200 pixels wide – three fit at normal page width. On phones and in narrow windows they are stacked.",
-    "– Files and PDFs shrink to their column; a click opens them as usual.",
+    "– Little room: columns stand side by side while each can be about 200 pixels wide (four, and columns in a column, 140) – four fit at normal page width. On phones and in narrow windows they are stacked.",
+    "– Files and PDFs shrink to their column.",
     "– Export: print, PDF and Word show columns side by side with their widths (Word as a table without borders). Markdown has no columns: there they follow one another, each headed Column 1, Column 2 … E-books, Jira and Confluence show them one after another too. Search finds the text in every column."
    ]
   },
@@ -33725,11 +33781,11 @@
    "anchor": "page-links-and-mentions",
    "paragraphs": [
     "@ searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, Enter inserts the highlighted one. @ opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (ada@example.org) it is simply typed. Esc (or Enter without a hit) closes the list and types the @ and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. @today, @yesterday (also @heute, @gestern) or a date such as @2026-10-27 offer a link to that day of the journal under Link to journal day. The day is also offered as a date to insert – right below the journal link for @today, above it for other days (see Dates and times). {since=0.14.0} Records appear with their database, such as \"Heating – maintenance · Notes\"; only records you may read are offered. Mentioning a person notifies them in the inbox.",
-    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Older links are converted automatically the next time the document is opened; links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
+    "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
-    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions. Your choice applies to all pages and stays in your account. {since=0.15.0}",
-    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the @ list, Linked from, Related pages and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
-    "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off in documents, records, comments and reading mode, for your account on all devices. When you publish a page, the publication takes your setting; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
+    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions, on all pages and devices. {since=0.15.0}",
+    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere, also in comments, search and published pages. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.",
+    "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off on all devices and for pages you publish; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
   {
@@ -33767,7 +33823,7 @@
    "heading": "Dates and times",
    "anchor": "dates-and-times",
    "paragraphs": [
-    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. The same words set a date when you capture tasks. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
+    "Type a date in words after @ and the list offers it at the top under Insert date: @today, @tomorrow, @next friday 2pm, @in 3 days, @12/24 or @2026-12-24 – and in German @heute, @morgen, @übermorgen, @nächsten Freitag, @Freitag 14 Uhr or @in 3 Tagen. A word you are still typing (@tomor) offers its date after the pages. Enter inserts the date into the text as one piece. Everyone sees it in their own language, clock (12 or 24 hours) and time zone. Enter \"friday 2pm\" in Berlin and the chip shows 14:00 there – in New York it shows 8:00 AM, and the tooltip names the time as it was entered.",
     "A click on the chip (or Enter while it is selected) opens Change date: pick another day, add or remove a time, Now or Remove date. The chip changes at once, also for everyone writing along. Open journal day goes to that day of your journal when it has an entry or is today.",
     "Date or journal link? @today lists both: first Link to journal day, a page link to today's entry, which lists it under Linked from; below it Insert date, a date and nothing else. For every other date (@tomorrow, @yesterday, @2026-10-27 …) the date comes first. Existing journal links stay as they are.",
     "What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (2026-12-24); copied as text and in the Markdown export it reads like that (2026-12-24, with a time 2026-12-24T14:00+01:00). Over MCP it is :date[2026-12-24T14:00+01:00]{zone=Europe/Berlin} – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use reminders for pages for that."
@@ -33789,7 +33845,7 @@
    "heading": "Adding links to the web",
    "anchor": "adding-links-to-the-web",
    "paragraphs": [
-    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. Changing only the address keeps the text, and a changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
+    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
    ]
   },
   {
@@ -33824,8 +33880,7 @@
     "– A block keeps its link when it is edited, moved (also cut and pasted) or turned into another kind. Copies – Duplicate or copy and paste within the same document – get a link of their own. When Enter splits a block, the link stays with the first part.",
     "– Preview and link text only show what you may read: for a page you cannot read, only \"Linked block\" appears, without text.",
     "– In encrypted spaces block links work within the space as well; the server does not know the text there, so there is no text preview.",
-    "– People who may only read a page can copy links to its blocks, too.",
-    "– Align left no longer has a keyboard shortcut (⌘ ⇧ L now copies the block link); left is the default alignment and stays in the toolbar."
+    "– People who may only read a page can copy links to its blocks, too."
    ]
   },
   {
@@ -33851,12 +33906,24 @@
    "heading": "Graph of links",
    "anchor": "graph-of-links",
    "paragraphs": [
-    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked; a click opens the record. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
-    "– Drag to pan, scroll or use two fingers to zoom, click to open a page.",
+    "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear as dots of their own once they link or are linked. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
+    "– Drag to pan, scroll or use two fingers to zoom, click to open a page or record.",
     "– Hovering highlights a page and its neighbours; Highlight marks pages by title.",
-    "– Connect sub-pages also shows the page hierarchy (dashed), Pages without links shows or hides single pages.",
-    "– Journal days controls the days of journals: hide, one dot per month (default; the dot gathers the links of all days of the month, a click opens the journal) or show each day. The line at the top counts pages and journal days separately.",
+    "– Connect sub-pages also shows the page hierarchy (dashed), Pages without connections shows or hides single pages.",
+    "– Journal days controls the days of journals: hide, one dot per month (default; it gathers the links of all its days, a click opens the journal) or show each day.",
     "– Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see."
+   ]
+  },
+  {
+   "slug": "links-and-mentions",
+   "page": "Links, mentions and the graph",
+   "heading": "Only certain spaces or databases",
+   "anchor": "only-certain-spaces-or-databases",
+   "paragraphs": [
+    "– Show narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while Pages without connections is on. Include what is directly linked adds their neighbours.",
+    "– Connect relations draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.",
+    "– The graph shows at most 2,000 dots and 6,000 lines, starting from the best connected ones. A note tells when something is missing.",
+    "The device remembers the choice. On phones all of it is under Show."
    ]
   },
   {
@@ -34663,10 +34730,11 @@
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
-    "Columns are a container: two or three :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
+    "Columns are a container: two to four :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
     "## Left",
     "Text and lists as usual.",
     "## Right",
+    "{since=0.17.2} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: ::::::columns and :::::column outside, ::::columns and :::column inside.",
     "Attributes are name=value; values with spaces go in double quotes. A label in square brackets is Markdown text (\\] for a bracket). Only the names above are directives – other text like 10:30 or :smile: stays as it is, and \\::toc writes ::toc as text."
    ]
   },
@@ -42810,6 +42878,21 @@
   {
    "slug": "tabs-and-split-view",
    "page": "Tabs and split view",
+   "heading": "Tab sets",
+   "anchor": "tab-sets",
+   "paragraphs": [
+    "Save the open tabs under a name and switch between such tab sets later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a tab group: a group sorts the tabs that are open, a set replaces them.",
+    "The Tab sets button at the end of the main view's tab bar opens the menu; the set in use has a tick. With a single tab there is no tab bar: type “tab set” in the quick search. It saves and opens tab sets and updates the one in use.",
+    "– Save: Save open tabs as a tab set … and enter a name.",
+    "– Open: click a set. It replaces the open tabs. If they are in no set, Undo brings them back.",
+    "– Update: changes to your tabs do not change the set by themselves. Update with open tabs and the set's name put what is open now into it.",
+    "– Rename and Delete a set in the same menu. Deleting a set deletes no pages, and Undo brings it back.",
+    "Tab sets belong to you alone and to one workspace, and are there on all your computers and tablets (up to 30 per workspace). Pages in the trash or no longer readable for you are left out when a set opens. A tab's history is not part of a set."
+   ]
+  },
+  {
+   "slug": "tabs-and-split-view",
+   "page": "Tabs and split view",
    "heading": "Split view",
    "anchor": "split-view",
    "paragraphs": [
@@ -44037,6 +44120,19 @@
   {
    "slug": "vocabulary",
    "page": "Vocabulary",
+   "heading": "Mark plurals with an -s",
+   "anchor": "mark-plurals-with-an-s",
+   "paragraphs": [
+    "Switch on Also mark with an -s at the end in the same dialog: “APIs” then belongs to “API” and “Teams” to “Team”, without aliases of their own. It covers every title and alias of the vocabulary and is off at first.",
+    "– One small s at the end of the word: “LTS” stays another abbreviation than “LT”.",
+    "– No automatic -s for names that end in s, ß, x, z, a sign or a number on its own, such as “Box”, “C++” or “Version 3”, and names in other scripts. “MP3s” is recognised.",
+    "– Names of their own come first: if “News” is itself a title or alias, also in another vocabulary that applies there, that record is shown, not “New”.",
+    "Other forms, such as “companies”, are still added as aliases."
+   ]
+  },
+  {
+   "slug": "vocabulary",
+   "page": "Vocabulary",
    "heading": "Mark only in certain spaces",
    "anchor": "mark-only-in-certain-spaces",
    "paragraphs": [
@@ -44075,7 +44171,7 @@
    "heading": "What is marked",
    "anchor": "what-is-marked",
    "paragraphs": [
-    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked; that is what aliases are for. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
+    "– Whole words, everywhere: every occurrence, whatever its case or accents. “API” in “APIs” is not marked unless you switch on plurals with an -s; aliases are there for other forms. In scripts without spaces, such as Chinese, Japanese or Thai, and in Korean, also inside a run of characters.",
     "– The longest term wins: “Definition of Done” comes before “Definition”.",
     "– Titles before aliases {since=0.17.1}: if a name is one record's title and another's alias, the record with the title is shown. Two records can therefore name each other as aliases.",
     "– Not marked are links, code, formulas and mentions, the term's own record, and presentations.",

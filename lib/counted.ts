@@ -25,6 +25,7 @@ export const COUNTED = {
   images: (t: T, n: number, s: string) => (n === 1 ? t("1 Bild", "1 image") : t(`${s} Bilder`, `${s} images`)),
   attachments: (t: T, n: number, s: string) => (n === 1 ? t("1 Anhang", "1 attachment") : t(`${s} Anhänge`, `${s} attachments`)),
   links: (t: T, n: number, s: string) => (n === 1 ? t("1 Link", "1 link") : t(`${s} Links`, `${s} links`)),
+  relations: (t: T, n: number, s: string) => (n === 1 ? t("1 Relation", "1 relation") : t(`${s} Relationen`, `${s} relations`)),
   shelves: (t: T, n: number, s: string) => (n === 1 ? t("1 Regal", "1 shelf") : t(`${s} Regale`, `${s} shelves`)),
   books: (t: T, n: number, s: string) => (n === 1 ? t("1 Buch", "1 book") : t(`${s} Bücher`, `${s} books`)),
   chapters: (t: T, n: number, s: string) => (n === 1 ? t("1 Kapitel", "1 chapter") : t(`${s} Kapitel`, `${s} chapters`)),

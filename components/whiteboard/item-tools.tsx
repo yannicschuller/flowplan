@@ -66,12 +66,13 @@ type Props = {
 // a text is edited, the menu opens on the side of the bar away from the
 // text field where it fits there, so the text being formatted stays in
 // view (#1084, "Mehr").
-// Phones keep theirs below the bar at the top (.wb-layout-dock).
+// Phones keep theirs below the bar at the top (.wb-layout-dock), unless the
+// bar moved down, clear of the selection.
 export function fitBarMenu(menu: HTMLElement | null) {
   const anchor = menu?.offsetParent;
   const board = menu?.closest(".whiteboard");
   const bar = menu?.closest(".wb-style-bar");
-  if (!menu || !board || !bar || !(anchor instanceof HTMLElement) || board.classList.contains("wb-layout-dock")) return;
+  if (!menu || !board || !bar || !(anchor instanceof HTMLElement) || (board.classList.contains("wb-layout-dock") && !bar.hasAttribute("data-moved"))) return;
   const margin = 8,
     gap = 6;
   const b = board.getBoundingClientRect(),

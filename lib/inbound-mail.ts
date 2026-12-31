@@ -47,6 +47,7 @@ import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { publishUpload } from "./storage";
 import { withDefaults } from "./field-defaults";
+import { ruledFields } from "./field-access";
 
 export const INBOUND_MAILS_PER_HOUR = 60;
 export const INBOUND_FILE_BYTES = 10 * 1024 * 1024;
@@ -873,7 +874,7 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
       rowId,
       target.id,
       // Properties without a value get their default (#411).
-      JSON.stringify(withDefaults(fields, cells, { creator: user.id, now })),
+      JSON.stringify(withDefaults(await ruledFields(user, target, fields), cells, { creator: user.id, now })),
       now,
       sqlTime(date),
       user.id,

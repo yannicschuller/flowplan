@@ -42,7 +42,7 @@ export const hit = (n: number, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-type Call = { url: string; headers: Record<string, string>; maxBytes: number; method?: string; body?: string };
+type Call = { url: string; headers: Record<string, string>; maxBytes: number; accept: string; method?: string; body?: string };
 export function providersMock(options: { works?: ReturnType<typeof work>[]; hits?: ReturnType<typeof hit>[] } = {}) {
   const calls: Call[] = [];
   const state = {
@@ -58,11 +58,16 @@ export function providersMock(options: { works?: ReturnType<typeof work>[]; hits
   const json = (value: unknown, status = 200) => ({ status, type: "application/json", data: Buffer.from(JSON.stringify(value)) });
   const picture = () => ({ status: 200, type: "image/png", data: state.image });
   const fetch: LibraryFetch = async (raw, request) => {
-    calls.push({ url: raw, headers: request.headers, maxBytes: request.maxBytes, method: request.method, body: request.body });
+    calls.push({ url: raw, headers: request.headers, maxBytes: request.maxBytes, accept: request.accept, method: request.method, body: request.body });
     const url = new URL(raw);
     const failing = Object.entries(state.failHost).find(([prefix]) => `${url.hostname}${url.pathname}`.startsWith(prefix));
     if (failing) return { status: failing[1], type: "text/plain", data: Buffer.from("no") };
     if (url.hostname === "api.openverse.org") {
+      // As the real API (Django REST framework with a JSON and an HTML
+      // renderer): 406 unless the Accept header takes one of these, for
+      // thumbnails too, although they are pictures (#1960).
+      if (!request.accept.split(",").some((type) => ["*/*", "application/*", "application/json", "text/*", "text/html"].includes(type.split(";")[0].trim())))
+        return json({ detail: "Could not satisfy the request Accept header." }, 406);
       if (url.pathname === "/v1/auth_tokens/token/") return state.tokenStatus === 200 ? json({ access_token: "ovtoken-1234567890", scope: "read write", expires_in: 36000, token_type: "Bearer" }) : json({}, state.tokenStatus);
       if (state.openverseStatus !== 200) return json({}, state.openverseStatus);
       if (url.pathname === "/v1/images/") {

@@ -11,6 +11,7 @@ import {
 } from "@/lib/error-kinds";
 import { tr } from "@/lib/locale-tag";
 import { noticeBuild } from "@/lib/stale-copy";
+import { formatHeaders } from "@/lib/document-format";
 import { nativeApp, nativeRefresh, nativeSaveFile } from "@/lib/native-app";
 import { noteOwnAction } from "@/lib/notification-sound-client";
 import { appCopyUnreachable } from "@/lib/offline-store";
@@ -637,7 +638,7 @@ const tagged = new Map<string, { tag: string; data: unknown }>();
 export async function apiIfChanged<T = Record<string, unknown>>(url: string, headers: Record<string, string> = {}): Promise<T> {
   const known = tagged.get(url);
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
-  const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
+  const r = await fetch(url, { cache: "no-store", headers: { ...formatHeaders, ...headers, ...(known ? { "If-None-Match": known.tag } : {}) } });
   if (r.status === 304 && known) {
     noticeBuild(r.headers);
     return known.data as T;
@@ -664,11 +665,11 @@ export async function api<T = Record<string, unknown>>(
   const init: RequestInit = body
     ? {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}), ...headers },
+        headers: { "Content-Type": "application/json", ...formatHeaders, ...(key ? { [IDEMPOTENCY_HEADER]: key } : {}), ...headers },
         body: JSON.stringify(body),
         signal,
       }
-    : { cache: "no-store", headers, signal };
+    : { cache: "no-store", headers: { ...formatHeaders, ...headers }, signal };
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
   // A change of one's own: a rule or workflow it sets off makes no sound
   // (#401, lib/notification-sound-client.ts). Noted again with the answer –

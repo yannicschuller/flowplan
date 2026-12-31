@@ -36,7 +36,7 @@ Normales Markdown deckt Überschriften, Listen, Aufgaben, Tabellen, Hinweisboxen
 | `::subpages{depth=1 sort=tree}` | Die Unterseiten-Liste (`depth` 1–3, `sort` `tree`, `title` oder `updated`) |
 | `::recent{scope=space limit=10}` | Zuletzt geänderte Seiten (`scope` `space` oder `workspace`) |
 
-Spalten sind ein Behälter: zwei oder drei `:::column`-Blöcke in `::::columns`, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. `width` ist der Anteil in Prozent (20–80):
+Spalten sind ein Behälter: zwei bis vier `:::column`-Blöcke in `::::columns`, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. `width` ist der Anteil in Prozent (20–80):
 
 ```markdown
 ::::columns
@@ -49,6 +49,8 @@ Text und Listen wie gewohnt.
 :::
 ::::
 ```
+
+{since=0.17.2} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen `::::::columns` und `:::::column`, innen `::::columns` und `:::column`.
 
 Attribute stehen als `name=wert`; Werte mit Leerzeichen in doppelten Anführungszeichen. Ein Label in eckigen Klammern ist Markdown-Text (`\]` für eine Klammer). Nur die Namen oben sind Direktiven – anderer Text wie `10:30` oder `:smile:` bleibt, wie er ist, und `\::toc` schreibt `::toc` als Text.
 

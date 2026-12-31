@@ -52,7 +52,7 @@ test("two people who change the number of columns at the same time lose no text"
   const added = run2(three, add("D"), add("E"));
   assert.match(added.received, /^VorABC(DE|ED)$/);
   assert.match(added.text, /^VorAB!C(DE|ED)$/);
-  assert.equal(added.count, 3);
+  assert.equal(added.count, 4); // the most a layout has (#1955)
   const removed = run2(three, (doc) => layout(doc).delete(0, 1), (doc) => layout(doc).delete(1, 1));
   assert.deepEqual(removed, { received: "VorC", text: "Vor!C", count: 0 });
 });
