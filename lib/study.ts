@@ -8,13 +8,14 @@
 //   database, so it is no edit (lib/api.ts editActions) and not audited.
 // - study_cards is a derived index, drained per deck before it is read (the
 //   triggers of lib/db.ts migrateFlashcards fill study_dirty); every instance
-//   may drain (claimed by DELETE … RETURNING, upserts) – cluster-safe.
+//   may drain (the marks go with the cards made from them, upserts) –
+//   cluster-safe.
 // - The state of a card is the fold of its log (lib/fsrs replay): undo
 //   marks a rating undone and replays the rest.
 // - Study data is private: only `user_id = the person` is ever read.
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { all, one, run, sql, transaction } from "./db";
+import { all, inTransaction, one, run, sql, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
@@ -120,71 +121,95 @@ export async function cardsOfRows(settings: StudySettings, fields: Field[], rows
   return new Map(parsed.map(({ row, cells }) => [row.id, deriveCards(settings, fields, cells, needsDocument(settings, cells) ? documentHtml(row, docs.get(row.id)) : null)]));
 }
 // Brings the card index of a deck up to date with the records changed since
-// (or all of them after a change of the mapping).
+// (or all of them after a change of the mapping): in parts, each with its
+// marks in one transaction – an interrupted one leaves its marks for the
+// next reader, and whoever reads the deck meanwhile helps with the rest
+// instead of taking a half-filled index for the whole. Returns the number of
+// records read.
+const DRAIN_ROWS = 500;
 export async function drainStudyCards(pageId: string) {
-  const claimed = await all<{ row_id: string }>("DELETE FROM study_dirty WHERE page_id=? RETURNING row_id", pageId);
-  if (!claimed.length) return 0;
+  let read = 0;
+  while (await one("SELECT 1 AS dirty FROM study_dirty WHERE page_id=? LIMIT 1", pageId)) {
+    // Others get a turn between the parts of a large deck.
+    if (read && !inTransaction()) await new Promise((resolve) => setImmediate(resolve));
+    read += await transaction(() => drainPart(pageId));
+  }
+  return read;
+}
+async function drainPart(pageId: string) {
+  // Locked in order (PostgreSQL): a second reader waits for the same records
+  // and finds them done.
+  const marked = (await all<{ row_id: string }>(`SELECT row_id FROM study_dirty WHERE page_id=? ORDER BY row_id LIMIT ?${sql.forUpdate()}`, pageId, DRAIN_ROWS)).map((m) => m.row_id);
+  if (!marked.length) return 0;
   const now = Date.now();
   const page = await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId);
   const settings = page ? (await databaseSettings(pageId)).study : undefined;
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
   if (!page || !settings || !raw) {
+    await run("DELETE FROM study_dirty WHERE page_id=?", pageId);
     await run("DELETE FROM study_cards WHERE page_id=?", pageId);
     await run("UPDATE card_states SET orphaned_at=? WHERE page_id=? AND orphaned_at IS NULL", now, pageId);
-    return claimed.length;
+    return marked.length;
   }
-  const whole = claimed.some((c) => c.row_id === "");
-  const ids = whole ? undefined : [...new Set(claimed.map((c) => c.row_id))];
-  const rows = await rowsOf(pageId, ids);
+  if (marked[0] === "") {
+    // The whole database: each of its records, and those that only have a
+    // card left.
+    await run("INSERT INTO study_dirty(page_id,row_id) SELECT page_id,id FROM rows WHERE page_id=? ON CONFLICT DO NOTHING", pageId);
+    await run("INSERT INTO study_dirty(page_id,row_id) SELECT DISTINCT page_id,row_id FROM study_cards WHERE page_id=? ON CONFLICT DO NOTHING", pageId);
+    await run("DELETE FROM study_dirty WHERE page_id=? AND row_id=''", pageId);
+    return 0;
+  }
+  const these = `row_id IN (${marked.map(() => "?").join(",")})`;
+  await run(`DELETE FROM study_dirty WHERE page_id=? AND ${these}`, pageId, ...marked);
+  // A record whose cells cannot be read has no cards; it must not keep the
+  // others of the deck from theirs.
+  const rows = (await rowsOf(pageId, marked)).filter((r) => {
+    try {
+      return !!JSON.parse(r.cells || "{}");
+    } catch {
+      return false;
+    }
+  });
   const derived = await cardsOfRows(settings, JSON.parse(raw.fields), rows);
-  const existing = whole
-    ? await all<{ row_id: string; sub: string; content_hash: string }>("SELECT row_id,sub,content_hash FROM study_cards WHERE page_id=?", pageId)
-    : (
-        await Promise.all(
-          chunks(ids!, 500).map((part) =>
-            all<{ row_id: string; sub: string; content_hash: string }>(`SELECT row_id,sub,content_hash FROM study_cards WHERE page_id=? AND row_id IN (${part.map(() => "?").join(",")})`, pageId, ...part),
-          ),
-        )
-      ).flat();
-  const before = new Map(existing.map((e) => [`${e.row_id}\u0000${e.sub}`, e.content_hash]));
+  const existing = await all<{ row_id: string; sub: string; content_hash: string; position: number }>(`SELECT row_id,sub,content_hash,position FROM study_cards WHERE page_id=? AND ${these}`, pageId, ...marked);
+  const keyOf = (rowId: string, sub: string) => `${rowId}\u0000${sub}`;
+  const before = new Map(existing.map((e) => [keyOf(e.row_id, e.sub), e]));
   const position = new Map(rows.map((r) => [r.id, r.position]));
   const kept = new Set<string>();
+  const changed: (string | number)[][] = [];
   for (const [rowId, cards] of derived)
     for (const card of cards) {
-      const key = `${rowId}\u0000${card.sub}`;
+      const key = keyOf(rowId, card.sub);
       kept.add(key);
-      const hash = hashOf(card);
-      if (before.get(key) !== hash || !before.has(key))
-        await run(
-          "INSERT INTO study_cards(page_id,row_id,sub,kind,position,content_hash,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(page_id,row_id,sub) DO UPDATE SET kind=excluded.kind,position=excluded.position,content_hash=excluded.content_hash",
-          pageId,
-          rowId,
-          card.sub,
-          card.kind,
-          position.get(rowId) ?? 0,
-          hash,
-          now,
-        );
-      else await run("UPDATE study_cards SET position=? WHERE page_id=? AND row_id=? AND sub=? AND position<>?", position.get(rowId) ?? 0, pageId, rowId, card.sub, position.get(rowId) ?? 0);
-      // A card that is back (restored from the trash, moved here, its
-      // sides filled again) finds its learning state again.
-      await run(
-        "UPDATE card_states SET orphaned_at=NULL,page_id=? WHERE row_id=? AND sub=? AND workspace_id=? AND (orphaned_at IS NOT NULL OR page_id<>?)",
-        pageId,
-        rowId,
-        card.sub,
-        page.workspace_id,
-        pageId,
-      );
+      const hash = hashOf(card),
+        at = position.get(rowId) ?? 0,
+        known = before.get(key);
+      if (known?.content_hash !== hash || known.position !== at) changed.push([pageId, rowId, card.sub, card.kind, at, hash, now]);
     }
-  for (const e of existing) {
-    const key = `${e.row_id}\u0000${e.sub}`;
-    if (kept.has(key)) continue;
-    await run("DELETE FROM study_cards WHERE page_id=? AND row_id=? AND sub=?", pageId, e.row_id, e.sub);
+  for (const part of chunks(changed, 200))
+    await run(
+      `INSERT INTO study_cards(page_id,row_id,sub,kind,position,content_hash,created_at) VALUES${part.map(() => "(?,?,?,?,?,?,?)").join(",")} ON CONFLICT(page_id,row_id,sub) DO UPDATE SET kind=excluded.kind,position=excluded.position,content_hash=excluded.content_hash`,
+      ...part.flat(),
+    );
+  for (const part of chunks(existing.filter((e) => !kept.has(keyOf(e.row_id, e.sub))), 200)) {
+    const gone = `(row_id,sub) IN (VALUES ${part.map(() => "(?,?)").join(",")})`,
+      keys = part.flatMap((e) => [e.row_id, e.sub]);
+    await run(`DELETE FROM study_cards WHERE page_id=? AND ${gone}`, pageId, ...keys);
     // The state rests (§3.4): back within the deck, it lives on.
-    await run("UPDATE card_states SET orphaned_at=? WHERE page_id=? AND row_id=? AND sub=? AND orphaned_at IS NULL", now, pageId, e.row_id, e.sub);
+    await run(`UPDATE card_states SET orphaned_at=? WHERE page_id=? AND orphaned_at IS NULL AND ${gone}`, now, pageId, ...keys);
   }
-  return claimed.length;
+  // A card that is back (restored from the trash, moved here, its sides
+  // filled again) finds its learning state again.
+  await run(
+    `UPDATE card_states SET orphaned_at=NULL,page_id=? WHERE workspace_id=? AND (orphaned_at IS NOT NULL OR page_id<>?) AND ${these}
+     AND EXISTS(SELECT 1 FROM study_cards c WHERE c.page_id=? AND c.row_id=card_states.row_id AND c.sub=card_states.sub)`,
+    pageId,
+    page.workspace_id,
+    pageId,
+    ...marked,
+    pageId,
+  );
+  return marked.length;
 }
 const chunks = <T>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 

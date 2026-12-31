@@ -40,6 +40,7 @@ const { id, run, one, all } = await import("../lib/db");
 const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { studyDecks } = await import("../lib/study-stats");
+const { drainStudyCards, studyQueue } = await import("../lib/study");
 const { htmlState } = await import("../lib/document-server");
 
 async function user(name: string): Promise<Identity> {
@@ -292,4 +293,48 @@ test("a session's last batch carries the streak for the summary (#346)", async (
   const last = await queue(owner, pageId);
   assert.deepEqual(last.cards, []);
   assert.ok(last.streak >= 1);
+});
+
+test("the card index is built in parts that keep their marks when they fail; nobody reads half of it as the whole", async () => {
+  const pageId = await deck("Großer Stapel", { newPerDay: 9999, reverse: true });
+  await drainStudyCards(pageId);
+  const count = async (sql: string) => Number((await one<{ n: number }>(sql, pageId))!.n);
+  const cards = () => count("SELECT count(*) n FROM study_cards WHERE page_id=?"),
+    marks = () => count("SELECT count(*) n FROM study_dirty WHERE page_id=?");
+  await act({ action: "rows.import", pageId, rows: Array.from({ length: 1200 }, (_, i) => ({ title: `Wort ${i}`, back: `word ${i}` })) });
+  assert.equal(await marks(), 1200);
+  // The database fails after the cards of a part are written (a lost
+  // connection, a full disk, a restart): neither the cards nor the taken
+  // marks stay.
+  await run("ALTER TABLE card_states RENAME TO card_states_away");
+  await assert.rejects(drainStudyCards(pageId));
+  await run("ALTER TABLE card_states_away RENAME TO card_states");
+  assert.equal(await cards(), 0);
+  assert.equal(await marks(), 1200);
+  // Two devices open the deck at the same time: both see all of it.
+  const [one_, other] = await Promise.all([studyQueue(owner, { pageId, zone, limit: 1 }), studyQueue(reader, { pageId, zone, limit: 1 })]);
+  assert.deepEqual([(one_ as any).total, (other as any).total], [2400, 2400]);
+  assert.equal(await marks(), 0);
+
+  // A record whose cells are damaged keeps only itself from the index.
+  const [broken, studied] = (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? ORDER BY position LIMIT 2", pageId)).map((r) => r.id);
+  await rate(owner, pageId, { rowId: studied, sub: "r" }, 3);
+  await run("UPDATE rows SET cells='{kaputt' WHERE id=?", broken);
+  await drainStudyCards(pageId);
+  assert.equal(await cards(), 2398);
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Wort 0", back: "word 0" }), broken);
+
+  // Another mapping reads every record again: the reverse cards go, their
+  // learning state rests and is back with them.
+  const state = async () => (await one<{ orphaned_at: number | null }>("SELECT orphaned_at FROM card_states WHERE row_id=? AND sub='r'", studied))!.orphaned_at;
+  const settings = { version: 1, front: { field: "title" }, back: { field: "back" }, newPerDay: 9999 };
+  await act({ action: "study.settings", pageId, settings });
+  await run("DELETE FROM rows WHERE id=?", broken);
+  await drainStudyCards(pageId);
+  assert.equal(await cards(), 1199);
+  assert.ok(await state());
+  await act({ action: "study.settings", pageId, settings: { ...settings, reverse: true } });
+  await drainStudyCards(pageId);
+  assert.equal(await cards(), 2398);
+  assert.equal(await state(), null);
 });
