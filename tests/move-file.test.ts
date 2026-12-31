@@ -2,7 +2,7 @@
 // another volume) – rename() fails with EXDEV there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { moveFile, storeFile } from "../lib/move-file";
@@ -53,4 +53,8 @@ test("a backup's copy is stored without holding the server up: moved, copied ont
   await assert.rejects(storeFile(source, join(to, "d"), { keep: true }), /ENOENT/);
   await assert.rejects(storeFile(source, join(to, "d"), { rename: crossDevice }), /ENOENT/);
   assert.deepEqual(readdirSync(to).sort(), ["a", "c"]);
+  // Nor when it was copied and cannot take its place.
+  mkdirSync(join(to, "e"));
+  await assert.rejects(storeFile(join(to, "c"), join(to, "e"), { keep: true }));
+  assert.deepEqual(readdirSync(to).sort(), ["a", "c", "e"]);
 });

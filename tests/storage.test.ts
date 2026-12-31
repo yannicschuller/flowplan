@@ -10,13 +10,13 @@ const objects = new Map<string, Buffer>();
 const parts = new Map<string, Buffer>();
 const requests: string[] = [];
 const failing = new Set<string>();
-// Keys whose requests wait until they are let go.
+// Keys whose requests wait until they are let go; a deletion passes them.
 const held = new Map<string, Promise<void>>();
 const server = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", async () => {
-    for (const [key, gate] of held) if ((req.url || "").includes(key)) await gate;
+    for (const [key, gate] of held) if (req.method !== "DELETE" && !req.headers["x-amz-copy-source"] && (req.url || "").includes(key)) await gate;
     const path = decodeURIComponent(req.url || "");
     requests.push(`${req.method} ${path}`);
     assert.match(String(req.headers.authorization), /^AWS4-HMAC-SHA256 /);
@@ -296,6 +296,8 @@ test("a file deleted while it goes up does not stay in the bucket", async () => 
   await new Promise((r) => setTimeout(r, 60));
   held.delete(fid);
   go();
+  await until(() => requests.includes(`PUT ${object(fid)}`), "the upload arrives");
+  await new Promise((r) => setTimeout(r, 60));
   await until(async () => !(await attempts(fid)), "queue empty");
   assert.ok(!objects.has(object(fid)));
   assert.equal(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid), undefined);
