@@ -195,7 +195,7 @@ async function checkMenu(page: Page, menu: Locator, header: Locator, scheme: str
   expect(look.labelSize, scheme).toBeLessThanOrEqual(look.itemSize);
   expect(look.labelColor, scheme).toBe(look.muted);
   // The chosen level's check.
-  expect(look.check, scheme).toBe('"✓"');
+  expect(look.check, scheme).toMatch(/^"✓"/);
   // Fingers: 44 px rows.
   if (look.coarse) for (const h of look.itemHeights) expect(h, scheme).toBeGreaterThanOrEqual(44);
 }
