@@ -1210,7 +1210,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "space.update",
     summary: "Change a space's name, visibility, look, library view or how its pages open",
-    description: "Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – with a single “Open library” entry in the sidebar instead of the whole page tree.",
+    description: "Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – whose name in the sidebar opens the library, its page tree folded. A sub-space can be one too, whatever its parent is.",
     input: z.object({
       action: z.literal("space.update"),
       spaceId: uuid,
@@ -3703,7 +3703,7 @@ const schemas: Record<string, Json> = {
       name: { type: "string" },
       icon: { type: "string" },
       icon_color: { type: "string" },
-      library: { type: "integer", enum: [0, 1], description: "1: shown as a library (books, chapters, pages) instead of its whole page tree in the sidebar" },
+      library: { type: "integer", enum: [0, 1], description: "1: shown as a library (books, chapters, pages); its name in the sidebar opens the library" },
       visibility: { type: "string", enum: ["team", "private"] },
       owner_id: { type: "string", format: "uuid" },
       deleted_at: { type: ["string", "null"] },
@@ -3743,7 +3743,7 @@ const schemas: Record<string, Json> = {
     return {
       type: "object",
       properties: {
-        personal: { type: "array", items: shelf, description: "Your own private library spaces" },
+        personal: { type: "array", items: shelf, description: "Your own private library spaces and the sub-spaces with their access" },
         shared: { type: "array", items: shelf, description: "Team library spaces and private ones shared with you" },
         continueReading: {
           type: "array",

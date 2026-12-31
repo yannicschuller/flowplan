@@ -150,7 +150,7 @@ export function SpaceManager({
     { id: "general", label: t("Allgemein", "General"), icon: GearSix },
     { id: "access", label: t("Zugriff", "Access"), icon: UsersThree },
     { id: "appearance", label: t("Aussehen", "Appearance"), icon: PaintBrush },
-    { id: "reading", label: sub ? t("Lesen", "Reading") : t("Lesen und Bibliothek", "Reading and library"), icon: BookOpen },
+    { id: "reading", label: t("Lesen und Bibliothek", "Reading and library"), icon: BookOpen },
   ];
   const countText = counts
     ? [counted(t, "pages", counts.pages), ...(counts.days ? [counted(t, "journalDays", counts.days)] : [])].join(" · ")
@@ -277,24 +277,27 @@ export function SpaceManager({
                     <SettingsRow label={t("Beschreibung", "Description")} htmlFor={`${formId}-description`} wide>
                       <textarea id={`${formId}-description`} rows={2} maxLength={2000} value={description} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
                     </SettingsRow>
-                    <SettingsBlock>
-                      <fieldset className="subspace-overview-choice">
-                        <legend>{t("Übersichtsseite", "Overview page")}</legend>
-                        {(
-                          [
-                            ["wiki", t("Wiki-Startseite", "Wiki home")],
-                            ["cards", t("Karten", "Cards")],
-                            ["list", t("Liste", "List")],
-                            ["page", t("Eigene Seite", "Own page")],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>
-                            {label}
-                          </button>
-                        ))}
-                      </fieldset>
-                    </SettingsBlock>
-                    {overview === "page" && (
+                    {/* A library is the overview itself (#2014). */}
+                    {!library && space.own_library === undefined && (
+                      <SettingsBlock>
+                        <fieldset className="subspace-overview-choice">
+                          <legend>{t("Übersichtsseite", "Overview page")}</legend>
+                          {(
+                            [
+                              ["wiki", t("Wiki-Startseite", "Wiki home")],
+                              ["cards", t("Karten", "Cards")],
+                              ["list", t("Liste", "List")],
+                              ["page", t("Eigene Seite", "Own page")],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>
+                              {label}
+                            </button>
+                          ))}
+                        </fieldset>
+                      </SettingsBlock>
+                    )}
+                    {!library && space.own_library === undefined && overview === "page" && (
                       <SettingsRow label={t("Seite als Übersicht", "Page as overview")}>
                         <Select aria-label={t("Seite als Übersicht", "Page as overview")} value={overviewPage} disabled={busy} onChange={(event) => setOverviewPage(event.target.value)}>
                           {pages.map((p) => (
@@ -425,37 +428,37 @@ export function SpaceManager({
           )}
           {section === "reading" && (
             <SettingsSection
-              title={sub ? t("Lesen", "Reading") : t("Lesen und Bibliothek", "Reading and library")}
+              title={t("Lesen und Bibliothek", "Reading and library")}
               hint={t("Wie Seiten in diesem Bereich öffnen und wie er in der Seitenleiste steht.", "How pages in this space open and how it shows in the sidebar.")}
             >
               {errorLine}
-              {!sub && (
-                // "Als Bibliothek anzeigen" (#329, lib/library.ts).
-                <SettingsGroup title={t("Bibliothek", "Library")}>
-                  <SettingsToggle
-                    label={t("Als Bibliothek anzeigen", "Show as library")}
-                    checked={library}
-                    disabled={busy}
-                    onChange={setLibrary}
-                    hint={
-                      <>
-                        {t(
-                          "Seiten oben im Bereich werden zu Büchern, ihre Unterseiten zu Kapiteln. In der Seitenleiste steht dann nur „Bibliothek öffnen“ – der Seitenbaum bleibt aufklappbar.",
-                          "Pages at the top of the space become books, their sub-pages chapters. The sidebar then shows just “Open library” – the page tree can still be expanded.",
-                        )}
-                        {space.own_library !== undefined && (
-                          <span className="space-library-workspace">
-                            {t(
-                              "Der Arbeitsbereich zeigt gerade alle Bereiche als Bibliothek. Deine Wahl hier gilt, sobald das ausgeschaltet ist.",
-                              "The workspace currently shows every space as a library. Your choice here applies once that is switched off.",
-                            )}
-                          </span>
-                        )}
-                      </>
-                    }
-                  />
-                </SettingsGroup>
-              )}
+              {/* "Als Bibliothek anzeigen" (#329, lib/library.ts), for a
+                  sub-space too (#2014). */}
+              <SettingsGroup title={t("Bibliothek", "Library")}>
+                <SettingsToggle
+                  label={t("Als Bibliothek anzeigen", "Show as library")}
+                  checked={library}
+                  disabled={busy}
+                  onChange={setLibrary}
+                  hint={
+                    <>
+                      {t(
+                        "Seiten oben im Bereich werden zu Büchern, ihre Unterseiten zu Kapiteln. Der Name in der Seitenleiste öffnet dann die Bibliothek, der Pfeil davor klappt den Seitenbaum auf.",
+                        "Pages at the top of the space become books, their sub-pages chapters. The name in the sidebar then opens the library, the arrow in front of it expands the page tree.",
+                      )}
+                      {sub && ` ${t("Die Bibliothek ersetzt die Übersichtsseite.", "The library replaces the overview page.")}`}
+                      {space.own_library !== undefined && (
+                        <span className="space-library-workspace">
+                          {t(
+                            "Der Arbeitsbereich zeigt gerade alle Bereiche als Bibliothek. Deine Wahl hier gilt, sobald das ausgeschaltet ist.",
+                            "The workspace currently shows every space as a library. Your choice here applies once that is switched off.",
+                          )}
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              </SettingsGroup>
               <SettingsGroup title={t("Seiten öffnen", "Opening pages")}>
                 <SettingsRow
                   label={t("Seiten in diesem Bereich öffnen zum", "Open pages in this space for")}

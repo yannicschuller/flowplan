@@ -3892,6 +3892,36 @@ const pages: Scene[] = [
       await waitDialog(page, "New book");
     },
   },
+  // Shelves gathered in one space (#2014): in the sidebar and as an overview
+  // with a sub-space of its own; the switch in a sub-space's settings.
+  ...(["", "-settings"] as const).map((part) => ({
+    id: `library-subspace${part}`,
+    group: "Pages" as const,
+    title: part ? "Sub-space settings: show as library" : "Library in a sub-space: shelf and sidebar",
+    covers: part ? ["components/space-manager.tsx"] : ["components/library-view.tsx", "components/space-appearance.tsx", "components/subspace-overview.tsx", "components/workspace-app.tsx", "app/library.css", "app/sidebar.css", "app/ui-theme.css"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const create = async (name: string, parentId?: string) => (await ctx.command({ action: "space.create", ...at, name, ...(parentId ? { parentId } : {}) })).id as string;
+      const show = (spaceId: string, name: string) => ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
+      // A top-level library too: its arrow beside its name.
+      await show(await create("Company handbook"), "Company handbook");
+      const parent = await create("Libraries");
+      const shelf = await create("Travel guides", parent);
+      const recipes = await create("Recipes", parent);
+      await create("Drafts", shelf);
+      await show(recipes, "Recipes");
+      await show(shelf, "Travel guides");
+      for (const title of ["Norway by train", "A week in Lisbon", "Islands in the north"]) await ctx.command({ action: "page.create", ...at, spaceId: shelf, title });
+      await ctx.open(`#library/${shelf}`);
+      await page.getByRole("heading", { name: "Travel guides", level: 1 }).waitFor();
+      if (part) {
+        await button(page, "Who can see this shelf?").click();
+        await page.getByRole("menuitem", { name: "Visibility of the space …" }).click();
+        await page.getByRole("tab", { name: "Reading and library" }).click();
+        await page.getByRole("checkbox", { name: /Show as library/ }).waitFor();
+      } else if (ctx.phone) await openDrawer(page);
+    },
+  })),
   // A book and a shelf inside a page (#1980), the page itself marked.
   {
     id: "library-in-page",
