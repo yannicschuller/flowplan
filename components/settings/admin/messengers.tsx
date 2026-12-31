@@ -8,6 +8,7 @@ import { messengerErrorText, messengerNames, messengerServices, TELEGRAM_API, ty
 import { LoadState } from "../../load-state";
 import { useLoad } from "../../use-load";
 import { ConfirmButton } from "../../confirm-button";
+import { confirmDanger } from "../../confirm-dialog";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { SaveState, SettingGroup, SettingRow, StatusBadge, Switch, useSaveState, confirmOf, useSaveButton } from "../../settings-ui";
@@ -157,7 +158,10 @@ export default function MessengersSection() {
               {t("Prüfen und speichern", "Check and save")}
             </ConfirmButton>
             {bot.source === "stored" && (
-              <button type="button" className="button" disabled={botState.state === "saving" || removal.state === "saving"} onClick={() => void runRemoval(() => post({ action: "bot.remove" }))}>
+              <button type="button" className="button" disabled={botState.state === "saving" || removal.state === "saving"} onClick={async () => {
+                const ask = t("Telegram-Bot der Instanz entfernen? Wer über ihn verbunden ist, bekommt in Telegram keine Nachrichten mehr. Das Bot-Token wird gelöscht.", "Remove the instance's Telegram bot? People connected through it get no more messages in Telegram. The bot token is deleted.");
+                if (await confirmDanger(ask, t("Entfernen", "Remove"))) await runRemoval(() => post({ action: "bot.remove" }));
+              }}>
                 {t("Bot entfernen", "Remove bot")}
               </button>
             )}

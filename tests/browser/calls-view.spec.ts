@@ -143,6 +143,15 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement?.classList.contains("side-panel-call"))).toBe(true);
     await page.keyboard.press("f");
     await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
+    // A question asked in the full screen is shown in it, and outlives it.
+    await page.keyboard.press("f");
+    await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+    await panel.getByRole("button", { name: "Anruf Kollegin entfernen", exact: true }).click();
+    await expect(panel.getByRole("alertdialog", { name: /^Anruf Kollegin aus dem Anruf entfernen\?/ })).toBeVisible();
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(panel.getByRole("alertdialog")).toHaveCount(0);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Abbrechen" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.locator(".side-panel-call.call-full")).toHaveCount(0);
     // Docked again (Escape did not close the panel to the small bar).

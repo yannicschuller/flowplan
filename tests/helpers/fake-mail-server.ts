@@ -198,12 +198,17 @@ function inSet(uid: number, set: string, max: number) {
 export class FakeMailServer {
   readonly mailboxes = new Map<string, FakeMailbox>();
   readonly sent: SentMail[] = [];
+  // Takes no new messages from the client (drafts, copies of what was sent);
+  // a promise: says so only once it is settled.
+  refuseAppend: boolean | Promise<void> = false;
   readonly host: string;
   readonly pki: TestPki;
   readonly user: string;
   readonly password: string;
   imapPort = 0;
   smtpPort = 0;
+  // LIST is refused: the client does not learn the account's folders.
+  refusesList = false;
   private servers: Server[] = [];
   private sockets = new Set<Socket>();
   // What the client sent (commands without their literals), for a failing test to show.
@@ -407,6 +412,7 @@ export class FakeMailServer {
     switch (name) {
       case "LIST":
       case "LSUB":
+        if (this.refusesList) return no("[UNAVAILABLE] try again later");
         for (const mailbox of this.mailboxes.values()) s.write(`* ${name} (\\HasNoChildren${mailbox.specialUse ? ` ${mailbox.specialUse}` : ""}) "/" ${quote(mailbox.path)}${CRLF}`);
         return ok();
       case "STATUS": {
@@ -433,6 +439,7 @@ export class FakeMailServer {
       case "APPEND": {
         const target = this.mailboxes.get(String(args[0]));
         if (!target) return no("[TRYCREATE] no such mailbox");
+        if (this.refuseAppend) return void Promise.resolve(this.refuseAppend).then(() => no("not now"));
         const flags = Array.isArray(args[1]) ? (args[1] as string[]) : [];
         const raw = command.literals[command.literals.length - 1];
         const message = { uid: target.uidNext++, flags, raw: Buffer.from(raw), internalDate: this.clock() };

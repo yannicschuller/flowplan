@@ -3,9 +3,10 @@
 // @xyflow/react: nodes from the draft, dragged (snapped to a 20 px grid)
 // and connected by their outputs; Tab goes from node to node in graph
 // order, Enter opens the panel, arrows move the selected node (Shift:
-// further), Delete removes it, A appends, C connects, Ctrl/Cmd+Z/Y undo and
-// redo, Ctrl/Cmd+D duplicates, L shows the list, F fits the view. Loaded
-// with the workflow page only (dynamic import), never on phones.
+// further), Delete removes it, A appends, C connects, Ctrl/Cmd+D duplicates,
+// L shows the list, F fits the view; Ctrl/Cmd+Z/Y are the editor's
+// (workflow-view.tsx). Loaded with the workflow page only (dynamic import),
+// never on phones.
 import "@xyflow/react/dist/base.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -56,8 +57,6 @@ export type CanvasProps = {
   onInsert: (edgeId: string) => void;
   onConnectDialog: (id: string) => void;
   onDuplicate: (id: string) => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onList: () => void;
 };
 
@@ -201,9 +200,7 @@ function Flow(props: CanvasProps) {
     const mod = e.metaKey || e.ctrlKey;
     const id = focusedNode();
     const k = shortcutLetter(e);
-    if (mod && k === "z" && !e.shiftKey) props.onUndo();
-    else if (mod && (k === "y" || (k === "z" && e.shiftKey))) props.onRedo();
-    else if (mod && k === "d" && id && editable) props.onDuplicate(id);
+    if (mod && k === "d" && id && editable) props.onDuplicate(id);
     else if (mod || e.altKey) return;
     else if ((e.key === "Delete" || e.key === "Backspace") && editable) {
       const edge = document.activeElement?.closest?.(".react-flow__edge") as HTMLElement | null;
@@ -218,8 +215,12 @@ function Flow(props: CanvasProps) {
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });
-    else if (e.key === "Escape" && selected) props.onSelect?.(null);
-    else return;
+    else if (e.key === "Escape" && selected) {
+      props.onSelect?.(null);
+      // React Flow blurs the node a frame later: it keeps the focus and so the keys.
+      const el = document.activeElement as HTMLElement | null;
+      requestAnimationFrame(() => document.activeElement === document.body && el?.focus());
+    } else return;
     e.preventDefault();
     e.stopPropagation();
   };

@@ -21,6 +21,7 @@
 // with the same name (#1088).
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { fullscreenElement, watchFullscreen } from "@/lib/fullscreen";
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
@@ -110,6 +111,12 @@ export function confirmAsk(text: string, confirm: string, options: { dismiss?: s
   return ask("ask", text, confirm, "", undefined, options.dismiss).then((answer) => answer !== null);
 }
 
+// Closing something that still holds what was typed, drawn or recorded:
+// true when it may go. `text` names what is lost where that says more.
+export function confirmDiscard(text = tr("Verwerfen? Was du eingegeben hast, geht verloren.", "Discard? What you entered will be lost.")): Promise<boolean> {
+  return confirmDanger(text, tr("Verwerfen", "Discard"), { dismiss: tr("Weiter bearbeiten", "Continue editing") });
+}
+
 // Somebody else changed a value while this person typed another: which one
 // counts. True for their own. Neither Escape nor a click beside it answers,
 // so what was typed never goes by accident.
@@ -145,6 +152,10 @@ export function promptText(
 export function ConfirmHost() {
   const t = useT();
   const question = useSyncExternalStore(subscribe, () => current, () => null);
+  // In the browser's full screen (a call) the top layer covers everything
+  // outside that element, as with the toast. Followed: a call that ends takes
+  // the element with it, and the question must not go and leave the page locked.
+  const within = useSyncExternalStore(watchFullscreen, fullscreenElement, () => null);
   const cancel = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // The prompt's text, started anew for every question.
@@ -170,7 +181,7 @@ export function ConfirmHost() {
         const asked = current;
         if (!open && asked?.kind !== "which") setTimeout(() => current === asked && settle(false));
       }}>
-      <Dialog.Portal>
+      <Dialog.Portal container={within}>
         <Dialog.Overlay className="modal-overlay confirm-overlay" />
         {/* A question: role="alertdialog"; a prompt: role="dialog". */}
         <Dialog.Content

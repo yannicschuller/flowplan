@@ -64,7 +64,7 @@ type Queue = {
   ai: boolean;
 };
 type AiProposal = { state: "loading" } | { state: "failed" } | { state: "done"; target: string | null; title: string; content: string };
-type Undo = { label: string; commands: Command[] };
+type Undo = { done: string; label: string; commands: Command[] };
 
 const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck, folder: FolderSimple } as const;
 const newRuleId = () => Math.random().toString(36).slice(2, 10);
@@ -177,13 +177,13 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     void onChanged();
     return result;
   }
-  async function undoPlan(action: Record<string, unknown>, result: unknown, label: string) {
+  async function undoPlan(action: Record<string, unknown>, result: unknown, done: string, label: string) {
     // lib/undo.ts knows how to take inbox.apply and row.delete back; it
     // needs nothing of the workspace for them.
     const { undoFor } = await import("@/lib/undo");
     const state = { boot: { pages: [], spaces: [] } as unknown as UndoState["boot"], data: null };
     const plan = undoFor(action, state, null, result);
-    setUndo(plan ? { label, commands: plan.commands(state) } : null);
+    setUndo(plan ? { done, label, commands: plan.commands(state) } : null);
   }
 
   async function accept() {
@@ -203,8 +203,9 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
       rememberMoveTarget(queue!.inbox.workspaceId, suggestion.target);
       setLastTarget(suggestion.target);
       const name = item.title || t("Ohne Titel", "Untitled");
-      setStatus(t(`„${name}“ nach „${target.label}“ verschoben`, `“${name}” moved to “${target.label}”`));
-      await undoPlan(action, result, t(`„${name}“ zurück in den Eingang`, `“${name}” back to the inbox`));
+      const moved = t(`„${name}“ nach „${target.label}“ verschoben`, `“${name}” moved to “${target.label}”`);
+      setStatus(moved);
+      await undoPlan(action, result, moved, t(`„${name}“ zurück in den Eingang`, `“${name}” back to the inbox`));
       advance(true);
     } catch (error) {
       reportError(error);
@@ -219,8 +220,9 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     try {
       await run(action);
       const name = item.title || t("Ohne Titel", "Untitled");
-      setStatus(t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`));
-      await undoPlan(action, null, t(`„${name}“ wiederherstellen`, `Restore “${name}”`));
+      const trashed = t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`);
+      setStatus(trashed);
+      await undoPlan(action, null, trashed, t(`„${name}“ wiederherstellen`, `Restore “${name}”`));
       advance(true);
     } catch (error) {
       reportError(error);
@@ -341,8 +343,10 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
           </button>
         </div>
         {undo && (
+          // What the button takes back, not the last status: "Übersprungen"
+          // beside it read as if the skip were undone.
           <div className="inbox-sort-undo">
-            <span>{status}</span>
+            <span>{undo.done}</span>
             <button type="button" className="button compact" title={undo.label} onClick={() => void runUndo()} disabled={busy}>
               <ArrowCounterClockwise size={15} aria-hidden="true" />
               {t("Rückgängig", "Undo")}

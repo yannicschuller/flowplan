@@ -12,11 +12,13 @@ import type { AdminBanner, Banner } from "@/lib/instance-banners";
 import { useInlineForm } from "../../focus-after";
 import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
-import { confirmAsk, confirmDanger } from "../../confirm-dialog";
+import { confirmAsk, confirmDanger, confirmDiscard } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
 import { EmptyState, GroupLoading, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
 import { InstanceBanners } from "../../instance-banners";
+import { useChanged } from "../../use-changed";
+import { useLeaveGuard } from "../../use-leave-guard";
 
 type Draft = {
   id?: string;
@@ -78,6 +80,14 @@ export function BannersSection() {
       },
     },
   ];
+  // Something typed that an untouched form or template does not hold.
+  const changed = useChanged(draft, draft?.id ?? !!draft);
+  const typed = changed && !presets.some((p) => JSON.stringify(p.draft) === JSON.stringify(draft));
+  useLeaveGuard(typed && status.state !== "saving");
+  // A template replaces the whole form.
+  const start = async (template: Draft) => {
+    if (!typed || (await confirmDiscard())) setDraft({ ...template });
+  };
   const stateBadge = (b: AdminBanner) =>
     b.state === "active" ? (
       <StatusBadge tone="ok">{t("Wird angezeigt", "Shown")}</StatusBadge>
@@ -146,7 +156,7 @@ export function BannersSection() {
           {!draft.id && (
             <div className="setting-row wide admin-banner-presets">
               {presets.map((p) => (
-                <button key={p.label} type="button" className="chip" onClick={() => setDraft({ ...p.draft })}>
+                <button key={p.label} type="button" className="chip" onClick={() => void start(p.draft)}>
                   {p.label}
                 </button>
               ))}

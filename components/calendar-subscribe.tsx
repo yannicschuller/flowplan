@@ -7,6 +7,7 @@ import { LoadState } from "./load-state";
 import { ListSkeleton } from "./skeleton";
 import { Modal, api } from "./ui";
 import { useLoad } from "./use-load";
+import { confirmDanger } from "./confirm-dialog";
 import { canInstallProfile, installProfile } from "./caldav-profile-install";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -42,7 +43,14 @@ function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
     [message, setMessage] = useState("");
   const { data: feed, error, reload, set: setFeed } = useLoad(() => api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`), { key: `${pageId}:${viewId}` });
   const active = !!feed?.active;
-  const act = async (action: string) => {
+  const act = async (action: "calendar.feed" | "calendar.feed.revoke") => {
+    if (
+      active &&
+      !(action === "calendar.feed"
+        ? await confirmDanger(t("Neuen Link erzeugen? Der bisherige gilt dann nicht mehr: Jeder Kalender, der ihn abonniert hat, braucht den neuen.", "Create a new link? The current one stops working: every calendar subscribed to it needs the new one."), t("Neuen Link erzeugen", "Create new link"))
+        : await confirmDanger(t("Abo beenden? Kalender, die den Link abonniert haben, bekommen nichts mehr.", "End the subscription? Calendars subscribed to the link get nothing any more."), t("Abo beenden", "End subscription")))
+    )
+      return;
     setBusy(true);
     setMessage("");
     try {
@@ -111,7 +119,14 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
   const [access, setAccess] = useState<{ server: string; calendar: string; username: string; password: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const run = async (action: string) => {
+  const run = async (action: "calendar.caldav" | "calendar.caldav.revoke") => {
+    if (
+      active &&
+      !(action === "calendar.caldav"
+        ? await confirmDanger(t("Neues Passwort erzeugen? Das bisherige gilt dann nicht mehr: Jedes Gerät mit diesem Kalender braucht das neue.", "Create a new password? The current one stops working: every device with this calendar needs the new one."), t("Neues Passwort erzeugen", "Create new password"))
+        : await confirmDanger(t("Zugang beenden? Jedes Gerät mit diesem Kalender verliert die Verbindung.", "End the access? Every device with this calendar loses its connection."), t("Zugang beenden", "End access")))
+    )
+      return;
     setBusy(true);
     setError("");
     try {

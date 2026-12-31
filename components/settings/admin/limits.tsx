@@ -6,6 +6,7 @@
 import { useRef } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { showUndo } from "../../toast";
 import { ResponsiveTable, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminPending } from "../shell";
@@ -218,20 +219,21 @@ function GroupLimits() {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const view = data?.groupLimits;
   if (!view) return null;
-  const save = (target: string, limits: GroupLimits | null) => {
+  const save = (target: string, limits: GroupLimits | null): Promise<unknown> => {
     const n = (pending.current.get(target)?.n ?? 0) + 1;
     pending.current.set(target, { limits, n });
-    queue.current = queue.current.then(() =>
+    return (queue.current = queue.current.then(() =>
       run(async () => {
         try {
           await mutate({ action: "admin.groupLimits", target, limits });
           await load();
+          return true;
         } finally {
           // The reload shows this save; a later one of the row stays pending.
           if (pending.current.get(target)?.n === n) pending.current.delete(target);
         }
       }),
-    );
+    ));
   };
   // A row as the next change should start from.
   const latest = (rule: GroupLimitRule): GroupLimits => {
@@ -424,7 +426,10 @@ function GroupLimits() {
                 key: "remove",
                 header: "",
                 render: (r) => (
-                  <button type="button" className="icon-button" aria-label={t(`Grenzen für ${name(r.target)} entfernen`, `Remove the limits for ${name(r.target)}`)} onClick={() => save(r.target, null)}>
+                  <button type="button" className="icon-button" aria-label={t(`Grenzen für ${name(r.target)} entfernen`, `Remove the limits for ${name(r.target)}`)} onClick={async () => {
+                      const before = latest(r);
+                      if (await save(r.target, null)) showUndo(t(`Grenzen für ${name(r.target)} entfernt.`, `Limits for ${name(r.target)} removed.`), () => save(r.target, before));
+                    }}>
                     <Trash size={16} />
                   </button>
                 ),

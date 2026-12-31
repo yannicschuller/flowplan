@@ -46,14 +46,12 @@ export default function PublicPractice({
   viewId,
   title,
   onClose,
-  onCleared,
 }: {
   token: string;
   pageId: string;
   viewId?: string;
   title: string;
   onClose: () => void;
-  onCleared: () => void;
 }) {
   const t = useT();
   const zone = useMemo(studyZoneNow, []);
@@ -100,11 +98,6 @@ export default function PublicPractice({
       },
     };
   }, [token, pageId, viewId, zone]);
-  const clear = () => {
-    store.current!.clear();
-    onCleared();
-    onClose();
-  };
   const persistent = store.current.persistent;
   const notice = !noted ? (
     <div className="public-study-note" role="note">
@@ -115,11 +108,6 @@ export default function PublicPractice({
           : t("Dieser Browser speichert keinen Fortschritt – die Übung gilt nur für diese Sitzung. Flowplan speichert nichts davon.", "This browser keeps no progress – the practice lasts for this session only. Flowplan stores none of it.")}
       </p>
       <span className="public-study-note-actions">
-        {persistent && (
-          <button type="button" className="button compact" onClick={clear}>
-            {t("Fortschritt löschen", "Delete progress")}
-          </button>
-        )}
         <button
           type="button"
           className="button compact primary"

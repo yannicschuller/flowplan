@@ -226,6 +226,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [picker, setPicker] = useState<"" | "attendees" | "events">("");
   const [consentOpen, setConsentOpen] = useState(false);
+  // Files chosen for upload that wait for the consent; none: it is about recording.
+  const [waiting, setWaiting] = useState<File[]>([]);
   const [askOpen, setAskOpen] = useState(false);
   const [consent, setConsent] = useState(false);
   const [recorder, setRecorder] = useState<MeetingRecorder | null>(null);
@@ -442,7 +444,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     setMix(readPref(PREF_MIX));
   }, []);
   const begin = async (everyone = browserAll && captureAll) => {
-    if (settings?.consentRequired && !consent) return setConsentOpen(true);
+    if (settings?.consentRequired && !consent) {
+      setWaiting([]);
+      return setConsentOpen(true);
+    }
     setConsentOpen(false);
     setNotice("");
     if (browserAll) {
@@ -499,7 +504,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!recorder) return;
     // Ending means: transcribe, summarise, done – asked once (not when the
     // longest recording is reached, #817).
-    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
+    if (!atLimit && !(await confirmAsk(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
     try {
       await recorder.stop(spoken);
     } catch (error) {
@@ -524,14 +529,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const quota = settings?.transcriptionQuota;
   const quotaText = quota ? minutesLeftText(quota, t) : null;
   const quotaUsedUp = minutesUsedUp(quota);
-  const uploadFiles = async (list: FileList | null) => {
-    const picked = [...(list || [])].slice(0, 2);
+  const uploadFiles = async (picked: File[]) => {
     if (!picked.length) return;
     if (settings?.consentRequired && !consent) {
-      setConsentOpen(true);
-      if (files.current) files.current.value = "";
-      return;
+      setWaiting(picked);
+      return setConsentOpen(true);
     }
+    setConsentOpen(false);
     // Two files: the first is the microphone, the second the call.
     const chosen: Partial<Record<MeetingTrack, File>> = picked.length === 2 ? { me: picked[0], others: picked[1] } : { mixed: picked[0] };
     setUpload(0);
@@ -542,7 +546,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       handle(error);
     } finally {
       setUpload(null);
-      if (files.current) files.current.value = "";
     }
   };
   const playConsent = () => {
@@ -1028,7 +1031,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   </button>
                 )}
                 {(recording.phase === "recording" || recording.phase === "paused") && (
-                  <button type="button" className="button danger meeting-stop" onClick={() => void stop()}>
+                  <button type="button" className="button meeting-stop" onClick={() => void stop()}>
                     <Stop size={14} /> {t("Beenden", "Stop")}
                   </button>
                 )}
@@ -1265,7 +1268,18 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         </div>
       )}
       <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} preload="none" />
-      <input ref={files} type="file" hidden multiple accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg" onChange={(e) => void uploadFiles(e.target.files)} />
+      <input
+        ref={files}
+        type="file"
+        hidden
+        multiple
+        accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg"
+        onChange={(e) => {
+          const picked = [...(e.target.files || [])].slice(0, 2);
+          e.target.value = "";
+          void uploadFiles(picked);
+        }}
+      />
       {menu &&
         createPortal(
           <BlockMenu anchor={menu} owner={gear.current} placement="below" views={views} label={t("Einstellungen der Besprechung", "Meeting settings")} className="meeting-menu" onClose={closeMenu} />,
@@ -1320,8 +1334,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             <button type="button" className="button" onClick={playConsent}>
               <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
             </button>
-            <button type="button" className="button primary" disabled={!consent} onClick={() => void begin()}>
-              <Microphone size={14} /> {t("Aufnahme starten", "Start recording")}
+            <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
+              {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
             </button>
           </>
         }

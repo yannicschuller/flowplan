@@ -138,8 +138,9 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   await list.getByRole("checkbox", { name: /Die App installieren/ }).check();
   await expect(list).toContainText("3 von 5");
   await shot("onboarding-checklist-sidebar");
-  // The sample space goes with one click.
+  // The sample space goes after a question: it is deleted for good.
   await list.getByRole("button", { name: "„Beispielbereich“ entfernen" }).click();
+  await page.getByRole("alertdialog", { name: /^„Beispielbereich“ entfernen\?/ }).getByRole("button", { name: "Entfernen" }).click();
   await expect(page.locator(".sidebar").getByText("Beispielbereich", { exact: true })).toHaveCount(0);
   // Hidden for good; the command palette shows it again.
   await list.getByRole("button", { name: "Erste Schritte ausblenden" }).click();

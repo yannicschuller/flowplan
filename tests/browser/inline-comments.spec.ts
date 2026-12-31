@@ -1044,12 +1044,17 @@ test("comment editors reject oversized input and unsafe links while retaining us
       .click();
     await expect(composer.getByRole("alert")).toContainText("gültigen HTTP-");
     await expect(input.locator("a")).toHaveCount(0);
-    await composer
-      .getByLabel("Kommentar-Linkadresse", { exact: true })
-      .fill("https://example.test/safe");
-    await composer
-      .getByRole("button", { name: "Link übernehmen", exact: true })
-      .click();
+    // Escape closes the address only, back in the text; Enter applies it.
+    const address = composer.getByLabel("Kommentar-Linkadresse", { exact: true });
+    await address.press("Escape");
+    await expect(address).toHaveCount(0);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveText("Safe comment");
+    await selectAll(input);
+    await composer.getByRole("button", { name: "Kommentar: Link", exact: true }).click();
+    await address.fill("https://example.test/safe");
+    await address.press("Enter");
+    await expect(address).toHaveCount(0);
     await expect(input.locator("a")).toHaveAttribute(
       "href",
       "https://example.test/safe",

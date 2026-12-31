@@ -72,7 +72,15 @@ test("closing the dialog mid-recording discards the recording", async ({ page },
   await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
   await expect(dialog.getByRole("button", { name: "Aufnahme beenden" })).toBeVisible();
   await page.waitForTimeout(1500);
+  // Asked first: a second Escape keeps the recording.
+  const question = page.getByRole("alertdialog", { name: "Aufnahme verwerfen?" });
   await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(dialog.locator(".voice-time")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await question.getByRole("button", { name: "Verwerfen" }).click();
   await expect(dialog).toBeHidden();
   // Give the recorder's asynchronous onstop time to fire.
   await page.waitForTimeout(500);

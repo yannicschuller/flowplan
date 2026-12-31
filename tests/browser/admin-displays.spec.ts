@@ -106,6 +106,12 @@ test("a display is paired from its QR code, gets content and a message, and is r
   // A message from the actions.
   await dialog.getByRole("tab", { name: "Aktionen" }).click();
   await dialog.getByLabel("Text", { exact: true }).fill("Um 11 Uhr Probealarm");
+  // Not sent yet: neither Escape nor another section drops it unasked.
+  const keep = page.getByRole("alertdialog").getByRole("button", { name: "Weiter bearbeiten" });
+  await page.keyboard.press("Escape");
+  await keep.click();
+  await dialog.getByRole("tab", { name: "Zeiten" }).click();
+  await keep.click();
   await dialog.getByRole("button", { name: "Senden" }).click();
   await expect(dialog.getByRole("button", { name: "Ausblenden" })).toBeVisible();
   expect((await state()).message).toMatchObject({ text: "Um 11 Uhr Probealarm", level: "info" });

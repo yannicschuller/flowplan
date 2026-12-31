@@ -108,6 +108,7 @@ test("a trusted contact requests emergency access and reads the holder's pages",
     await expect(h.page.getByText("Hat Lesezugriff")).toBeVisible({ timeout: 30_000 });
     await h.page.screenshot({ path: test.info().outputPath("holder.png") });
     await h.page.getByRole("button", { name: "Zugriff beenden" }).click();
+    await h.page.getByRole("alertdialog", { name: /^Zugriff von .+ beenden\?/ }).getByRole("button", { name: "Zugriff beenden" }).click();
     await expect(h.page.getByText("Hat Lesezugriff")).toHaveCount(0, { timeout: 15_000 });
     expect(h.errors).toEqual([]);
     expect(c.errors).toEqual([]);

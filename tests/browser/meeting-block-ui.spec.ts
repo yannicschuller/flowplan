@@ -331,6 +331,27 @@ test("the summary's tasks notify their people only after “Zuständige benachri
   expect(bodies).toEqual([{ notify: true }]);
 });
 
+test("a recording to upload waits for the consent, then uploads; no recording starts", async ({ page }) => {
+  const { block } = await openMeeting(page, { settings: { consentRequired: true } });
+  const sent: { path: string; body: Record<string, unknown> | null }[] = [];
+  await page.route(/\/api\/meetings\/[0-9a-f-]{36}\/(start|chunk|finish)/, async (r) => {
+    const path = new URL(r.request().url()).pathname.split("/").pop()!;
+    sent.push({ path, body: path === "chunk" ? null : r.request().postDataJSON() });
+    await r.fulfill({ json: { session: 2 } });
+  });
+  await block.locator('input[type="file"]').setInputFiles({ name: "termin.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("no real sound") });
+  const dialog = page.getByRole("dialog", { name: "Einwilligung" });
+  await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toHaveCount(0);
+  const upload = dialog.getByRole("button", { name: "Hochladen" });
+  await expect(upload).toBeDisabled();
+  expect(sent).toEqual([]);
+  await dialog.getByRole("checkbox").check();
+  await upload.click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => sent.map((x) => x.path), { timeout: 20_000 }).toEqual(["start", "chunk", "finish"]);
+  expect(sent[0].body).toMatchObject({ consent: true, tracks: ["mixed"] });
+});
+
 test("phones: the settings menu is a bottom sheet", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Phones only.");
   const { block } = await openMeeting(page);

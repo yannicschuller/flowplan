@@ -12,6 +12,7 @@ import type { Recommendations } from "@/lib/recommendations-data";
 import { DEFAULT_THRESHOLDS, RECOMMENDATION_IDS, THRESHOLD_LIMITS, type RecommendationId, type Sentence, type Thresholds } from "@/lib/recommendations";
 import { ConfirmButton, CopyButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
+import { showUndo } from "../../toast";
 import { api } from "../../ui";
 import { EmptyState, StatusBadge, Switch } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
@@ -225,7 +226,10 @@ function AdviceSettings({ data, busy, send, t }: { data: Recommendations; busy: 
             className="button compact"
             disabled={busy}
             onClick={async () => {
-              if (await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] })) setDraft({});
+              const before = { thresholds: data.thresholds, off: data.off };
+              if (!(await send({ action: "recommendations.settings", thresholds: { ...DEFAULT_THRESHOLDS }, off: [] }))) return;
+              setDraft({});
+              showUndo(t("Standardwerte eingesetzt.", "Defaults applied."), () => send({ action: "recommendations.settings", ...before }));
             }}
           >
             {t("Standardwerte", "Defaults")}

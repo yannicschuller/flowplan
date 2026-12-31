@@ -163,6 +163,10 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect(compose).toBeVisible();
     await expect(compose.getByLabel("Text der Mail")).toHaveValue(/^Mache ich, bis morgen\. /);
     expect(fake.sent).toHaveLength(0);
+    // Discarded unchanged, it is offered back as well: it is in no folder.
+    await compose.getByRole("button", { name: "Entwurf verwerfen" }).click();
+    await page.locator(".toast", { hasText: "Entwurf verworfen." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue(/^Mache ich, bis morgen\. /);
     await compose.getByLabel("Text der Mail").press("Control+Enter");
     await expect(compose).toBeHidden();
     await expect.poll(() => fake.sent.length, { timeout: 20_000 }).toBe(1);
@@ -716,9 +720,26 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await editor.getByLabel("Als gelesen markieren").check();
     await editor.getByLabel("Label (optional)").fill("Werbung");
     await editor.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
+    // Escape asks about the rule put together here; untouched, it leads back to the rules.
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(editor.getByLabel("Label (optional)")).toHaveValue("Werbung");
     await editor.getByRole("button", { name: "Regel speichern" }).click();
     await expect(rules).toContainText("newsletter.test");
+    await rules.getByRole("button", { name: "Bearbeiten" }).click();
+    await expect(page.getByLabel("Verschieben nach").locator("option:checked")).toHaveText("Archiv");
+    await page.keyboard.press("Escape");
+    await expect(rules).toContainText("newsletter.test");
+    // Deleted at once and offered back.
+    await rules.getByRole("button", { name: "Regel löschen" }).click();
+    await expect(rules).not.toContainText("newsletter.test");
+    await page.locator(".toast", { hasText: "Regel „Regel 1“ gelöscht." }).locator("button", { hasText: "Rückgängig" }).click();
+    await expect(rules).toContainText("newsletter.test");
+    // On the mails already there it cannot be taken back: asked, with what it does.
     await rules.getByRole("button", { name: "Auf vorhandene Mails anwenden" }).click();
+    const apply = page.getByRole("alertdialog", { name: /auf alle passenden Mails im Posteingang anwenden\?/ });
+    await expect(apply).toContainText("newsletter.test");
+    await apply.getByRole("button", { name: "Anwenden" }).click();
     await expect(rules.getByText("Die Regel hat 2 Mails bearbeitet.")).toBeVisible({ timeout: 30_000 });
     const archived = () => fake.mailboxes.get("Archive")!.messages.filter((m) => m.raw.toString().includes("newsletter.test"));
     expect(archived()).toHaveLength(2);
@@ -735,6 +756,80 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
     await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
     expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: what could not be stored or sent is offered again; an open mail is never replaced unsaved", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The same editor on phones.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-unsaved.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const compose = page.getByTestId("mail-compose");
+    const text = compose.getByLabel("Text der Mail");
+    const write = async (body: string) => {
+      await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+      await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+      await text.fill(body);
+    };
+    const stored = (body: string) => fake.mailboxes.get("Drafts")!.messages.some((m) => !m.flags.includes("\\Deleted") && m.raw.toString().includes(body));
+    const again = page.getByRole("button", { name: "Entwurf öffnen" });
+
+    // The server takes no draft: the closed mail is offered again, also on another page.
+    fake.refuseAppend = true;
+    await write("Erster Text");
+    await text.press("Escape");
+    await expect(compose).toBeHidden();
+    await expect(page.getByText("Entwurf konnte nicht gespeichert werden.")).toBeVisible({ timeout: 20_000 });
+    await page.evaluate(() => (location.hash = "home"));
+    await expect(page.locator(".mail-list")).toHaveCount(0);
+    await again.click();
+    await expect(text).toHaveValue("Erster Text", { timeout: 20_000 });
+    fake.refuseAppend = false;
+    // Closed without another change: it is stored now.
+    await text.press("Escape");
+    await expect.poll(() => stored("Erster Text"), { timeout: 20_000 }).toBe(true);
+
+    // Closed while an autosave is on its way that then fails: it is stored after all.
+    const appends = () => fake.log.filter((line) => / APPEND /.test(line)).length;
+    const before = appends();
+    let refuse = () => {};
+    fake.refuseAppend = new Promise<void>((done) => (refuse = done));
+    await write("Noch ein Text");
+    await expect.poll(appends, { timeout: 20_000 }).toBeGreaterThan(before);
+    await text.press("Escape");
+    await expect(compose).toBeHidden();
+    fake.refuseAppend = false;
+    refuse();
+    await expect.poll(() => stored("Noch ein Text"), { timeout: 20_000 }).toBe(true);
+
+    // Sending taken back while the next mail is open: that one is stored first.
+    await write("Zweiter Text");
+    await text.press("Control+Enter");
+    await write("Dritter Text");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(text).toHaveValue("Zweiter Text");
+    await expect.poll(() => stored("Dritter Text"), { timeout: 20_000 }).toBe(true);
+
+    // A mail that fails to send does not take the place of the open one.
+    (fake as { password: string }).password = "geändert";
+    await text.press("Control+Enter");
+    await write("Vierter Text");
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    await expect(text).toHaveValue("Vierter Text");
+    await again.click();
+    await expect(text).toHaveValue("Zweiter Text");
+    await expect.poll(() => stored("Vierter Text"), { timeout: 20_000 }).toBe(true);
+    expect(fake.sent).toHaveLength(0);
   } finally {
     await fake.close();
     mailClientOff();
@@ -804,6 +899,15 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     await list.locator(".mail-row", { hasText: "Budget 2027" }).locator("a").click();
     await expect(compose).toBeVisible();
     await expect(page.locator("#mail-reader-subject")).toHaveCount(0);
+
+    // Discarded: gone from the folder, and "Rückgängig" opens it again with everything in it.
+    await compose.getByRole("button", { name: "Entwurf verwerfen" }).click();
+    await expect(compose).toBeHidden();
+    await expect.poll(() => drafts().length, { timeout: 20_000 }).toBe(0);
+    await page.locator(".toast", { hasText: "Entwurf verworfen." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(compose.getByLabel("Text der Mail")).toHaveValue("Hallo Jonas,\n\nhier der erste Teil.");
+    await expect(compose.getByLabel("Bcc", { exact: true })).toHaveValue("chef@team.test");
+    await expect(compose.getByRole("list", { name: "Anhänge" })).toContainText("budget.csv");
 
     // Continued: the saved copy replaces the old one (only one draft left).
     await compose.getByLabel("Text der Mail").press("Control+End");
@@ -1412,6 +1516,204 @@ test("mail: checked by the server – off by default, the sign-in of one account
     // The open tab shows no count of its own.
     await page.getByRole("tab", { name: "Seiten" }).click();
     await expect(tab).toHaveText(before!);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: hits follow what is done to them, and the open mail outlives a search that hides it", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "List and reader side by side.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-hits.flowplan.test";
+  const fake = await startFake(host);
+  // More than the list's first page: the example mails before them are only
+  // found on the server.
+  const start = Date.now();
+  for (let n = 1; n <= 55; n++) {
+    const date = new Date(start - (60 - n) * 10_000);
+    fake.deliver("INBOX", `From: Mia Klein <mia@team.test>\nTo: anna@${host}\nSubject: Rundbrief ${n}\nDate: ${date.toUTCString()}\nMessage-ID: <rund-${n}@fake.test>\n\nAusgabe ${n}.\n`, ["\\Seen"], date);
+  }
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const rows = page.locator(".mail-list .mail-row");
+    await expect(rows).toHaveCount(50, { timeout: 60_000 });
+    const subject = page.locator("#mail-reader-subject");
+    const field = page.getByRole("searchbox", { name: /suchen/ });
+    const endSearch = page.getByRole("button", { name: "Suche beenden" });
+    const search = async (text: string) => {
+      await field.fill(text);
+      await field.press("Enter");
+    };
+    const inbox = () => fake.mailboxes.get("INBOX")!.messages;
+    const offer = () => inbox().find((m) => m.raw.toString().includes("offer-2"));
+
+    // An unread hit: read once it is open, flagged and unflagged again, unread with U.
+    await search("Zeitplan");
+    await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 20_000 });
+    const hit = rows.filter({ hasText: "Re: Angebot Website-Relaunch" });
+    await expect(hit).toHaveAttribute("data-unread", "");
+    await hit.locator("a").click();
+    await expect(subject).toHaveText("Re: Angebot Website-Relaunch");
+    await expect(page.locator(".mail-text")).toContainText("Zeitplan");
+    await expect(hit).not.toHaveAttribute("data-unread");
+    const flag = page.getByRole("button", { name: "Markieren (S)" });
+    const unflag = page.getByRole("button", { name: "Markierung entfernen (S)" });
+    await flag.click();
+    await expect(unflag).toBeVisible();
+    await expect(hit.getByLabel("Markiert")).toBeVisible();
+    await expect.poll(() => offer()!.flags).toContain("\\Flagged");
+    await unflag.click();
+    await expect(flag).toBeVisible();
+    await expect(hit.getByLabel("Markiert")).toHaveCount(0);
+    await expect.poll(() => offer()!.flags).not.toContain("\\Flagged");
+    await subject.focus();
+    await page.keyboard.press("u");
+    await expect(hit).toHaveAttribute("data-unread", "");
+    await expect.poll(() => offer()!.flags).not.toContain("\\Seen");
+
+    // The search ends: no row has the mail, it stays open and can be flagged.
+    await endSearch.click();
+    await expect(rows).toHaveCount(50);
+    await expect(hit).toHaveCount(0);
+    await expect(subject).toHaveText("Re: Angebot Website-Relaunch");
+    await flag.click();
+    await expect(unflag).toBeVisible();
+    await expect.poll(() => offer()!.flags).toContain("\\Flagged");
+
+    // A search that does not find the open mail leaves it open, too;
+    // archived from there it closes.
+    await rows.filter({ hasText: "Rundbrief 50" }).locator("a").click();
+    await expect(subject).toHaveText("Rundbrief 50");
+    await search("Zeitplan");
+    await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 20_000 });
+    await expect(hit.getByLabel("Markiert")).toBeVisible();
+    await expect(subject).toHaveText("Rundbrief 50");
+    await page.getByRole("button", { name: "Archivieren (E)" }).click();
+    await expect(page.getByText("Keine Mail ausgewählt")).toBeVisible();
+    await expect.poll(() => fake.mailboxes.get("Archive")!.messages.length).toBe(1);
+
+    // A hit deleted from its menu leaves the hits, "Rückgängig" brings it back.
+    await hit.locator("a").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText("Nichts gefunden")).toBeVisible();
+    await expect.poll(() => offer()).toBeUndefined();
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).click();
+    await expect(hit).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => !!offer()).toBe(true);
+    await endSearch.click();
+
+    // Another device deletes the open mail: said, not "Wird geladen …" for good.
+    await rows.filter({ hasText: "Rundbrief 40" }).locator("a").click();
+    await expect(subject).toHaveText("Rundbrief 40");
+    inbox().splice(inbox().findIndex((m) => m.raw.toString().includes("rund-40@")), 1);
+    for (const n of [56, 57]) fake.deliver("INBOX", `From: Mia Klein <mia@team.test>\nTo: anna@${host}\nSubject: Rundbrief ${n}\nDate: ${new Date().toUTCString()}\nMessage-ID: <rund-${n}@fake.test>\n\nAusgabe ${n}.\n`);
+    await expect(rows.filter({ hasText: "Rundbrief 40" })).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByRole("alert").filter({ hasText: "Diese E-Mail ist nicht mehr in der Liste." })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Zurück zur Liste" }).click();
+    await expect(page.getByText("Keine Mail ausgewählt")).toBeVisible();
+    expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: what is being written is kept when the panel goes away, and a rule keeps its folder before the folders are known", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "On phones the editor covers the list and the menu.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-leave.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    const list = page.locator(".mail-list");
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const drafts = () => fake.mailboxes.get("Drafts")!.messages.filter((m) => !m.flags.includes("\\Deleted")).map((m) => m.raw.toString());
+    const compose = page.getByTestId("mail-compose");
+    const text = compose.getByLabel("Text der Mail");
+    const write = page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" });
+
+    // Another new mail takes the panel's place at once.
+    await write.click();
+    await text.fill("Erster Gedanke");
+    await write.click();
+    await expect(text).toHaveValue("");
+    await expect.poll(() => drafts().filter((d) => d.includes("Erster Gedanke")).length, { timeout: 20_000 }).toBe(1);
+    // Another screen is opened.
+    await text.fill("Zweiter Gedanke");
+    await page.evaluate(() => (location.hash = "home"));
+    await expect(compose).toHaveCount(0);
+    await expect.poll(() => drafts().filter((d) => d.includes("Zweiter Gedanke")).length, { timeout: 20_000 }).toBe(1);
+
+    // A mail taken back from sending, before it was ever saved.
+    await page.evaluate(() => (location.hash = "mail"));
+    await write.click();
+    await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+    await text.fill("Doch noch nicht");
+    await text.press("Control+Enter");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(text).toHaveValue("Doch noch nicht");
+    await write.click();
+    await expect(text).toHaveValue("");
+    await expect.poll(() => drafts().filter((d) => d.includes("Doch noch nicht")).length, { timeout: 20_000 }).toBe(1);
+
+    // Discarded and sent mails do not come back as drafts (the copy in
+    // "Gesendet" goes to the server after whatever was still to be saved).
+    await text.fill("Verworfen");
+    await compose.getByRole("button", { name: "Entwurf verwerfen" }).click();
+    await expect(compose).toHaveCount(0);
+    await write.click();
+    await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+    await text.fill("Abgeschickt");
+    await text.press("Control+Enter");
+    await expect.poll(() => fake.mailboxes.get("Sent")!.messages.some((m) => m.raw.toString().includes("Abgeschickt")), { timeout: 30_000 }).toBe(true);
+    expect(drafts()).toHaveLength(3);
+
+    // A rule that only moves mail.
+    const openRules = async () => {
+      await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+      await page.getByRole("button", { name: "Filterregeln …" }).click();
+    };
+    const rules = page.getByRole("dialog", { name: "Filterregeln" });
+    await openRules();
+    await rules.getByRole("button", { name: "Neue Regel" }).click();
+    const created = page.getByRole("dialog", { name: "Neue Regel" });
+    await created.getByLabel("Name (optional)").fill("Werbung");
+    await created.getByLabel("Text der Bedingung 1").fill("newsletter.test");
+    await created.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
+    await created.getByRole("button", { name: "Regel speichern" }).click();
+    await expect(rules).toContainText("verschieben nach „Archive“");
+
+    // Unlocked again while the server does not list its folders: the editor
+    // still has the rule's, and saving something else keeps it.
+    fake.refusesList = true;
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
+    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(list.locator(".mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await openRules();
+    await rules.getByRole("button", { name: "Bearbeiten" }).click();
+    const editor = page.getByRole("dialog", { name: "Regel „Werbung“" });
+    await expect(editor.getByLabel("Verschieben nach")).toHaveValue("Archive");
+    await editor.getByLabel("Text der Bedingung 1").fill("werbung.test");
+    await editor.getByRole("button", { name: "Regel speichern" }).click();
+    await expect(rules).toContainText("werbung.test");
+    await expect(rules).toContainText("verschieben nach „Archive“");
+    expect(errors, errors.join("\n")).toEqual([]);
   } finally {
     await fake.close();
     mailClientOff();

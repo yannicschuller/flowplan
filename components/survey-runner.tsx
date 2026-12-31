@@ -38,6 +38,7 @@ export function SurveyRunner({
   preview = false,
   titled = false,
   redirect,
+  stay = !!after,
   initial = null,
   draft,
 }: {
@@ -54,6 +55,8 @@ export function SurveyRunner({
   titled?: boolean;
   // Where the thank-you screen leads (https only, {Question} placeholders).
   redirect?: { url: string; delay: number };
+  // Not by itself: the link of the customer portal is on that screen.
+  stay?: boolean;
   // Save and continue later.
   initial?: Draft;
   draft?: { status: string; save: (values: Record<string, unknown>, page: number) => Promise<void> };
@@ -145,7 +148,7 @@ export function SurveyRunner({
           </button>
         </div>
       ) : done ? (
-        <FormThanks survey title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect} preview={preview}>
+        <FormThanks survey title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect} stay={stay} preview={preview}>
           {after}
         </FormThanks>
       ) : (

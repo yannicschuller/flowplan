@@ -324,7 +324,7 @@ test("a planned sprint says which sprint keeps it from starting", async () => {
     { id: "b", name: "Sprint 2", start: "2026-03-16", end: "2026-03-27", state: "planned" },
   ];
   server = () => ({ sprint: sprints[0], unit: null, days: [], remaining: [], ideal: [], total: 0, velocity: [] });
-  const props = (list: unknown[]) => ({ pageId: PAGE, database: { version: 1, fields: [{ id: "title", name: "Name", type: "text" }, { id: "s", name: "Sprint", type: "sprint" }], views: [], settings: { sprints: list } } as never, rows: [], members: [], editable: true, act: async () => null, onOpen: () => {} });
+  const props = (list: unknown[]) => ({ pageId: PAGE, database: { version: 1, fields: [{ id: "title", name: "Name", type: "text" }, { id: "s", name: "Sprint", type: "sprint" }], views: [], settings: { sprints: list } } as never, rows: [], allRows: [], members: [], editable: true, act: async () => null, onOpen: () => {} });
   const view = await show(h(DatabaseSprints, props(sprints)));
   const start = () => document.querySelector<HTMLButtonElement>('section[aria-label="Sprint 2"] .sprint-actions button')!;
   assert.equal(start().disabled, true);

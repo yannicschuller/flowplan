@@ -10,7 +10,7 @@ import { Window } from "happy-dom";
 import { buildThreads, idsOf, serverThreadIds, THREAD_WINDOW_MS } from "../lib/mail-app/threads";
 import { threadRows, toCachedEnvelope, type ListedEnvelope } from "../lib/mail-app/inbox";
 import { htmlWithoutQuote, splitQuote } from "../lib/mail-app/quotes";
-import { composeBody, contactsFromRecords, htmlToText, htmlWithSignature, insertText, matchSnippets, signatureBlock, slashQuery, textToHtml } from "../lib/mail-app/compose";
+import { composeBody, contactsFromRecords, htmlToText, htmlWithSignature, insertText, matchSnippets, ownText, signatureBlock, slashQuery, textToHtml, withOwnText } from "../lib/mail-app/compose";
 import { normalizeAccount, normalizeContents } from "../lib/mail-app/accounts";
 import { suggestAddresses } from "../lib/mail-app/addresses";
 
@@ -143,6 +143,25 @@ test("signature: new mail, above or below the quote, forwards", () => {
   assert.equal(composeBody("reply", below, { quoted: quote }), "\n\nAm 1. März schrieb Ben:\n> Hallo\n\n-- \nAnna\nBeispiel GmbH\n");
   assert.equal(composeBody("reply", above, { own: "Danke!", quoted: quote }).split("\n")[0], "Danke!");
   assert.match(composeBody("forward", below, { quoted: "\n\n-------- Weitergeleitete Nachricht --------\nText" }), /Text\n\n-- \nAnna/);
+});
+
+test("one's own text apart from signature, quote and forwarded mail (improving with AI)", () => {
+  const above = { signature: "Anna", signatureHtml: "", signaturePlacement: "above" as const };
+  const own = "Hallo Ben,\n\nich bringe mit:\n- Kuchen";
+  const reply = "\n\nAm 1. März schrieb Ben:\n> Hallo\n";
+  const forward = "\n\n-------- Weitergeleitete Nachricht --------\nBetreff: Fest\n\nText";
+  for (const account of [above, { ...above, signaturePlacement: "below" as const }, null])
+    for (const [kind, quoted] of [["new", ""], ["reply", reply], ["forward", forward]] as const) {
+      const body = composeBody(kind, account, { own, quoted });
+      assert.equal(ownText(body).own, own, `${kind} ${account?.signaturePlacement}`);
+      assert.equal(withOwnText(body, "Neu"), body.replace(own, "Neu"));
+      // Nothing written yet: the new text goes above, everything else stays.
+      const empty = composeBody(kind, account, { quoted });
+      assert.equal(ownText(empty).own, "");
+      assert.equal(withOwnText(empty, "Neu"), `Neu${empty}`);
+    }
+  // The blank lines above the quote deleted: one is put back.
+  assert.equal(withOwnText("> Hallo", "Neu"), "Neu\n\n> Hallo");
 });
 
 test("signature as HTML: the text part's block replaced, nothing when it was edited away", () => {

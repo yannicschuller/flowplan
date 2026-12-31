@@ -11,6 +11,7 @@ import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "
 import { useT } from "./i18n";
 import { LoadFailed, LoadState } from "./load-state";
 import { Modal, api } from "./ui";
+import { confirmAsk } from "./confirm-dialog";
 import { Select } from "./select";
 import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 
@@ -151,7 +152,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       t("Verbunden und synchronisiert.", "Connected and synced."),
     );
   const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), "");
-  const stop = (m: CalendarSyncMapping) => run(() => api("/api/command", { action: "calendarSync.unmap", id: m.id }), t("Synchronisierung beendet.", "Sync ended."));
+  const stop = async (m: CalendarSyncMapping) => (await confirmAsk(t("Synchronisierung beenden? Ansicht und Kalender gleichen sich nicht mehr ab; was schon da ist, bleibt auf beiden Seiten.", "Stop syncing? The view and the calendar are no longer kept in step; what is already there stays on both sides."), t("Synchronisierung beenden", "Stop syncing"))) && run(() => api("/api/command", { action: "calendarSync.unmap", id: m.id }), t("Synchronisierung beendet.", "Sync ended."));
   const quoted = (name: string) => t(`„${name}“`, `“${name}”`);
   // Where a calendar is synced: a view here, a view that is gone, or a view of another database.
   const where = (m: CalendarSyncMapping) => {

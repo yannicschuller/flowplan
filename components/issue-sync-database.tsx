@@ -5,6 +5,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton } from "./confirm-button";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -13,7 +14,7 @@ import { LoadState } from "./load-state";
 import { confirmOf, CONTROL, EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, SwitchRow, useSaveButton, type Column } from "./settings-ui";
 import { serverMessage } from "@/lib/server-message";
 import { pageLocationHash, parsePageLocation } from "@/lib/page-location";
-import { completeStatusMap, ISSUE_FIELD_TYPES, ISSUE_FIELDS, type IssueField, type StatusEntry } from "@/lib/issue-sync-mapping";
+import { completeStatusMap, currentMapping, ISSUE_FIELD_TYPES, ISSUE_FIELDS, mappedProperty, suggestedMapping, type IssueField, type IssueMapping, type StatusEntry } from "@/lib/issue-sync-mapping";
 import type { Database, Field, Page } from "@/lib/types";
 import { recordPart } from "@/lib/record-context-client";
 
@@ -21,25 +22,11 @@ import { recordPart } from "@/lib/record-context-client";
 // entry in the "…" menu, the mapping dialog with the sync status, and the
 // "GitHub #123" chip on records.
 
-type Config = {
-  direction: "both" | "pull" | "push";
-  title: string;
-  body: string;
-  status: { field: string; map: StatusEntry[] } | null;
-  labels: string;
-  assignee: string;
-  milestone: string;
-  number: string;
-  url: string;
-  repository: string;
-  comments: { pull: boolean; push: boolean };
-  importExisting: boolean;
-};
 type MapState = { lastPull?: number; lastPush?: number; error?: string | null; pulled?: number; pushed?: number; conflicts?: number; skipped?: number; repos?: { repo: string; lastPull?: number; error?: string | null }[] };
 type Status = {
   manage: boolean;
   connections: { id: string; provider: Provider; baseUrl: string; repo: string }[];
-  map: { connectionId: string; provider: Provider; repo: string; repos: string[]; config: Config; state: MapState; links: number } | null;
+  map: { connectionId: string; provider: Provider; repo: string; repos: string[]; config: IssueMapping; state: MapState; links: number } | null;
 };
 // The database a repository is already synced with (409), when the person may open it.
 // `repo`: which one, when several were entered.
@@ -59,29 +46,6 @@ export function IssueSyncMenuItem({ pageId }: { pageId: string }) {
   );
 }
 
-// A new mapping: the title, the record's document and the first property
-// of each fitting type; the status mapping is suggested (completeStatusMap).
-function defaults(fields: Field[]): Config {
-  const of = (type: string) => fields.find((f) => f.type === type)?.id || "";
-  const status = fields.find((f) => f.type === "select");
-  return {
-    direction: "both",
-    title: fields[0]?.id || "",
-    body: "@document",
-    status: status ? { field: status.id, map: [] } : null,
-    labels: of("multiselect"),
-    assignee: of("person"),
-    milestone: "",
-    number: "",
-    url: "",
-    repository: "",
-    comments: { pull: true, push: false },
-    importExisting: false,
-  };
-}
-// The field a mapping key points at ("" when none).
-const mapped = (config: Config, key: IssueField) => (key === "status" ? config.status?.field || "" : key === "body" && config.body === "@document" ? "@document" : config[key]);
-
 // The dialog: opened from the menu item (or "&issueSync=1" in the address),
 // mounted once next to the menu. Cards as in the settings: connection,
 // mapping, sync options, status.
@@ -99,9 +63,14 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   // An added line takes the focus.
   const [focusNew, setFocusNew] = useState(false);
   const [labels, setLabels] = useState<string[]>([]);
-  const [config, setConfig] = useState<Config>(() => defaults(database.fields));
-  // Properties created here, until the database shows them.
+  const [config, setConfig] = useState<IssueMapping>(() => suggestedMapping(database.fields));
+  // Properties created here, until the database shows them (deleted there
+  // later on, they do not come back from here).
   const [added, setAdded] = useState<Field[]>([]);
+  useEffect(() => {
+    const shown = new Set(database.fields.map((f) => f.id));
+    setAdded((list) => (list.some((a) => shown.has(a.id)) ? list.filter((a) => !shown.has(a.id)) : list));
+  }, [database.fields]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [taken, setTaken] = useState<Taken>(null);
@@ -143,8 +112,12 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     if (next.map) {
       setConnectionId(next.map.connectionId);
       fillRepos(next.map.repos);
-      setConfig({ ...defaults(fields), ...next.map.config });
-    } else if (next.connections[0] && !connectionId) {
+      setConfig({ ...suggestedMapping(fields), ...next.map.config });
+      return;
+    }
+    // The dialog is there as long as the database: its properties of now.
+    setConfig((current) => currentMapping(current, fields));
+    if (next.connections[0] && !connectionId) {
       setConnectionId(next.connections[0].id);
       fillRepos([next.connections[0].repo].filter(Boolean));
     }
@@ -191,6 +164,14 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
       setBusy(false);
     }
   };
+  const disconnect = async () => {
+    const name = page.title || t("Ohne Titel", "Untitled");
+    const question = t(
+      `Synchronisierung von „${name}“ trennen? Die Zuordnung und die Verknüpfungen zwischen Einträgen und Issues werden gelöscht; Einträge und Issues bleiben.`,
+      `Disconnect the sync of “${name}”? The mapping and the links between records and issues are deleted; records and issues stay.`,
+    );
+    if (await confirmDanger(question, t("Trennen", "Disconnect"))) await work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }));
+  };
   const done = database.settings?.done || null;
   const statusField = fields.find((f) => f.id === config.status?.field);
   // What the table shows and the save sends: the stored entries, the suggestion for the others.
@@ -212,7 +193,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const runError = state?.error && !(several && state.repos?.some((r) => r.error === state.error)) ? state.error : "";
   const connection = status?.connections.find((c) => c.id === connectionId);
   const canCreate = manage && editable && !!status?.connections.length;
-  const missing = ISSUE_FIELDS.filter((key) => !mapped(config, key));
+  const missing = ISSUE_FIELDS.filter((key) => !mappedProperty(config, key));
   // The issue fields: their name, what fits, and the name of a new property.
   const rows: { key: IssueField; label: string; hint: string; create: string }[] = [
     { key: "title", label: t("Titel", "Title"), hint: t("Text", "Text"), create: t("Titel", "Title") },
@@ -252,7 +233,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     }, true);
   const choose = (key: IssueField) => {
     const types = ISSUE_FIELD_TYPES[key];
-    const value = mapped(config, key);
+    const value = mappedProperty(config, key);
     const row = rows.find((r) => r.key === key)!;
     return (
       <Select className={CONTROL.md} value={value} onChange={(e) => setKey(key, e.target.value)} disabled={disabled} aria-label={row.label}>
@@ -288,7 +269,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
             header: "",
             align: "end" as const,
             render: (row: (typeof rows)[number]) =>
-              mapped(config, row.key) ? null : (
+              mappedProperty(config, row.key) ? null : (
                 <button type="button" className="button compact" disabled={busy} onClick={() => void create([row.key])}>
                   <Plus aria-hidden /> {t("Eigenschaft erstellen", "Create property")}
                 </button>
@@ -361,8 +342,10 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         </p>
     </div>
   ) : null;
+  // Without a saved mapping the entries stay for the next opening.
+  const unsaved = !busy && manage && !!status?.map && JSON.stringify([connectionId, entered, config]) !== JSON.stringify([status.map.connectionId, status.map.repos, { ...suggestedMapping(fields), ...status.map.config }]);
   return (
-    <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal">
+    <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal" dirty={unsaved}>
       {!status ? (
         <LoadState size="sm" error={failed} onRetry={() => void loadShown()}>
           <p className="muted" role="status">
@@ -543,7 +526,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
 
               <SettingGroup title={t("Synchronisierung", "Sync||noun")}>
                 <SettingRow id={`issue-direction-${page.id}`} label={t("Richtung", "Direction")}>
-                  <Select id={`issue-direction-${page.id}`} className={CONTROL.lg} value={config.direction} onChange={(e) => setConfig({ ...config, direction: e.target.value as Config["direction"] })} disabled={disabled}>
+                  <Select id={`issue-direction-${page.id}`} className={CONTROL.lg} value={config.direction} onChange={(e) => setConfig({ ...config, direction: e.target.value as IssueMapping["direction"] })} disabled={disabled}>
                     <option value="both">{t("In beide Richtungen", "Both ways")}</option>
                     <option value="pull">{t("Nur Issues → Datenbank", "Only issues → database")}</option>
                     <option value="push">{t("Nur Datenbank → Issues", "Only database → issues")}</option>
@@ -631,7 +614,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
           {manage && (
             <div className="modal-actions">
               {manage && status.map && (
-                <button type="button" className="button danger" disabled={busy} onClick={() => void work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }))}>
+                <button type="button" className="button danger" disabled={busy} onClick={() => void disconnect()}>
                   {t("Trennen", "Disconnect")}
                 </button>
               )}

@@ -12,7 +12,7 @@ import type { MySecurity, SecurityCheck } from "@/lib/my-security";
 import { securityKinds, type SecurityKind } from "@/lib/security-kinds";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
-import { confirmDanger } from "../../confirm-dialog";
+import { confirmAsk } from "../../confirm-dialog";
 import { LoadState } from "../../load-state";
 import { api } from "../../ui";
 import { useLoad } from "../../use-load";
@@ -30,10 +30,10 @@ export default function SecuritySection() {
   const { data, error, reload: load } = useLoad(() => api<MySecurity>("/api/security"), { onError });
   const [busy, setBusy] = useState(false);
   // Closing a link or an access: the existing commands, then a fresh check.
-  // An empty question: nothing to confirm (forgetting is undone by allowing
-  // again); a destructive one as { text, confirm } (components/confirm-dialog.tsx).
-  const act = async (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => {
-    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
+  // Without a question: nothing to confirm (forgetting is undone by allowing
+  // again).
+  const act: Act = async (body, question) => {
+    if (question && !(await confirmAsk(question.text, question.confirm))) return;
     setBusy(true);
     try {
       await mutate(body);
@@ -76,7 +76,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
       )}
       actions={
         !!files.length && (
-          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "profile.htmlScriptsClear" }, t("Für alle diese Dateien wieder fragen?", "Ask again for all of these files?"))}>
+          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "profile.htmlScriptsClear" }, { text: t("Für alle diese Dateien wieder fragen?", "Ask again for all of these files?"), confirm: t("Alle entfernen", "Remove all") })}>
             {t("Alle entfernen", "Remove all")}
           </button>
         )
@@ -94,7 +94,7 @@ function HtmlScripts({ data, act, busy }: { data: MySecurity; act: Act; busy: bo
             key: "action",
             header: "",
             render: (f) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "profile.htmlScripts", fileId: f.fileId, allow: false }, "")}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "profile.htmlScripts", fileId: f.fileId, allow: false })}>
                 {t("Nicht mehr zulassen", "Stop allowing")}
               </button>
             ),
@@ -239,7 +239,7 @@ function Checks({ data }: { data: MySecurity }) {
 
 /* ---------- What you shared ---------- */
 
-type Act = (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => Promise<void>;
+type Act = (body: Record<string, unknown>, question?: { text: string; confirm: string }) => Promise<void>;
 
 // A short summary; the list with its filters and actions is Settings →
 // Freigaben (#1232, components/settings/user/sharing.tsx).

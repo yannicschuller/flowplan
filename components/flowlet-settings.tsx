@@ -308,7 +308,14 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                         <button type="button" className="button" onClick={() => void act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash }).then((done) => done && flowletsChanged())}>
                           {t("Aktivieren", "Activate")}
                         </button>
-                        <button type="button" className="button" onClick={() => void act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash })}>
+                        <button
+                          type="button"
+                          className="button danger"
+                          onClick={async () => {
+                            const ask = t(`Version ${v.version} löschen? Sie lässt sich danach nicht mehr öffnen oder aktivieren.`, `Delete version ${v.version}? It can no longer be opened or activated afterwards.`);
+                            if ((await confirmDanger(ask, t("Löschen", "Delete"))) && (await act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash }))) showToast({ text: t(`Version ${v.version} gelöscht.`, `Version ${v.version} deleted.`) });
+                          }}
+                        >
                           {t("Löschen", "Delete")}
                         </button>
                       </span>

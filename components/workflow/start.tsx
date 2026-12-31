@@ -403,7 +403,7 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
   const labels = new Map((result?.graph.nodes || []).map((n) => [n.id, n.label]));
   const gapNodes = new Set((result?.gaps || []).map((g) => g.nodeId));
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Mit KI entwerfen", "Draft with AI")} wide>
+    <Modal sheet open={open} onClose={onClose} title={t("Mit KI entwerfen", "Draft with AI")} wide dirty={!!result && !busy} discardText={t("Den vorgeschlagenen Workflow verwerfen?", "Discard the proposed workflow?")}>
       <div className="wf-dialog wf-ai-builder">
         <Labeled id={id} label={t("Was soll der Workflow tun?", "What should the workflow do?")}>
           <textarea

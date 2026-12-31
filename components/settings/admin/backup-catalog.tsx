@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import type { BackupJob, BackupTarget, TargetListing, TargetWhere } from "@/lib/backup-catalog";
+import { confirmDanger } from "../../confirm-dialog";
 import { useLocale, useT } from "../../i18n";
 import { Modal, api } from "../../ui";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
@@ -491,6 +492,11 @@ function PendingRow({
           className="button danger compact"
           disabled={!!busy || restarting}
           onClick={async () => {
+            const ask = t(
+              `Server jetzt neu starten? Die Sicherung vom ${date} ersetzt dann den jetzigen Stand. Flowplan ist kurz nicht erreichbar, und alle müssen sich neu anmelden.`,
+              `Restart the server now? The backup from ${date} then replaces the current state. Flowplan is briefly unavailable, and everyone has to sign in again.`,
+            );
+            if (!(await confirmDanger(ask, t("Jetzt neu starten", "Restart now")))) return;
             setBusy("restart");
             try {
               await api("/api/admin/backups", { action: "restart" });
@@ -530,14 +536,15 @@ function PendingRow({
 }
 
 // The admin types the instance's name (or WIEDERHERSTELLEN / RESTORE).
-function RestoreConfirm({
+// Without `target`: a file about to be uploaded (storage.tsx).
+export function RestoreConfirm({
   choice,
   instanceName,
   busy,
   onClose,
   onConfirm,
 }: {
-  choice: { target: BackupTarget; name: string; at: number };
+  choice: { target?: BackupTarget; name: string; at?: number };
   instanceName: string;
   busy: boolean;
   onClose: () => void;
@@ -560,13 +567,23 @@ function RestoreConfirm({
         }}
       >
         <p>
-          <strong>{formatDateTime(new Date(choice.at), LOCALE_TAG)}</strong> · {name(choice.target)} · <code>{choice.name}</code>
+          {choice.at !== undefined && choice.target && (
+            <>
+              <strong>{formatDateTime(new Date(choice.at), LOCALE_TAG)}</strong> · {name(choice.target)} ·{" "}
+            </>
+          )}
+          <code>{choice.name}</code>
         </p>
         <p>
-          {t(
-            "Alles, was seit dieser Sicherung in der Datenbank geändert wurde – Seiten, Einträge, Kommentare, Konten, Einstellungen –, geht verloren. Die Dateien im Datenordner bleiben. Übernommen wird die Sicherung erst beim nächsten Neustart des Servers; bis dahin lässt sie sich abbrechen. Der jetzige Stand bleibt als „pre-restore-…“ im Datenordner, und alle Sitzungen enden.",
-            "Everything changed in the database since this backup – pages, records, comments, accounts, settings – is lost. The files in the data folder stay. The backup is applied only on the next server restart; until then it can be cancelled. The current state stays in the data folder as “pre-restore-…”, and all sessions end.",
-          )}
+          {choice.target
+            ? t(
+                "Alles, was seit dieser Sicherung in der Datenbank geändert wurde – Seiten, Einträge, Kommentare, Konten, Einstellungen –, geht verloren. Die Dateien im Datenordner bleiben. Übernommen wird die Sicherung erst beim nächsten Neustart des Servers; bis dahin lässt sie sich abbrechen. Der jetzige Stand bleibt als „pre-restore-…“ im Datenordner, und alle Sitzungen enden.",
+                "Everything changed in the database since this backup – pages, records, comments, accounts, settings – is lost. The files in the data folder stay. The backup is applied only on the next server restart; until then it can be cancelled. The current state stays in the data folder as “pre-restore-…”, and all sessions end.",
+              )
+            : t(
+                "Alles, was seit dieser Sicherung geändert wurde – Seiten, Einträge, Kommentare, Konten, Einstellungen –, geht verloren. Eine ZIP-Datei ersetzt auch die Dateien. Die Sicherung wird jetzt hochgeladen und geprüft; übernommen wird sie erst beim nächsten Neustart des Servers, bis dahin lässt sie sich abbrechen. Der jetzige Stand bleibt als „pre-restore-…“ im Datenordner, und alle Sitzungen enden.",
+                "Everything changed since this backup – pages, records, comments, accounts, settings – is lost. A ZIP file replaces the files as well. The backup is uploaded and checked now; it is applied only on the next server restart, and until then it can be cancelled. The current state stays in the data folder as “pre-restore-…”, and all sessions end.",
+              )}
         </p>
         <label className="backup-confirm-label">
           {instanceName.trim()
@@ -578,7 +595,7 @@ function RestoreConfirm({
           <button type="button" className="button" onClick={onClose} disabled={busy}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="submit" className="button danger" disabled={!ok || busy}>
+          <button type="submit" className="button danger-solid" disabled={!ok || busy}>
             {busy ? t("Wird gestartet …", "Starting …") : t("Wiederherstellen", "Restore")}
           </button>
         </div>

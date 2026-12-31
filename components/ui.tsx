@@ -16,6 +16,7 @@ import { formatHeaders } from "@/lib/document-format";
 import { nativeApp, nativeRefresh, nativeSaveFile } from "@/lib/native-app";
 import { noteOwnAction } from "@/lib/notification-sound-client";
 import { appCopyUnreachable } from "@/lib/offline-store";
+import { confirmDiscard } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { LibraryIcon } from "./library-icons";
 import { useSheetDrag } from "./sheet-drag";
@@ -191,8 +192,15 @@ export function Modal({
   actions,
   sheet: sheetNow = true,
   subtitle,
+  dirty = false,
+  discardText,
+  question,
 }: {
   className?: string;
+  // Asks before something is lost for good, like confirmDanger (components/
+  // confirm-dialog.tsx), with more to show than its one line: the id of the
+  // text that asks. An alert dialog, the focus on its first button (Cancel).
+  question?: string;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
   actions?: ReactNode;
@@ -203,6 +211,11 @@ export function Modal({
   sheet?: boolean;
   open: boolean;
   onClose: () => void;
+  // It holds input that is not saved: Escape, the X, a click beside it,
+  // swiping down and the phone's back ask first (`discardText` where naming
+  // the loss says more). Its own buttons call onClose themselves.
+  dirty?: boolean;
+  discardText?: string;
   title: string;
   // The dialog's name for screen readers, where the heading says only what
   // it is ("Eintrag") and not which one.
@@ -245,7 +258,10 @@ export function Modal({
     if (node) opener.current = markFocus(node);
     setElement(node);
   }, []);
-  useSheetDrag(element, sheet && open, { onDismiss: onClose, media: SHEET_MEDIA, backdrop: () => overlay.current });
+  const requestClose = async () => {
+    if (!dirty || (await confirmDiscard(discardText))) onClose();
+  };
+  useSheetDrag(element, sheet && open, { onDismiss: () => void requestClose(), media: SHEET_MEDIA, backdrop: () => overlay.current });
   useEffect(() => {
     if (!open) return;
     const sink: DialogSink = {
@@ -298,12 +314,13 @@ export function Modal({
   }, [element]);
   return (
     <DialogErrorContext.Provider value={showAlert}>
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(v) => !v && void requestClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay" ref={overlay} />
         <Dialog.Content
+          role={question ? "alertdialog" : "dialog"}
           className={`modal ${wide ? "modal-wide" : ""}${sheet ? " modal-sheet" : ""} ${className}`}
-          aria-describedby={undefined}
+          aria-describedby={question}
           aria-labelledby={undefined}
           aria-label={name}
           aria-modal="true"
@@ -322,6 +339,10 @@ export function Modal({
             opener.current = markFocus(content.current);
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented) return;
+            if (question) {
+              event.preventDefault();
+              return content.current?.querySelector<HTMLElement>(".modal-actions .button")?.focus({ preventScroll: true });
+            }
             // A field with autoFocus had it already, and the dialog below (a
             // record) took it back: what was typed went nowhere (#2006).
             const field = content.current && focusedIn.get(content.current);

@@ -115,14 +115,18 @@ export function DraftControls({ status, disabled, onSave }: { status: string; di
   );
 }
 
+const takeFocus = (el: HTMLElement | null) => el?.focus();
 // The thank-you screen: {Question} placeholders filled from the answers,
 // then the optional redirect (https only) after the configured delay.
+// `stay`: a private link to the request is shown, perhaps only here – then
+// nobody is taken away from it, and the address is a button.
 export function FormThanks({
   title,
   message,
   fields,
   values,
   redirect,
+  stay = false,
   preview = false,
   heading = "h2",
   survey = false,
@@ -134,6 +138,7 @@ export function FormThanks({
   fields: Field[];
   values: Record<string, unknown>;
   redirect?: { url: string; delay: number };
+  stay?: boolean;
   preview?: boolean;
   heading?: "h2" | "h3";
   children?: React.ReactNode;
@@ -142,11 +147,14 @@ export function FormThanks({
   const answer = useMemo(() => answersByName(fields, values), [fields, values]);
   const target = redirect?.url ? redirectTarget(redirect.url, answer) : null;
   const delay = redirect?.delay ?? 3;
+  // "Hier bleiben": the timer is off, the address stays as a button.
+  const [stopped, setStopped] = useState(false);
+  const held = stay || stopped;
   useEffect(() => {
-    if (!target || preview) return;
+    if (!target || preview || held) return;
     const timer = setTimeout(() => location.assign(target), delay * 1000);
     return () => clearTimeout(timer);
-  }, [target, delay, preview]);
+  }, [target, delay, preview, held]);
   const Heading = heading;
   // Takes the place of the form with the button that sent it.
   const done = useRef<HTMLHeadingElement>(null);
@@ -168,7 +176,12 @@ export function FormThanks({
       </Heading>
       {message && <p id={messageId} className="form-thanks-text">{fillPlaceholders(message, answer)}</p>}
       {children}
-      {target && (
+      {target && held && (
+        <a className="button" href={target} rel="noreferrer" ref={stopped ? takeFocus : undefined}>
+          {t(`Weiter zu ${new URL(target).hostname}`, `Continue to ${new URL(target).hostname}`)}
+        </a>
+      )}
+      {target && !held && (
         <p className="muted small">
           {preview
             ? t(`Nach dem Absenden geht es in ${delay} s weiter zu:`, `After sending, people go on in ${delay} s to:`)
@@ -177,6 +190,11 @@ export function FormThanks({
             {target}
           </a>
         </p>
+      )}
+      {target && !held && !preview && (
+        <button type="button" className="button" onClick={() => setStopped(true)}>
+          {t("Hier bleiben", "Stay here")}
+        </button>
       )}
     </div>
   );

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Fingerprint, Plus, Trash } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { useInlineForm } from "./focus-after";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { LoadFailed } from "./load-state";
 import { useLoad } from "./use-load";
@@ -288,12 +289,14 @@ export function PasskeysRow() {
       },
     );
   };
-  const remove = (passkey: Passkey) =>
-    run(`delete-${passkey.id}`, async () => {
+  const remove = async (passkey: Passkey) => {
+    if (!(await confirmDanger(t(`Passkey „${passkey.name}“ entfernen? Du kannst dich danach nicht mehr damit anmelden.`, `Remove the passkey “${passkey.name}”? You can no longer sign in with it afterwards.`), t("Entfernen", "Remove")))) return;
+    await run(`delete-${passkey.id}`, async () => {
       const result = await post("passkey-delete", { id: passkey.id });
       listed(result);
       return t("Passkey entfernt", "Passkey removed");
     });
+  };
   const count = passkeys?.length ?? 0;
   return (
     <>

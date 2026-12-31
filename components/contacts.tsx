@@ -37,6 +37,7 @@ import { useT } from "./i18n";
 import { api, downloadBlob, Modal } from "./ui";
 import { safeCollisionPadding } from "./safe-area";
 import { showToast } from "./toast";
+import { confirmDanger } from "./confirm-dialog";
 import { canInstallProfile } from "./caldav-profile-install";
 
 // Only loaded when opened (#1444).
@@ -732,6 +733,13 @@ function CardDavDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const run = async (action: "carddav.create" | "carddav.revoke") => {
+    if (
+      active &&
+      !(action === "carddav.create"
+        ? await confirmDanger(t("Neues Passwort erzeugen? Das bisherige gilt dann nicht mehr: Jedes Gerät mit diesem Adressbuch braucht das neue.", "Create a new password? The current one stops working: every device with this address book needs the new one."), t("Neues Passwort erzeugen", "Create new password"))
+        : await confirmDanger(t("Zugang beenden? Jedes Gerät mit diesem Adressbuch verliert die Verbindung.", "End the access? Every device with this address book loses its connection."), t("Zugang beenden", "End access")))
+    )
+      return;
     setBusy(true);
     setError("");
     try {

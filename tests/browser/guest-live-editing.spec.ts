@@ -83,6 +83,26 @@ test("guests and members edit a shared page live together", async ({
       path: `test-results/guest-live-editing/${testInfo.project.name}.png`,
       fullPage: true,
     });
+    // Closing: the content is there already, so the page shows it; a title
+    // that is not saved yet asks first.
+    await guest.getByRole("button", { name: "Inhalt bearbeiten", exact: true }).click();
+    await expect(editor).toContainText("Vom Gast", { timeout: 30_000 });
+    await editor.click();
+    await guest.keyboard.press("ControlOrMeta+End");
+    await guest.keyboard.press("Enter");
+    await guest.keyboard.type("Noch ein Satz");
+    const name = await guest.getByLabel("Seitentitel").inputValue();
+    await guest.getByLabel("Seitentitel").fill("Ein anderer Titel");
+    const close = guest.getByRole("button", { name: "Schließen", exact: true });
+    await close.click();
+    const ask = guest.getByRole("alertdialog");
+    await ask.getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(guest.getByLabel("Seitentitel")).toHaveValue("Ein anderer Titel");
+    await guest.getByLabel("Seitentitel").fill(name);
+    await close.click();
+    await expect(editor).toBeHidden();
+    await expect(ask).toBeHidden();
+    await expect(guest.getByText("Noch ein Satz")).toBeVisible();
   } finally {
     await visitor.close();
   }

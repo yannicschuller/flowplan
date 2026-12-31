@@ -18,7 +18,7 @@ import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { ago } from "./settings/admin/monitoring-format";
 import { DeviceCalendarRows, useDeviceCalendars } from "./device-calendars-settings";
 import { IcalCalendarRows } from "./ical-calendars-settings";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { LoadFailed } from "./load-state";
 import { api } from "./ui";
 import { useLoad } from "./use-load";
@@ -187,7 +187,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                     ...(mappingState(m) !== "paused"
                       ? [{ icon: <ArrowsClockwise size={16} />, label: mappings.length > 1 ? `${t("Jetzt synchronisieren", "Sync now")}: ${view}` : t("Jetzt synchronisieren", "Sync now"), run: () => void run({ id: m.id }) }]
                       : []),
-                    { icon: <StopCircle size={16} />, label: mappings.length > 1 ? `${t("Synchronisierung beenden", "Stop syncing")}: ${view}` : t("Synchronisierung beenden", "Stop syncing"), run: () => void act({ action: "calendarSync.unmap", id: m.id }) },
+                    { icon: <StopCircle size={16} />, label: mappings.length > 1 ? `${t("Synchronisierung beenden", "Stop syncing")}: ${view}` : t("Synchronisierung beenden", "Stop syncing"), run: async () => void ((await confirmAsk(t("Synchronisierung beenden? Ansicht und Kalender gleichen sich nicht mehr ab; was schon da ist, bleibt auf beiden Seiten.", "Stop syncing? The view and the calendar are no longer kept in step; what is already there stays on both sides."), t("Synchronisierung beenden", "Stop syncing"))) && act({ action: "calendarSync.unmap", id: m.id })) },
                   ];
                 }),
                 ...(mappings.length ? ["separator" as const] : []),

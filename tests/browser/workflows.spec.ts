@@ -78,10 +78,34 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await page.locator(".react-flow__node").nth(2).focus();
   await page.keyboard.press("Control+z");
   await expect(nodes).toHaveCount(2);
+  // The focus stays among the nodes after "Knoten löschen" and after closing
+  // the panel, so Ctrl+Z goes on working; in the list as well.
+  await nodes.nth(1).focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".wf-panel").getByRole("button", { name: "Knoten löschen" }).click();
+  await expect(nodes).toHaveCount(1);
+  await expect(nodes.first()).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(nodes).toHaveCount(2);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   await nodes.first().focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Panel schließen" }).click();
+  await expect(nodes.first()).toBeFocused();
+  // Closed with Escape as well: the node keeps the focus, L shows the list.
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".wf-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".wf-panel")).toHaveCount(0);
   await page.keyboard.press("l");
-  await expect(page.getByRole("list", { name: "Ablauf als Liste" }).getByRole("button")).toHaveCount(2);
-  await page.getByRole("list", { name: "Ablauf als Liste" }).getByRole("button").first().press("l");
+  const flow = page.getByRole("list", { name: "Ablauf als Liste" }).getByRole("button");
+  await expect(flow).toHaveCount(2);
+  await flow.nth(1).press("Delete");
+  await expect(flow).toHaveCount(1);
+  await expect(flow.first()).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(flow).toHaveCount(2);
+  await flow.first().press("l");
   await expect(nodes).toHaveCount(2);
 
   // 3. A test run with an existing sub-page: real, as me.
@@ -328,6 +352,13 @@ test("the editor for wave 2: switch cases, nested conditions, chips with filters
   await dialog.getByLabel("name *").fill("Ada");
   await dialog.getByRole("button", { name: "Probelauf starten" }).click();
   await expect(page.locator(".wf-testbar")).toContainText("erfolgreich", { timeout: 30_000 });
+
+  // Discarding the draft asks first.
+  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Zurück zur aktiven Version?");
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(page.locator(".react-flow__node", { hasText: "Unterscheiden" })).toHaveCount(1);
 
   // Versions: the activated one, opened with its difference; restored as the draft.
   await page.getByRole("tab", { name: "Versionen" }).click();

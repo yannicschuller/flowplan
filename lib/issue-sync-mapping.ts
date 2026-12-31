@@ -35,6 +35,65 @@ export const CREATE_TYPE: Record<IssueField, FieldType> = {
 
 export type StatusEntry = { value: string; state: "open" | "closed"; label: string };
 
+// The mapping of a database (issueSyncConfigSchema in lib/issue-sync.ts):
+// per issue field the id of the property, "" for none.
+export type IssueMapping = {
+  direction: "both" | "pull" | "push";
+  title: string;
+  body: string;
+  status: { field: string; map: StatusEntry[] } | null;
+  labels: string;
+  assignee: string;
+  milestone: string;
+  number: string;
+  url: string;
+  repository: string;
+  comments: { pull: boolean; push: boolean };
+  importExisting: boolean;
+};
+// The property an issue field is mapped to ("" when none).
+export const mappedProperty = (mapping: IssueMapping, key: IssueField) => (key === "status" ? mapping.status?.field || "" : mapping[key]);
+
+// A new mapping: the title, the record's document and the first property
+// of each fitting type; the status mapping is suggested (completeStatusMap).
+export function suggestedMapping(fields: readonly Field[]): IssueMapping {
+  const of = (type: FieldType) => fields.find((f) => f.type === type)?.id || "";
+  const status = of("select");
+  return {
+    direction: "both",
+    title: fields[0]?.id || "",
+    body: "@document",
+    status: status ? { field: status, map: [] } : null,
+    labels: of("multiselect"),
+    assignee: of("person"),
+    milestone: "",
+    number: "",
+    url: "",
+    repository: "",
+    comments: { pull: true, push: false },
+    importExisting: false,
+  };
+}
+// A mapping not saved yet, for the properties the database has now: what
+// was chosen stays while its property exists and still fits; what is not
+// mapped gets the suggestion, unless that property is used already (each
+// can be mapped once).
+export function currentMapping(mapping: IssueMapping, fields: readonly Field[]): IssueMapping {
+  const suggested = suggestedMapping(fields);
+  const fits = (key: IssueField, id: string) => (key === "body" && id === "@document") || fields.some((f) => f.id === id && ISSUE_FIELD_TYPES[key].includes(f.type));
+  const kept = ISSUE_FIELDS.filter((key) => fits(key, mappedProperty(mapping, key)));
+  const used = new Set(kept.map((key) => mappedProperty(mapping, key)));
+  const next = { ...mapping };
+  for (const key of ISSUE_FIELDS) {
+    if (kept.includes(key)) continue;
+    const free = !used.has(mappedProperty(suggested, key));
+    if (key === "status") next.status = free ? suggested.status : null;
+    else next[key] = free ? suggested[key] : "";
+    used.add(mappedProperty(next, key));
+  }
+  return next;
+}
+
 // Statuses that close an issue beyond "done": given up, rejected, duplicates.
 const CLOSED_WORDS = /^(abgebrochen|abgelehnt|verworfen|storniert|cancell?ed|rejected|wont ?fix|won'?t fix|invalid|ungultig|duplikat|duplicate|obsolet|obsolete|archiviert|archived)$/;
 export const isClosedStatus = (option: string) => isDoneWord(option) || CLOSED_WORDS.test(plainName(option));

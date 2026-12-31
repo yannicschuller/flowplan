@@ -176,7 +176,7 @@ export function VoiceRecorder({
   // Only the phase is said, never the running time.
   useAnnounced(state === "recording" ? t("Aufnahme läuft", "Recording||running") : state === "finishing" ? t("Der Text wird fertig …", "Finishing the text …") : state === "done" ? t("Aufnahme beendet", "Recording finished") : "", body);
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Sprachnotiz", "Voice note")}>
+    <Modal sheet open={open} onClose={onClose} dirty={state !== "idle"} discardText={t("Aufnahme verwerfen?", "Discard the recording?")} title={t("Sprachnotiz", "Voice note")}>
       <div className="voice-recorder" ref={body}>
         {state === "recording" ? (
           <>

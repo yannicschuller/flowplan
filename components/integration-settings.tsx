@@ -4,6 +4,7 @@
 // webhooks have their own section (components/webhook-settings.tsx).
 import { clockOptions } from "@/lib/clock";
 import { CopyButton } from "./confirm-button";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useId, useState } from "react";
@@ -177,6 +178,7 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
     clipper: { label: t("Nur Browser-Erweiterung", "Browser extension only"), tone: "off" },
   };
   const revoke = async (token: Token) => {
+    if (!(await confirmDanger(t(`API-Token „${token.name}“ widerrufen? Was es verwendet, verliert sofort den Zugriff.`, `Revoke the API token “${token.name}”? Whatever uses it loses access at once.`), t("Widerrufen", "Revoke")))) return;
     await api("/api/command", { action: "token.revoke", id: token.id }).catch((e) => onError((e as Error).message));
     await load();
   };

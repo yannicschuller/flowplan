@@ -8,9 +8,11 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { createServer as createTcpServer, type AddressInfo } from "node:net";
+import { connect, createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-mail-relay-"));
 process.env.APP_URL = "http://flowplan.example.test";
@@ -40,6 +42,8 @@ const echoPort = (echo.address() as AddressInfo).port;
 // The app: plain upgrade handling, as instrumentation.ts installs it.
 const app: Server = createServer((_req, res) => res.end("app"));
 app.on("upgrade", (_req, socket) => socket.destroy());
+const served: Socket[] = [];
+app.on("connection", (socket) => served.push(socket));
 installMailRelay(Object.getPrototypeOf(app).constructor);
 await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
 const url = `ws://127.0.0.1:${(app.address() as AddressInfo).port}/api/mail/relay`;
@@ -199,6 +203,69 @@ test("limits: connections at once and bytes a day", async () => {
   await saveInstanceSettings({ mailRelayDailyMb: 2048 });
 });
 
+// A client that writes its own frames: a browser never sends these.
+const frameOf = (first: number, payload = Buffer.alloc(0)) => Buffer.concat([Buffer.from([first, 0x80 | payload.length, 0, 0, 0, 0]), payload]);
+async function rawClient(cookie: string) {
+  const { port } = app.address() as AddressInfo;
+  const socket = connect(port, "127.0.0.1");
+  socket.on("error", () => {});
+  const headers = ["GET /api/mail/relay HTTP/1.1", "Host: flowplan.example.test", `Origin: ${ORIGIN}`, `Cookie: ${cookie}`, "Connection: Upgrade", "Upgrade: websocket", "Sec-WebSocket-Version: 13", `Sec-WebSocket-Key: ${randomBytes(16).toString("base64")}`];
+  socket.write(`${headers.join("\r\n")}\r\n\r\n`);
+  const answer = await new Promise<string>((r) => socket.once("data", (d) => r(d.toString())));
+  assert.match(answer, /^HTTP\/1\.1 101 /);
+  const server = served.find((s) => s.remotePort === socket.localPort)!;
+  return { socket, server, closed: new Promise<void>((r) => socket.once("close", () => r())) };
+}
+
+test("a first message in endless empty pieces, or one that is too long, is refused", async () => {
+  for (const sent of [
+    Buffer.concat([frameOf(0x01), ...Array.from({ length: 2000 }, () => frameOf(0x00))]),
+    // Only the header of a frame of 2000 bytes: refused before they arrive.
+    Buffer.from([0x81, 0xfe, 0x07, 0xd0, 0, 0, 0, 0]),
+  ]) {
+    const { socket, closed } = await rawClient(anna.cookie);
+    const got: Buffer[] = [];
+    socket.on("data", (d: Buffer) => got.push(d));
+    const start = performance.now();
+    socket.write(sent);
+    await closed;
+    assert.ok(performance.now() - start < relay.RELAY_TIMEOUTS.hello - 2000, "at once, not when the time for the first message is over");
+    assert.match(Buffer.concat(got).toString("latin1"), /"error":"bad_request"/);
+  }
+});
+
+test("pings: answered, but not collected for a client that does not read", async () => {
+  const { socket, server } = await rawClient(anna.cookie);
+  socket.pause();
+  const ping = frameOf(0x89, Buffer.alloc(125, 1));
+  const block = Buffer.concat(Array.from({ length: 1000 }, () => ping));
+  const blocks = 160;
+  for (let i = 0; i < blocks; i++) socket.write(block);
+  // Until the server takes no more (or, before the fix, has taken it all).
+  let most = 0;
+  for (let before = -1; before !== server.bytesRead; ) {
+    before = server.bytesRead;
+    await new Promise((r) => setTimeout(r, 200));
+    most = Math.max(most, server.writableLength);
+  }
+  assert.ok(most < 1024 * 1024, `${most} bytes of answers wait in the server`);
+  // Once it reads, it gets every answer, and the relay goes on.
+  let bytes = 0;
+  let last: Uint8Array = Buffer.alloc(0);
+  const answered = new Promise<void>((resolve) =>
+    socket.on("data", (d: Buffer) => {
+      bytes += d.length;
+      last = Buffer.concat([last, d]).subarray(-300);
+      if (Buffer.from(last).includes("bad_request")) resolve();
+    }),
+  );
+  socket.write(frameOf(0x81, Buffer.from("not json")));
+  socket.resume();
+  await answered;
+  assert.ok(bytes > blocks * 1000 * 127, "every ping was answered");
+  socket.destroy();
+});
+
 test("switched off again: refused", async () => {
   await saveInstanceSettings({ mailClient: false });
   assert.deepEqual(await open(anna.cookie), { status: "error" });
@@ -239,6 +306,47 @@ test("frames: encoding, masking, limits", () => {
   } finally {
     env.NODE_ENV = before;
   }
+});
+
+test("frames in tiny pieces: read the same, without keeping the memory of every read", async () => {
+  const data = randomBytes(5000);
+  const mask = Buffer.from([9, 8, 7, 6]);
+  const header = Buffer.from([0x82, 0xfe, data.length >> 8, data.length & 255]);
+  const frame = Buffer.concat([header, mask, Buffer.from(data.map((b, i) => b ^ mask[i & 3]))]);
+  const stream = Buffer.concat([frame, frameOf(0x89, Buffer.from("hi")), frame, frame]);
+  for (const size of [1, 3, 13, 4096, 7000, stream.length]) {
+    const reader = new relay.FrameReader();
+    const got: string[] = [];
+    for (let i = 0; i < stream.length; i += size) {
+      const chunk = Buffer.from(stream.subarray(i, i + size));
+      const copy = Buffer.from(chunk);
+      reader.push(chunk);
+      for (let f = reader.next(); f; f = reader.next()) got.push(`${f.opcode} ${f.payload.toString("hex")}`);
+      assert.deepEqual(chunk, copy, "a chunk is never written to");
+    }
+    const big = `2 ${data.toString("hex")}`;
+    assert.deepEqual(got, [big, `9 ${Buffer.from("hi").toString("hex")}`, big, big], `pieces of ${size}`);
+  }
+  // 400 reads of 64 KiB that brought one byte each: the memory of hardly any
+  // is still reachable. Not by process.memoryUsage(): V8 frees such memory on
+  // a thread of its own, after the collection, and counts it until then.
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  const reader = new relay.FrameReader();
+  const reads: WeakRef<ArrayBuffer>[] = [];
+  reader.push(Buffer.from([0x82, 0xfe, 0xff, 0xff]));
+  for (let i = 0; i < 400; i++) {
+    const read = new ArrayBuffer(65536);
+    reads.push(new WeakRef(read));
+    reader.push(Buffer.from(read, 0, 1));
+    assert.equal(reader.next(), null);
+  }
+  // A WeakRef keeps its target until the task that made it is over.
+  await new Promise((done) => setImmediate(done));
+  gc();
+  const held = reads.filter((read) => read.deref()).length;
+  assert.ok(held < 5, `the memory of ${held} of 400 reads is held`);
+  assert.equal(reader.next(), null);
 });
 
 test("the browser specs' fake mail hosts: only with the e2e build and its runtime opt-in, only *.test names and mail ports", () => {

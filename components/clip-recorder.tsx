@@ -11,11 +11,16 @@ import { ArrowCounterClockwise, Monitor, Record, Stop, VideoCamera } from "@phos
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/lib/clip-media";
 import { useT } from "./i18n";
+import { confirmDiscard } from "./confirm-dialog";
 import { Modal } from "./ui";
 import { useAnnounced } from "./focus-after";
 
 type Phase = "choose" | "starting" | "recording" | "done";
-type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null };
+// What one recording holds open. `over`: released, also while the browser still
+// asked for the camera – what it grants after that is switched off at once.
+type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null; over: boolean };
+const newLive = (): Live => ({ streams: [], timer: null, draw: null, audio: null, over: false });
+const switchOff = (s: MediaStream) => s.getTracks().forEach((track) => track.stop());
 
 export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 
@@ -24,7 +29,14 @@ export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 // sound mixed).
 async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => void) {
   const media = navigator.mediaDevices;
-  const add = (s: MediaStream) => (live.streams.push(s), s);
+  const add = (s: MediaStream) => {
+    if (live.over) {
+      switchOff(s);
+      throw new Error("closed");
+    }
+    live.streams.push(s);
+    return s;
+  };
   const screen = source === "camera" ? null : add(await media.getDisplayMedia({ video: { frameRate: 30 }, audio: true }));
   screen?.getVideoTracks()[0]?.addEventListener("ended", onScreenEnd);
   // The microphone (and, for the camera, the picture): a refused
@@ -33,7 +45,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
   try {
     camera = add(await media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: source === "screen" ? false : { width: { ideal: 1280 }, height: { ideal: 720 } } }));
   } catch (error) {
-    if (source !== "screen") throw error;
+    if (source !== "screen" || live.over) throw error;
   }
   const sounds = [...(camera?.getAudioTracks() ?? []), ...(screen?.getAudioTracks() ?? [])];
   let sound: MediaStreamTrack[] = sounds.slice(0, 1);
@@ -85,7 +97,8 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
   return new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...sound]);
 }
 
-export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean; onClose: () => void; onUse: (clip: RecordedClip) => void | Promise<void>; useLabel?: string }) {
+// `aside`: the page shows the upload itself, so the dialog makes way for it.
+export function ClipRecorder({ open, onClose, onUse, useLabel, aside = false }: { open: boolean; onClose: () => void; onUse: (clip: RecordedClip) => void | Promise<void>; useLabel?: string; aside?: boolean }) {
   const t = useT();
   const [source, setSource] = useState<ClipSource>("camera");
   const [phase, setPhase] = useState<Phase>("choose");
@@ -94,18 +107,21 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const [clip, setClip] = useState<RecordedClip | null>(null);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
+  // Out of the way while the clip is used; it comes back when that failed.
+  const [away, setAway] = useState(false);
   const preview = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
-  const live = useRef<Live>({ streams: [], timer: null, draw: null, audio: null });
+  const live = useRef<Live>(newLive());
   const [stream, setStream] = useState<MediaStream | null>(null);
 
   const release = () => {
     const l = live.current;
+    l.over = true;
     if (l.timer !== null) window.clearInterval(l.timer);
     if (l.draw !== null) window.clearInterval(l.draw);
-    for (const s of l.streams) s.getTracks().forEach((track) => track.stop());
+    l.streams.forEach(switchOff);
     void l.audio?.close().catch(() => {});
-    live.current = { streams: [], timer: null, draw: null, audio: null };
+    live.current = newLive();
     setStream(null);
   };
   const reset = () => {
@@ -144,10 +160,13 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
     if (!type || !navigator.mediaDevices?.getUserMedia) return setError(t("Dieser Browser kann keine Videos aufnehmen.", "This browser cannot record video."));
     if (source !== "camera" && !navigator.mediaDevices.getDisplayMedia) return setError(t("Dieser Browser kann den Bildschirm nicht aufnehmen.", "This browser cannot record the screen."));
     setPhase("starting");
+    const mine = live.current;
     let tracks: MediaStream;
     try {
-      tracks = await captureFor(source, live.current, stop);
+      tracks = await captureFor(source, mine, stop);
     } catch {
+      // Closed meanwhile: nothing to say, and a new attempt may be running.
+      if (mine.over) return;
       release();
       setPhase("choose");
       return setError(
@@ -183,11 +202,17 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const use = async () => {
     if (!clip || busy) return;
     setBusy(true);
+    setAway(aside);
     try {
       await onUse(clip);
     } finally {
       setBusy(false);
+      setAway(false);
     }
+  };
+  const discardText = t("Aufnahme verwerfen?", "Discard the recording?");
+  const again = async () => {
+    if (await confirmDiscard(discardText)) reset();
   };
   const sources: { value: ClipSource; label: string; icon: React.ReactNode }[] = [
     { value: "camera", label: t("Kamera", "Camera"), icon: <VideoCamera size={18} /> },
@@ -198,7 +223,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   // Only the phase is said, never the running time.
   useAnnounced(phase === "recording" ? t("Aufnahme läuft", "Recording||running") : phase === "done" ? t("Aufnahme beendet", "Recording finished") : "", body);
   return (
-    <Modal sheet open={open} onClose={onClose} title={t("Clip aufnehmen", "Record a clip")} className="clip-recorder-dialog">
+    <Modal sheet open={open && !away} onClose={busy ? () => setAway(true) : onClose} dirty={!busy && (phase === "recording" || phase === "done")} discardText={discardText} title={t("Clip aufnehmen", "Record a clip")} className="clip-recorder-dialog">
       <div className="clip-recorder" ref={body}>
         {phase === "done" && clip ? (
           <>
@@ -207,7 +232,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
               {clipTime(clip.seconds)} · {(clip.file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB
             </small>
             <div className="modal-actions">
-              <button type="button" className="button" disabled={busy} onClick={reset}>
+              <button type="button" className="button" disabled={busy} onClick={() => void again()}>
                 <ArrowCounterClockwise size={16} /> {t("Neu aufnehmen", "Record again")}
               </button>
               <button type="button" className="button primary" disabled={busy} onClick={() => void use()}>

@@ -286,6 +286,9 @@ function RelationValue({ database, property, onChange }: { database: string; pro
       // Never saves the capture while a record is being looked for.
       e.preventDefault();
       if (records[active]) choose(records[active]);
+    } else if (e.key === "Escape") {
+      // The capture stays open (searchHoldsEscape) while there is text.
+      setQuery("");
     }
   };
   return (

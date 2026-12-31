@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { DeviceMobile } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { StatusBadge } from "./settings-ui";
 import { post } from "./sign-in-methods";
@@ -30,7 +31,9 @@ export function AppUnlocksRow() {
   }, [load]);
   if (!keys.length) return null;
   const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }));
-  const remove = async (id: string) => {
+  const remove = async ({ id, label }: AppUnlockKey) => {
+    const name = label || t("App", "App");
+    if (!(await confirmDanger(t(`„${name}“ entfernen? Die App fragt danach wieder nach PIN und Passwort.`, `Remove “${name}”? The app then asks for the PIN and password again.`), t("Entfernen", "Remove")))) return;
     setError("");
     try {
       setKeys((await post<{ keys: AppUnlockKey[] }>("app-unlock-remove", { id })).keys);
@@ -68,7 +71,7 @@ export function AppUnlocksRow() {
               </small>
             </span>
             {key.current && <StatusBadge tone="ok">{t("Dieses Gerät", "This device")}</StatusBadge>}
-            <button type="button" className="button compact" onClick={() => void remove(key.id)}>
+            <button type="button" className="button compact" onClick={() => void remove(key)}>
               {t("Entfernen", "Remove")}
             </button>
           </li>
