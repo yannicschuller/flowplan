@@ -9,7 +9,7 @@ import { withRowActivity } from "../../row-activity-context";
 import { requirePage } from "../../permissions";
 import { flushRelationChanges } from "../../relation-sync";
 import { assertRowAccess, visibleRows } from "../../row-access";
-import { assertFieldsWritable, hiddenFieldsFor, stripCells, unwritableFieldIds } from "../../field-access";
+import { assertFieldsWritable, hiddenFieldsFor, ruledFields, stripCells, unwritableFieldIds } from "../../field-access";
 import { isEncryptedPage } from "../../e2ee-server";
 import { behindJournalPin } from "../runner";
 import { computedCells, sortsEmpty } from "../../database";
@@ -32,7 +32,7 @@ import { personCell, personIds } from "../../person-values";
 import { databaseFields, recordValue, refId } from "./data";
 import { dryRun, SAMPLE_RECORD, SAMPLE_TEXT, StepError, type NodeImpl, type NodeRun } from "./types";
 import { withDefaults } from "../../field-defaults";
-import { clearedRequired, requiredMessage } from "../../field-required";
+import { clearedRequired, requiredMessage, withoutHiddenRules } from "../../field-required";
 
 type Cells = Record<string, unknown>;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -166,7 +166,10 @@ export const recordUpdate: NodeImpl = async (ctx) => {
     if (own?.size) values = Object.fromEntries(Object.entries(values).filter(([k]) => !own.has(k)));
     if (c.onlyEmpty) values = Object.fromEntries(Object.entries(values).filter(([k]) => isEmpty({ ...batch.row.cells, ...batch.patch }[k])));
     // A required property keeps its value (#443), as with row.update.
-    const cleared = clearedRequired(batch.fields, values, { ...batch.row.cells, ...batch.patch });
+    // Rules on properties hidden from the rule's or workflow's person do not
+    // count for what it changes (#1953).
+    const ruled = ctx.legacy ? withoutHiddenRules(batch.fields, ctx.legacy.rights?.hidden ?? new Set()) : await ruledFields(ctx.runner, batch.databasePage, batch.fields);
+    const cleared = clearedRequired(ruled, values, { ...batch.row.cells, ...batch.patch });
     if (cleared) throw new StepError(requiredMessage(cleared));
     const before = Object.fromEntries(Object.keys(values).map((k) => [k, { ...batch.row.cells, ...batch.patch }[k] ?? null]));
     Object.assign(batch.patch, values);
@@ -244,7 +247,7 @@ async function legacyCreate(ctx: NodeRun): Promise<{ port: string; output: unkno
     rid,
     c.database,
     // Properties without a value get their default (#411), as with row.create.
-    JSON.stringify(withDefaults(fields, cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
+    JSON.stringify(withDefaults(await ruledFields(who, page, fields), cells, { creator: who.id, timeZone: ctx.scope.timeZone })),
     Date.now() + (ctx.legacy?.created.n ?? 0),
     who.id,
     who.id,

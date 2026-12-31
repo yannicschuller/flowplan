@@ -598,6 +598,7 @@ const exact: Record<string, string> = {
   // Views, spaces and record documents through MCP (#921, #922, #925; lib/mcp-structure.ts, lib/mcp.ts).
   "Diese Ansicht filtert in einer Oder-Gruppe nach Eigenschaften, die du nicht sehen kannst. Ändere ihre Filter in Flowplan.": "This view filters in an “or” group on properties you cannot see. Change its filters in Flowplan.",
   "subGroupBy braucht groupBy und eine andere Eigenschaft.": "subGroupBy needs groupBy and another property.",
+  "Eine Bedingung für das Pflichtfeld verweist auf eine unbekannte Eigenschaft.": "A condition for the required property refers to an unknown property.",
   "Gib filters oder filterGroup an, nicht beides.": "Pass filters or filterGroup, not both.",
   "Zum Löschen nur databaseId, view und delete angeben.": "To delete, pass only databaseId, view and delete.",
   "Die letzte Ansicht einer Datenbank lässt sich nicht löschen.": "The last view of a database cannot be deleted.",

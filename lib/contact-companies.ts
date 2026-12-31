@@ -12,6 +12,7 @@ import { visibleRows } from "./row-access";
 import { cellText } from "./cell-text";
 import { toPlain } from "./inline-markdown";
 import { rowCreated } from "./automations";
+import { ruledFields } from "./field-access";
 import { withDefaults } from "./field-defaults";
 import type { Field, Identity, Page, Row } from "./types";
 
@@ -69,12 +70,13 @@ export async function companyIdsFor(user: Identity, fields: readonly Field[], na
     if (key) byName.set(key, byName.has(key) ? null : r.id);
   }
   let position = Date.now();
+  const ruled = await ruledFields(user, source.page, source.fields);
   for (const name of wanted) {
     const known = byName.get(fold(name));
     if (known) found.set(name, known);
     else if (known === undefined && create && source.canAdd) {
       const rid = id();
-      const cells = withDefaults(source.fields, { [source.title]: name.slice(0, 500) }, { creator: user.id, mode: "missing" });
+      const cells = withDefaults(ruled, { [source.title]: name.slice(0, 500) }, { creator: user.id, mode: "missing" });
       await run("INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)", rid, source.page.id, JSON.stringify(cells), position++, user.id, user.id);
       await rowCreated(user, source.page, rid);
       byName.set(fold(name), rid);

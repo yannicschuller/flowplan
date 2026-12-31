@@ -6,7 +6,7 @@ import { columnReading, parseCheckbox, readColumnDate, readColumnNumber, type Co
 import { isMultiPerson, personCell } from "./person-values";
 import { colorOptions } from "./option-colors";
 import { isTagField, syncTagFieldOptions, tagCells } from "./tag-fields";
-import { assertFieldsWritable } from "./field-access";
+import { assertFieldsWritable, ruledFields } from "./field-access";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import { all, id, one, onTransactionRollback, run, transaction, nowText } from "./db";
@@ -362,6 +362,7 @@ export async function importMarkdownRecords(
       await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(next), page.id);
     await syncTagFieldOptions(page.workspace_id);
     let updated = 0;
+    const ruled = await ruledFields(user, page, next);
     await forEachAsync(rows, async ({ file, cells, unread }, i) => {
       const rid = rowIds.get(file.path)!;
       const html = file.body ? await markdownToHtmlAsync(file.body, resolver(file.path)) : "";
@@ -379,7 +380,7 @@ export async function importMarkdownRecords(
       // An import: only properties the file does not carry get their default (#411).
       const text = html + unread.map((line) => `<p>${escaped(line)}</p>`).join("");
       const document = text ? storedDocument(text) : null;
-      const serialized = JSON.stringify(withDefaults(next, cells, { creator: user.id, mode: "missing" }));
+      const serialized = JSON.stringify(withDefaults(ruled, cells, { creator: user.id, mode: "missing" }));
       if (serialized.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",

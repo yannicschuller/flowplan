@@ -214,7 +214,7 @@ import { adminConfirmEmail, adminCreateAccount, adminResendWelcome } from "./acc
 import { adminChangeEmail } from "./email-change";
 import { renameMember } from "./member-name";
 import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
-import { cleanRequired } from "./field-required";
+import { cleanRequired, copiedRequiredRules } from "./field-required";
 import { isLdapAccount } from "./ldap-auth";
 import { validWorkspaceIcon } from "./workspace-icon";
 import { applyWorkspaceSetup, setupSummary, workspaceSetupSchema } from "./workspace-setup";
@@ -234,6 +234,8 @@ import {
   readableDatabase,
   mergeHiddenFields,
   publicHiddenFieldIds,
+  keepRequiredRules,
+  ruledFields,
   readOnlyFieldIds,
   stripCells,
   unwritableFieldIds,
@@ -849,7 +851,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
             const { settings, ...rest } = await database(p.id);
             // Not the spaces it applies in (#1879).
             moveVocabularySpaces(settings?.vocabulary);
-            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
+            return { ...rest, fields: await readablePickerFilters(user, await ruledFields(user, p, rest.fields)), ...(settings?.study || settings?.vocabulary ? { settings: { ...(settings.study ? { study: settings.study } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) } } : {}) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -2252,8 +2254,9 @@ async function runCommand(
                   .max(MAX_ARCHIVE_ROWS),
               })
               .parse(p.data);
-            const fields = d.database.fields.map((f) =>
-              copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds),
+            const fields = copiedRequiredRules(
+              d.database.fields.map((f) => copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds)),
+              rowIds,
             );
             // Exports from before #868: their options get their colours.
             fillOptionColors(fields);
@@ -3779,6 +3782,8 @@ async function runCommand(
         // "Filter beim Auswählen" of relations (#1709): only conditions that
         // work, and those hidden from this person as they were.
         await keepPickerFilters(user, await write(), fields, d.fields);
+        // "Pflichtfeld" with conditions (#1953): the same for its conditions.
+        await keepRequiredRules(user, await write(), fields, d.fields);
         // A new option written like another one of its property (case and
         // accents aside) would be a second "Erledigt" (#423).
         const twin = duplicateNewOptions(fields, d.fields);
@@ -3919,7 +3924,7 @@ async function runCommand(
         // options take theirs along.
         cleanDefaults(fields, optionRenamesSchema.parse(b.optionRenames ?? []));
         // "Pflichtfeld" (#443): only where the property can be required.
-        cleanRequired(fields);
+        cleanRequired(fields, d.fields);
         await validateDatabaseRelations(user, await write(), fields, d.fields);
         await validateTicketPrefix(await write(), fields);
         for (const v of views) {
@@ -4143,7 +4148,7 @@ async function runCommand(
                 Object.fromEntries(Object.entries(b.filterCells as Record<string, unknown>).filter(([key]) => !(key in given))),
               )
             : {};
-        const withDefault = withDefaults((await database(pid())).fields, { ...fromTemplate, ...fromFilters, ...given }, {
+        const withDefault = withDefaults(await ruledFields(user, await write(), (await database(pid())).fields), { ...fromTemplate, ...fromFilters, ...given }, {
           creator: user.id,
           timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
           now: historical ?? creationTime(b.createdAt),
@@ -4501,6 +4506,7 @@ async function runCommand(
         // and birthdays repeat, as for records typed in.
         const contactsImport = await isContactsDatabase(pid());
         // One "imported" entry per record in its activity (#1091).
+        const ruledImport = await ruledFields(user, await write(), importFields);
         await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
           const cells = contactsImport ? deriveContactCells(importFields, {}, imported[i], Object.keys(imported[i])) : imported[i];
           const rid = newIds.get(i)!;
@@ -4516,7 +4522,7 @@ async function runCommand(
             // file has no column for get their default (#411); an empty
             // value of a column stays empty.
             JSON.stringify(
-              withDefaults(importFields, await tagCells(user, await write(), importFields, cells, false), {
+              withDefaults(ruledImport, await tagCells(user, await write(), importFields, cells, false), {
                 creator: user.id,
                 timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
                 mode: "missing",

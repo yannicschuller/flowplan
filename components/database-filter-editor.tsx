@@ -112,8 +112,9 @@ export function FilterConditionFields({
   patch: (values: Partial<Filter>) => void;
   remove?: ReactNode;
   compact?: boolean;
-  // How "Me" is offered where no view is saved (the relation picker).
-  meName?: string;
+  // How "Me" is offered where no view is saved (the relation picker); null:
+  // not at all (a rule that is the same for everyone).
+  meName?: string | null;
 }) {
   const t = useT();
   // Relative conditions and date conditions on date properties keep a time
@@ -163,7 +164,7 @@ export function FilterConditionFields({
       : field && ["select", "multiselect"].includes(field.type)
         ? (field.options || []).map((value) => ({ value, name: value }))
         : field && ["person", "created_by", "updated_by"].includes(field.type)
-          ? [{ value: ME_FILTER, name: meName ?? t("Ich (wer die Ansicht ansieht)", "Me (whoever views it)") }, ...members.map((m) => ({ value: m.id, name: m.name }))]
+          ? [...(meName === null ? [] : [{ value: ME_FILTER, name: meName ?? t("Ich (wer die Ansicht ansieht)", "Me (whoever views it)") }]), ...members.map((m) => ({ value: m.id, name: m.name }))]
           : field?.type === "checkbox"
             ? [
                 { value: "true", name: t("Abgehakt", "Checked") },
@@ -437,7 +438,11 @@ export default function DatabaseFilterEditor({
   onClose,
   me,
   start,
+  rule = false,
 }: {
+  // The conditions of a required property (#1953,
+  // components/field-required.tsx) instead of a view's filters.
+  rule?: boolean;
   view: View;
   version: number;
   fields: Field[];
@@ -529,6 +534,7 @@ export default function DatabaseFilterEditor({
           members={members}
           zones={zones}
           filterNow={filterNow}
+          meName={rule ? null : undefined}
           patch={(values) => patch(path, values)}
           remove={
             <button
@@ -548,7 +554,9 @@ export default function DatabaseFilterEditor({
     const depth = path.length + 1,
       label = path.length
         ? t(`Filtergruppe ${path.map((i) => i + 1).join(".")}`, `Filter group ${path.map((i) => i + 1).join(".")}`)
-        : t("Alle Filter", "All filters");
+        : rule
+          ? t("Bedingungen", "Conditions")
+          : t("Alle Filter", "All filters");
     return (
       <fieldset
         className="advanced-filter-group"
@@ -586,7 +594,9 @@ export default function DatabaseFilterEditor({
         </div>
         {node.rules.length === 0 && (
           <p className="muted">
-            {t("Diese Gruppe enthält noch keine Bedingungen und schränkt die Ergebnisse nicht ein.", "This group has no conditions yet and does not limit the results.")}
+            {rule && !path.length
+              ? t("Ohne Bedingung ist die Eigenschaft in jedem Eintrag Pflicht.", "Without a condition the property is required in every record.")
+              : t("Diese Gruppe enthält noch keine Bedingungen und schränkt die Ergebnisse nicht ein.", "This group has no conditions yet and does not limit the results.")}
           </p>
         )}
         {node.rules.map((rule, index) =>
@@ -648,7 +658,9 @@ export default function DatabaseFilterEditor({
   return (
     <div className="advanced-filter-editor">
       <p className="muted">
-        {t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
+        {rule
+          ? t("Die Eigenschaft ist nur in Einträgen Pflicht, die zu diesen Bedingungen passen. Gespeichert wird mit der Eigenschaft.", "The property is required only in records that match these conditions. They are saved with the property.")
+          : t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
       </p>
       <div className="filter-preview" role="status">
         {rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
@@ -689,7 +701,7 @@ export default function DatabaseFilterEditor({
             setDirty(true);
           }}
         >
-          {t("Alle Filter entfernen", "Remove all filters")}
+          {rule ? t("Alle Bedingungen entfernen", "Remove all conditions") : t("Alle Filter entfernen", "Remove all filters")}
         </button>
         <button type="button" className="button" onClick={onClose}>
           {editable ? t("Abbrechen", "Cancel") : t("Schließen", "Close")}

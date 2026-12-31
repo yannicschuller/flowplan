@@ -27,7 +27,7 @@ Relations, rollups and formulas are described under [Properties, formulas and ro
 
 ### Several people {since=0.11.6}
 
-Turn on **Several people** in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips: type a name, Enter adds the person, ✕ or Backspace removes them again. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as "contains" and "is empty", CSV, the API and MCP work with the whole list. When a rule or workflow notifies "the people of the property" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first.
+Turn on **Several people** in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as "contains" and "is empty", CSV, the API and MCP work with the whole list. When a rule or workflow notifies "the people of the property" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first.
 
 ### Properties in a record {since=0.11.6}
 
@@ -37,10 +37,10 @@ An opened record (side peek, full page, phone) shows each property as a compact 
 
 ### Collapsing properties in a record
 
-Below a record's title, the **Properties** arrow folds the properties into one line: the two or three most relevant values as small chips (status first, then selects, dates and people) and “+4 properties”. A tap on the line opens it again. The record's content moves up – especially useful on a phone.
+Below a record's title, the **Properties** arrow folds the properties into one line: the two or three most relevant values as small chips (status first, then selects, dates and people) and “+4 properties”. A tap on the line opens it again.
 
 - The choice applies to **all records of the database** and is stored in your account, **separately for phone and computer**: collapsing on the phone leaves everything visible on the computer.
-- Without a choice of your own, properties are expanded on a computer; on a phone they are collapsed as soon as the record shows more than four properties. A record you have just created always opens expanded so you can fill it in.
+- Without a choice of your own, properties are expanded on a computer; on a phone they are collapsed as soon as the record shows more than four properties. A record you have just created always opens expanded.
 - Collapsing changes no values and no permissions and only applies to you. Printing and exports always show all properties – unless you turn them off in the [print options](/print-and-pdf#print-and-pdf).
 - Ordinary pages have the same in the [bar with tags and properties](/page-tags#collapsing-the-bar).
 - **Related pages** below the properties folds the same way; folded (the default), the line shows only the count, e.g. “Related pages · 3”. Flowplan remembers this choice per database in your account too. {since=0.11.6}
@@ -53,7 +53,7 @@ In a property's settings (click the column header), **Default value** sets what 
 - **Dynamic:** **Today** for a date without time, **Now** for one with time; **Creator** for a person – whoever creates the record.
 - **When:** only when a record is **created** and the value is missing or empty – in a table, board or any other view, through [forms](/forms) (also for hidden questions and those left empty; an anonymous answer has no creator), automations and [workflows](/workflows), quick capture, [inbound e-mail](/inbound-email), share links, MCP and the API. Values of a [record template](/templates#record-templates) come first. **Existing records never change** – not even when you set a new default.
 - **Import:** CSV, Markdown and vCard imports fill only properties the file has no column for. If a column is empty in a row, the value stays empty – that is what the file says. Copies, restores, duplicates, repeating records and syncs with calendars, issue trackers or LDAP keep what they bring.
-- Records created **offline** show their defaults right away; **Today** and **Now** count from the moment you created the record, not from when it was sent.
+- Records created **offline** show their defaults right away; **Today** and **Now** count from their creation.
 - When an option is renamed, the default follows; when it is deleted or the type changes, the default goes.
 - **API and MCP:** `database.update` accepts and returns `defaultValue` per property: `{"kind": "value", "value": "Open"}`, `{"kind": "now"}` or `{"kind": "creator"}`.
 
@@ -67,23 +67,30 @@ In a property's settings, switch on **Required – Cannot be empty**. It's avail
 - **When you switch it on**, the settings show how many records have no value yet. They stay as they are until you fill them in.
 - **In forms**, a required property is automatically a required question.
 
+**Only in some records** {since=0.18.0}: **Only if …** below the switch takes conditions on other properties, combined with And, Or and groups as in [filters](/views). “Quantity” is then required only when Type is “Price”.
+
+- A change that makes an empty property required is saved anyway; the property is marked **Value missing**.
+- Forms ask it as required while the answers match.
+- Conditions can't use computed properties such as formulas and rollups. If a property is deleted, its condition goes; without the last one, **Required** switches off.
+- If you may not read a property a condition uses, the rule does not apply to you.
+
 ### Finding and creating options {since=0.11.1}
 
 Click a select or multi-select cell in the table – or the value in a record or the feed – and the list of options opens with a search field.
 
-- **Typing filters:** case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, <kbd>Enter</kbd> picks, <kbd>Esc</kbd> closes without a change. On a phone, tap the option.
-- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option to the property (with the next colour in turn, as in the settings) and sets it on the record right away.
+- **Typing filters:** case and accents do not matter (“cafe” finds “Café”); options starting with what you typed come first. Arrow keys move, <kbd>Enter</kbd> picks, <kbd>Esc</kbd> closes without a change.
+- **New option:** if what you typed does not exist yet, the list shows **Create “…”** – <kbd>Enter</kbd> or a tap adds the option to the property and sets it on the record right away.
 - **Multi-select:** the list stays open after each pick so you can look for the next option. <kbd>Esc</kbd> closes.
-- **Deselecting:** what is chosen shows as chips above the search field when it opens – even with long lists, without scrolling. ✕ on a chip removes the value. With the keyboard: <kbd>Backspace</kbd> in the empty search field removes the last chosen value (for a select it clears the field); <kbd>←</kbd> goes from the empty search field to the chips, <kbd>←</kbd> and <kbd>→</kbd> move between them, <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the chip you are on. Like any change to a record, it can be undone.
+- **Deselecting:** what is chosen shows as chips above the search field. ✕ on a chip removes the value. With the keyboard, <kbd>Backspace</kbd> in the empty search field removes the last one; <kbd>←</kbd> and <kbd>→</kbd> move between the chips, <kbd>Delete</kbd> removes the one you are on. It can be undone.
 - **Who can create:** only people who may change the database's properties. Everyone else who edits records (for example in a [linked database](/views#linked-databases)) only finds existing options; readers change nothing.
-- An option that exists in another spelling (“done” next to “Done”) is not created twice – the existing one is picked. Options are at most 100 characters long.
+- An option that exists in another spelling (“done” next to “Done”) is not created twice. Options are at most 100 characters long.
 - **From text:** {since=0.16.0} a text property turned into a select brings its values as options.
 
 ### Option colours
 
-Every option of a select or multi-select can have its own colour – grey, blue, green, red, yellow, orange, purple, pink or teal, the same colours as [tags](/page-tags). The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.
+Every option of a select or multi-select can have its own colour, the same nine as [tags](/page-tags). The colour shows wherever the value appears: table, board columns, list, gallery, feed, groups, filters, in the record, in forms (multi-selects) and on published pages.
 
-- **Changing it:** in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. It is saved at once; **Undo** in the notice brings the old colour back.
+- **Changing it:** in the property's settings (click the column header), every option is listed as a chip below the options – click one to pick its colour. Faster, on the value itself: right-click a chip in the table or the header of a board column and choose a colour. **Undo** in the notice brings the old colour back.
 - **New options** get the next free colour in turn by themselves – whether you type them in the settings, add a board column, [create them while picking](#finding-and-creating-options) or they come in through an import, the API, a template or AI; “Done”, “In progress”, “High” and “Medium” stay green, blue, red and yellow. {since=0.13.2} A renamed option keeps its colour.
 - **Order:** {since=0.14.3} drag an option's handle or press <kbd>Alt</kbd>+arrows; board columns and sorting follow.
 - **Assign colours automatically** colours all options of the property in turn at once (replacing the colours set so far). **Undo** next to it or closing without saving discards it, **Save** keeps it.

@@ -17,7 +17,7 @@ import { requirePage } from "./permissions";
 import { rowGrants, rowRoleResolver } from "./row-access";
 import { parentField } from "./subtasks";
 import { HttpError } from "./auth";
-import { assertFieldsWritable } from "./field-access";
+import { assertFieldsWritable, ruledFields } from "./field-access";
 import { replaceRowDocument } from "./row-documents";
 import { relationPairs } from "./relation-sync";
 import { parseAliases } from "./page-aliases";
@@ -318,7 +318,7 @@ export async function validateCellPatch(
   if (JSON.stringify(result).length > 200000)
     throw new HttpError(413, "Änderung zu groß.");
   // A required property keeps its value (#443) – on an existing record.
-  if (before) assertRequiredKept(fields, result, before);
+  if (before) assertRequiredKept(await ruledFields(user, page, fields), result, before);
   return result;
 }
 // The values a filtered view asks a new record for (#828, lib/filter-cells.ts),
@@ -343,7 +343,8 @@ export async function validFilterCells(
   return out;
 }
 // Clearing a required property (#443, lib/field-required.ts) is refused; a
-// value that was already empty may stay so. `before`: the stored cells.
+// value that was already empty may stay so. `before`: the stored cells;
+// `fields`: with the rules that count for the person (ruledFields).
 export function assertRequiredKept(fields: Field[], patch: Record<string, unknown>, before: Record<string, unknown>) {
   const cleared = clearedRequired(fields, patch, before);
   if (cleared) throw new HttpError(400, requiredMessage(cleared));
@@ -494,7 +495,10 @@ export async function bulkRows(
   const snapshotId = await databaseSnapshot(user, page),
     mapping = new Map(source.map((r) => [r.id, id()]));
   // Required properties (#443): none of the records loses its value.
-  if (patch) for (const row of source) assertRequiredKept(fields, patch, JSON.parse(row.cells));
+  if (patch) {
+    const ruled = await ruledFields(user, page, fields);
+    for (const row of source) assertRequiredKept(ruled, patch, JSON.parse(row.cells));
+  }
   for (const row of source) {
     if (operation === "update") {
       const cells = { ...JSON.parse(row.cells), ...patch };
