@@ -26,7 +26,12 @@ async function chat(page: Page) {
     return messageId;
   };
   // In its own workspace: only there the live signals of this chat arrive.
-  return { channelId, send, address: `/?workspace=${workspaceId}#chat/${channelId}` };
+  const open = async () => {
+    await page.goto(`/#workspace=${workspaceId}`);
+    await expect(page.locator(".workspace-switch").first()).toContainText("Chat und Tastatur", { timeout: 60_000 });
+    await page.goto(`/#chat/${channelId}`);
+  };
+  return { send, open };
 }
 // Inside the part above the keyboard.
 const visible = (page: Page, selector: string) =>
@@ -41,10 +46,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
   test(`a conversation keeps its newest messages with the keyboard (${size.width} px)`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(size);
-    const { address, send } = await chat(page);
+    const { open, send } = await chat(page);
     // Long enough to scroll on an iPad as well.
     for (let i = 1; i <= 40; i++) await send(i < 40 ? `Nachricht ${i}\nmit einer zweiten\nund einer dritten Zeile` : "Nachricht 40");
-    await page.goto(address);
+    await open();
     const list = ".chat-main .chat-messages";
     await expect(page.getByText("Nachricht 40", { exact: true })).toBeInViewport({ timeout: 60_000 });
     const field = page.locator(".chat-composer textarea").first();
@@ -74,10 +79,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
 
 test("a thread opens at its newest reply; head, field and Send stay in view with the keyboard", async ({ page }) => {
   test.setTimeout(120_000);
-  const { address, send } = await chat(page);
+  const { open, send } = await chat(page);
   const parent = await send("Worum es geht");
   for (let i = 1; i <= 25; i++) await send(`Antwort ${i}`, parent);
-  await page.goto(address);
+  await open();
   await page.locator(".chat-thread-link").click({ timeout: 60_000 });
   const list = ".chat-thread-messages";
   await expect(page.locator(list).getByText("Antwort 25", { exact: true })).toBeInViewport();
