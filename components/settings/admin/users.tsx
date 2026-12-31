@@ -44,6 +44,7 @@ import { SETTINGS_LEVELS, isSettingsLevel } from "@/lib/settings-level";
 import { useLevelName } from "../../settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { moduleLabels } from "@/lib/feature-block-texts";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
@@ -1197,12 +1198,14 @@ function UserDrawer({
   const [newEmail, setNewEmail] = useState<string | null>(null),
     [emailError, setEmailError] = useState(""),
     [emailBusy, setEmailBusy] = useState(false);
+  useInlineForm(newEmail !== null);
   // "Namen ändern …" (#975): locked where the name comes from SCIM, LDAP or SSO.
   const nameLock = data.managedNames?.[u.id] ?? null;
   const lockText = useNameLockText();
   const [newName, setNewName] = useState<string | null>(null),
     [nameError, setNameError] = useState(""),
     [nameBusy, setNameBusy] = useState(false);
+  useInlineForm(newName !== null);
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<{
     removed: { name: string }[];

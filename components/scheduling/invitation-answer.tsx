@@ -39,7 +39,14 @@ export function InvitationAnswer({ token }: { token: string }) {
       .then(setInv)
       .catch((e) => setError((e as Error).message));
   }, [token]);
+  // Emptied first: no old message beside the new one, and the same words
+  // are said again.
+  const begin = () => {
+    setError(null);
+    setSaved(null);
+  };
   const respond = async (response: MeetingResponse) => {
+    begin();
     try {
       await ask("/api/meet/respond", { t: token, response });
       setInv((i) => (i ? { ...i, response } : i));
@@ -49,6 +56,7 @@ export function InvitationAnswer({ token }: { token: string }) {
     }
   };
   const vote = async (slot: string, value: string) => {
+    begin();
     try {
       const { poll } = await ask<{ poll: Invitation["poll"] }>("/api/meet/vote", { t: token, votes: { [slot]: value } });
       setInv((i) => (i ? { ...i, poll } : i));
@@ -112,7 +120,9 @@ export function InvitationAnswer({ token }: { token: string }) {
                 </a>
               </p>
             )}
-            {saved && <p role="status">{saved}</p>}
+            <p className={saved ? undefined : "sr-only"} role="status">
+              {saved}
+            </p>
             {error && <p role="alert">{error}</p>}
           </>
         )}

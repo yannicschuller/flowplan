@@ -11,6 +11,8 @@ import { parseSettingsHash, settingsHash, settingsRouteFor, type SettingsArea, t
 import { anchorLevel, hiddenEntries, higherLevel, sectionMinLevel, withinLevel, type SettingsLevel } from "@/lib/settings-level";
 import { LevelDot, LevelMore, LevelNotice, LevelViewProvider } from "../settings-level";
 import { SettingsSkeleton } from "../skeleton";
+import { opensKeyboard } from "../dialog-focus";
+import { firstField, focusOn } from "../focus-after";
 import { useT } from "../i18n";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
@@ -245,6 +247,8 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
   const t = useT();
   const tx = useText();
   const heading = useRef<HTMLHeadingElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  const shownPlace = useRef("");
   // Levels (#294): "Trotzdem zeigen" shows this section up to a higher
   // level for now; another section starts at the person's level again.
   const [reveal, setReveal] = useState<{ section: string; level: SettingsLevel } | null>(null);
@@ -263,12 +267,27 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
       heading.current?.focus({ preventScroll: true });
       return;
     }
+    // Not from what was focused on the way (the section's tabs set the
+    // address too), and not again when only the level changed.
+    const from = document.activeElement;
+    const here = shownPlace.current === `${section.id}/${anchor}`;
+    shownPlace.current = `${section.id}/${anchor}`;
+    const focus = (el: HTMLElement | null) => {
+      const now = document.activeElement;
+      const free = !now || now === document.body || (!here && now === from && (!detail.current?.contains(now) || now.matches("a[href]")));
+      if (free && el) focusOn(el, { preventScroll: true });
+    };
     // The anchor may appear once the section has loaded its data.
     let tries = 0;
     const find = () => {
       const target = document.getElementById(anchor);
-      if (target) target.scrollIntoView({ block: "start" });
-      else if (tries++ < 20) timer = setTimeout(find, 150);
+      if (target) {
+        target.scrollIntoView({ block: "start" });
+        // The title of a group, the control of a row.
+        const control = firstField(target);
+        focus(document.getElementById(`${anchor}-title`) ?? (control && !opensKeyboard(control) ? control : target));
+      } else if (tries++ < 20) timer = setTimeout(find, 150);
+      else focus(heading.current);
     };
     let timer = setTimeout(find, 0);
     return () => clearTimeout(timer);
@@ -282,7 +301,7 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
     <Component />
   );
   return (
-    <div className="settings-detail" data-detail={section.id}>
+    <div ref={detail} className="settings-detail" data-detail={section.id}>
       <BackBar describePlace={describePlace} />
       <nav className="settings-breadcrumb" aria-label={t("Pfad", "Path")}>
         <a href={settingsHash({ area: "settings" })}>{title}</a>

@@ -73,9 +73,13 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
     setStep("details");
   };
   const toTimes = () => (inForm.current ? window.history.back() : setStep("time"));
-  // A new step is read out from its heading.
+  // A new step is read out from its heading; back at the times it is the
+  // picker's, once they are loaded.
+  const left = useRef(false);
   useEffect(() => {
-    if (step !== "time") heading.current?.focus();
+    if (step === "time") return;
+    left.current = true;
+    heading.current?.focus();
   }, [step]);
   const load = useCallback(async (from: number, to: number) => (await ask<{ starts: number[] }>(`slots?${query}&from=${from}&to=${to}`)).starts, [query]);
   const when = start !== null && zone ? formatWhen(start, offer.type.duration, zone, LOCALE_TAG) : "";
@@ -160,6 +164,7 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             onZone={setZone}
             lastDay={offer.lastDay}
             start={start}
+            takeFocus={left.current}
             onPick={(ms) => {
               setStart(ms);
               setError(null);

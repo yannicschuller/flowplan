@@ -1,7 +1,7 @@
 "use client";
 import { chartTextWidth } from "@/lib/chart-text";
 import { personIds } from "@/lib/person-values";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
@@ -10,6 +10,7 @@ import { Modal, api } from "./ui";
 import { cellText } from "@/lib/cell-text";
 import { doneRule, isDone, type Sprint } from "@/lib/database-settings-schema";
 import { ticketId } from "@/lib/ticket-ids";
+import { focusSoon } from "./focus-after";
 import { usePointerDrag, type DragPoint } from "./pointer-drag";
 import { keyboardStep } from "@/lib/pointer-drag";
 import { fieldWritable, recordWritable } from "@/lib/record-rights";
@@ -66,6 +67,7 @@ export function DatabaseSprints({
   const [status, setStatus] = useState("");
   const startDrag = usePointerDrag();
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const run = async (b: Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -105,7 +107,13 @@ export function DatabaseSprints({
   const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
   const move = async (row: Row, target: string) => {
     if (target === sprintOf(row)) return;
+    // The record goes to another section's list, and what moved it with it:
+    // the focus follows to the same control there.
+    const from = document.activeElement;
+    const place = (control: string) => `[data-sprint-row="${CSS.escape(row.id)}"] ${control}`;
+    const control = [".sprint-row-handle", ".sprint-row-move select"].find((c) => from?.matches(place(c)));
     await run({ action: "row.update", rowId: row.id, version: row.version, cells: { [field.id]: target } });
+    if (control) focusSoon(() => root.current?.querySelector(place(control)), from);
   };
   // The sections in order: the open sprints, then the backlog.
   const zones = [...open.map((s) => ({ key: s.id, name: s.name })), { key: "backlog", name: t("Backlog", "Backlog") }];
@@ -167,6 +175,7 @@ export function DatabaseSprints({
         {items.map((r) => (
           <li
             key={r.id}
+            data-sprint-row={r.id}
             data-done={isDone(rule, r.cells)}
             data-lifted={lifted?.id === r.id ? "" : undefined}
             onPointerDown={(e) => {
@@ -227,7 +236,7 @@ export function DatabaseSprints({
   const sum = (items: Row[]) => items.reduce((s, r) => s + pts(r), 0);
   const unit = pointsField ? pointsField.name : t("Einträge", "records");
   return (
-    <div className="sprints">
+    <div className="sprints" ref={root}>
       <div className="sprints-bar">
         {editable && (
           <label>
@@ -468,10 +477,14 @@ function Velocity({ sprints, unit }: { sprints: Sprint[]; unit: string }) {
       </header>
       <div className="velocity-bars">
         {closed.map((s) => (
-          <div key={s.id} className="velocity-bar" title={`${s.name}: ${s.completed ?? 0}/${s.committed ?? 0}`}>
+          <div key={s.id} className="velocity-bar" role="img" aria-label={t(`${s.name}: ${s.completed ?? 0} von ${s.committed ?? 0} erledigt`, `${s.name}: ${s.completed ?? 0} of ${s.committed ?? 0} completed`)} title={`${s.name}: ${s.completed ?? 0}/${s.committed ?? 0}`}>
             <span className="velocity-committed" style={{ height: `${((s.committed ?? 0) / max) * 100}%` }} />
             <span className="velocity-completed" style={{ height: `${((s.completed ?? 0) / max) * 100}%` }} />
-            <small>{s.name}</small>
+            <small>
+              {s.name}
+              <br />
+              {s.completed ?? 0}/{s.committed ?? 0}
+            </small>
           </div>
         ))}
       </div>

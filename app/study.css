@@ -266,6 +266,8 @@
   box-shadow: var(--shadow);
   touch-action: none;
   user-select: text;
+  /* Takes the focus with each new card; nothing is done on it itself. */
+  outline: none;
   transition: transform 180ms ease-out, border-color 120ms;
   cursor: pointer;
 }

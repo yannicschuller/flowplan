@@ -40,6 +40,7 @@ import type { StepUpMethods } from "@/lib/step-up";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, type SidebarMode } from "@/lib/journal-nav";
 import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, dayTitle, validDayTitlePattern, type DayTitleFormat } from "@/lib/journal-title";
 import dynamic from "next/dynamic";
+import { focusAdded, focusSoon } from "./focus-after";
 
 // The AI summary of a review (Markdown rendering): loaded when asked for.
 const JournalAiSummary = dynamic(() => loadView(() => import("./journal-ai-summary").then((m) => m.JournalAiSummary), { quiet: true }), { ssr: false });
@@ -631,7 +632,12 @@ export function JournalSettingsDialog({
                       type="button"
                       className="chip"
                       disabled={trackers.length >= 12}
-                      onClick={() => setTrackers([...trackers, { ...suggestion, id: idFor(suggestion.name) }])}
+                      onClick={(e) => {
+                        // The chosen chip goes: on to the others.
+                        const chips = e.currentTarget.parentElement;
+                        focusSoon(() => chips?.querySelector("button:enabled"), document.body);
+                        setTrackers([...trackers, { ...suggestion, id: idFor(suggestion.name) }]);
+                      }}
                     >
                       <Plus size={12} /> {suggestion.name}
                     </button>
@@ -640,7 +646,11 @@ export function JournalSettingsDialog({
                   type="button"
                   className="chip"
                   disabled={trackers.length >= 12}
-                  onClick={() => setTrackers([...trackers, { id: idFor("tracker"), name: t("Neuer Tracker", "New tracker"), kind: "scale" }])}
+                  onClick={(e) => {
+                    const block = e.currentTarget.closest(".journal-tracker-add")?.parentElement;
+                    focusAdded(() => block?.querySelector(".js-trackers")?.children);
+                    setTrackers([...trackers, { id: idFor("tracker"), name: t("Neuer Tracker", "New tracker"), kind: "scale" }]);
+                  }}
                 >
                   <Plus size={12} /> {t("Eigener", "Custom")}
                 </button>

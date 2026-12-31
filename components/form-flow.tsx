@@ -3,14 +3,16 @@
 // text blocks, pages with a progress bar, and – for signed-in people – a
 // draft to continue later. Also the shared thank-you screen (placeholders,
 // redirect) and the draft hook used by forms and surveys.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import FormQuestions from "./form-questions";
+import { focusOn, useFocusOnChange } from "./focus-after";
 import type { SuggestSource } from "./form-suggest-input";
 import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, withRequiredProperties, type FormConfig, type FormItem } from "@/lib/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/lib/form-logic";
+import { prefersReducedMotion } from "@/lib/motion";
 import type { Field } from "@/lib/types";
 
 // After a failed check (#716): the first invalid question is scrolled into
@@ -22,7 +24,7 @@ export function focusFirstError(root: HTMLElement | null) {
   const control = group.querySelector<HTMLElement>(
     'input:not([type="hidden"]):not([hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
   );
-  group.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  group.scrollIntoView?.({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   if (control) control.focus({ preventScroll: true });
   else {
     group.tabIndex = -1;
@@ -38,6 +40,29 @@ export function useFocusFirstError() {
     if (attempt) focusFirstError(root.current);
   }, [attempt]);
   return { root, failed: () => setAttempt((n) => n + 1) };
+}
+
+// "Weiter" and "Zurück": the heading of the page that came takes the focus,
+// and the page is read from its top. Without a title of its own the heading
+// is for screen readers only.
+export function usePageHeading(pageKey: string) {
+  const ref = useFocusOnChange<HTMLHeadingElement>(pageKey);
+  const shown = useRef(pageKey);
+  useEffect(() => {
+    if (shown.current === pageKey) return;
+    shown.current = pageKey;
+    window.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [pageKey]);
+  return ref;
+}
+export function PageHeading({ ref, title, at, count }: { ref: React.Ref<HTMLHeadingElement>; title?: string; at: number; count: number }) {
+  const t = useT();
+  if (!title && count < 2) return null;
+  return (
+    <h2 ref={ref} tabIndex={-1} className={title ? "survey-page-title" : "sr-only"}>
+      {title || t(`Seite ${at + 1} von ${count}`, `Page ${at + 1} of ${count}`)}
+    </h2>
+  );
 }
 
 export type Draft = { cells: Record<string, unknown>; page: number } | null;
@@ -123,8 +148,14 @@ export function FormThanks({
     return () => clearTimeout(timer);
   }, [target, delay, preview]);
   const Heading = heading;
+  // Takes the place of the form with the button that sent it.
+  const done = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (done.current) focusOn(done.current);
+  }, []);
+  const messageId = useId();
   return (
-    <div className={survey ? "survey-done" : "success"} role="status">
+    <div className={survey ? "survey-done" : "success"}>
       {survey ? (
         <span className="survey-done-check">
           <Check weight="bold" />
@@ -132,8 +163,10 @@ export function FormThanks({
       ) : (
         <Check />
       )}
-      <Heading>{fillPlaceholders(title, answer)}</Heading>
-      {message && <p className="form-thanks-text">{fillPlaceholders(message, answer)}</p>}
+      <Heading ref={done} tabIndex={-1} aria-describedby={message ? messageId : undefined}>
+        {fillPlaceholders(title, answer)}
+      </Heading>
+      {message && <p id={messageId} className="form-thanks-text">{fillPlaceholders(message, answer)}</p>}
       {children}
       {target && (
         <p className="muted small">
@@ -207,10 +240,8 @@ export function FormFlow({
     if (Object.keys(mine).length) invalid.failed();
     return !Object.keys(mine).length;
   };
-  const go = (index: number) => {
-    setPageKey(pages[index].key);
-    window.scrollTo?.({ top: 0, behavior: "smooth" });
-  };
+  const heading = usePageHeading(pageKey);
+  const go = (index: number) => setPageKey(pages[index].key);
   const progress = pages.length > 1 ? Math.round((at / pages.length) * 100) : 0;
   const questions = (list: FormItem[]) =>
     list.map((item) =>
@@ -282,7 +313,7 @@ export function FormFlow({
           <span style={{ width: `${progress}%` }} />
         </div>
       )}
-      {page?.title && <h2 className="survey-page-title">{page.title}</h2>}
+      <PageHeading ref={heading} title={page?.title} at={at} count={pages.length} />
       {questions(page?.items || [])}
       {error && (
         <p className="error" role="alert">

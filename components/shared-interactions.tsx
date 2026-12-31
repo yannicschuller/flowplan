@@ -12,6 +12,7 @@ import { CellInput, FieldLabel, type CellFile } from "./cell-input";
 import type { SharedComment } from "@/lib/shared-content";
 import type { Field, Row } from "@/lib/types";
 import { compressImage } from "@/lib/image-compress";
+import { useInlineForm } from "./focus-after";
 const SharedEditor = dynamic(() => loadView(() => import("./shared-editor")), { ssr: false });
 type Content = {
   pageId: string;
@@ -53,8 +54,11 @@ export function SharedInteractions({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [status, setStatus] = useState(""),
+    // What the message is about: it stands there, not below all comments.
+    [about, setAbout] = useState("save"),
     [newTitle, setNewTitle] = useState(""),
     [uploaded, setUploaded] = useState<CellFile[]>([]);
+  const inline = useInlineForm(editing);
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
   versionRef.current = data.version;
@@ -69,6 +73,7 @@ export function SharedInteractions({
     },
   });
   async function upload(original: File) {
+    setAbout("save");
     setError("");
     const file = await compressImage(original);
     const form = new FormData();
@@ -89,8 +94,9 @@ export function SharedInteractions({
       return null;
     }
   }
-  async function send(payload: Record<string, unknown>) {
+  async function send(payload: Record<string, unknown> & { action: string }) {
     setBusy(true);
+    setAbout(payload.action);
     setError("");
     setStatus("");
     try {
@@ -116,7 +122,9 @@ export function SharedInteractions({
   }
   async function startEdit() {
     setBusy(true);
+    setAbout("save");
     setError("");
+    setStatus("");
     try {
       const query = new URLSearchParams({
         pageId: data.pageId,
@@ -138,6 +146,17 @@ export function SharedInteractions({
       setBusy(false);
     }
   }
+  const message = (action: string) =>
+    about === action && (
+      <>
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+        {status && <p role="status">{status}</p>}
+      </>
+    );
   return (
     <section className="shared-interactions">
       {/* What this share link allows its visitor (#525): a full sentence, not "Your link: Read". */}
@@ -152,12 +171,12 @@ export function SharedInteractions({
         {data.locked && t(" Die Seite ist schreibgeschützt.", " The page is read-only.")}
       </p>
       {data.role === "editor" && !data.locked && !editing && (
-        <button className="button" disabled={busy} onClick={startEdit}>
+        <button ref={inline.opener} className="button" disabled={busy} onClick={startEdit}>
           {data.canEditContent || data.rowId ? t("Inhalt bearbeiten", "Edit content") : t("Titel bearbeiten", "Edit title")}
         </button>
       )}
       {editing && (
-        <div className="shared-edit-form">
+        <div ref={inline.form} className="shared-edit-form">
           {!data.rowId && (
             <label>
               {t("Seitentitel", "Page title")}
@@ -228,6 +247,7 @@ export function SharedInteractions({
                   try {
                     await live.flush();
                   } catch (e) {
+                    setAbout("save");
                     setError((e as Error).message);
                     return;
                   }
@@ -269,13 +289,17 @@ export function SharedInteractions({
             <button
               className="button"
               disabled={busy}
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setError("");
+                setEditing(false);
+              }}
             >
               {t("Abbrechen", "Cancel")}
             </button>
           </div>
         </div>
       )}
+      {message("save")}
       {data.role === "editor" && !data.locked && data.titleField && (
         <form
           className="shared-new-record"
@@ -310,6 +334,7 @@ export function SharedInteractions({
           </button>
         </form>
       )}
+      {message("create")}
       {guestComments && !data.commentsOff && (
         <>
           <h2>{t("Kommentare zur Freigabe", "Comments on this share")}</h2>
@@ -342,6 +367,7 @@ export function SharedInteractions({
             {t("Dein Name", "Your name")}
             <input
               aria-label={t("Dein Name", "Your name")}
+              autoComplete="name"
               required
               maxLength={80}
               value={name}
@@ -366,12 +392,7 @@ export function SharedInteractions({
           </button>
         </form>
       )}
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
-      {status && <p role="status">{status}</p>}
+      {message("comment")}
     </section>
   );
 }

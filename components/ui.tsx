@@ -336,7 +336,8 @@ export function Modal({
             // The toast's action ("Rückgängig" after starting a timer in a
             // record, #1030) sits above the dialog and takes clicks
             // (app/globals.css .toast): pressing it keeps the dialog open.
-            if (event.target instanceof Element && event.target.closest(".toast")) event.preventDefault();
+            // The find bar is drawn into the dialog from outside of it.
+            if (event.target instanceof Element && event.target.closest(".toast, .find-bar")) event.preventDefault();
           }}
           onEscapeKeyDown={(event) => {
             onEscapeKeyDown?.(event);

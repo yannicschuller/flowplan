@@ -67,9 +67,11 @@ test("version history marks manual versions and shows word-level changes since a
     path: `test-results/version-history-verification/${testInfo.project.name}-diff.png`,
   });
   // A single paragraph comes back; the editor gets it live.
-  await diff.getByRole("button", { name: "Wiederherstellen" }).click();
+  await diff.getByRole("button", { name: "Wiederherstellen: Der Hund bellt laut" }).click();
   await expect.poll(html, { timeout: 15000 }).toContain("Der Hund bellt laut");
   await expect(changes.getByText(/1 Absatz\/Absätze wiederhergestellt/)).toBeVisible();
+  // The focus stays in the dialog when the pressed button is gone (#2025).
+  expect(await changes.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await changes.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(editor).toContainText("Der Hund bellt laut");

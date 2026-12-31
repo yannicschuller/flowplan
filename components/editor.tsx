@@ -93,6 +93,8 @@ import {
 } from "@/lib/block-ids";
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast, showUndo } from "./toast";
+import { opensKeyboard } from "./dialog-focus";
+import { useNextRow } from "./focus-after";
 import { documentStoreName, DOCUMENT_FORMAT, formatHeaders } from "@/lib/document-format";
 import { markUnsent, rescueOlderGenerations } from "./unsent-rescue";
 import { accountHeaders, openWriter, type Writer } from "./unsent-store";
@@ -768,6 +770,16 @@ function DocumentEditor({
   const suggestingRef = useRef(false);
   suggestingRef.current = suggesting && editable;
   const [suggestionList, setSuggestionList] = useState(false);
+  // Accepted or rejected, a suggestion's row goes: the same button of the next
+  // one has the focus, after the last one the text (not on a touch screen,
+  // where that opens the keyboard).
+  const suggestionBar = useRef<HTMLDivElement>(null);
+  const suggestionButton = useRef("");
+  const nextSuggestion = useNextRow(() => {
+    const buttons = suggestionBar.current?.querySelectorAll<HTMLElement>(`.suggestion-actions ${suggestionButton.current || "button"}`);
+    const text = editor && !editor.isDestroyed ? editor.view.dom : null;
+    return buttons?.length || !text || opensKeyboard(text) ? buttons : [text];
+  });
   const [syncedPicker, setSyncedPicker] = useState<
     { id: string; preview: string; origin: string }[] | null
   >(null);
@@ -1383,6 +1395,8 @@ function DocumentEditor({
         attributes: {
           class: "document-editor",
           "aria-label": t("Dokumentinhalt", "Document content"),
+          // Tab indents. (In a record Escape closes it.)
+          ...(!embedded && !rowId && { "aria-description": t("Esc, Esc, Tab verlässt den Text", "Esc, Esc, Tab leaves the text") }),
         },
         // With the on-screen keyboard docked, the caret stays above it and
         // its toolbar (#181, components/keep-caret.ts).
@@ -4590,24 +4604,31 @@ function DocumentEditor({
           const apply = (accept: boolean, test: (a: { id: string; kind: string }) => boolean) =>
             editor.view.dispatch(resolveSuggestions(editor.state, accept, test));
           return (
-            <div className="suggestion-bar" role="region" aria-label={t("Vorschläge", "Suggestions")}>
+            <div className="suggestion-bar" ref={suggestionBar} role="region" aria-label={t("Vorschläge", "Suggestions")}>
               <button type="button" className="suggestion-count" aria-expanded={suggestionList} onClick={() => setSuggestionList(!suggestionList)}>
                 <PencilLine size={15} />
                 {ids.size} {ids.size === 1 ? t("Vorschlag", "Suggestion") : t("Vorschläge", "Suggestions")}
               </button>
               {editable && (
                 <>
-                  <button type="button" className="text-button" onClick={() => apply(true, () => true)}>
+                  <button type="button" className="text-button" onClick={() => (nextSuggestion(suggestionBar.current), apply(true, () => true))}>
                     {t("Alle annehmen", "Accept all")}
                   </button>
-                  <button type="button" className="text-button" onClick={() => apply(false, () => true)}>
+                  <button type="button" className="text-button" onClick={() => (nextSuggestion(suggestionBar.current), apply(false, () => true))}>
                     {t("Alle ablehnen", "Reject all")}
                   </button>
                 </>
               )}
               {suggestionList && (
                 <ul className="suggestion-list">
-                  {groups.map((g) => (
+                  {groups.map((g) => {
+                    const text = g.text.length > 80 ? `${g.text.slice(0, 78)}…` : g.text;
+                    const decide = (button: HTMLElement, accept: boolean) => {
+                      suggestionButton.current = accept ? "button:first-child" : "button:last-child";
+                      nextSuggestion(button.closest("li"));
+                      apply(accept, (a) => a.id === g.id);
+                    };
+                    return (
                     <li key={`${g.id}:${g.kind}`} className={`suggestion-item ${g.kind}`}>
                       <button
                         type="button"
@@ -4620,20 +4641,21 @@ function DocumentEditor({
                       >
                         <strong>{g.name || t("Jemand", "Someone")}</strong>
                         <span>{g.kind === "insert" ? t("fügt ein", "inserts") : t("löscht", "deletes")}</span>
-                        <q>{g.text.length > 80 ? `${g.text.slice(0, 78)}…` : g.text}</q>
+                        <q>{text}</q>
                       </button>
                       {editable && (
                         <span className="suggestion-actions">
-                          <button type="button" aria-label={t("Annehmen", "Accept")} title={t("Annehmen", "Accept")} onClick={() => apply(true, (a) => a.id === g.id)}>
+                          <button type="button" aria-label={t(`Annehmen: ${text}`, `Accept: ${text}`)} title={t("Annehmen", "Accept")} onClick={(e) => decide(e.currentTarget, true)}>
                             <Check size={15} />
                           </button>
-                          <button type="button" aria-label={t("Ablehnen", "Reject")} title={t("Ablehnen", "Reject")} onClick={() => apply(false, (a) => a.id === g.id)}>
+                          <button type="button" aria-label={t(`Ablehnen: ${text}`, `Reject: ${text}`)} title={t("Ablehnen", "Reject")} onClick={(e) => decide(e.currentTarget, false)}>
                             <X size={15} />
                           </button>
                         </span>
                       )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>

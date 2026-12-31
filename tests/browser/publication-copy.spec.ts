@@ -45,9 +45,14 @@ test("published pages show metadata and can be copied into a workspace", async (
   await anonymous.close();
 
   await page.goto(`/share/${token}`);
-  await page
-    .getByRole("button", { name: "In meinen Arbeitsbereich kopieren" })
-    .click();
+  // A dialog that can be left again (#2025).
+  const copy = page.getByRole("button", { name: "In meinen Arbeitsbereich kopieren" });
+  await copy.click();
+  const dialog = page.getByRole("dialog", { name: "In meinen Arbeitsbereich kopieren" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(copy).toBeFocused();
+  await copy.click();
   // This spec's space: the suggested private one can be another spec's
   // book, where the copy opens as a book cover without the title's field.
   await page

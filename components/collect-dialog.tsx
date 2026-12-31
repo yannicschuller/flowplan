@@ -59,6 +59,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
   const send = async (body: Record<string, unknown>): Promise<CollectLink | true | null> => {
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       const answer = await api<CollectLink | { ok: true }>("/api/command", { pageId: folderId, ...body });
       await load();
@@ -170,7 +171,7 @@ export function CollectDialog({ folderId, onClose }: { folderId: string; onClose
             </button>
           </>
         )}
-        <p role="status" className="sr-only">
+        <p role="status" className={message ? "muted collect-lead" : "sr-only"}>
           {message}
         </p>
       </div>

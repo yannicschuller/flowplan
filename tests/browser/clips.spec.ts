@@ -27,6 +27,9 @@ async function record(page: Page) {
   await expect(dialog.getByRole("radio", { name: "Kamera" })).toHaveAttribute("aria-checked", "true");
   await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
   await expect(dialog.locator(".clip-time strong")).toHaveText("0:02", { timeout: 10_000 });
+  // The clock is no live region (#2025).
+  await expect(dialog.getByRole("timer")).toHaveCount(1);
+  await expect(dialog.locator("[aria-live] .clip-time, .clip-time [aria-live], .clip-time[aria-live]")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
   await expect(dialog.getByLabel("Vorschau des Clips")).toBeVisible({ timeout: 10_000 });
   return dialog;

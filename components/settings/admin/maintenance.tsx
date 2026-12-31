@@ -10,6 +10,7 @@ import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { OpsOverview } from "@/lib/admin-ops";
 import { ConfirmButton } from "../../confirm-button";
+import { useInlineForm } from "../../focus-after";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, confirmOf, useSaveButton } from "../../settings-ui";
@@ -92,6 +93,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
   const [start, setStart] = useState(notice ? localInput(notice.start) : "");
   const [end, setEnd] = useState(notice ? localInput(notice.end) : "");
   const [editing, setEditing] = useState(!!notice);
+  const inline = useInlineForm<HTMLFormElement>(editing);
   const [status, run] = useSaveButton();
   const send = (next: { message: string; start: number; end: number } | null) =>
     run(async () => {
@@ -126,7 +128,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
             icon={<Megaphone size={18} />}
             title={t("Keine Wartung geplant", "No maintenance planned")}
             action={
-              <button type="button" className="button" onClick={() => setEditing(true)}>
+              <button ref={inline.opener} type="button" className="button" onClick={() => setEditing(true)}>
                 {t("Wartung ankündigen", "Announce maintenance")}
               </button>
             }
@@ -136,6 +138,7 @@ function MaintenanceWindow({ notice, phase, onSaved }: { notice: Notice; phase: 
         </div>
       ) : (
         <form
+          ref={inline.form}
           className="admin-maintenance-form"
           aria-label={t("Wartungshinweis", "Maintenance notice")}
           onSubmit={(e) => {

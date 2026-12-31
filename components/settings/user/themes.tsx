@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { loadView } from "../../load-view";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CopySimple, DownloadSimple, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
+import { useInlineForm } from "../../focus-after";
 import { useLocale, useT } from "../../i18n";
 import { Select } from "../../select";
 import { CONTROL, SettingGroup, SettingRow } from "../../settings-ui";
@@ -45,6 +46,8 @@ export default function ThemesSection() {
   const workspaceId = boot.workspace.id;
   const [view, setView] = useState<View | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // The editor loads first and focuses its field itself (theme-editor.tsx).
+  useInlineForm(!!editing);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const errorRef = useRef(onError);

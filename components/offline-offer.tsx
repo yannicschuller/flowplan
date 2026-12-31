@@ -101,9 +101,10 @@ export function OfflineOfferPanel({
         <a href={settingsHash({ area: "settings", section: "devices", anchor: "offline" })}>{t("Zu den Einstellungen", "To the settings")}</a>
       </p>
       {progress && (
-        <div className="import-sources-progress" role="status">
-          <progress max={progress[1] || 1} value={progress[0]} />
-          <span>{`${t("Wird gespeichert …", "Saving …")} ${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
+        <div className="import-sources-progress">
+          <progress max={progress[1] || 1} value={progress[0]} aria-label={t("Fortschritt", "Progress")} />
+          <span role="status">{t("Wird gespeichert …", "Saving …")}</span>
+          <span>{`${progress[0]} ${t("von", "of")} ${progress[1]}`}</span>
         </div>
       )}
       {message && (

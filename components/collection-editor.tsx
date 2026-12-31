@@ -52,6 +52,7 @@ export type FilterBoot = {
 import type { CollectionItem } from "@/lib/collections";
 import { typeName } from "./collection-view";
 import { useBackLayer } from "./use-back-layer";
+import { focusAdded } from "./focus-after";
 
 const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), { ssr: false });
 
@@ -586,6 +587,11 @@ const newCond = (boot: FilterBoot, type: CondType): Cond => {
 export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }: { empty?: string; boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
   const set = (i: number, node: QueryNode) => onChange({ ...group, items: group.items.map((x, j) => (j === i ? node : x)) });
   const remove = (i: number) => onChange({ ...group, items: group.items.filter((_, j) => j !== i) });
+  const add = (button: HTMLElement, node: QueryNode) => {
+    const list = button.parentElement?.previousElementSibling;
+    focusAdded(() => list?.children);
+    onChange({ ...group, items: [...group.items, node] });
+  };
   return (
     <fieldset className={`collection-group depth-${depth}`}>
       <legend className="sr-only">{depth ? t("Gruppe", "Group") : t("Bedingungen", "Conditions")}</legend>
@@ -625,7 +631,7 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }
           type="button"
           className="text-button"
           aria-label={t("Bedingung hinzufügen", "Add condition")}
-          onClick={() => onChange({ ...group, items: [...group.items, newCond(boot, boot.taxonomy?.tags.length ? "tag" : "title")] })}
+          onClick={(e) => add(e.currentTarget, newCond(boot, boot.taxonomy?.tags.length ? "tag" : "title"))}
         >
           <Plus size={14} /> {t("Bedingung", "Condition")}
         </button>
@@ -634,7 +640,7 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }
             type="button"
             className="text-button"
             aria-label={t("Gruppe hinzufügen", "Add group")}
-            onClick={() => onChange({ ...group, items: [...group.items, { type: group.type === "and" ? "or" : "and", items: [newCond(boot, "tag")] }] })}
+            onClick={(e) => add(e.currentTarget, { type: group.type === "and" ? "or" : "and", items: [newCond(boot, "tag")] })}
           >
             <Plus size={14} /> {t("Gruppe", "Group")}
           </button>

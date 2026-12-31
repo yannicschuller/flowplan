@@ -5779,7 +5779,7 @@ const editorScenes: Scene[] = [
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("Focus mode");
       await page.getByLabel("Search or command").press("Enter");
-      await page.getByRole("status", { name: "Focus mode" }).waitFor();
+      await page.getByRole("group", { name: "Focus mode" }).waitFor();
     },
   },
 ];

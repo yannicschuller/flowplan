@@ -62,6 +62,7 @@ import { dropCommitted, dropTicker } from "@/lib/drag-feedback";
 import { useMasonry } from "../use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
 import type { PluginInfo } from "../plugin-block";
+import { focusAdded } from "../focus-after";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), { ssr: false });
 
@@ -1205,7 +1206,11 @@ function LinkFields({ links, onChange }: { links: { title: string; url: string }
           </button>
         </div>
       ))}
-      <button type="button" className="button compact" disabled={links.length >= MAX_LINKS} onClick={() => onChange([...links, { title: "", url: "https://" }])}>
+      <button type="button" className="button compact" disabled={links.length >= MAX_LINKS} onClick={(e) => {
+        const box = e.currentTarget.parentElement;
+        focusAdded(() => box?.querySelectorAll(".home-link-row"));
+        onChange([...links, { title: "", url: "https://" }]);
+      }}>
         <Plus size={14} aria-hidden />
         {t("Link hinzufügen", "Add link")}
       </button>

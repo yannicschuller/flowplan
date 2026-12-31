@@ -11,11 +11,12 @@
 // lib/chat-presence.ts). A conversation's call (#951) opens the
 // conversation beside it.
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { CallContextKind } from "@/lib/calls/rights";
+import { markFocus, returnFocus } from "../dialog-focus";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
@@ -34,6 +35,17 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const shown = moduleShownIn(useHiddenModules(), "calls");
   const [ring, setRing] = useState<Ring | null>(null);
+  // Declined, answered elsewhere or over: whoever moved into the card is back
+  // at their place afterwards.
+  const card = useRef<HTMLDivElement>(null);
+  const endRing = useCallback(() => {
+    const el = card.current;
+    const mark = el?.contains(document.activeElement) ? markFocus(el) : null;
+    setRing(null);
+    if (mark) requestAnimationFrame(() => returnFocus(mark, el));
+  }, []);
+  const ringRef = useRef(ring);
+  ringRef.current = ring;
   useEffect(() => {
     const heard = (e: Event) => {
       const r = (e as CustomEvent<Ring>).detail;
@@ -49,7 +61,10 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
     // Answered on another device (or tab): the ring stops here.
     const stopped = (e: Event) => {
       const call = (e as CustomEvent<{ call?: unknown }>).detail?.call;
-      if (typeof call === "string") setRing((current) => (current?.call === call ? null : current));
+      if (typeof call !== "string") return;
+      if (ringRef.current?.call === call) endRing();
+      // Not drawn yet.
+      else setRing((current) => (current?.call === call ? null : current));
     };
     window.addEventListener("flowplan:call-ring", heard);
     window.addEventListener("flowplan:call-ring-stop", stopped);
@@ -57,10 +72,8 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
       window.removeEventListener("flowplan:call-ring", heard);
       window.removeEventListener("flowplan:call-ring-stop", stopped);
     };
-  }, []);
+  }, [endRing]);
   // Accept / Decline from the desktop app's notification: JSON text { call, accept }.
-  const ringRef = useRef(ring);
-  ringRef.current = ring;
   useEffect(() => {
     const answered = (e: Event) => {
       let answer: { call?: unknown; accept?: unknown } | null = null;
@@ -81,9 +94,9 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   }, [self]);
   useEffect(() => {
     if (!ring) return;
-    const timer = window.setTimeout(() => setRing(null), RING_MS);
+    const timer = window.setTimeout(endRing, RING_MS);
     return () => window.clearTimeout(timer);
-  }, [ring]);
+  }, [ring, endRing]);
   const [kind, id] = ring?.context.split(":") ?? [];
   const ringing = shown && ring && kind && id && active?.key !== ring.context;
   // The ring's sound, again every few seconds – never when quiet.
@@ -100,13 +113,23 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
     <>
       {active && <CallScreen key={active.key} self={self} />}
       {ringing && (
-        <div className="call-ring" role="alert">
+        <div
+          ref={card}
+          className="call-ring"
+          role="alert"
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            e.stopPropagation();
+            endRing();
+          }}
+        >
           <PhoneCall size={20} aria-hidden />
           <span className="call-ring-text">
             {t(`${ring.by} ruft dich an.`, `${ring.by} is calling you.`)}
             {ring.quiet && <small className="muted"> {t("(lautlos – bitte nicht stören)", "(silent – do not disturb)")}</small>}
           </span>
-          <button type="button" className="button compact" onClick={() => setRing(null)}>
+          <button type="button" className="button compact" onClick={endRing}>
             {t("Ablehnen", "Decline")}
           </button>
           <button

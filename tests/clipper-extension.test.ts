@@ -376,3 +376,39 @@ test("the popup reopens the setup for a refused token in every language", async 
     assert.ok((await popup(readOnly, locale)).setup, `${locale}: a read-only token reopens the setup`);
   }
 });
+
+// #2025: the message in the page can be reached and used with the keyboard –
+// longer with a link, not away under the focus, gone with Escape.
+test("the message in the page waits for the keyboard", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const window = new Window();
+  const document = window.document;
+  let shadow!: ReturnType<typeof document.body.attachShadow>;
+  const attach = window.HTMLElement.prototype.attachShadow;
+  window.HTMLElement.prototype.attachShadow = function (options) {
+    return (shadow = attach.call(this, options));
+  };
+  const root = {} as { FlowplanApi: { pageToast: { toString(): string } } };
+  new Function("globalThis", "self", "window", readFileSync("extensions/browser/api.js", "utf8")).call(root, root, root, root);
+  // Self-contained, as the browser injects it.
+  const show = new Function("document", "CSSStyleSheet", `return (${root.FlowplanApi.pageToast})`)(document, class { replaceSync() {} }) as (...args: string[]) => void;
+  const shown = () => document.querySelectorAll("flowplan-clipper-toast").length;
+  show("Gespeichert", "ok", "In Flowplan öffnen", "https://flowplan.example.test/", "Schließen");
+  const box = shadow.querySelector(".toast")!;
+  t.mock.timers.tick(6000);
+  assert.equal(shown(), 1, "a link needs more than the usual 4.5 s");
+  box.dispatchEvent(new window.Event("focusin"));
+  t.mock.timers.tick(60_000);
+  assert.equal(shown(), 1, "it stays while the focus is in it");
+  // The pointer leaving does not take it from under the focus.
+  box.dispatchEvent(new window.Event("mouseenter"));
+  box.dispatchEvent(new window.Event("mouseleave"));
+  t.mock.timers.tick(60_000);
+  assert.equal(shown(), 1);
+  box.dispatchEvent(new window.Event("focusout"));
+  t.mock.timers.tick(10_000);
+  assert.equal(shown(), 0);
+  show("Gespeichert", "ok", "In Flowplan öffnen", "https://flowplan.example.test/", "Schließen");
+  shadow.querySelector(".toast")!.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+  assert.equal(shown(), 0);
+});

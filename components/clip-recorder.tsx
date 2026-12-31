@@ -12,6 +12,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/lib/clip-media";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
+import { useAnnounced } from "./focus-after";
 
 type Phase = "choose" | "starting" | "recording" | "done";
 type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null };
@@ -193,9 +194,12 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
     { value: "screen", label: t("Bildschirm", "Screen"), icon: <Monitor size={18} /> },
     { value: "both", label: t("Beides", "Both"), icon: <span className="clip-both-icon" aria-hidden="true"><Monitor size={18} /><VideoCamera size={11} /></span> },
   ];
+  const body = useRef<HTMLDivElement>(null);
+  // Only the phase is said, never the running time.
+  useAnnounced(phase === "recording" ? t("Aufnahme läuft", "Recording||running") : phase === "done" ? t("Aufnahme beendet", "Recording finished") : "", body);
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Clip aufnehmen", "Record a clip")} className="clip-recorder-dialog">
-      <div className="clip-recorder">
+      <div className="clip-recorder" ref={body}>
         {phase === "done" && clip ? (
           <>
             {url && <video className="clip-preview" controls playsInline src={url} aria-label={t("Vorschau des Clips", "Preview of the clip")} />}
@@ -214,7 +218,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
         ) : phase === "recording" || phase === "starting" ? (
           <>
             <video ref={preview} className="clip-preview live" autoPlay muted playsInline aria-label={t("Aufnahme läuft", "Recording||running")} />
-            <p className="clip-time" aria-live="polite">
+            <p className="clip-time" role="timer">
               <span className="voice-live" aria-hidden="true" />
               <strong>{clipTime(seconds)}</strong>
               <span className="muted"> / {clipTime(CLIP_MAX_SECONDS)}</span>

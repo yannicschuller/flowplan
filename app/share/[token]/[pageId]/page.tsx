@@ -3,9 +3,9 @@ import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { ExternalLinkGuard } from "@/components/external-link-guard";
 import { publicationMetadata, requestCustomHost } from "@/lib/publication-meta";
 export const dynamic = "force-dynamic";
-export async function generateMetadata({ params }: { params: Promise<{ token: string; pageId: string }> }) {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ token: string; pageId: string }>; searchParams: Promise<{ row?: string | string[] }> }) {
   const { token, pageId } = await params;
-  return publicationMetadata(token, pageId);
+  return publicationMetadata(token, pageId, (await searchParams).row);
 }
 export default async function Page({
   params,

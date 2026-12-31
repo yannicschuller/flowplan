@@ -118,6 +118,7 @@ import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { KeepHtmlAttributes } from "@/components/html-attributes";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
 import { ComposingEnter } from "@/components/composing-enter";
+import { KeepFocus } from "@/components/focus-after";
 import { TouchFeedback } from "@/components/touch-feedback";
 import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
 import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-text-scale";
@@ -252,6 +253,8 @@ export default async function RootLayout({
           <TouchFeedback />
           {/* Enter while an input method composes is no Enter (#1919). */}
           <ComposingEnter />
+          {/* A control keeps the focus while it is disabled for saving (#2025). */}
+          <KeepFocus />
           {children}
           <PdfViewerHost />
           {/* Images of a Files property (#928). */}

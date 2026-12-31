@@ -11,6 +11,7 @@ import { APP_PASSKEY_WAIT_MS, appAddsPasskey, passkeyName, waitForAppPasskey, wa
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Fingerprint, Plus, Trash } from "@phosphor-icons/react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
+import { useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { CONTROL, SaveState, SettingRow, StatusBadge, useSaveState } from "./settings-ui";
 import { PasswordInput } from "./password-input";
@@ -86,13 +87,21 @@ export function PasswordRow() {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [differ, setDiffer] = useState(false),
     [done, setDone] = useState("");
+  const inline = useInlineForm<HTMLFormElement>(open);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     setError("");
-    if (data.get("next") !== data.get("repeat")) return setError(t("Die beiden neuen Passwörter sind nicht gleich.", "The two new passwords differ."));
+    const differing = data.get("next") !== data.get("repeat");
+    setDiffer(differing);
+    if (differing) {
+      setError(t("Die beiden neuen Passwörter sind nicht gleich.", "The two new passwords differ."));
+      form.querySelector<HTMLInputElement>('[name="repeat"]')?.focus();
+      return;
+    }
     setBusy(true);
     try {
       await post("password-change", { current: data.get("current"), next: data.get("next") });
@@ -118,6 +127,7 @@ export function PasswordRow() {
             onClick={() => {
               setDone("");
               setError("");
+              setDiffer(false);
               setOpen(true);
             }}
           >
@@ -126,7 +136,7 @@ export function PasswordRow() {
         )}
       </SettingRow>
       {open && (
-        <form method="post" action="/api/auth/no-script" id="password-form" className="setting-row wide account-form" onSubmit={submit}>
+        <form method="post" action="/api/auth/no-script" id="password-form" ref={inline.form} className="setting-row wide account-form" onSubmit={submit}>
           <label>
             {t("Bisheriges Passwort", "Current password")}
             <PasswordInput className={CONTROL.lg} name="current" autoComplete="current-password" required maxLength={200} autoFocus />
@@ -137,10 +147,10 @@ export function PasswordRow() {
           </label>
           <label>
             {t("Neues Passwort wiederholen", "Repeat new password")}
-            <PasswordInput className={CONTROL.lg} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} />
+            <PasswordInput className={CONTROL.lg} name="repeat" autoComplete="new-password" required minLength={10} maxLength={200} aria-invalid={differ || undefined} aria-describedby={differ ? "password-error" : undefined} />
           </label>
           {error && (
-            <p role="alert" className="error">
+            <p id="password-error" role="alert" className="error">
               {error}
             </p>
           )}

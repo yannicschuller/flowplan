@@ -12,6 +12,7 @@
 // workspace has up to 1000 tags: the list shows ROWS of them at a time.
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowsLeftRight, MagnifyingGlass, PencilSimple, Plus, Smiley, Tag as TagIcon, Trash, X } from "@phosphor-icons/react";
+import { useAfterMove } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
@@ -63,6 +64,7 @@ export default function TagsSection() {
     [newColor, setNewColor] = useState<PageTagColor | "">(""),
     [editing, setEditing] = useState<PagePropertyDef | "new" | null>(null),
     [rescoping, setRescoping] = useState<ScopeTarget | null>(null);
+  const moved = useAfterMove();
   const managed = allTags.filter(mayManage);
   const chosen = managed.filter((x) => picked.has(x.id));
   // "Alle auswählen": those of the filtered list, also below "Weitere anzeigen".
@@ -91,12 +93,12 @@ export default function TagsSection() {
       setBusy(false);
     }
   };
-  const move = (list: { id: string }[], index: number, delta: -1 | 1, action: string) => {
+  const move = async (list: { id: string; name: string }[], index: number, delta: -1 | 1, action: string, pressed: Element) => {
     const order = list.map((x) => x.id);
     const target = index + delta;
     if (target < 0 || target >= order.length) return;
     [order[index], order[target]] = [order[target], order[index]];
-    void run({ action, order });
+    if (await run({ action, order })) moved(pressed, list[index].name, target, order.length);
   };
   return (
     <>
@@ -229,7 +231,7 @@ export default function TagsSection() {
                 last={i === tags.length - 1}
                 run={run}
                 // Found by a search the list is not in one piece: no order.
-                onMove={words ? undefined : (delta) => move(tags, i, delta, "tag.reorder")}
+                onMove={words ? undefined : (delta, pressed) => void move(tags, i, delta, "tag.reorder", pressed)}
                 spaces={spaces}
                 onRescope={manage ? () => setRescoping({ kind: "tag", item: tag }) : undefined}
               />
@@ -286,10 +288,10 @@ export default function TagsSection() {
                   {mayManage(def) && (
                     <div className="ws-item-controls">
                       <span className="ws-order-buttons">
-                        <button type="button" className="icon-button" aria-label={t(`${def.name} nach oben`, `Move ${def.name} up`)} disabled={busy || i === 0} onClick={() => move(properties, i, -1, "property.reorder")}>
+                        <button type="button" className="icon-button" aria-label={t(`${def.name} nach oben`, `Move ${def.name} up`)} disabled={busy || i === 0} onClick={(e) => void move(properties, i, -1, "property.reorder", e.currentTarget)}>
                           <ArrowUp size={16} />
                         </button>
-                        <button type="button" className="icon-button" aria-label={t(`${def.name} nach unten`, `Move ${def.name} down`)} disabled={busy || i === properties.length - 1} onClick={() => move(properties, i, 1, "property.reorder")}>
+                        <button type="button" className="icon-button" aria-label={t(`${def.name} nach unten`, `Move ${def.name} down`)} disabled={busy || i === properties.length - 1} onClick={(e) => void move(properties, i, 1, "property.reorder", e.currentTarget)}>
                           <ArrowDown size={16} />
                         </button>
                       </span>
@@ -531,7 +533,7 @@ function TagRow({
   first: boolean;
   last: boolean;
   run: (b: Record<string, unknown>) => Promise<unknown>;
-  onMove?: (delta: -1 | 1) => void;
+  onMove?: (delta: -1 | 1, pressed: Element) => void;
 }) {
   const t = useT();
   const [name, setName] = useState(tag.name),
@@ -588,10 +590,10 @@ function TagRow({
       <div className="ws-item-controls">
         {onMove && (
           <span className="ws-order-buttons">
-            <button type="button" className="icon-button" aria-label={t(`${tag.name} nach oben`, `Move ${tag.name} up`)} disabled={busy || first} onClick={() => onMove(-1)}>
+            <button type="button" className="icon-button" aria-label={t(`${tag.name} nach oben`, `Move ${tag.name} up`)} disabled={busy || first} onClick={(e) => onMove(-1, e.currentTarget)}>
               <ArrowUp size={16} />
             </button>
-            <button type="button" className="icon-button" aria-label={t(`${tag.name} nach unten`, `Move ${tag.name} down`)} disabled={busy || last} onClick={() => onMove(1)}>
+            <button type="button" className="icon-button" aria-label={t(`${tag.name} nach unten`, `Move ${tag.name} down`)} disabled={busy || last} onClick={(e) => onMove(1, e.currentTarget)}>
               <ArrowDown size={16} />
             </button>
           </span>

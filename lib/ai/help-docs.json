@@ -2037,7 +2037,7 @@
     "Markierungen bekommen ebenfalls die Tags aus dem Fenster der Erweiterung: in einer Datenbank in der Eigenschaft Tags, auf einer Seite als Tags der Seite – die schon vorhandenen bleiben, fehlende kommen dazu. {since=0.14.0} Tags, die du nicht anlegen darfst, kommen unter das Zitat, wenn sie dort noch fehlen. {since=0.13.2}",
     "Dieselbe Stelle derselben Webseite wird nur einmal übernommen: Markierst du sie noch einmal in dieselbe Seite oder Datenbank, kommt nichts dazu, und die Erweiterung meldet Schon markiert. {since=0.13.2}",
     "Ein grünes Häkchen am Symbol bestätigt das Speichern, ein rotes Ausrufezeichen meldet einen Fehler (etwa ein abgelaufenes Token).",
-    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
+    "Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst (nicht, solange der Mauszeiger oder der Fokus darin ist; Esc schließt sie {since=0.17.2}) und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung Wird gespeichert …, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}",
     "Die Tastenkürzel änderst du in Chrome unter chrome://extensions/shortcuts, in Firefox unter Add-ons → Zahnrad → Tastenkombinationen für Erweiterungen verwalten."
    ]
   },
@@ -2395,6 +2395,7 @@
     "⌘ E Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code",
     "Leertaste halten Sprechen, solange du stumm bist; loslassen schaltet wieder stumm",
     "F Vollbild in Groß anzeigen",
+    "Esc Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.17.2}",
     "Auf Windows und Linux steht Strg für ⌘. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt."
    ]
   },
@@ -2635,7 +2636,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
+    "Im Thread antworten öffnet den Thread neben der Unterhaltung, auf dem Telefon an ihrer Stelle; Esc schließt ihn {since=0.17.2}. Antworten erscheinen nur dort, außer du setzt Auch in den Kanal senden. Wer in einem Thread geschrieben hat, wird über neue Antworten benachrichtigt."
    ]
   },
   {
@@ -10283,9 +10284,9 @@
     "⌘ ⇧ ↑ / ↓ Block nach oben / unten (eine eingeklappte Überschrift mit ihrem Abschnitt; {since=0.11.5} ein Listenpunkt mit seinen Unterpunkten auch aus seiner Liste heraus und ein Unterpunkt zum vorigen / nächsten Oberpunkt); bei ausgewählter Tabellenzeile: Zeile nach oben / unten",
     "⌘ ⇧ ← / → Bei ausgewählter Tabellenspalte: Spalte nach links / rechts",
     "⌘ D Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte",
-    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}",
+    "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: nur das Menü schließen; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}; dann verlässt Tab den Text {since=0.17.2}",
     "⌘ A Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6}",
-    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden – ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
+    "⌘ C / ⌘ X Ausgewählte Blöcke kopieren / ausschneiden – ⌘ V fügt sie als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
     "⌘ ⌥ Enter In einer Überschrift: ihren Abschnitt ein- oder ausklappen; in einem aufklappbaren Block: ihn ein- oder ausklappen",
     "⇧ Enter Zeilenumbruch im selben Block",
     "⌘ Z / ⌘ ⇧ Z Rückgängig / Wiederholen",
@@ -12932,7 +12933,7 @@
     "Kopf des Blocks",
     "– Termin ▾: Ein kleines Menü am Kalendersymbol zeigt die Termine des Tages aus deinen Kalendern – Kalender-Datenbanken (mit Kalenderansicht, auch aus Google oder Microsoft 365 synchronisierte) und Kalender-Abos –, nach Kalender gruppiert, mit der Uhrzeit vorn. Datierte Einträge anderer Datenbanken (etwa ein Sync-Protokoll oder Aufgaben) stehen nur unter Weitere Einträge dieses Tages. Ein Termin übernimmt Titel, Datum und Teilnehmende.",
     "– Titel (Standard „Neue Besprechung“), Datum als Datums-Erwähnung, Teilnehmende (+): Das Plus öffnet eine Suche – tippe einen Namen oder eine E-Mail-Adresse, wähle mit ↑ ↓ und Enter. Mitglieder werden zu Erwähnungen; passt niemand, fügt die letzte Zeile Gast „…“ hinzufügen die Person mit ihrem Namen hinzu.",
-    "– Ganze Seite vergrößert den Block. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
+    "– Ganze Seite vergrößert den Block, Esc verkleinert ihn wieder {since=0.17.2}. Einstellungen (Zahnrad) öffnet ein Menü – auf dem Handy von unten:",
     "– Weiter aufnehmen (roter Punkt), Zusammenfassung neu erstellen, Erneut transkribieren (solange das Audio aufbewahrt wird),",
     "– Sprache der Besprechung (für Transkription und Zusammenfassung; Automatisch = Sprache der Oberfläche), Anweisungen (Vorlagen oder Eigene Anweisung … mit eigenem Text), Einwilligung (vor der Aufnahme bestätigen, Hinweistext, Hinweis abspielen – gilt für den ganzen Arbeitsbereich), Aufnahme hochladen …, Eine gemeinsame Tonspur (wenn der Ton der Besprechung mit aufgenommen wird),",
     "– Link zur Besprechung kopieren,",
@@ -24930,7 +24931,7 @@
     "Highlights get the tags from the extension's window as well: in a database in the Tags property, on a page as the page's tags – the ones it has stay, missing ones are added. {since=0.14.0} Tags you may not create are added below the quote if they aren't there yet. {since=0.13.2}",
     "The same passage of the same web page is added only once: highlighting it again into the same page or database adds nothing, and the extension says Already highlighted. {since=0.13.2}",
     "A green check mark on the icon confirms the save, a red exclamation mark reports an error (such as an expired token).",
-    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
+    "After every save and highlight, a short message also appears at the top right of the web page itself – with a link to the result in Flowplan, or with the error and what to do. It hides itself after a few seconds (not while the pointer or the focus is in it; Esc closes it {since=0.17.2}) and shows even when the extension's icon is not pinned to the toolbar. The web page cannot read the message or its link. {since=0.13.2} Right after your click the message shows Saving …, and the result as soon as Flowplan has saved – on pages that are still loading, too. {since=0.14.0}",
     "Change the shortcuts in Chrome at chrome://extensions/shortcuts, in Firefox under Add-ons → gear → Manage Extension Shortcuts."
    ]
   },
@@ -25288,6 +25289,7 @@
     "⌘ E Camera on or off – not while writing, where it stays code",
     "Hold Space Talk while muted; letting go mutes again",
     "F Full screen in Show large",
+    "Esc Decline a ringing call – with the focus in its card {since=0.17.2}",
     "On Windows and Linux Ctrl stands for ⌘. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it."
    ]
   },
@@ -25486,7 +25488,7 @@
     "– @ opens the list of the conversation's people; @channel reaches everyone who reads the channel.",
     "– # links a page or a record. Whoever may not read the page sees \"No access\" instead of its title – a link never gives away the title of a page someone can't open.",
     "– The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.",
-    "– Upload in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
+    "– Upload there uploads files from your device into the conversation. Until you send, only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the media library under their conversation.",
     "– Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}",
     "– The camera Record a clip records a short video and attaches it, see Video clips. {since=0.14.0}",
     "– The clock next to Send sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, if you may still write there.",
@@ -25528,7 +25530,7 @@
    "heading": "Threads",
    "anchor": "threads",
    "paragraphs": [
-    "Reply in thread opens the thread beside the conversation, on a phone in its place. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
+    "Reply in thread opens the thread beside the conversation, on a phone in its place; Esc closes it {since=0.17.2}. Replies show only there unless you tick Also send to channel. Whoever wrote there is notified of new replies."
    ]
   },
   {
@@ -33173,9 +33175,9 @@
     "⌘ ⇧ ↑ / ↓ Move block up / down (a collapsed heading with its section; {since=0.11.5} a list item with its sub-items also out of its list, and a sub-item to the previous / next parent); with a table row selected: move the row up / down",
     "⌘ ⇧ ← / → With a table column selected: move the column left / right",
     "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
-    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6}",
+    "Esc Select the block with the cursor (selecting several blocks); with the block menu open: only close the menu; with blocks selected: end the selection {since=0.9.6}; then Tab leaves the text {since=0.17.2}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X With blocks selected: copy / cut the blocks – ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X Copy / cut the selected blocks – ⌘ V pastes them as blocks, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -35822,7 +35824,7 @@
     "Header",
     "– Event ▾: a small menu at the calendar icon lists the day's events from your calendars – calendar databases (with a calendar view, including ones synced from Google or Microsoft 365) and calendar subscriptions – grouped by calendar, with the time first. Dated records of other databases (such as a sync log or tasks) appear only under Other entries of this day. An event fills in title, date and attendees.",
     "– Title (default \"New meeting\"), the date as a date mention, attendees (+): the plus opens a search – type a name or e-mail address, pick with ↑ ↓ and Enter. Members become mentions; when nobody matches, the last row Add guest \"…\" adds the person by name.",
-    "– Full page enlarges the block. Settings (gear) opens a menu – a bottom sheet on phones:",
+    "– Full page enlarges the block, Esc makes it small again {since=0.17.2}. Settings (gear) opens a menu – a bottom sheet on phones:",
     "– Continue recording (red dot), Re-generate summary, Transcribe again (while the audio is kept),",
     "– the meeting's Language (for transcription and summary; Automatic = the interface language), Instructions (presets or Custom … with your own text), Consent (confirm before recording, notice text, play the notice – applies to the whole workspace), Upload recording …, One combined track (when the meeting's sound is recorded too),",
     "– Copy link to meeting,",

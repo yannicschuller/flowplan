@@ -5,8 +5,10 @@
 // keyboard). Matches are painted with the CSS Custom Highlight API, so the
 // document (and the editor's DOM) stays untouched; without it the current
 // match is only scrolled to. The text follows changes while the bar is open.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
 import { useT } from "./i18n";
 import { isFolded, unfoldElement } from "@/lib/heading-folds";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -18,9 +20,16 @@ type HighlightRegistry = { set: (name: string, h: unknown) => void; delete: (nam
 const registry = () => (globalThis.CSS as unknown as { highlights?: HighlightRegistry } | undefined)?.highlights;
 const Highlight = () => (globalThis as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
 
-// Where to look: the open screen, not the sidebar or the bars around it.
-function findRoot() {
-  return document.querySelector<HTMLElement>(".app-shell .main") || document.body;
+// The dialog on top (an open record): what is behind it cannot be read, and
+// the dialog lets no field outside it have the focus.
+function topDialog() {
+  const open = [...document.querySelectorAll<HTMLElement>("[role=dialog][aria-modal=true]")].filter((el) => el.dataset.state !== "closed" && el.getClientRects().length > 0 && !el.closest("[inert]"));
+  return open.at(-1) ?? null;
+}
+// Where to look: that dialog, else the open screen, not the sidebar or the
+// bars around it.
+function findRoot(dialog: HTMLElement | null) {
+  return dialog || document.querySelector<HTMLElement>(".app-shell .main") || document.body;
 }
 
 // Every match of `query` (case-insensitive) in the visible text below `root`.
@@ -131,6 +140,12 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   const keyHints = useKeyboardHints();
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const opener = useRef<FocusMark>([]);
+  // The dialog the bar is in; null: the page.
+  const [dialog, setDialog] = useState<HTMLElement | null>(null);
+  const dialogRef = useRef(dialog);
+  dialogRef.current = dialog;
   const [query, setQuery] = useState("");
   const [ranges, setRanges] = useState<Range[]>([]);
   const [current, setCurrent] = useState(0);
@@ -143,13 +158,20 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   const at = useRef<Range | undefined>(undefined);
   at.current = ranges[current];
   const search = useCallback((keepPosition: boolean) => {
-    const found = findRanges(findRoot(), queryRef.current.trim());
+    const found = findRanges(findRoot(dialogRef.current), queryRef.current.trim());
     const was = at.current;
     const same = keepPosition && was ? found.findIndex((r) => r.startContainer === was.startContainer && r.startOffset === was.startOffset) : -1;
     setRanges(found);
     setCurrent((c) => (same >= 0 ? same : keepPosition && c < found.length ? c : 0));
     return found;
   }, []);
+
+  // In its place before the field is focused below.
+  useLayoutEffect(() => {
+    if (!open) return;
+    if (!bar.current?.contains(document.activeElement)) opener.current = markFocus(bar.current);
+    setDialog(topDialog());
+  }, [open, focusKey]);
 
   // Opening (and ⌘F again): the selected text, if short, becomes the query.
   useEffect(() => {
@@ -167,7 +189,7 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
     if (!open) return;
     const timer = window.setTimeout(() => scrollTo(search(false)[0]), 120);
     return () => window.clearTimeout(timer);
-  }, [open, query, search]);
+  }, [open, query, search, dialog]);
 
   // The page changes underneath (typing, loading, another page): search again.
   useEffect(() => {
@@ -175,6 +197,8 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
     let timer = 0;
     const observer = new MutationObserver((records) => {
       if (records.every((r) => (r.target as Element).closest?.(".find-bar"))) return;
+      // The record was closed: the bar goes on on the page behind it.
+      if (dialogRef.current && !dialogRef.current.isConnected) setDialog(topDialog());
       window.clearTimeout(timer);
       timer = window.setTimeout(() => search(true), 250);
     });
@@ -194,6 +218,12 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   useEffect(() => clearPaint, []);
 
   if (!open) return null;
+  // Back to where one was, so typing goes on there.
+  const close = () => {
+    returnFocus(opener.current, bar.current);
+    if (bar.current?.contains(document.activeElement)) (dialog ?? document.querySelector<HTMLElement>("main"))?.focus({ preventScroll: true });
+    onClose();
+  };
   const step = (by: number) => {
     if (!ranges.length) return;
     const next = (current + by + ranges.length) % ranges.length;
@@ -205,8 +235,21 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
     : ranges.length
       ? `${current + 1}/${ranges.length >= MAX ? `${MAX}+` : ranges.length}`
       : t("Keine Treffer", "No matches");
-  return (
-    <div className="find-bar" role="search" aria-label={t("Auf der Seite suchen", "Find on page")}>
+  const shown = (
+    <div
+      ref={bar}
+      className="find-bar"
+      role="search"
+      aria-label={t("Auf der Seite suchen", "Find on page")}
+      // In a dialog Escape closes the bar first (components/layer-host.ts).
+      data-layer={dialog ? "" : undefined}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
+    >
       <input
         ref={input}
         type="search"
@@ -218,10 +261,6 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
           if (e.key === "Enter") {
             e.preventDefault();
             step(e.shiftKey ? -1 : 1);
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose();
           }
         }}
       />
@@ -234,9 +273,10 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
       <button type="button" className="icon-button" disabled={ranges.length < 2} aria-label={t("Nächster Treffer", "Next match")} title={t("Nächster Treffer", "Next match") + keyHints.suffix("Enter")} onClick={() => step(1)}>
         <CaretDown size={14} />
       </button>
-      <button type="button" className="icon-button" aria-label={t("Suche schließen", "Close find")} title={t("Schließen", "Close") + keyHints.suffix("Escape")} onClick={onClose}>
+      <button type="button" className="icon-button" aria-label={t("Suche schließen", "Close find")} title={t("Schließen", "Close") + keyHints.suffix("Escape")} onClick={close}>
         <X size={14} />
       </button>
     </div>
   );
+  return dialog ? createPortal(shown, dialog) : shown;
 }

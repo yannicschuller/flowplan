@@ -5,6 +5,7 @@ import { ChatCircleText, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { CopyButton } from "./confirm-button";
+import { useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -179,6 +180,7 @@ function BackLinkSettings({
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ provider: Provider; baseUrl: string; token: string } | null>(null);
+  const inline = useInlineForm(!!draft);
   const [busy, setBusy] = useState(false);
   const access = config.access || null;
   const last = config.backLink || null;
@@ -231,7 +233,7 @@ function BackLinkSettings({
       )}
       {editable && !draft && (
         <div className="modal-actions">
-          <button type="button" className="button" disabled={busy} onClick={() => setDraft({ provider: access?.provider || "github", baseUrl: access && !/^https:\/\/(github|gitlab)\.com$/.test(access.web) ? access.web : "", token: "" })}>
+          <button ref={inline.opener} type="button" className="button" disabled={busy} onClick={() => setDraft({ provider: access?.provider || "github", baseUrl: access && !/^https:\/\/(github|gitlab)\.com$/.test(access.web) ? access.web : "", token: "" })}>
             {access ? t("Token ersetzen", "Replace token") : t("Zugangstoken hinterlegen", "Add access token")}
           </button>
           {access && (
@@ -242,7 +244,7 @@ function BackLinkSettings({
         </div>
       )}
       {editable && draft && (
-        <div className="git-backlink-form" role="group" aria-label={t("Zugangstoken", "Access token")}>
+        <div ref={inline.form} className="git-backlink-form" role="group" aria-label={t("Zugangstoken", "Access token")}>
           <label>
             {t("Anbieter", "Provider")}
             <Select className={CONTROL.md} value={draft.provider} onChange={(e) => setDraft({ ...draft, provider: e.target.value as Provider })} disabled={busy}>

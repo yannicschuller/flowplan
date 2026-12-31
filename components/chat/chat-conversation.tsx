@@ -17,6 +17,8 @@ import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, Pus
 import { useT } from "../i18n";
 import { LoadFailed, LoadState } from "../load-state";
 import { PageIcon, api, reportError, showNotice } from "../ui";
+import { focusSoon, useLiveWhen } from "../focus-after";
+import { useBackLayer } from "../use-back-layer";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
@@ -77,6 +79,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [thread, setThread] = useState<string | null>(null);
   useEffect(() => setThread(null), [channelId]);
+  const root = useRef<HTMLDivElement>(null);
+  // In the thread first, where a message can stand a second time.
+  const messageEl = (id: string) => [...(root.current?.querySelectorAll<HTMLElement>(`[data-chat-message="${CSS.escape(id)}"]`) ?? [])].at(-1);
+  const closeThread = () => {
+    setThread(null);
+    if (thread) focusSoon(() => (root.current?.querySelector(".chat-thread") ? null : messageEl(thread)));
+  };
+  useBackLayer(!!thread, closeThread);
   const [settings, setSettings] = useState(false);
   const [makeOf, setMakeOf] = useState<{ m: ChatMessage; kind: "task" | "page" } | null>(null);
   const [remind, setRemind] = useState<ChatMessage | null>(null);
@@ -187,6 +197,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     return () => observer.disconnect();
   }, [conv.loaded, channelId, count]);
   // Older pages while the top is near.
+  const [olderComing, setOlderComing] = useState(false);
+  const live = useLiveWhen(conv.loaded && !olderComing);
   useEffect(() => {
     const el = top.current,
       box = list.current;
@@ -195,7 +207,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       ([entry]) => {
         if (!entry.isIntersecting || !conv.hasOlder) return;
         anchor.current = { height: box.scrollHeight, top: box.scrollTop };
+        setOlderComing(true);
         void conv.loadOlder().then(() => {
+          setOlderComing(false);
           // Nothing came: no place to keep.
           requestAnimationFrame(() => (anchor.current = null));
         });
@@ -324,9 +338,13 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     remove: (m) => {
       void confirmDanger(t("Diese Nachricht löschen?", "Delete this message?"), t("Löschen", "Delete")).then(async (ok) => {
         if (!ok) return;
+        const el = messageEl(m.id);
+        const from = el?.contains(document.activeElement) ? document.activeElement : document.body;
         try {
           await api("/api/command", { action: "chat.delete", messageId: m.id });
           await conv.catchUp();
+          // Its tools go away, the message itself stays.
+          focusSoon(() => (el?.querySelector(".chat-message-tools") ? null : el), from);
           if (thread) void threadState.reload();
         } catch (e) {
           reportError(e);
@@ -367,6 +385,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
   const threadState = useThread(channelId, thread);
+  const threadLive = useLiveWhen(!!threadState.parent);
   // One's own messages not confirmed yet: shown here again after leaving the
   // conversation or reloading, until they went out or were discarded.
   const { put: putMessages, messages: shownMessages, loaded } = conv;
@@ -490,7 +509,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       ? channel.receipts.filter((r) => r.seq >= lastStored.seq).map((r) => people.get(r.userId) ?? "")
       : [];
   return (
-    <div className={`chat-conversation${thread ? " with-thread" : ""}${pane ? " in-pane" : ""}`} data-chat-channel={channelId}>
+    <div ref={root} className={`chat-conversation${thread ? " with-thread" : ""}${pane ? " in-pane" : ""}`} data-chat-channel={channelId}>
       <section className="chat-main" aria-label={title}>
         <header className="chat-header">
           {onBack && (
@@ -595,7 +614,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           className="chat-messages"
           ref={list}
           role="log"
-          aria-live="polite"
+          aria-live={live}
           aria-relevant="additions"
           aria-label={t("Nachrichten", "Messages")}
           onScroll={(e) => {
@@ -699,14 +718,23 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         )}
       </section>
       {thread && (
-        <aside className="chat-thread" aria-label={t("Thread", "Thread")}>
+        <aside
+          className="chat-thread"
+          aria-label={t("Thread", "Thread")}
+          onKeyDown={(e) => {
+            // What took the key itself (suggestions, an edit, a menu) keeps it.
+            if (e.key !== "Escape" || e.defaultPrevented || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            closeThread();
+          }}
+        >
           <header className="chat-header">
             <h2>{t("Thread", "Thread")}</h2>
-            <button type="button" className="icon-button" aria-label={t("Thread schließen", "Close thread")} onClick={() => setThread(null)}>
+            <button type="button" className="icon-button" aria-label={t("Thread schließen", "Close thread")} onClick={closeThread}>
               <X size={18} />
             </button>
           </header>
-          <div className="chat-messages chat-thread-messages" role="log" aria-label={t("Antworten", "Replies")}>
+          <div className="chat-messages chat-thread-messages" role="log" aria-live={threadLive} aria-relevant="additions" aria-label={t("Antworten", "Replies")}>
             {threadState.parent ? (
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (

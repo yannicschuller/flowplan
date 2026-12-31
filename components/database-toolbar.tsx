@@ -35,6 +35,8 @@ import {
 } from "@/lib/database-filters";
 import { canGroupField } from "@/lib/database-groups";
 import { filterSentence } from "@/lib/database-phone";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
+import { focusSoon } from "./focus-after";
 import { recordNames } from "@/lib/rollup-records";
 import {
   filterChipLabel,
@@ -904,11 +906,22 @@ export function SearchChip({
   };
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
+  const opener = useRef<FocusMark>([]);
+  // Folded from inside: the button that opens it again has the focus, or
+  // what asked for a search that goes away as a whole.
+  const foldBack = () => {
+    if (onFold) returnFocus(opener.current, box.current);
+    fold();
+    if (!onFold) focusSoon(() => chip.current);
+  };
   // Focus within the chip (the field or the column choice) keeps it open.
   const inside = (el: EventTarget | null) => el instanceof Node && !!box.current?.contains(el);
   const expanded = open || !!query || !!scope;
   useEffect(() => {
-    if (open) input.current?.focus();
+    if (!open) return;
+    opener.current = markFocus(box.current);
+    input.current?.focus();
   }, [open]);
   useEffect(() => {
     if (!focusRequest) return;
@@ -954,6 +967,7 @@ export function SearchChip({
   if (!expanded && plain)
     return (
       <button
+        ref={chip}
         type="button"
         className="icon-button quiet-tool"
         aria-label={t("Suchen", "Search")}
@@ -965,7 +979,7 @@ export function SearchChip({
     );
   if (!expanded)
     return (
-      <button type="button" className="toolbar-chip" onClick={() => setOpen(true)}>
+      <button ref={chip} type="button" className="toolbar-chip" onClick={() => setOpen(true)}>
         <MagnifyingGlass size={15} />
         <span className="toolbar-chip-text">{t("Suchen", "Search")}</span>
       </button>
@@ -1004,8 +1018,7 @@ export function SearchChip({
               return;
             }
             onSearchIn?.("");
-            fold();
-            input.current?.blur();
+            foldBack();
           }
         }}
       />
@@ -1015,7 +1028,7 @@ export function SearchChip({
         aria-label={t("Suche leeren", "Clear search")}
         onClick={() => {
           onQuery("");
-          fold();
+          foldBack();
         }}
       >
         <X size={13} />

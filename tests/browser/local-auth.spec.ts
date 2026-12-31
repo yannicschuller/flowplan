@@ -55,6 +55,12 @@ test("create an account, sign out, sign in with the password and change it", asy
     await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toBeVisible();
 
     setSignup(true);
+    // Changing between the forms moves the focus along (#2025).
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Konto erstellen" }).press("Enter");
+    await expect(page.getByLabel("Name")).toBeFocused();
+    await page.locator(".login-switch").getByRole("button", { name: "Anmelden" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Willkommen zurück." })).toBeFocused();
     // Too short a password is refused before anything is created.
     await page.goto("/register");
     await page.getByLabel("Name").fill("Test Person");
@@ -72,7 +78,13 @@ test("create an account, sign out, sign in with the password and change it", asy
     await page.getByRole("button", { name: "Passwort ändern …" }).click();
     await page.getByLabel("Bisheriges Passwort").fill("ein-langes-passwort");
     await page.getByLabel("Neues Passwort", { exact: true }).fill("ganz-neues-passwort");
-    await page.getByLabel("Neues Passwort wiederholen").fill("ganz-neues-passwort");
+    // Two different ones: the second field is marked and has the focus (#2025).
+    const repeat = page.getByLabel("Neues Passwort wiederholen");
+    await repeat.fill("ein-anderes-passwort");
+    await page.getByRole("button", { name: "Passwort ändern" }).click();
+    await expect(repeat).toBeFocused();
+    await expect(repeat).toHaveAccessibleDescription("Die beiden neuen Passwörter sind nicht gleich.");
+    await repeat.fill("ganz-neues-passwort");
     await page.getByRole("button", { name: "Passwort ändern" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Passwort geändert" })).toBeVisible();
 
