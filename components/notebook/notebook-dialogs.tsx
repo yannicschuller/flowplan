@@ -37,7 +37,9 @@ export function TitleDialog({
   const [value, setValue] = useState(initial);
   useEffect(() => {
     if (open) setValue(initial);
-  }, [open, initial]);
+    // Once per opening: the notebook's fresh data does not replace what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   return (
     <Modal sheet open={open} onClose={onClose} title={title} className="notebook-title-dialog">
       <form
@@ -125,7 +127,11 @@ export function TransferDialog({
   const [place, setPlace] = useState<"start" | "end">("end");
   useEffect(() => {
     if (open) setMode(canMove ? "move" : "copy");
-  }, [open, canMove]);
+    // Once per opening, as above: a sheet added elsewhere does not turn a copy into a move.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  // Others may delete the sheets that would have stayed: one has to.
+  const action = canMove ? mode : "copy";
   const writable = useMemo(() => (peers || []).filter((p) => p.writable), [peers]);
   return (
     <Modal sheet open={open} onClose={onClose} title={t(count === 1 ? "Blatt in anderes Notizbuch" : `${count} Blätter in anderes Notizbuch`, count === 1 ? "Sheet to another notebook" : `${count} sheets to another notebook`)} className="notebook-transfer-dialog">
@@ -133,11 +139,11 @@ export function TransferDialog({
         <fieldset>
           <legend>{t("Aktion", "Action")}</legend>
           <label>
-            <input type="radio" name="notebook-transfer" checked={mode === "move"} disabled={!canMove} onChange={() => setMode("move")} />
+            <input type="radio" name="notebook-transfer" checked={action === "move"} disabled={!canMove} onChange={() => setMode("move")} />
             {t("Verschieben", "Move")}
           </label>
           <label>
-            <input type="radio" name="notebook-transfer" checked={mode === "copy"} onChange={() => setMode("copy")} />
+            <input type="radio" name="notebook-transfer" checked={action === "copy"} onChange={() => setMode("copy")} />
             {t("Kopieren", "Copy")}
           </label>
         </fieldset>
@@ -164,8 +170,8 @@ export function TransferDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={!target} onClick={() => onTransfer(target, mode, place)}>
-            {mode === "move" ? t("Verschieben", "Move") : t("Kopieren", "Copy")}
+          <button type="button" className="button primary" disabled={!target} onClick={() => onTransfer(target, action, place)}>
+            {action === "move" ? t("Verschieben", "Move") : t("Kopieren", "Copy")}
           </button>
         </div>
       </div>
@@ -209,7 +215,9 @@ export function LinkDialog({
     setPage(link && "page" in link.target ? link.target.page : "");
     setLabel(link?.label || "");
     setArea(!!link && !link.label);
-  }, [open, link, sheets, sheetId]);
+    // Once per opening, as above: the sheets may change meanwhile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, link, sheetId]);
   const target: NotebookLinkTarget | null = kind === "sheet" ? (sheet ? { sheet } : null) : page ? { page } : null;
   return (
     <Modal sheet open={open} onClose={onClose} title={link ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")} className="notebook-link-dialog">

@@ -107,3 +107,36 @@ test("/Clip on a page inserts a clip block that stays one after reloading", asyn
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator(".clip-block video.clip-video")).toBeVisible({ timeout: 30_000 });
   expect(errors).toEqual([]);
 });
+
+test("a recorder closed while the browser still asks for the camera leaves nothing on", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on phones.");
+  test.setTimeout(120_000);
+  // The camera is allowed only when the spec says so.
+  await page.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (!media) return;
+    const real = media.getUserMedia.bind(media);
+    const held = { grant: null as (() => void) | null, tracks: [] as MediaStreamTrack[] };
+    Object.assign(window, { held });
+    media.getUserMedia = async (wanted) => {
+      await new Promise<void>((resolve) => (held.grant = resolve));
+      const stream = await real(wanted);
+      held.tracks = stream.getTracks();
+      return stream;
+    };
+  });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  restore = await switchOn(page.request, boot.workspace.id, ["chat"]);
+  const { channels } = await (await page.request.get(`/api/chat/channels?workspace=${boot.workspace.id}`)).json();
+  await page.goto(`${origin}/#chat/${channels.find((c: { general: boolean }) => c.general).id}`);
+  await page.getByRole("button", { name: "Clip aufnehmen" }).click({ timeout: 60_000 });
+  const dialog = page.getByRole("dialog", { name: "Clip aufnehmen" });
+  await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
+  type Held = { held: { grant: (() => void) | null; tracks: MediaStreamTrack[] } };
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as Held).held.grant)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Held).held.grant!());
+  await expect.poll(() => page.evaluate(() => (window as unknown as Held).held.tracks.map((track) => track.readyState)), { timeout: 15_000 }).toEqual(["ended", "ended"]);
+});

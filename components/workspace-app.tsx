@@ -3223,8 +3223,10 @@ export default function WorkspaceApp({
         const id = parseMeetingJoinHash(fragment)!;
         window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#meeting/${id}`);
         navigate();
+        // The name of now: this effect keeps the bootstrap the app started with.
+        const { id: userId, name } = bootRef.current.user;
         void import("./calls/call-store")
-          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: boot.user.id, name: boot.user.name }, undefined, undefined, { check: true }))
+          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: userId, name }, undefined, undefined, { check: true }))
           .catch(notifyError);
       } else if (fragment === "journal/today") {
         // Today's journal page (desktop 1.5.0), like "Journal: Heute".
@@ -4496,13 +4498,17 @@ export default function WorkspaceApp({
   // the tree shows that page as its root, with "←", the path and "×" above.
   // Per workspace on this device; a page opened outside the branch shows the
   // whole tree again (with a hint), so the open page is always in the tree.
-  const [treeBranch, setTreeBranchState] = useState<string | null>(null),
+  // Kept with its workspace: right after a switch it is still the other one's.
+  const [branchState, setTreeBranchState] = useState<{ workspaceId: string; id: string } | null>(null),
     [branchNote, setBranchNote] = useState("");
+  const treeBranch = branchState?.workspaceId === boot.workspace.id ? branchState.id : null;
   const branchPage = treeBranch ? activePages.find((p) => p.id === treeBranch) : undefined;
   const branchRef = useRef<string | null>(null);
   branchRef.current = branchPage ? branchPage.id : null;
   useEffect(() => {
-    setTreeBranchState(readBranch(localStorage, boot.workspace.id, boot.pages));
+    // Came here by a page outside the stored branch: the whole tree.
+    const id = readBranch(localStorage, boot.workspace.id, boot.pages, screen === "page" ? pageId : null);
+    setTreeBranchState(id ? { workspaceId: boot.workspace.id, id } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot.workspace.id]);
   // Its page deleted or gone: the whole tree, also after a reload.
@@ -4516,7 +4522,7 @@ export default function WorkspaceApp({
     const before = branchRef.current;
     if (id === before) return;
     const page = id ? activePages.find((p) => p.id === id) : undefined;
-    setTreeBranchState(page ? page.id : null);
+    setTreeBranchState(page ? { workspaceId: boot.workspace.id, id: page.id } : null);
     branchRef.current = page ? page.id : null;
     writeBranch(localStorage, boot.workspace.id, page ? page.id : null);
     const untitled = t("Ohne Titel", "Untitled");
@@ -4545,11 +4551,15 @@ export default function WorkspaceApp({
   };
   const hasSubPages = (id: string) => activePages.some((p) => p.parent_id === id);
   // Opening a page outside the branch leaves it. Not for the page the app
-  // opens with (the address after a reload): only changes after that.
+  // opens with (the address after a reload): only changes after that. A page
+  // the list does not have (yet) – another workspace's while that one loads,
+  // one in the trash – is not judged: where it lies is not known.
   const branchSeen = useRef<{ armed: boolean; page: string | null }>({ armed: false, page: null });
+  const pageListed = !!pageId && activeById.has(pageId);
   useEffect(() => {
     const seen = branchSeen.current;
     if (screen === "page" && pageId) {
+      if (!pageListed) return;
       const branch = branchRef.current;
       if (seen.armed && branch && leavesBranch(activePages, branch, seen.page, pageId)) {
         const from = activePages.find((p) => p.id === branch),
@@ -4567,7 +4577,7 @@ export default function WorkspaceApp({
       branchSeen.current = { armed: true, page: pageId };
     } else if (!location.hash.startsWith("#page=")) branchSeen.current = { armed: true, page: null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen, pageId]);
+  }, [screen, pageId, pageListed]);
   // "Alle aufklappen" / "Alle zuklappen" in a space's menu.
   const foldAll = (spaceId: string, open: boolean) => {
     if (!open) {

@@ -42,9 +42,11 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, changed);
   }, [channelId, load]);
   const shown = (page?.messages ?? []).filter((m) => !m.deleted && (m.text || m.attachments.length));
+  // By its id: a full page (SHOWN) keeps its length.
+  const newest = shown.at(-1)?.id;
   useEffect(() => {
     list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
-  }, [shown.length]);
+  }, [newest]);
   const submit = async () => {
     const line = text.trim();
     if (!line || busy) return;

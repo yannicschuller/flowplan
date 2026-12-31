@@ -50,6 +50,7 @@ import {
   remapLinks,
   remapOutline,
   sheetPlace,
+  touchNotebook,
   writeOrder,
   writeOutline,
   withPaperFiles,
@@ -443,8 +444,8 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
     }
     await writeOrder(source.id, await order(source.id));
   }
-  const now = Date.now();
-  await run("UPDATE notebooks SET updated_at=? WHERE page_id IN (?,?)", now, source.id, target.id);
+  const updatedAt = await touchNotebook(source.id);
+  await touchNotebook(target.id);
   const sheets = await notebookSheets(source.id);
   return {
     target: { id: target.id, title: target.title },
@@ -452,5 +453,6 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
     paper: fromPaper,
     sheets,
     outline: await notebookOutline(source.id, sheets),
+    updatedAt,
   };
 }

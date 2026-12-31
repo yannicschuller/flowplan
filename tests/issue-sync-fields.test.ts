@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../lib/types";
+import type { Field, Identity } from "../lib/types";
 import type { IssueHttpRequest, IssueHttpResponse } from "../lib/issue-sync";
-import { completeStatusMap, labelFor, newStatusOptions, suggestStatusMap } from "../lib/issue-sync-mapping";
+import { completeStatusMap, currentMapping, labelFor, newStatusOptions, suggestedMapping, suggestStatusMap } from "../lib/issue-sync-mapping";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-issue-fields-"));
 delete process.env.ISSUE_SYNC_ALLOWED_HOSTS;
@@ -90,6 +90,44 @@ test("a new status property: open, closed and the repository's status labels", (
     ],
   );
   assert.deepEqual(newStatusOptions([], { open: "Open", closed: "Closed" }).options, ["Open", "Closed"]);
+});
+
+/* ---------- A mapping not saved yet, after the properties changed ---------- */
+
+const field = (id: string, type: Field["type"]) => ({ id, name: id, type }) as Field;
+
+test("properties added since the page was opened are suggested", () => {
+  const before = suggestedMapping([field("title", "text")]);
+  assert.deepEqual([before.status, before.labels, before.assignee], [null, "", ""]);
+  const now = [field("title", "text"), field("state", "select"), field("tags", "multiselect"), field("who", "person")];
+  assert.deepEqual(currentMapping(before, now), suggestedMapping(now));
+});
+
+test("a choice made by hand stays, a deleted property or one of another type now does not", () => {
+  const fields = [field("title", "text"), field("notes", "text"), field("state", "select"), field("phase", "select"), field("tags", "multiselect"), field("topics", "multiselect"), field("due", "date")];
+  const chosen = {
+    ...suggestedMapping(fields),
+    direction: "pull" as const,
+    body: "notes",
+    status: { field: "phase", map: [{ value: "Neu", state: "closed" as const, label: "x" }] },
+    labels: "topics",
+    milestone: "due",
+  };
+  assert.deepEqual(currentMapping(chosen, fields), chosen);
+  // "topics" is deleted, "due" became a text: the other multi-select is
+  // suggested, the milestone (never suggested) is not mapped any more.
+  const now = fields.filter((f) => f.id !== "topics").map((f) => (f.id === "due" ? field("due", "text") : f));
+  assert.deepEqual(currentMapping(chosen, now), { ...chosen, labels: "tags", milestone: "" });
+  // The status property deleted as well: the other select.
+  assert.deepEqual(currentMapping(chosen, now.filter((f) => f.id !== "phase")).status, { field: "state", map: [] });
+});
+
+test("a property used already is not suggested for a second issue field", () => {
+  const fields = [field("title", "text"), field("repos", "select")];
+  const chosen = { ...suggestedMapping([field("title", "text")]), repository: "repos" };
+  const now = currentMapping(chosen, fields);
+  assert.equal(now.repository, "repos");
+  assert.equal(now.status, null);
 });
 
 /* ---------- On the server ---------- */

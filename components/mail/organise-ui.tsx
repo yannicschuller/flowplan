@@ -5,7 +5,7 @@
 // that nothing happens while no device has Flowplan open with Mail
 // unlocked – the rules and times are in the encrypted vault, the server
 // cannot act on them.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowCounterClockwise, CaretDown, CaretUp, Info, PaperPlaneTilt, Plus, Trash, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import {
@@ -417,11 +417,9 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
   const folders = rule.accountId ? (snapshot.folders[rule.accountId] ?? []).filter((f) => f.selectable) : [];
   const patch = (p: Partial<FilterRule>) => setRule((r) => ({ ...r, ...p }));
   const actions = (p: Partial<FilterRule["actions"]>) => setRule((r) => ({ ...r, actions: { ...r.actions, ...p } }));
-  useEffect(() => {
-    // A folder of another account is no target.
-    if (rule.actions.move && !folders.some((f) => f.path === rule.actions.move)) actions({ move: null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rule.accountId]);
+  // A folder of another account is no target.
+  const setAccount = (accountId: string | null) =>
+    setRule((r) => ({ ...r, accountId, actions: { ...r.actions, move: accountId && snapshot.folders[accountId]?.some((f) => f.selectable && f.path === r.actions.move) ? r.actions.move : null } }));
   const submit = async () => {
     const normalized = normalizeRule({ ...rule, actions: { ...rule.actions, label: keywordOf(rule.actions.label) } });
     if (!normalized) return setError(t("Bitte mindestens eine Bedingung mit Text angeben.", "Please add at least one condition with text."));
@@ -450,7 +448,7 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
         {snapshot.accounts.length > 1 && (
           <label>
             {t("Konto", "Account")}
-            <Select value={rule.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value || null })}>
+            <Select value={rule.accountId ?? ""} onChange={(e) => setAccount(e.target.value || null)}>
               <option value="">{t("Alle Konten", "All accounts")}</option>
               {snapshot.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -528,6 +526,8 @@ function RuleEditor({ initial, onSave, onCancel, onClose }: { initial: FilterRul
               {t("Verschieben nach", "Move to")}
               <Select value={rule.actions.move ?? ""} onChange={(e) => actions({ move: e.target.value || null })}>
                 <option value="">{t("Nicht verschieben", "Don't move")}</option>
+                {/* The account's folders are not known yet, or this one is gone: still the rule's. */}
+                {rule.actions.move && !folders.some((f) => f.path === rule.actions.move) && <option value={rule.actions.move}>{rule.actions.move}</option>}
                 {folders.map((f) => (
                   <option key={f.path} value={f.path}>
                     {folderName(f, t)}
