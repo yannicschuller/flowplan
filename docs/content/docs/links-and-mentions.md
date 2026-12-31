@@ -56,7 +56,7 @@ Mit der Tastatur: <kbd>Alt</kbd>+<kbd>↓</kbd> im Datumsfeld öffnet den Kalend
 
 ### Links ins Web setzen {since=0.11.6}
 
-**Link** in der Formatierungsleiste öffnet ein Fenster mit **Text** und **Adresse**. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, <kbd>Esc</kbd> bricht ab.
+**Link** in der Formatierungsleiste öffnet ein Fenster mit **Text** und **Adresse**. Markierter Text steht im Feld Text; ist die Schreibmarke in einem Link, änderst du dessen ganzen Text und seine Adresse. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. {since=0.17.2} Ein fehlendes `https://` oder `mailto:` ergänzt Flowplan. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, <kbd>Esc</kbd> bricht ab.
 
 ### Automatische Links
 

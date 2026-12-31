@@ -21,9 +21,23 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   const builder = page.getByRole("dialog");
   await builder.getByRole("button", { name: /Frage hinzufügen|Add question/ }).click();
   await builder.getByRole("button", { name: /^(Sterne|Star rating)$/ }).click();
+  // The new question is empty with the caret in it. Until it has a text it is
+  // not saved, the rest is: no property is made up for it.
+  const status = builder.locator(".survey-save-status");
+  await expect(builder.getByLabel(/^(Frage|Question)$/)).toBeFocused();
+  await expect(builder.getByLabel(/^(Frage|Question)$/)).toHaveValue("");
+  await expect(status).toHaveClass(/is-paused/);
+  const properties = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.length;
+  const before = await properties();
+  await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
+  const limit = builder.getByLabel(/Höchstens so viele Antworten|At most this many answers/);
+  await limit.fill("500");
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).form.config.survey.limit).toBe(500);
+  expect(await properties()).toBe(before);
+  await limit.fill("");
+  await builder.getByRole("tab", { name: /Fragen|Questions/ }).click();
   await builder.getByLabel(/^(Frage|Question)$/).fill("Wie gefällt dir das Design?");
   // Saved by itself shortly after typing; the indicator stays calm.
-  const status = builder.locator(".survey-save-status");
   await expect(status).toHaveClass(/is-pending|is-saving/);
   await expect(status).toHaveText(/Automatisch gespeichert|Saved automatically/);
   await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });

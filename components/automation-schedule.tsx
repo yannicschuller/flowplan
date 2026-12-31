@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { dueSetting, guessDueField, type AutomationAction, type DatabaseSettings, type ScheduleTrigger } from "@/lib/database-settings-schema";
 import type { Field } from "@/lib/types";
@@ -52,11 +53,6 @@ export function scheduleLabel(s: ScheduleTrigger, t: T) {
     : t(`Alle ${s.interval} Monate am ${s.day}. um ${s.time}`, `Every ${s.interval} months on day ${s.day} at ${s.time}`);
 }
 
-const whole = (value: string, min: number, max: number) => {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
-};
-
 export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger; onChange: (next: ScheduleTrigger) => void }) {
   const t = useT();
   return (
@@ -68,14 +64,7 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
       </Select>
       <label>
         {t("alle", "every")}
-        <input
-          type="number"
-          min={1}
-          max={365}
-          aria-label={t("Intervall", "Interval")}
-          value={trigger.interval}
-          onChange={(e) => onChange({ ...trigger, interval: whole(e.target.value, 1, 365) })}
-        />
+        <NumberInput min={1} max={365} aria-label={t("Intervall", "Interval")} value={trigger.interval} onValue={(interval) => onChange({ ...trigger, interval })} />
         {trigger.freq === "daily" ? t("Tage", "days") : trigger.freq === "weekly" ? t("Wochen", "weeks") : t("Monate", "months")}
       </label>
       {trigger.freq === "weekly" && (
@@ -90,14 +79,7 @@ export function ScheduleFields({ trigger, onChange }: { trigger: ScheduleTrigger
       {trigger.freq === "monthly" && (
         <label>
           {t("am", "on day")}
-          <input
-            type="number"
-            min={1}
-            max={31}
-            aria-label={t("Tag des Monats", "Day of the month")}
-            value={trigger.day}
-            onChange={(e) => onChange({ ...trigger, day: whole(e.target.value, 1, 31) })}
-          />
+          <NumberInput min={1} max={31} aria-label={t("Tag des Monats", "Day of the month")} value={trigger.day} onValue={(day) => onChange({ ...trigger, day })} />
         </label>
       )}
       <label>
@@ -159,17 +141,17 @@ export function CreateActionFields({
         return (
           <label key={f.id} className="automation-row">
             <span>{f.name}</span>
-            <input
-              type="number"
+            <NumberInput
               min={-3650}
               max={3650}
               aria-label={t(`${f.name}: Tage nach der Ausführung`, `${f.name}: days after the run`)}
               placeholder={t("nicht setzen", "leave as is")}
-              value={days ?? ""}
-              onChange={(e) => {
+              value={days}
+              empty
+              onValue={(n) => {
                 const next = { ...action.dates };
-                if (e.target.value === "") delete next[f.id];
-                else next[f.id] = whole(e.target.value, -3650, 3650);
+                if (n === null) delete next[f.id];
+                else next[f.id] = n;
                 onChange({ ...action, dates: next });
               }}
             />

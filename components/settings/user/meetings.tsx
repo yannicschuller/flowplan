@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
+import { NumberInput } from "../../number-field";
 import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { Select } from "../../select";
 import { useUserSettings } from "../user-context";
@@ -259,18 +260,7 @@ export default function MeetingsSection() {
         </SettingRow>
         {settings.retention === "days" && (
           <SettingRow label={t("Tage", "Days")} id="meeting-days">
-            <input
-              id="meeting-days"
-              type="number"
-              min={1}
-              max={3650}
-              disabled={!owner}
-              defaultValue={settings.retentionDays}
-              onBlur={(e) => {
-                const days = Math.max(1, Math.min(3650, Math.round(Number(e.target.value) || 30)));
-                if (days !== settings.retentionDays) void save({ retentionDays: days });
-              }}
-            />
+            <NumberInput id="meeting-days" min={1} max={3650} disabled={!owner} value={settings.retentionDays} onValue={(retentionDays) => void save({ retentionDays })} />
           </SettingRow>
         )}
       </SettingGroup>

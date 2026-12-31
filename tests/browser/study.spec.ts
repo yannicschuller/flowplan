@@ -64,6 +64,17 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   await expect(setup.getByRole("combobox", { name: "Rückseite", exact: true })).toHaveValue("field:answer");
   await expect(setup).toContainText("3 Einträge → 3 Karten");
   await setup.getByRole("tab", { name: "Tageslimits", exact: true }).click();
+  // A number stays as it is typed: the 8 of 85 is below the minimum, and an
+  // empty field takes the value it had once it is left.
+  const rate = setup.getByLabel("Behaltensrate (%)");
+  await rate.press("ControlOrMeta+a");
+  await rate.pressSequentially("85");
+  await expect(rate).toHaveValue("85");
+  await rate.fill("90");
+  await setup.getByLabel("Neue Karten pro Tag").fill("");
+  await expect(setup.getByLabel("Neue Karten pro Tag")).toHaveValue("");
+  await rate.focus();
+  await expect(setup.getByLabel("Neue Karten pro Tag")).not.toHaveValue("");
   await setup.getByLabel("Neue Karten pro Tag").fill("2");
   await setup.getByRole("button", { name: "Speichern" }).click();
   await expect(setup).toBeHidden();

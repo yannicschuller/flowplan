@@ -9,7 +9,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-survey-"));
 const { id, run, one, all: rowsOf } = await import("../lib/db");
 const { command, database, bootstrap, rows } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
-const { newQuestion, surveySchema, validateSurvey, conditionMet, surveyPages, surveyClosed } = await import("../lib/survey");
+const { newQuestion, questionGap, surveyDraft, surveySchema, validateSurvey, conditionMet, surveyPages, surveyClosed } = await import("../lib/survey");
 const { formSettings, getForm, saveFormSubmission } = await import("../lib/forms");
 const { surveyResults } = await import("../lib/survey-results");
 
@@ -24,15 +24,16 @@ const wid = await createWorkspace(owner.id, "Surveys"),
 const act = async (body: Record<string, unknown>): Promise<any> => await command(owner, body);
 const pageId = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id as string;
 
-// A survey as the builder sends it.
-const q = (type: Parameters<typeof newQuestion>[0]) => newQuestion(type, "de");
-const nps = q("nps"),
-  choice = q("single"),
-  reason = q("long"),
-  matrix = q("matrix"),
-  rank = q("ranking"),
-  stars = q("rating"),
-  time = q("time");
+// A survey as the builder sends it: new questions with their texts written.
+const q = (type: Parameters<typeof newQuestion>[0], title = `Frage (${type})`, options?: string[]) => ({ ...newQuestion(type, "de"), title, ...(options ? { options } : {}) });
+const nps = newQuestion("nps", "de"),
+  choice = q("single", "Welches Produkt?", ["Dokumente", "Tabellen"]),
+  reason = q("long", "Warum?"),
+  matrix = q("matrix", "Bewerte die Aussagen"),
+  rank = q("ranking", "Was zuerst?", ["A", "B", "C"]),
+  stars = q("rating", "Wie zufrieden bist du?"),
+  time = q("time", "Wann?");
+matrix.question.rows.forEach((row, i) => (row.label = `Aussage ${i + 1}`));
 reason.question.showIf = { field: nps.question.field, op: "lte", value: "6" };
 choice.question.other = true;
 nps.question.required = true;
@@ -47,6 +48,34 @@ const items = [
   time.question,
 ];
 const all = [nps, reason, choice, matrix, rank, stars, time];
+
+test("a new question has no made-up texts and waits outside the save until it is written", () => {
+  const texts = Object.fromEntries(all.map((x) => [x.question.id, { title: x.title, options: x.options }]));
+  for (const type of ["single", "dropdown", "multiple", "ranking", "yesno", "rating", "scale", "slider", "matrix", "short", "long", "number", "email", "phone", "url", "date", "time", "file"] as const) {
+    const fresh = newQuestion(type, "de");
+    assert.equal(fresh.title, "", type);
+    if (type !== "yesno") assert.ok(!fresh.options?.some(Boolean), type);
+    assert.ok(fresh.question.rows.every((r) => !r.label), type);
+    assert.equal(questionGap(fresh.question, { title: fresh.title, options: fresh.options }), "text", type);
+    // The rest is saved without it, in its order.
+    const draft = surveyDraft([...items.slice(0, 2), fresh.question, ...items.slice(2)], { ...texts, [fresh.question.id]: fresh });
+    assert.deepEqual(draft.ready, items, type);
+    assert.equal(draft.waiting?.q, fresh.question, type);
+    assert.equal(draft.blocked, undefined, type);
+  }
+  const written = q("single", "Welche Farbe?");
+  assert.equal(questionGap(written.question, written), "emptyAnswer");
+  assert.equal(questionGap(written.question, { title: "Welche Farbe?", options: ["Rot", "Blau"] }), null);
+  // A question that is already in the survey, or that a condition looks at,
+  // cannot be left out: the saving waits.
+  const stored = { ...reason.question, field: "f1", showIf: undefined };
+  assert.equal(surveyDraft([stored], { [stored.id]: { title: " " } }).blocked?.gap, "text");
+  const asked = { ...reason.question, showIf: { field: written.question.field, op: "answered" as const, value: "" } };
+  const held = surveyDraft([written.question, asked], { ...texts, [written.question.id]: written });
+  assert.equal(held.blocked?.q, written.question);
+  assert.equal(held.waiting, undefined);
+  assert.equal(held.ready.length, 2);
+});
 
 test("saving creates properties and form settings in one step", async () => {
   const result = await act({

@@ -4,6 +4,7 @@
 // and what happens after sending (redirect, confirmation e-mail, team
 // notification).
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Select } from "./select";
 import { validRedirect, type Condition, type ConditionOp } from "@/lib/form-logic";
 import type { FormConfig } from "@/lib/form-settings";
@@ -165,13 +166,7 @@ export function FormFollowUpSettings({
         {value.redirectUrl && (
           <label>
             {t("Weiterleiten nach (Sekunden)", "Redirect after (seconds)")}
-            <input
-              type="number"
-              min={0}
-              max={60}
-              value={value.redirectDelay}
-              onChange={(e) => onChange({ redirectDelay: Math.max(0, Math.min(60, Math.round(Number(e.target.value) || 0))) })}
-            />
+            <NumberInput min={0} max={60} value={value.redirectDelay} live onValue={(redirectDelay) => onChange({ redirectDelay })} />
           </label>
         )}
         <p className="muted small">{placeholderHint}</p>

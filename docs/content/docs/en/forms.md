@@ -126,7 +126,7 @@ Every answer is a normal record: it appears in all views and can be filtered, as
 
 **Turn into a survey** makes a form a survey – or create a new page from the **Survey** template. The builder has five tabs: **Questions**, **Preview**, **Settings**, **Share** and **Results**.
 
-On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types grouped into choice, rating, and text and details. Everything is **saved automatically**; the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without `https://`), saving waits and says why.
+On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types grouped into choice, rating, and text and details. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
 
 ### Question types
 

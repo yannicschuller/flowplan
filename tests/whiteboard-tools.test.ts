@@ -56,6 +56,9 @@ test("sticky notes cluster by colour and author, or sort by votes", () => {
   assert.notEqual(x("1"), x("2"));
   const byAuthor = clusterItems(list, "author", (id) => id.toUpperCase());
   assert.deepEqual(byAuthor.labels.map((l) => l.text), ["ANNA", "BEN"]);
+  // The word for a note without an author is the caller's (in the person's language).
+  const nobody = clusterItems([note("4", "pink", ""), ...list], "author", (id) => id || "Unknown");
+  assert.deepEqual(nobody.labels.map((l) => l.text), ["Unknown", "anna", "ben"]);
   const votes = clusterItems(list, "votes");
   assert.deepEqual(votes.positions.map((p) => p.id), ["2", "1", "3"]);
 });

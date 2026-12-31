@@ -15,7 +15,6 @@ const REGISTERS = /\b(useBackLayer|useMenuKeys|addBackCloser)(<[^>]*>)?\(/;
 
 // Layers back does not close, each with its reason.
 const EXEMPT: Record<string, string> = {
-  "components/chat/chat-call.tsx": "the notice of a call that begins: it lies beside the page and waits for no answer",
   "components/confirm-dialog.tsx": "Radix' dialog (data-state) with its role set",
   "components/context-menu-sheet.tsx": "the list inside a Modal",
   "components/link-preview.tsx": "a person's card under the pointer: only a mouse opens it, and leaving closes it",

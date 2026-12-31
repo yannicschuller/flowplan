@@ -15,6 +15,7 @@ import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton, useConfirm } from "../../confirm-button";
 import { useT } from "../../i18n";
+import { NumberInput } from "../../number-field";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
@@ -337,7 +338,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label className="sftp-port">
             {t("Port", "Port")}
-            <input type="number" min={1} max={65535} value={form.port} onChange={(e) => set({ port: Number(e.currentTarget.value) || 22 })} required />
+            <NumberInput min={1} max={65535} value={form.port} required live onValue={(port) => set({ port })} />
           </label>
           <label>
             {t("Benutzer", "User")}
@@ -397,7 +398,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label className="sftp-port">
             {t("Aufbewahren", "Keep")}
-            <input type="number" min={1} max={365} value={form.keep} onChange={(e) => set({ keep: Math.min(365, Math.max(1, Number(e.currentTarget.value) || 1)) })} />
+            <NumberInput min={1} max={365} value={form.keep} live onValue={(keep) => set({ keep })} />
           </label>
         </div>
         <small>

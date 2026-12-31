@@ -12,6 +12,7 @@
 import { useEffect, useId, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Modal } from "../ui";
 import { Select } from "../select";
 import { PaperSvg } from "./paper";
@@ -130,9 +131,7 @@ export function PaperDialog({
     const now = paperSize({ ...draft, orientation: "portrait" });
     return { width: now.width, height: now.height };
   })();
-  const setCustom = (key: "width" | "height", value: string) => {
-    const n = Number(value);
-    if (!Number.isFinite(n) || n <= 0) return;
+  const setCustom = (key: "width" | "height", n: number) => {
     const points = Math.min(CUSTOM_SIZE_LIMITS.max, Math.max(CUSTOM_SIZE_LIMITS.min, n * MM));
     setDraft({ ...draft, size: "custom", custom: { ...custom, [key]: Math.round(points * 100) / 100 } });
   };
@@ -206,24 +205,22 @@ export function PaperDialog({
                 <div className="paper-dialog-row paper-dialog-custom">
                   <span className="paper-dialog-row-label">{t("Maße (mm)", "Measures (mm)")}</span>
                   <span className="paper-dialog-custom-fields">
-                    <input
-                      type="number"
-                      inputMode="numeric"
+                    <NumberInput
                       min={Math.ceil(CUSTOM_SIZE_LIMITS.min / MM)}
                       max={Math.floor(CUSTOM_SIZE_LIMITS.max / MM)}
                       aria-label={t("Breite in Millimetern", "Width in millimetres")}
                       value={mm(custom.width)}
-                      onChange={(e) => setCustom("width", e.target.value)}
+                      live
+                      onValue={(n) => setCustom("width", n)}
                     />
                     <span aria-hidden="true">×</span>
-                    <input
-                      type="number"
-                      inputMode="numeric"
+                    <NumberInput
                       min={Math.ceil(CUSTOM_SIZE_LIMITS.min / MM)}
                       max={Math.floor(CUSTOM_SIZE_LIMITS.max / MM)}
                       aria-label={t("Höhe in Millimetern", "Height in millimetres")}
                       value={mm(custom.height)}
-                      onChange={(e) => setCustom("height", e.target.value)}
+                      live
+                      onValue={(n) => setCustom("height", n)}
                     />
                   </span>
                 </div>

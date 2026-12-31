@@ -95,6 +95,28 @@ test("cards imported from Quizlet text, with an error per line", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("a card import that fails half way goes on with the rest, no card twice", async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const { boot, command } = await signedIn(page);
+  const pageId = await deck(command, boot, page, `Zweiter Versuch ${info.project.name} ${Date.now()}`);
+  await page.goto(`/#page=${pageId}`);
+  await page.getByRole("button", { name: "Karten importieren" }).click();
+  const wizard = page.getByRole("dialog", { name: "Karten importieren" });
+  await wizard.getByLabel("Text", { exact: true }).fill(Array.from({ length: 1003 }, (_, i) => `Wort ${i}\tAntwort ${i}`).join("\n"));
+  // The second batch of 1,000 does not get through.
+  let batches = 0;
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postData()?.includes('"rows.import"') && ++batches === 2) await route.fulfill({ status: 500, json: { error: "Serverfehler" } });
+    else await route.continue();
+  });
+  await wizard.getByRole("button", { name: "1003 Karten importieren" }).click();
+  await expect(wizard.getByText("1000 von 1003 Karten sind schon importiert")).toBeVisible({ timeout: 60_000 });
+  await wizard.getByRole("button", { name: "3 Karten importieren" }).click();
+  await expect(wizard).toBeHidden({ timeout: 60_000 });
+  const csv = await (await page.request.get(`/api/pages/${pageId}/study/export?zone=UTC`)).text();
+  expect(csv.match(/Wort \d+/g)?.length).toBe(1003);
+});
+
 test("cloze, typed and multiple choice cards in the focus mode", async ({ page }, info) => {
   test.setTimeout(150_000);
   const errors: string[] = [];

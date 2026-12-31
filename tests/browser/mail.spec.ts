@@ -701,10 +701,12 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     fake.deliver("INBOX", `From: Flowplan Newsletter <news@newsletter.test>\nTo: anna@${host}\nSubject: Noch ein Newsletter\nDate: ${new Date().toUTCString()}\nMessage-ID: <news-3@fake.test>\n\nMehr Tipps.\n`);
     await expect.poll(() => archived().length, { timeout: 60_000 }).toBe(3);
 
-    // Search in all folders finds the archived newsletter from the inbox.
-    await page.getByLabel("In allen Ordnern suchen").check();
+    // Search in all folders finds the archived newsletter from the inbox: ticking
+    // the box searches again for what is shown.
     await page.getByRole("searchbox", { name: /suchen/ }).fill("Jahreswechsel");
     await page.getByRole("searchbox", { name: /suchen/ }).press("Enter");
+    await expect(page.getByText("0 Treffer")).toBeVisible({ timeout: 30_000 });
+    await page.getByLabel("In allen Ordnern suchen").check();
     await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
     await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
     expect(errors, errors.join("\n")).toEqual([]);
@@ -954,6 +956,28 @@ test("mail: several rows chosen with Ctrl and Shift, by keyboard, moved to the t
     await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
     await expect(rows).toHaveCount(3, { timeout: 30_000 });
     await expect.poll(() => count("INBOX")).toBe(4);
+
+    // A focused row goes before the open mail: S marks it, Delete takes it.
+    const subject = page.locator("#mail-reader-subject");
+    await links.nth(0).click();
+    await expect(subject).toHaveText("Retro am Donnerstag");
+    await expect(subject).toBeFocused();
+    const flags = rows.locator(".mail-row-flag");
+    await expect(flags).toHaveCount(0);
+    await links.nth(2).focus();
+    await page.keyboard.press("s");
+    await expect(rows.nth(2).locator(".mail-row-flag")).toHaveCount(1);
+    await expect(flags).toHaveCount(1);
+    await page.keyboard.press("s");
+    await expect(flags).toHaveCount(0);
+    await page.keyboard.press("Delete");
+    await expect(rows).toHaveCount(2);
+    await expect(subject).toHaveText("Retro am Donnerstag");
+    await page.locator(".toast", { hasText: "In „Papierkorb“ verschoben." }).getByRole("button", { name: "Rückgängig" }).last().click();
+    await expect(rows).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => count("INBOX")).toBe(4);
+    await page.keyboard.press("Escape");
+    await expect(subject).toHaveCount(0);
 
     // The menu of a chosen row is the choice's: moving takes them all, and
     // so does E. The message above stays off the bar.

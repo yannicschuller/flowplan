@@ -343,7 +343,7 @@ import { Footnote, footnoteText, MAX_FOOTNOTE, type FootnoteEdit } from "@/lib/f
 import { heldNode, heldRange, holdNode, holdRange, type HeldNode, type HeldRange } from "@/lib/held-position";
 import { followSlash } from "@/lib/slash-follow";
 import { beginUndoStep } from "@/lib/node-target";
-import { applyLinkEdit, linkTarget, removeLink, targetFits, type LinkTarget } from "@/lib/link-edit";
+import { applyLinkEdit, linkTarget, removeLink, targetFits, typedAddress, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
 import { HeadingLevels } from "@/lib/heading-levels";
 import { BlockColorAttribute, blockColorLabels } from "@/lib/block-colors";
@@ -644,6 +644,7 @@ function DocumentEditor({
     [slashActive, setSlashActive] = useState(0),
     [link, setLink] = useState(false),
     [linkUrl, setLinkUrl] = useState(""),
+    [linkError, setLinkError] = useState(false),
     // The link's text, edited together with its address (#530).
     [linkText, setLinkText] = useState(""),
     [linkEdit, setLinkEdit] = useState<(LinkTarget & { held: HeldRange }) | null>(null),
@@ -3739,12 +3740,15 @@ function DocumentEditor({
   }
   // The link dialog works on the selection grown to the whole link it
   // touches: text and address prefilled (#530).
+  const linkField = useRef<HTMLInputElement>(null);
+  const linkErrorId = useId();
   const openLinkDialog = () => {
     if (!editor || editor.isDestroyed) return;
     const target = linkTarget(editor.state);
     setLinkEdit({ ...target, held: holdRange(editor.state, target) });
     setLinkText(target.text);
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
+    setLinkError(false);
     setLink(true);
   };
   // What the dialog was opened for, where it is now; null when its text
@@ -5180,8 +5184,8 @@ function DocumentEditor({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const href = linkUrl.trim();
-            if (/^https?:\/\//.test(href) || /^mailto:/.test(href) || href.startsWith("/")) {
+            const href = typedAddress(linkUrl);
+            if (href) {
               if (editor && !editor.isDestroyed) {
                 // Someone may have edited the text meanwhile: then the
                 // selection decides again.
@@ -5196,7 +5200,10 @@ function DocumentEditor({
                 editor.commands.focus();
               }
               setLink(false);
-            } else onError(t("Bitte eine gültige URL eingeben.", "Please enter a valid URL."));
+            } else {
+              setLinkError(true);
+              linkField.current?.focus();
+            }
           }}
         >
           {linkEdit?.textEditable && (
@@ -5212,12 +5219,24 @@ function DocumentEditor({
           <label>
             {t("Adresse", "Address")}
             <input
+              ref={linkField}
               autoFocus
+              inputMode="url"
               value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
+              aria-invalid={linkError || undefined}
+              aria-describedby={linkError ? linkErrorId : undefined}
+              onChange={(e) => {
+                setLinkUrl(e.target.value);
+                setLinkError(false);
+              }}
               placeholder="https://…"
             />
           </label>
+          {linkError && (
+            <p className="error" role="alert" id={linkErrorId}>
+              {t("Bitte eine gültige URL eingeben.", "Please enter a valid URL.")}
+            </p>
+          )}
           <div className="modal-actions">
             {linkEdit?.href && (
               <button

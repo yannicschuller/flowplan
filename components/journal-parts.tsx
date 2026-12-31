@@ -12,7 +12,7 @@ import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadView } from "./load-view";
 import {
   CalendarBlank,
@@ -276,7 +276,11 @@ export function JournalSettingsDialog({
     setCurrent({ ...current, options: { ...options, eventDates: next } });
     if (!(await save({ options: { eventDates: next } }))) setCurrent(before);
   };
-  const trackersChanged = JSON.stringify(trackers) !== JSON.stringify(current.trackers);
+  const newTracker = t("Neuer Tracker", "New tracker");
+  // A new tracker without a name is left out; one that is there waits for its name.
+  const isNewTracker = (tracker: Tracker) => !current.trackers.some((x) => x.id === tracker.id);
+  const keptTrackers = trackers.filter((tracker) => tracker.name.trim() || !isNewTracker(tracker));
+  const trackersChanged = JSON.stringify(keptTrackers) !== JSON.stringify(current.trackers);
   const save = async (body: Record<string, unknown>, done?: string) => {
     setBusy(true);
     try {
@@ -581,6 +585,8 @@ export function JournalSettingsDialog({
                     <li key={tracker.id}>
                       <input
                         aria-label={t("Name des Trackers", "Tracker name")}
+                        placeholder={newTracker}
+                        autoFocus={!tracker.name && isNewTracker(tracker)}
                         value={tracker.name}
                         maxLength={40}
                         onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, name: e.target.value } : t)))}
@@ -611,7 +617,7 @@ export function JournalSettingsDialog({
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={t(`${tracker.name} entfernen`, `Remove ${tracker.name}`)}
+                        aria-label={t(`${tracker.name || newTracker} entfernen`, `Remove ${tracker.name || newTracker}`)}
                         onClick={() => setTrackers(trackers.filter((_, j) => j !== i))}
                       >
                         <Trash size={16} />
@@ -640,7 +646,7 @@ export function JournalSettingsDialog({
                   type="button"
                   className="chip"
                   disabled={trackers.length >= 12}
-                  onClick={() => setTrackers([...trackers, { id: idFor("tracker"), name: t("Neuer Tracker", "New tracker"), kind: "scale" }])}
+                  onClick={() => setTrackers([...trackers, { id: idFor("tracker"), name: "", kind: "scale" }])}
                 >
                   <Plus size={12} /> {t("Eigener", "Custom")}
                 </button>
@@ -654,11 +660,11 @@ export function JournalSettingsDialog({
                 <button
                   type="button"
                   className="button primary"
-                  disabled={busy || !trackersChanged || trackers.some((t) => !t.name.trim())}
+                  disabled={busy || keptTrackers.some((t) => !t.name.trim())}
                   onClick={() =>
                     void save(
                       {
-                        trackers: trackers.map((t) => ({
+                        trackers: keptTrackers.map((t) => ({
                           ...t,
                           name: t.name.trim(),
                           ...(t.kind === "number" && t.unit?.trim() ? { unit: t.unit.trim() } : { unit: undefined }),
@@ -1311,9 +1317,17 @@ export function JournalDayBar({
   );
   const [events, setEvents] = useState<DayEvent[] | null>(null);
   const [calendarError, setCalendarError] = useState("");
+  // The place the server has: a save does not renew `entry`, only loading
+  // the page again does.
+  const savedPlace = useRef(entry.place);
+  const placeField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setValues(entry.values);
-    setPlace(entry.place);
+    const before = savedPlace.current;
+    const typing = document.activeElement === placeField.current;
+    savedPlace.current = entry.place;
+    // What is being typed stays when the page is loaded again meanwhile.
+    setPlace((now) => (typing && now !== before ? now : entry.place));
     setCoords(entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null);
   }, [entry]);
   useEffect(() => {
@@ -1336,14 +1350,22 @@ export function JournalDayBar({
   const save = useCallback(
     async (patch: Partial<Omit<DayEntry, "values">> & { values?: Record<string, number | boolean | null> }) => {
       try {
-        if (ensure && !(await ensure())) return;
+        if (ensure && !(await ensure())) return false;
         await api("/api/command", { action: "journal.entry", pageId, entry: patch });
+        return true;
       } catch (e) {
         onError(message(e));
+        return false;
       }
     },
     [pageId, onError, ensure],
   );
+  const savePlace = async () => {
+    const before = savedPlace.current;
+    if (place === before) return;
+    savedPlace.current = place;
+    if (!(await save({ place })) && savedPlace.current === place) savedPlace.current = before;
+  };
   const setValue = (id: string, value: number | boolean | null) => {
     const next = { ...values };
     if (value === null) delete next[id];
@@ -1437,13 +1459,14 @@ export function JournalDayBar({
       <div className="journal-daybar-place">
         <MapPin size={15} />
         <input
+          ref={placeField}
           placeholder={t("Ort", "Place")}
           aria-label={t("Ort", "Place")}
           value={place}
           maxLength={120}
           disabled={!editable}
           onChange={(e) => setPlace(e.target.value)}
-          onBlur={() => place !== entry.place && void save({ place })}
+          onBlur={() => void savePlace()}
         />
         {coords ? (
           <>

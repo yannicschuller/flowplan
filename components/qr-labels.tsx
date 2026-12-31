@@ -10,6 +10,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Printer } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { Modal } from "./ui";
 import { Select } from "./select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
@@ -269,17 +270,7 @@ export default function QrLabelsDialog({
               </SettingsBlock>
             )}
             <SettingsRow label={t("Erste Plätze auf dem Bogen frei lassen (angefangener Bogen)", "Leave the first places on the sheet empty (partly used sheet)")} htmlFor={`${ids}-skip`} inline>
-              <input
-                id={`${ids}-skip`}
-                className="qr-labels-skip"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={Math.max(0, per - 1)}
-                step={1}
-                value={skip}
-                onChange={(e) => setSkip(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-              />
+              <NumberInput id={`${ids}-skip`} className="qr-labels-skip" min={0} max={Math.max(0, per - 1)} fallback={0} value={skip} live onValue={setSkip} />
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup title={t("Inhalt", "Content")}>

@@ -3,6 +3,7 @@
 // by its address, see what it may do, switch it off, allow it on published
 // pages, pick the databases it may read and fill in its settings.
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { confirmDanger } from "./confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { PuzzlePiece, Trash } from "@phosphor-icons/react";
@@ -211,6 +212,7 @@ export function PluginSettings({
                   {Object.entries(plugin.settingsSchema).map(([key, field]) => {
                     const id = `plugin-${plugin.id}-${key}`;
                     const change = (value: unknown) => setDrafts((all) => ({ ...all, [plugin.id]: { ...draft, [key]: value } }));
+                    const current = draft[key] ?? field.default;
                     return field.type === "boolean" ? (
                       <label key={key} className="ws-check">
                         <input type="checkbox" checked={!!draft[key]} onChange={(e) => change(e.target.checked)} />
@@ -219,7 +221,11 @@ export function PluginSettings({
                     ) : (
                       <div key={key} className="ws-field">
                         <label htmlFor={id}>{field.label}</label>
-                        <input id={id} type={field.type === "number" ? "number" : "text"} value={String(draft[key] ?? field.default ?? "")} onChange={(e) => change(field.type === "number" ? Number(e.target.value) : e.target.value)} />
+                        {field.type === "number" ? (
+                          <NumberInput id={id} whole={false} step="any" value={typeof current === "number" ? current : null} onValue={change} />
+                        ) : (
+                          <input id={id} type="text" value={String(current ?? "")} onChange={(e) => change(e.target.value)} />
+                        )}
                       </div>
                     );
                   })}

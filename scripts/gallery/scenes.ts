@@ -3343,7 +3343,7 @@ const pages: Scene[] = [
     id: "admin-room-edit",
     group: "Admin",
     title: "Rooms – edit a room",
-    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "app/rooms.css"],
+    covers: ["components/settings/admin/rooms.tsx", "components/settings/admin/qr-codes.tsx", "components/number-field.tsx", "app/rooms.css"],
     steps: async (page, ctx) => {
       await routeRooms(page);
       await ctx.open("#settings/instance/rooms");
@@ -4156,6 +4156,7 @@ const pages: Scene[] = [
       realTime: true,
       fullPage: true,
       path: `#settings/instance/monitoring/${tab}`,
+      ...(tab === "operations" ? { covers: ["components/admin-operations.tsx"] } : {}),
       steps: async (page) => {
         await page.locator(card).waitFor();
         await page.locator(".live-badge.live").first().waitFor();
@@ -6047,6 +6048,7 @@ const databaseScenes: Scene[] = [
       title: `View: ${name}`,
       // What cards and list lines show (#1823, #1825).
       ...(id === "list" || id === "gallery" ? { covers: ["lib/card-fields.ts"] } : {}),
+      ...(id === "feed" || id === "checklist" ? { covers: [`components/database-${id}.tsx`] } : {}),
       path: dbPath,
       steps: async (page) => {
         await openView(page, name);
@@ -8231,7 +8233,7 @@ const databaseScenes: Scene[] = [
     id: "record-date-time-repeat",
     group: "Databases",
     title: "Record with a time and a repeating task",
-    covers: ["components/record-repeat.tsx"],
+    covers: ["components/record-repeat.tsx", "components/skip-occurrence.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Appointments" });
       const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();

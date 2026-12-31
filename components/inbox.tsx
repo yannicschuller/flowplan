@@ -369,18 +369,18 @@ export function Inbox(props: InboxProps) {
     );
   };
 
-  // Similar ones of a day and group as one row that opens.
-  const cluster = (list: Item[]) => {
+  // Similar ones of a day and group as one row that opens. `key` is what they
+  // have in common, so it stays open when one arrives or goes.
+  const cluster = (key: string, list: Item[]) => {
     const first = list[0];
-    const key = `${first.n.id}:${list.length}`;
-    const isOpen = expanded.has(first.n.id);
+    const isOpen = expanded.has(key);
     const unread = list.filter((i) => i.unread).length;
     const Glyph = iconOf(first.line);
     const toggle = () =>
       setExpanded((s) => {
         const next = new Set(s);
-        if (next.has(first.n.id)) next.delete(first.n.id);
-        else next.add(first.n.id);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
         return next;
       });
     const title =
@@ -433,7 +433,7 @@ export function Inbox(props: InboxProps) {
             </button>
           </span>
           {/* By touch the same ⋯ menu as a single one (#1594). */}
-          {moreMenu(`cluster:${first.n.id}`, title, (
+          {moreMenu(`cluster:${key}`, title, (
             <>
               <Dropdown.Item className="dropdown-item" onSelect={toggle}>
                 {isOpen ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />} {isOpen ? t("Einklappen", "Collapse") : t("Aufklappen", "Expand")}
@@ -508,7 +508,7 @@ export function Inbox(props: InboxProps) {
                   {categoryLabel(category, t)}
                 </h3>
                 <ul aria-labelledby={`inbox-day-${day} inbox-${day}-${category}`}>
-                  {clusters.map((c) => (c.length > 1 ? cluster(c) : row(c[0])))}
+                  {clusters.map((c) => (c.length > 1 ? cluster(`${day}:${category}:${similarKey(c[0].n, c[0].line)}`, c) : row(c[0])))}
                 </ul>
               </div>
             );

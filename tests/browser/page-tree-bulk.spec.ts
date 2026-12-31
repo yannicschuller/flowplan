@@ -55,6 +55,17 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     // the selection here; while selecting, Ctrl/⌘-click adds a page.
     await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
     await title(`Alpha ${tag}`).click();
+    // The keyboard selects like the click instead of opening the page, and
+    // the row says whether it is selected.
+    const beta = nav.locator(`[data-tree-id="${b}"]`);
+    await expect(nav.locator(`[role="tree"]:has([data-tree-id="${b}"])`)).toHaveAttribute("aria-multiselectable", "true");
+    await beta.focus();
+    await page.keyboard.press("Enter");
+    await expect(beta).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Space");
+    await expect(beta).toHaveAttribute("aria-selected", "false");
+    await expect(nav.locator(`[data-tree-id="${a}"]`)).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(new RegExp(`page=${target}`));
     await title(`Beta ${tag}`).click({ modifiers: ["ControlOrMeta"] });
   }
   const bar = nav.getByRole("toolbar", { name: "Seitenauswahl" });

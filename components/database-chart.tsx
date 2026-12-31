@@ -37,6 +37,7 @@ import {
 } from "@/lib/database-chart";
 import { numberFields } from "@/lib/cell-label";
 import { cellText } from "@/lib/cell-text";
+import { recordTitleText } from "@/lib/record-title-text";
 import { barLayout, chartTextWidth, fitChartText, fittedWidth, labelEvery, widestText } from "@/lib/chart-text";
 import { flowSvg } from "@/lib/flow-diagram";
 import type { Field, Row, User, View } from "@/lib/types";
@@ -1439,7 +1440,7 @@ export default function DatabaseChart({
                   onOpenRow(r.id);
                 }}
               >
-                <span>{cellText(r.cells.title) || t("Ohne Titel", "Untitled")}</span>
+                <span>{recordTitleText(r, fields, { fields, members, related, ...names, t }) || t("Ohne Titel", "Untitled")}</span>
                 {config.aggregate !== "count" && (
                   <small>{typeof r.cells[config.yField || ""] === "number" ? number(r.cells[config.yField || ""] as number) : cellText(r.cells[config.yField || ""]) || "–"}</small>
                 )}

@@ -10,7 +10,7 @@ With personal API tokens, scripts, n8n or Home Assistant access Flowplan; webhoo
 
 ## API tokens
 
-Under **Settings → API & AI assistants** you create tokens: with a name, **Read only**, **Read and write** or **Browser extension only**. The token is shown only once, later just its beginning. A **Read only** token is refused for every request that writes, including restoring backups and uploading files.
+Under **Settings → API & AI assistants** you create tokens: with a name, **Read only**, **Read and write** or **Browser extension only**, **Valid** without limit or for 30 days, 90 days or 1 year {since=0.17.2}. The token is shown only once, later just its beginning. A **Read only** token cannot write, restore backups or upload files.
 
 - **Browser extension only:** for the [browser extension](/browser-extension). The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.
 - **Marketplace check:** a tick when you create the token, off by default (not for **Browser extension only** tokens). The token then reaches the [import check](/marketplace#checking-an-import) of marketplace packages (`POST /api/marketplace/check`) – also as a **Read only** token, because the check keeps nothing. The permission never allows a real import; that still needs a **Read and write** token. Without the permission `/api/marketplace/check` answers 403.
@@ -24,7 +24,7 @@ curl -H "Authorization: Bearer fp_…" https://flowplan.example.com/api/bootstra
 ```
 
 - **Read**: all `GET` endpoints, such as `/api/bootstrap` (workspace, pages) and `/api/pages/<id>` (a document, or a database with its records).
-  In a database's answer the records are under `rows` (with `preview` instead of the full document); `related` contains linked databases, the database's own records are only under `rows`.
+  In a database's answer the records are under `rows` (with `preview` instead of the full document); `related` contains linked databases only.
 - **Write**: `POST /api/command` with the same action as the interface, e.g. to create a record:
 
 ```bash

@@ -16,6 +16,7 @@ import { FAILURES_STOP, PAUSE_DEFAULT, PAUSE_MAX, PAUSE_MIN, SERIAL_MAX, clampPa
 import { mailClient } from "@/lib/mail-known";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
+import { NumberInput } from "../number-field";
 import { Select } from "../select";
 import { api, Modal } from "../ui";
 import { PasswordInput } from "../password-input";
@@ -423,7 +424,7 @@ export default function SerialMailDialog({
           </label>
           <label>
             {t("Pause zwischen Mails (Sekunden)", "Pause between mails (seconds)")}
-            <input type="number" min={PAUSE_MIN} max={PAUSE_MAX} value={pause} onChange={(e) => setPause(Number(e.target.value))} onBlur={() => setPause(clampPause(pause))} />
+            <NumberInput min={PAUSE_MIN} max={PAUSE_MAX} value={pause} onValue={setPause} />
           </label>
         </div>
         {preview && shown && (

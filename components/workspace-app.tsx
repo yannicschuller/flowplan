@@ -1652,6 +1652,8 @@ export default function WorkspaceApp({
     // A move into another space that brings tags or properties of the
     // source space: the step that resolves them (#136).
     [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
+  // With `selecting` (the mode with checkboxes) or a selection begun by a click.
+  const selectMode = selecting || selectedPages.length > 0;
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -5947,7 +5949,8 @@ export default function WorkspaceApp({
     return root ?? treeLevel(null, sid)[0]?.id ?? null;
   }
   // Arrow keys in the tree (WAI-ARIA tree pattern): up and down move, right
-  // unfolds or enters, left folds or goes to the parent, Enter opens.
+  // unfolds or enters, left folds or goes to the parent, Enter opens – or,
+  // while pages are being selected, selects like a click.
   function treeKey(e: React.KeyboardEvent<HTMLDivElement>, p: Page, children: boolean, closed: boolean, parentTree = p.parent_id, root = false) {
     treeNavKey(e, {
       children,
@@ -5955,12 +5958,13 @@ export default function WorkspaceApp({
       parentTree,
       // The root of a focused branch stays unfolded.
       fold: (fold) => !root && foldPage(p.id, fold),
-      activate: () => void openPage(p.id),
+      activate: () => (selecting ? toggleSelected(p.id, e.shiftKey) : void openPage(p.id)),
+      space: selecting,
     });
   }
   function treeNavKey(
     e: React.KeyboardEvent<HTMLDivElement>,
-    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void },
+    item: { children: boolean; closed: boolean; parentTree?: string | null; fold: (fold: boolean) => void; activate: () => void; space?: boolean },
   ) {
     const row = e.currentTarget,
       items = [...(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('[role="treeitem"]') || [])],
@@ -5988,9 +5992,10 @@ export default function WorkspaceApp({
         if (item.children && !item.closed) item.fold(true);
         else focusItem(items.find((el) => el.dataset.treeId === item.parentTree));
         break;
+      case " ":
       case "Enter":
         // A button inside the row (title, chevron, +) handles its own Enter.
-        if (e.target !== row) return;
+        if (e.target !== row || (e.key === " " && !item.space)) return;
         item.activate();
         break;
       default:
@@ -6370,7 +6375,7 @@ export default function WorkspaceApp({
               level={level}
               active={active}
               multiSelected={selectedPages.includes(p.id)}
-              selectMode={selecting || selectedPages.length > 0}
+              selectMode={selectMode}
               selecting={selecting}
               fileDrop={fileDrop === `p:${p.id}`}
               tabStop={stop === p.id}
@@ -6456,6 +6461,7 @@ export default function WorkspaceApp({
         </div>
         <div
           role="tree"
+          aria-multiselectable={selectMode || undefined}
           aria-label={t(`Seiten unter ${root.title || untitled}`, `Pages under ${root.title || untitled}`)}
           onKeyDown={(e) => {
             // Rows handle arrows and Enter; an Esc no row, menu or field
@@ -7776,7 +7782,7 @@ export default function WorkspaceApp({
               onFold={(fold) => foldGroup("collections", fold)}
             />
           )}
-          {(selecting || selectedPages.length > 0) && (
+          {selectMode && (
             <div
               className="page-selection-bar"
               role="toolbar"
@@ -8125,7 +8131,7 @@ export default function WorkspaceApp({
               <Collapse open={!spaceClosed} className="space-tree">
                 {!spaceClosed ? (
                   <div id={`space-tree-${space.id}`}>
-                    <div role="tree" aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
+                    <div role="tree" aria-multiselectable={selectMode || undefined} aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
                       {tree(null, space.id, 0, treeStop(space.id))}
                       {subspaceRows(space.id, 0, treeStop(space.id))}
                     </div>

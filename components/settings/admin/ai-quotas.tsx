@@ -253,7 +253,7 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
         label={t("Hinweis ab", "Note from")}
         description={t("Ab diesem Anteil sehen Personen einen Hinweis in den KI-Fenstern; für die ganze Instanz bekommen Administratoren eine Benachrichtigung (und beim Erreichen der Grenze).", "From this share people see a note in the AI panels; for the whole instance administrators get a notification (and when the limit is reached).")}
       >
-        <NumberInput id={ids.warn} value={view.settings.warnAt} min={1} max={99} unit="%" onCommit={(v) => v !== null && save({ settings: { warnAt: v } })} />
+        <NumberInput id={ids.warn} value={view.settings.warnAt} min={1} max={99} fallback={view.settings.warnAt} unit="%" onCommit={(v) => v !== null && save({ settings: { warnAt: v } })} />
       </SettingRow>
       <SettingRow
         label={t("Workflows zählen zur Instanzgrenze", "Workflows count towards the instance ceiling")}

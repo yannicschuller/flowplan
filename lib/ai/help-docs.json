@@ -1062,7 +1062,7 @@
    "heading": "API-Tokens",
    "anchor": "api-tokens",
    "paragraphs": [
-    "Unter Einstellungen → API & KI-Assistenten legst du Tokens an: mit Namen, Nur lesen, Lesen und schreiben oder Nur Browser-Erweiterung. Das Token erscheint nur einmal – danach sieht man nur seinen Anfang. Ein Token Nur lesen wird bei jeder schreibenden Anfrage abgewiesen, auch bei Backup-Wiederherstellung und Datei-Uploads.",
+    "Unter Einstellungen → API & KI-Assistenten legst du Tokens an: mit Namen, Nur lesen, Lesen und schreiben oder Nur Browser-Erweiterung, Gültig unbegrenzt oder für 30 Tage, 90 Tage oder 1 Jahr {since=0.17.2}. Das Token erscheint nur einmal – danach sieht man nur seinen Anfang. Ein Token Nur lesen wird bei jeder schreibenden Anfrage abgewiesen, auch bei Backup-Wiederherstellung und Datei-Uploads.",
     "– Nur Browser-Erweiterung: für die Browser-Erweiterung. Das Token erreicht nur /api/clipper/targets und /api/clipper/save; überall sonst gilt es als kein Token.",
     "– Marketplace-Prüfung: ein Häkchen beim Anlegen, standardmäßig aus (nicht bei Tokens Nur Browser-Erweiterung). Damit erreicht das Token die Import-Prüfung für Marketplace-Pakete (POST /api/marketplace/check) – auch als Token Nur lesen, denn die Prüfung behält nichts. Einen echten Import erlaubt die Berechtigung nie; dafür braucht es wie bisher ein Token Lesen und schreiben. Ohne die Berechtigung antwortet /api/marketplace/check mit 403.",
     "{since=0.17.1} ChatGPT verbindest du per Anmeldung.",
@@ -7275,7 +7275,7 @@
     "– Flowplan erkennt die Trennzeichen – zwischen Begriff und Definition Tab, Komma oder Semikolon, zwischen Karten neue Zeile oder Semikolon – und ob die erste Zeile die Spalten benennt. Beides lässt sich ändern, auch auf eigene Trennzeichen.",
     "– Ordne jede Spalte einer Eigenschaft zu oder lass sie weg. Vorgeschlagen werden Vorder- und Rückseite, Hinweis, Zusatz, Tags, Kartentyp und Antwortoptionen nach den Spaltennamen („Front“, „Back“, „Term“, „Definition“, die Namen deiner Eigenschaften …), ohne Kopfzeile die erste Spalte als Vorder- und die zweite als Rückseite.",
     "– Die Vorschau zeigt die ersten Karten und jede Zeile, die keine Karte wird – mit Nummer und Grund (Vorder- oder Rückseite fehlt, Wert zu lang). Doppelte Zeilen kommen nur einmal.",
-    "– … Karten importieren legt die Einträge an, höchstens 5000 auf einmal.",
+    "– … Karten importieren legt die Einträge an, höchstens 5000 auf einmal. {since=0.17.2} Bricht der Import ab, macht der nächste Versuch mit dem Rest weiter.",
     "Quizlet: Öffne das Set, wähle Exportieren und kopiere den Text – Tab zwischen Begriff und Definition, neue Zeile oder Semikolon zwischen Karten. Bilder kommen so nicht mit. Dasselbe Formular passt für den Textexport von Anki, Brainscape und anderen. Lücken in Anki-Schreibweise ({{c1::…}}) bleiben erhalten und werden Lückentext-Karten. Tags in einer Spalte trennst du mit Komma oder Semikolon, sonst mit Leerzeichen (wie bei Anki).",
     "Der Import schreibt in Eigenschaften; eine Kartenseite aus dem Dokument des Eintrags füllt er nicht. Werte, die keine Option einer Auswahl sind, werden neue Optionen."
    ]
@@ -8748,7 +8748,7 @@
    "anchor": "umfragen",
    "paragraphs": [
     "Ein Formular wird mit Als Umfrage gestalten zur Umfrage – oder du legst eine neue Seite aus der Vorlage Umfrage an. Der Builder hat fünf Reiter: Fragen, Vorschau, Einstellungen, Teilen und Ergebnisse.",
-    "Links steht der Ablauf mit nummerierten Fragen, Textblöcken und Seitenumbrüchen, rechts bearbeitest du das gewählte Element. Frage hinzufügen zeigt die Fragetypen nach Auswahl, Bewertung sowie Text und Angaben geordnet. Alles wird automatisch gespeichert, kurz nachdem du aufhörst zu tippen – der Punkt oben rechts zeigt den Stand. Fehlt noch etwas (eine Frage ohne Text, eine leere Antwort, eine Weiterleitung ohne https://), wartet das Speichern und nennt den Grund."
+    "Links steht der Ablauf mit nummerierten Fragen, Textblöcken und Seitenumbrüchen, rechts bearbeitest du das gewählte Element. Frage hinzufügen zeigt die Fragetypen nach Auswahl, Bewertung sowie Text und Angaben geordnet. Alles wird automatisch gespeichert, kurz nachdem du aufhörst zu tippen – der Punkt oben rechts zeigt den Stand. {since=0.17.2} Eine neue Frage wird erst gespeichert, wenn sie Text und Antworten hat, der Rest schon vorher. Fehlt einer gespeicherten Frage etwas oder einer Weiterleitung das https://, wartet das Speichern und nennt den Grund."
    ]
   },
   {
@@ -10304,7 +10304,7 @@
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen Seiten bewegen",
     "→ / ← Unterseiten öffnen oder schließen – auch die Jahres- und Monatsordner eines Journals",
-    "Enter Seite öffnen",
+    "Enter Seite öffnen; bei Seiten auswählen: an- oder abwählen (auch Leertaste)",
     "⇧-Klick Mehrere Seiten auswählen",
     "⌘-Klick / mittlere Maustaste In neuem Tab öffnen {since=0.9.6}",
     "⌘ ⇧-Klick In der geteilten Ansicht öffnen {since=0.9.6}"
@@ -11037,7 +11037,7 @@
    "heading": "Links ins Web setzen",
    "anchor": "links-ins-web-setzen",
    "paragraphs": [
-    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
+    "Link in der Formatierungsleiste öffnet ein Fenster mit Text und Adresse. Markierter Text steht im Feld Text; ist die Schreibmarke in einem Link, änderst du dessen ganzen Text und seine Adresse. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. {since=0.17.2} Ein fehlendes https:// oder mailto: ergänzt Flowplan. Ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, Esc bricht ab."
    ]
   },
   {
@@ -11208,7 +11208,7 @@
    "heading": "Mehrere Mails auswählen",
    "anchor": "mehrere-mails-auswaehlen",
    "paragraphs": [
-    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, E archiviert sie, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
+    "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; Tastatur: X, Umschalt+X. Entf/#, E, S und U gelten der Auswahl, sonst der Zeile mit dem Fokus, sonst der offenen Mail. Esc hebt die Auswahl auf. Endgültig löscht Flowplan nur nach Rückfrage.",
     "Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
     "Siehe auch: Neue Mails trotz Sperre, Website-Symbole."
    ]
@@ -21668,7 +21668,7 @@
     "– Abstimmung: Stimmen pro Person festlegen, starten; alle vergeben Punkte auf Elemente, das Ergebnis zeigt die Reihenfolge. Verdeckt abstimmen zeigt jeder Person nur die eigenen Stimmen, bis die Abstimmung endet – so beeinflusst niemand die anderen.",
     "– Folge mir (unter Moderation): Alle anderen sehen deinen Ausschnitt und folgen dir beim Verschieben und Zoomen. Wer selbst schiebt oder zoomt, hört auf zu folgen und kann mit Folgen zurück. Beenden hebt es für alle auf.",
     "– Kommentare an Stellen der Fläche, mit Antworten und Erwähnungen. Wie Seitenkommentare mit Formatierung, @ für Personen und Seiten, Links mit Vorschau und Anhängen (siehe Anhänge, Seiten und Links in Kommentaren) {since=0.11.4}; erwähnte Personen werden benachrichtigt, wenn sie das Board lesen dürfen. Farbe: Der Farbpunkt neben Senden färbt den Kommentar-Pin (Standard Orange) für alle; ändern kann das jede Person, die das Board bearbeiten darf. Vorschau: Bleibt der Mauszeiger kurz auf einem Pin, zeigt eine Karte, wer kommentiert hat, den Anfang des Kommentars und die Zahl der Antworten; ein Klick öffnet ihn. Anhänge gelöschter Kommentare kommen in den Papierkorb der Dateien, sofern sie sonst nirgends verwendet werden. Pins in einem eingeklappten Rahmen sind mit ihm ausgeblendet. Bearbeiten und löschen {since=0.11.4}: Eigene Nachrichten änderst du mit dem Stift daneben („bearbeitet“) oder löschst sie mit dem Papierkorb (nach Rückfrage). Hat die erste Nachricht Antworten, bleibt der Pin mit „Kommentar gelöscht“; die letzte Nachricht nimmt den Pin mit. Wen du beim Bearbeiten neu erwähnst, wird einmal benachrichtigt. Gäste über einen Bearbeitungslink schreiben reinen Text und können Nachrichten nicht bearbeiten oder löschen.",
-    "– Privater Modus (Auge-durchgestrichen-Symbol) für stilles Brainstorming: Wer das Whiteboard bearbeiten darf, startet ihn für das ganze Whiteboard oder nur für einen Rahmen. Solange er läuft, sieht jede Person nur ihre eigenen neuen Zettel und Elemente in diesem Bereich (gestrichelt markiert, „nur für dich“); von den anderen erscheint nur die Anzahl als verdeckte Platzhalter – ohne Text und ohne Namen. Aufdecken zeigt alle Beiträge gleichzeitig allen und beendet den Modus; das kann jede Person mit Bearbeitungsrecht, auch wenn die Moderation den Raum verlassen hat. Private Inhalte bleiben auf dem Server getrennt gespeichert und erreichen bis zum Aufdecken weder die Browser der anderen noch Suche, Exporte, Vorschauen, API oder KI-Funktionen. Neu laden, ein zweiter Tab oder später Dazukommende sind kein Problem; Änderungen ohne Verbindung werden nachgereicht.",
+    "– Privater Modus (Auge-durchgestrichen-Symbol) für stilles Brainstorming: Wer das Whiteboard bearbeiten darf, startet ihn für das ganze Whiteboard oder nur für einen Rahmen. Solange er läuft, sieht jede Person nur ihre eigenen neuen Zettel und Elemente in diesem Bereich (gestrichelt markiert, „nur für dich“); von den anderen erscheint nur die Anzahl als verdeckte Platzhalter – ohne Text und ohne Namen. Aufdecken zeigt alle Beiträge gleichzeitig allen und beendet den Modus; das kann jede Person mit Bearbeitungsrecht, auch wenn die Moderation den Raum verlassen hat. {since=0.17.2} Danach zeigt Nach Person gruppieren, wer welchen Zettel geschrieben hat. Private Inhalte bleiben auf dem Server getrennt gespeichert und erreichen bis zum Aufdecken weder die Browser der anderen noch Suche, Exporte, Vorschauen, API oder KI-Funktionen. Neu laden, ein zweiter Tab oder später Dazukommende sind kein Problem; Änderungen ohne Verbindung werden nachgereicht.",
     "– Schätzen (Planning Poker): Zettel oder Datensatzkarten auswählen – oder einen Rahmen, dann alle darin – und Schätzen wählen. Als Kartensatz gibt es Fibonacci (1, 2, 3, 5, 8, 13, 21, ?, ☕), T-Shirt-Größen (XS–XL) oder eigene Werte. Alle wählen verdeckt eine Karte; zu sehen ist nur, wer schon geschätzt hat. Karten aufdecken zeigt die Verteilung, Durchschnitt, Median und ob es einen Konsens gibt. Ergebnis übernehmen schreibt den Wert als Etikett an den Zettel – bei Datensatzkarten in eine Zahl-, Auswahl- oder Text-Eigenschaft des Eintrags (mit den üblichen Rechten). Danach Nächstes Element oder Neu schätzen.",
     "– Alle zu mir holen: Alle anderen springen einmal zu deinem aktuellen Ausschnitt – anders als bei „Folge mir“ bewegen sie sich danach wieder frei. Mit einem ausgewählten Rahmen holt das Magnet-Symbol alle zu diesem Rahmen. Die anderen sehen einen Hinweis („Mara hat alle hierher geholt“) und kommen mit Zurück an ihre vorige Stelle."
    ]
@@ -23955,13 +23955,13 @@
    "heading": "API tokens",
    "anchor": "api-tokens",
    "paragraphs": [
-    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only. The token is shown only once, later just its beginning. A Read only token is refused for every request that writes, including restoring backups and uploading files.",
+    "Under Settings → API & AI assistants you create tokens: with a name, Read only, Read and write or Browser extension only, Valid without limit or for 30 days, 90 days or 1 year {since=0.17.2}. The token is shown only once, later just its beginning. A Read only token cannot write, restore backups or upload files.",
     "– Browser extension only: for the browser extension. The token only reaches /api/clipper/targets and /api/clipper/save; everywhere else it counts as no token.",
     "– Marketplace check: a tick when you create the token, off by default (not for Browser extension only tokens). The token then reaches the import check of marketplace packages (POST /api/marketplace/check) – also as a Read only token, because the check keeps nothing. The permission never allows a real import; that still needs a Read and write token. Without the permission /api/marketplace/check answers 403.",
     "{since=0.17.1} ChatGPT connects by signing in.",
     "Every request with the token acts with your permissions:",
     "curl -H \"Authorization: Bearer fp_…\" https://flowplan.example.com/api/bootstrap",
-    "– Read: all GET endpoints, such as /api/bootstrap (workspace, pages) and /api/pages/ (a document, or a database with its records). In a database's answer the records are under rows (with preview instead of the full document); related contains linked databases, the database's own records are only under rows.",
+    "– Read: all GET endpoints, such as /api/bootstrap (workspace, pages) and /api/pages/ (a document, or a database with its records). In a database's answer the records are under rows (with preview instead of the full document); related contains linked databases only.",
     "– Write: POST /api/command with the same action as the interface, e.g. to create a record:",
     "curl -X POST https://flowplan.example.com/api/command \\",
     "-H \"Authorization: Bearer fp_…\" -H \"Content-Type: application/json\" \\",
@@ -30168,7 +30168,7 @@
     "– Flowplan detects the separators – between term and definition tab, comma or semicolon, between cards a new line or a semicolon – and whether the first line names the columns. Both can be changed, to separators of your own too.",
     "– Map every column to a property or skip it. Front and back, hint, extra, tags, card type and answer options are suggested by the column names (“Front”, “Back”, “Term”, “Definition”, the names of your properties …), without a header the first column as the front and the second as the back.",
     "– The preview shows the first cards and every line that will not become a card – with its number and the reason (front or back missing, value too long). Duplicate lines come only once.",
-    "– Import … cards creates the records, at most 5000 at once.",
+    "– Import … cards creates the records, at most 5000 at once. {since=0.17.2} If the import stops, the next try continues with the rest.",
     "Quizlet: open the set, choose Export and copy the text – tab between term and definition, new line or semicolon between cards. Images do not come along this way. The same form fits the text export of Anki, Brainscape and others. Clozes in Anki's syntax ({{c1::…}}) are kept and become cloze cards. Separate tags in a column with commas or semicolons, otherwise with spaces (as in Anki).",
     "The import writes into properties; it does not fill a side that comes from the record's document. Values that are no option of a select become new options."
    ]
@@ -31641,7 +31641,7 @@
    "anchor": "surveys",
    "paragraphs": [
     "Turn into a survey makes a form a survey – or create a new page from the Survey template. The builder has five tabs: Questions, Preview, Settings, Share and Results.",
-    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically; the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without https://), saving waits and says why."
+    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers. If a saved question lacks something, or a redirect its https://, saving waits and says why."
    ]
   },
   {
@@ -33194,7 +33194,7 @@
     "Shortcut Effect",
     "↑ / ↓ Move between pages",
     "→ / ← Expand or collapse sub-pages – also the year and month folders of a journal",
-    "Enter Open the page",
+    "Enter Open the page; in Select pages, select it (also Space)",
     "⇧-click Select several pages",
     "⌘-click / middle mouse button Open in a new tab {since=0.9.6}",
     "⌘ ⇧-click Open in the split view {since=0.9.6}"
@@ -33927,7 +33927,7 @@
    "heading": "Adding links to the web",
    "anchor": "adding-links-to-the-web",
    "paragraphs": [
-    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text is in the Text field; with the cursor in a link, both show that link, so you can change either. Without a selection, an empty text inserts the address itself. A changed text keeps formatting such as bold. Saving is one undo step, Esc cancels."
+    "Link in the formatting toolbar opens a dialog with Text and Address. Selected text or a link at the cursor is prefilled. Without a selection, an empty text inserts the address itself. {since=0.17.2} Flowplan adds a missing https:// or mailto:. Changed text keeps its formatting. Saving is one undo step, Esc cancels."
    ]
   },
   {
@@ -34098,7 +34098,7 @@
    "heading": "Selecting several mails",
    "anchor": "selecting-several-mails",
    "paragraphs": [
-    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Deleting for good asks first.",
+    "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete/#, E, S, U act on the selection, else focused row, else open mail; Esc clears it. Permanent deletion asks first.",
     "On phones, long-press a mail, tap others. Below: Move, More, Delete. Back ends the selection.",
     "See also: new mail while locked, Website icons."
    ]
@@ -44556,7 +44556,7 @@
     "– Voting: set the votes per person and start; everyone puts dots on elements, and the result shows the ranking. Anonymous voting shows everyone only their own votes until the vote ends – so nobody influences the others.",
     "– Follow me (under Facilitation): everyone else sees your viewport and follows you as you pan and zoom. Whoever pans or zooms themselves stops following and can return with Follow. End lifts it for everyone.",
     "– Comments on spots of the canvas, with replies and mentions. Like page comments with formatting, @ for people and pages, links with previews and attachments (see Attachments, pages and links in comments) {since=0.11.4}; mentioned people are notified if they may read the board. Colour: the colour dot next to Send colours the comment pin (orange by default) for everyone; anyone who may edit the board can change it. Preview: resting the mouse on a pin shows a card with who commented, the start of the comment and the number of replies; a click opens it. Attachments of deleted comments go to the file trash unless they are used elsewhere. Pins in a collapsed frame are hidden with it. Edit and delete {since=0.11.4}: change your own messages with the pencil next to them (\"edited\") or delete them with the bin (after confirming). If the first message has replies, the pin stays with \"Comment deleted\"; deleting the last message removes the pin. People you newly mention in an edit are notified once. Guests of an edit link write plain text and cannot edit or delete messages.",
-    "– Private mode (crossed-out eye icon) for silent brainstorming: anyone who may edit the whiteboard starts it for the whole whiteboard or just one frame. While it runs, everyone sees only their own new notes and elements in that area (outlined, “only you”); of the others' contributions only the number shows, as hidden placeholders – no text, no names. Reveal shows all contributions to everyone at once and ends the mode; anyone with edit rights can do this, even if the facilitator has left. Private content is stored separately on the server and, until it is revealed, reaches neither the others' browsers nor search, exports, previews, the API or AI features. Reloading, a second tab or joining later are no problem; changes made without a connection are sent afterwards.",
+    "– Private mode (crossed-out eye icon) for silent brainstorming: anyone who may edit the whiteboard starts it for the whole whiteboard or just one frame. While it runs, everyone sees only their own new notes and elements in that area (outlined, “only you”); of the others' contributions only the number shows, as hidden placeholders – no text, no names. Reveal shows all contributions to everyone at once and ends the mode; anyone with edit rights can do this, even if the facilitator has left. {since=0.17.2} After that, Group by person shows who wrote which note. Private content is stored separately on the server and, until it is revealed, reaches neither the others' browsers nor search, exports, previews, the API or AI features. Reloading, a second tab or joining later are no problem; changes made without a connection are sent afterwards.",
     "– Estimate (planning poker): select notes or record cards – or a frame, then everything in it – and choose Estimate. Decks: Fibonacci (1, 2, 3, 5, 8, 13, 21, ?, ☕), T-shirt sizes (XS–XL) or your own values. Everyone picks a card hidden; you only see who has already estimated. Reveal cards shows the distribution, average, median and whether there is a consensus. Apply result writes the value onto the note as a label – for record cards into a number, select or text property of the record (with the usual permissions). Then Next element or Estimate again.",
     "– Bring everyone here: everyone else jumps once to your current view – unlike “Follow me”, they move freely again afterwards. With a frame selected, the magnet icon brings everyone to this frame. The others see a notice (“Mara brought everyone here”) and return to where they were with Back."
    ]

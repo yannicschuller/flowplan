@@ -125,7 +125,7 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between pages |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages – also the year and month folders of a [journal](/journal#in-the-sidebar) |
-| <kbd>Enter</kbd> | Open the page |
+| <kbd>Enter</kbd> | Open the page; in **Select pages**, select it (also <kbd>Space</kbd>) |
 | <kbd>⇧</kbd>-click | Select several pages |
 | <kbd>⌘</kbd>-click / middle mouse button | Open in a new [tab](/tabs-and-split-view#tabs) {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-click | Open in the [split view](#split-view) {since=0.9.6} |

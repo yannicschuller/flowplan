@@ -3,6 +3,7 @@
 // next one is created with its date moved on (lib/repeat-records.ts).
 import { Repeat } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { NumberInput } from "./number-field";
 import { RecordPropertyValue } from "./record-property-value";
 import { Select } from "./select";
 import { localDay, nextOccurrence, parseRepeat, type RepeatRule } from "@/lib/recurrence";
@@ -95,19 +96,7 @@ export function RecordRepeat({
                   <span className="record-repeat-rule">
                     <label className="record-repeat-every">
                       {t("alle", "every")}
-                      <input
-                        key={`${row.id}-${row.version}`}
-                        type="number"
-                        min={1}
-                        max={99}
-                        aria-label={t("Intervall der Wiederholung", "Repeat interval")}
-                        disabled={!editable}
-                        defaultValue={rule.interval}
-                        onBlur={(e) => {
-                          const interval = Math.min(99, Math.max(1, Math.round(Number(e.target.value) || 1)));
-                          if (interval !== rule.interval) save({ ...rule, interval });
-                        }}
-                      />
+                      <NumberInput key={row.id} min={1} max={99} aria-label={t("Intervall der Wiederholung", "Repeat interval")} disabled={!editable} value={rule.interval} onValue={(interval) => save({ ...rule, interval })} />
                       {(() => {
                         const f = FREQS.find(([key]) => key === rule.freq)!;
                         return t(f[3], f[4]);

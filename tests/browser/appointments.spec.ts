@@ -158,14 +158,19 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(grid.locator(".booking-day").first()).toBeVisible({ timeout: 15_000 });
     await guest.keyboard.press("Enter");
     await picture(guest, "3-times");
+    const chosenDay = times.getByRole("heading");
+    const dayName = (await chosenDay.textContent())!;
     await times.getByRole("button").last().click();
     await guest.getByLabel("Dein Name").fill("Eva Gast");
-    // "Back" returns to the times, and what was typed stays.
+    // "Back" returns to the times of the chosen day, and what was typed stays.
     await guest.goBack();
     await expect(times.getByRole("button").last()).toBeVisible({ timeout: 15_000 });
+    await expect(chosenDay).toHaveText(dayName);
+    await expect(chosenDay).toBeFocused();
     await times.getByRole("button").last().click();
     await expect(guest.getByLabel("Dein Name")).toHaveValue("Eva Gast");
     await guest.getByRole("button", { name: "Andere Zeit wählen" }).click();
+    await expect(chosenDay).toHaveText(dayName, { timeout: 15_000 });
     await times.getByRole("button").last().click();
     const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
     await guest.getByLabel("Deine E-Mail-Adresse").fill(email);

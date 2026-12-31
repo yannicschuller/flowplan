@@ -125,7 +125,7 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Zwischen Seiten bewegen |
 | <kbd>→</kbd> / <kbd>←</kbd> | Unterseiten öffnen oder schließen – auch die Jahres- und Monatsordner eines [Journals](/journal#in-der-seitenleiste) |
-| <kbd>Enter</kbd> | Seite öffnen |
+| <kbd>Enter</kbd> | Seite öffnen; bei **Seiten auswählen**: an- oder abwählen (auch <kbd>Leertaste</kbd>) |
 | <kbd>⇧</kbd>-Klick | Mehrere Seiten auswählen |
 | <kbd>⌘</kbd>-Klick / mittlere Maustaste | In neuem [Tab](/tabs-and-split-view#tabs) öffnen {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-Klick | In der [geteilten Ansicht](#geteilte-ansicht) öffnen {since=0.9.6} |

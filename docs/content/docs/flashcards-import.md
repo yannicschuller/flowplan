@@ -14,7 +14,7 @@ Karten für einen [Lernkarten-Stapel](/flashcards) kommen nicht nur einzeln: Der
 2. Flowplan erkennt die Trennzeichen – zwischen Begriff und Definition Tab, Komma oder Semikolon, zwischen Karten neue Zeile oder Semikolon – und ob die erste Zeile die Spalten benennt. Beides lässt sich ändern, auch auf eigene Trennzeichen.
 3. Ordne jede Spalte einer Eigenschaft zu oder lass sie weg. Vorgeschlagen werden Vorder- und Rückseite, Hinweis, Zusatz, Tags, Kartentyp und Antwortoptionen nach den Spaltennamen („Front“, „Back“, „Term“, „Definition“, die Namen deiner Eigenschaften …), ohne Kopfzeile die erste Spalte als Vorder- und die zweite als Rückseite.
 4. Die Vorschau zeigt die ersten Karten und jede Zeile, die keine Karte wird – mit Nummer und Grund (Vorder- oder Rückseite fehlt, Wert zu lang). Doppelte Zeilen kommen nur einmal.
-5. **… Karten importieren** legt die Einträge an, höchstens 5000 auf einmal.
+5. **… Karten importieren** legt die Einträge an, höchstens 5000 auf einmal. {since=0.17.2} Bricht der Import ab, macht der nächste Versuch mit dem Rest weiter.
 
 **Quizlet**: Öffne das Set, wähle **Exportieren** und kopiere den Text – Tab zwischen Begriff und Definition, neue Zeile oder Semikolon zwischen Karten. Bilder kommen so nicht mit. Dasselbe Formular passt für den Textexport von Anki, Brainscape und anderen. Lücken in Anki-Schreibweise (`{{c1::…}}`) bleiben erhalten und werden Lückentext-Karten. Tags in einer Spalte trennst du mit Komma oder Semikolon, sonst mit Leerzeichen (wie bei Anki).
 

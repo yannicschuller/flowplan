@@ -15,10 +15,11 @@ import { browserZone } from "@/lib/date-values";
 import { toPlain } from "@/lib/inline-markdown";
 import {
   IMPORTABLE,
-  IMPORT_BATCH,
   MAX_IMPORT_BYTES,
   MAX_IMPORT_CARDS,
+  cardsLeft,
   detectDelimiters,
+  importCards,
   looksLikeHeader,
   planImport,
   roleFields,
@@ -63,11 +64,14 @@ export function StudyImport({
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(0),
     [error, setError] = useState("");
+  // The cards that are in the deck already when a later batch failed.
+  const [imported, setImported] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     if (!open) return;
     setText("");
     setError("");
     setProgress(0);
+    setImported(new Set());
   }, [open]);
   const fields = database.fields.filter((f) => IMPORTABLE.has(f.type));
   const column = delimiters.column === "custom" ? custom.column : delimiters.column;
@@ -108,22 +112,29 @@ export function StudyImport({
   const run = async () => {
     setBusy(true);
     setError("");
+    const total = plan.records.length;
+    const now = new Set(imported);
     try {
-      let done = 0;
-      for (let i = 0; i < plan.records.length; i += IMPORT_BATCH) {
-        const result = await act({ action: "rows.import", rows: plan.records.slice(i, i + IMPORT_BATCH), timeZone: browserZone() });
-        if (!result) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
-        done += Math.min(IMPORT_BATCH, plan.records.length - i);
-        setProgress(done);
-      }
-      onDone(done);
+      await importCards(
+        plan.records,
+        now,
+        async (rows) => {
+          if (!(await act({ action: "rows.import", rows, timeZone: browserZone() }))) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
+        },
+        setProgress,
+      );
+      onDone(total);
     } catch (e) {
-      setError((e as Error).message);
+      const done = total - cardsLeft(plan.records, now).length;
+      const saved = done ? t(`${done} von ${total} Karten sind schon importiert, der nächste Versuch macht mit dem Rest weiter.`, `${done} of ${total} cards are already imported; the next try continues with the rest.`) : "";
+      setError(`${(e as Error).message} ${saved}`.trim());
+      setImported(now);
     } finally {
       setBusy(false);
     }
   };
   const preview = plan.records.slice(0, 5);
+  const left = useMemo(() => cardsLeft(plan.records, imported).length, [plan.records, imported]);
   const cell = (cells: Record<string, unknown>, id: string | null) => {
     if (!id) return "";
     const value = cells[id];
@@ -287,12 +298,12 @@ export function StudyImport({
         <button type="button" className="button" onClick={onClose} disabled={busy}>
           {t("Abbrechen", "Cancel")}
         </button>
-        <button type="button" className="button primary" disabled={busy || !plan.records.length} onClick={() => void run()}>
+        <button type="button" className="button primary" disabled={busy || !left} onClick={() => void run()}>
           {busy
             ? t(`Importiere … ${progress}/${plan.records.length}`, `Importing … ${progress}/${plan.records.length}`)
-            : plan.records.length === 1
+            : left === 1
               ? t("1 Karte importieren", "Import 1 card")
-              : t(`${plan.records.length} Karten importieren`, `Import ${plan.records.length} cards`)}
+              : t(`${left} Karten importieren`, `Import ${left} cards`)}
         </button>
       </div>
     </Modal>
