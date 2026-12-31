@@ -12,6 +12,9 @@ const { command, database, rows, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { exportArchive, importArchive } = await import("../lib/archive");
 const { relationPairs } = await import("../lib/relation-sync");
+const { MAX_ORDERED_ROWS } = await import("../lib/row-order");
+const { statementsOf } = await import("./helpers/statements");
+const { onPostgres } = await import("./helpers/backend");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run(
@@ -472,4 +475,115 @@ test("board swimlanes: a card moves into an empty cell of its own lane or of ano
       }),
     /Gruppenzuordnung/,
   );
+});
+
+// Deleting, duplicating or moving one record of a large database: only what
+// that needs is read, and no version of the whole database is written.
+const readsEveryRecord = (sql: string) => /SELECT \*\s+FROM rows WHERE page_id=\?/i.test(sql);
+const snapshotsOf = async (pageId: string) => Number((await one<{ n: number }>("SELECT count(*) n FROM snapshots WHERE page_id=?", pageId))!.n);
+
+test("deleting and duplicating one record neither reads all records nor stores a version of the database", async () => {
+  const { page, ids: [a, b, c, d] } = await fixture();
+  const before = await snapshotsOf(page);
+  const one = async (operation: string, rowId: string) =>
+    statementsOf(() => act({ action: "rows.bulk", pageId: page, operation, rows: [{ id: rowId, version: 1 }] }));
+  const removed = await one("delete", a);
+  assert.deepEqual(removed.statements.filter(readsEveryRecord), []);
+  const copied = await one("duplicate", b);
+  assert.deepEqual(copied.statements.filter(readsEveryRecord), []);
+  assert.equal(copied.result.ids.length, 1);
+  const deleted = await statementsOf(() => act({ action: "row.delete", pageId: page, rowId: c }));
+  assert.deepEqual(deleted.statements.filter(readsEveryRecord), []);
+  assert.equal(await snapshotsOf(page), before);
+  assert.deepEqual((await rows(page)).map((r) => r.cells.title), ["B", "B", "D"]);
+  // A changed record is still refused.
+  await assert.rejects(() => act({ action: "rows.bulk", pageId: page, operation: "delete", rows: [{ id: d, version: 7 }] }), /wurde geändert/);
+  // Several at once keep a version to go back to.
+  const both = await act({ action: "rows.bulk", pageId: page, operation: "delete", rows: [{ id: b, version: 1 }, { id: d, version: 1 }] });
+  assert.ok(both.snapshotId);
+  assert.equal(await snapshotsOf(page), before + 1);
+});
+
+test("the first change of one record after a pause keeps a version, as an edit does", async () => {
+  const { page, ids: [a] } = await fixture();
+  const old = "2020-01-01 00:00:00";
+  await run("UPDATE rows SET updated_at=? WHERE page_id=?", old, page);
+  await run("UPDATE pages SET updated_at=? WHERE id=?", old, page);
+  await run("UPDATE snapshots SET created_at=? WHERE page_id=?", old, page);
+  const before = await snapshotsOf(page);
+  await act({ action: "rows.bulk", pageId: page, operation: "delete", rows: [{ id: a, version: 1 }] });
+  assert.equal(await snapshotsOf(page), before + 1);
+});
+
+test("moving a card reads the grouped property of the records, not all of them nor the related databases", async () => {
+  const { page, ids: [a, b, c, d] } = await fixture();
+  const target = await makePage("Customers");
+  const customer = (await act({ action: "row.create", pageId: target, cells: { title: "Zeta" } })).id as string,
+    first = (await act({ action: "row.create", pageId: target, cells: { title: "Alpha" } })).id as string;
+  const db = await database(page);
+  await schema(
+    page,
+    [
+      ...db.fields,
+      { id: "links", name: "Customers", type: "relation", relationPage: target },
+      { id: "count", name: "Count", type: "rollup", relationField: "links", rollupField: "title", aggregate: "count" },
+    ],
+    db.views,
+  );
+  for (const [rowId, linked] of [[a, customer], [b, first], [c, customer], [d, first]])
+    await act({ action: "row.update", pageId: page, rowId, version: 1, cells: { links: [linked] } });
+  const versions = new Map((await rows(page)).map((r) => [r.id, r.version]));
+  const version = (await database(page)).version;
+  const { statements } = await statementsOf(() =>
+    act({
+      action: "row.move", pageId: page, viewId: "board", version, rowId: a, rowVersion: versions.get(a), targetId: d, placement: "after",
+      group: { from: JSON.stringify("Todo"), to: JSON.stringify("Done") },
+    }),
+  );
+  assert.deepEqual(statements.filter(readsEveryRecord), []);
+  assert.deepEqual(await titles(page, "board"), ["B", "C", "D", "A"]);
+  assert.deepEqual((await rows(page)).find((r) => r.id === a)!.cells, { title: "A", value: 4, status: "Done", links: [customer] });
+  // Taking over a sorting by the related records' names needs them.
+  const now = await database(page);
+  await schema(page, now.fields, now.views.map((v) => (v.id === "list" ? { ...v, sorts: [{ field: "links", direction: "asc" }] } : v)));
+  await move(page, a, c, "before", { viewId: "list", clearSorts: true });
+  assert.deepEqual(await titles(page, "list"), ["B", "D", "A", "C"]);
+});
+
+test("the first card of an empty column changes only the card", async () => {
+  const { page, ids: [a, , c] } = await fixture();
+  await act({ action: "row.update", pageId: page, rowId: c, version: 1, cells: { status: "Todo" } });
+  await act({ action: "row.update", pageId: page, rowId: (await rows(page))[3].id, version: 1, cells: { status: "Todo" } });
+  const before = await database(page);
+  const group = { from: JSON.stringify("Todo"), to: JSON.stringify("Done") };
+  const moved = await move(page, a, undefined, "end", { viewId: "board", group });
+  assert.equal(moved.rowVersion, 2);
+  assert.equal((await rows(page)).find((r) => r.id === a)!.cells.status, "Done");
+  assert.deepEqual(await database(page), before);
+  // The next one has a card to stand beside: its place is kept.
+  await move(page, c, a, "before", { viewId: "board", group });
+  assert.deepEqual((await database(page)).views.find((v) => v.id === "board")!.groupRowOrder?.[JSON.stringify("Done")], [c, a]);
+});
+
+// (The rule is the same code on PostgreSQL, where writing 50,000 records takes minutes.)
+test("a database too large for a manual order still moves cards between columns", { skip: onPostgres && "50,000 records" }, async () => {
+  const { page, ids: [a, b, c] } = await fixture();
+  await run(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<${MAX_ORDERED_ROWS})
+     INSERT INTO rows(id,page_id,cells,position,created_by) SELECT 'bulk-'||i,?,'{"title":"x","status":"Todo"}',100+i,? FROM n`,
+    page,
+    owner.id,
+  );
+  const before = await database(page);
+  const step = async (rowId: string, targetId: string, extra = {}) =>
+    act({
+      action: "row.move", pageId: page, viewId: "board", version: before.version, rowId, targetId, placement: "before",
+      rowVersion: (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version,
+      ...extra,
+    });
+  await step(a, c, { group: { from: JSON.stringify("Todo"), to: JSON.stringify("Done") } });
+  assert.equal(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", a))!.cells).status, "Done");
+  assert.deepEqual(await database(page), before);
+  // Only a place to keep: that is what the limit is about.
+  await assert.rejects(() => step(a, b), /Zu viele Einträge/);
 });

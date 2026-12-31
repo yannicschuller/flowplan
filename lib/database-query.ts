@@ -134,6 +134,9 @@ const postgresSql: Dialect = {
   noLimit: "",
 };
 const dialect = () => (sql.name === "postgres" ? postgresSql : sqliteSql);
+// These cells of a record of `rows r` as the columns c0, c1 … – their JSON
+// text, NULL where the record has none. null: an id cannot stand in a path.
+export const cellColumns = (ids: string[]) => (ids.every((id) => SAFE_ID.test(id)) ? ids.map((id, i) => `,${dialect().extract(id)} AS c${i}`).join("") : null);
 
 const FALSE: Fragment = { sql: "1=0", params: [] };
 const list = (values: string[]) => `(${values.map(() => "?").join(",")})`;
@@ -529,8 +532,9 @@ export async function queryDatabaseRows(
 
   // The cells the filter and the sorts read, nothing else.
   const ids = [...reads].filter((id) => !hidden.has(id) && !COLUMN.has(byId.get(id)?.type as Field["type"]));
-  const safe = ids.every((id) => SAFE_ID.test(id));
-  const columns = safe ? ids.map((id, i) => `,${d.extract(id)} AS c${i}`).join("") : ",r.cells";
+  const extracted = cellColumns(ids);
+  const safe = extracted !== null;
+  const columns = extracted ?? ",r.cells";
   const light = await all<Light & { cells?: string }>(
     `SELECT r.id,r.position,r.access,r.created_by,r.created_at,r.updated_at,r.updated_by,r.number${columns} FROM ${d.from(inner)}${condition} ORDER BY r.position`,
     ...params,
