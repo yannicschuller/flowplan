@@ -47,8 +47,6 @@ Instead of `pageId`, `spaceId` exports a whole [space](/export#export-a-whole-sp
 
 {since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
 
-{since=0.18.0} **Related databases:** With `rows` the answer also has `relatedTags`, one tag per related database. Send them back as `&relatedSince=<tag>,<tag>`, and `related` leaves out every database whose records did not change; it is still named in `relatedTags`.
-
 Tokens never get administrator rights and cannot create further tokens. You can revoke them at any time in the same list; locked accounts lose their tokens automatically.
 
 To connect Claude, ChatGPT or other AI assistants, use the [MCP server](/mcp) with a token like this.
