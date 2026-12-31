@@ -1644,7 +1644,7 @@ test("mail: hits follow what is done to them, and the open mail outlives a searc
 
     // A hit deleted from its menu leaves the hits, "Rückgängig" brings it back.
     await hit.locator("a").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Löschen (#)" }).click();
+    await page.getByRole("menuitem", { name: "In den Papierkorb (#)" }).click();
     await expect(rows).toHaveCount(0);
     await expect(page.getByText("Nichts gefunden")).toBeVisible();
     await expect.poll(() => offer()).toBeUndefined();
