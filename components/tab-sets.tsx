@@ -4,7 +4,7 @@
 // quick search saves and opens sets and updates the one in use
 // (components/workspace-app.tsx), also when a single tab shows no bar. Both load with their first use.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowsClockwise, CaretRight, Check, PencilSimple, Plus, Tabs, Trash } from "@phosphor-icons/react";
+import { ArrowsClockwise, CaretRight, PencilSimple, Plus, Tabs, Trash } from "@phosphor-icons/react";
 import { MAX_TAB_SET_NAME, type TabSet } from "@/lib/tab-sets";
 import { tr } from "@/lib/locale-tag";
 import { promptText } from "./confirm-dialog";
@@ -114,9 +114,6 @@ export function TabSetsMenu(context: TabSetsContext) {
                   <Dropdown.RadioItem key={set.id} value={set.id} className="dropdown-item" onSelect={() => openTabSet(context, set)}>
                     <Tabs />
                     <span className="tab-set-name">{set.name}</span>
-                    <Dropdown.ItemIndicator className="dropdown-hint">
-                      <Check size={14} aria-hidden />
-                    </Dropdown.ItemIndicator>
                   </Dropdown.RadioItem>
                 ))}
               </Dropdown.RadioGroup>
