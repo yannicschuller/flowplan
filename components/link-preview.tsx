@@ -8,6 +8,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { linkTargetInfo } from "./page-link-icons-store";
 import { foreignPageLink, parsePageLocation, pageLocationHash, inAppPageHash, inAppSettingsHash } from "@/lib/page-location";
 import { knownPage } from "./page-link-icons-store";
+import { stepOf } from "@/lib/history-nav";
 import { openFromCard, openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
 import type { ContactCardData } from "@/lib/contacts-io";
 import { ContactAvatar } from "./contacts";
@@ -45,7 +46,9 @@ export function revealSpoiler(event: MouseEvent | React.MouseEvent) {
 // Where the page location begins in a link to a page of this instance; -1
 // for everything else, links to another Flowplan included.
 const elsewhere = (href: string) => foreignPageLink(href, location.origin, knownPage);
-const ownHashAt = (href: string) => (elsewhere(href) ? -1 : href.indexOf("#page="));
+// "#library/…" (a library's book or chapter in a block, #1980) and the other
+// screens are places of this window as well.
+const ownHashAt = (href: string) => (elsewhere(href) ? -1 : /^#./.test(href) && stepOf(href) ? 0 : href.indexOf("#page="));
 // Ctrl/⌘-click (or the middle button) on a page link: a new tab, with Shift
 // the other frame (#279, lib/open-place.ts; components/frame-tabs.tsx
 // answers). False when nobody took it (phones) – then as before.

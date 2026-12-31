@@ -185,7 +185,7 @@ test("planning from all calendars: a double-click on a time, the + of a day", as
   await expect(dialog.getByLabel("Beginn", { exact: true })).toHaveCount(0);
   // Its reminder (#1994): none unless chosen.
   for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-  const reminder = dialog.getByLabel("Erinnerung", { exact: true });
+  const reminder = dialog.getByRole("combobox", { name: "Erinnerung" });
   await expect(reminder).toHaveValue("0");
   await reminder.selectOption({ label: "Am Abend davor, 18:00" });
   await dialog.getByRole("button", { name: "Jetzt planen" }).click();
