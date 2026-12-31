@@ -148,7 +148,7 @@ Flowplan refuses:
 
 ### Official Flowlets
 
-Six Flowlets come from Flowplan itself. Find them in the marketplace with the filter **Official only**; none of them uses the network.
+Seven Flowlets come from Flowplan itself. Find them in the marketplace with the filter **Official only**; none of them uses the network.
 
 | Flowlet | What for | Where the data is |
 |---|---|---|
@@ -158,6 +158,7 @@ Six Flowlets come from Flowplan itself. Find them in the marketplace with the fi
 | Eisenhower matrix | open tasks by important and urgent; moving one changes its priority and due date | database, fits the template **Task list** |
 | Budget overview | planned and actual per category | database, fits the template **Budget planning** |
 | Absence planner | who is away in which month | database with **Person**, **Von** (from), **Bis** (until) and **Art** (kind) |
+| Custom calendar | weeks, months and years of an invented world, with events on them | the calendar in the block; events optional, from a database with **Ereignis** (event) and **Tag** (day, a number) |
 
 If your database's properties have the names of the template (German, such as *Priorität*), Flowplan matches them by itself when you connect it. Otherwise choose them under **Data sources**.
 
