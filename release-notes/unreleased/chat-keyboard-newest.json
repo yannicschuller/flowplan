@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Chat auf iPhone und iPad: Die neuesten Nachrichten bleiben beim Schreiben sichtbar. Ein Thread öffnet bei der neuesten Antwort, und sein Kopf und „Senden“ bleiben über der Tastatur.",
+  "en": "Chat on iPhone and iPad: the newest messages stay in view while you write. A thread opens at its newest reply, and its head and “Send” stay above the keyboard.",
+  "fr": "Chat sur iPhone et iPad : les derniers messages restent visibles pendant l’écriture. Un fil s’ouvre sur la dernière réponse, et son en-tête et « Envoyer » restent au-dessus du clavier.",
+  "zh": "iPhone 和 iPad 上的聊天：输入时最新消息保持可见。话题会打开到最新回复，其标题栏和“发送”保持在键盘上方。",
+  "issues": []
+}
