@@ -59,7 +59,8 @@ import { showToast } from "./toast";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { useAdminData } from "./settings/admin-context";
 import type { DirectoryOverview } from "./admin-directory";
-import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, invalid, type SummaryRow } from "./setup-wizard-parts";
+import { invalid } from "@/lib/field-error";
+import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, type SummaryRow } from "./setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
 type Mapping = { ssoGroup: string; workspaceId: string; role: "viewer" | "editor" | "owner" };

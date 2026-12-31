@@ -49,7 +49,8 @@ import { Switch } from "./settings-ui";
 import { showToast } from "./toast";
 import { useAdminData } from "./settings/admin-context";
 import { RunProgress, SpaceText, type SftpState, type SftpTest } from "./settings/admin/sftp-backup";
-import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, invalid, type SummaryRow } from "./setup-wizard-parts";
+import { invalid } from "@/lib/field-error";
+import { CopyBlock, CopyValue, SetupNote, SetupSummary, SetupTiles, type SummaryRow } from "./setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
 type Draft = {

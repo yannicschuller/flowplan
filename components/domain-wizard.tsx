@@ -33,7 +33,8 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { StepDialog, type StepDialogStep } from "./step-dialog";
 import { showToast } from "./toast";
-import { CopyValue, SetupNote, SetupSummary, invalid, type SummaryRow } from "./setup-wizard-parts";
+import { invalid } from "@/lib/field-error";
+import { CopyValue, SetupNote, SetupSummary, type SummaryRow } from "./setup-wizard-parts";
 
 type T = (de: string, en: string) => string;
 export type DomainState = {
