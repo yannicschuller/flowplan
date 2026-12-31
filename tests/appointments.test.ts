@@ -228,6 +228,26 @@ test("buffers, notice and bookings a day", async () => {
   await fails(() => request("direct", at(21, 9, 10)), 409); // not on offer
 });
 
+test("visitors looking at the same day at once: the calendars are read once, and a new appointment shows at once", async () => {
+  const { registerBusySource } = await import("../lib/scheduling/freebusy");
+  let readings = 0;
+  const forget = registerBusySource(async () => (readings++, new Map()));
+  try {
+    const lists = await Promise.all(Array.from({ length: 4 }, () => slots("direct", 22)));
+    assert.equal(readings, 1);
+    assert.ok(lists[0].includes(at(22, 10)));
+    for (const list of lists) assert.deepEqual(list, lists[0]);
+    // A meeting entered meanwhile: gone from the next list, however recent the last.
+    const meeting = await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Dentist", start: "2031-01-22T10:00", timeZone: "Europe/Berlin", duration: 60 });
+    assert.ok(!(await slots("direct", 22)).includes(at(22, 10)));
+    assert.equal(readings, 2);
+    await run("DELETE FROM sched_meetings WHERE id=?", meeting.id);
+    assert.deepEqual(await slots("direct", 22), lists[0]);
+  } finally {
+    forget();
+  }
+});
+
 test("moving: by the visitor and by the member; the old time is free again", async () => {
   const t = await booked("direct", at(22, 10), { email: "mo@example.org", name: "Mo" }).catch(async () => {
     // "direct" needs no click: the mail with the link came with the booking.
