@@ -481,6 +481,7 @@ View = TypedDict("View", {
     "sorts": Required[list[dict[str, Any]]],
     "groupBy": str,
     "default": bool,
+    "template": str,  # Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none.
     "tree": bool,
     "wip": dict[str, dict[str, Any]],
     "subGroupBy": str,
@@ -2904,7 +2905,7 @@ CommandTrashEmptyResult = TypedDict("CommandTrashEmptyResult", {
     "templates": int,
 }, total=False)
 
-# Duplicate a page with its sub-pages
+# Duplicate a page with its sub-pages. The copy of a database keeps its properties, views, records, record templates, PDF templates and (since 0.17.2, #1992) its settings, not what shares or connects it: links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, automations that notify people or create tasks. Copied automations act as the caller. Records and properties the caller cannot see are left out.
 CommandPageDuplicate = TypedDict("CommandPageDuplicate", {
     "action": Required[Literal["page.duplicate"]],
     "pageId": Required[str],
@@ -3307,6 +3308,7 @@ CommandRowCreate = TypedDict("CommandRowCreate", {
     "pageId": Required[str],  # Page ID of the database
     "cells": dict[str, Any],  # Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.
     "templateId": str,  # Record template to start from
+    "templateOptional": bool,  # Since 0.17.2 (#2004): a `templateId` that no longer exists counts as not given instead of answering 404
     "rowId": str,  # Own ID (idempotent: repeating the call is a no-op)
     "timeZone": str,  # IANA time zone for the day of `now` defaults and template placeholders (default UTC)
     "match": dict[str, Any],  # Since 0.16.0 (#1263): update the record with the same key instead of adding one

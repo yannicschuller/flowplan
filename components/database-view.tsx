@@ -198,6 +198,9 @@ import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRu
 import { CHECKLIST_META_MAX } from "@/lib/checklist-schema";
 import type { FeedFolds } from "@/lib/feed-folds";
 import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/lib/personal-filters";
+import { recordNames } from "@/lib/rollup-records";
+import { ownTemplate, viewTemplate } from "@/lib/view-template";
+import { RecordTemplateMenu } from "./record-template-menu";
 import { PersonalFilterBar, ViewSortLine } from "./personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
@@ -276,6 +279,7 @@ import {
   Check,
   SlidersHorizontal,
   Link as LinkIcon,
+  FileText,
   DotsSixVertical,
   CaretUp,
   CaretDown,
@@ -3717,6 +3721,22 @@ function DatabaseViewBody({
     if (result && !keepOpen) setEditingCell((open) => (open && open === session && open.rowId === row.id && open.fieldId === field.id ? null : open));
     return result;
   }
+  const setViewTemplate = viewEditable ? (template: string | undefined) => void updateView({ template }) : undefined;
+  // "New" with the arrow that lists the record templates (#2004); without
+  // templates there is nothing to list.
+  function withTemplates(button: ReactNode) {
+    if (!data.rowTemplates?.length) return button;
+    return (
+      <span className="new-record-split">
+        {button}
+        <RecordTemplateMenu templates={data.rowTemplates} view={view} onPick={(templateId) => void createRow({}, true, templateId)} onDefault={setViewTemplate}>
+          <button type="button" className="button primary compact new-record-arrow" aria-label={t("Neu aus Vorlage", "New from a template")} title={t("Neu aus Vorlage", "New from a template")}>
+            <CaretDown size={13} aria-hidden />
+          </button>
+        </RecordTemplateMenu>
+      </span>
+    );
+  }
   async function createRow(
     cells: Record<string, unknown> = {},
     open = true,
@@ -3724,7 +3744,10 @@ function DatabaseViewBody({
     // Editing a template: its placeholders stay (as the current names).
     rawTemplate = false,
   ) {
-    const withTemplate = templateId || (templateId !== null && data.rowTemplates?.some((t) => t.is_default));
+    // "New" without a choice: the view's own default template (#2004); one
+    // deleted meanwhile counts as none on the server too.
+    const own = templateId === undefined ? ownTemplate(view, data.rowTemplates)?.id : undefined;
+    const withTemplate = templateId || (templateId !== null && !!viewTemplate(view, data.rowTemplates));
     // The id is chosen here (#608): the record is shown (lib/optimistic-
     // commands.ts) and its dialog opens at once, while the server creates
     // it; what is changed in it meanwhile waits behind the creation
@@ -3751,7 +3774,8 @@ function DatabaseViewBody({
       // computed one takes no value.
       cells: withTemplate || titleMode(fields[0]) !== "text" ? cells : { [fields[0].id]: newRecordTitle, ...cells },
       ...(Object.keys(filterCells).length ? { filterCells } : {}),
-      templateId,
+      templateId: own ?? templateId,
+      ...(own ? { templateOptional: true } : {}),
       // Dates of placeholders ({{Heute}}) and of "Heute" defaults (#411)
       // in the person's time zone.
       timeZone: browserZone(),
@@ -5668,7 +5692,25 @@ function DatabaseViewBody({
         fields={quick.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
         editor={phoneQuickEditor}
         preview={phoneQuickPreview}
-        onSave={(title, values) => createRow(quickAddCells(fields, title, values), false)}
+        templates={
+          data.rowTemplates?.length
+            ? (chosen, choose) => (
+                <RecordTemplateMenu templates={data.rowTemplates} view={view} onPick={choose} onDefault={setViewTemplate}>
+                  <button type="button" className="phone-row phone-row-button">
+                    <span className="phone-row-label">
+                      <FileText size={18} aria-hidden />
+                      <span>{t("Vorlage", "Template")}</span>
+                    </span>
+                    <span className="phone-row-value">
+                      {(chosen === undefined ? viewTemplate(view, data.rowTemplates) : data.rowTemplates.find((x) => x.id === chosen))?.name ?? t("Leerer Eintrag", "Empty record")}
+                    </span>
+                    <CaretRight size={15} className="phone-row-chevron" aria-hidden />
+                  </button>
+                </RecordTemplateMenu>
+              )
+            : undefined
+        }
+        onSave={(title, values, template) => createRow(quickAddCells(fields, title, values), false, template)}
       />
     );
   }
@@ -5826,7 +5868,7 @@ function DatabaseViewBody({
               <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
               {/* A database page on phones: the bottom bar's "+" (quick add)
                   instead (#1606). */}
-              {!phoneBar && (
+              {!phoneBar && withTemplates(
                 <button
                   className="button primary compact"
                   onClick={() => createRow()}
@@ -5886,7 +5928,7 @@ function DatabaseViewBody({
           setPhoneSheet(next);
         }}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
-        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
+        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
@@ -5920,7 +5962,9 @@ function DatabaseViewBody({
             <PersonalFilterBar
               view={view}
               fields={fields}
+              rows={data.rows}
               related={related}
+              relatedSchemas={data.relatedSchemas}
               members={members}
               personal={personal && !paging.window ? personal : undefined}
               onChange={changePersonal}
@@ -5938,6 +5982,7 @@ function DatabaseViewBody({
               relatedSchemas={data.relatedSchemas}
               members={members}
               me={userId}
+              partial={!!data.rowsPaged}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
               onAdvanced={() => {
@@ -6240,7 +6285,9 @@ function DatabaseViewBody({
         <PersonalFilterBar
           view={view}
           fields={fields}
+          rows={data.rows}
           related={related}
+          relatedSchemas={data.relatedSchemas}
           members={members}
           personal={personal && !paging.window ? personal : undefined}
           onChange={changePersonal}
@@ -6260,6 +6307,7 @@ function DatabaseViewBody({
               relatedSchemas={data.relatedSchemas}
               members={members}
               me={userId}
+              partial={!!data.rowsPaged}
               editable={viewEditable}
               groupSettings={groupSettings}
               updateView={updateView}
@@ -7555,6 +7603,7 @@ function DatabaseViewBody({
             relatedSchemas={data.relatedSchemas}
             members={members}
             me={userId}
+            partial={!!data.rowsPaged}
             editable={viewEditable}
             start={filterStart}
             onClose={closeFilters}

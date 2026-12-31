@@ -370,14 +370,15 @@ export function filterSentence(
   fields: Pick<Field, "id" | "name" | "type">[],
   t: (de: string, en: string) => string,
   people: Pick<{ id: string; name: string }, "id" | "name">[] = [],
+  nameOf?: (value: string) => string | undefined,
 ): string {
   const c = chip.condition;
   const words = verb(c.op, t);
-  if (!words) return filterChipText(chip, fields, t, people);
+  if (!words) return filterChipText(chip, fields, t, people, nameOf);
   const field = fields.find((f) => f.id === chip.field);
   const name = field?.name || t("gelöschte Eigenschaft", "deleted property");
   if (valueless(c.op, t)) return `${name} ${words}`;
-  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
+  const person = (v: string) => (usesMovingDate(c, field) && movingDateText(v, t)) || nameOf?.(v) || (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
   const values = (c.values?.length ? c.values : [c.value]).filter((v) => v !== undefined && v !== "").map(person);
   const shown = c.op === "between" && c.to ? t(`${person(c.value)} und ${person(c.to)}`, `${person(c.value)} and ${person(c.to)}`) : values.join(", ");
   return (shown ? `${name} ${words} ${shown}` : `${name} ${words} …`).slice(0, 120);

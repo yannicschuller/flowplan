@@ -64,6 +64,8 @@ import { cleanRecordLayout, parseRecordLayout } from "./record-layout";
 import { withOptionColors } from "./option-colors";
 
 export const savedRowTemplateSchema = z.object({
+  // Since 0.17.2: views name their record template (#2004).
+  id: z.string().uuid().optional(),
   name: z.string().min(1).max(500),
   cells: z.record(z.string(), z.unknown()),
   html: z.string().max(2_000_000),
@@ -268,7 +270,7 @@ export async function applyPageTemplate(
         400,
         "Doppelte Eigenschaft, Ansicht oder Datensatz-ID in Vorlage.",
       );
-    const rowMap = new Map(source.rows.map((r) => [r.id, id()]));
+    const rowMap = new Map([...source.rows, ...(source.rowTemplates || [])].flatMap((r) => (r.id ? [[r.id, id()] as const] : [])));
     const nextFields = copiedRequiredRules(await mapAsync(fields, async (f): Promise<Field> => {
       if (!f.relationPage) return f;
       if (f.relationPage === source.database.page_id)
@@ -436,7 +438,7 @@ export async function applyPageTemplate(
       defaultUsed ||= isDefault;
       await run(
         "INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)",
-        id(),
+        (t.id && rowMap.get(t.id)) || id(),
         page.id,
         t.name,
         JSON.stringify(t.cells),
@@ -474,12 +476,13 @@ export async function databaseTemplateExtras(user: Identity, page: Page) {
       (p) => p.left_page === pageId && p.right_page === pageId,
     ),
     rowTemplates: await mapAsync(await all<{
+      id: string;
       name: string;
       cells: string;
       html: string;
       is_default: number;
     }>(
-      "SELECT name,cells,html,is_default FROM row_templates WHERE page_id=?",
+      "SELECT id,name,cells,html,is_default FROM row_templates WHERE page_id=?",
       pageId,
       // Without the values of properties hidden from the person saving.
     ), async (t) => ({ ...t, cells: await readableTemplateCells(user, page, t.cells) })),

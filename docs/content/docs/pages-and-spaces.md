@@ -42,7 +42,7 @@ Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum 
 | Volle Breite | Inhalt nutzt die ganze Fensterbreite – für alle. Mit [Seiten in voller Breite anzeigen](/offline-and-apps#hell-und-dunkel) unter **Einstellungen → Darstellung & Sprache → Editor** siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6} |
 | Schrift wechseln | Standard, Serif oder Mono für diese Seite. |
 | Schreibgeschützt | Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet ([Details](/workspaces-and-permissions#seiten-sperren-und-schuetzen)). |
-| Duplizieren | Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien. |
+| Duplizieren | Kopie samt Unterseiten, [Datenbanken](/templates#datenbank-duplizieren) und Dateien; interne Links zeigen auf die Kopien. |
 | Verschieben | Unter eine andere Seite, in einen anderen Bereich oder Arbeitsbereich. |
 | Als Vorlage speichern | Siehe [Vorlagen](/templates). |
 | Exportieren, Drucken / PDF | Siehe [Import, Export und Versionen](/import-export-versions). |

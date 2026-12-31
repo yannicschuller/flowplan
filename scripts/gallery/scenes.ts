@@ -6130,6 +6130,64 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    // The arrow beside "New" (on phones the row in quick add): the record
+    // templates, one of them this view's default (#2004).
+    id: "database-new-from-template",
+    group: "Databases",
+    title: "New from a record template",
+    covers: ["components/record-template-menu.tsx", "app/record-template-menu.css", "lib/view-template.ts", "components/database-view.tsx", "components/database-phone.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Support requests" });
+      const ids: string[] = [];
+      for (const name of ["Bug report", "Feature request", "Question", "Outage", "Access request", "Onboarding", "Refund", "Security report"]) {
+        const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: name } })) as { id: string };
+        ids.push(((await ctx.command({ action: "row.template.save", pageId: db, rowId: row.id, name })) as { id: string }).id);
+      }
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: database.fields, views: database.views.map((v: object) => ({ ...v, template: ids[1] })) });
+      await ctx.open(`#page=${db}`);
+      if (ctx.phone) {
+        await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).tap();
+        await page.getByRole("button", { name: /^Template/ }).tap();
+      } else await page.getByRole("button", { name: "New from a template", exact: true }).first().click();
+      await page.getByText("This view's default", { exact: true }).waitFor();
+    },
+  },
+  {
+    // A rollup that shows linked records: its filter offers them (#2003).
+    id: "database-filter-rollup",
+    group: "Databases",
+    title: "Filter by a rollup of records",
+    covers: ["lib/rollup-records.ts", "components/database-filter-editor.tsx", "components/database-toolbar.tsx"],
+    steps: async (page, ctx) => {
+      const make = async (title: string, more: Record<string, unknown>[], rule?: Record<string, unknown>) => {
+        const db = await ctx.fixture({ kind: "database", title });
+        const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+        const filterGroup = { kind: "group", join: "and", rules: rule ? [{ kind: "condition", ...rule }] : [] };
+        await ctx.command({ action: "database.update", pageId: db, version: database.version, fields: [{ id: "title", name: "Name", type: "text" }, ...more], views: [{ id: "table", name: "All", type: "table", filters: [], sorts: [], default: true, filterGroup }] });
+        return db;
+      };
+      const add = async (pageId: string, cells: Record<string, unknown>) => (await ctx.command({ action: "row.create", pageId, cells })) as { id: string };
+      const customers = await make("Customers", []);
+      const harbour = await add(customers, { title: "Harbour Coffee" }), nordlight = await add(customers, { title: "Nordlight Studio" });
+      const projects = await make("Projects", [{ id: "customer", name: "Customer", type: "relation", relationPage: customers }]);
+      const website = await add(projects, { title: "Website", customer: [harbour.id] }), brand = await add(projects, { title: "Brand refresh", customer: [nordlight.id] });
+      const invoices = await make(
+        "Invoices",
+        [
+          { id: "project", name: "Project", type: "relation", relationPage: projects },
+          { id: "customer", name: "Customer", type: "rollup", relationField: "project", rollupField: "customer", aggregate: "show_unique" },
+        ],
+        { field: "customer", op: "any_of", value: "", values: [harbour.id] },
+      );
+      await add(invoices, { title: "Invoice 12", project: [website.id] });
+      await add(invoices, { title: "Invoice 13", project: [brand.id] });
+      await ctx.open(`#page=${invoices}`);
+      await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
+      await page.getByRole("checkbox", { name: "Harbour Coffee" }).waitFor();
+    },
+  },
+  {
     id: "database-filter-advanced",
     group: "Databases",
     title: "Advanced filter",

@@ -110,6 +110,8 @@ Through the [API](/openapi), `page.create` takes the values in the `properties` 
 
 In a database, **Record templates** opens the templates for records: property values and content are applied to every new record. One template can be the default, so that **New** uses it automatically.
 
+The arrow next to **New** lists the templates (with search from eight on). The pin beside a template makes it the default of this view: **New** uses it there, also in a [linked view](/views), instead of the database's default. On phones, choose under **Template** when adding a record. {since=0.17.2}
+
 A template is made from a record: write the content, then **Save as template**. To change a template, choose **Edit** next to it in **Record templates** – a draft opens as a record; save it with **Save as template** and, under **Save as**, **Replace “…”**. The template keeps its role as default template and in automations. You can delete the draft record afterwards.
 
 ### Placeholders
@@ -137,6 +139,12 @@ In the **…** menu of an open record, or by right-clicking a row, choose **Appl
 - **Append below** – the template's text goes below the existing text.
 
 Existing text is never overwritten and filled properties stay; only empty properties get the template's values. The previous content is kept as a version, and **Undo** in the notice brings it back. This needs edit rights on the record; the database's workflow rules apply as well. To do this automatically, use an [automation](/projects-and-tickets#automations).
+
+## Duplicate a database {since=0.17.2}
+
+**Duplicate** in a database's `…` menu copies its properties, views, records, record templates and PDF templates along with its settings: when a record is done, the due date, status rules, sprints, SLA, vocabulary, flashcards, compact header and locked comments. Automations come along when they only change or create records of the database; they then act with your rights.
+
+The copy does not take over what shares or connects the database: share links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, and automations that notify people or create tasks. Its form starts switched off, and AI properties stop updating by themselves. Records and properties you cannot see are left out.
 
 ## Public template gallery
 

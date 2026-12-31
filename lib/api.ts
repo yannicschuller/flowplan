@@ -3690,7 +3690,8 @@ async function runCommand(
             for (const t of data.rowTemplates)
               await run(
                 "INSERT INTO row_templates(id,page_id,name,cells,html,is_default,created_by) VALUES(?,?,?,?,?,?,?)",
-                id(),
+                // Its own id where it is free: views and automations name it.
+                uuid.safeParse(t.id).success && !(await one("SELECT 1 FROM row_templates WHERE id=?", t.id)) ? t.id : id(),
                 p.id,
                 t.name,
                 JSON.stringify(t.cells),
@@ -4073,7 +4074,7 @@ async function runCommand(
       }
       case "row.create": {
         await autoDatabaseSnapshot(user, await write());
-        const selectedTemplate = await selectedRowTemplate(pid(), b.templateId);
+        const selectedTemplate = await selectedRowTemplate(pid(), b.templateId, b.templateOptional === true);
         // A template opened for editing keeps its placeholders, with the
         // properties' current names (lib/record-template-apply.ts).
         const template =

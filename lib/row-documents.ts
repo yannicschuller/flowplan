@@ -249,6 +249,8 @@ export async function rowTemplates(pageId: string) {
 export async function selectedRowTemplate(
   pageId: string,
   templateId: unknown,
+  // A view's own template (#2004) that was deleted meanwhile: as without one.
+  optional = false,
 ): Promise<RowTemplate | undefined> {
   if (templateId === null) return undefined;
   const template = templateId
@@ -261,6 +263,7 @@ export async function selectedRowTemplate(
         "SELECT * FROM row_templates WHERE page_id=? AND is_default=1",
         pageId,
       ));
+  if (templateId && !template && optional) return selectedRowTemplate(pageId, undefined);
   if (templateId && !template)
     throw new HttpError(404, "Datensatzvorlage nicht gefunden.");
   return template;

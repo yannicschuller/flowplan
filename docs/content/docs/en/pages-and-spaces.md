@@ -42,7 +42,7 @@ The `…` menu at the top right of every page starts like the page tree's own me
 | Full width | The content uses the whole window width – for everyone. With [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor** you see every page this way; it then says "Your setting". {since=0.9.6} |
 | Change font | Default, serif or mono for this page. |
 | Read-only | No accidental changes until someone switches it off ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
-| Duplicate | A copy with sub-pages, databases and files; internal links point to the copies. |
+| Duplicate | A copy with sub-pages, [databases](/templates#duplicate-a-database) and files; internal links point to the copies. |
 | Move | Below another page, into another space or workspace. |
 | Save as template | See [Templates](/templates). |
 | Export, print / PDF | See [Import, export and versions](/import-export-versions). |

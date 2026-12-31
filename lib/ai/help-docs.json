@@ -5292,13 +5292,14 @@
    "anchor": "filtern-sortieren-gruppieren",
    "paragraphs": [
     "Jede Ansicht hat eigene Einstellungen:",
-    "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich selbst aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
+    "– Filter mit UND/ODER-Gruppen, für Datumsfelder auch relative Zeiträume („diese Woche“, „letzte 30 Tage“), die sich täglich aktualisieren. Bei Personen steht der Wert Ich für die Person, die die Ansicht ansieht – so zeigt „Meine Tickets“ jedem die eigenen. {since=0.14.3}",
     "– Bewegliches Datum: „vor Heute“ zeigt alles Überfällige; auch „Heute minus N Tage“ oder „Anfang der Woche“ gehen. {since=0.17.1}",
+    "– Rollup mit Einträgen: Auswahl aus einer Liste, wie bei einer Relation. {since=0.17.2}",
     "– Datum und Zeitzone: Bei Erstellt am, Bearbeitet am und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (zuerst die deines Browsers, änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.",
     "– Sortierung nach mehreren Eigenschaften. Personen und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags.",
     "– Gruppierung nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).",
     "– Suche innerhalb der Datenbank, auch in den Texten der Einträge, siehe In einer Datenbank suchen. {since=0.15.0}",
-    "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr."
+    "– Spaltenberechnungen unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten …"
    ]
   },
   {
@@ -20460,6 +20461,7 @@
    "anchor": "datensatzvorlagen",
    "paragraphs": [
     "In einer Datenbank öffnet Datensatzvorlagen die Vorlagen für Einträge: Eigenschaftswerte und Inhalt werden bei jedem neuen Eintrag übernommen. Eine Vorlage kann Standard sein, sodass Neu sie automatisch nutzt.",
+    "Der Pfeil neben Neu zeigt die Vorlagen, ab acht mit Suchfeld. Die Nadel neben einer Vorlage macht sie zum Standard dieser Ansicht: Neu nutzt sie dort statt der Standardvorlage der Datenbank, auch in einer verknüpften Ansicht. Ein zweiter Klick hebt das auf. Auf dem Handy wählst du sie beim Anlegen unter Vorlage. {since=0.17.2}",
     "Eine Vorlage entsteht aus einem Eintrag: Inhalt schreiben, dann Als Vorlage speichern. Zum Ändern wählst du in Datensatzvorlagen bei der Vorlage Bearbeiten – ein Entwurf öffnet sich als Eintrag; speichere ihn mit Als Vorlage speichern und unter Speichern als mit „…“ ersetzen. Die Vorlage behält dabei ihre Rolle als Standardvorlage und in Automationen. Den Entwurfseintrag kannst du danach löschen."
    ]
   },
@@ -20497,6 +20499,16 @@
     "– Nur anwenden, wenn der Inhalt leer ist – hat der Eintrag schon Text, sagt Flowplan das und ändert nichts.",
     "– Unten anhängen – der Text der Vorlage kommt unter den vorhandenen Text.",
     "Vorhandener Text wird nie überschrieben, ausgefüllte Eigenschaften bleiben; nur leere Eigenschaften erhalten die Werte der Vorlage. Der vorherige Inhalt bleibt als Version erhalten, und Rückgängig im Hinweis stellt ihn wieder her. Dafür braucht es Bearbeitungsrechte am Eintrag; Workflow-Regeln der Datenbank gelten auch hier. Automatisch geht das mit einer Automation."
+   ]
+  },
+  {
+   "slug": "templates",
+   "page": "Vorlagen",
+   "heading": "Datenbank duplizieren",
+   "anchor": "datenbank-duplizieren",
+   "paragraphs": [
+    "Duplizieren im …-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Datensatz- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.",
+    "Nicht übernommen wird, was die Datenbank teilt oder verbindet: Freigabelinks, Veröffentlichungen, Berechtigungen, Webhooks, Git- und Issue-Abgleich, Kalender, E-Mail-Eingang sowie Automationen, die Personen benachrichtigen oder Aufgaben anlegen. Das Formular ist zunächst ausgeschaltet, und KI-Eigenschaften aktualisieren sich nicht mehr von selbst. Einträge und Eigenschaften, die du nicht siehst, fehlen in der Kopie."
    ]
   },
   {
@@ -28120,13 +28132,14 @@
    "anchor": "filter-sort-group",
    "paragraphs": [
     "Every view has its own settings:",
-    "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update themselves every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
+    "– Filters with AND/OR groups; for date fields also relative periods (\"this week\", \"last 30 days\") that update every day. On people, the value Me stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}",
     "– Moving dates: “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}",
+    "– Rollups of records: choose them from a list, as for a relation. {since=0.17.2}",
     "– Dates and time zone: on Created at, Edited at and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.",
     "– Sorting by several properties. People and sprints sort by name, relations by the linked record's title.",
     "– Grouping by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).",
     "– Search within the database, record texts included, see Search in a database. {since=0.15.0}",
-    "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates and more."
+    "– Column calculations below table columns: sum, average, median, minimum, maximum, percentages, earliest and latest dates …"
    ]
   },
   {
@@ -43285,6 +43298,7 @@
    "anchor": "record-templates",
    "paragraphs": [
     "In a database, Record templates opens the templates for records: property values and content are applied to every new record. One template can be the default, so that New uses it automatically.",
+    "The arrow next to New lists the templates (with search from eight on). The pin beside a template makes it the default of this view: New uses it there, also in a linked view, instead of the database's default. On phones, choose under Template when adding a record. {since=0.17.2}",
     "A template is made from a record: write the content, then Save as template. To change a template, choose Edit next to it in Record templates – a draft opens as a record; save it with Save as template and, under Save as, Replace “…”. The template keeps its role as default template and in automations. You can delete the draft record afterwards."
    ]
   },
@@ -43322,6 +43336,16 @@
     "– Apply only if the content is empty – if the record already has text, Flowplan says so and changes nothing.",
     "– Append below – the template's text goes below the existing text.",
     "Existing text is never overwritten and filled properties stay; only empty properties get the template's values. The previous content is kept as a version, and Undo in the notice brings it back. This needs edit rights on the record; the database's workflow rules apply as well. To do this automatically, use an automation."
+   ]
+  },
+  {
+   "slug": "templates",
+   "page": "Templates",
+   "heading": "Duplicate a database",
+   "anchor": "duplicate-a-database",
+   "paragraphs": [
+    "Duplicate in a database's … menu copies its properties, views, records, record templates and PDF templates along with its settings: when a record is done, the due date, status rules, sprints, SLA, vocabulary, flashcards, compact header and locked comments. Automations come along when they only change or create records of the database; they then act with your rights.",
+    "The copy does not take over what shares or connects the database: share links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, and automations that notify people or create tasks. Its form starts switched off, and AI properties stop updating by themselves. Records and properties you cannot see are left out."
    ]
   },
   {
