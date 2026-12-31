@@ -34,7 +34,12 @@ export const listRoutes: Routes = {
     members({ name: "in a private space", query: `workspace=[workspace]&q=document&space=${hidden.space}` }),
   ],
   "GET search/recent": members(),
-  "GET graph": [members(), members({ name: "with days", query: "workspace=[workspace]&days=show" })],
+  "GET graph": [
+    members(),
+    members({ name: "with days", query: "workspace=[workspace]&days=show" }),
+    members({ name: "with relations", query: "workspace=[workspace]&days=show&relations=1" }),
+    members({ name: "of chosen places", query: `workspace=[workspace]&days=show&relations=1&linked=1&spaces=${hidden.space}&databases=${open.plan},${hidden.plan},${hidden.db}` }),
+  ],
   "GET tasks": members(),
   "GET tasks/all": members(),
   "GET tasks/targets": members({ list: EDITORS }),

@@ -178,7 +178,7 @@ import { homeAction, homeData, homeOptions } from "@/lib/home-widgets";
 import { localAccountInfo, localLoginEnabled } from "@/lib/local-auth";
 import { unconfirmedOverview } from "@/lib/unconfirmed-deletion";
 import { listSyncedBlocks } from "@/lib/synced-blocks";
-import { pageGraph, unlinkedMentions } from "@/lib/page-graph";
+import { GRAPH_MAX_PLACES, pageGraph, unlinkedMentions } from "@/lib/page-graph";
 import { clipArticle } from "@/lib/web-clip";
 import { downloadImage, searchImages } from "@/lib/image-search";
 import { imageLibraryAdminView } from "@/lib/image-library";
@@ -736,7 +736,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireMember(user, wid);
       // Journal days: hidden, one dot per month or each day.
       const days = z.enum(["hide", "month", "show"]).catch("hide").parse(url.searchParams.get("days") || "hide");
-      return NextResponse.json(await pageGraph(user, wid, { days }), { headers: { "Cache-Control": "no-store" } });
+      // Places (#1956): ids separated by commas.
+      const ids = (name: string) => z.array(z.uuid()).max(GRAPH_MAX_PLACES).parse([...new Set((url.searchParams.get(name) || "").split(",").filter(Boolean))]);
+      const on = (name: string) => url.searchParams.get(name) === "1";
+      const options = { days, spaces: ids("spaces"), databases: ids("databases"), linked: on("linked"), relations: on("relations") };
+      return NextResponse.json(await withReadMemo(async () => await pageGraph(user, wid, options)), { headers: { "Cache-Control": "no-store" } });
     }
     // The page overview of a notebook (lib/notebook-organize.ts): pages for
     // its pickers, or its deleted sheets.

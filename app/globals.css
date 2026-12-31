@@ -25987,6 +25987,14 @@ h3 .block-reactions {
 .graph-edge.parent {
   stroke-dasharray: 3 3;
 }
+/* Relations: dash and dot, a little stronger and bent – told from a link
+   without its colour. */
+.graph-edge.relation {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 45%, transparent);
+  stroke-width: 1.6;
+  stroke-dasharray: 8 3 1.5 3;
+}
 .graph-edge.active {
   stroke: var(--blue);
   stroke-width: 1.8;
@@ -26009,8 +26017,99 @@ h3 .block-reactions {
 .graph-node.kind-whiteboard circle { fill: var(--paint-green-60); }
 .graph-node.kind-journal circle { fill: var(--paint-violet-60); }
 .graph-node.kind-record circle { fill: var(--paint-blue-60-2); }
+/* Hundreds of dots: finer lines, and nothing fades one by one. */
+.graph-canvas.crowded .graph-edge:not(.active) {
+  stroke: color-mix(in srgb, var(--text) 18%, transparent);
+  stroke-width: 0.8;
+}
+.graph-canvas.crowded :is(.graph-edge, .graph-node, circle) {
+  transition: none;
+}
 /* One dot per journal and month (#49): the journal's colour, ringed. */
 .graph-node.kind-journal-month circle { fill: var(--paint-violet-80); stroke: var(--paint-violet-60); stroke-width: 2; }
+.graph-show .toolbar-chip,
+.toolbar-chip.graph-show {
+  max-width: 260px;
+}
+.graph-show .toolbar-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.graph-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.graph-limit {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.graph-places,
+.graph-places > [role="group"] {
+  display: grid;
+  gap: var(--space-2);
+}
+.graph-places {
+  gap: var(--space-3);
+  width: 100%;
+}
+.graph-places h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.graph-places p {
+  margin: 0;
+}
+.graph-places .graph-option {
+  display: flex;
+}
+.graph-places .graph-option input {
+  flex: none;
+}
+.graph-places .graph-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.graph-places .graph-option small {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+}
+.graph-places [data-depth="1"] { padding-inline-start: 20px; }
+.graph-places [data-depth="2"] { padding-inline-start: 40px; }
+.graph-places [data-depth="3"] { padding-inline-start: 60px; }
+.graph-sheet-switches {
+  display: grid;
+  margin-bottom: var(--space-3);
+}
+.graph-days {
+  white-space: nowrap;
+}
+.graph-sheet .graph-option,
+.graph-sheet .graph-places > button {
+  min-height: 44px;
+}
+.graph-sheet .graph-days {
+  justify-content: space-between;
+}
+@media (pointer: coarse) {
+  .graph-toolbar .graph-option,
+  .graph-toolbar .toolbar-chip {
+    min-height: 44px;
+  }
+}
 .graph-days select {
   padding: 3px 6px;
   border: 1px solid var(--border);
