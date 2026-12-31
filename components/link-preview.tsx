@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { linkTargetInfo } from "./page-link-icons-store";
-import { foreignPageLink, parsePageLocation, pageLocationHash, inAppPageHash } from "@/lib/page-location";
+import { foreignPageLink, parsePageLocation, pageLocationHash, inAppPageHash, inAppSettingsHash } from "@/lib/page-location";
 import { knownPage } from "./page-link-icons-store";
 import { openFromCard, openModeOf, requestOpen, type OpenMode } from "@/lib/open-place";
 import type { ContactCardData } from "@/lib/contacts-io";
@@ -65,6 +65,11 @@ export function openReference(href: string, event?: MouseEvent) {
     return;
   }
   if (hash >= 0 && event && openInTab(href, openModeOf(event), origin)) return;
+  const settings = event?.metaKey || event?.ctrlKey ? null : inAppSettingsHash(href, location.href);
+  if (settings) {
+    location.hash = settings;
+    return;
+  }
   if (href.startsWith("/") && !href.startsWith("//") && !event?.metaKey) {
     location.assign(href);
     return;
@@ -248,10 +253,11 @@ export function LinkPreview({
         // are not left by a click.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (!target.matches('a[target="_blank"]') || target.closest(".presentation-document, .presenter-notes-text")) return;
-        const hash = inAppPageHash(target.getAttribute("href") || "", location.href);
+        const settings = inAppSettingsHash(target.getAttribute("href") || "", location.href);
+        const hash = settings || inAppPageHash(target.getAttribute("href") || "", location.href);
         if (!hash) return;
         event.preventDefault();
-        if (inSideFrame(target) && requestOpen(hash, "here", target)) return;
+        if (!settings && inSideFrame(target) && requestOpen(hash, "here", target)) return;
         location.hash = hash;
         return;
       }
