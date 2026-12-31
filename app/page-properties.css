@@ -229,6 +229,41 @@ button.page-tag:focus-visible,
   padding: 4px 8px;
   overflow-wrap: anywhere;
 }
+/* Linked records (#1972): the chips of a record's relation, the pencil
+   (or "Leer") beside them opens the picker. */
+.page-property-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px 8px;
+}
+.page-property-link-edit {
+  display: inline-flex;
+  align-items: center;
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+.page-property-link-edit:has(> .muted) {
+  flex: 1;
+  margin-left: -6px;
+}
+.page-property-link-edit:hover {
+  background: var(--hover);
+}
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .page-property-links {
+    gap: 8px;
+  }
+  .page-property-links > a.relation-chip,
+  .page-property-link-edit {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 .page-property-remove {
   width: 26px;
   height: 26px;

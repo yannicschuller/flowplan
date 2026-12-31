@@ -980,7 +980,7 @@ async function importPageMeta(user: Identity, workspaceId: string, pageId: strin
   let manage = context.manage.get(spaceId);
   if (manage === undefined) context.manage.set(spaceId, (manage = await canManageScope(user, workspaceId, spaceId)));
   const fromFront = page.properties
-    ? (await frontmatterMeta(page.properties, workspaceId, (context.people ??= await memberByName(workspaceId)), { createDefinitions: manage, spaceId, hints: context.hints })).meta
+    ? (await frontmatterMeta(page.properties, workspaceId, (context.people ??= await memberByName(workspaceId)), { createDefinitions: manage, spaceId, hints: context.hints, reader: user })).meta
     : {};
   await applyPortableMeta(
     user,

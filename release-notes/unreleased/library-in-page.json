@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Buch oder Regal in einer Seite: Mit /regal steht die Navigation der Bibliothek mitten im Text, als Inhaltsverzeichnis oder als Karten, mit der geöffneten Seite hervorgehoben.",
+  "en": "Book or shelf in a page: /shelf puts the library’s navigation inside the text, as a table of contents or as cards, with the open page highlighted.",
+  "fr": "Livre ou étagère dans une page : /shelf place la navigation de la bibliothèque dans le texte, en table des matières ou en cartes, avec la page ouverte mise en évidence.",
+  "zh": "页面中的书或书架：输入 /shelf 即可在正文中插入书库导航，以目录或卡片显示，并突出当前打开的页面。",
+  "issues": [
+    1980
+  ]
+}

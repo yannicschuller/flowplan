@@ -170,10 +170,12 @@
 /* Multi-select options and dates may take more than one line: the name
    stays on the first. */
 .np-prop[data-type="multiselect"],
+.np-prop[data-type="relation"],
 .np-prop[data-type="date"] {
   align-items: start;
 }
 .np-prop[data-type="multiselect"] .np-prop-name,
+.np-prop[data-type="relation"] .np-prop-name,
 .np-prop[data-type="date"] .np-prop-name {
   padding-top: 8px;
 }
@@ -407,6 +409,7 @@
     padding-inline: 12px;
   }
   .np-prop[data-type="multiselect"] .np-prop-name,
+  .np-prop[data-type="relation"] .np-prop-name,
   .np-prop[data-type="date"] .np-prop-name {
     padding-top: 13px;
   }

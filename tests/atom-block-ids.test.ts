@@ -14,6 +14,7 @@ const blocks = [
   `<div data-toc-block="3" data-block-id="${ID}"></div>`,
   `<div data-sub-pages="" data-block-id="${ID}"></div>`,
   `<div data-recent-pages="" data-block-id="${ID}"></div>`,
+  `<div data-library-nav="" data-block-id="${ID}"></div>`,
 ];
 
 for (const html of blocks)

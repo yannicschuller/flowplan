@@ -1955,6 +1955,7 @@
     "– Inhaltsverzeichnis (/inhaltsverzeichnis, /toc) listet die Überschriften der Seite bis zur gewählten Ebene (1–4); ein Klick springt dorthin. Es folgt jeder Änderung sofort.",
     "– Unterseiten (/unterseiten) listet die Unterseiten dieser Seite – nur die direkten oder bis zu drei Ebenen, wie im Seitenbaum, nach Titel oder zuletzt geänderte zuerst. Mit Nur mit Tag zeigt er nur Seiten mit diesem Tag, als eine Liste.",
     "– Zuletzt geändert (/zuletzt) zeigt die 5, 10, 20 oder 50 zuletzt bearbeiteten Seiten dieses Bereichs oder des ganzen Arbeitsbereichs, mit Bearbeiter und Zeit. Journaltage blendest du bei Bedarf ein.",
+    "– Buch oder Regal (/regal) zeigt ein Buch oder Regal der Bibliothek zum Navigieren. {since=0.17.2}",
     "Die Listen sind live: Neue, umbenannte oder geänderte Seiten erscheinen nach wenigen Sekunden. Jede Person sieht nur Seiten, die sie öffnen darf; Seiten im Papierkorb, archivierte Seiten, Journale hinter einer PIN und verschlüsselte Seiten fehlen. Auf veröffentlichten Seiten und über Freigabelinks zeigen Unterseiten und Zuletzt geändert nichts – das Inhaltsverzeichnis schon. Exporte (Markdown-Download, Word, PDF, EPUB) enthalten die Listen so, wie sie beim Export für dich aussehen; Sicherungen und Git-Synchronisation schreiben nur einen Hinweis, der Confluence-Export die passenden Makros."
    ]
   },
@@ -10906,6 +10907,19 @@
   {
    "slug": "library",
    "page": "Bibliothek",
+   "heading": "Buch oder Regal in einer Seite",
+   "anchor": "buch-oder-regal-in-einer-seite",
+   "paragraphs": [
+    "Mit /regal oder /buch fügst du in eine Seite den Block Buch oder Regal ein: die Navigation der Bibliothek mitten im Text, zum Beispiel oben auf jeder Seite eines Kapitels oder auf einer Startseite. Das Zahnrad oben rechts im Block öffnet zwei Einstellungen:",
+    "– Zeigt: das Buch, in dem die Seite liegt (Standard), ein anderes Buch oder ein ganzes Regal. Zur Auswahl steht, was du selbst lesen darfst.",
+    "– Darstellung: das Inhaltsverzeichnis (Kapitel mit ihren Seiten, bei einem Regal Bücher mit ihren Kapiteln, auf- und zuklappbar) oder Karten mit Titelbild (die Kapitel eines Buchs, die Bücher eines Regals).",
+    "Die geöffnete Seite und der Weg zu ihr sind hervorgehoben; ihr Kapitel ist aufgeklappt. Neue, umbenannte und verschobene Seiten erscheinen nach wenigen Sekunden.",
+    "Jede Person sieht nur, was sie öffnen darf. Fehlt ihr das Recht am gewählten Regal oder Buch, steht dort Nicht verfügbar, ohne Namen. Archivierte Seiten fehlen. Veröffentlichte Seiten und Links zum Lesen oder Kommentieren zeigen eine Liste der Seiten, die der Link freigibt, sonst nichts; in Links zum Bearbeiten bleibt der Block leer. Word, PDF, EPUB und der Markdown-Download enthalten eine Liste mit Links, wie du sie beim Export siehst. Kopierst du ein Buch oder einen Bereich, zeigt der Block in der Kopie auf die Kopie."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Bibliothek",
    "heading": "Rechte für Regale und Bücher",
    "anchor": "rechte-fuer-regale-und-buecher",
    "paragraphs": [
@@ -11938,6 +11952,7 @@
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
+    "::library{book=} Ein Buch der Bibliothek zum Navigieren, mit shelf= ein Regal, ohne beides das Buch der Seite; view=covers zeigt Karten {since=0.17.2}",
     "Spalten sind ein Behälter: zwei bis vier :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
     "## Links",
     "Text und Listen wie gewohnt.",
@@ -15975,7 +15990,7 @@
    "paragraphs": [
     "– GET /api/tags?workspace= – Tags (id, name, color, position, pages, records: Zahl der lesbaren Datenbank-Einträge mit dem Tag) und Eigenschaften (id, name, type, options) des Arbeitsbereichs. GET /api/tags/?workspace= liefert zusätzlich die lesbaren Seiten (pages) und Einträge (records: page_id, row_id, title, database, space_id, updated_at, tags) mit diesem Tag.",
     "– GET /api/pages/ enthält properties: tags (Tag-IDs), values (nach Eigenschafts-ID) und info (erstellt/geändert am/von).",
-    "– POST /api/command mit page.properties: { \"action\": \"page.properties\", \"pageId\": \"…\", \"addTags\": [\"Kunde\"], \"values\": { \"Status\": \"Offen\", \"Budget\": 1200 } }. Tags und Eigenschaften gehen über ID oder Namen; tags ersetzt alle Tags, addTags/removeTags ändern sie, null entfernt einen Wert.",
+    "– POST /api/command mit page.properties: { \"action\": \"page.properties\", \"pageId\": \"…\", \"addTags\": [\"Kunde\"], \"values\": { \"Status\": \"Offen\", \"Budget\": 1200 } }. Tags und Eigenschaften gehen über ID oder Namen; tags ersetzt alle Tags, addTags/removeTags ändern sie, null entfernt einen Wert. Eine Relation nimmt die IDs von Einträgen; property.target listet sie auf. {since=0.17.2}",
     "– POST /api/command mit page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } klappt die Leiste mit Tags und Eigenschaften für dich ein (false auf, null zurück zur Voreinstellung). Gilt nur für dich, auf allen Geräten; Leserecht auf der Seite genügt.",
     "– pages.tag vergibt oder entfernt Tags auf bis zu 500 Seiten auf einmal.",
     "– Eigentümer (für Tags und Eigenschaften eines Bereichs auch dessen Eigentümer): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. Neue Tags (tag.save ohne tagId) mit spaceId dürfen auch Mitglieder anlegen, die in dem Bereich schreiben dürfen; ohne spaceId (oder null) gilt ein neuer Tag bzw. eine neue Eigenschaft im ganzen Arbeitsbereich (nur Eigentümer).",
@@ -16283,8 +16298,10 @@
     "Auswahl / Mehrfachauswahl eine bzw. mehrere der festgelegten Optionen",
     "Checkbox ja oder nein",
     "Person ein Mitglied des Arbeitsbereichs",
+    "Relation, Rollup Einträge einer Datenbank, eine Berechnung über sie",
     "Erstellt am, Geändert am, Erstellt von, Geändert von werden automatisch aus der Seite gelesen",
-    "Formeln, Relationen und Rollups sind Eigenschaften von Datenbanken, nicht von Seiten. Die Typen bei Neue Eigenschaft … lassen sich durchsuchen; wer dort „Formel“, „Relation“ oder „Rollup“ sucht, bekommt diesen Hinweis mit einem Link hierher und – enthält die Seite eine verknüpfte Datenbank – einen Knopf, der deren Eigenschaften öffnet. {since=0.13.0}",
+    "Formeln sind Eigenschaften von Datenbanken; wer sie bei Neue Eigenschaft … sucht, bekommt einen Link und einen Knopf zu den Eigenschaften einer verknüpften Datenbank. {since=0.13.0}",
+    "{since=0.17.2} Relation und Rollup: Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen wie in Datenbanken und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt.",
     "Wer was darf:",
     "– Tags und Werte einer Seite setzt, wer die Seite bearbeiten darf – auch Gäste mit Bearbeitungsrecht auf der Seite.",
     "– Neue Tags legen Mitglieder mit Bearbeitungsrecht beim Vergeben an – für den Bereich der Seite. Tags für den ganzen Arbeitsbereich erstellen nur Eigentümer. Gäste und Leser wählen nur vorhandene.",
@@ -24823,10 +24840,11 @@
    "heading": "Table of contents, sub-pages and recently updated",
    "anchor": "table-of-contents-sub-pages-and-recently-updated",
    "paragraphs": [
-    "Three blocks hold a knowledge base together. Insert them with /; the gear at the top right of the block opens their settings.",
-    "– Table of contents (/toc) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change right away.",
+    "Three blocks hold a knowledge base together. Insert them with /; the gear at the top right opens their settings.",
+    "– Table of contents (/toc) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change.",
     "– Sub-pages (/sub-pages) lists the sub-pages of this page – the direct ones only or up to three levels, in page tree order, by title or last changed first. With Only with tag it shows only pages with that tag, as one list.",
     "– Recently updated (/recent) shows the 5, 10, 20 or 50 pages of this space or the whole workspace edited last, with editor and time. Journal days can be shown too.",
+    "– Book or shelf: see Library. {since=0.17.2}",
     "The lists are live: new, renamed or changed pages appear within seconds. Everyone sees only pages they may open; pages in the trash, archived pages, journals behind a PIN and encrypted pages are left out. On published pages and through share links, sub-pages and recently updated show nothing – the table of contents does. Exports (the Markdown download, Word, PDF, EPUB) hold the lists as they look for you at export time; backups and the Git sync write a note, the Confluence export the matching macros."
    ]
   },
@@ -33775,6 +33793,19 @@
   {
    "slug": "library",
    "page": "Library",
+   "heading": "Book or shelf in a page",
+   "anchor": "book-or-shelf-in-a-page",
+   "paragraphs": [
+    "/shelf or /book inserts the block Book or shelf into a page: the library's navigation inside the text, for example at the top of every page of a chapter or on a start page. The gear at the top right of the block opens two settings:",
+    "– Shows: the book the page is in (default), another book or a whole shelf. You choose from what you may read yourself.",
+    "– Display: the Table of contents (chapters with their pages, for a shelf books with their chapters, each folds) or Cards with covers (a book's chapters, a shelf's books).",
+    "The open page and the way to it are highlighted, and its chapter is unfolded. New, renamed and moved pages appear within seconds.",
+    "Everyone sees only what they may open. Without access to the chosen shelf or book it says Not available, without its name. Archived pages are left out. Published pages and links for reading or commenting show a list of the pages the link shares, nothing else; in links for editing the block stays empty. Word, PDF, EPUB and the Markdown download hold a list of links as you see it at export time. When you copy a book or a space, the block in the copy points to the copy."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Library",
    "heading": "Permissions for shelves and books",
    "anchor": "permissions-for-shelves-and-books",
    "paragraphs": [
@@ -34807,6 +34838,7 @@
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
+    "::library{book=} A book of the library to navigate, with shelf= a shelf, without either the page's book; view=covers shows cards {since=0.17.2}",
     "Columns are a container: two to four :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
     "## Left",
     "Text and lists as usual.",
@@ -38845,7 +38877,7 @@
    "paragraphs": [
     "– GET /api/tags?workspace= – the workspace's tags (id, name, color, position, pages, records: number of readable database records with the tag) and properties (id, name, type, options). GET /api/tags/?workspace= also returns the readable pages (pages) and records (records: page_id, row_id, title, database, space_id, updated_at, tags) with that tag.",
     "– GET /api/pages/ contains properties: tags (tag IDs), values (by property ID) and info (created/changed at/by).",
-    "– POST /api/command with page.properties: { \"action\": \"page.properties\", \"pageId\": \"…\", \"addTags\": [\"Customer\"], \"values\": { \"Status\": \"Open\", \"Budget\": 1200 } }. Tags and properties go by ID or name; tags replaces all tags, addTags/removeTags change them, null removes a value.",
+    "– POST /api/command with page.properties: { \"action\": \"page.properties\", \"pageId\": \"…\", \"addTags\": [\"Customer\"], \"values\": { \"Status\": \"Open\", \"Budget\": 1200 } }. Tags and properties go by ID or name; tags replaces all tags, addTags/removeTags change them, null removes a value. A relation takes the IDs of records; property.target lists them. {since=0.17.2}",
     "– POST /api/command with page.collapseProperties: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } collapses the bar with tags and properties for you (false expands, null back to the default). Applies only to you, on all devices; read access to the page is enough.",
     "– pages.tag adds or removes tags on up to 500 pages at once.",
     "– Owners (for a space's tags and properties also that space's owners): tag.save, tag.delete, tag.merge, tag.reorder, property.save, property.delete, property.reorder. New tags (tag.save without tagId) with spaceId may also be created by members who may write in that space; without spaceId (or null) a new tag or property applies to the whole workspace (owners only).",
@@ -39144,7 +39176,7 @@
     "– Until you choose, the bar is expanded while it is small and collapsed when the page shows more than four properties (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.",
     "– An empty bar (only + Tag and + Property) cannot be collapsed.",
     "– Printing and exports always show all tags and properties, even when the bar is collapsed.",
-    "– Guests without an account who open a shared link see no bar, so there is nothing to remember there.",
+    "– Guests without an account see no bar on shared links.",
     "– Through the API the command page.collapseProperties sets your choice: { \"action\": \"page.collapseProperties\", \"pageId\": \"…\", \"collapsed\": true } – false expands, null forgets the choice (the rule above applies again).",
     "Property type Value",
     "Text, URL, email, phone Text up to 2,000 characters; URL, email and phone as links",
@@ -39153,8 +39185,10 @@
     "Select / multi-select one or several of the defined options",
     "Checkbox yes or no",
     "Person a member of the workspace",
+    "Relation, rollup records of a database, a calculation over them",
     "Created at, edited at, created by, edited by read from the page automatically",
-    "Formulas, relations and rollups are properties of databases, not of pages. The types under New property … can be searched; searching for “formula”, “relation” or “rollup” there shows this note with a link here and – when the page contains a linked database – a button that opens that database's properties. {since=0.13.0}",
+    "Formulas are properties of databases only. {since=0.13.0}",
+    "{since=0.17.2} Relation and rollup: choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate as in databases and appear with their relation. The database gets no property leading back.",
     "Who may do what:",
     "– A page's tags and values are set by whoever may edit the page – including guests with edit rights on it.",
     "– New tags are created by members with edit rights while tagging – for the page's space. Tags for the whole workspace are created by owners only. Guests and readers only pick existing ones.",

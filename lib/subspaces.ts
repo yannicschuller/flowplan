@@ -28,7 +28,9 @@ import { applyMovePlan, moveForeignMeta, parseMetaPlan } from "./meta-scope-serv
 import { lockedPageIds } from "./journal-extras";
 import { requireProtectedMovable } from "./protected-pages";
 import { isEncryptedPage } from "./e2ee-server";
-import { isComputedProperty } from "./page-properties";
+import { isInfoProperty, isLinkProperty } from "./page-properties";
+import { pageLinks } from "./page-property-links";
+import { contextProperties, valuesOf } from "./page-properties-server";
 import { CARD_DATES, MAX_CARD_PROPERTIES, OVERVIEWS, SUBSPACE_DEPTH, cardFieldsOf, pinnedIds, type CardFields } from "./subspace-tree";
 import type { Identity, Page, Space } from "./types";
 
@@ -196,7 +198,7 @@ export async function saveSpaceOverview(user: Identity, b: Record<string, unknow
         space.workspace_id,
         space.id,
       );
-      if (def && !isComputedProperty(def.type)) properties.push(propertyId);
+      if (def && !isInfoProperty(def.type)) properties.push(propertyId);
     }
     cards = { tags: wanted.tags, date: wanted.date, properties };
   }
@@ -249,7 +251,24 @@ export async function spaceCardValues(user: Identity, spaceId: string, named?: s
       (values[v.page_id] ||= {})[v.property_id] = JSON.parse(v.value);
     } catch {}
   }
+  await linkTexts(user, space, properties, [...readable], values);
   return { values };
+}
+// Relations and rollups among them as text: the linked records' titles and
+// the results as this person reads them (#1972).
+async function linkTexts(user: Identity, space: Space, properties: string[], pageIds: string[], values: Record<string, Record<string, unknown>>) {
+  const defs = await contextProperties(space.workspace_id, space.id);
+  const wanted = defs.filter((d) => properties.includes(d.id) && isLinkProperty(d.type));
+  if (!wanted.length) return;
+  const relations = await valuesOf(defs.filter((d) => d.type === "relation").map((d) => d.id));
+  const links = (await pageLinks(user, space.workspace_id, defs, pageIds.map((id) => ({ id, values: relations.get(id) ?? {} }))))!;
+  for (const pageId of pageIds)
+    for (const def of wanted) {
+      const linked = relations.get(pageId)?.[def.type === "rollup" ? (def.relationField ?? "") : def.id];
+      const text = linked === undefined ? "" : def.type === "rollup" ? links.text(def, pageId) : links.titles(def, linked).join(", ");
+      if (text) (values[pageId] ||= {})[def.id] = text;
+      else delete values[pageId]?.[def.id];
+    }
 }
 
 // "space.delete" of a sub-space with pagesTo "parent": its pages (with

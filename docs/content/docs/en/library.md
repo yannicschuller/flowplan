@@ -73,6 +73,17 @@ Below each hit you see its way: shelf › book › chapter. For titles, whole an
 
 You find only what you would find anyway: the library uses the search index and the same permission checks as the normal search.
 
+## Book or shelf in a page {since=0.17.2}
+
+`/shelf` or `/book` inserts the block **Book or shelf** into a page: the library's navigation inside the text, for example at the top of every page of a chapter or on a start page. The gear at the top right of the block opens two settings:
+
+- **Shows:** the book the page is in (default), another book or a whole shelf. You choose from what you may read yourself.
+- **Display:** the **Table of contents** (chapters with their pages, for a shelf books with their chapters, each folds) or **Cards with covers** (a book's chapters, a shelf's books).
+
+The open page and the way to it are highlighted, and its chapter is unfolded. New, renamed and moved pages appear within seconds.
+
+Everyone sees only what they may open. Without access to the chosen shelf or book it says **Not available**, without its name. [Archived pages](/archive-and-upkeep) are left out. [Published pages](/publishing) and links for reading or commenting show a list of the pages the link shares, nothing else; in links for editing the block stays empty. Word, PDF, EPUB and the Markdown download hold a list of links as you see it at export time. When you copy a book or a space, the block in the copy points to the copy.
+
 ## Permissions for shelves and books {since=0.11.0}
 
 The library has no permissions of its own. A shelf is a space, a book is a page – the [workspace's permissions](/workspaces-and-permissions#how-permissions-work-together) apply:

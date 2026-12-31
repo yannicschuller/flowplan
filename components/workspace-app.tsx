@@ -1,5 +1,5 @@
 "use client";
-import { documentStoreName, olderStoreName } from "@/lib/document-format";
+import { documentStoreNames } from "@/lib/document-format";
 import { useOnce } from "./use-once";
 import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
@@ -2551,7 +2551,7 @@ export default function WorkspaceApp({
         const now = offlineEntryById(readOfflineJournal(), id);
         if (now && now.key === entry.key) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
         try {
-          for (const name of [documentStoreName, olderStoreName]) indexedDB.deleteDatabase(name(bootRef.current.user.id, id, undefined, "offline"));
+          for (const name of documentStoreNames(bootRef.current.user.id, id, undefined, "offline")) indexedDB.deleteDatabase(name);
         } catch {}
         void refresh().catch(() => {});
         if (result.dayId && currentId.current === id && screenRef.current === "page") {
@@ -9392,7 +9392,7 @@ export default function WorkspaceApp({
                   ) : (
                     <>
                       {/* Review, tags and properties (#70). */}
-                      {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                      {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} records={{ userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError }} />}
                       {/* "Seitenkommentare: über dem Text" (#1282). */}
                       {commentsAbove && commentsShown && !data.encrypted && (
                         <PageCommentsInline
@@ -9681,7 +9681,7 @@ export default function WorkspaceApp({
                     onTitleState={titleState}
                         />
                       }
-                      more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                      more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} records={{ userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError }} />}
                       links={pageFoot}
                     />
                   )}
@@ -10446,6 +10446,7 @@ export default function WorkspaceApp({
                 fields: templateFields,
                 values: templateValues,
                 members: boot.members,
+                workspaceId: boot.workspace.id,
                 onChange: (key, value) => setTemplateValues((values) => ({ ...values, [key]: value })),
               }
             : null

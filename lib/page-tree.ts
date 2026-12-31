@@ -15,6 +15,7 @@ import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
 import { remapRecordValue } from "./record-value-node";
 import { remapFlowletBindings } from "./flowlet-copy";
+import { remapLibraryNav } from "./page-blocks";
 import { movedViews } from "./flowlet-surfaces";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
@@ -117,6 +118,8 @@ export async function duplicatePages(
   spaceId: string,
   root?: Page,
   owner: Identity = user,
+  // With a whole space copied: the copied spaces, for blocks that name one.
+  spaces?: ReadonlyMap<string, string>,
 ) {
   // Pages below records hidden from the copier stay out with their records (#231).
   const hiddenBelow = await hiddenRecordPageIds(user, tree);
@@ -239,6 +242,7 @@ export async function duplicatePages(
         },
       );
       remapFlowletBindings(attribs, pageIds);
+      remapLibraryNav(attribs, pageIds, spaces);
       remapRecordValue(attribs, pageIds, rowIds);
       for (const key of ["href", "src"])
         if (attribs[key]) attribs[key] = rewrite(attribs[key]);
@@ -447,6 +451,11 @@ export async function duplicatePages(
           );
       }
     }
+    // Relations of the pages to databases copied along (#1972): in this
+    // workspace the property and its database stay the same.
+    for (const p of tree)
+      if (p.workspace_id !== workspaceId)
+        await copyPageMeta(owner, p.id, { id: pageIds.get(p.id)!, workspace_id: workspaceId, space_id: spaceId }, { pages: pageIds, rows: rowIds });
     for (const link of links) await linkFile(fileIds.get(link.file)!, pageIds.get(link.page)!, owner.id);
     for (const pair of await relationPairs())
       if (pageIds.has(pair.left_page) && pageIds.has(pair.right_page) && !hiddenFields.get(pair.left_page)?.has(pair.left_field) && !hiddenFields.get(pair.right_page)?.has(pair.right_field)) {

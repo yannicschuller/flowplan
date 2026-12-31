@@ -17,6 +17,7 @@
 // relation that pointed at them – in this database and in others – points
 // at the kept record. A record from the LDAP directory can only be the one
 // that stays (the sync keeps its properties).
+import { repointPageRelations } from "./page-property-links";
 import { all, audit, nowText, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
@@ -248,6 +249,8 @@ export async function contactDuplicates(user: Identity, pageId: string): Promise
 // record point at the kept one (like a two-way relation follows its
 // record, whoever may edit the other database).
 async function repointRelations(page: Page, from: string, to: string) {
+  // Pages linked to it as well (#1972).
+  await repointPageRelations(page.id, from, to);
   const sources = await all<{ page_id: string; fields: string }>(
     "SELECT d.page_id,d.fields FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND p.deleted_at IS NULL AND d.fields LIKE ?",
     page.workspace_id,

@@ -108,11 +108,12 @@ If a tab contains code blocks, the outer fence gets longer (`` ````tabs ``) – 
 
 ## Table of contents, sub-pages and recently updated {since=0.13.0}
 
-Three blocks hold a knowledge base together. Insert them with `/`; the gear at the top right of the block opens their settings.
+Three blocks hold a knowledge base together. Insert them with `/`; the gear at the top right opens their settings.
 
-- **Table of contents** (`/toc`) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change right away.
+- **Table of contents** (`/toc`) lists the page's headings down to the chosen level (1–4); a click jumps there. It follows every change.
 - **Sub-pages** (`/sub-pages`) lists the sub-pages of this page – the direct ones only or up to three levels, in page tree order, by title or last changed first. With **Only with tag** it shows only pages with that tag, as one list.
 - **Recently updated** (`/recent`) shows the 5, 10, 20 or 50 pages of this space or the whole workspace edited last, with editor and time. Journal days can be shown too.
+- **Book or shelf**: see [Library](/library#book-or-shelf-in-a-page). {since=0.17.2}
 
 The lists are live: new, renamed or changed pages appear within seconds. Everyone sees only pages they may open; pages in the trash, [archived pages](/archive-and-upkeep), journals behind a PIN and encrypted pages are left out. On [published pages](/publishing) and through share links, sub-pages and recently updated show nothing – the table of contents does. Exports (the Markdown download, Word, PDF, EPUB) hold the lists as they look for you at export time; backups and the Git sync write a note, the Confluence export the matching macros.
 

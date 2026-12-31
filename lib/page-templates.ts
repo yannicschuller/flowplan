@@ -1,4 +1,5 @@
 import { remapRecordValue } from "./record-value-node";
+import { pageLinks } from "./page-property-links";
 import { reconcileTagFields } from "./tag-fields";
 import { reindexRowTasks } from "./doc-tasks";
 import { hiddenRowIds } from "./row-access";
@@ -13,6 +14,7 @@ import { templateFlowlets } from "./flowlet-copy";
 import { instantiateTemplateFiles } from "./template-files";
 import {
   applyPortableMeta,
+  broughtConfig,
   canManageTaxonomy,
   cleanOptions,
   contextProperties,
@@ -695,7 +697,12 @@ export async function pageTemplateProperties(user: Identity, input: Record<strin
     // Neither there nor created for the page: applying leaves it out.
     if (!stored && !copy) continue;
     if (stored && isComputedProperty(stored.type)) continue;
-    let def: PagePropertyDef = stored ?? { id: "", name, type: property.type, options: [], position: 0 };
+    let def: PagePropertyDef = stored ?? { id: name, name, type: property.type, options: [], position: 0 };
+    if (!stored && property.type === "relation") {
+      const config = await broughtConfig(user, workspaceId, spaceId, property);
+      if (!config) continue;
+      def = { ...def, ...config };
+    }
     // A copy gets the options its value needs.
     if (copy && ["select", "multiselect"].includes(def.type)) {
       const wanted = [...(property.options || []), ...(Array.isArray(property.value) ? property.value : [property.value])].filter(
@@ -710,7 +717,10 @@ export async function pageTemplateProperties(user: Identity, input: Record<strin
       // A value that does not fit is left out, as when applying.
     }
     const key = stored?.id ?? name;
-    fields.set(key, { key, id: stored?.id ?? null, name: def.name, type: def.type, options: def.options, value });
+    fields.set(key, { key, id: stored?.id ?? null, name: def.name, type: def.type, options: def.options, value, ...(def.type === "relation" ? { relationPage: def.relationPage } : {}) });
+    // The names of the records the person may read (#1972).
+    const links = def.type === "relation" ? await pageLinks(user, workspaceId, [def], [{ id: "", values: { [def.id]: value } }]) : null;
+    if (links) Object.assign(fields.get(key)!, links.forClient({ [def.id]: value }));
   }
   return { properties: [...fields.values()] };
 }

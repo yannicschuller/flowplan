@@ -1,6 +1,7 @@
 // Moving pages into another workspace. The pages keep their ids (links keep
 // working); everything tied to the old workspace is checked or cleaned up.
 // Runs inside the command transaction.
+import { storedLinkConfig } from "./page-property-links";
 import { all, audit, one, run } from "./db";
 import { HttpError } from "./auth";
 import { enforceQuota } from "./instance-ops";
@@ -72,6 +73,20 @@ export async function transferPages(
         );
       }
     }
+  }
+  // So would relations of pages that stay (#1972); those of the moved pages
+  // are part of the choice what becomes of their properties.
+  for (const link of await all<{ page_id: string; name: string; config: string | null }>(
+    "SELECT v.page_id,d.name,d.config FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE d.workspace_id=? AND d.type='relation'",
+    fromWorkspace,
+  )) {
+    const target = storedLinkConfig(link.config).relationPage;
+    if (!target || moving.has(link.page_id) || !moving.has(target)) continue;
+    const database = await one<{ title: string }>("SELECT title FROM pages WHERE id=?", target);
+    throw new HttpError(
+      409,
+      `„${database?.title || "Datenbank"}“ ist über die Seiteneigenschaft „${link.name}“ mit Seiten verknüpft, die nicht mitverschoben werden. Leere sie dort, bevor du in einen anderen Arbeitsbereich verschiebst.`,
+    );
   }
   // The files come along into the other workspace's quota.
   const bytes = Number(

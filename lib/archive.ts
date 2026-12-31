@@ -106,8 +106,8 @@ import { all, one, run, id, nowText, transaction, audit, sql } from "./db";
 import { SPACE_ORDER } from "./space-order";
 import { requireMember, pageRole, spaceRole, isGuest } from "./permissions";
 import { canSeeScopedTemplate } from "./meta-scope-server";
-import { applyPortableMeta, canManageTaxonomy, importTaxonomy, portableMeta, portableMetaSchema, workspaceProperties, workspaceTags } from "./page-properties-server";
-import { PAGE_PROPERTY_TYPES } from "./page-properties";
+import { applyPortableMeta, canManageTaxonomy, importTaxonomy, movedLinks, portableLinkConfig, portableMeta, portableMetaSchema, workspaceProperties, workspaceTags } from "./page-properties-server";
+import { isLinkProperty, PAGE_PROPERTY_TYPES } from "./page-properties";
 import { HttpError } from "./auth";
 import { field, view } from "./database-schema";
 import { cleanHtml, htmlState, storedDocument } from "./document-server";
@@ -262,7 +262,7 @@ export const archiveSchema = z.object({
         .max(2000)
         .default([]),
       properties: z
-        .array(z.object({ name: z.string().max(1000), type: z.enum(PAGE_PROPERTY_TYPES), options: z.array(z.string().max(1000)).max(500).optional(), spaceId: uid.optional() }))
+        .array(z.object({ name: z.string().max(1000), type: z.enum(PAGE_PROPERTY_TYPES), options: z.array(z.string().max(1000)).max(500).optional(), ...portableLinkConfig, spaceId: uid.optional() }))
         .max(500)
         .default([]),
     })
@@ -572,7 +572,11 @@ async function snapshotFor(user: Identity, wid: string) {
                 ...(t.spaceId ? { spaceId: t.spaceId } : {}),
               }));
             })(),
-            properties: (await filterAsync(await workspaceProperties(wid), async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) })),
+            properties: await (async () => {
+              const all = await workspaceProperties(wid);
+              const relationNames = new Map(all.map((d) => [d.id, d.name]));
+              return (await filterAsync(all, async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.type === "relation" ? { relationPage: d.relationPage } : {}), ...(d.type === "rollup" ? { relation: relationNames.get(d.relationField ?? ""), rollupField: d.rollupField, aggregate: d.aggregate } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) }));
+            })(),
           },
         }),
     ...(await exportHomeLayout(user.id, wid)),
@@ -1568,7 +1572,7 @@ async function importEntries(
           );
           for (const key of ["href", "src", "data-pdf", "data-model"])
             if (attrs[key]) attrs[key] = rewriteUrl(attrs[key]);
-          remapBlockAttributes(attrs, pageMap);
+          remapBlockAttributes(attrs, pageMap, spaceMap);
           remapRecordValue(attrs, pageMap, rowMap);
           if (attrs["data-mention"] && !members.has(attrs["data-mention"]))
             delete attrs["data-mention"];
@@ -1675,14 +1679,18 @@ async function importEntries(
       // Tags and property definitions (#70): definitions only by workspace
       // owners, tags by members who may create them.
       const manageTaxonomy = await canManageTaxonomy(user, wid);
-      await importTaxonomy(user, wid, data.pageTaxonomy, manageTaxonomy, spaceMap);
+      // Relations of pages (#1972) point to the databases and records as
+      // they were made here.
+      const linksHere = <P extends Parameters<typeof movedLinks>[0][number]>(properties: P[], count = false) =>
+        movedLinks(properties, (pid) => pageMap.get(pid), (rid) => rowMap.get(rid), count ? (n) => (omittedRelations += n) : undefined);
+      await importTaxonomy(user, wid, data.pageTaxonomy && { ...data.pageTaxonomy, properties: linksHere(data.pageTaxonomy.properties) }, manageTaxonomy, spaceMap);
       for (const p of data.pages) {
         const pid = pageMap.get(p.id)!;
         if (p.review_at || p.review_every_days)
           await run("UPDATE pages SET review_at=?,review_every_days=? WHERE id=?", p.review_at ?? null, p.review_every_days ?? null, pid);
         if (p.archived_at) await run("UPDATE pages SET archived_at=? WHERE id=?", p.archived_at, pid);
         if (p.aliases?.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliasList(p.aliases)), pid);
-        await applyPortableMeta(user, { id: pid, workspace_id: wid, space_id: spaceMap.get(p.space_id)! }, p.meta, { createDefinitions: manageTaxonomy, definitionsScope: "marked" });
+        await applyPortableMeta(user, { id: pid, workspace_id: wid, space_id: spaceMap.get(p.space_id)! }, p.meta && { ...p.meta, properties: p.meta.properties?.filter((x) => !isLinkProperty(x.type)) }, { createDefinitions: manageTaxonomy, definitionsScope: "marked" });
         if (p.form && p.kind === "database")
           await run(
             "INSERT INTO forms(page_id,token,enabled,internal,anonymous,config) VALUES(?,?,0,?,?,?)",
@@ -2137,6 +2145,12 @@ async function importEntries(
             f.mime,
             entryBytes(entries.get(`template-files/${f.id}`)!),
           );
+      }
+      // The relations of pages now that the records are there (#1972).
+      for (const p of data.pages) {
+        const links = linksHere((p.meta?.properties ?? []).filter((x) => isLinkProperty(x.type)), true);
+        if (links.length)
+          await applyPortableMeta(user, { id: pageMap.get(p.id)!, workspace_id: wid, space_id: spaceMap.get(p.space_id)! }, { properties: links }, { createDefinitions: manageTaxonomy, definitionsScope: "marked" });
       }
       for (const pair of remapPairs(data.relationPairs))
         await insertRelationPair(pair);

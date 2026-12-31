@@ -660,6 +660,9 @@ export async function publishedHtml(
       delete attrs["data-linked-views"];
       delete attrs["data-linked-version"];
     }
+    // A library block not written as links (lib/page-blocks-server.ts) names
+    // neither its shelf nor its book; for guest editors the reference stays.
+    if (attrs["data-library-nav"] && !hidden) attrs["data-library-nav"] = "{}";
     // Boards outside the share are not named.
     if (attrs["data-whiteboard"] && !pageIds.has(attrs["data-whiteboard"]))
       hide(attrs, "data-whiteboard");

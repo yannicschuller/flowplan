@@ -1653,7 +1653,7 @@ const exact: Record<string, string> = {
   "Hier können keine Spalten entstehen.": "Columns cannot be created here.",
   "Die Blöcke passen hier nicht in Spalten.": "The blocks do not fit into columns here.",
   "Spalten in Spalten gehen nur eine Ebene tief: In dieser Spalte sind keine weiteren möglich.": "Columns in columns go one level deep only: this column cannot hold any more.",
-  "Dieses Dokument nutzt Spalten, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses columns this window does not know yet. Please reload the page.",
+  "Dieses Dokument nutzt Blöcke, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses blocks this window does not know yet. Please reload the page.",
   "Dokument nicht gefunden.": "Document not found.",
   // Block links (#88, lib/block-links.ts).
   "Ungültiger Blocklink.": "Invalid block link.",
@@ -2980,6 +2980,8 @@ const patterns: [RegExp, string][] = [
   [/^Speicherkontingent des Arbeitsbereichs reicht nicht \((.+) von (.+) MB belegt, benötigt zusätzlich (.+)\)\.$/, "The workspace's storage quota is not enough ($1 of $2 MB used, $3 more needed)."],
   [/^Ungültiger Wert für „(.+)“\.$/, "Invalid value for “$1”."],
   [/^„(.+)“ enthält Eigenschaften oder Einträge mit eigenen Rechten\. Nur Besitzer verschieben sie in einen anderen Arbeitsbereich\.$/, "“$1” contains properties or records with their own access rights. Only owners move it to another workspace."],
+  [/^„(.+)“ ist über die Seiteneigenschaft „(.+)“ mit Seiten verknüpft, die nicht mitverschoben werden\. Leere sie dort, bevor du in einen anderen Arbeitsbereich verschiebst\.$/, "“$1” is linked through the page property “$2” to pages that are not moved along. Clear it there before moving to another workspace."],
+  [/^(.+): Verknüpfte Einträge einer Seite setzt die KI nicht\.$/, "$1: the AI does not set the linked records of a page."],
   [/^„(.+)“ ist über die Eigenschaft „(.+)“ mit einer Datenbank verknüpft, die nicht mitverschoben wird\. Löse die Relation, bevor du in einen anderen Arbeitsbereich verschiebst\.$/, "“$1” is linked through the property “$2” to a database that is not moved along. Remove the relation before moving to another workspace."],
   [/^Die Seite konnte nicht geladen werden: (.+)$/, "The page could not be loaded: $1"],
   [/^NetBox antwortet mit Fehler (\d+)\.$/, "NetBox answers with error $1."],

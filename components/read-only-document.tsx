@@ -140,7 +140,7 @@ export function ReadOnlyDocument({
     // sub-pages and recently updated pages for whoever reads the page in the
     // app – published pages and share links show nothing there.
     const pageBlockHandles: { destroy(): void }[] = [];
-    if (root.querySelector("[data-toc-block],[data-sub-pages],[data-recent-pages]"))
+    if (root.querySelector("[data-toc-block],[data-sub-pages],[data-recent-pages],[data-library-nav]"))
       void import("./page-blocks-view").then(({ mountPageBlocks }) => {
         if (!unmounted) pageBlockHandles.push(mountPageBlocks(root, pageId || "", !shareToken && !!pageId));
       });

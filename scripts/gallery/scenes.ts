@@ -512,7 +512,47 @@ async function relationFilterExample(ctx: SceneContext) {
     { id: "customer", name: "Customer", type: "relation", relationPage: customers },
   ]);
   const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
-  return { orders, order: order as string };
+  return { orders, order: order as string, customers, records: ids };
+}
+// A page with the relation "Customers" and a rollup over it (#1972). The
+// properties belong to the workspace: whichever variant comes first makes
+// them and the database, the others use those.
+async function pageWithRecords(ctx: SceneContext) {
+  const property = async (body: Record<string, unknown>) => (await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, ...body })).id as string;
+  const made = await relationFilterExample(ctx);
+  try {
+    const relation = await property({ name: "Customers", type: "relation", relationPage: made.customers });
+    await property({ name: "Countries", type: "rollup", relationField: relation, rollupField: "country", aggregate: "show_unique" });
+  } catch {
+    // Another variant was first.
+  }
+  const { taxonomy } = await (await ctx.api.get("/api/bootstrap")).json();
+  const def = taxonomy.properties.find((p: { name: string }) => p.name === "Customers");
+  const { rows } = await ctx.command({ action: "property.target", workspaceId: ctx.ids.workspaceId, databaseId: def.relationPage });
+  const page = await ctx.fixture({ title: "Kick-off notes", html: "<p>Everyone we meet this week.</p>" });
+  await ctx.command({ action: "page.properties", pageId: page, values: { [def.id]: rows.slice(0, 2).map((r: { id: string }) => r.id) } });
+  return page;
+}
+// A page of a book, with the book's contents and the shelf's books in its
+// text (#1980).
+async function pageInBook(ctx: SceneContext) {
+  const at = { workspaceId: ctx.ids.workspaceId };
+  const name = `Handbooks ${ctx.variant.id}`;
+  const spaceId = (await ctx.command({ action: "space.create", ...at, name })).id as string;
+  await ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
+  const add = async (title: string, parentId?: string) => (await ctx.command({ action: "page.create", ...at, spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+  const book = await add("Onboarding");
+  const week = await add("The first week", book);
+  await add("Your workplace", week);
+  const page = await add("Who is who", week);
+  const tools = await add("Tools we use", book);
+  await add("Mail and calendar", tools);
+  await add("Travel policy");
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await ctx.api.get(`/api/pages/${page}`)).json();
+  const html = `<div data-library-nav='{"view":"list"}'></div><p>Everyone you meet in your first days.</p><div data-library-nav='{"shelf":"${spaceId}","view":"covers"}'></div>`;
+  await ctx.command({ action: "document.sync", pageId: page, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+  return page;
 }
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
@@ -3830,6 +3870,29 @@ const pages: Scene[] = [
       await waitDialog(page, "New book");
     },
   },
+  // A book and a shelf inside a page (#1980), the page itself marked.
+  {
+    id: "library-in-page",
+    group: "Documents & editor",
+    title: "Book or shelf in a page: contents and cards",
+    covers: ["components/library-nav.tsx", "components/library-parts.tsx", "components/page-blocks-view.tsx", "components/page-blocks-node.tsx", "app/library.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageInBook(ctx)}`);
+      await page.locator('.library-nav-block a[aria-current="page"]').first().waitFor();
+      await page.locator(".library-nav-block .library-book").nth(1).waitFor();
+    },
+  },
+  {
+    id: "library-in-page-settings",
+    group: "Documents & editor",
+    title: "Book or shelf in a page: settings",
+    covers: ["components/library-nav.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageInBook(ctx)}`);
+      await page.locator(".page-list-library").first().getByRole("button", { name: "Settings", exact: true }).click();
+      await page.locator(".page-list-library .page-list-settings").getByText("Display", { exact: true }).waitFor();
+    },
+  },
   // Directory groups by hand (#451): the members dialog of a directory
   // group under Limits per group.
   {
@@ -5557,6 +5620,42 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
+    },
+  },
+  // Records of a database as a page's property, and a rollup over them (#1972).
+  {
+    id: "properties-relation",
+    group: "Documents & editor",
+    title: "Page properties: linked records and a rollup",
+    covers: ["components/page-properties.tsx", "components/page-property-links.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await page.locator(".page-property-links > a.relation-chip").nth(1).waitFor();
+    },
+  },
+  {
+    id: "properties-relation-picker",
+    group: "Documents & editor",
+    title: "Page properties: choosing the linked records",
+    covers: ["components/page-property-links.tsx", "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await page.getByRole("button", { name: "Customers: choose records", exact: true }).click();
+      await dialog(page, "Customers").getByRole("checkbox").first().waitFor();
+    },
+  },
+  {
+    id: "property-new-rollup",
+    group: "Documents & editor",
+    title: "New property: a rollup",
+    covers: ["components/page-properties.tsx", "components/page-property-links.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await button(page, "Property").first().click();
+      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
+      const form = page.getByRole("dialog", { name: "New property", exact: true });
+      await form.getByRole("radio", { name: "Rollup", exact: true }).click();
+      await form.getByLabel("Rollup calculation").scrollIntoViewIfNeeded();
     },
   },
   // The radio buttons stand beside their labels, not above them.
