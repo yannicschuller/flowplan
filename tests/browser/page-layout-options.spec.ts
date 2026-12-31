@@ -121,6 +121,11 @@ test("page comments above the text: below the properties, the speech bubble brin
   const composer = section.locator(".comment-input");
   await expect(composer).toBeFocused();
   await expect(composer).toHaveText("Ja, die Beta läuft schon.");
+  // What was typed before the composer was there can be undone as well.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(composer).toHaveText("");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(composer).toHaveText("Ja, die Beta läuft schon.");
   // The compact composer (#1332): no toolbar until "Formatierung", then one.
   await expect(section.getByRole("toolbar")).toHaveCount(0);
   await section.getByRole("button", { name: "Formatierung", exact: true }).click();

@@ -135,7 +135,9 @@ export function PageCommentField({
           rowId={rowId}
           act={act}
           submitLabel={submitLabel}
-          initialText={text}
+          // Waiting: empty, `take` puts the text in as a step of its own. As
+          // the composer's first content no undo could take it back.
+          initialText={form === "waiting" ? "" : text}
           initialFiles={files}
           extra={extra}
           compact={compact}

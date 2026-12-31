@@ -78,6 +78,23 @@ export function dayKey(ms: number) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+// Free space above the "Neu" line.
+const LINE_ROOM = 8;
+/**
+ * How far the list of messages (`box`) scrolls to bring one into view: with
+ * the "Neu" line to its top edge, or a linked message to its middle. Only the
+ * list moves: scrollIntoView() on the message left the line above it outside
+ * and could push the frames around the list, and the header with them.
+ */
+export function scrollToMessage(
+  box: { top: number; height: number },
+  message: { top: number; height: number },
+  line: { top: number } | null,
+  middle: boolean,
+): number {
+  if (middle && message.height < box.height) return message.top - box.top - (box.height - message.height) / 2;
+  return (line ? line.top - LINE_ROOM : message.top) - box.top;
+}
 // Messages of one person within this time run on under one name.
 export const RUN_ON_MS = 5 * 60_000;
 export function runsOn(previous: ChatMessage | undefined, m: ChatMessage) {

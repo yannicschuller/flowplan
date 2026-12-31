@@ -22,7 +22,7 @@ test("page links on a locked page open in the same window, with history", async 
   const b = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `B ${tag}` });
   const a = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `A ${tag}` });
   // As the @-menu inserts a page mention: a link mark to "/#page=…".
-  const html = `<p>Siehe <a href="/#page=${b.id}">Seite B</a> und <a href="https://example.com/">Extern</a></p>`;
+  const html = `<p>Siehe <a href="/#page=${b.id}">Seite B</a> und <a href="https://example.com/">Extern</a> und <a href="${origin}/#settings/account">Konto</a></p>`;
   const { htmlState } = await import("../../lib/document-server");
   const db = new DatabaseSync(join(dir!, "flowplan.sqlite"));
   db.prepare("UPDATE documents SET state=?,html=?,generation=? WHERE page_id=?").run(htmlState(html), html, crypto.randomUUID(), a.id);
@@ -47,6 +47,13 @@ test("page links on a locked page open in the same window, with history", async 
   expect(popups).toBe(0);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#page=${a.id}$`));
+  await expect(page.getByText("Diese Seite ist schreibgeschützt.")).toBeVisible();
+
+  // The settings of this instance as well, here and not in a new tab.
+  await content.getByText("Konto").click();
+  await expect(page).toHaveURL(/#settings\/account/);
+  expect(popups).toBe(0);
+  await page.goBack();
   await expect(page.getByText("Diese Seite ist schreibgeschützt.")).toBeVisible();
 
   // External links still open outside.

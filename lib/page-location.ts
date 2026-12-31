@@ -196,6 +196,22 @@ export function foreignPageLink(href: string, origin: string, known?: (pageId: s
 }
 
 /**
+ * The settings a link of this instance leads to, as their hash
+ * ("#settings/…", the older "#admin/…"): they open in this window as well.
+ * Null for every other link, one to another instance's settings included.
+ */
+export function inAppSettingsHash(href: string, base: string): string | null {
+  if (!/#(settings|admin)/.test(href)) return null;
+  try {
+    const url = new URL(href, base);
+    if (url.origin !== new URL(base).origin || url.pathname !== "/" || url.search) return null;
+    return /^#(settings|admin)(\/[A-Za-z0-9_-]{1,64}){0,6}$/.test(url.hash) ? url.hash : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The in-app page location a link leads to, as its hash ("#page=…"), when
  * the link stays in this app: same origin, the app's root path and a valid
  * page location. Null
