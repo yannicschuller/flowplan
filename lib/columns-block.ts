@@ -22,7 +22,7 @@
 // and a paragraph in every column.
 import { Extension, Node, mergeAttributes, getAttributesFromExtensions, getRenderedAttributes, getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { type Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { syncMetaOf } from "./own-edits";
 import { columnNodeView, columnsNodeView } from "./columns-view";
 
@@ -30,6 +30,12 @@ export const MIN_COLUMN_WIDTH = 20;
 export const MAX_COLUMN_WIDTH = 80;
 // Every value data-width may have ("20" … "80"), for the sanitizer.
 export const COLUMN_WIDTH_VALUES = Array.from({ length: MAX_COLUMN_WIDTH - MIN_COLUMN_WIDTH + 1 }, (_, i) => String(MIN_COLUMN_WIDTH + i));
+export const MAX_COLUMNS = 3;
+// What the schema holds: two people who each add a column at the same time
+// (Yjs) give more than three, two who each remove one of three leave one –
+// and a layout the schema refuses is deleted by every open editor, with its
+// text (#1955). tidyColumns puts them in order.
+const HELD_COLUMNS = 8;
 export const NESTED_COLUMNS = "Spalten lassen sich nicht verschachteln.";
 
 // A stored width: a whole percentage within the limits, or null (equal share).
@@ -141,13 +147,23 @@ export function tidyColumns(state: EditorState, ranges?: { from: number; to: num
   if (!found.size) return null;
   const tr = state.tr;
   for (const pos of [...found].sort((a, b) => b - a)) {
-    const layout = tr.doc.nodeAt(pos);
+    let layout = tr.doc.nodeAt(pos);
     if (!layout || layout.type !== columns) continue;
     if (insideColumn(tr.doc, pos) || layout.childCount < 2) {
       const blocks: PMNode[] = [];
       layout.forEach((child) => (child.type === column ? child.forEach((block) => blocks.push(block)) : blocks.push(child)));
       tr.replaceWith(pos, pos + layout.nodeSize, blocks.length ? blocks : paragraph.create());
       continue;
+    }
+    if (layout.childCount > MAX_COLUMNS) {
+      let from = pos + 1,
+        surplus = Fragment.empty;
+      layout.forEach((child, _offset, index) => {
+        if (index < MAX_COLUMNS) from += child.nodeSize;
+        else surplus = surplus.append(child.content);
+      });
+      tr.delete(from, pos + layout.nodeSize - 1).insert(from - 1, surplus);
+      layout = tr.doc.nodeAt(pos)!;
     }
     // From the last column, so the positions before stay.
     const ends: number[] = [];
@@ -222,7 +238,7 @@ export const removeEmptyColumn: Command = (state, dispatch) => {
 export const Columns = Node.create({
   name: "columns",
   group: "block",
-  content: "column{2,3}",
+  content: `column{1,${HELD_COLUMNS}}`,
   defining: true,
   // ⌫ in the text after it selects the whole block, like after a table;
   // without this the text became a further column.
