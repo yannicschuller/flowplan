@@ -458,8 +458,6 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
-// An order whose customer is chosen from a database with a status and a
-// country (#1694); one linked customer is not active.
 // A price list whose quantity is required only for prices (#1953), with the
 // settings of that property open.
 async function openRequiredWhen(page: Page, ctx: SceneContext) {
@@ -480,10 +478,14 @@ async function openRequiredWhen(page: Page, ctx: SceneContext) {
   });
   for (const cells of [{ title: "Chair", type: "Price", quantity: 4 }, { title: "Table", type: "Price" }, { title: "Introduction", type: "Text" }])
     await ctx.command({ action: "row.create", pageId: db, cells });
+  // Phones: as a table, whose heads open the settings.
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
   await ctx.open(`#page=${db}`);
   await page.locator(".data-table th").getByRole("button", { name: "Quantity" }).click();
   await waitDialog(page, "Edit property");
 }
+// An order whose customer is chosen from a database with a status and a
+// country (#1694); one linked customer is not active.
 async function relationFilterExample(ctx: SceneContext) {
   const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
   const database = async (title: string, fields: unknown[]) => {
