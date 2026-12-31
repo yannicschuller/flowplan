@@ -75,7 +75,7 @@ export async function addPin(user: Identity, input: unknown) {
     const { dateField, checks } = await habitDay(user, access.page, "2000-01-01");
     if (!dateField || !checks.length) throw new HttpError(400, ct("Diese Datenbank hat keine Gewohnheiten (Datum und Kontrollkästchen).", "This database has no habits (a date and checkboxes)."));
   } else {
-    const loaded = await loadView(user, access.page, "viewId" in b ? b.viewId : undefined);
+    const loaded = await loadView(user, access.page, "viewId" in b ? b.viewId : undefined, { rows: false });
     field = (await writableField(user, access.page, loaded.fields, loaded.shown, (b as { fieldId: string }).fieldId)).id;
     if ("rowId" in b) {
       const row = await one<Row>("SELECT * FROM rows WHERE id=? AND page_id=?", b.rowId, access.page.id);
@@ -162,11 +162,11 @@ export async function quickEntries(user: Identity, max = 40): Promise<QuickEntry
     if (out.length >= max) break;
     try {
       const access = await pinnedDatabase(user, pin.page_id);
-      const loaded = await loadView(user, access.page, pin.view_id || undefined);
+      const loaded = await loadView(user, access.page, pin.view_id || undefined, pin.row_id ? { within: { sql: "id=?", params: [pin.row_id] } } : { limit: VIEW_PIN_ROWS });
       const field = loaded.shown.find((f) => f.id === pin.field_id);
       if (!field || !quickKind(field)) continue;
       const blocked = (await unwritableFieldIds(user, access.page, loaded.fields)).has(field.id);
-      const rows = pin.row_id ? loaded.rows.filter((r) => r.id === pin.row_id) : loaded.rows.slice(0, VIEW_PIN_ROWS);
+      const rows = loaded.rows;
       // A record pin outside the default view's filters is still the record.
       if (pin.row_id && !rows.length) {
         const row = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", pin.row_id, access.page.id);
@@ -246,8 +246,8 @@ export async function requireQuickTarget(user: Identity, pinId: string, rowId: s
   if (!pin || pin.kind === "habits" || !pin.field_id) throw notPinned();
   const access = await pinnedDatabase(user, pin.page_id);
   if (rank[access.role] < 2 || access.page.locked) throw new HttpError(403, ct("Keine Berechtigung für diese Seite.", "No permission for this page."));
-  const loaded = await loadView(user, access.page, pin.view_id || undefined);
-  if (pin.row_id ? pin.row_id !== rowId : !loaded.rows.slice(0, VIEW_PIN_ROWS).some((r) => r.id === rowId)) throw notPinned();
+  const loaded = await loadView(user, access.page, pin.view_id || undefined, pin.row_id ? { rows: false } : { limit: VIEW_PIN_ROWS });
+  if (pin.row_id ? pin.row_id !== rowId : !loaded.rows.some((r) => r.id === rowId)) throw notPinned();
   const field = await writableField(user, access.page, loaded.fields, loaded.shown, pin.field_id);
   return { page: access.page, field };
 }
