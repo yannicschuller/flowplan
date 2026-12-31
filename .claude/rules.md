@@ -105,16 +105,10 @@ follows them; existing interface is changed only where he picked it.
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
-- The next server release is **0.17.1** (a stability release, Yannic's decision of 2026-12-27; 0.17.0 is
-  released): new sections carry `{since=0.17.1}`, the release runs `release.yml` with `bump: patch`.
-  Corrections and tests, plus the features he picked for it on 2026-12-28 (#1862, #1863, #1874, #1879,
-  #1880, #1882, #1883, #1819 continuing, #1885); no further ones without his yes. Done when the rights and data-loss tests are green in
-  CI, no known bug with data loss or wrong rights is open, and he did a short local round.
+- The next server release is **0.18.0** (0.17.1, desktop 1.6.3 and app 1.6.3 came out on 2026-12-31): new
+  sections carry `{since=0.18.0}`, the release runs `release.yml` with `bump: minor`. The finished pull
+  requests for it and what follows them are listed in #2000; no further features without his yes.
   `scripts/bring-main.mjs` reads this sentence.
-- The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**
-  (`release.yml` with `bump: minor`; the 1.5.2 betas lead to it, there is no 1.5.2 release) and
-  iPhone/Android app **1.6.0** (1.4.1 and 1.5 are skipped; `package.json` on main says 1.6.0 and is
-  released as it is). Docs name these versions; the date is open and the release needs his OK.
 - flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
   straight to their `main` (Yannic's OK of 2026-12-21).
 - Legal pages (terms, privacy, imprint) change only with Yannic's OK.
@@ -144,6 +138,8 @@ follows them; existing interface is changed only where he picked it.
   Docker, browsers, the desktop app, iOS simulator and Android emulator with builds from source
   (2026-12-26). No real instance, no TestFlight, no real devices or accounts; what needs them is
   listed for him outside the prompt.
+- Claude may send these test tasks straight to his session "Flowplan Local" (`send_message`) and read the
+  results there (his standing permission of 2026-12-31). Approvals that session asks for stay his.
 
 ## Billing (flowplan-billing)
 
