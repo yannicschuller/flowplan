@@ -79,7 +79,9 @@ export const STALE_MS = 70_000;
 // components/calls/call-session.ts); otherwise the first one back would put
 // everybody else out. Unseen for AWAY_MS before that: their tab gave up.
 const AWAY_MS = 150_000;
-const STARTED_AT = Date.now();
+// One time for the process: the build loads this module more than once, a
+// copy perhaps hours later (./extras.ts), and that is no start of the server.
+const STARTED_AT = ((globalThis as { flowplanCallsSince?: number }).flowplanCallsSince ??= Date.now());
 export const staleBefore = (now = Date.now(), startedAt = STARTED_AT) => (now < startedAt + STALE_MS ? Math.min(now - STALE_MS, startedAt - AWAY_MS) : now - STALE_MS);
 
 // `screenAudio`: the shared screen sends its sound too.

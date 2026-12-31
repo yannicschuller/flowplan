@@ -306,6 +306,17 @@ test("after a restart nobody is put out before they could come back; who was gon
   assert.equal(store.staleBefore(at + store.STALE_MS - 1, at), at - 150_000);
   assert.equal(store.staleBefore(at + store.STALE_MS, at), at);
   assert.equal(store.staleBefore(at + 3600_000, at), at + 3600_000 - store.STALE_MS);
+  // The build loads the module more than once: a copy loaded an hour later is no start.
+  const clock = Date.now;
+  Date.now = () => clock() + 3600_000;
+  try {
+    const copy = `${new URL("../lib/calls/store.ts", import.meta.url).href}?copy`;
+    const later = (await import(copy)) as typeof store;
+    assert.notEqual(later, store);
+    assert.equal(later.staleBefore(started + 3600_000), started + 3600_000 - store.STALE_MS);
+  } finally {
+    Date.now = clock;
+  }
 
   const [mc, bc, vc] = [client(), client(), client()];
   const callId = (await store.joinCall(mara, context, mc)).call.id;
