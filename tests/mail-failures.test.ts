@@ -145,3 +145,72 @@ test("a later e-mail delivered to the same address resolves earlier failures to 
   smtpDown = true;
   await run("DELETE FROM mail_queue");
 });
+
+test("a long queue: account links and invitations first, a few at once, one address after the other, each once", async () => {
+  const order: string[] = [];
+  const open = new Map<string, number>();
+  let atOnce = 0,
+    most = 0;
+  mail.setMailSender(async (m) => {
+    const to = String(m.to);
+    open.set(to, (open.get(to) || 0) + 1);
+    assert.equal(open.get(to), 1, "never two mails to one address at the same time");
+    most = Math.max(most, ++atOnce);
+    order.push(`${to} ${m.subject}`);
+    // What is queued while the others are on their way does not wait for them all.
+    if (order.length === 10) await mail.queueLinkMail({ to: "reset@example.org", subject: "Reset", title: "Reset", lines: [], label: "Go", url: "https://flowplan.example.test/x" });
+    await new Promise((done) => setTimeout(done, 5));
+    atOnce--;
+    open.set(to, 0);
+  });
+  for (let i = 0; i < 60; i++) await mail.queueMail(`digest${i % 30}@example.org`, `Digest ${i}`, "x", "x");
+  await mail.queueLinkMail({ to: "bulk@example.org", subject: "Bulk", title: "Bulk", lines: [], label: "Go", url: "https://flowplan.example.test/x", waiting: false });
+  await mail.queueInviteMail({ email: "guest@example.org", inviter: "Ada", workspace: "Team", guest: true });
+  await mail.queueLinkMail({ to: "confirm@example.org", subject: "Confirm", title: "Confirm", lines: [], label: "Go", url: "https://flowplan.example.test/x" });
+  await mail.dispatchMail();
+  assert.equal(order.length, 64);
+  assert.equal(new Set(order).size, 64);
+  assert.equal(most, 3);
+  assert.equal(order[0], "confirm@example.org Confirm");
+  assert.match(order[1], /^guest@/);
+  assert.ok(order.indexOf("reset@example.org Reset") <= 13, order.slice(0, 16).join(" | "));
+  // Those behind keep the order they were queued in, for each address.
+  assert.ok(order.indexOf("bulk@example.org Bulk") > 50);
+  for (let i = 0; i < 30; i++) assert.ok(order.indexOf(`digest${i}@example.org Digest ${i}`) < order.indexOf(`digest${i}@example.org Digest ${i + 30}`));
+  await run("DELETE FROM mail_queue");
+});
+
+test("two runs at the same time send nothing twice", async () => {
+  const got: string[] = [];
+  mail.setMailSender(async (m) => {
+    got.push(m.subject);
+    await new Promise((done) => setTimeout(done, 1));
+  });
+  for (let i = 0; i < 30; i++) await mail.queueMail(`p${i}@example.org`, `Mail ${i}`, "x", "x");
+  await Promise.all([mail.flushMailQueue(), mail.flushMailQueue()]);
+  assert.equal(got.length, 30);
+  assert.equal(new Set(got).size, 30);
+  await run("DELETE FROM mail_queue");
+});
+
+test("a mail server that is away ends the round; mail nobody tried keeps its attempts", async () => {
+  let tries = 0;
+  mail.setMailSender(async () => {
+    tries++;
+    throw Object.assign(new Error("Connection timeout"), { code: "ETIMEDOUT" });
+  });
+  for (let i = 0; i < 20; i++) await mail.queueMail(`w${i}@example.org`, `Waiting ${i}`, "x", "x");
+  await mail.flushMailQueue();
+  assert.ok(tries <= 3, `${tries} tries`);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM mail_queue WHERE attempts=0 AND next_at<=?", Date.now()))!.n), 20 - tries);
+  // One address the server refuses is no reason to stop.
+  await run("UPDATE mail_queue SET next_at=0");
+  const got: string[] = [];
+  mail.setMailSender(async (m) => {
+    if (String(m.to) === "w0@example.org") throw Object.assign(new Error("550 no such user"), { code: "EENVELOPE", responseCode: 550 });
+    got.push(String(m.to));
+  });
+  await mail.flushMailQueue();
+  assert.equal(got.length, 19);
+  await run("DELETE FROM mail_queue");
+});
