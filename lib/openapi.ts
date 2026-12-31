@@ -23,6 +23,7 @@ import { quoteShortcutSchema } from "./quote-shortcut-pref";
 import { googleEmbedsAutoSchema } from "./google-embeds-pref";
 import { nextcloudEmbedsAutoSchema } from "./nextcloud-embeds-pref";
 import { formattingToolbarSchema } from "./toolbar-pref";
+import { filterSchema } from "./database-filters";
 import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, toolbarLayoutSchema } from "./toolbar-layout";
 import { motionPrefSchema } from "./motion-pref";
 import { cornersSchema } from "./corners-pref";
@@ -4268,6 +4269,25 @@ const schemas: Record<string, Json> = {
     additionalProperties: true,
   },
 };
+
+// Shapes that appear in many places are written once and referred to: a rule
+// of a filter, the same rule inside a filter group (with its `kind`) and a
+// toolbar layout. The document stays below a megabyte (tests/openapi.test.ts).
+const filterRule = jsonSchema(filterSchema) as Json & { properties: Json; required: string[] };
+const sharedSchemas: Record<string, Json> = {
+  FilterRule: filterRule,
+  FilterCondition: { ...filterRule, properties: { ...filterRule.properties, kind: { type: "string", const: "condition" } }, required: [...filterRule.required, "kind"] },
+  ToolbarLayout: jsonSchema(toolbarLayoutSchema.unwrap()),
+};
+const sharedNames = new Map(Object.entries(sharedSchemas).map(([name, schema]) => [JSON.stringify(schema), name]));
+function shareSchemas(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(shareSchemas);
+  if (!node || typeof node !== "object") return node;
+  const { type, properties } = node as { type?: unknown; properties?: Json };
+  const candidate = type === "object" && !!properties && ("op" in properties || "hidden" in properties);
+  const name = candidate ? sharedNames.get(JSON.stringify(node)) : undefined;
+  return name ? ref(name) : Object.fromEntries(Object.entries(node).map(([key, value]) => [key, shareSchemas(value)]));
+}
 // Workflows (#168): the graph format (lib/workflows/graph.ts) and what the routes answer.
 const loose = (properties: Record<string, Json>, required: string[] = []): Json => ({ type: "object", properties, ...(required.length ? { required } : {}), additionalProperties: true });
 const person: Json = { type: ["object", "null"], properties: { id: { type: "string" }, name: { type: "string" }, email: { type: "string" } } };
@@ -4929,7 +4949,7 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}): Json 
     externalDocs: { description: "API and webhooks", url: "https://docs.flowplan.org/api-and-webhooks" },
     servers: [{ url: appBase(), description: "This instance" }],
     tags,
-    paths,
+    paths: shareSchemas(paths) as Json,
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "fp_…", description: "A personal API token with read, write or clipper scope. AI features, transcription and meeting notes additionally need the token permission “AI and transcription” (chosen when the token is created, off by default; the administration can switch it off for the instance). Such requests count against the same AI limits as the interface. The import check of marketplace packages (POST /api/marketplace/check) needs the token permission “Marketplace check” (off by default; also for read tokens – it never imports)." },
@@ -4938,7 +4958,7 @@ export function openApiDocument(options: { exactVersion?: boolean } = {}): Json 
         displayToken: { type: "http", scheme: "bearer", bearerFormat: "fpt_…", description: "A paired display's own token (POST /api/display/pair/poll). Reaches only `/api/display`; ends when the display is removed or after 90 days without contact." },
         deviceToken: { type: "http", scheme: "bearer", bearerFormat: "fpd_…", description: "The device token of a mobile app installation (POST /api/mobile/register from the signed-in app). Lives as long as the session it was registered with; using it keeps a remembered session alive, and signing in again in the app moves it to the new session." },
       },
-      schemas,
+      schemas: { ...(shareSchemas(schemas) as Json), ...sharedSchemas },
       responses: Object.fromEntries(
         [...new Set(operations.flatMap(({ op }) => errorStatuses(op)))]
           .sort()

@@ -649,7 +649,7 @@ export type Field = {
     rules: ({
       field: string;
       op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+      /** Date comparisons also take a moving date, worked out every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
       value: string;
       timeZone?: string;
       days?: number;
@@ -703,56 +703,16 @@ export type Field = {
   requiredWhen?: {
     kind: "group";
     join: "and" | "or";
-    rules: ({
-      field: string;
-      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-      value: string;
-      timeZone?: string;
-      days?: number;
-      values?: string[];
-      to?: string;
-      kind: "condition";
-    } | {
+    rules: (FilterCondition | {
       kind: "group";
       join: "and" | "or";
-      rules: ({
-        field: string;
-        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-        value: string;
-        timeZone?: string;
-        days?: number;
-        values?: string[];
-        to?: string;
-        kind: "condition";
-      } | {
+      rules: (FilterCondition | {
         kind: "group";
         join: "and" | "or";
-        rules: ({
-          field: string;
-          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-          value: string;
-          timeZone?: string;
-          days?: number;
-          values?: string[];
-          to?: string;
-          kind: "condition";
-        } | {
+        rules: (FilterCondition | {
           kind: "group";
           join: "and" | "or";
-          rules: ({
-            field: string;
-            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-            value: string;
-            timeZone?: string;
-            days?: number;
-            values?: string[];
-            to?: string;
-            kind: "condition";
-          })[];
+          rules: FilterCondition[];
         })[];
       })[];
     })[];
@@ -851,69 +811,20 @@ export type View = {
     overview?: boolean;
     weekNumbers?: boolean;
   };
-  filters: ({
-    field: string;
-    op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-    /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-    value: string;
-    timeZone?: string;
-    days?: number;
-    values?: string[];
-    to?: string;
-  })[];
+  filters: FilterRule[];
   filterGroup?: {
     kind: "group";
     join: "and" | "or";
-    rules: ({
-      field: string;
-      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-      value: string;
-      timeZone?: string;
-      days?: number;
-      values?: string[];
-      to?: string;
-      kind: "condition";
-    } | {
+    rules: (FilterCondition | {
       kind: "group";
       join: "and" | "or";
-      rules: ({
-        field: string;
-        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-        value: string;
-        timeZone?: string;
-        days?: number;
-        values?: string[];
-        to?: string;
-        kind: "condition";
-      } | {
+      rules: (FilterCondition | {
         kind: "group";
         join: "and" | "or";
-        rules: ({
-          field: string;
-          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-          value: string;
-          timeZone?: string;
-          days?: number;
-          values?: string[];
-          to?: string;
-          kind: "condition";
-        } | {
+        rules: (FilterCondition | {
           kind: "group";
           join: "and" | "or";
-          rules: ({
-            field: string;
-            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-            value: string;
-            timeZone?: string;
-            days?: number;
-            values?: string[];
-            to?: string;
-            kind: "condition";
-          })[];
+          rules: FilterCondition[];
         })[];
       })[];
     })[];
@@ -2704,21 +2615,12 @@ export type CommandProfileFormattingToolbarResult = {
 /** Choose, order and group the buttons of the fixed formatting toolbar. For the caller, on all devices: `order` lists the toolbar's buttons (undo, redo, imageTools, bold, italic, underline, strike, code, highlight, comment, color, mediaWidth, superscript, subscript, spoiler, cloze, suggest, authors, link, heading, list, indent, outdent, bulletList, orderedList, taskList, taskDue, align, blockUp, blockDown, outline, inlineMath, addBlock) each at most once, with "|" for a divider between two groups (at most 140 entries); `hidden` lists the buttons not shown. Buttons left out of `order` (for example ones added in a later version) appear at their default place; the blocks of the "/" menu (block:ai, block:text, block:h1, block:h2, block:h3, block:h4, block:quote, block:divider, block:page-break, block:citation, block:bibliography, block:callout, block:toggle, block:code, block:table, block:columns, block:tabs, block:footnote, block:file, block:embed, block:mermaid, block:drawio, block:draw, block:whiteboard, block:meet, block:voice, block:scan, block:math, block:plot, block:fraction, block:metric, block:dashboard, block:mention, block:linked-database, block:synced, block:synced-insert, block:workflow-button) are only in the toolbar where `order` lists them. null restores the default – the instance's default toolbar if an administrator set one, else the built-in one; a layout equal to that default is stored as none. The result is the layout as it now applies and whether it is the caller's own (`custom`). `base` (recommended): the layout the change was made on, as last read; when the stored layout differs – changed meanwhile on another device – the write is refused with 409, and the client reads the layout again (`profile.toolbarLayoutState`) and makes its change on that. */
 export type CommandProfileToolbarLayout = {
   action: "profile.toolbarLayout";
-  toolbarLayout: {
-    order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
-    hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
-  } | null;
-  base?: {
-    order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
-    hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
-  } | null;
+  toolbarLayout: ToolbarLayout | null;
+  base?: ToolbarLayout | null;
 };
 
 export type CommandProfileToolbarLayoutResult = {
-  toolbarLayout: {
-    order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
-    hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
-  };
+  toolbarLayout: ToolbarLayout;
   custom: boolean;
 };
 
@@ -2728,14 +2630,8 @@ export type CommandProfileToolbarLayoutState = {
 };
 
 export type CommandProfileToolbarLayoutStateResult = {
-  toolbarLayout: {
-    order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
-    hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
-  };
-  standard: {
-    order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
-    hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
-  };
+  toolbarLayout: ToolbarLayout;
+  standard: ToolbarLayout;
   custom: boolean;
 };
 
@@ -3979,16 +3875,7 @@ export type CommandDatabaseSettings = {
         level?: "risk" | "missed";
         target?: "any" | "response" | "resolution";
       };
-      conditions?: ({
-        field: string;
-        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-        value: string;
-        timeZone?: string;
-        days?: number;
-        values?: string[];
-        to?: string;
-      })[];
+      conditions?: FilterRule[];
       actions: ({
         type: "set";
         field: string;
@@ -5331,7 +5218,7 @@ export type CommandDatabaseUpdate = {
       rules: ({
         field: string;
         op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+        /** Date comparisons also take a moving date, worked out every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
         value: string;
         timeZone?: string;
         days?: number;
@@ -5385,56 +5272,16 @@ export type CommandDatabaseUpdate = {
     requiredWhen?: {
       kind: "group";
       join: "and" | "or";
-      rules: ({
-        field: string;
-        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-        value: string;
-        timeZone?: string;
-        days?: number;
-        values?: string[];
-        to?: string;
-        kind: "condition";
-      } | {
+      rules: (FilterCondition | {
         kind: "group";
         join: "and" | "or";
-        rules: ({
-          field: string;
-          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-          value: string;
-          timeZone?: string;
-          days?: number;
-          values?: string[];
-          to?: string;
-          kind: "condition";
-        } | {
+        rules: (FilterCondition | {
           kind: "group";
           join: "and" | "or";
-          rules: ({
-            field: string;
-            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-            value: string;
-            timeZone?: string;
-            days?: number;
-            values?: string[];
-            to?: string;
-            kind: "condition";
-          } | {
+          rules: (FilterCondition | {
             kind: "group";
             join: "and" | "or";
-            rules: ({
-              field: string;
-              op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-              /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-              value: string;
-              timeZone?: string;
-              days?: number;
-              values?: string[];
-              to?: string;
-              kind: "condition";
-            })[];
+            rules: FilterCondition[];
           })[];
         })[];
       })[];
@@ -5531,69 +5378,20 @@ export type CommandDatabaseUpdate = {
       overview?: boolean;
       weekNumbers?: boolean;
     };
-    filters: ({
-      field: string;
-      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-      /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-      value: string;
-      timeZone?: string;
-      days?: number;
-      values?: string[];
-      to?: string;
-    })[];
+    filters: FilterRule[];
     filterGroup?: {
       kind: "group";
       join: "and" | "or";
-      rules: ({
-        field: string;
-        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-        /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-        value: string;
-        timeZone?: string;
-        days?: number;
-        values?: string[];
-        to?: string;
-        kind: "condition";
-      } | {
+      rules: (FilterCondition | {
         kind: "group";
         join: "and" | "or";
-        rules: ({
-          field: string;
-          op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-          /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-          value: string;
-          timeZone?: string;
-          days?: number;
-          values?: string[];
-          to?: string;
-          kind: "condition";
-        } | {
+        rules: (FilterCondition | {
           kind: "group";
           join: "and" | "or";
-          rules: ({
-            field: string;
-            op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-            /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-            value: string;
-            timeZone?: string;
-            days?: number;
-            values?: string[];
-            to?: string;
-            kind: "condition";
-          } | {
+          rules: (FilterCondition | {
             kind: "group";
             join: "and" | "or";
-            rules: ({
-              field: string;
-              op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
-              /** Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
-              value: string;
-              timeZone?: string;
-              days?: number;
-              values?: string[];
-              to?: string;
-              kind: "condition";
-            })[];
+            rules: FilterCondition[];
           })[];
         })[];
       })[];
@@ -7747,6 +7545,34 @@ export type CommandChatWebhookRevokeResult = {
 
 /** One action of the interface, as sent by POST /api/command. */
 export type Command = CommandInboxApply | CommandInboxRules | CommandStudySettings | CommandStudyQueue | CommandStudyReview | CommandStudyReviews | CommandStudyReminder | CommandStudyUndo | CommandTicketNumbers | CommandTicketNext | CommandTimeUndoStart | CommandStudyPrefs | CommandStudyCards | CommandStudyCustom | CommandStudyOcclusionCreate | CommandStudyCard | CommandStudyCardUndo | CommandStudyInfo | CommandStudyHistory | CommandStudyParams | CommandStudyOptimize | CommandStudyDue | CommandStudyStats | CommandWorkspaceCreate | CommandWorkspaceUpdate | CommandWorkspaceTheme | CommandWorkspaceBranding | CommandWorkspaceBrandingRemove | CommandWorkspaceLinkRules | CommandWorkspacePrintPresets | CommandPdfTemplateList | CommandPdfTemplateGet | CommandPdfTemplateSave | CommandPdfTemplateDelete | CommandProfilePrint | CommandProfilePlainLook | CommandProfilePersonalLook | CommandProfileFont | CommandProfileTextSize | CommandProfileSidebarTools | CommandProfileTextMenu | CommandProfilePageIcon | CommandProfileExternalLinkIcon | CommandProfileVocabularyMarks | CommandProfileDiscoveryPanels | CommandProfileDiscoveryFold | CommandProfileQuoteShortcut | CommandProfileGoogleEmbedsAuto | CommandProfileNextcloudEmbedsAuto | CommandProfileFormattingToolbar | CommandProfileToolbarLayout | CommandProfileToolbarLayoutState | CommandProfileMotion | CommandProfileCorners | CommandProfileInstallHint | CommandProfileFullWidthPages | CommandProfileCommentMargin | CommandProfileSubpageList | CommandProfilePageComments | CommandProfileStrikeDoneTasks | CommandProfileWhiteboardCanvas | CommandProfilePageOpen | CommandProfileSidebarTabs | CommandProfileSidebarTabLayout | CommandProfileWorkspaceOrder | CommandProfilePageMode | CommandProfileNotificationSound | CommandProfileTaskDoneSound | CommandProfileClock | CommandProfilePostponeOptions | CommandProfileStartScreen | CommandProfileDefaultSpace | CommandProfileUpdateNotes | CommandProfileSettingsLevel | CommandProfileModules | CommandFeaturesCounts | CommandWorkspaceModules | CommandWorkspaceDiscoveryPanels | CommandProfileHtmlScripts | CommandProfileHtmlScriptsClear | CommandReleaseNotesList | CommandSpaceCreate | CommandSpaceOverview | CommandSpaceMove | CommandSpaceUpdate | CommandSpaceReorder | CommandSpaceReorderChildren | CommandPageCreate | CommandBlockIds | CommandPageUpdate | CommandE2eeAppend | CommandE2eeFileMeta | CommandE2eeFileMove | CommandPageOwner | CommandPageReview | CommandPageAliases | CommandPageProperties | CommandPagesTag | CommandTagSave | CommandCollectionCreate | CommandCollectionUpdate | CommandPropertySave | CommandPropertyTarget | CommandTagScope | CommandTagUsage | CommandTagMergeMany | CommandTagDeleteMany | CommandTagScopeMany | CommandPropertyScope | CommandGroupRename | CommandGroupUsage | CommandGroupDelete | CommandSpaceAccess | CommandMetaUsage | CommandPageMoveCheck | CommandPageMovePlaces | CommandTemplateCopy | CommandTemplateDependencies | CommandTemplateProperties | CommandRowRepeat | CommandDatabaseSettings | CommandPageMove | CommandPageDelete | CommandPageArchive | CommandPageUnarchive | CommandPageRestore | CommandPagePurge | CommandFileDelete | CommandFilesDeleteUnused | CommandFileRestore | CommandFilePurge | CommandFileRename | CommandFileMove | CommandFileMoveCheck | CommandFolderSameNames | CommandFolderCheckTree | CommandFolderCreateTree | CommandCollectCreate | CommandCollectUpdate | CommandCollectRenew | CommandCollectDelete | CommandFileCopy | CommandMediaUse | CommandMediaToRecord | CommandMediaToPage | CommandFilesMerge | CommandTemplatePurge | CommandTemplateDraft | CommandTemplateDraftDiscard | CommandTemplateContent | CommandTrashEmpty | CommandPageDuplicate | CommandPageFollow | CommandPageCollapseProperties | CommandDatabaseCollapseRecordProperties | CommandDatabaseCollapseRelated | CommandDatabaseFeedFolds | CommandDatabaseLastView | CommandViewPersonalFilters | CommandJournalCompletedMine | CommandSidebarState | CommandTaskAdd | CommandTaskUpdate | CommandTaskDelete | CommandTaskRestore | CommandTaskMove | CommandTaskMoveUndo | CommandTasksBatch | CommandTasksBatchUndo | CommandTasksAssignable | CommandTaskMoveTargets | CommandPageReminderSet | CommandPageReminderDelete | CommandPageReminderList | CommandTaskTarget | CommandTasksUnassigned | CommandTasksFolded | CommandTasksProperties | CommandTasksSeen | CommandFavorite | CommandFavoriteToday | CommandDatabaseUpdate | CommandRowCreate | CommandRowUpdate | CommandRowDelete | CommandWhiteboardToRecords | CommandPageToRecord | CommandPagesToRecordsPlan | CommandPagesToRecords | CommandPageTasksToDatabase | CommandPageTasksToDatabaseUndo | CommandRowsImport | CommandRowsImportMatch | CommandRowsImportRelations | CommandCommentCreate | CommandCommentResolve | CommandCommentEdit | CommandCommentDelete | CommandCommentRemove | CommandMemberInvite | CommandInviteLinkCreate | CommandInviteLinkRevoke | CommandCalendarFeed | CommandCalendarFeedRevoke | CommandDashboardSave | CommandDashboardFlowlet | CommandDatabaseFlowlet | CommandNotebookSheetAdd | CommandWebhookDelete | CommandInboundSave | CommandInboundReview | CommandInboundRotate | CommandInboundDelete | CommandIssueSyncConnect | CommandIssueSyncDisconnect | CommandIssueSyncMap | CommandIssueSyncUnmap | CommandCalendarSyncMap | CommandCalendarSyncUnmap | CommandCalendarSyncDisconnect | CommandIcalCalendarAdd | CommandIcalCalendarUpdate | CommandIcalCalendarRemove | CommandMeetingNote | CommandNotificationWeekly | CommandShortcutsSave | CommandHomeSave | CommandChatChannelCreate | CommandChatChannelUpdate | CommandChatChannelJoin | CommandChatChannelAdmins | CommandChatDmOpen | CommandChatSend | CommandChatEdit | CommandChatDelete | CommandChatReact | CommandChatRead | CommandChatNotify | CommandChatToTask | CommandChatRetention | CommandChatPin | CommandChatSchedule | CommandChatScheduleCancel | CommandChatRemind | CommandChatReceipts | CommandSchedulingCreate | CommandSchedulingUpdate | CommandSchedulingCancel | CommandSchedulingRespond | CommandSchedulingVote | CommandSchedulingDecide | CommandSchedulingMinutes | CommandSchedulingActions | CommandSchedulingGuestLink | CommandSchedulingGuest | CommandSchedulingFreebusy | CommandAppointmentsPage | CommandAppointmentsCreate | CommandAppointmentsUpdate | CommandAppointmentsDelete | CommandAppointmentsCalendars | CommandAppointmentsCalendarAnswer | CommandAppointmentsLink | CommandAppointmentsLinkDelete | CommandAppointmentsNoShow | CommandAppointmentsTeam | CommandAppointmentsTeamDelete | CommandAppointmentsTeamMember | CommandAppointmentsTeamAnswer | CommandAppointmentsHost | CommandAppointmentsCancel | CommandChatStatus | CommandChatDnd | CommandChatQuiet | CommandChatTyping | CommandChatShowTyping | CommandChatWebhookCreate | CommandChatWebhookRegenerate | CommandChatWebhookRevoke | CommandOther;
+
+export type FilterRule = {
+  field: string;
+  op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+  /** Date comparisons also take a moving date, worked out every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+  value: string;
+  timeZone?: string;
+  days?: number;
+  values?: string[];
+  to?: string;
+};
+
+export type FilterCondition = {
+  field: string;
+  op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+  /** Date comparisons also take a moving date, worked out every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end */
+  value: string;
+  timeZone?: string;
+  days?: number;
+  values?: string[];
+  to?: string;
+  kind: "condition";
+};
+
+export type ToolbarLayout = {
+  order: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button" | "|" | ("undo" | "redo" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "bulletList" | "orderedList" | "taskList" | "blockUp" | "blockDown" | "indent" | "outdent" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[])[];
+  hidden: ("undo" | "redo" | "imageTools" | "bold" | "italic" | "underline" | "strike" | "code" | "highlight" | "comment" | "color" | "mediaWidth" | "superscript" | "subscript" | "spoiler" | "cloze" | "suggest" | "authors" | "link" | "heading" | "list" | "indent" | "outdent" | "bulletList" | "orderedList" | "taskList" | "taskDue" | "align" | "blockUp" | "blockDown" | "outline" | "inlineMath" | "addBlock" | "block:ai" | "block:text" | "block:h1" | "block:h2" | "block:h3" | "block:h4" | "block:quote" | "block:divider" | "block:page-break" | "block:citation" | "block:bibliography" | "block:callout" | "block:toggle" | "block:code" | "block:table" | "block:columns" | "block:tabs" | "block:footnote" | "block:file" | "block:embed" | "block:mermaid" | "block:drawio" | "block:draw" | "block:whiteboard" | "block:meet" | "block:voice" | "block:scan" | "block:math" | "block:plot" | "block:fraction" | "block:metric" | "block:dashboard" | "block:mention" | "block:linked-database" | "block:synced" | "block:synced-insert" | "block:workflow-button")[];
+};
 
 /** The result of a command action, by the action sent. */
 export type CommandResultOf<A extends Command> = A extends { action: "inbox.apply" } ? CommandInboxApplyResult : A extends { action: "inbox.rules" } ? CommandInboxRulesResult : A extends { action: "study.settings" } ? CommandStudySettingsResult : A extends { action: "study.queue" } ? CommandStudyQueueResult : A extends { action: "study.review" } ? CommandStudyReviewResult : A extends { action: "study.reviews" } ? CommandStudyReviewsResult : A extends { action: "study.reminder" } ? CommandStudyReminderResult : A extends { action: "study.undo" } ? CommandStudyUndoResult : A extends { action: "ticket.numbers" } ? CommandTicketNumbersResult : A extends { action: "ticket.next" } ? CommandTicketNextResult : A extends { action: "time.undoStart" } ? CommandTimeUndoStartResult : A extends { action: "study.prefs" } ? CommandStudyPrefsResult : A extends { action: "study.cards" } ? CommandStudyCardsResult : A extends { action: "study.custom" } ? CommandStudyCustomResult : A extends { action: "study.occlusion.create" } ? CommandStudyOcclusionCreateResult : A extends { action: "study.card" } ? CommandStudyCardResult : A extends { action: "study.card.undo" } ? CommandStudyCardUndoResult : A extends { action: "study.info" } ? CommandStudyInfoResult : A extends { action: "study.history" } ? CommandStudyHistoryResult : A extends { action: "study.params" } ? CommandStudyParamsResult : A extends { action: "study.optimize" } ? CommandStudyOptimizeResult : A extends { action: "study.due" } ? CommandStudyDueResult : A extends { action: "study.stats" } ? CommandStudyStatsResult : A extends { action: "workspace.create" } ? CommandWorkspaceCreateResult : A extends { action: "workspace.update" } ? CommandWorkspaceUpdateResult : A extends { action: "workspace.theme" } ? CommandWorkspaceThemeResult : A extends { action: "workspace.branding" } ? CommandWorkspaceBrandingResult : A extends { action: "workspace.branding.remove" } ? CommandWorkspaceBrandingRemoveResult : A extends { action: "workspace.linkRules" } ? CommandWorkspaceLinkRulesResult : A extends { action: "workspace.printPresets" } ? CommandWorkspacePrintPresetsResult : A extends { action: "pdfTemplate.list" } ? CommandPdfTemplateListResult : A extends { action: "pdfTemplate.get" } ? CommandPdfTemplateGetResult : A extends { action: "pdfTemplate.save" } ? CommandPdfTemplateSaveResult : A extends { action: "pdfTemplate.delete" } ? CommandPdfTemplateDeleteResult : A extends { action: "profile.print" } ? CommandProfilePrintResult : A extends { action: "profile.plainLook" } ? CommandProfilePlainLookResult : A extends { action: "profile.personalLook" } ? CommandProfilePersonalLookResult : A extends { action: "profile.font" } ? CommandProfileFontResult : A extends { action: "profile.textSize" } ? CommandProfileTextSizeResult : A extends { action: "profile.sidebarTools" } ? CommandProfileSidebarToolsResult : A extends { action: "profile.textMenu" } ? CommandProfileTextMenuResult : A extends { action: "profile.pageIcon" } ? CommandProfilePageIconResult : A extends { action: "profile.externalLinkIcon" } ? CommandProfileExternalLinkIconResult : A extends { action: "profile.vocabularyMarks" } ? CommandProfileVocabularyMarksResult : A extends { action: "profile.discoveryPanels" } ? CommandProfileDiscoveryPanelsResult : A extends { action: "profile.discoveryFold" } ? CommandProfileDiscoveryFoldResult : A extends { action: "profile.quoteShortcut" } ? CommandProfileQuoteShortcutResult : A extends { action: "profile.googleEmbedsAuto" } ? CommandProfileGoogleEmbedsAutoResult : A extends { action: "profile.nextcloudEmbedsAuto" } ? CommandProfileNextcloudEmbedsAutoResult : A extends { action: "profile.formattingToolbar" } ? CommandProfileFormattingToolbarResult : A extends { action: "profile.toolbarLayout" } ? CommandProfileToolbarLayoutResult : A extends { action: "profile.toolbarLayoutState" } ? CommandProfileToolbarLayoutStateResult : A extends { action: "profile.motion" } ? CommandProfileMotionResult : A extends { action: "profile.corners" } ? CommandProfileCornersResult : A extends { action: "profile.installHint" } ? CommandProfileInstallHintResult : A extends { action: "profile.fullWidthPages" } ? CommandProfileFullWidthPagesResult : A extends { action: "profile.commentMargin" } ? CommandProfileCommentMarginResult : A extends { action: "profile.subpageList" } ? CommandProfileSubpageListResult : A extends { action: "profile.pageComments" } ? CommandProfilePageCommentsResult : A extends { action: "profile.strikeDoneTasks" } ? CommandProfileStrikeDoneTasksResult : A extends { action: "profile.whiteboardCanvas" } ? CommandProfileWhiteboardCanvasResult : A extends { action: "profile.pageOpen" } ? CommandProfilePageOpenResult : A extends { action: "profile.sidebarTabs" } ? CommandProfileSidebarTabsResult : A extends { action: "profile.sidebarTabLayout" } ? CommandProfileSidebarTabLayoutResult : A extends { action: "profile.workspaceOrder" } ? CommandProfileWorkspaceOrderResult : A extends { action: "profile.pageMode" } ? CommandProfilePageModeResult : A extends { action: "profile.notificationSound" } ? CommandProfileNotificationSoundResult : A extends { action: "profile.taskDoneSound" } ? CommandProfileTaskDoneSoundResult : A extends { action: "profile.clock" } ? CommandProfileClockResult : A extends { action: "profile.postponeOptions" } ? CommandProfilePostponeOptionsResult : A extends { action: "profile.startScreen" } ? CommandProfileStartScreenResult : A extends { action: "profile.defaultSpace" } ? CommandProfileDefaultSpaceResult : A extends { action: "profile.updateNotes" } ? CommandProfileUpdateNotesResult : A extends { action: "profile.settingsLevel" } ? CommandProfileSettingsLevelResult : A extends { action: "profile.modules" } ? CommandProfileModulesResult : A extends { action: "features.counts" } ? CommandFeaturesCountsResult : A extends { action: "workspace.modules" } ? CommandWorkspaceModulesResult : A extends { action: "workspace.discoveryPanels" } ? CommandWorkspaceDiscoveryPanelsResult : A extends { action: "profile.htmlScripts" } ? CommandProfileHtmlScriptsResult : A extends { action: "profile.htmlScriptsClear" } ? CommandProfileHtmlScriptsClearResult : A extends { action: "releaseNotes.list" } ? CommandReleaseNotesListResult : A extends { action: "space.create" } ? CommandSpaceCreateResult : A extends { action: "space.overview" } ? CommandSpaceOverviewResult : A extends { action: "space.move" } ? CommandSpaceMoveResult : A extends { action: "space.update" } ? CommandSpaceUpdateResult : A extends { action: "space.reorder" } ? CommandSpaceReorderResult : A extends { action: "space.reorderChildren" } ? CommandSpaceReorderChildrenResult : A extends { action: "page.create" } ? CommandPageCreateResult : A extends { action: "block.ids" } ? CommandBlockIdsResult : A extends { action: "page.update" } ? CommandPageUpdateResult : A extends { action: "e2ee.append" } ? CommandE2eeAppendResult : A extends { action: "e2ee.file.meta" } ? CommandE2eeFileMetaResult : A extends { action: "e2ee.file.move" } ? CommandE2eeFileMoveResult : A extends { action: "page.owner" } ? CommandPageOwnerResult : A extends { action: "page.review" } ? CommandPageReviewResult : A extends { action: "page.aliases" } ? CommandPageAliasesResult : A extends { action: "page.properties" } ? CommandPagePropertiesResult : A extends { action: "pages.tag" } ? CommandPagesTagResult : A extends { action: "tag.save" } ? CommandTagSaveResult : A extends { action: "collection.create" } ? CommandCollectionCreateResult : A extends { action: "collection.update" } ? CommandCollectionUpdateResult : A extends { action: "property.save" } ? CommandPropertySaveResult : A extends { action: "property.target" } ? CommandPropertyTargetResult : A extends { action: "tag.scope" } ? CommandTagScopeResult : A extends { action: "tag.usage" } ? CommandTagUsageResult : A extends { action: "tag.mergeMany" } ? CommandTagMergeManyResult : A extends { action: "tag.deleteMany" } ? CommandTagDeleteManyResult : A extends { action: "tag.scopeMany" } ? CommandTagScopeManyResult : A extends { action: "property.scope" } ? CommandPropertyScopeResult : A extends { action: "group.rename" } ? CommandGroupRenameResult : A extends { action: "group.usage" } ? CommandGroupUsageResult : A extends { action: "group.delete" } ? CommandGroupDeleteResult : A extends { action: "space.access" } ? CommandSpaceAccessResult : A extends { action: "meta.usage" } ? CommandMetaUsageResult : A extends { action: "page.moveCheck" } ? CommandPageMoveCheckResult : A extends { action: "page.movePlaces" } ? CommandPageMovePlacesResult : A extends { action: "template.copy" } ? CommandTemplateCopyResult : A extends { action: "template.dependencies" } ? CommandTemplateDependenciesResult : A extends { action: "template.properties" } ? CommandTemplatePropertiesResult : A extends { action: "row.repeat" } ? CommandRowRepeatResult : A extends { action: "page.move" } ? CommandPageMoveResult : A extends { action: "page.delete" } ? CommandPageDeleteResult : A extends { action: "page.archive" } ? CommandPageArchiveResult : A extends { action: "page.unarchive" } ? CommandPageUnarchiveResult : A extends { action: "page.restore" } ? CommandPageRestoreResult : A extends { action: "page.purge" } ? CommandPagePurgeResult : A extends { action: "file.delete" } ? CommandFileDeleteResult : A extends { action: "files.deleteUnused" } ? CommandFilesDeleteUnusedResult : A extends { action: "file.restore" } ? CommandFileRestoreResult : A extends { action: "file.purge" } ? CommandFilePurgeResult : A extends { action: "file.rename" } ? CommandFileRenameResult : A extends { action: "file.move" } ? CommandFileMoveResult : A extends { action: "file.moveCheck" } ? CommandFileMoveCheckResult : A extends { action: "folder.sameNames" } ? CommandFolderSameNamesResult : A extends { action: "folder.checkTree" } ? CommandFolderCheckTreeResult : A extends { action: "folder.createTree" } ? CommandFolderCreateTreeResult : A extends { action: "collect.create" } ? CommandCollectCreateResult : A extends { action: "collect.update" } ? CommandCollectUpdateResult : A extends { action: "collect.renew" } ? CommandCollectRenewResult : A extends { action: "collect.delete" } ? CommandCollectDeleteResult : A extends { action: "file.copy" } ? CommandFileCopyResult : A extends { action: "media.use" } ? CommandMediaUseResult : A extends { action: "media.toRecord" } ? CommandMediaToRecordResult : A extends { action: "media.toPage" } ? CommandMediaToPageResult : A extends { action: "files.merge" } ? CommandFilesMergeResult : A extends { action: "template.purge" } ? CommandTemplatePurgeResult : A extends { action: "template.draft" } ? CommandTemplateDraftResult : A extends { action: "template.draft.discard" } ? CommandTemplateDraftDiscardResult : A extends { action: "template.content" } ? CommandTemplateContentResult : A extends { action: "trash.empty" } ? CommandTrashEmptyResult : A extends { action: "page.follow" } ? CommandPageFollowResult : A extends { action: "page.collapseProperties" } ? CommandPageCollapsePropertiesResult : A extends { action: "database.collapseRecordProperties" } ? CommandDatabaseCollapseRecordPropertiesResult : A extends { action: "database.collapseRelated" } ? CommandDatabaseCollapseRelatedResult : A extends { action: "database.feedFolds" } ? CommandDatabaseFeedFoldsResult : A extends { action: "database.lastView" } ? CommandDatabaseLastViewResult : A extends { action: "view.personalFilters" } ? CommandViewPersonalFiltersResult : A extends { action: "journal.completedMine" } ? CommandJournalCompletedMineResult : A extends { action: "sidebar.state" } ? CommandSidebarStateResult : A extends { action: "task.add" } ? CommandTaskAddResult : A extends { action: "task.update" } ? CommandTaskUpdateResult : A extends { action: "task.delete" } ? CommandTaskDeleteResult : A extends { action: "task.restore" } ? CommandTaskRestoreResult : A extends { action: "task.move" } ? CommandTaskMoveResult : A extends { action: "task.move.undo" } ? CommandTaskMoveUndoResult : A extends { action: "tasks.batch" } ? CommandTasksBatchResult : A extends { action: "tasks.batch.undo" } ? CommandTasksBatchUndoResult : A extends { action: "tasks.assignable" } ? CommandTasksAssignableResult : A extends { action: "task.moveTargets" } ? CommandTaskMoveTargetsResult : A extends { action: "pageReminder.set" } ? CommandPageReminderSetResult : A extends { action: "pageReminder.delete" } ? CommandPageReminderDeleteResult : A extends { action: "pageReminder.list" } ? CommandPageReminderListResult : A extends { action: "task.target" } ? CommandTaskTargetResult : A extends { action: "tasks.unassigned" } ? CommandTasksUnassignedResult : A extends { action: "tasks.folded" } ? CommandTasksFoldedResult : A extends { action: "tasks.properties" } ? CommandTasksPropertiesResult : A extends { action: "tasks.seen" } ? CommandTasksSeenResult : A extends { action: "favorite" } ? CommandFavoriteResult : A extends { action: "favorite.today" } ? CommandFavoriteTodayResult : A extends { action: "database.update" } ? CommandDatabaseUpdateResult : A extends { action: "row.create" } ? CommandRowCreateResult : A extends { action: "row.update" } ? CommandRowUpdateResult : A extends { action: "row.delete" } ? CommandRowDeleteResult : A extends { action: "whiteboard.toRecords" } ? CommandWhiteboardToRecordsResult : A extends { action: "page.toRecord" } ? CommandPageToRecordResult : A extends { action: "pages.toRecordsPlan" } ? CommandPagesToRecordsPlanResult : A extends { action: "pages.toRecords" } ? CommandPagesToRecordsResult : A extends { action: "page.tasksToDatabase" } ? CommandPageTasksToDatabaseResult : A extends { action: "page.tasksToDatabase.undo" } ? CommandPageTasksToDatabaseUndoResult : A extends { action: "rows.import" } ? CommandRowsImportResult : A extends { action: "rows.import.match" } ? CommandRowsImportMatchResult : A extends { action: "rows.import.relations" } ? CommandRowsImportRelationsResult : A extends { action: "comment.create" } ? CommandCommentCreateResult : A extends { action: "comment.resolve" } ? CommandCommentResolveResult : A extends { action: "comment.edit" } ? CommandCommentEditResult : A extends { action: "comment.delete" } ? CommandCommentDeleteResult : A extends { action: "comment.remove" } ? CommandCommentRemoveResult : A extends { action: "inviteLink.create" } ? CommandInviteLinkCreateResult : A extends { action: "inviteLink.revoke" } ? CommandInviteLinkRevokeResult : A extends { action: "calendar.feed.revoke" } ? CommandCalendarFeedRevokeResult : A extends { action: "dashboard.save" } ? CommandDashboardSaveResult : A extends { action: "dashboard.flowlet" } ? CommandDashboardFlowletResult : A extends { action: "database.flowlet" } ? CommandDatabaseFlowletResult : A extends { action: "notebook.sheet.add" } ? CommandNotebookSheetAddResult : A extends { action: "webhook.delete" } ? CommandWebhookDeleteResult : A extends { action: "inbound.save" } ? CommandInboundSaveResult : A extends { action: "inbound.review" } ? CommandInboundReviewResult : A extends { action: "inbound.rotate" } ? CommandInboundRotateResult : A extends { action: "inbound.delete" } ? CommandInboundDeleteResult : A extends { action: "issueSync.connect" } ? CommandIssueSyncConnectResult : A extends { action: "issueSync.disconnect" } ? CommandIssueSyncDisconnectResult : A extends { action: "issueSync.map" } ? CommandIssueSyncMapResult : A extends { action: "issueSync.unmap" } ? CommandIssueSyncUnmapResult : A extends { action: "calendarSync.map" } ? CommandCalendarSyncMapResult : A extends { action: "calendarSync.unmap" } ? CommandCalendarSyncUnmapResult : A extends { action: "calendarSync.disconnect" } ? CommandCalendarSyncDisconnectResult : A extends { action: "icalCalendar.add" } ? CommandIcalCalendarAddResult : A extends { action: "icalCalendar.update" } ? CommandIcalCalendarUpdateResult : A extends { action: "icalCalendar.remove" } ? CommandIcalCalendarRemoveResult : A extends { action: "meeting.note" } ? CommandMeetingNoteResult : A extends { action: "notification.weekly" } ? CommandNotificationWeeklyResult : A extends { action: "shortcuts.save" } ? CommandShortcutsSaveResult : A extends { action: "home.save" } ? CommandHomeSaveResult : A extends { action: "chat.channel.create" } ? CommandChatChannelCreateResult : A extends { action: "chat.channel.update" } ? CommandChatChannelUpdateResult : A extends { action: "chat.channel.join" } ? CommandChatChannelJoinResult : A extends { action: "chat.channel.admins" } ? CommandChatChannelAdminsResult : A extends { action: "chat.dm.open" } ? CommandChatDmOpenResult : A extends { action: "chat.send" } ? CommandChatSendResult : A extends { action: "chat.edit" } ? CommandChatEditResult : A extends { action: "chat.delete" } ? CommandChatDeleteResult : A extends { action: "chat.react" } ? CommandChatReactResult : A extends { action: "chat.read" } ? CommandChatReadResult : A extends { action: "chat.notify" } ? CommandChatNotifyResult : A extends { action: "chat.toTask" } ? CommandChatToTaskResult : A extends { action: "chat.retention" } ? CommandChatRetentionResult : A extends { action: "chat.pin" } ? CommandChatPinResult : A extends { action: "chat.schedule" } ? CommandChatScheduleResult : A extends { action: "chat.schedule.cancel" } ? CommandChatScheduleCancelResult : A extends { action: "chat.remind" } ? CommandChatRemindResult : A extends { action: "chat.receipts" } ? CommandChatReceiptsResult : A extends { action: "scheduling.create" } ? CommandSchedulingCreateResult : A extends { action: "scheduling.update" } ? CommandSchedulingUpdateResult : A extends { action: "scheduling.cancel" } ? CommandSchedulingCancelResult : A extends { action: "scheduling.respond" } ? CommandSchedulingRespondResult : A extends { action: "scheduling.vote" } ? CommandSchedulingVoteResult : A extends { action: "scheduling.decide" } ? CommandSchedulingDecideResult : A extends { action: "scheduling.minutes" } ? CommandSchedulingMinutesResult : A extends { action: "scheduling.actions" } ? CommandSchedulingActionsResult : A extends { action: "scheduling.guestLink" } ? CommandSchedulingGuestLinkResult : A extends { action: "scheduling.guest" } ? CommandSchedulingGuestResult : A extends { action: "scheduling.freebusy" } ? CommandSchedulingFreebusyResult : A extends { action: "appointments.page" } ? CommandAppointmentsPageResult : A extends { action: "appointments.create" } ? CommandAppointmentsCreateResult : A extends { action: "appointments.update" } ? CommandAppointmentsUpdateResult : A extends { action: "appointments.delete" } ? CommandAppointmentsDeleteResult : A extends { action: "appointments.calendars" } ? CommandAppointmentsCalendarsResult : A extends { action: "appointments.calendarAnswer" } ? CommandAppointmentsCalendarAnswerResult : A extends { action: "appointments.link" } ? CommandAppointmentsLinkResult : A extends { action: "appointments.linkDelete" } ? CommandAppointmentsLinkDeleteResult : A extends { action: "appointments.noShow" } ? CommandAppointmentsNoShowResult : A extends { action: "appointments.team" } ? CommandAppointmentsTeamResult : A extends { action: "appointments.teamDelete" } ? CommandAppointmentsTeamDeleteResult : A extends { action: "appointments.teamMember" } ? CommandAppointmentsTeamMemberResult : A extends { action: "appointments.teamAnswer" } ? CommandAppointmentsTeamAnswerResult : A extends { action: "appointments.host" } ? CommandAppointmentsHostResult : A extends { action: "appointments.cancel" } ? CommandAppointmentsCancelResult : A extends { action: "chat.status" } ? CommandChatStatusResult : A extends { action: "chat.dnd" } ? CommandChatDndResult : A extends { action: "chat.quiet" } ? CommandChatQuietResult : A extends { action: "chat.typing" } ? CommandChatTypingResult : A extends { action: "chat.showTyping" } ? CommandChatShowTypingResult : A extends { action: "chat.webhook.create" } ? CommandChatWebhookCreateResult : A extends { action: "chat.webhook.regenerate" } ? CommandChatWebhookRegenerateResult : A extends { action: "chat.webhook.revoke" } ? CommandChatWebhookRevokeResult : CommandResult;
