@@ -82,6 +82,9 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
   await expect(question).toHaveCount(0);
 
   // Opened again, the eraser removes the arrow it crosses, the line stays.
+  // (The editor counts clicks within 500 ms: right after the double click
+  // above, this one would be its third and fourth.)
+  await page.waitForTimeout(600);
   await image.dblclick();
   await expect(dialog.getByRole("button", { name: "Rückgängig" })).toBeEnabled();
   await dialog.getByRole("radio", { name: "Radierer" }).click();
