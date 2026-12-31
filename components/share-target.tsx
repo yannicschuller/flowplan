@@ -1,4 +1,5 @@
 "use client";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useEffect, useState } from "react";
@@ -69,6 +70,11 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
     setAs(mode);
     setModeChosen(true);
   };
+  const modes: ["page" | "record" | "bookmark", string][] = [
+    ["page", t("Als Seite", "As a page")],
+    ...(targets?.databases.length ? [["record", t("Als Eintrag", "As a record")] as ["record", string]] : []),
+    ...(link ? [["bookmark", t("Als Lesezeichen", "As a bookmark")] as ["bookmark", string]] : []),
+  ];
   const writable = boot?.workspaces.filter((w) => !w.guest && w.role !== "viewer") || [];
   const nothing = !title && !text && !url;
   const loading = !nothing && !boot && !error;
@@ -120,20 +126,12 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
             {t("Titel", "Title")}
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Wird aus dem Inhalt gebildet", "Taken from the content")} maxLength={200} />
           </label>
-          <div className="share-target-mode" role="radiogroup" aria-label={t("Speichern als", "Save as")}>
-            <button type="button" role="radio" aria-checked={as === "page"} className={`chip${as === "page" ? " active" : ""}`} onClick={() => choose("page")}>
-              {t("Als Seite", "As a page")}
-            </button>
-            {(targets?.databases.length || 0) > 0 && (
-              <button type="button" role="radio" aria-checked={as === "record"} className={`chip${as === "record" ? " active" : ""}`} onClick={() => choose("record")}>
-                {t("Als Eintrag", "As a record")}
+          <div className="share-target-mode" role="radiogroup" aria-label={t("Speichern als", "Save as")} onKeyDown={choiceKeys}>
+            {modes.map(([mode, label], i) => (
+              <button key={mode} type="button" role="radio" aria-checked={as === mode} tabIndex={tabStop(i, modes.findIndex(([id]) => id === as))} className={`chip${as === mode ? " active" : ""}`} onClick={() => choose(mode)}>
+                {label}
               </button>
-            )}
-            {link && (
-              <button type="button" role="radio" aria-checked={as === "bookmark"} className={`chip${as === "bookmark" ? " active" : ""}`} onClick={() => choose("bookmark")}>
-                {t("Als Lesezeichen", "As a bookmark")}
-              </button>
-            )}
+            ))}
           </div>
           {link && (
             <label className="share-target-article">

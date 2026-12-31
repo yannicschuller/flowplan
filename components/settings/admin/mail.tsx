@@ -150,7 +150,7 @@ export default function MailSection() {
   );
 }
 
-type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string }) => Promise<boolean>;
+type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string; to?: string }) => Promise<boolean>;
 
 // Given-up e-mails (#1208): the open ones count as an incident until they are
 // resolved, sent again or discarded; resolved ones stay in the history.
@@ -161,13 +161,13 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const act: Act = async (body) => {
     if (body.action === "mail.discard") {
       const question = body.id
-        ? t("Diese E-Mail verwerfen? Sie wird nicht mehr gesendet.", "Discard this e-mail? It will not be sent.")
+        ? t(`Die E-Mail an ${body.to} verwerfen? Sie wird nicht mehr gesendet.`, `Discard the e-mail to ${body.to}? It will not be sent.`)
         : t(`Alle ${failures.openTotal} offenen aufgegebenen E-Mails verwerfen? Sie werden nicht mehr gesendet.`, `Discard all ${failures.openTotal} open given-up e-mails? They will not be sent.`);
       if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return false;
     }
     setBusy(true);
     try {
-      await api("/api/admin/operations", body);
+      await api("/api/admin/operations", { action: body.action, id: body.id });
       await load();
       return true;
     } catch (e) {
@@ -180,15 +180,15 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const open = failures.openTotal;
   const buttons = (f: MailFailure) => (
     <span className="admin-text-actions">
-      <ConfirmButton className="text-button" disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
+      <ConfirmButton className="text-button" aria-label={`${t("Erneut senden", "Send again")}: ${f.recipient}`} disabled={busy} done={t("Eingereiht", "Queued")} onClick={() => act({ action: "mail.retry", id: f.id })}>
         {t("Erneut senden", "Send again")}
       </ConfirmButton>
       {!f.resolvedAt && (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
+        <button type="button" className="text-button" aria-label={`${t("Erledigt", "Resolved")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
           {t("Erledigt", "Resolved")}
         </button>
       )}
-      <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id })}>
+      <button type="button" className="text-button danger" aria-label={`${t("Verwerfen", "Discard")}: ${f.recipient}`} disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id, to: f.recipient })}>
         {t("Verwerfen", "Discard")}
       </button>
     </span>

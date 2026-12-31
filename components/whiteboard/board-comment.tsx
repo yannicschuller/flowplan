@@ -16,6 +16,7 @@ import { clockOptions } from "@/lib/clock";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { loadView } from "../load-view";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
+import { focusKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { UNDO_MS } from "../toast";
 import { Avatar, Modal } from "../ui";
@@ -114,7 +115,7 @@ function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: 
               e.preventDefault();
               e.stopPropagation();
               setOpen(false);
-            }
+            } else focusKeys(e);
           }}
         >
           {COMMENT_COLORS.map((color) => (
@@ -123,6 +124,7 @@ function PinColor({ value, onChange }: { value: CommentColor; onChange: (color: 
               type="button"
               role="radio"
               aria-checked={color === value}
+              tabIndex={color === value ? 0 : -1}
               aria-label={labels[color]}
               title={labels[color]}
               className="comment-color-choice"

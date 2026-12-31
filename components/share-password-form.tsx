@@ -5,7 +5,7 @@ import { serverMessage } from "@/lib/server-message";
 import { useState, type FormEvent } from "react";
 import { LockKey, SpinnerGap } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 
 export function SharePasswordForm({ token, base = "share" }: { token: string; base?: "share" | "collect" }) {
   const t = useT();
@@ -37,10 +37,7 @@ export function SharePasswordForm({ token, base = "share" }: { token: string; ba
           {error}
         </p>
       )}
-      <label>
-        {t("Passwort", "Password")}
-        <PasswordInput name="password" autoComplete="off" required maxLength={200} autoFocus />
-      </label>
+      <PasswordField label={t("Passwort", "Password")} name="password" autoComplete="off" required maxLength={200} autoFocus />
       <button className="button primary" disabled={busy}>
         {busy ? <SpinnerGap className="spin" /> : <LockKey size={17} />}
         {t("Öffnen", "Open")}

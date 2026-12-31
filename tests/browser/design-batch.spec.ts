@@ -83,7 +83,13 @@ test("a database groups with one tap on a property", async ({ page }) => {
   await expect(panel.getByRole("radio", { name: "Keine Gruppierung", exact: true })).toBeChecked();
   // Before grouping only the choices; the options of a grouping follow.
   await expect(panel.getByLabel("Untergruppen nach", { exact: true })).toHaveCount(0);
-  await panel.getByRole("radio", { name: "Status", exact: true }).click();
+  // The arrow keys only move, the grouping is saved for everyone: Enter chooses (#2024).
+  await panel.getByRole("radio", { name: "Keine Gruppierung", exact: true }).focus();
+  for (let i = 0; i < 5 && !(await panel.getByRole("radio", { name: "Status", exact: true }).evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("radio", { name: "Status", exact: true })).toBeFocused();
+  await expect(panel.getByRole("radio", { name: "Keine Gruppierung", exact: true })).toBeChecked();
+  expect((await read()).views[0].groupBy || "").toBe("");
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await read()).views[0].groupBy).toBe("status");
   await expect(panel.getByRole("radio", { name: "Status", exact: true })).toBeChecked();
   await expect(panel.getByRole("checkbox", { name: "Leere Gruppen ausblenden" })).toBeVisible();

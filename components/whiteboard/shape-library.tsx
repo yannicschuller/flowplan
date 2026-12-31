@@ -6,6 +6,7 @@
 // them onto the board; arrow keys move between them.
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { choiceKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import type { Point } from "@/lib/whiteboard-model";
@@ -143,12 +144,12 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
           }}
         />
       </div>
-      <div className="wb-lib-sets" role="radiogroup" aria-label={t("Bibliothek", "Library")}>
-        <button type="button" role="radio" aria-checked={!set} className={!set ? "active" : undefined} onClick={() => setSet(null)}>
+      <div className="wb-lib-sets" role="radiogroup" aria-label={t("Bibliothek", "Library")} onKeyDown={choiceKeys}>
+        <button type="button" role="radio" aria-checked={!set} tabIndex={set ? -1 : 0} className={!set ? "active" : undefined} onClick={() => setSet(null)}>
           {t("Alle", "All")}
         </button>
         {librarySetOrder.map((id) => (
-          <button key={id} type="button" role="radio" aria-checked={set === id} className={set === id ? "active" : undefined} onClick={() => setSet(set === id ? null : id)}>
+          <button key={id} type="button" role="radio" aria-checked={set === id} tabIndex={set === id ? 0 : -1} className={set === id ? "active" : undefined} onClick={() => setSet(set === id ? null : id)}>
             {t(...librarySetNames[id])}
           </button>
         ))}

@@ -91,7 +91,10 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   await page.keyboard.type("e");
   await expect(list.getByRole("option")).toHaveText(["Erledigt", "Offen", "In Arbeit", "Café", "„e“ erstellen"]);
   await page.keyboard.press("ArrowDown");
-  await expect(list.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(search).toHaveAttribute("aria-activedescendant", (await list.getByRole("option").nth(1).getAttribute("id"))!);
+  // The marked entry is not the chosen one.
+  await expect(list.getByRole("option", { name: "Café" })).toHaveAttribute("aria-selected", "true");
+  await expect(list.getByRole("option").nth(1)).toHaveAttribute("aria-selected", "false");
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await cells()).status).toBe("Offen");
 

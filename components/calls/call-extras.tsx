@@ -335,7 +335,7 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
           const voted = view.votes.includes(q.id);
           return (
             <li key={q.id} className={q.answered ? "answered" : undefined}>
-              <button type="button" className={`call-vote${voted ? " on" : ""}`} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes})`, `Upvote (${q.votes})`)} onClick={() => void session.vote(q.id, !voted)}>
+              <button type="button" className={`call-vote${voted ? " on" : ""}`} aria-pressed={voted} title={t("Diese Frage unterstützen", "Upvote this question")} aria-label={t(`Unterstützen (${q.votes}): ${q.text}`, `Upvote (${q.votes}): ${q.text}`)} onClick={() => void session.vote(q.id, !voted)}>
                 <ArrowUp size={14} aria-hidden /> {q.votes}
               </button>
               <span className="call-question-text">
@@ -343,12 +343,12 @@ export function QuestionList({ view, session }: { view: SessionView; session: Ca
                 <small>{q.by}</small>
               </span>
               {view.moderator && (
-                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-pressed={q.answered} onClick={() => void session.answer(q.id, !q.answered)}>
+                <button type="button" className="icon-button" title={q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")} aria-label={`${q.answered ? t("Wieder offen", "Open again") : t("Beantwortet", "Answered")}: ${q.text}`} onClick={() => void session.answer(q.id, !q.answered)}>
                   <Check size={14} />
                 </button>
               )}
               {(view.moderator || q.byId === view.self.id) && (
-                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={t("Löschen", "Delete")} onClick={() => void session.removeQuestion(q.id)}>
+                <button type="button" className="icon-button" title={t("Löschen", "Delete")} aria-label={`${t("Löschen", "Delete")}: ${q.text}`} onClick={() => void session.removeQuestion(q.id)}>
                   <Trash size={14} />
                 </button>
               )}

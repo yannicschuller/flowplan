@@ -19,7 +19,7 @@
   --on-accent: #ffffff;
   /* Focus of fields and the selected table cells: from the accent too, so
      a workspace's own accent (#196, lib/workspace-theme.ts) changes them. */
-  --focus-border: #8ab4f4;
+  --focus-border: #6a7bc9;
   --focus-ring: #3b3fd81a;
   /* Every disabled control, whatever it is (#1354, DESIGN.md "Zustände"). */
   --disabled-opacity: 0.45;
@@ -371,6 +371,12 @@ textarea:focus,
 .fp-select:focus-within {
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
+}
+/* A choice field has no caret to show the focus: with the keyboard it has
+   the ring of a button. */
+:where(html:not([data-modality="pointer"])) .fp-select:has(> .fp-select-native:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
 }
 input[type="radio"] {
   accent-color: var(--blue);
@@ -2197,6 +2203,10 @@ a.icon-button {
   height: 58px;
   margin: 0 0 18px;
   color: var(--paint-blue-65-2);
+}
+/* Not a button where the icon cannot be changed: centred as in one. */
+span.large-page-icon {
+  align-items: safe center;
 }
 .sk-title-box,
 .page-title {
@@ -4275,6 +4285,9 @@ tr:hover .row-open,
   border: 1px solid var(--muted);
   border-radius: var(--radius-xs);
 }
+button.check-display {
+  padding: 0;
+}
 .check-display.checked {
   background: var(--blue);
   border-color: var(--blue);
@@ -5119,7 +5132,11 @@ tr:hover .row-open,
   border-bottom: 1px solid var(--border);
   padding: 5px;
 }
-.calendar-day > button:first-child {
+.calendar-day-number {
+  display: grid;
+  place-items: center;
+}
+.calendar-day > :is(button, .calendar-day-number):first-child {
   width: 26px;
   height: 26px;
   padding: 0;
@@ -5927,10 +5944,6 @@ tr:hover .row-open,
   padding: 10px 0;
   font-size: var(--text-md);
   max-width: 450px;
-}
-.file-label {
-  width: fit-content;
-  cursor: pointer;
 }
 .admin-page .callout {
   margin-bottom: 25px;
@@ -8819,7 +8832,7 @@ mark[data-color],
   padding: 0;
   border-radius: var(--radius-full);
   background: var(--hover);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--muted);
   transition: background var(--motion-base) var(--ease-out);
 }
 .switch > span {
@@ -8829,8 +8842,7 @@ mark[data-color],
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--bg);
-  box-shadow: 0 1px 3px var(--shade-25);
+  background: var(--muted);
   transition: transform var(--motion-base) var(--ease-out);
 }
 .switch[aria-checked="true"] {
@@ -8838,6 +8850,7 @@ mark[data-color],
   box-shadow: none;
 }
 .switch[aria-checked="true"] > span {
+  background: var(--bg);
   transform: translateX(16px);
 }
 .switch:disabled {
@@ -9929,6 +9942,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   /* The light theme's alphas hardly show on the dark page: the ring and
      the selection at those of a workspace's dark accent
      (lib/workspace-theme.ts derivePalette). */
+  --focus-border: #9fb3ff;
   --focus-ring: #959bff33;
   --cell-selection: #959bff33;
   --cell-selection-strong: #959bff52;
@@ -11803,10 +11817,6 @@ body:has(.public-page:not(.public-wide) .public-embed) {
     width: auto;
   }
 }
-.settings-section > .file-label {
-  margin-right: 8px;
-  margin-bottom: 8px;
-}
 .configurable-table {
   table-layout: fixed;
 }
@@ -13389,7 +13399,6 @@ tr.order-drop-after > td {
 }
 
 .chart-scroll svg .chart-segment-label {
-  fill: white;
   font-weight: 600;
 }
 
@@ -16688,6 +16697,10 @@ img.inline-comment-mark {
   margin: 12px 0;
   min-width: 0;
 }
+.comment-composer:not(.compact):focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
 .comment-input-label {
   display: block;
   padding: 10px 12px 4px;
@@ -18327,8 +18340,16 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   --wb-inset-bottom: 0px;
   --wb-inset-left: 0px;
 }
-.whiteboard:focus-visible {
-  box-shadow: 0 0 0 3px var(--blue-light);
+/* Over the board's layers, which would cover an outline. Not with a pointer:
+   the board takes the focus back after every note one wrote in. */
+html:not([data-modality="pointer"]) .whiteboard:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  border: 2px solid var(--blue);
+  border-radius: inherit;
+  pointer-events: none;
 }
 /* The field for the system's undo gestures on iPhone and iPad (#1465,
    components/whiteboard/system-undo.tsx): focused, never seen or touched.
@@ -21756,7 +21777,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   font-weight: 400;
   cursor: pointer;
 }
-.mon-range select {
+.mon-range :is(select, .fp-select) {
   width: auto;
 }
 .mon-check input {
@@ -21825,7 +21846,7 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     margin-left: 0;
     width: 100%;
   }
-  .mon-range select {
+  .mon-range :is(select, .fp-select) {
     flex: 1;
   }
   .mon-card-body {
@@ -26186,6 +26207,10 @@ h3 .block-reactions {
   background: var(--bg);
   color: var(--muted);
 }
+.graph-search:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
 .graph-search input {
   border: 0;
   background: transparent;
@@ -28595,7 +28620,8 @@ h3 .block-reactions {
   margin-bottom: 12px;
   text-align: left;
 }
-.login-form label {
+.login-form label,
+.login-form .password-group {
   display: grid;
   gap: 5px;
   font-size: var(--text-md);
@@ -28623,7 +28649,8 @@ h3 .block-reactions {
   background: var(--hover);
   color: var(--secondary);
 }
-.login-form label small {
+.login-form label small,
+.login-form .password-group small {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 400;
@@ -33548,6 +33575,18 @@ h3 .block-reactions {
   color: var(--secondary);
   cursor: pointer;
 }
+/* The field lies unseen over its label: the label shows the focus. */
+.segmented label:has(input:focus-visible),
+.transfer-target:has(input:focus-visible),
+.meeting-date:has(input:focus-visible),
+.study-import-file:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+/* Its list scrolls and would cut a ring outside the edge. */
+.transfer-target:has(input:focus-visible) {
+  outline-offset: -2px;
+}
 /* Segments as toggle buttons (aria-pressed: collections, the security
    centre, restarts, study optimisation) look like the label/radio ones
    (#736): one base and one pressed state, light and dark. Tabs
@@ -34885,17 +34924,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .issue-sync-form textarea {
   width: 100%;
 }
-/* Web-Clipper: the file button keeps its icon beside the text. */
-.settings-body label.button.file-label {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-}
-.settings-body label.button.file-label.disabled {
-  opacity: 0.55;
-  pointer-events: none;
-}
 @media (max-width: 700px) {
   .account-identity {
     grid-template-columns: auto minmax(0, 1fr);
@@ -35118,7 +35146,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   gap: 12px;
   margin-bottom: 10px;
 }
-.login-form label {
+.login-form label,
+.login-form .password-group {
   margin: 0;
 }
 .login-form .button {
@@ -35585,7 +35614,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   gap: 12px;
   margin-top: 18px;
 }
-.share-password-form label {
+.share-password-form label,
+.share-password-form .password-group {
   display: grid;
   gap: 4px;
   font-size: var(--text-md);
@@ -35605,7 +35635,8 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .two-factor p {
   margin: 0;
 }
-.two-factor label:where(:not(.checkbox-label)) {
+.two-factor label:where(:not(.checkbox-label)),
+.two-factor .password-group {
   display: grid;
   gap: 4px;
   font-size: var(--text-md);
@@ -43501,11 +43532,6 @@ html.split-resizing.split-resizing-stacked * {
 .admin-maintenance-form {
   display: grid;
 }
-.settings-body .file-label.danger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 @container main (max-width: 767.98px) {
   .admin-status {
     padding: 12px 14px;
@@ -43969,17 +43995,6 @@ html.split-resizing.split-resizing-stacked * {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-}
-/* A file picker as a button: icon and text in one line (the global label
-   rule stacks them). */
-label.button.ws-file {
-  flex-direction: row;
-  margin: 0;
-  font-weight: 500;
-}
-label.button.ws-file.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 /* Small forms: every field with a visible label above it. */
 .ws-form {
@@ -44900,10 +44915,15 @@ label.ws-search input {
   background: var(--surface);
   color: var(--secondary);
 }
+.notebook-search:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
 .notebook-search input {
   flex: 1;
   min-width: 0;
   border: 0;
+  box-shadow: none;
   outline: 0;
   background: transparent;
   color: var(--text);
@@ -47978,10 +47998,15 @@ svg.page-mark {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
+.find-bar:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: var(--shadow), 0 0 0 3px var(--focus-ring);
+}
 .find-bar input {
   width: 200px;
   min-width: 0;
   border: 0;
+  box-shadow: none;
   background: transparent;
   outline: none;
   font-size: var(--text-base);
@@ -50652,6 +50677,10 @@ html.native-app body {
   gap: 2px;
   border-bottom: 1px solid var(--border);
 }
+/* The tabs alone, laid out in the row beside "Frag diese Besprechung". */
+.meeting-tabs-list {
+  display: contents;
+}
 .meeting-tabs button {
   display: inline-flex;
   align-items: center;
@@ -51406,6 +51435,13 @@ a.favorite-nav.selected {
 }
 
 /* ---------- Password fields with an eye button (components/password-input.tsx, #372) ---------- */
+/* PasswordField: the label stands above the field, not around it. */
+.password-group > label {
+  display: block;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
 .password-field {
   position: relative;
   display: block;

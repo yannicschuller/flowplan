@@ -137,7 +137,7 @@
   gap: 6px;
   flex-wrap: wrap;
 }
-.wf-actions .button.compact[aria-pressed="true"],
+.wf-actions .button.compact.chosen,
 .wf-filter .button[aria-pressed="true"] {
   background: var(--blue-light);
   border-color: var(--blue);

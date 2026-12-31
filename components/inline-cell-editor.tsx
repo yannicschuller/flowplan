@@ -10,9 +10,10 @@ import { createContext, useContext, useEffect, useRef, type MouseEvent, type Rea
 import { escapeForLayer } from "./layer-host";
 import { useBackLayer } from "./use-back-layer";
 
-// What takes the focus first: a field to type into, else any control.
+// What takes the focus first: a field to type into, else any control that is
+// a Tab stop (of a rating, the star that is set).
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
-const CONTROL = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+const CONTROL = 'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 // Lists and menus an editor shows outside the cell (in <body> or the dialog).
 const OWN_LAYER = ".fp-select-list, .option-picker-list, [data-layer]";
 

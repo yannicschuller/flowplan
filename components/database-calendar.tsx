@@ -736,12 +736,13 @@ export default function DatabaseCalendar({
     e.stopPropagation();
     scroller.current?.querySelector<HTMLElement>(`.calendar-hours-day[data-day="${days[next.day].date}"] [data-hour="${next.hour}"]`)?.focus();
   };
+  const newOn = (day: string) => t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`);
   // What adds something to a day: a record, or a meeting in "Alle Kalender".
   const addTo = (day: string) =>
     planOn(day)
       ? { label: t(`Meeting am ${dayLabel(day)} planen`, `Plan a meeting on ${dayLabel(day)}`), run: () => plan!(day) }
       : canEdit
-        ? { label: t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`), run: () => void onCreate({ [start!.id]: day }) }
+        ? { label: newOn(day), run: () => void onCreate({ [start!.id]: day }) }
         : undefined;
   function navigate(delta: number) {
     const date = Temporal.PlainDate.from(anchor).add(
@@ -1007,20 +1008,28 @@ export default function DatabaseCalendar({
                           : undefined
                       }
                     >
-                      <button
-                        className={day.date === today ? "today calendar-today" : ""}
-                        aria-current={day.date === today ? "date" : undefined}
-                        aria-pressed={
-                          compact ? day.date === shownDay?.date : undefined
-                        }
-                        onClick={() =>
-                          compact
-                            ? setAnchor(day.date)
-                            : canEdit && onCreate({ [start.id]: day.date })
-                        }
-                      >
-                        {Number(day.date.slice(-2))}
-                      </button>
+                      {compact || canEdit ? (
+                        <button
+                          className={day.date === today ? "today calendar-today" : ""}
+                          aria-current={day.date === today ? "date" : undefined}
+                          aria-pressed={
+                            compact ? day.date === shownDay?.date : undefined
+                          }
+                          aria-label={compact ? undefined : newOn(day.date)}
+                          title={compact ? undefined : newOn(day.date)}
+                          onClick={() =>
+                            compact
+                              ? setAnchor(day.date)
+                              : onCreate({ [start.id]: day.date })
+                          }
+                        >
+                          {Number(day.date.slice(-2))}
+                        </button>
+                      ) : (
+                        <span className={`calendar-day-number${day.date === today ? " today calendar-today" : ""}`} aria-current={day.date === today ? "date" : undefined}>
+                          {Number(day.date.slice(-2))}
+                        </span>
+                      )}
                       {!compact && planOn(day.date) && (
                         <button type="button" className="calendar-add" aria-label={addTo(day.date)!.label} title={addTo(day.date)!.label} onClick={addTo(day.date)!.run}>
                           <Plus size={16} aria-hidden />

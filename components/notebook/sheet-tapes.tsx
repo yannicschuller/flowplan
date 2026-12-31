@@ -118,7 +118,7 @@ export function SheetTapes({
               type="button"
               data-tape={tape.id}
               className={`notebook-tape tape-${tape.color || "blue"}${open ? " is-revealed" : ""}${takes ? " is-active" : ""}`}
-              aria-pressed={open}
+              aria-pressed={taping ? selected === tape.id : undefined}
               aria-label={taping ? t(`Klebeband ${i + 1} auswählen`, `Select tape ${i + 1}`) : label}
               title={taping ? undefined : label}
               aria-description={taping ? t("Pfeiltasten verschieben, mit Umschalt ändern sie die Größe.", "Arrow keys move it, with Shift they change its size.") : undefined}

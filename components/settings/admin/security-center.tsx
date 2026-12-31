@@ -23,6 +23,7 @@ import { BarChart, Legend } from "../../charts";
 import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
+import { Select } from "../../select";
 import { Kpi, LiveBadge } from "./live";
 import { useLive } from "./use-live";
 import { ago, clock, dateTime, num } from "./monitoring-format";
@@ -337,11 +338,11 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             </button>
           ))}
         </div>
-        <select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
+        <Select aria-label={t("Schwere", "Severity")} value={filter.severity} onChange={(e) => apply({ ...filter, q: text, severity: e.target.value as IncidentFilter["severity"] })}>
           <option value="all">{t("Jede Schwere", "Any severity")}</option>
           <option value="critical">{t("Kritisch", "Critical")}</option>
           <option value="warn">{t("Warnung", "Warning")}</option>
-        </select>
+        </Select>
       </div>
       <p className="security-incident-count muted" role="status" aria-live="polite">
         {!list
@@ -899,23 +900,30 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
   const filtered = severity !== "all" || kind !== "";
   // The first page follows the live overview; filters and "more" load their own.
   const shown = page ?? (filtered ? { events: [], more: false } : first);
+  // The newest request counts: an older answer that arrives later is dropped.
+  const asked = useRef(0);
   const load = async (next: { severity: string; kind: string }, before?: number) => {
+    const request = ++asked.current;
     setLoading(true);
     try {
       const query = new URLSearchParams({ events: "1", severity: next.severity, kind: next.kind, ...(before ? { before: String(before) } : {}) });
       const answer = await api<EventPage>(`${URL}?${query}`);
+      if (request !== asked.current) return;
       setPage(before && page ? { events: [...page.events, ...answer.events], more: answer.more } : answer);
     } catch (e) {
-      onError((e as Error).message);
+      if (request === asked.current) onError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === asked.current) setLoading(false);
     }
   };
   const filter = (next: { severity: string; kind: string }) => {
     setSeverity(next.severity);
     setKind(next.kind);
-    if (next.severity === "all" && !next.kind) setPage(null);
-    else void load(next);
+    if (next.severity === "all" && !next.kind) {
+      asked.current++;
+      setLoading(false);
+      setPage(null);
+    } else void load(next);
   };
   return (
     <SettingGroup id="events" title={t("Ereignisse", "Events")} description={t("Jedes sicherheitsrelevante Ereignis der Instanz, das neueste zuerst.", "Every security-relevant event of the instance, newest first.")}>
@@ -934,13 +942,13 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             </button>
           ))}
         </div>
-        <select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
+        <Select aria-label={t("Art", "Kind")} value={kind} onChange={(e) => filter({ severity, kind: e.target.value })}>
           {GROUPS.map(([value, deLabel, enLabel]) => (
             <option key={value} value={value}>
               {t(deLabel, enLabel)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <ResponsiveTable<SecurityEventRow>
         label={t("Sicherheitsereignisse", "Security events")}
@@ -1008,7 +1016,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
+              <button type="button" className="text-button" aria-label={`${t("Sitzungen beenden", "End sessions")}: ${s.name || s.email}`} disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -1050,7 +1058,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}: ${r.name}`} disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, r.app ? { text: t(`Die App „${r.name}“ von ${r.owner} trennen? Ihr Zugriff endet sofort.`, `Disconnect the app “${r.name}” of ${r.owner}? Its access ends at once.`), confirm: t("Trennen", "Disconnect") } : { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {r.app ? t("Trennen", "Disconnect") : t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1071,7 +1079,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Widerrufen", "Revoke")}: ${r.owner || r.email}`} disabled={busy} onClick={() => void act({ action: "webdav.revoke", userId: r.userId }, { text: t(`Alle App-Passwörter von ${r.owner || r.email} widerrufen? Netzlaufwerke und Apps damit verlieren sofort den Zugriff.`, `Revoke all app passwords of ${r.owner || r.email}? Network drives and apps using them lose access at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -1093,7 +1101,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Löschen", "Delete")}: ${r.name}, ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                 {t("Löschen", "Delete")}
               </button>
             ),
@@ -1112,7 +1120,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
+              <button type="button" className="text-button danger" aria-label={`${t("Veröffentlichung beenden", "Stop publishing")}: ${r.page || t("Ohne Titel", "Untitled")}`} disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                 {t("Veröffentlichung beenden", "Stop publishing")}
               </button>
             ),
@@ -1146,7 +1154,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (b) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
+              <button type="button" className="text-button" aria-label={`${t("Aufheben", "Lift")}: ${b.label}`} disabled={busy} onClick={() => void act({ action: "block.remove", id: b.id })}>
                 {t("Aufheben", "Lift")}
               </button>
             ),
@@ -1169,13 +1177,13 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         </label>
         <label>
           {t("Dauer", "Duration")}
-          <select value={hours} onChange={(e) => setHours(e.target.value)}>
+          <Select value={hours} onChange={(e) => setHours(e.target.value)}>
             <option value="1">{t("1 Stunde", "1 hour")}</option>
             <option value="24">{t("24 Stunden", "24 hours")}</option>
             <option value="168">{t("7 Tage", "7 days")}</option>
             <option value="720">{t("30 Tage", "30 days")}</option>
             <option value="">{t("unbefristet", "indefinitely")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}

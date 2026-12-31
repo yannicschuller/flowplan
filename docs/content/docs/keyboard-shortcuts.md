@@ -38,6 +38,8 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).
 
+Reiter, Farben, Filter und Skalen sind je ein Halt für <kbd>Tab</kbd>; darin wählen die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd>. Wo eine Wahl sofort speichert, bestätigst du sie mit <kbd>Enter</kbd>. {since=0.17.2}
+
 > [!DESKTOP]
 > In der Desktop-App wechselt <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> bzw. <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>P</kbd> zum nächsten [Profil](/desktop-app#mehrere-instanzen-profile), sobald mehr als eines gespeichert ist.
 >
@@ -45,7 +47,7 @@ Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd
 
 ### Gehe zu: Tastenfolgen {since=0.14.0}
 
-Zwei Buchstaben nacheinander – erst <kbd>G</kbd>, dann den zweiten – bringen dich zu einem Ort. Nach dem <kbd>G</kbd> zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs, auf dem Mac wie unter Windows und Linux.
+Zwei Buchstaben nacheinander – erst <kbd>G</kbd>, dann den zweiten – bringen dich zu einem Ort. Nach dem <kbd>G</kbd> zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> (etwa <kbd>?</kbd>) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.
 
 | Kürzel | Wirkung |
 | --- | --- |
@@ -63,11 +65,10 @@ Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Fa
 
 <kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
 
-Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>, „strg l“ findet also <kbd>⌘</kbd> <kbd>L</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
+Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> leert zuerst das Feld.
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.
-- Kombinationen ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> (wie <kbd>?</kbd>) wirken nur außerhalb von Textfeldern und dem Editor.
 - Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}

@@ -423,19 +423,19 @@ function UnitNode({
   }, [open, children, pageId, unit.dn, depth]);
   const following = subscribed.some((s) => s.toLowerCase() === unit.dn.toLowerCase());
   return (
-    <li role="treeitem" aria-expanded={open} aria-selected={chosen === unit.dn}>
+    <li>
       <div className="ou-row" data-active={chosen === unit.dn || undefined}>
-        <button type="button" className="icon-button ou-toggle" aria-label={open ? t("Zuklappen", "Collapse") : t("Aufklappen", "Expand")} onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="icon-button ou-toggle" aria-expanded={open} aria-label={t(`Einheiten in „${unit.name}“`, `Units in “${unit.name}”`)} onClick={() => setOpen((v) => !v)}>
           {open ? <CaretDown size={13} /> : <CaretRight size={13} />}
         </button>
-        <button type="button" className="ou-name" onClick={() => onChoose(unit)} title={unit.dn}>
+        <button type="button" className="ou-name" aria-current={chosen === unit.dn || undefined} onClick={() => onChoose(unit)} title={unit.dn}>
           <FolderSimple size={16} aria-hidden />
           <span>{unit.name}</span>
           {following && <span className="ldap-marker small">{t("folgt", "following")}</span>}
         </button>
       </div>
       {open && (
-        <ul role="group">
+        <ul>
           {error && <li className="error small">{error}</li>}
           {!children && !error && <li className="muted small">{t("Lädt …", "Loading …")}</li>}
           {children?.map((child) => (
@@ -591,7 +591,7 @@ function LdapImportDialog({
       <div className="ldap-browser">
         <nav className="ldap-tree" aria-label={t("Organisationseinheiten", "Organisational units")}>
           {root ? (
-            <ul role="tree">
+            <ul>
               <UnitNode unit={root} pageId={pageId} depth={0} chosen={unit?.dn || ""} subscribed={units} onChoose={setUnit} initial={rootUnits} />
             </ul>
           ) : (
@@ -786,7 +786,7 @@ function CardDavDialog({
       {label}
       <span className="copy-field">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} />
-        <CopyButton className="button compact" value={value} />
+        <CopyButton className="button compact" aria-label={t(`Kopieren: ${label}`, `Copy: ${label}`)} value={value} />
       </span>
     </label>
   );

@@ -455,16 +455,16 @@ test("tool panels: tap the pen again, favourites, eraser kinds and clearing the 
   await pen.click();
   const panel = page.getByRole("dialog", { name: "Stift" });
   await expect(panel.getByRole("slider", { name: "Strichstärke" })).toBeVisible();
-  await panel.getByRole("radio", { name: "Farbe #e03131" }).click();
+  await panel.getByRole("radio", { name: "Farbe Rot", exact: true }).click();
   await panel.getByRole("radio", { name: "Breit" }).click();
   await expect(panel.getByText("3,2 pt")).toBeVisible();
   // Kept as a favourite: a chip in the toolbar row too.
   await panel.getByRole("button", { name: "Als Lieblingsstift speichern" }).click();
   // (The panel's head lists the favourites too: the toolbar's own group.)
-  await expect(tools.locator(':scope > [role="group"][aria-label="Lieblingsstifte"]').getByRole("button", { name: /Lieblingsstift 4: Stift, #e03131, 3,2 pt/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(tools.locator(':scope > [role="group"][aria-label="Lieblingsstifte"]').getByRole("button", { name: /Lieblingsstift 4: Stift, Rot, 3,2 pt/ })).toHaveAttribute("aria-pressed", "true");
   // Removed again in the list.
   await panel.getByRole("button", { name: "Lieblingsstifte bearbeiten" }).click();
-  await panel.getByRole("button", { name: "Stift, #e03131, 3,2 pt entfernen" }).click();
+  await panel.getByRole("button", { name: "Stift, Rot, 3,2 pt entfernen" }).click();
   await panel.getByRole("button", { name: "Fertig" }).click();
   await expect(tools.getByRole("button", { name: /Lieblingsstift 4/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -524,7 +524,7 @@ test("screenshots: iPad and desktop, light and dark", async ({ page }, info) => 
       await tools.getByRole("radio", { name: "Textmarker", exact: true }).click();
       await penStroke(page, path({ x: box.x + 96 * s, y: box.y + 108 * s }, { x: box.x + 300 * s, y: box.y + 108 * s }, 8).map((p) => ({ ...p, y: box.y + 110 * s })));
       await tools.getByRole("radio", { name: "Stift", exact: true }).click();
-      await tools.getByRole("radio", { name: "Farbe #1c5fd6" }).click();
+      await tools.getByRole("radio", { name: "Farbe Blau", exact: true }).click();
       for (let line = 0; line < 4; line++)
         await penStroke(page, path({ x: box.x + 100 * s, y: box.y + (150 + line * 40.5) * s }, { x: box.x + (330 + line * 30) * s, y: box.y + (152 + line * 40.5) * s }, 26));
       await tools.getByRole("radio", { name: "Text", exact: true }).click();
@@ -576,7 +576,7 @@ test("pictures and stickers: upload, frame (resize, front/back), sticker panel, 
   // A built-in sticker.
   await page.getByRole("button", { name: "Bild oder Sticker einfügen" }).click();
   await page.getByRole("menuitem", { name: "Sticker …" }).click();
-  await page.getByRole("listitem", { name: "Herz" }).click();
+  await page.getByRole("button", { name: "Herz", exact: true }).click();
   await expect(sheet(page, 0).locator(".ink-strokes [data-image]")).toHaveCount(2);
   await expect(page.locator(".notebook-status")).toHaveText("Gespeichert", { timeout: 15_000 });
   await page.reload();
@@ -679,7 +679,7 @@ test("notebook: shapes snap when holding, stay editable, and the ruler straighte
   const bar = page.getByRole("toolbar", { name: "Form bearbeiten" });
   await expect(bar).toBeVisible();
   await bar.getByRole("button", { name: "Füllung" }).click();
-  await bar.getByRole("button", { name: "Füllung #e03131" }).click();
+  await bar.getByRole("button", { name: "Füllung Rot", exact: true }).click();
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).notebook.sheets[0].ink.pages[surface][0].shape.fill, { timeout: 10_000 }).toBe("#e03131");
   // The ruler: a wavy stroke along its top edge becomes straight.
   await tools.getByRole("radio", { name: "Stift", exact: true }).click();

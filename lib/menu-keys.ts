@@ -86,3 +86,23 @@ export function columnsFromTops(tops: number[]): number {
   while (n < tops.length && Math.abs(tops[n] - tops[0]) < 2) n++;
   return n;
 }
+
+// The entry that letters typed one after the other lead to in a list of
+// choices, as in the browser's own lists: `typed` is what was typed so far,
+// `labels` the entries (null: disabled). The search starts after the current
+// entry for a first letter, at it while a word grows, and goes on at the
+// top. The same letter again steps through the entries that start with it.
+export function typedIndex(typed: string, at: number, labels: (string | null)[]): number | null {
+  const word = typed.toLocaleLowerCase("de");
+  if (!word) return null;
+  const find = (text: string, from: number) => {
+    for (let i = 0; i < labels.length; i++) {
+      const n = (from + i + labels.length) % labels.length;
+      if (labels[n]?.trimStart().toLocaleLowerCase("de").startsWith(text)) return n;
+    }
+    return null;
+  };
+  const letters = [...word];
+  const found = find(word, letters.length > 1 ? Math.max(0, at) : at + 1);
+  return found === null && letters.every((c) => c === letters[0]) ? find(letters[0], at + 1) : found;
+}

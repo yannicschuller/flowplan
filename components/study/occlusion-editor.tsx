@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowArcLeft, ArrowArcRight, Circle, Cursor, ExcludeSquare, Eye, Info, Plus, Polygon, Square, Trash, UniteSquare } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys, tabStop } from "../choice-keys";
 import { Modal } from "../ui";
 import { useChanged } from "../use-changed";
 import { MaskShape, OcclusionImage, OcclusionTextShape } from "./occlusion-image";
@@ -385,13 +386,14 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
         }}
       >
         <div className="annotator-tools occlusion-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
-          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
-            {tools.map(([id, label, icon]) => (
+          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} onKeyDown={choiceKeys}>
+            {tools.map(([id, label, icon], i) => (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={tool === id}
+                tabIndex={tabStop(i, tools.findIndex(([x]) => x === tool))}
                 aria-label={label}
                 title={label}
                 className={tool === id ? "active" : ""}

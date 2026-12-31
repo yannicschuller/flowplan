@@ -22,6 +22,7 @@ import { confirmDanger } from "./confirm-dialog";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
+import { focusKeys } from "./choice-keys";
 import { Select } from "./select";
 import { SettingGroup, SettingRow, StatusBadge, Switch } from "./settings-ui";
 
@@ -400,11 +401,11 @@ function ConnectForm({
 function TelegramModes({ mode, bot, onMode }: { mode: "bot" | "own"; bot: string; onMode: (mode: "bot" | "own") => void }) {
   const t = useT();
   return (
-    <div className="messenger-choice" role="radiogroup" aria-label={t("Art der Verbindung", "Kind of connection")}>
-      <button type="button" role="radio" aria-checked={mode === "bot"} className={`button compact${mode === "bot" ? " primary" : ""}`} onClick={() => onMode("bot")}>
+    <div className="messenger-choice" role="radiogroup" aria-label={t("Art der Verbindung", "Kind of connection")} onKeyDown={focusKeys}>
+      <button type="button" role="radio" aria-checked={mode === "bot"} tabIndex={mode === "bot" ? 0 : -1} className={`button compact${mode === "bot" ? " primary" : ""}`} onClick={() => onMode("bot")}>
         {bot ? t(`Bot der Instanz (@${bot})`, `The instance's bot (@${bot})`) : t("Bot der Instanz", "The instance's bot")}
       </button>
-      <button type="button" role="radio" aria-checked={mode === "own"} className={`button compact${mode === "own" ? " primary" : ""}`} onClick={() => onMode("own")}>
+      <button type="button" role="radio" aria-checked={mode === "own"} tabIndex={mode === "own" ? 0 : -1} className={`button compact${mode === "own" ? " primary" : ""}`} onClick={() => onMode("own")}>
         {t("Eigener Bot", "Own bot")}
       </button>
     </div>

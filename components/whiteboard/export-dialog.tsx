@@ -6,6 +6,7 @@
 // all it holds; the whole board keeps its bar (#455).
 import { useEffect, useState } from "react";
 import { DownloadSimple } from "@phosphor-icons/react";
+import { choiceKeys } from "../choice-keys";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import { Select } from "../select";
@@ -134,9 +135,9 @@ export function ExportDialog({
             label={t("Format", "Format")}
             hint={format === "pdf" ? t("Rahmen kommen in der Reihenfolge der Präsentation; ausgeblendete Rahmen fehlen.", "Frames follow the presentation order; hidden frames are left out.") : format === "svg" ? t("Vektorgrafik, beliebig skalierbar.", "Vector graphic, scales to any size.") : undefined}
           >
-            <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Format", "Format")}>
+            <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Format", "Format")} onKeyDown={choiceKeys}>
               {(["png", "svg", "pdf"] as const).map((f) => (
-                <button key={f} type="button" role="radio" aria-checked={format === f} onClick={() => setFormat(f)}>
+                <button key={f} type="button" role="radio" aria-checked={format === f} tabIndex={format === f ? 0 : -1} onClick={() => setFormat(f)}>
                   {f.toUpperCase()}
                 </button>
               ))}
@@ -144,9 +145,9 @@ export function ExportDialog({
           </SettingsRow>
           {format === "png" && (
             <SettingsRow label={t("Auflösung", "Resolution||image")} hint={t("Höhere Auflösung für Druck und große Bildschirme.", "Higher resolution for print and large screens.")}>
-              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution||image")}>
+              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution||image")} onKeyDown={choiceKeys}>
                 {[1, 2, 4].map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={scale === s} onClick={() => setScale(s)}>
+                  <button key={s} type="button" role="radio" aria-checked={scale === s} tabIndex={scale === s ? 0 : -1} onClick={() => setScale(s)}>
                     {s}×
                   </button>
                 ))}
@@ -155,11 +156,11 @@ export function ExportDialog({
           )}
           {format === "pdf" && scope === "board" && (
             <SettingsRow label={t("Seiten", "Pages")}>
-              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Seiten", "Pages")}>
-                <button type="button" role="radio" aria-checked={pdfMode === "board"} onClick={() => setPdfMode("board")}>
+              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Seiten", "Pages")} onKeyDown={choiceKeys}>
+                <button type="button" role="radio" aria-checked={pdfMode === "board"} tabIndex={pdfMode === "board" ? 0 : -1} onClick={() => setPdfMode("board")}>
                   {t("Alles auf einer Seite", "Everything on one page")}
                 </button>
-                <button type="button" role="radio" aria-checked={pdfMode === "frames"} onClick={() => setPdfMode("frames")}>
+                <button type="button" role="radio" aria-checked={pdfMode === "frames"} tabIndex={pdfMode === "frames" ? 0 : -1} onClick={() => setPdfMode("frames")}>
                   {t("Eine Seite pro Rahmen", "One page per frame")}
                 </button>
               </div>

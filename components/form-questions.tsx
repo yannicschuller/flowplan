@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useRef, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
@@ -112,16 +113,17 @@ export default function FormQuestions({
               ))}
             </div>
           ) : questionStyle(f, config) === "scale" ? (
-            <div className="form-scale" role="radiogroup" aria-label={f.name}>
+            <div className="form-scale" role="radiogroup" aria-label={f.name} onKeyDown={choiceKeys}>
               {Array.from(
                 { length: SCALE_MAX - SCALE_MIN + 1 },
                 (_, i) => SCALE_MIN + i,
-              ).map((n) => (
+              ).map((n, i, all) => (
                 <button
                   key={n}
                   type="button"
                   role="radio"
                   aria-checked={values[f.id] === n}
+                  tabIndex={tabStop(i, all.indexOf(values[f.id] as number))}
                   aria-label={`${f.name}: ${n}`}
                   className={values[f.id] === n ? "active" : ""}
                   disabled={disabled}

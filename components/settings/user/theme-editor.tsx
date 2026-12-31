@@ -237,7 +237,8 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
               <button
                 key={k}
                 type="button"
-                className={`button compact${tokens.radius?.panel === CORNER_PRESETS[k].panel && tokens.radius?.control === CORNER_PRESETS[k].control ? " active" : ""}`}
+                aria-pressed={tokens.radius?.panel === CORNER_PRESETS[k].panel && tokens.radius?.control === CORNER_PRESETS[k].control}
+                className="button compact"
                 onClick={() => setTokens((d) => void (d.radius = { ...CORNER_PRESETS[k] }))}
               >
                 {k === "sharp" ? t("Eckig", "Sharp") : k === "medium" ? t("Mittel", "Medium") : t("Rund", "Round")}

@@ -45,6 +45,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys } from "../choice-keys";
 import { FileSrcContext, fileSrc } from "../ink/ink-picture";
 import { shareFileUrl, shareNotebookUrl, type ShareGuest } from "../share-guest";
 import { api, downloadBlob, Modal, needsConnection } from "../ui";
@@ -1270,13 +1271,14 @@ export default function NotebookView({
         // The tape tool (#814): drag over a sheet to stick a strip.
         <div className="notebook-tape-bar ink-ui" role="toolbar" aria-label={t("Klebeband", "Tape")}>
           <span className="notebook-tape-hint">{t("Über das Blatt ziehen, um Klebeband aufzukleben. Antippen wählt einen Streifen aus.", "Drag over the sheet to stick tape. Tap a strip to select it.")}</span>
-          <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")}>
+          <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")} onKeyDown={choiceKeys}>
             {TAPE_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={tapeColor === c}
+                tabIndex={tapeColor === c ? 0 : -1}
                 className={`notebook-tape-swatch tape-${c}${tapeColor === c ? " is-chosen" : ""}`}
                 aria-label={{ blue: t("Blau", "Blue"), yellow: t("Gelb", "Yellow"), green: t("Grün", "Green"), pink: t("Rosa", "Pink"), grey: t("Grau", "Grey") }[c]}
                 onClick={() => setTapeColor(c)}

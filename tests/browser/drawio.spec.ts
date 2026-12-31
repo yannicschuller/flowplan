@@ -193,14 +193,14 @@ test("draw.io editor: maximize and restore, remembered on the device, changes ke
 
   // Not maximized at first: a margin around the dialog.
   expect((await box()).width).toBeLessThan(viewport.width - 20);
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toBeVisible();
   // Unsaved changes in draw.io …
   await frame.getByRole("button", { name: "Ändern" }).click();
   // … the keyboard toggles: the whole window, draw.io is not reloaded.
   await toggle.focus();
   await page.keyboard.press("Enter");
   const restore = dialog.getByRole("button", { name: "Verkleinern", exact: true });
-  await expect(restore).toHaveAttribute("aria-pressed", "true");
+  await expect(restore).not.toHaveAttribute("aria-pressed");
   await expect(dialog).toHaveClass(/drawio-maximized/);
   await expect.poll(async () => (await box()).width).toBeGreaterThanOrEqual(viewport.width - 1);
   expect((await box()).height).toBeGreaterThanOrEqual(viewport.height - 1);
@@ -231,7 +231,7 @@ test("draw.io editor: maximize and restore, remembered on the device, changes ke
   await expect(frame.locator("#loaded")).toHaveText(`geladen: ${FIRST}`);
   await expect(dialog).toHaveClass(/drawio-maximized/);
   await restore.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle).toBeVisible();
   await expect.poll(async () => (await box()).width).toBeLessThan(viewport.width - 20);
   expect(await page.evaluate(() => localStorage.getItem("flowplan.drawio-maximized"))).toBeNull();
   await frame.getByRole("button", { name: "Beenden", exact: true }).click();

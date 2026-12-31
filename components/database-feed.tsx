@@ -175,7 +175,7 @@ function FeedEntry({
           </button>
         )}
         {onEdit && (
-          <button onClick={() => onEdit(!editing)} aria-pressed={editing}>
+          <button onClick={() => onEdit(!editing)}>
             <PencilSimple size={16} />
             {editing ? t("Fertig", "Done") : t("Bearbeiten", "Edit")}
           </button>

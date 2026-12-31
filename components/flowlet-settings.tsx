@@ -241,7 +241,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                     type="button"
                     className="icon-button ws-danger-icon"
                     title={t("Flowlet entfernen", "Remove Flowlet")}
-                    aria-label={t("Flowlet entfernen", "Remove Flowlet")}
+                    aria-label={`${t("Flowlet entfernen", "Remove Flowlet")}: ${flowlet.name}`}
                     onClick={async () => {
                       if (await confirmDanger(t("Flowlet mit allen Versionen entfernen? Seine Blöcke zeigen danach nur noch ihren Text.", "Remove the Flowlet with all its versions? Its blocks then only show their text."), t("Entfernen", "Remove")))
                         void act({ action: "plugin.delete", pluginId: flowlet.id });

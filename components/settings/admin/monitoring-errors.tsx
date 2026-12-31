@@ -29,6 +29,7 @@ import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
 import { api } from "../../ui";
+import { Select } from "../../select";
 import { Sparkline } from "../../sparkline";
 import { EmptyState, ResponsiveTable, SaveState, SettingRow, StatusBadge, Switch, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
@@ -155,10 +156,10 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
               )}
               <label className="mon-range">
                 <span>{t("Sortieren", "Sort")}</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
+                <Select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
                   <option value="last">{t("zuletzt aufgetreten", "last seen")}</option>
                   <option value="count">{t("Anzahl", "count")}</option>
-                </select>
+                </Select>
               </label>
             </div>
             {!groups.length ? (

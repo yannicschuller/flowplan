@@ -7,10 +7,12 @@
 // read in the database.
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Plus, Trash } from "@phosphor-icons/react";
+import { focusKeys, tabStop } from "../choice-keys";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { DraftInput } from "./draft-field";
+import { colorName } from "@/lib/color-names";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { todayKey } from "@/lib/database-timeline";
 import { parseTimeline, timelineScales, type TimelineData, type TimelineBar } from "@/lib/whiteboard-diagram-model";
@@ -394,14 +396,15 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
                     </Select>
                     <input type="date" aria-label={t("Beginn", "Start||date")} value={bar.start} onChange={(e) => e.target.value && setBar(bar, { start: e.target.value })} />
                     <input type="date" aria-label={t("Ende", "End||date")} value={bar.end} min={bar.start} onChange={(e) => e.target.value && setBar(bar, { end: e.target.value })} />
-                    <span className="wb-timeline-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-                      {barColors.map((c) => (
+                    <span className="wb-timeline-colors" role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={focusKeys}>
+                      {barColors.map((c, i) => (
                         <button
                           key={c}
                           type="button"
                           role="radio"
                           aria-checked={(bar.color || barColors[0]) === c}
-                          aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                          tabIndex={tabStop(i, barColors.indexOf(bar.color || barColors[0]))}
+                          aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
                           className={`wb-swatch${(bar.color || barColors[0]) === c ? " active" : ""}`}
                           style={{ background: c }}
                           onClick={() => setBar(bar, { color: c })}

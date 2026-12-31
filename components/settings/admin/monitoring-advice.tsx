@@ -112,14 +112,14 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                   </a>
                 </p>
                 <div className="mon-advice-actions">
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.hide", id: r.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Ausblenden", "Hide")}: ${t(r.title[0], r.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.hide", id: r.id })}>
                     {t("Ausblenden", "Hide")}
                   </button>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.snooze", id: r.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}: ${t(r.title[0], r.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.snooze", id: r.id })}>
                     {t("Erinnere mich in 30 Tagen", "Remind me in 30 days")}
                   </button>
                   {r.debug && (
-                    <CopyButton className="button compact" value={() => JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2)}>
+                    <CopyButton className="button compact" aria-label={`${t("Debug-Daten kopieren", "Copy debug data")}: ${t(r.title[0], r.title[1])}`} value={() => JSON.stringify({ recommendation: r.id, reason: r.reason[1], ...r.debug }, null, 2)}>
                       {t("Debug-Daten kopieren", "Copy debug data")}
                     </CopyButton>
                   )}
@@ -138,7 +138,7 @@ export function Recommendations({ data, onChange }: { data: Recommendations; onC
                     {t(q.title[0], q.title[1])}
                     {q.until && <small className="muted"> · {t(`bis ${dateTime(q.until)}`, `until ${dateTime(q.until)}`)}</small>}
                   </span>
-                  <button type="button" className="button compact" disabled={busy} onClick={() => void send({ action: "recommendation.restore", id: q.id })}>
+                  <button type="button" className="button compact" aria-label={`${t("Wieder anzeigen", "Show again")}: ${t(q.title[0], q.title[1])}`} disabled={busy} onClick={() => void send({ action: "recommendation.restore", id: q.id })}>
                     {t("Wieder anzeigen", "Show again")}
                   </button>
                 </li>

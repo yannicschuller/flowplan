@@ -7080,6 +7080,7 @@ export default function WorkspaceApp({
         {favoritePageItems.map(({ p, today }, index) => today ? (
           <button
             className={`favorite-nav today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
+            aria-current={screen === "page" && todayOpen(p.id) ? "page" : undefined}
             key={`today:${p.id}`}
             data-today-favorite={p.id}
             onClick={() => {
@@ -7099,6 +7100,7 @@ export default function WorkspaceApp({
         ) : (
           <button
             className={`favorite-nav ${pageId === p.id && screen === "page" ? "selected" : ""}`}
+            aria-current={pageId === p.id && screen === "page" ? "page" : undefined}
             key={p.id}
             data-prefetch-page={p.id}
             data-open-place=""
@@ -7128,9 +7130,11 @@ export default function WorkspaceApp({
             a real link: ⌘/Ctrl or the middle button open a new tab. */}
         {boot.favoriteRows?.map((f, row) => {
           const target = { pageId: f.pageId, rowId: f.rowId, full: true };
+          const here = recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page";
           return (
             <a
-              className={`favorite-nav${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
+              className={`favorite-nav${here ? " selected" : ""}`}
+              aria-current={here ? "page" : undefined}
               key={f.rowId}
               href={pageLocationHash(target)}
               aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
@@ -7333,6 +7337,7 @@ export default function WorkspaceApp({
   const homeButton = (
       <button title={navCompact ? t("Startseite", "Home") : undefined}
         className={screen === "home" ? "selected" : ""}
+        aria-current={screen === "home" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
@@ -7342,7 +7347,7 @@ export default function WorkspaceApp({
       </button>
   );
   const meetingsButton = meetingsShown ? (
-        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
+        <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
           <CalendarCheck size={19} />
           <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
         </button>
@@ -7381,6 +7386,7 @@ export default function WorkspaceApp({
       {!chipNav && !plainNav && (
       <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
         className={screen === "inbox" ? "selected" : ""}
+        aria-current={screen === "inbox" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("inbox", openModeOf(e))) && go("inbox")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e))}
@@ -7396,6 +7402,7 @@ export default function WorkspaceApp({
       {(placeShown("tasks") || screen === "tasks") && (
       <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
         className={screen === "tasks" ? "selected" : ""}
+        aria-current={screen === "tasks" ? "page" : undefined}
         data-open-place=""
         onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
         onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
@@ -8545,7 +8552,6 @@ export default function WorkspaceApp({
                   className={`icon-button read-mode-toggle topbar-phone-hidden${reading ? " active" : ""}`}
                   title={(reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + hint("readMode")}
                   aria-label={reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-                  aria-pressed={reading}
                   onClick={toggleReading}
                 >
                   {reading ? <PencilSimple size={20} /> : <BookOpen size={20} />}
@@ -8558,6 +8564,7 @@ export default function WorkspaceApp({
                   title={t("Kommentare", "Comments")}
                   aria-label={openComments ? `${t("Kommentare", "Comments")}, ${openComments}` : t("Kommentare", "Comments")}
                   className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
+                  aria-expanded={comments}
                   onClick={() => setComments(!comments)}
                 >
                   <ChatCircle size={20} />
@@ -8582,7 +8589,9 @@ export default function WorkspaceApp({
               )}
               <button
                 className={`icon-button topbar-phone-hidden ${boot.favorites.includes(data.page.id) ? "starred" : ""}`}
-                title={t("Favorit", "Favourite")}
+                title={boot.favorites.includes(data.page.id) ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
+                aria-label={t("Favorit", "Favourite")}
+                aria-pressed={boot.favorites.includes(data.page.id)}
                 onClick={() =>
                   act({
                     action: "favorite",
@@ -10009,7 +10018,7 @@ export default function WorkspaceApp({
                 const content = sideChat ? (
                   <section className="split-pane chat-pane" aria-label={t(`Geteilte Ansicht: ${describeTab(place).title}`, `Split view: ${describeTab(place).title}`)}>
                     {bar}
-                    <div className="split-pane-scroll" id={panelId} role="tabpanel">
+                    <div className="split-pane-scroll" id={panelId} role="tabpanel" aria-labelledby={`tab-${frame.active}`}>
                       <ChatView key={place} ctx={{ ...chatCtx, navigate: (hash) => void tabs.openPlace(hash, "here", i) }} place={sideChat} pane />
                     </div>
                   </section>
@@ -10021,6 +10030,7 @@ export default function WorkspaceApp({
                     title={describeTab(place).title}
                     stacked={!!main && main.y + main.h <= box.y + 1e-6}
                     panelId={panelId}
+                    tabId={`tab-${frame.active}`}
                     onOpenMain={() => tabs.move(i, frame.active, 0, Number.MAX_SAFE_INTEGER)}
                   />
                 ) : (
@@ -10028,6 +10038,7 @@ export default function WorkspaceApp({
                     key={`${frame.active}:${pageId}`}
                     pageId={pageId}
                     panelId={panelId}
+                    tabId={`tab-${frame.active}`}
                     tabBar={bar}
                     userId={boot.user.id}
                     userName={boot.user.name}

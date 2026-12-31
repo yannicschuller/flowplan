@@ -41,6 +41,8 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
+import { colorName } from "@/lib/color-names";
 import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction, palmLikely, penOnlySetting, samples, stylusTouch } from "@/lib/stylus";
 import { FRAME_VIEW, distance, frameZoom, framePan, framePinch, midpoint, pinchFactor, resizeView, settleView, wheelFactor, type FrameView, type XY } from "@/lib/pinch-zoom";
 import { MARKUP_ZOOM, clampView, imageToScreen, pixelScale, screenToImage, stepView, wheelPan } from "@/lib/image-markup-view";
@@ -997,13 +999,14 @@ export function ImageAnnotator({
     <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} dirty={dirty} onEscapeKeyDown={escape}>
       <div className="annotator">
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
-          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
-            {tools.map(([id, label, icon]) => (
+          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} onKeyDown={choiceKeys}>
+            {tools.map(([id, label, icon], i) => (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={tool === id}
+                tabIndex={tabStop(i, tools.findIndex(([x]) => x === tool))}
                 aria-label={label}
                 title={label}
                 className={tool === id ? "active" : ""}
@@ -1013,27 +1016,30 @@ export function ImageAnnotator({
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label={t("Farbe", "Colour")}>
-            {COLORS.map((c) => (
+          <div role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
+            {COLORS.map((c, i) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={color === c}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                tabIndex={tabStop(i, COLORS.indexOf(color))}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
+                title={colorName(c, t)}
                 className={`annotator-color${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
                 onClick={() => pickColor(c)}
               />
             ))}
           </div>
-          <div role="radiogroup" aria-label={t("Strichstärke", "Line width")}>
-            {WIDTHS.map((w) => (
+          <div role="radiogroup" aria-label={t("Strichstärke", "Line width")} onKeyDown={choiceKeys}>
+            {WIDTHS.map((w, i) => (
               <button
                 key={w}
                 type="button"
                 role="radio"
                 aria-checked={width === w}
+                tabIndex={tabStop(i, WIDTHS.indexOf(width))}
                 aria-label={t(`Strichstärke ${w}`, `Line width ${w}`)}
                 className={width === w ? "active" : ""}
                 onClick={() => pickWidth(w)}

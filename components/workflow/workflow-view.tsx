@@ -30,6 +30,7 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
+import { focusKeys, tabStop } from "../choice-keys";
 import { PublishDialog, useMarketplace } from "../marketplace";
 import { confirmAsk } from "../confirm-dialog";
 import { api } from "../ui";
@@ -207,14 +208,16 @@ export default function WorkflowView(props: WorkflowViewProps) {
           </span>
         </p>
       )}
-      <div className="wf-tabs" role="tablist" aria-label={t("Ansicht", "View")}>
-        {tabs.map((x) => (
+      {/* A tab loads the canvas or its list: the arrow keys only move, Enter opens. */}
+      <div className="wf-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={focusKeys}>
+        {tabs.map((x, i) => (
           <button
             key={x.id}
             type="button"
             role="tab"
             id={`wf-tab-${x.id}-${pageId}`}
             aria-selected={tab === x.id}
+            tabIndex={tabStop(i, tabs.findIndex((y) => y.id === tab))}
             aria-controls={`wf-panel-${pageId}`}
             className={x.id === "approvals" && waitingForMe ? "wf-tab-attention" : undefined}
             onClick={() => {
@@ -540,7 +543,7 @@ function Editor(props: EditorProps) {
           <button type="button" className="icon-button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo")} disabled={!draft.canRedo} onClick={draft.redo}>
             <ArrowClockwise />
           </button>
-          <button type="button" className="button compact" aria-pressed={view === "list"} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
+          <button type="button" className={`button compact${view === "list" ? " chosen" : ""}`} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
             {view === "canvas" ? <ListBullets /> : <Graph />} {view === "canvas" ? t("Liste", "List") : t("Fläche", "Canvas")}
           </button>
           {view === "canvas" && (

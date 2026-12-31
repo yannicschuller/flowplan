@@ -2,7 +2,7 @@
 // picker's grid (#771).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { columnsFromTops, nextGridIndex, nextHourSlot, nextMenuIndex } from "../lib/menu-keys";
+import { columnsFromTops, nextGridIndex, nextHourSlot, nextMenuIndex, typedIndex } from "../lib/menu-keys";
 
 test("menus: Up/Down wrap, Home/End jump, other keys are left alone", () => {
   assert.equal(nextMenuIndex("ArrowDown", 0, 3), 1);
@@ -72,4 +72,17 @@ test("calendar hours: up and down in the day, left and right to the same hour of
   assert.deepEqual(nextHourSlot("ArrowRight", { day: 0, hour: 23 }, odd), { day: 1, hour: 22 });
   assert.deepEqual(nextHourSlot("ArrowRight", { day: 1, hour: 5 }, odd), { day: 3, hour: 5 }, "over the day in between");
   assert.deepEqual(nextHourSlot("ArrowRight", { day: 1, hour: 5 }, [24, 23, 0]), { day: 1, hour: 5 });
+});
+
+test("lists of choices: typed letters form a word, one letter steps through", () => {
+  const labels = ["Sachsen", "Saarland", "Schleswig-Holstein", null, "Berlin", "New York", "Sachsen-Anhalt"];
+  assert.equal(typedIndex("s", 4, labels), 6, "after the current entry");
+  assert.equal(typedIndex("s", 6, labels), 0, "and on at the top");
+  assert.equal(typedIndex("sc", 0, labels), 2);
+  assert.equal(typedIndex("saa", 1, labels), 1, "a longer word stays while it fits");
+  assert.equal(typedIndex("SACHSEN-", 0, labels), 6);
+  assert.equal(typedIndex("new y", 4, labels), 5, "with a space");
+  assert.equal(typedIndex("ss", 0, labels), 1, "the same letter again: the next one");
+  assert.equal(typedIndex("x", 0, labels), null);
+  assert.equal(typedIndex("sx", 0, labels), null);
 });

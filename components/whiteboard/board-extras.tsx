@@ -740,7 +740,6 @@ export function useBoardExtras(api: BoardApi) {
         <Minimap
           items={items}
           byId={byId}
-          view={api.view}
           viewport={viewport}
           small={api.dock}
           onCenter={(p, animate) => {

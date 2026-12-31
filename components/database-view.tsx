@@ -1879,7 +1879,6 @@ function DatabaseViewBody({
             <button
               type="button"
               className="icon-button record-page-toggle active"
-              aria-pressed
               aria-label={backLabel}
               title={backLabel}
               // Back to the dialog it came from, or to a new one.
@@ -1939,7 +1938,6 @@ function DatabaseViewBody({
           <button
             type="button"
             className={`icon-button read-mode-toggle${rowReading(row) ? " active" : ""}`}
-            aria-pressed={rowReading(row)}
             aria-label={rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
             title={(rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + keyHints.suffix("Mod+Alt+E")}
             onClick={() => toggleRecordReading(row)}
@@ -1950,7 +1948,6 @@ function DatabaseViewBody({
         <button
           type="button"
           className={`icon-button record-star${starred ? " active" : ""}`}
-          aria-pressed={starred}
           aria-label={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
           title={starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
           onClick={() =>
@@ -2054,9 +2051,8 @@ function DatabaseViewBody({
     const quick: SheetAction[] = [
       {
         id: "favorite",
-        icon: <Star size={22} weight={starred ? "fill" : "regular"} />,
-        label: starred ? t("Favorit", "Favourite") : t("Zu Favoriten", "Add to favourites"),
-        active: starred,
+        icon: <Star size={22} weight={starred ? "fill" : "regular"} className={starred ? "starred" : undefined} />,
+        label: starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"),
         run: () => void act({ action: "favorite.row", rowId: row.id, value: !starred }),
       },
       {
@@ -4084,7 +4080,7 @@ function DatabaseViewBody({
     if (f.type === "checkbox" && place === "button") return <CardCheck name={f.name} checked={v === true} state={v === true ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")} />;
     if (f.type === "checkbox")
       return (
-        <span className={`check-display ${v ? "checked" : ""}`}>
+        <span className={`check-display ${v ? "checked" : ""}`} role="img" aria-label={v ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked")}>
           {/* Bold: a thin tick on the coloured box read poorly (#1347). */}
           {!!v && <Check size={12} weight="bold" />}
         </span>
@@ -5482,6 +5478,11 @@ function DatabaseViewBody({
                 ) : isMissing(f, r.cells, fields) ? (
                   // A required property without a value (#443).
                   <RequiredMissing />
+                ) : f.type === "checkbox" && rowEditable(r) && !fieldLocked(r, f) ? (
+                  // Its click reaches the cell, which ticks it.
+                  <button type="button" role="checkbox" aria-checked={!!r.cells[f.id]} aria-label={`${f.name}: ${title}`} className={`check-display ${r.cells[f.id] ? "checked" : ""}`}>
+                    {!!r.cells[f.id] && <Check size={12} weight="bold" aria-hidden />}
+                  </button>
                 ) : (
                   display(r, f, "cell", wrapCells ? undefined : CELL_VALUES)
                 )}

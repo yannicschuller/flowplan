@@ -35,7 +35,6 @@
     "components/notebook/notebook-dialogs.tsx",
     "components/notebook/notebook-overview.tsx",
     "components/notebook/notebook-presentation.tsx",
-    "components/notebook/notebook-view.tsx",
     "components/notebook/sticker-panel.tsx",
     "components/notebook/tape-cards.tsx",
     "components/offline-queue.tsx",

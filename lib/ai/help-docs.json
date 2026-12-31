@@ -10207,6 +10207,7 @@
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
+    "Reiter, Farben, Filter und Skalen sind je ein Halt für Tab; darin wählen die Pfeiltasten, Pos1 und Ende. Wo eine Wahl sofort speichert, bestätigst du sie mit Enter. {since=0.17.2}",
     "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
@@ -10216,7 +10217,7 @@
    "heading": "Gehe zu: Tastenfolgen",
    "anchor": "gehe-zu-tastenfolgen",
    "paragraphs": [
-    "Zwei Buchstaben nacheinander – erst G, dann den zweiten – bringen dich zu einem Ort. Nach dem G zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne ⌘, Strg oder ⌥ wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs, auf dem Mac wie unter Windows und Linux.",
+    "Zwei Buchstaben nacheinander – erst G, dann den zweiten – bringen dich zu einem Ort. Nach dem G zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne ⌘, Strg oder ⌥ (etwa ?) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.",
     "Kürzel Wirkung",
     "G T Meine Aufgaben öffnen",
     "G H Zur Startseite",
@@ -10240,10 +10241,9 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥, „strg l“ findet also ⌘ L; Esc leert zuerst das Feld.",
+    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
-    "– Kombinationen ohne ⌘, Strg oder ⌥ (wie ?) wirken nur außerhalb von Textfeldern und dem Editor.",
     "– Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.",
     "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
@@ -33129,6 +33129,7 @@
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
+    "Tabs, colours, filters and scales are one stop each for Tab; inside, the arrow keys, Home and End choose. Where a choice saves right away, confirm it with Enter. {since=0.17.2}",
     "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved. On a Mac, ⌘ , opens the app's settings (desktop app 1.6.2), also while writing; Subscript is in the text menu."
    ]
   },
@@ -33138,7 +33139,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other – first G, then the second – take you to a place. After the G a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥, they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other – first G, then the second – take you to a place. After the G a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33163,9 +33164,7 @@
    "paragraphs": [
     "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
     "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
-    "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
-    "– Combinations without ⌘, Ctrl or ⌥ (like ?) only work outside text fields and the editor.",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
     "When changing a shortcut, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts on its own. {since=0.14.0}",

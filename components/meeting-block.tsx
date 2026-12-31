@@ -54,6 +54,7 @@ import {
   ListChecks,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
@@ -213,6 +214,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const meetingId = String(node.attrs.meetingId || "");
   const attendees = parseAttendees(node.attrs.attendees);
   const [tab, setTab] = useState<Tab>("summary");
+  const tabsId = useId();
   const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -1060,18 +1062,20 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           </p>
         )}
         {notice && <p className="meeting-notice">{notice}</p>}
-        <div className="meeting-tabs" role="tablist">
-          {(
-            [
-              ["summary", t("Zusammenfassung", "Summary")],
-              ["agenda", t("Notizen", "Notes")],
-              ["transcript", t("Transkript", "Transcript")],
-            ] as [Tab, string][]
-          ).map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
-              {label}
-            </button>
-          ))}
+        <div className="meeting-tabs">
+          <div className="meeting-tabs-list" role="tablist" aria-label={t("Besprechung", "Meeting")} onKeyDown={choiceKeys}>
+            {(
+              [
+                ["summary", t("Zusammenfassung", "Summary")],
+                ["agenda", t("Notizen", "Notes")],
+                ["transcript", t("Transkript", "Transcript")],
+              ] as [Tab, string][]
+            ).map(([id, label], i, all) => (
+              <button key={id} type="button" role="tab" id={`${tabsId}-${id}`} aria-selected={tab === id} aria-controls={`${tabsId}-panel`} tabIndex={tabStop(i, all.findIndex(([x]) => x === tab))} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
           {!transcriptEmpty && (
             <button type="button" className={`meeting-ask-toggle${askOpen ? " active" : ""}`} aria-expanded={askOpen} onClick={() => setAskOpen(!askOpen)}>
               <ChatCircleText size={14} /> {t("Frag diese Besprechung", "Ask this meeting")}
@@ -1161,7 +1165,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               </button>
             )}
             {counts.hidden > 0 && (
-              <button type="button" className="meeting-bar-button meeting-hidden-toggle" aria-pressed={showHidden} onClick={() => setShowHidden(!showHidden)}>
+              <button type="button" className="meeting-bar-button meeting-hidden-toggle" onClick={() => setShowHidden(!showHidden)}>
                 {showHidden ? <EyeSlash size={14} aria-hidden /> : <Eye size={14} aria-hidden />}
                 {showHidden
                   ? t("Ausgeblendete Zeilen verbergen", "Hide hidden lines")
@@ -1203,7 +1207,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         )}
       </div>
       {focus && <style>{`.meeting-block [data-segment="${CSS.escape(focus)}"]{background:color-mix(in srgb,var(--blue) 14%,var(--bg))}`}</style>}
-      <NodeViewContent className="meeting-content" />
+      {/* The three parts of the meeting live in here; the tab shows one (its attribute on the block). */}
+      <NodeViewContent className="meeting-content" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`} />
       {hover && (
         <div className="meeting-cite-popover" contentEditable={false} style={{ left: hover.x, top: hover.y }} role="tooltip">
           <span className="meeting-cite-popover-head">

@@ -207,9 +207,9 @@ input.sd-switch {
   border: 0;
   border-radius: var(--radius-full);
   background:
-    radial-gradient(circle at 11px 50%, var(--bg) 7.5px, transparent 8.5px),
+    radial-gradient(circle at 11px 50%, var(--muted) 7.5px, transparent 8.5px),
     var(--hover);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: inset 0 0 0 1px var(--muted);
   cursor: pointer;
   transition: background-position var(--motion-base) var(--ease-out), background-color var(--motion-base) var(--ease-out);
 }
@@ -226,7 +226,9 @@ input.sd-switch:disabled {
 input.sd-switch:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  box-shadow: inset 0 0 0 1px var(--border);
+}
+input.sd-switch:focus:not(:checked) {
+  box-shadow: inset 0 0 0 1px var(--muted);
 }
 /* Saving: at a group's foot, sticky while the dialog scrolls: at the
    dialog's very edge, or the rows showed again below it in the dialog's

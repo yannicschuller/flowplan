@@ -223,7 +223,8 @@ export function RecordShareDialog({
                         className="sh-value"
                         aria-expanded={protection === key}
                         aria-controls={`${id}-${key}-panel`}
-                        aria-describedby={`${id}-${key}`}
+                        id={`${id}-${key}-value`}
+                        aria-labelledby={`${id}-${key} ${id}-${key}-value`}
                         onClick={() => setProtection(protection === key ? null : key)}
                       >
                         {value}

@@ -17,6 +17,7 @@
 // components/whiteboard/ai-panel.tsx.
 import { z } from "zod";
 import { mindmapLayout } from "./whiteboard-tools";
+import { COLOR_NAMES } from "./color-names";
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
 
 export const WB_AI_LIMITS = {
@@ -431,19 +432,6 @@ export const toRecordsInput = z.object({
 
 // ---- Sticky colours and select options ----
 
-// i18n-table: 1 – [German, English] pairs
-export const STICKY_COLOR_NAMES: Record<string, readonly [string, string]> = {
-  "#fff6b6": ["Gelb", "Yellow"],
-  "#ffd8a8": ["Orange", "Orange"],
-  "#ffc9c9": ["Rot", "Red"],
-  "#fcc2d7": ["Rosa", "Pink"],
-  "#d0bfff": ["Lila", "Purple"],
-  "#bac8ff": ["Indigo", "Indigo"],
-  "#a5d8ff": ["Blau", "Blue"],
-  "#b2f2bb": ["Grün", "Green"],
-  "#d8f5a2": ["Hellgrün", "Lime"],
-  "#e9ecef": ["Grau", "Grey"],
-};
 const FRENCH: Record<string, string> = {
   "#fff6b6": "jaune",
   "#ffd8a8": "orange",
@@ -458,7 +446,7 @@ const FRENCH: Record<string, string> = {
 };
 // An existing option named like the colour (German, English or French), or "".
 export function guessOption(color: string, options: string[]) {
-  const names = [...(STICKY_COLOR_NAMES[color] || []), FRENCH[color], ...(color === "#e9ecef" ? ["Gray"] : [])].filter(Boolean).map((n) => n!.toLocaleLowerCase());
+  const names = [...(COLOR_NAMES[color] || []), FRENCH[color], ...(color === "#e9ecef" ? ["Gray"] : [])].filter(Boolean).map((n) => n!.toLocaleLowerCase());
   return options.find((o) => names.includes(o.trim().toLocaleLowerCase())) || "";
 }
 // A note's text as a record: the first line is the title, the rest the

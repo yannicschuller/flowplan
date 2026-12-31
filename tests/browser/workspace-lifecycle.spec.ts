@@ -225,7 +225,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
     await nav(page, "Papierkorb", mobile);
     let row = page.locator(".trash-space").filter({ hasText: name });
     await row
-      .getByRole("button", { name: "Bereich wiederherstellen", exact: true })
+      .getByRole("button", { name: `Bereich wiederherstellen: „${name}“`, exact: true })
       .click();
     await expect(row).toHaveCount(0);
     expect((await page.request.get(`/api/pages/${child.id}`)).ok()).toBe(true);
@@ -259,7 +259,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
     await nav(page, "Papierkorb", mobile);
     row = page.locator(".trash-space").filter({ hasText: name });
     await row
-      .getByRole("button", { name: "Endgültig löschen", exact: true })
+      .getByRole("button", { name: `Endgültig löschen: „${name}“`, exact: true })
       .click();
     dialog = page.getByRole("dialog", {
       name: "Bereich endgültig löschen",

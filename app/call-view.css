@@ -137,7 +137,7 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-.call-tile-action[aria-pressed="true"] {
+.call-tile-action.on {
   background: var(--accent-strong);
 }
 /* A small screen in the strip. */

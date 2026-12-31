@@ -41,6 +41,11 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await page.locator(".toast").getByRole("button", { name: /^(Rückgängig|Undo)$/ }).click();
   await expect(outline).toHaveText(order);
   await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });
+  // The tabs with the arrow keys (#2024).
+  await builder.getByRole("tab", { name: /Fragen|Questions/ }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(builder.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(builder.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", (await builder.getByRole("tab").nth(1).getAttribute("id"))!);
   await builder.getByRole("tab", { name: /Teilen|Share/ }).click();
   await builder.getByLabel(/Umfrage ist geöffnet|Survey is open/).check();
   await builder.getByLabel(/Öffentlich|Public/).check();
@@ -62,7 +67,9 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   // A low score asks why.
   await guest.getByRole("textbox", { name: /besser machen/ }).fill("Mehr Vorlagen");
   await guest.getByText("Datenbanken", { exact: true }).click();
-  await guest.getByRole("radio", { name: "4 von 5 Sternen" }).click();
+  await guest.getByRole("radio", { name: "3 von 5 Sternen" }).click();
+  await guest.keyboard.press("ArrowRight");
+  await expect(guest.getByRole("radio", { name: "4 von 5 Sternen" })).toHaveAttribute("aria-checked", "true");
   await send.click();
   await expect(guest.getByRole("status")).toContainText("Danke für deine Antwort!");
   await visitor.close();
