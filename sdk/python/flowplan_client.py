@@ -458,7 +458,7 @@ Field = TypedDict("Field", {
     "access": dict[str, Any],
     "defaultValue": dict[str, Any],
     "required": bool,
-    "requiredWhen": dict[str, Any],  # Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save.
+    "requiredWhen": dict[str, Any],  # Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save.
     "linkDisplay": Literal["icon"],
     "searchable": bool,
 }, total=False)
@@ -481,7 +481,7 @@ View = TypedDict("View", {
     "sorts": Required[list[dict[str, Any]]],
     "groupBy": str,
     "default": bool,
-    "template": str,  # Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none.
+    "template": str,  # Since 0.18.0 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none.
     "tree": bool,
     "wip": dict[str, dict[str, Any]],
     "subGroupBy": str,

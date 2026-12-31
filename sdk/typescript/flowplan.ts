@@ -699,7 +699,7 @@ export type Field = {
     kind: "creator";
   };
   required?: boolean;
-  /** Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+  /** Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
   requiredWhen?: {
     kind: "group";
     join: "and" | "or";
@@ -837,7 +837,7 @@ export type View = {
   })[];
   groupBy?: string;
   default?: boolean;
-  /** Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
+  /** Since 0.18.0 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
   template?: string;
   tree?: boolean;
   wip?: Record<string, {
@@ -5268,7 +5268,7 @@ export type CommandDatabaseUpdate = {
       kind: "creator";
     };
     required?: boolean;
-    /** Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
+    /** Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save. */
     requiredWhen?: {
       kind: "group";
       join: "and" | "or";
@@ -5404,7 +5404,7 @@ export type CommandDatabaseUpdate = {
     })[];
     groupBy?: string;
     default?: boolean;
-    /** Since 0.17.2 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
+    /** Since 0.18.0 (#2004): the record template (`rowTemplates`) that "New" uses in this view instead of the database's default template. A template that no longer exists counts as none. */
     template?: string;
     tree?: boolean;
     wip?: Record<string, {
