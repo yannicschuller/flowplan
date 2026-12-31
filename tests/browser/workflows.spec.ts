@@ -80,6 +80,8 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
   await expect(nodes).toHaveCount(2);
   // Without a keyboard (#2029): "Verbinden …" in the panel opens the same
   // dialog, and a selected connection has a button that removes it.
+  // The canvas has moved with the added nodes: the first one lay under the list.
+  await page.getByRole("button", { name: "Alles zeigen" }).click();
   await nodes.first().click();
   await panel.getByRole("button", { name: "Verbinden …" }).click();
   await expect(page.getByRole("dialog", { name: "„Neue Compose-Seite“ verbinden" })).toBeVisible();

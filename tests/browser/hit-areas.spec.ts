@@ -385,7 +385,11 @@ const reachOf = (el: Element) => {
   const reach = (dx: number, dy: number) => {
     let n = 0;
     const hits = (by: number) => {
-      const at = document.elementFromPoint(x + dx * by, y + dy * by);
+      const px = x + dx * by,
+        py = y + dy * by;
+      // The screen's edge ends no target, as in smallTargets.
+      if (px < 0 || py < 0 || px >= innerWidth || py >= innerHeight) return true;
+      const at = document.elementFromPoint(px, py);
       return !!at && (at === el || el.contains(at));
     };
     while (n < 60 && hits(n + 1)) n++;
@@ -460,7 +464,7 @@ test("icons, colours, table handles and a meeting's people reach 44 × 44 px on 
   await expect(handles).toHaveCount(2);
   for (const handle of await handles.all()) {
     const { width, height } = await handle.evaluate(reachOf);
-    expect(Math.min(width, height), "table handle").toBeGreaterThanOrEqual(43);
+    expect(Math.min(width, height), `${await handle.getAttribute("aria-label")}: ${width} × ${height}`).toBeGreaterThanOrEqual(43);
   }
 
   await page.getByTitle("Seitensymbol ändern").click();
@@ -489,8 +493,12 @@ test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", asy
   await expect(builder.locator(".survey-accents")).toBeVisible();
   found.push(...report("survey settings", await smallTargets(page, ".survey-accents")));
   await builder.getByRole("tab", { name: "Teilen" }).click();
-  await builder.getByLabel("Umfrage ist geöffnet").check();
-  await builder.getByLabel("Öffentlich").check();
+  // Both saved before the visitor comes: the link shows at once.
+  for (const name of ["Umfrage ist geöffnet", "Öffentlich"]) {
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes("form.update"));
+    await builder.getByLabel(name).check();
+    expect((await saved).ok(), name).toBe(true);
+  }
   const link = builder.getByLabel("Link zur Umfrage");
   await expect(link).toHaveValue(/\/forms\//);
   const url = await link.inputValue();
