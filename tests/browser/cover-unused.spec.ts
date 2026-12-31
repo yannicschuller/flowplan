@@ -46,7 +46,23 @@ test("a replaced cover shows as unused in the cover dialog and is removed into t
   const dialog = page.getByRole("dialog", { name: "Cover auswählen", exact: true });
   const images = dialog.getByRole("list", { name: "Vorhandene Bilder", exact: true });
   const item = (name: string) => images.locator(".cover-image", { hasText: name });
-  await page.getByRole("button", { name: "Cover ändern", exact: true }).click();
+  // With a mouse the button shows on the cover's hover and for the keyboard
+  // (#1959); on a phone it is always there.
+  const change = page.getByRole("button", { name: "Cover ändern", exact: true });
+  await expect(change).toBeAttached();
+  if (testInfo.project.name === "mobile") await expect(change).toHaveCSS("opacity", "1");
+  else {
+    await page.mouse.move(0, 0);
+    await expect(change).toHaveCSS("opacity", "0");
+    await page.locator(".page-cover").hover({ position: { x: 20, y: 20 } });
+    await expect(change).toHaveCSS("opacity", "1");
+    await page.mouse.move(0, 0);
+    await expect(change).toHaveCSS("opacity", "0");
+    await page.keyboard.press("Tab");
+    await change.focus();
+    await expect(change).toHaveCSS("opacity", "1");
+  }
+  await change.click();
   // A is the cover: chosen and used; B is not used yet.
   await expect(images.getByRole("button", { name: a, exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(item(b).getByText("Nicht verwendet")).toBeVisible();
