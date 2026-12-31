@@ -252,6 +252,7 @@ test("a dropdown list is made, chosen from with the keyboard and refuses other v
   await expect(page.getByRole("menuitemradio", { name: "geprüft" })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
   await goTo(page, "B3");
   await page.keyboard.press("Alt+ArrowDown");
   const menu = page.getByRole("menu", { name: "Liste öffnen" });

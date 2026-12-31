@@ -162,8 +162,7 @@ test("whiteboard menus: arrow keys, Home, End and Escape", async ({ page }, info
 
   // The popovers: focus in, Escape closes them and goes back to the button.
   const back = async (button: Locator, name: string) => {
-    await button.focus();
-    await page.keyboard.press("Enter");
+    await button.click();
     const popover = wb.getByRole("dialog", { name, exact: true });
     await expect(popover.locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
