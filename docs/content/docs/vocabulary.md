@@ -26,6 +26,16 @@ Im selben Dialog wählst du für jedes Vokabular:
 - **Farbe:** eine der Optionsfarben oder keine.
 - **Farbe je Begriff nach:** eine Auswahl-Eigenschaft, etwa **Bereich**. Jeder Begriff nimmt dann die Farbe seiner Option; Begriffe ohne Wert behalten die Farbe des Vokabulars.
 
+## Mehrzahl mit -s markieren {since=0.18.0}
+
+Schalte im selben Dialog **Auch mit -s am Ende markieren** ein, dann gehören „APIs“ zu „API“ und „Teams“ zu „Team“, ohne eigene Aliasse. Das gilt für alle Titel und Aliasse des Vokabulars und ist zuerst ausgeschaltet.
+
+- **Ein kleines s am Wortende:** „LTS“ bleibt eine andere Abkürzung als „LT“.
+- **Kein automatisches -s** bekommen Namen, die auf s, ß, x, z, ein Zeichen oder eine einzelne Zahl enden, etwa „Box“, „C++“ oder „Version 3“, und Namen in anderen Schriften. „MP3s“ wird erkannt.
+- **Eigene Namen gehen vor:** Ist „News“ selbst Titel oder Alias, auch in einem anderen Vokabular, das dort gilt, erscheint dieser Eintrag und nicht „New“.
+
+Andere Formen wie „Verträge“ trägst du weiter als Alias ein.
+
 ## Nur in bestimmten Bereichen markieren {since=0.17.1}
 
 Ein Vokabular gilt im ganzen Arbeitsbereich. Soll es nur für ein Team gelten, wählst du im selben Dialog unter **Gilt** die Option **Nur in ausgewählten Bereichen** und hakst die Bereiche an. Unterbereiche gehören dazu.
@@ -52,7 +62,7 @@ Die Erklärung landet in der ersten Text-Eigenschaft, die alle lesen dürfen. Ha
 
 ## Was markiert wird {since=0.17.0}
 
-- **Ganze Wörter, überall:** jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert; dafür gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.
+- **Ganze Wörter, überall:** jedes Vorkommen, ohne auf Groß- und Kleinschreibung oder Akzente zu achten. „API“ in „APIs“ wird nicht markiert, außer du schaltest die [Mehrzahl mit -s](#mehrzahl-mit-s-markieren) ein; für andere Formen gibt es Aliasse. In Schriften ohne Leerzeichen wie Chinesisch, Japanisch oder Thai und im Koreanischen auch innerhalb einer Zeichenkette.
 - **Der längste Begriff gewinnt:** „Definition of Done“ geht vor „Definition“.
 - **Titel vor Alias** {since=0.17.1}: Ist ein Name bei einem Eintrag der Titel und bei einem anderen ein Alias, erscheint der Eintrag mit dem Titel. So können zwei Einträge einander als Alias nennen.
 - **Nicht markiert** wird in Links, Code, Formeln und Erwähnungen, im eigenen Eintrag des Begriffs und in Präsentationen.

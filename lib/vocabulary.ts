@@ -29,6 +29,9 @@ export const vocabularySchema = z.object({
   color: z.enum(OPTION_COLORS).optional(),
   // A select property whose option colour a term takes instead.
   colorField: z.string().min(1).max(500).optional(),
+  // Titles and aliases are also marked with an "s" at the end (#1965,
+  // lib/vocabulary-match.ts); off by default.
+  plural: z.boolean().optional(),
   // Only marked in these spaces and their sub-spaces (#1879), checked by
   // lib/vocabulary-spaces.ts; without it in the whole workspace. Empty: the
   // chosen spaces are gone for good, marked nowhere until someone chooses.

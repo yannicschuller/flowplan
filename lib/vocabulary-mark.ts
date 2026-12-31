@@ -31,6 +31,8 @@ export type VocabularyList = {
   title: string;
   style: VocabularyStyle;
   color?: OptionColor;
+  // Every name is also marked with an "s" at the end (#1965).
+  plural?: true;
   // The person may add terms.
   add?: true;
   // The title property new terms are written to.
