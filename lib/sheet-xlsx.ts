@@ -12,7 +12,7 @@
 // cap – enough for the rows the preview shows – and the answer says it is
 // cut; any other part over its cap refuses the preview.
 import { posix } from "node:path";
-import { fromBuffer, type Entry } from "yauzl";
+import { fromBuffer, open as openZip, type Entry, type ZipFile } from "yauzl";
 import { HttpError } from "./auth";
 import { builtinCode } from "./cell-number";
 import { ct } from "./content-locale";
@@ -45,16 +45,18 @@ export type Part = { data: Buffer; cut: boolean };
 // The entries `want` names, each up to its cap; `cut` ones are kept
 // shortened instead of refused. Encrypted entries and the others are
 // skipped unread. Also for the Office preview (lib/office-preview.ts,
-// #562), with its own messages.
+// #562), with its own messages. `source`: the file's bytes, or its path –
+// then only what is wanted is read from the disk.
 export function zipParts(
-  bytes: Buffer,
+  source: Buffer | string,
   want: (name: string) => { max: number; cut?: boolean } | null,
   budget: { left: number },
   errors: { tooLarge: () => HttpError; unreadable: () => HttpError } = { tooLarge, unreadable },
 ) {
   const { tooLarge: large, unreadable: broken } = errors;
-  return new Promise<Map<string, Part>>((resolve, reject) =>
-    fromBuffer(bytes, { lazyEntries: true, validateEntrySizes: true, strictFileNames: false }, (error, zip) => {
+  return new Promise<Map<string, Part>>((resolve, reject) => {
+    const options = { lazyEntries: true, validateEntrySizes: true, strictFileNames: false };
+    const read = (error: Error | null, zip?: ZipFile) => {
       if (error || !zip) return reject(broken());
       const parts = new Map<string, Part>();
       let failed = false,
@@ -113,8 +115,10 @@ export function zipParts(
         });
       });
       zip.readEntry();
-    }),
-  );
+    };
+    if (typeof source === "string") openZip(source, options, read);
+    else fromBuffer(source, options, read);
+  });
 }
 
 /* ---------- XML ---------- */
