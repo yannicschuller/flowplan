@@ -115,7 +115,8 @@ test("with its opener gone, a dialog gives the focus to the place before it", as
 test("Tab stays in a study session, and its button has the focus again afterwards", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard focus");
   const { create, command } = await signedIn(page);
-  const pageId = await create("database", `Fokus ${Date.now()}`);
+  // Not "Fokus": the quick search's "> fokus" finds decks as well.
+  const pageId = await create("database", `Vokabelrunde ${Date.now()}`);
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",
