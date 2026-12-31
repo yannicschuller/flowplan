@@ -228,6 +228,31 @@ test("a file another instance still has to upload is not given up here", async (
   await until(async () => !(await one("SELECT 1 FROM storage_queue WHERE key IN (?,?)", missing, confirmed)), "queue empty");
 });
 
+test("a workspace archive refuses a plain object in place of an encrypted one, in its worker thread as well", async (t) => {
+  const { exportArchive } = await import("../lib/archive");
+  const { workerPoolState } = await import("../lib/worker-pool");
+  const before = process.env.FLOWPLAN_WORKERS;
+  process.env.FLOWPLAN_WORKERS = "1";
+  t.after(() => {
+    if (before === undefined) delete process.env.FLOWPLAN_WORKERS;
+    else process.env.FLOWPLAN_WORKERS = before;
+  });
+  const wid = await createWorkspace(uid, "Archiv");
+  const spaceId = String((await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id);
+  const filled = { id: await createPage(wid, spaceId, uid, "Dateien"), workspace_id: wid };
+  const fid = id();
+  await storeUpload(user, filled, { id: fid, name: "c.txt", mime: "text/plain", content: Buffer.from("versiegelt") });
+  const sealed = s3.objects.get(object(fid))!;
+  rmSync(join(uploads, fid));
+  s3.objects.set(object(fid), { body: Buffer.from("untergeschoben"), at: Date.now() });
+  const completed = workerPoolState().completed;
+  await assert.rejects(exportArchive(user, wid), /fehlt auf dem Server/);
+  assert.ok(!existsSync(join(uploads, fid)), "not taken into the cache");
+  s3.objects.set(object(fid), sealed);
+  assert.ok((await exportArchive(user, wid)).length > 0);
+  assert.equal(workerPoolState().completed, completed + 2, "both in the worker thread");
+});
+
 test("every file that is read goes through the storage layer (no direct reads of the uploads folder)", async () => {
   // Paths into data/uploads may only be built for writing or by the
   // storage layer itself; readers use localUpload/readUpload/uploadSource.

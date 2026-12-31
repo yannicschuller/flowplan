@@ -42,6 +42,7 @@ import { CONTENT_IN_USE, STORED_CONTENTS, all, one, run, sql } from "./db";
 import { currentKeyId, fileIsEncrypted, OVERHEAD, seal, sealer, unsealFile } from "./encryption";
 import { DELETED_UPLOADS, deletedName } from "./deleted-uploads";
 import { clusterMode } from "./cluster/config";
+import { readerThread } from "./db-driver/context";
 import { channelName, listen } from "./cluster/pg-session";
 import { onShutdownTask, SHUTDOWN_PHASE } from "./cluster/runtime";
 
@@ -668,8 +669,9 @@ export async function putObject(
 // Writes a fetched object to `target`, decrypted: streamed to `raw` first
 // (or straight to `target` when it is plain). An object that went up
 // encrypted must still be: a plain one in its place was swapped in the
-// bucket. Nothing is left behind on a failure.
-async function settleDownload(key: string, response: Response, target: string, raw: string, checkSealed = !!state.flowplanStorage) {
+// bucket. Nothing is left behind on a failure. (A worker thread has no
+// `state`, but the same database to ask.)
+async function settleDownload(key: string, response: Response, target: string, raw: string, checkSealed = !!state.flowplanStorage || readerThread()) {
   try {
     await pipeline(Readable.fromWeb(response.body as import("node:stream/web").ReadableStream<Uint8Array>), createWriteStream(raw));
     const encrypted = fileIsEncrypted(raw);
