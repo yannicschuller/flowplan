@@ -22,6 +22,7 @@ const { command, database, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { openSecret } = await import("../lib/secret-box");
 const sync = await import("../lib/calendar-sync");
+const { syncEnd } = await import("../lib/calendar-sync-view");
 const client = await import("../lib/caldav-client");
 
 // No waiting between retries.
@@ -600,9 +601,9 @@ const some = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `Termi
 test("two runs of a sync at once: one does the work, every record is one event", async () => {
   const s = await pair("Doppelt", some(4));
   const mapping = await s.map();
-  const results = await Promise.all([sync.syncCalendarMapping(mapping), sync.syncDueCalendars(), sync.syncCalendarMapping(mapping), sync.syncOwnMapping(owner, { id: mapping })]);
-  const runs = results.filter((r): r is NonNullable<typeof r> => !!r);
-  assert.deepEqual(runs.map((r) => [r.pushed, !!r.running]).sort(), [[0, true], [0, true], [4, false]]);
+  const [first, , second] = await Promise.all([sync.syncCalendarMapping(mapping), sync.syncDueCalendars(), sync.syncCalendarMapping(mapping)]);
+  const runs = [first, second];
+  assert.deepEqual(runs.map((r) => [r.pushed, !!r.running]).sort(), [[0, true], [4, false]]);
   assert.equal(s.events().length, 4);
   // What came back from the calendar is known: nothing new on either side.
   const again = await sync.syncCalendarMapping(mapping);
@@ -833,6 +834,105 @@ test("too many requests, a failing server and a refused sign-in end the run", as
     // The first one with its repeats, no other.
     assert.equal(writes, 5);
     assert.ok(Number((await stateOf(s.pageId))[1]) > 0);
+  }
+  await act({ action: "calendarSync.unmap", id: mapping });
+});
+
+const syncingOf = async (pageId: string) => (await sync.calendarSyncStatus(owner, pageId)).mappings[0];
+const jobsOf = async () => (await all<{ label: string; status: string; progress: number }>("SELECT label,status,progress FROM background_jobs WHERE user_id=? AND kind='calendar' ORDER BY started_at", owner.id)).map((j) => ({ ...j }));
+
+test("the first sync is started and followed: all of it, counted from the start, and nobody starts it twice", async () => {
+  const s = await pair("Erster Abgleich", some(8));
+  mock.putEvent(s.cal, "one.ics", ics(["BEGIN:VEVENT", "UID:one", `DTSTART;VALUE=DATE:${compact(soon(20))}`, "SUMMARY:Von dort 1", "END:VEVENT"]));
+  mock.putEvent(s.cal, "two.ics", ics(["BEGIN:VEVENT", "UID:two", `DTSTART;VALUE=DATE:${compact(soon(21))}`, "SUMMARY:Von dort 2", "END:VEVENT"]));
+  const mapping = await s.map();
+  const tasks: (() => Promise<void>)[] = [];
+  const schedule = (task: () => Promise<void>) => void tasks.push(task);
+  mock.requests.length = 0;
+  const before = await sync.startOwnSync(owner, { id: mapping }, schedule);
+  // Answered before the calendar was asked for anything; pressed again, it stays one run.
+  assert.deepEqual([before, mock.requests.length, tasks.length], [{ lastSyncAt: null, failures: 0 }, 0, 1]);
+  assert.deepEqual((await syncingOf(s.pageId)).syncing, { done: null, total: null });
+  assert.equal(syncEnd(before, await syncingOf(s.pageId)), null);
+  assert.deepEqual(await sync.startOwnSync(owner, { id: mapping }, schedule), before);
+  await sync.syncDueCalendars();
+  assert.deepEqual([tasks.length, mock.requests.length], [1, 0]);
+
+  // Three records a round: the run goes on until all are there.
+  const clock = Date.now;
+  let ahead = 0;
+  const seen: [number | null, number | null][] = [];
+  mock.options.beforeWrite = async () => {
+    const m = await syncingOf(s.pageId);
+    seen.push([m.syncing!.done, m.syncing!.total]);
+    assert.equal(syncEnd(before, m), null);
+    ahead += 3000;
+  };
+  Date.now = () => clock() + ahead;
+  sync.calendarSyncTesting({ pushes: 3 });
+  try {
+    await tasks[0]();
+  } finally {
+    Date.now = clock;
+    sync.calendarSyncTesting({ pushes: null });
+    delete mock.options.beforeWrite;
+  }
+  assert.equal(s.events().length, 10);
+  assert.equal((await s.titles()).length, 10);
+  // The two events that came in, then the records one by one, of ten all along.
+  assert.deepEqual(seen.slice(1), [3, 4, 5, 6, 7, 8, 9].map((done) => [done, 10]));
+  const end = await syncingOf(s.pageId);
+  assert.deepEqual([end.syncing, end.events, syncEnd(before, end)], [null, 10, "done"]);
+  assert.deepEqual(await jobsOf(), [{ label: "Erster Abgleich", status: "done", progress: 1 }]);
+  assert.ok(end.nextAt > Date.now() + 60_000);
+
+  // "Jetzt synchronisieren" later is no job; an error is known by the status.
+  const later = await sync.startOwnSync(owner, { id: mapping }, schedule);
+  assert.equal(later.lastSyncAt, end.lastSyncAt);
+  mock.password = "anders";
+  try {
+    await tasks[1]();
+  } finally {
+    mock.password = password;
+  }
+  const failed = await syncingOf(s.pageId);
+  assert.deepEqual([syncEnd(later, failed), failed.lastSyncAt, (await jobsOf()).length], ["failed", end.lastSyncAt, 1]);
+  assert.match(failed.lastError!, /abgelehnt/);
+
+  // Somebody else's, and one that is gone.
+  await assert.rejects(sync.startOwnSync(await user("Fremd"), { id: mapping }, schedule), /nicht gefunden/);
+  await act({ action: "calendarSync.unmap", id: mapping });
+  assert.equal(syncEnd(later, await syncingOf(s.pageId)), "ended");
+});
+
+test("a round that does not reach all records leaves the rest due at once; a start that fails keeps nothing", async () => {
+  const s = await pair("Rest", some(5));
+  const mapping = await s.map();
+  await assert.rejects(
+    sync.startOwnSync(owner, { id: mapping }, () => {
+      throw new Error("no request");
+    }),
+    /no request/,
+  );
+  assert.equal((await syncingOf(s.pageId)).syncing, null);
+  await run("DELETE FROM background_jobs WHERE label='Rest'");
+  sync.calendarSyncTesting({ pushes: 3 });
+  try {
+    const first = await sync.syncCalendarMapping(mapping);
+    assert.deepEqual([first.pushed, first.more], [3, true]);
+    assert.ok((await syncingOf(s.pageId)).nextAt <= Date.now());
+    await sync.syncDueCalendars();
+    assert.equal(s.events().length, 5);
+    assert.ok((await syncingOf(s.pageId)).nextAt > Date.now());
+    // Nothing gets through: no hurry.
+    for (const r of s.rows) await act({ action: "row.update", pageId: s.pageId, rowId: r, version: await version(r), cells: { title: "Neu" } });
+    mock.options.refuse = () => 412;
+    const none = await sync.syncCalendarMapping(mapping);
+    assert.deepEqual([none.pushed, none.more], [0, undefined]);
+    assert.ok((await syncingOf(s.pageId)).nextAt > Date.now());
+  } finally {
+    sync.calendarSyncTesting({ pushes: null });
+    delete mock.options.refuse;
   }
   await act({ action: "calendarSync.unmap", id: mapping });
 });

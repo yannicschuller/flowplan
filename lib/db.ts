@@ -2359,11 +2359,13 @@ function migrate(d: DatabaseSync) {
   globalDb.flowplanSchema = SCHEMA_VERSION;
 }
 // calendar_sync_mappings.lease: until when the run `run_id` has the mapping
-// for itself (ms; 0: none runs).
+// for itself (ms; 0: none runs). progress: how far that run is, as JSON
+// {"done","total"}; NULL: not known yet.
 function migrateCalendarSyncRuns(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(calendar_sync_mappings)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("lease")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN lease INTEGER NOT NULL DEFAULT 0");
   if (!columns.includes("run_id")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN run_id TEXT");
+  if (!columns.includes("progress")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN progress TEXT");
 }
 // `secret`: the link, sealed (whoever has it reads the calendar); `host` is
 // what the settings show of it.

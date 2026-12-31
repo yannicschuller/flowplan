@@ -49,7 +49,7 @@ export type MockOptions = {
   putEtag?: (etag: string) => string;
   // Called before a PUT or DELETE of an event is handled: a change "in the
   // calendar app" between Flowplan's sync and its write.
-  beforeWrite?: (method: string, calendar: string, file: string) => void;
+  beforeWrite?: (method: string, calendar: string, file: string) => void | Promise<void>;
   // The principal's calendar-user-address-set (RFC 6638, #1035): the
   // addresses the account is known by (mailto: hrefs); none when unset.
   addresses?: string[];
@@ -122,11 +122,7 @@ export class CalDavMock {
       const chunks: Buffer[] = [];
       req.on("data", (c: Buffer) => chunks.push(c));
       req.on("end", () => {
-        try {
-          this.handle(req, res, Buffer.concat(chunks).toString("utf8"));
-        } catch (error) {
-          res.writeHead(500).end(String(error));
-        }
+        this.handle(req, res, Buffer.concat(chunks).toString("utf8")).catch((error) => res.writeHead(500).end(String(error)));
       });
     });
     await new Promise<void>((resolve) => this.server!.listen(0, "127.0.0.1", resolve));
@@ -137,7 +133,7 @@ export class CalDavMock {
     this.server = null;
   }
 
-  private handle(req: IncomingMessage, res: ServerResponse, body: string) {
+  private async handle(req: IncomingMessage, res: ServerResponse, body: string) {
     const url = new URL(req.url || "/", this.origin);
     const path = decodeURIComponent(url.pathname);
     const expected = `Basic ${Buffer.from(`${this.username}:${this.password}`).toString("base64")}`;
@@ -236,7 +232,7 @@ export class CalDavMock {
     if (req.method === "PROPFIND") return existing ? send(207, multistatus(ok(path, `<D:getetag>${esc(existing.etag)}</D:getetag>`))) : send(404);
     if (!cal.writable) return send(403);
     if (req.method === "PUT" || req.method === "DELETE") {
-      this.options.beforeWrite?.(req.method, id, file);
+      await this.options.beforeWrite?.(req.method, id, file);
       existing = cal.events.get(file);
       const refused = this.options.refuse?.(req.method, file, req.method === "PUT" ? body : existing?.ics || "");
       if (refused) return send(refused);

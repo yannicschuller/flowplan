@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Field, View } from "../lib/types";
-import { initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping, type CalendarSyncStatus } from "../lib/calendar-sync-view";
+import { initialSyncView, mappingState, sameCalendar, syncDialogState, syncEnd, type CalendarSyncMapping, type CalendarSyncStatus } from "../lib/calendar-sync-view";
 
 const fields = [
   { id: "title", name: "Name", type: "text" },
@@ -90,4 +90,22 @@ test("states: error with the last message, paused for a trashed database; calend
   // A view without a date is not offered.
   const undated = [{ ...view("x", "X", "table"), dateField: "title" } as View];
   assert.deepEqual(syncDialogState({ status: status(), pageId: "p1", fields, views: undated, viewId: "", connectionId: "c1", calendarId: "" }).dated, []);
+});
+
+test("the end of a started sync: known by what changed since, not by what the last run left", () => {
+  const first = { lastSyncAt: null, failures: 0 };
+  // Running, or cut off before it wrote anything.
+  assert.equal(syncEnd(first, mapping({ lastSyncAt: null, syncing: { done: 120, total: 300 } })), null);
+  assert.equal(syncEnd(first, mapping({ lastSyncAt: null })), null);
+  // A long one has a round behind it and still runs.
+  assert.equal(syncEnd(first, mapping({ lastSyncAt: 5, syncing: { done: 500, total: 1200 } })), null);
+  assert.equal(syncEnd(first, mapping({ lastSyncAt: 5 })), "done");
+  assert.equal(syncEnd(first, mapping({ lastSyncAt: null, failures: 1, lastError: "Nein" })), "failed");
+  // "Sync now": the last sync is known already, and so is an older error.
+  const later = { lastSyncAt: 5, failures: 2 };
+  assert.equal(syncEnd(later, mapping({ lastSyncAt: 5, failures: 2, lastError: "Nein" })), null);
+  assert.equal(syncEnd(later, mapping({ lastSyncAt: 5, failures: 3, lastError: "Nein" })), "failed");
+  assert.equal(syncEnd(later, mapping({ lastSyncAt: 9 })), "done");
+  // Ended by the person, or disconnected.
+  assert.equal(syncEnd(later, undefined), "ended");
 });

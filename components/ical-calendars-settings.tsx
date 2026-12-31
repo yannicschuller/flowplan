@@ -15,7 +15,7 @@ import { showToast } from "./toast";
 import { api } from "./ui";
 import type { IcalSubscriptionView } from "@/lib/calendar-sync-view";
 
-export function IcalCalendarRows({ subscriptions, load, onError }: { subscriptions: IcalSubscriptionView[]; load: () => Promise<void>; onError: (message: string) => void }) {
+export function IcalCalendarRows({ subscriptions, load, onError }: { subscriptions: IcalSubscriptionView[]; load: () => Promise<unknown>; onError: (message: string) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   if (!subscriptions.length) return null;

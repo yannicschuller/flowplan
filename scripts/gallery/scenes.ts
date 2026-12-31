@@ -7048,7 +7048,7 @@ const databaseScenes: Scene[] = [
     id: "settings-connections-calendars",
     group: "Settings",
     title: "Calendars & issues – connected calendars and the iPhone picker",
-    covers: ["components/calendar-connections.tsx", "components/ical-calendars-settings.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
+    covers: ["components/calendar-connections.tsx", "components/calendar-sync-status.tsx", "components/ical-calendars-settings.tsx", "components/device-calendars-settings.tsx", "components/caldav-profile.tsx", "components/settings/user/connections.tsx"],
     steps: async (page, ctx) => {
       const hour = 3_600_000,
         now = Date.now();
@@ -7086,7 +7086,8 @@ const databaseScenes: Scene[] = [
             ],
             mappings: [
               mapping("m1", "c-google", "Team calendar", "Month", "Work"),
-              mapping("m2", "c-google", "Roadmap", "Releases", "Releases"),
+              // Its first sync, under way.
+              mapping("m2", "c-google", "Roadmap", "Releases", "Releases", { lastSyncAt: null, events: 120, syncing: { done: 120, total: 300 } }),
               mapping("m3", "c-caldav", "Private", "Calendar", "Personal", { lastError: "The server refused the sign-in (401).", failures: 3, nextAt: now + hour }),
             ],
             subscriptions: [
@@ -7234,6 +7235,49 @@ const databaseScenes: Scene[] = [
       await wizard.getByRole("button", { name: "Next", exact: true }).click();
       await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
       await wizard.getByLabel("Name of the database").waitFor();
+    },
+  },
+  // The end of the steps while the first sync runs on the server; saving and
+  // syncing are made up as well.
+  {
+    id: "calendar-connect-first-sync",
+    group: "Dialogs",
+    title: "Connect a calendar: the first sync",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "components/calendar-sync-status.tsx"],
+    steps: async (page) => {
+      const connectionId = "00000000-0000-4000-8000-000000001752",
+        id = "00000000-0000-4000-8000-000000001753";
+      let saved = false;
+      await page.route("**/api/calendar-sync/status", (route) =>
+        route.fulfill({
+          json: {
+            providers: [{ id: "caldav", configured: true }],
+            connections: [{ id: connectionId, provider: "caldav", account: "anna@cloud.example.org", lastError: null, createdAt: 0, sync: true }],
+            mappings: saved
+              ? [{ id, connectionId, pageId: id, pageTitle: "Work", pageDeleted: false, viewId: "calendar", viewName: "Calendar", viewMissing: false, calendarId: "/cal/work/", calendarName: "Work", lastSyncAt: null, lastError: null, failures: 0, nextAt: 0, events: 120, unsynced: {}, syncing: { done: 120, total: 300 } }]
+              : [],
+          },
+        }),
+      );
+      await page.route("**/api/calendar-sync/calendars?*", (route) => route.fulfill({ json: { calendars: [{ id: "/cal/work/", name: "Work", primary: true }] } }));
+      await page.route("**/api/command", (route) => {
+        if ((route.request().postDataJSON() as { action?: string }).action !== "calendarSync.map") return route.continue();
+        saved = true;
+        return route.fulfill({ json: { id } });
+      });
+      await page.route("**/api/calendar-sync/run", (route) => route.fulfill({ json: { lastSyncAt: null, failures: 0 } }));
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="account"]').click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Calendar", exact: true }).waitFor();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("combobox", { name: "Database", exact: true }).selectOption("new");
+      await wizard.getByLabel("Name of the database").waitFor();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByRole("button", { name: "Connect", exact: true }).click();
+      await wizard.getByText("120 of 300").waitFor();
     },
   },
   {

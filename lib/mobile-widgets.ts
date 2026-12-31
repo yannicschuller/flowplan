@@ -1270,7 +1270,7 @@ async function focusData(ctx: Context) {
 async function jobsData(ctx: Context) {
   const jobs = await personJobs(ctx.user);
   const name = (kind: string) =>
-    kind === "import" ? ct("Import", "Import||section") : kind === "export" ? ct("Export", "Export||section") : kind === "archive" ? ct("Archiv", "Archive||job") : ct("Git-Export", "Git export");
+    kind === "import" ? ct("Import", "Import||section") : kind === "export" ? ct("Export", "Export||section") : kind === "archive" ? ct("Archiv", "Archive||job") : kind === "calendar" ? ct("Kalender-Sync", "Calendar sync") : ct("Git-Export", "Git export");
   return {
     title: ct("Laufende Aufgaben", "Running jobs"),
     running: jobs.filter((j) => j.status === "running").length,

@@ -1,10 +1,11 @@
 // Long-running work a person started – imports (Notion/Confluence/Evernote/
 // Obsidian/Google Docs, ZIP, Jira/Trello, Markdown records, Flowplan
-// archives), exports (Markdown, archive) and the Git export of a space –
-// as small entries with a progress, so the mobile app can show them as a
-// Live Activity (lib/mobile-widgets.ts, kind "jobs"). The work itself runs
-// where it always ran (in its request); this only records that it runs –
-// except work started with launchJob, which runs after its request answered.
+// archives), exports (Markdown, archive), the Git export of a space and the
+// first sync of a calendar – as small entries with a progress, so the mobile
+// app can show them as a Live Activity (lib/mobile-widgets.ts, kind "jobs").
+// The work itself runs where it always ran (in its request); this only
+// records that it runs – except work started with launchJob, which runs after
+// its request answered.
 //
 // Progress is a share between 0 and 1, or null when the work cannot tell
 // (the app then shows an indeterminate bar). Code deep inside a job reports
@@ -31,7 +32,7 @@ import { hasPeers } from "./cluster/processes";
 import { captureJobError } from "./error-details";
 import { measureNative } from "./native-memory";
 
-export const jobKinds = ["import", "export", "archive", "git"] as const;
+export const jobKinds = ["import", "export", "archive", "git", "calendar"] as const;
 export type JobKind = (typeof jobKinds)[number];
 
 const KEEP_MS = 24 * 3_600_000;
