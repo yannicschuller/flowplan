@@ -3062,6 +3062,7 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat dir eine Aufgabe in „(.+)“ gegeben: ([\s\S]*)$/, "$1 gave you a task in “$2”: $3"],
   [/^Heute fällig: ([\s\S]*) \(„(.+)“\)$/, "Due today: $1 (“$2”)"],
   [/^Hochladen: HTTP (\d+)$/, "Upload: HTTP $1"],
+  [/^Hochladen: (.+)$/, "Upload: $1"],
   [/^Liste der Exporte: HTTP (\d+)$/, "List of exports: HTTP $1"],
   [/^Maximal (\d+) Einträge je Import\.$/, "At most $1 records per import."],
   [/^(.+): Datensatz zu groß\.$/, "$1: record too large."],

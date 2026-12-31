@@ -83,6 +83,7 @@ test("backups go to the SFTP server, with the files, keeping the newest N", asyn
   // The scheduled backup sends the same copy to SFTP as well.
   const local = await runScheduledBackup(start);
   assert.equal(local.error, null);
+  assert.equal(local.sftp?.error, null);
   assert.equal((await scheduledBackupStatus()).sftp.last?.error, null);
   assert.deepEqual(remoteFiles(), ["flowplan-2026-11-06-03-00.sqlite"]);
   assert.equal(readFileSync(join(remote, "sicherungen/flowplan/uploads", kept), "utf8"), "Anhang");
@@ -181,6 +182,10 @@ test("a changed host key stops the backups until it is confirmed again", async (
   const before = server.logins;
   const result = await backup.runSftpBackup(Date.UTC(2026, 10, 7, 3, 0));
   assert.match(result.error!, /Hostschlüssel.*geändert/);
+  // The scheduled run says so too: its own copy is made, the SFTP one is not.
+  const scheduled = await runScheduledBackup(Date.UTC(2026, 10, 7, 3, 30));
+  assert.equal(scheduled.error, null);
+  assert.match(scheduled.sftp!.error!, /Hostschlüssel.*geändert/);
   assert.equal(server.logins, before, "nothing was sent to the changed server");
   assert.equal(remoteFiles().length, 2);
   const seen = await backup.testSftpBackup();

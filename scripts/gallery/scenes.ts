@@ -4264,7 +4264,7 @@ const pages: Scene[] = [
     id: "admin-backup-verify",
     group: "Admin",
     title: "Backups – overview and a verified backup",
-    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "app/backup-restore.css"],
+    covers: ["components/settings/admin/backup-catalog.tsx", "components/settings/admin/storage.tsx", "components/settings/admin/backup-now.ts", "app/backup-restore.css"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/storage");
       await button(page, "Back up now").click();
@@ -4328,7 +4328,7 @@ const pages: Scene[] = [
     (s): Scene => ({
       ...s,
       group: "Admin",
-      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts"],
+      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts", "components/settings/admin/backup-now.ts"],
       steps: async (page, ctx) => {
         await busyMonitoring(page);
         await ctx.open("#settings/instance/monitoring");

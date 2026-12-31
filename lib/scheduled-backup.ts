@@ -21,7 +21,7 @@ import { lastMarkdownExport, runMarkdownExports } from "./scheduled-markdown-exp
 import { encryptionEnabled } from "./encryption";
 import { backupName, beyondKeep, copyPath, databaseCopy, sweepCopies } from "./backup-copy";
 import { DELETED_UPLOADS, oldestBackup, parseDeleted, purgeable } from "./deleted-uploads";
-import { sendToSftp, sftpBackupActive, sftpBackupStatus } from "./sftp-backup";
+import { sendToSftp, sftpBackupActive, sftpBackupStatus, type SftpRun } from "./sftp-backup";
 import { runDueSpaceGitExports } from "./space-git-export";
 import { firstAccount } from "./local-auth";
 import { leaderDuty } from "./cluster/leader";
@@ -114,9 +114,12 @@ export function errorText(error: unknown): string {
 
 // The run going on (lib/run-lock.ts).
 const RUN = "scheduledBackupRun";
-export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
+// `sftp`: the outcome of the same copy's SFTP transfer, null when there was
+// none (no target, or its own run was going on).
+export type BackupOutcome = BackupRun & { sftp: SftpRun | null };
+export async function runScheduledBackup(now = Date.now()): Promise<BackupOutcome> {
   const lock = await acquireRun(RUN, { trigger: "backup" }, "Eine Sicherung läuft schon.");
-  let result: BackupRun | null = null;
+  let result: BackupOutcome | null = null;
   try {
     result = await backupOnce(now);
     return result;
@@ -124,7 +127,7 @@ export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
     await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
   }
 }
-async function backupOnce(now: number): Promise<BackupRun> {
+async function backupOnce(now: number): Promise<BackupOutcome> {
   const started = Date.now();
   const keep = Math.max(1, (await instanceSettings()).backupKeep ?? 14);
   let name = backupName(now, false);
@@ -133,6 +136,7 @@ async function backupOnce(now: number): Promise<BackupRun> {
   const copy = copyPath("scheduled");
   const config = storageConfig();
   let result: BackupRun;
+  let sftp: SftpRun | null = null;
   let made: Awaited<ReturnType<typeof databaseCopy>> | null = null;
   try {
     made = await databaseCopy(now, copy);
@@ -173,11 +177,11 @@ async function backupOnce(now: number): Promise<BackupRun> {
     await remember(result);
     // The same copy also goes to the SFTP server when one is set up; its
     // outcome is recorded on its own (lib/sftp-backup.ts).
-    if (made && existsSync(copy) && await sftpBackupActive()) await sendToSftp(made, now);
+    if (made && existsSync(copy) && await sftpBackupActive()) sftp = await sendToSftp(made, now);
   } finally {
     if (existsSync(copy)) rmSync(copy);
   }
-  return result;
+  return { ...result, sftp };
 }
 
 export async function scheduledBackupStatus() {
