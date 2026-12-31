@@ -558,15 +558,16 @@ async function fetchLocal(config: StorageConfig, key: string, path: string) {
 // and sealed part by part: the memory stays at about one part whatever the
 // file's size (uploads of up to 10 GB), and S3's limit of 5 GB per PUT does
 // not apply. At most LARGE_PUTS large files go up at once, so a queue full
-// of them cannot add up either. Downloads are streamed to a file and
+// of them cannot add up either; a backup goes before the files that wait for
+// their turn. Downloads are streamed to a file and
 // decrypted from there (unsealFile), never held in memory.
 export const SINGLE_PUT_BYTES = 16 * 1024 * 1024;
 export const PART_BYTES = 16 * 1024 * 1024;
 const LARGE_PUTS = 2;
 const largeSlots = globalThis as unknown as { flowplanLargePuts?: { active: number; waiting: (() => void)[] } };
-async function withLargeSlot<T>(fn: () => Promise<T>): Promise<T> {
+async function withLargeSlot<T>(fn: () => Promise<T>, first: boolean): Promise<T> {
   const slots = (largeSlots.flowplanLargePuts ??= { active: 0, waiting: [] });
-  while (slots.active >= LARGE_PUTS) await new Promise<void>((r) => slots.waiting.push(r));
+  while (slots.active >= LARGE_PUTS) await new Promise<void>((r) => (first ? slots.waiting.unshift(r) : slots.waiting.push(r)));
   slots.active++;
   try {
     return await fn();
@@ -661,7 +662,7 @@ export async function putObject(
       await aws(config).fetch(`${url}?${query}`, { method: "DELETE" }).catch(() => {});
       throw error;
     }
-  });
+  }, !!options.folder);
 }
 
 // Writes a fetched object to `target`, decrypted: streamed to `raw` first

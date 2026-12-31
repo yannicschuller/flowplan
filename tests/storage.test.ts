@@ -74,7 +74,7 @@ process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
 const { run, id, one, transaction } = await import("../lib/db");
-const { ensureLocal, storageStatus, kickStorage, queueUnmirrored, SINGLE_PUT_BYTES } = await import("../lib/storage");
+const { ensureLocal, storageStatus, kickStorage, putObject, queueUnmirrored, storageConfig, SINGLE_PUT_BYTES } = await import("../lib/storage");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const user = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", user, user, "S", "s@example.test");
@@ -273,8 +273,14 @@ test("large files under way do not hold up the small ones that come after them",
   const small = await addFile("klein");
   await until(() => objects.has(object(small)), "the small file passes");
   assert.ok(!large.some((key) => objects.has(object(key))));
+  // A backup does not wait for all of them.
+  const copy = join(dir, "copy.sqlite");
+  writeFileSync(copy, Buffer.alloc(SINGLE_PUT_BYTES + 5, 1));
+  const backup = putObject(storageConfig()!, "copy.sqlite", copy, undefined, { folder: "backups", sealed: false }).then(() => large.filter((key) => objects.has(object(key))).length);
   go();
   held.clear();
+  const passed = await backup;
+  assert.ok(passed <= 4, `after ${passed} of ${large.length} large files`);
   await until(() => large.every((key) => objects.get(object(key))?.length === SINGLE_PUT_BYTES + 5), "the large ones follow");
   await until(async () => (await one<{ n: number }>("SELECT count(*) n FROM storage_queue"))!.n === 0, "queue empty");
 });
