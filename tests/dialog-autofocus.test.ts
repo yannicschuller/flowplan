@@ -33,6 +33,21 @@ const { MathEditorDialog } = await import("../components/math-editor");
 const { DiagramEditorDialog } = await import("../components/mermaid-editor");
 const { default: EmojiPicker } = await import("../components/emoji-picker");
 
+// Browsers send "focusout", with where the focus goes, before it moves; the
+// record takes it back right there and the field never gets a "focusin".
+// happy-dom moves the focus first and hid that.
+const move = win.HTMLElement.prototype.focus;
+let calls = 0;
+win.HTMLElement.prototype.focus = function (this: InstanceType<typeof win.HTMLElement>) {
+  const call = ++calls,
+    before = win.document.activeElement;
+  if (before && before !== this && before !== win.document.body) {
+    before.dispatchEvent(new win.FocusEvent("focusout", { bubbles: true, relatedTarget: this as never }));
+    if (call !== calls) return;
+  }
+  move.call(this);
+};
+
 const wait = () => new Promise((done) => setTimeout(done, 20));
 const none = () => {};
 // Opens `dialog` from a text, in a record or on a page, and says what has
