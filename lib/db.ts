@@ -2348,11 +2348,25 @@ function migrate(d: DatabaseSync) {
   // the time zone a person's devices last reported, and sched_day_sent.
   // An older version would refuse and drop the new reminder.
   migrateAllDayReminders(d);
+  // Paired databases whose properties changed (lib/relation-sync.ts):
+  // relation_schema_changes. An older version ignores the table and checks
+  // every pair before each commit, so no new number.
+  migrateRelationSchemaChanges(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
+}
+// Noted by triggers, whoever writes: the properties of a database with a
+// two-way relation, and a new pair, whose sides are checked once.
+function migrateRelationSchemaChanges(d: DatabaseSync) {
+  const note = (page: string) => `INSERT INTO relation_schema_changes(page_id) VALUES(${page}) ON CONFLICT(page_id) DO NOTHING;`;
+  const paired = (page: string) => `EXISTS(SELECT 1 FROM relation_endpoints WHERE page_id=${page})`;
+  d.exec(`CREATE TABLE IF NOT EXISTS relation_schema_changes(page_id TEXT PRIMARY KEY);
+    CREATE TRIGGER IF NOT EXISTS relation_fields_update AFTER UPDATE OF fields ON databases WHEN OLD.fields!=NEW.fields AND ${paired("NEW.page_id")} BEGIN ${note("NEW.page_id")} END;
+    CREATE TRIGGER IF NOT EXISTS relation_fields_delete AFTER DELETE ON databases WHEN ${paired("OLD.page_id")} BEGIN ${note("OLD.page_id")} END;
+    CREATE TRIGGER IF NOT EXISTS relation_pair_insert AFTER INSERT ON two_way_relations BEGIN ${note("NEW.left_page")} END;`);
 }
 // `secret`: the link, sealed (whoever has it reads the calendar); `host` is
 // what the settings show of it.
