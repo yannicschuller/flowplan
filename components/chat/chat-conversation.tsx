@@ -242,7 +242,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     const id = existing?.id ?? crypto.randomUUID();
     if (sendAt) {
       try {
-        await api("/api/command", { action: "chat.schedule", channelId, ...(await contentOf(id, text)), ...(threadId ? { threadId, alsoChannel } : {}), attachments: files.map((f) => f.id), sendAt });
+        await api("/api/command", { action: "chat.schedule", channelId, messageId: id, ...(await contentOf(id, text)), ...(threadId ? { threadId, alsoChannel } : {}), attachments: files.map((f) => f.id), sendAt });
         loadScheduled();
         showToast({ text: t(`Wird am ${new Date(sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))} gesendet.`, `Will be sent on ${new Date(sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}.`) });
         return true;

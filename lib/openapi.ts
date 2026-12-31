@@ -3234,10 +3234,11 @@ export const commandActions: ActionDoc[] = [
   {
     action: "chat.schedule",
     summary: "Send a chat message later",
-    description: "The content as `chat.send` takes it, sent at `sendAt` (epoch milliseconds, one minute to a year ahead) as you – if you may still post there then, else it lapses. At most 100 waiting; GET /api/chat/scheduled?channel= lists yours, `chat.schedule.cancel` takes one back.",
+    description: "The content as `chat.send` takes it, sent at `sendAt` (epoch milliseconds, one minute to a year ahead) as you – if you may still post there then, else it lapses. `messageId` is the ID it is sent under; in encrypted spaces it is required, because the text is encrypted for this ID. At most 100 waiting; GET /api/chat/scheduled?channel= lists yours, `chat.schedule.cancel` takes one back.",
     input: z.object({
       action: z.literal("chat.schedule"),
       channelId: uuid,
+      messageId: uuid.optional(),
       sendAt: z.number().int(),
       text: z.string().max(8000).optional(),
       cipher: z.string().max(64000).optional(),
