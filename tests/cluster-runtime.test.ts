@@ -150,7 +150,7 @@ test("leader rounds outside cluster mode run as before", async () => {
   assert.equal(await leaderDuty("probe", async () => 42), 42);
 });
 
-test("a round longer than its interval does not run beside itself, on a single server either", async () => {
+test("a round longer than its interval does not run beside itself, on a single server either", { timeout: 10_000 }, async () => {
   let finish = () => {};
   let rounds = 0;
   const long = () => leaderDuty("probe-long", async () => {
