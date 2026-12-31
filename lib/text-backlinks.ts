@@ -3,7 +3,7 @@ import { pageRole } from "./permissions";
 import { rowRoleResolver } from "./row-access";
 import { journalLocked } from "./journal-extras";
 import { cellText } from "./cell-text";
-import { drainTextLinks, LINK_ID } from "./text-links";
+import { LINK_ID, refreshTextLinks } from "./text-links";
 import { withoutOwnRecordValues } from "./record-value-node";
 import type { Field, Identity, Page } from "./types";
 
@@ -35,7 +35,7 @@ export async function textBacklinks(
   options: { scan?: boolean } = {},
 ): Promise<TextBacklink[]> {
   const indexed = !options.scan && LINK_ID.test(target.id) && (!rowId || LINK_ID.test(rowId));
-  if (indexed) await drainTextLinks();
+  if (indexed) await refreshTextLinks();
   // In stored HTML the "&" before row= is written as "&amp;".
   const needle = rowId ? `row=${rowId}` : `#page=${target.id}`;
   // A record link counts when the text also names the record's database.

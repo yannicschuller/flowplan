@@ -25,6 +25,7 @@ import { hiddenFieldsFor } from "./field-access";
 import { journalLocked } from "./journal-extras";
 import { requireRow } from "./row-documents";
 import { refreshSearchIndex } from "./search-index";
+import { refreshTextLinks } from "./text-links";
 import { isShortTerm } from "./ai/chunks";
 import { titleMatch, titleWords, wordWeight } from "./title-words";
 import { entryOrder, textMatch } from "./search-store";
@@ -103,25 +104,26 @@ async function storedHtml(pageId: string, rowId: string | null) {
   const row = await one<{ html: string | null; content: string | null }>("SELECT d.html,r.content FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id=?", rowId);
   return row?.html ?? row?.content ?? "";
 }
-// Documents and record texts of the workspace that contain a link.
-async function linkingTo(workspaceId: string, needle: string, limit = 40) {
-  const like = `%${needle.replace(/[%_\\]/g, "\\$&")}%`;
+// Pages and records of the workspace whose text links to a page or record
+// (lib/text-links.ts), at most `limit` of each. CROSS JOIN: SQLite starts
+// with the links to the target, not with every page of the workspace.
+async function linkingTo(workspaceId: string, target: { pageId: string; rowId: string | null }, limit: number) {
+  const token = target.rowId ? `r:${target.rowId}` : `p:${target.pageId}`;
   return [
     ...await all<{ page_id: string; row_id: string }>(
-      "SELECT d.page_id,'' row_id FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND p.deleted_at IS NULL AND d.html LIKE ? ESCAPE '\\' LIMIT ?",
+      "SELECT l.page_id,'' row_id FROM text_links l CROSS JOIN pages p WHERE l.target=? AND l.row_id='' AND p.id=l.page_id AND p.workspace_id=? AND p.deleted_at IS NULL ORDER BY l.page_id LIMIT ?",
+      token,
       workspaceId,
-      like,
       limit,
     ),
     ...await all<{ page_id: string; row_id: string }>(
-      "SELECT r.page_id,r.id row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND p.deleted_at IS NULL AND d.html LIKE ? ESCAPE '\\' LIMIT ?",
+      "SELECT r.page_id,l.row_id FROM text_links l CROSS JOIN rows r CROSS JOIN pages p WHERE l.target=? AND l.page_id='' AND r.id=l.row_id AND p.id=r.page_id AND p.workspace_id=? AND p.deleted_at IS NULL ORDER BY l.row_id LIMIT ?",
+      token,
       workspaceId,
-      like,
       limit,
     ),
   ];
 }
-const linkNeedle = (pageId: string, rowId?: string | null) => (rowId ? `row=${rowId}` : `#page=${pageId}`);
 
 // Entries of pages and records only, no comments, files or messages; a
 // journal day's title is its date, which says nothing about its topic.
@@ -215,8 +217,9 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
   for (const target of targets.slice(0, 40)) add(target.pageId, target.rowId, 3, "link");
   // Pages linking here are not counted (#602): "Verlinkt von" right above
   // lists them already; one that is related for another reason still shows.
+  if (targets.length) await refreshTextLinks();
   for (const target of targets.slice(0, 8))
-    for (const source of await linkingTo(page.workspace_id, linkNeedle(target.pageId, target.rowId), 20)) add(source.page_id, source.row_id || null, 1.5, "shared-links");
+    for (const source of await linkingTo(page.workspace_id, target, 20)) add(source.page_id, source.row_id || null, 1.5, "shared-links");
 
   // Records: others in the same database with the same tags (only
   // properties the person may read).

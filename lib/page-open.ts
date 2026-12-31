@@ -29,7 +29,7 @@ import { underProtection } from "./protected-pages";
 import { isEncryptedPage } from "./e2ee-server";
 import { contentTag } from "./etag";
 import { offThread } from "./worker-pool";
-import { drainTextLinks } from "./text-links";
+import { refreshTextLinks } from "./text-links";
 import type { Identity } from "./types";
 
 // `body`: the JSON as UTF-8 – encoded in the worker, and moved to the
@@ -67,6 +67,6 @@ export async function openDatabase(user: Identity, pageId: string, presence: boo
   const { page: _page, ...activity } = (await withActivity(user, { page }, true)) as Record<string, unknown>;
   // The backlinks' table brought up to date here (it writes; the worker
   // takes it as it is).
-  await drainTextLinks();
+  await refreshTextLinks();
   return await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
 }
