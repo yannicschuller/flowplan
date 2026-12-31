@@ -19695,6 +19695,7 @@
     "– Dateien: Jede hochgeladene Datei geht direkt nach dem Speichern in den Bucket, gelöschte Dateien wandern dort nach /.deleted/uploads/ und werden erst entfernt, wenn keine aufbewahrte geplante Sicherung im Bucket sie mehr braucht, frühestens nach einem Tag (verzögertes Löschen). uploads/ bleibt Arbeitskopie – außer du hältst nur einen Teil der Dateien lokal. Fehlt dort eine Datei – neuer Host, verlorenes Volume –, holt Flowplan sie aus dem Bucket: beim Abruf sofort, alle übrigen im Hintergrund.",
     "– Datenbank: Litestream überträgt Änderungen der SQLite-Datei etwa im Sekundentakt nach /db. Startet der Container ohne Datenbank, stellt Litestream sie zuerst aus dem Bucket wieder her.",
     "Beim ersten Start mit S3 lädt Flowplan alle vorhandenen Dateien hoch. Den Fortschritt zeigen Einstellungen → Instanz → Speicher & Sicherung (Karten Sicherungen und Belegung, dazu die Verbindung und die Verteilung lokal/S3) und – mit FLOWPLAN_METRICS_TOKEN oder als Admin angemeldet – /api/health unter objectStorage.pending.",
+    "Ist der Bucket nicht erreichbar, versucht Flowplan es weiter, bis jede Datei dort liegt: zuerst nach Sekunden, dann in wachsenden Abständen bis zu einer Stunde, auch nach einem Neustart. So lange zeigt objectStorage.pending die ausstehenden Dateien. {since=0.18.0}",
     "Geeignet sind MinIO, Garage, SeaweedFS, AWS S3 und andere S3-kompatible Dienste."
    ]
   },
@@ -42585,6 +42586,7 @@
     "– Files: every uploaded file goes into the bucket right after saving, and deleted files move to /.deleted/uploads/ there; they are removed only once no kept scheduled backup in the bucket needs them, after one day at the earliest (delayed deletion). uploads/ stays the working copy – unless you keep only part of the files locally. If a file is missing there – a new host, a lost volume –, Flowplan fetches it from the bucket: right away when requested, all others in the background.",
     "– Database: Litestream transfers changes to the SQLite file to /db about every second. If the container starts without a database, Litestream first restores it from the bucket.",
     "On the first start with S3, Flowplan uploads all existing files. Settings → Instance → Storage & backup shows the progress, the connection and the split between local and S3 (cards Backups and Usage); with FLOWPLAN_METRICS_TOKEN, or signed in as an administrator, /api/health shows it under objectStorage.pending.",
+    "If the bucket cannot be reached, Flowplan keeps trying until every file is there: after seconds at first, then at growing intervals of up to an hour, also after a restart. Until then objectStorage.pending shows the files that are waiting. {since=0.18.0}",
     "MinIO, Garage, SeaweedFS, AWS S3 and other S3-compatible services are suitable."
    ]
   },

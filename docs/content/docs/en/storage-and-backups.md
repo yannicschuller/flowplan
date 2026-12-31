@@ -34,6 +34,8 @@ With `S3_BUCKET` and credentials (see [Configuration](/configuration-storage#s3-
 
 On the first start with S3, Flowplan uploads all existing files. **Settings → Instance → Storage & backup** shows the progress, the connection and the split between local and S3 (cards **Backups** and **Usage**); with `FLOWPLAN_METRICS_TOKEN`, or signed in as an administrator, `/api/health` shows it under `objectStorage.pending`.
 
+If the bucket cannot be reached, Flowplan keeps trying until every file is there: after seconds at first, then at growing intervals of up to an hour, also after a restart. Until then `objectStorage.pending` shows the files that are waiting. {since=0.18.0}
+
 MinIO, Garage, SeaweedFS, AWS S3 and other S3-compatible services are suitable.
 
 ### Keep only part of the files locally {since=0.11.0}
