@@ -313,6 +313,11 @@ test("file blocks and outside embeds survive read_page and update_page; ::file s
   const made = await html(fresh);
   assert.match(made, new RegExp(`data-pdf="${url(pdf)}" data-title="58 SST.pdf"[^>]*data-display="full"`));
   assert.match(made, /data-sheet-file="true" data-title="Tabelle"/);
+  // A PDF with all its pages (#2001), written and read back.
+  const stacked = await page("Flipcharts");
+  await ok(benMcp, "update_page", { pageId: stacked, markdown: `::file{id=${pdf} display=pages}` });
+  assert.match(await html(stacked), /class="pdf-block" data-display="pages"/);
+  assert.ok((await read(benMcp, stacked)).markdown.includes(`{id=${pdf} display=pages}`));
   assert.match(made, new RegExp(`<audio[^>]*src="${url(audio)}"`));
   assert.match(made, /<li>.*data-office-file/s);
 
@@ -324,6 +329,7 @@ test("file blocks and outside embeds survive read_page and update_page; ::file s
     ["::file[x.pdf]", /id=/],
     [`::file{id=${pdf} size=3}`, /size/],
     [`::file{id=${pdf} width=33}`, /33/],
+    [`::file{id=${sheet} display=pages}`, /PDF/],
     ["::embed{url=https://www.youtube-nocookie.com/embed/abcdefghijk}", /Einbettung|embed/],
   ] as const) {
     const refused = await call(benMcp, "update_page", { pageId: fresh, markdown });

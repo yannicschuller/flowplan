@@ -2080,6 +2080,17 @@ async function editorWith(page: Page, ctx: SceneContext, html: string, title = "
   return id;
 }
 
+// A document whose PDF shows all its pages (#2001).
+async function pdfPagesBlock(page: Page, ctx: SceneContext) {
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const buffer = samplePdf(Array.from({ length: 14 }, (_, i) => `Workshop flipchart ${i + 1}`));
+  const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "Flipcharts.pdf", mimeType: "application/pdf", buffer } } });
+  if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+  const { url } = (await response.json()) as { url: string };
+  await editorWith(page, ctx, `<p>What we collected in the workshop:</p><div data-pdf="${url}" data-title="Flipcharts.pdf" data-display="pages" class="pdf-block"><a href="${url}">Flipcharts.pdf</a></div>`, "Workshop");
+  await editor(page).locator('[data-pdf-page="1"][data-drawn]').waitFor({ timeout: 20_000 });
+}
+
 // The graph of the tickets and contacts databases, its choice still open.
 async function chooseInGraph(page: Page) {
   await page.getByRole("button", { name: /^Show: / }).click();
@@ -4636,6 +4647,34 @@ const editorScenes: Scene[] = [
       await blockMenu(page, "Alpha");
       await page.getByRole("menuitem", { name: "Color", exact: true }).hover();
       await page.getByRole("menu", { name: "Color" }).waitFor();
+    },
+  },
+  {
+    // #2001: a PDF block with its pages one below the other; the end of the
+    // first ten with the button for the rest.
+    id: "pdf-all-pages",
+    group: "Documents & editor",
+    title: "PDF block: all pages",
+    covers: ["components/pdf-pages.tsx", "components/pdf-node.tsx", "app/block-display.css"],
+    steps: async (page, ctx) => {
+      await pdfPagesBlock(page, ctx);
+      const more = editor(page).getByRole("button", { name: "Show all 14 pages" });
+      await more.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await editor(page).locator('[data-pdf-page="10"][data-drawn]').waitFor();
+    },
+  },
+  {
+    id: "pdf-display-menu",
+    group: "Documents & editor",
+    title: "PDF block: how it is shown",
+    devices: ["desktop"],
+    covers: ["components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await pdfPagesBlock(page, ctx);
+      await editor(page).locator(".pdf-block").hover({ position: { x: 20, y: 20 } });
+      await page.getByRole("button", { name: /^Block actions: Media/ }).click();
+      await page.getByRole("menuitem", { name: "Display", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "All pages" }).waitFor();
     },
   },
   {
