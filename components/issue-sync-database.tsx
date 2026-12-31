@@ -5,6 +5,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, GithubLogo, Plus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { ConfirmButton } from "./confirm-button";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -150,6 +151,14 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     } finally {
       setBusy(false);
     }
+  };
+  const disconnect = async () => {
+    const name = page.title || t("Ohne Titel", "Untitled");
+    const question = t(
+      `Synchronisierung von „${name}“ trennen? Die Zuordnung und die Verknüpfungen zwischen Einträgen und Issues werden gelöscht; Einträge und Issues bleiben.`,
+      `Disconnect the sync of “${name}”? The mapping and the links between records and issues are deleted; records and issues stay.`,
+    );
+    if (await confirmDanger(question, t("Trennen", "Disconnect"))) await work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }));
   };
   const done = database.settings?.done || null;
   const statusField = fields.find((f) => f.id === config.status?.field);
@@ -318,7 +327,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     </div>
   ) : null;
   // Without a saved mapping the entries stay for the next opening.
-  const unsaved = !busy && manage && !!status?.map && JSON.stringify([connectionId, entered, config]) !== JSON.stringify([status.map.connectionId, status.map.repos, { ...defaults(fields), ...status.map.config }]);
+  const unsaved = !busy && manage && !!status?.map && JSON.stringify([connectionId, entered, config]) !== JSON.stringify([status.map.connectionId, status.map.repos, { ...suggestedMapping(fields), ...status.map.config }]);
   return (
     <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal" dirty={unsaved}>
       {!status ? (
@@ -587,7 +596,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
           {manage && (
             <div className="modal-actions">
               {manage && status.map && (
-                <button type="button" className="button danger" disabled={busy} onClick={() => void work(() => api("/api/command", { action: "issueSync.unmap", pageId: page.id }))}>
+                <button type="button" className="button danger" disabled={busy} onClick={() => void disconnect()}>
                   {t("Trennen", "Disconnect")}
                 </button>
               )}

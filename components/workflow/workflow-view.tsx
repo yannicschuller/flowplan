@@ -37,7 +37,7 @@ import { StatusBadge } from "../settings-ui";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
 import { checkGraph, graphFingerprint, issueMessage, newNodeId, workflowGraphSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
 import { layeredLayout } from "@/lib/whiteboard-autolayout";
-import { freeLabel, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
+import { freeLabel, orderedNodes, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
 import { useWorkflowDraft } from "./use-draft";
 import { databasesOf, useDatabases } from "./use-databases";
 import { Palette } from "./palette";
@@ -312,8 +312,6 @@ function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { grap
     onInsert: noop,
     onConnectDialog: noop,
     onDuplicate: noop,
-    onUndo: noop,
-    onRedo: noop,
     onList: noop,
   };
   return (
@@ -420,7 +418,22 @@ function Editor(props: EditorProps) {
     const port = node ? nodeSpec(node.type)?.ports(node.config)[0] : undefined;
     return node && port ? { node: node.id, port } : null;
   };
+  // What had the focus goes with a deleted node or connection and with the
+  // closed panel: a node gets it, else the area around them.
+  const main = useRef<HTMLDivElement>(null);
+  const refocus = useRef<{ node?: string } | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    const id = refocus.current.node && CSS.escape(refocus.current.node);
+    refocus.current = null;
+    ((id && main.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"], [data-node="${id}"]`)) || main.current)?.focus();
+  });
   const deleteNode = (id: string) => {
+    const order = orderedNodes(graph);
+    const at = order.findIndex((n) => n.id === id);
+    refocus.current = { node: (order[at - 1] || order[at + 1])?.id };
+    // Its own undo step, also right after typing.
+    draft.stopCapturing();
     change((g) => ({ ...g, nodes: g.nodes.filter((n) => n.id !== id), edges: g.edges.filter((e) => e.from.node !== id && e.to.node !== id) }));
     if (selected === id) setSelected(null);
   };
@@ -460,11 +473,15 @@ function Editor(props: EditorProps) {
   };
 
   const key = (e: KeyboardEvent) => {
-    if (inField(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (shortcutLetter(e) === "l") {
-      setView((v) => (v === "canvas" ? "list" : "canvas"));
-      e.preventDefault();
-    }
+    if (inField(e.target) || e.altKey) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const k = shortcutLetter(e);
+    // Undo and redo from anywhere in the editor, the list and the panel too.
+    if (mod && k === "z" && !e.shiftKey) draft.undo();
+    else if (mod && (k === "y" || k === "z")) draft.redo();
+    else if (!mod && k === "l") setView((v) => (v === "canvas" ? "list" : "canvas"));
+    else return;
+    e.preventDefault();
   };
   const canvasProps: CanvasProps = {
     graph,
@@ -478,14 +495,15 @@ function Editor(props: EditorProps) {
     onMove: (moves) => change((g) => ({ ...g, nodes: g.nodes.map((n) => { const m = moves.find((x) => x.id === n.id); return m ? { ...n, position: { x: m.x, y: m.y } } : n; }) })),
     onConnect: connectNodes,
     onDeleteNode: deleteNode,
-    onDeleteEdge: (id) => change((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) })),
+    onDeleteEdge: (id) => {
+      refocus.current = { node: graph.edges.find((e) => e.id === id)?.from.node };
+      change((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) }));
+    },
     onAdd: (type, at) => addNode(type, at),
     onAppend: (id) => setAppend({ after: id }),
     onInsert: (edge) => setAppend({ after: null, edge }),
     onConnectDialog: setConnect,
     onDuplicate: duplicate,
-    onUndo: draft.undo,
-    onRedo: draft.redo,
     onList: () => setView("list"),
   };
   const saveText =
@@ -594,7 +612,7 @@ function Editor(props: EditorProps) {
             {palette && <Palette onPick={(type) => addNode(type, undefined, appendAfter(selected))} compact={narrow} />}
           </div>
         )}
-        <div className="wf-main">
+        <div className="wf-main" ref={main} tabIndex={-1}>
           {view === "canvas" ? (
             <Canvas {...canvasProps} />
           ) : (
@@ -633,7 +651,10 @@ function Editor(props: EditorProps) {
             editable={props.editable}
             onChange={(node) => change((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) }))}
             onDelete={() => deleteNode(selectedNode.id)}
-            onClose={() => setSelected(null)}
+            onClose={() => {
+              refocus.current = { node: selectedNode.id };
+              setSelected(null);
+            }}
           />
         )}
       </div>

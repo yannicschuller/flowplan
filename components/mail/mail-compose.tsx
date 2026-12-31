@@ -31,7 +31,7 @@ import { formatCombo } from "@/lib/keymap";
 import { appleOS, currentOS } from "@/lib/device-os";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
-import { dismissToast, showUndo } from "../toast";
+import { dismissToast, showToast, showUndo } from "../toast";
 import { Button, IconButton } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { mailAi, mailPlainText, useAiGate, type Tone } from "./mail-actions";
@@ -61,13 +61,12 @@ export type ComposeDraft = {
   answered: { folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
-  // Taken back from sending with changes that copy does not have.
+  // Written before – taken back from sending, or in no folder: saved without
+  // another change.
   unsaved?: boolean;
   showCc: boolean;
   // "Erinnern, wenn keine Antwort" after this many days (0: no).
   remindDays?: number;
-  // Put back with text that is stored nowhere yet.
-  unsaved?: boolean;
 };
 
 let serial = 0;
@@ -229,6 +228,7 @@ export function MailCompose({
   initial,
   onClose,
   onLost,
+  onReopen,
   onSend,
   onSchedule,
 }: {
@@ -236,6 +236,9 @@ export function MailCompose({
   // Gone from the screen – closed, or another mail in its place – and its
   // text could not be stored.
   onLost: (draft: ComposeDraft, error: unknown) => void;
+  // A discarded draft is wanted back; false when it cannot be opened now
+  // (another mail is being written, Mail was left).
+  onReopen: (draft: ComposeDraft) => boolean;
   // "Später senden …": the time is chosen by the caller (components/mail/organise-ui.tsx),
   // which calls `planned` once the mail waits for it.
   onSchedule?: (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount, planned: () => void) => void;
@@ -462,9 +465,18 @@ export function MailCompose({
   };
 
   const discard = async () => {
+    const written = draftRef.current;
     settled.current = true;
     changed.current = false;
     onClose();
+    if (account && (written !== initial || initial.saved || initial.unsaved))
+      showUndo(t("Entwurf verworfen.", "Draft discarded."), async () => {
+        if (onReopen({ ...written, key: newKey(), saved: null, unsaved: true })) return;
+        await runtime.saveDraft(account.id, draftMessage(written, account).message, null).then(
+          () => showToast({ text: t("Entwurf gespeichert", "Draft saved") }),
+          (e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)),
+        );
+      });
     // The copy an autosave under way is still writing goes, too.
     await savingRef.current;
     const saved = draftRef.current.saved;

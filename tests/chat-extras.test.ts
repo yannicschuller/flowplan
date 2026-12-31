@@ -83,6 +83,22 @@ test("messages sent later go as their writer, once, and lapse without the right"
   assert.equal((await act(ed, { action: "chat.schedule.cancel", id: again.id })).ok, true);
 });
 
+test("a cancelled message can be scheduled again from what the list said", async () => {
+  const g = await general(ed);
+  const root = await send(ed, g.id, "Thema");
+  const text = "Morgen <@" + vera.id + ">";
+  const planned = await act(ed, { action: "chat.schedule", channelId: g.id, text, threadId: root.id, alsoChannel: true, sendAt: Date.now() + 600_000 });
+  const mine = async () => (await extras.scheduledMessages(ed, g.id)).scheduled;
+  const [{ id: _, ...said }] = await mine();
+  assert.deepEqual({ text: said.text, threadId: said.threadId, alsoChannel: said.alsoChannel, attachments: said.attachments }, { text, threadId: root.id, alsoChannel: true, attachments: [] });
+  await act(ed, { action: "chat.schedule.cancel", id: planned.id });
+  assert.deepEqual(await mine(), []);
+  const { cipher: _none, ...content } = said;
+  const again = await act(ed, { action: "chat.schedule", channelId: g.id, ...content });
+  assert.deepEqual(await mine(), [{ id: again.id, ...said }]);
+  await act(ed, { action: "chat.schedule.cancel", id: again.id });
+});
+
 test("reminders become a notification about the message while it can be read", async () => {
   const g = await general(ed);
   const m = await send(ed, g.id, "Später lesen");

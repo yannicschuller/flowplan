@@ -53,6 +53,14 @@ test("journal settings confirmations show as a neutral notice in the dialog", as
   await expect(dialog).toBeVisible();
   await page.waitForTimeout(500);
   expect(await template()).toContain("Dankbar für");
+  // Another one takes its place at once; the one before is offered back.
+  await dialog.locator(".journal-preset").filter({ hasNotText: "Dankbarkeit & Fokus" }).first().click();
+  const replaced = page.locator(".toast", { hasText: /^Vorlage „.+“ gesetzt\./ });
+  await expect(replaced).toBeVisible();
+  expect(await template()).not.toContain("Dankbar für");
+  await replaced.locator("button", { hasText: "Rückgängig" }).click();
+  await expect.poll(template).toContain("Dankbar für");
+  await expect(dialog).toBeVisible();
   // Trackers put together but not saved: closing asks first.
   await dialog.getByRole("tab", { name: "Tracker" }).click();
   await dialog.getByRole("button", { name: "Sport" }).click();
@@ -101,6 +109,13 @@ test("workspace settings confirmations show as info toasts, not as errors", asyn
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link.startsWith(`${origin}/?invite=`)).toBe(true);
   expect(link.length).toBeGreaterThan(`${origin}/?invite=`.length);
+
+  // Withdrawing it asks, as withdrawing an invite link does: its link would stop working.
+  await invitation.getByRole("button", { name: `Einladung an ${email} zurückziehen` }).click();
+  const withdraw = page.getByRole("alertdialog", { name: `Einladung an ${email} zurückziehen? Ihr Link funktioniert danach nicht mehr.` });
+  await withdraw.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(withdraw).toHaveCount(0);
+  await expect(invitation).toBeVisible();
 
   // A Trello import (the import assistant): its result, then the new database opens.
   const name = `Trello ${info.project.name} ${Date.now()}`;

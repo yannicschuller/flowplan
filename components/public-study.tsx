@@ -8,8 +8,9 @@
 // a state in the browser: the session of this view in the app (#340).
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Cards, GraduationCap } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { Side } from "./study/card-parts";
 import { OcclusionImage } from "./study/occlusion-image";
@@ -106,6 +107,7 @@ export function PublicStudy({
   const [practice, setPractice] = useState(false);
   const [stored, setStored] = useState(false);
   const [status, setStatus] = useState("");
+  const list = useRef<HTMLOListElement>(null);
   // The script runs: cards turn with their button instead of <details>.
   const [live, setLive] = useState(false);
   useEffect(() => setLive(true), []);
@@ -121,7 +123,7 @@ export function PublicStudy({
     <section className="public-study" aria-label={t("Lernkarten", "Flashcards")}>
       <div className="public-study-bar">
         <div className="public-study-modes" role="group" aria-label={t("Lernen", "Study")}>
-          <button type="button" className="button compact" aria-pressed={!practice}>
+          <button type="button" className="button compact" aria-pressed={!practice} onClick={() => list.current?.scrollIntoView({ block: "start" })}>
             <Cards aria-hidden size={16} /> {t("Durchblättern", "Browse")}
           </button>
           <button type="button" className="button compact primary" aria-pressed={practice} disabled={!total} onClick={() => setPractice(true)}>
@@ -138,7 +140,8 @@ export function PublicStudy({
           <button
             type="button"
             className="text-button"
-            onClick={() => {
+            onClick={async () => {
+              if (!(await confirmDanger(t("Fortschritt löschen? Er liegt nur in diesem Browser und lässt sich nicht wiederherstellen.", "Delete your progress? It is kept in this browser only and cannot be restored."), t("Löschen", "Delete")))) return;
               try {
                 window.localStorage.removeItem(progressKey(token));
               } catch {}
@@ -154,7 +157,7 @@ export function PublicStudy({
         {status}
       </p>
       {cards.length ? (
-        <ol className="public-study-grid" start={first}>
+        <ol ref={list} className="public-study-grid" start={first}>
           {cards.map((card, i) => (
             <FlashCard key={`${card.rowId}:${card.sub}`} card={card} pageId={pageId} token={token} index={first + i} live={live} />
           ))}
@@ -179,7 +182,6 @@ export function PublicStudy({
             setPractice(false);
             read();
           }}
-          onCleared={() => setStatus(t("Fortschritt gelöscht.", "Progress deleted."))}
         />
       )}
     </section>

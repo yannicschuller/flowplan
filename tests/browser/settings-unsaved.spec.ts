@@ -98,15 +98,11 @@ test.describe("unsaved input in the settings", () => {
     const network = form.getByLabel("Netz", { exact: true });
     const block = form.getByRole("button", { name: "Netz sperren" });
     await network.fill("203.0.113.0,24", { timeout: LOAD });
-    const asked: string[] = [];
-    page.once("dialog", (dialog) => {
-      asked.push(dialog.message());
-      void dialog.accept();
-    });
     const refused = page.waitForResponse((r) => r.url().endsWith("/api/admin/security") && r.request().method() === "POST");
     await block.click();
+    await expect(ask).toContainText("Das ganze Netz 203.0.113.0,24 sperren? Das trifft alle Personen darin.");
+    await ask.getByRole("button", { name: "Netz sperren" }).click();
     expect((await refused).status()).toBe(400);
-    expect(asked).toEqual(["Das ganze Netz 203.0.113.0,24 sperren? Das trifft alle Personen darin."]);
     await expect(block).toBeEnabled();
     await expect(network).toHaveValue("203.0.113.0,24");
   });

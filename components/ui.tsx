@@ -193,8 +193,13 @@ export function Modal({
   subtitle,
   dirty = false,
   discardText,
+  question,
 }: {
   className?: string;
+  // Asks before something is lost for good, like confirmDanger (components/
+  // confirm-dialog.tsx), with more to show than its one line: the id of the
+  // text that asks. An alert dialog, the focus on its first button (Cancel).
+  question?: string;
   // Quieter words after the title ("Blatt 3"); not part of the dialog's name.
   subtitle?: string;
   actions?: ReactNode;
@@ -312,8 +317,9 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay" ref={overlay} />
         <Dialog.Content
+          role={question ? "alertdialog" : "dialog"}
           className={`modal ${wide ? "modal-wide" : ""}${sheet ? " modal-sheet" : ""} ${className}`}
-          aria-describedby={undefined}
+          aria-describedby={question}
           aria-labelledby={undefined}
           aria-label={name}
           aria-modal="true"
@@ -332,6 +338,10 @@ export function Modal({
             opener.current = markFocus(content.current);
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented) return;
+            if (question) {
+              event.preventDefault();
+              return content.current?.querySelector<HTMLElement>(".modal-actions .button")?.focus({ preventScroll: true });
+            }
             // A field with autoFocus had it already, and the dialog below (a
             // record) took it back: what was typed went nowhere (#2006).
             const field = content.current && focusedIn.get(content.current);

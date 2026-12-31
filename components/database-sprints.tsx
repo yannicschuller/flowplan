@@ -3,6 +3,7 @@ import { chartTextWidth } from "@/lib/chart-text";
 import { personIds } from "@/lib/person-values";
 import { useEffect, useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { Select } from "./select";
@@ -35,6 +36,7 @@ export function DatabaseSprints({
   pageId,
   database,
   rows,
+  allRows,
   members,
   editable,
   readOnlyFields,
@@ -43,7 +45,9 @@ export function DatabaseSprints({
 }: {
   pageId: string;
   database: Database;
+  // As the view filters them, and all of the database.
   rows: Row[];
+  allRows: Row[];
   members: Pick<User, "id" | "name">[];
   editable: boolean;
   readOnlyFields?: string[];
@@ -101,6 +105,17 @@ export function DatabaseSprints({
     if (!pointsField) return 1;
     const v = Number(r.cells[pointsField.id]);
     return Number.isFinite(v) && v > 0 ? v : 0;
+  };
+  // Its records are counted over the whole database: a filter of the view
+  // does not keep them in the sprint.
+  const remove = async (s: Sprint) => {
+    const n = allRows.filter((r) => sprintOf(r) === s.id).length;
+    const question = !n
+      ? t(`Sprint „${s.name}“ löschen? Er enthält keine Einträge.`, `Delete the sprint “${s.name}”? It has no records.`)
+      : n === 1
+        ? t(`Sprint „${s.name}“ löschen? 1 Eintrag geht zurück ins Backlog.`, `Delete the sprint “${s.name}”? 1 record goes back to the backlog.`)
+        : t(`Sprint „${s.name}“ löschen? ${n} Einträge gehen zurück ins Backlog.`, `Delete the sprint “${s.name}”? ${n} records go back to the backlog.`);
+    if (await confirmDanger(question, t("Löschen", "Delete"))) await run({ action: "sprint.delete", sprintId: s.id });
   };
   const open = sprints.filter((s) => s.state !== "closed");
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
@@ -285,7 +300,7 @@ export function DatabaseSprints({
                     <PencilSimple />
                   </button>
                   {s.state === "planned" && (
-                    <button className="icon-button" aria-label={t(`${s.name} löschen`, `Delete ${s.name}`)} disabled={busy} onClick={() => void run({ action: "sprint.delete", sprintId: s.id })}>
+                    <button className="icon-button" aria-label={t(`${s.name} löschen`, `Delete ${s.name}`)} disabled={busy} onClick={() => void remove(s)}>
                       <Trash />
                     </button>
                   )}

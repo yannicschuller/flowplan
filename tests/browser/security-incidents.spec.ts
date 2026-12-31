@@ -111,6 +111,18 @@ test("incidents: search, filters, pages of 20 and a deep link past the first pag
   await page.getByRole("link", { name: "Alle Vorfälle" }).click();
   await expect(search).toBeVisible();
 
+  // "Alle erledigt" asks in the app's own dialog, not in the browser's.
+  const native: string[] = [];
+  page.on("dialog", (dialog) => {
+    native.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await section.getByRole("button", { name: "Alle erledigt" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Alle offenen Vorfälle als erledigt markieren?" });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(native).toEqual([]);
+
   // Dark.
   await page.emulateMedia({ colorScheme: "dark" });
   await search.fill(marker);

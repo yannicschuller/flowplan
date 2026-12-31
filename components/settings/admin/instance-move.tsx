@@ -10,6 +10,7 @@ import { ArrowsClockwise, Truck } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { PreflightItem } from "@/lib/instance-move";
 import type { MoveProgress } from "@/lib/instance-move-pull";
+import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
 import { DangerZone, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
@@ -361,6 +362,13 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
               className="button"
               disabled={busy}
               onClick={async () => {
+                const ask = incoming.finalAt
+                  ? t(
+                      "Umzug abbrechen? Alles bisher Geholte wird gelöscht. Die alte Instanz bleibt schreibgeschützt, bis du es dort beendest.",
+                      "Cancel the move? Everything fetched so far is deleted. The old instance stays read-only until you end that there.",
+                    )
+                  : t("Umzug abbrechen? Alles bisher Geholte wird gelöscht; ein neuer Umzug beginnt von vorn.", "Cancel the move? Everything fetched so far is deleted; a new move starts from the beginning.");
+                if (!(await confirmDanger(ask, t("Umzug abbrechen", "Cancel the move"), { dismiss: t("Zurück", "Back") }))) return;
                 await run({ action: "cancel" });
                 setChecks(null);
                 setApplied(null);
@@ -428,7 +436,13 @@ function TargetSide({ status, act, load, onChange, onError }: { status: Status; 
             {incoming.finalAt || job?.kind === "final" ? (
               step(!!incoming.finalAt, job?.kind === "final")
             ) : (
-              <button type="button" className="button primary" disabled={busy || !!job || !incoming.firstCopyAt} onClick={() => void run({ action: "final" })}>
+              <button type="button" className="button primary" disabled={busy || !!job || !incoming.firstCopyAt} onClick={async () => {
+                const ask = t(
+                  "Die alte Instanz jetzt schreibschützen und den letzten Stand holen? Ab dann kann dort niemand mehr etwas ändern.",
+                  "Make the old instance read-only now and fetch the last state? From then on nobody can change anything there.",
+                );
+                if (await confirmAsk(ask, t("Schreibschützen und holen", "Make read-only and fetch"))) await run({ action: "final" });
+              }}>
                 {t("Schreibschützen und holen", "Make read-only and fetch")}
               </button>
             )}

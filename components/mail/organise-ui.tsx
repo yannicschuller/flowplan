@@ -23,6 +23,8 @@ import { accountLabel } from "@/lib/mail-app/accounts";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
 import { useT } from "../i18n";
 import { Select } from "../select";
+import { confirmAsk } from "../confirm-dialog";
+import { showUndo } from "../toast";
 import { Modal } from "../ui";
 import { Button, EmptyState, IconButton } from "../ui-kit";
 import { useChanged } from "../use-changed";
@@ -310,6 +312,31 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
       .catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot)))
       .finally(() => setBusy(""));
   };
+  const nameOf = (rule: FilterRule, index: number) => rule.name || t(`Regel ${index + 1}`, `Rule ${index + 1}`);
+  // Written back into the rules as they are when undo is chosen.
+  const remove = (rule: FilterRule, index: number) =>
+    run(`del:${rule.id}`, async () => {
+      await save(rules.filter((r) => r.id !== rule.id));
+      showUndo(t(`Regel „${nameOf(rule, index)}“ gelöscht.`, `Rule “${nameOf(rule, index)}” deleted.`), () =>
+        runtime
+          .update((c) => ({ ...c, organise: { ...c.organise, rules: [...c.organise.rules.slice(0, index), rule, ...c.organise.rules.slice(index)] } }))
+          .catch((e) => ctx.notifyError(mailErrorText(e, t, ctx.boot))),
+      );
+    });
+  const apply = async (rule: FilterRule, index: number) => {
+    const ask = t(
+      `„${nameOf(rule, index)}“ auf alle passenden Mails im Posteingang anwenden? ${summary(rule)}. Das lässt sich nicht rückgängig machen.`,
+      `Apply “${nameOf(rule, index)}” to all matching mail in the inbox? ${summary(rule)}. This cannot be undone.`,
+    );
+    if (!(await confirmAsk(ask, t("Anwenden", "Apply")))) return;
+    run(`apply:${rule.id}`, async () => {
+      setStatus("");
+      const accounts = rule.accountId ? [rule.accountId] : snapshot.accounts.map((a) => a.id);
+      let count = 0;
+      for (const id of accounts) count += await org.applyToExisting(rule, id);
+      setStatus(count === 1 ? t("Die Regel hat 1 Mail bearbeitet.", "The rule acted on 1 mail.") : t(`Die Regel hat ${count} Mails bearbeitet.`, `The rule acted on ${count} mails.`));
+    });
+  };
   const accountName = (id: string | null) => (id ? (runtime.account(id) ? accountLabel(runtime.account(id)!) : "?") : t("Alle Konten", "All accounts"));
   const summary = (r: FilterRule) => {
     const field = (f: RuleField) => fieldLabel(f, t);
@@ -357,7 +384,7 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
               <li key={rule.id} className="mail-rule" data-off={rule.enabled ? undefined : ""}>
                 <label className="checkbox-label mail-check">
                   <input type="checkbox" checked={rule.enabled} onChange={(e) => run(`on:${rule.id}`, () => save(rules.map((r) => (r.id === rule.id ? { ...r, enabled: e.target.checked } : r))))} />
-                  <span className="mail-rule-name">{rule.name || t(`Regel ${index + 1}`, `Rule ${index + 1}`)}</span>
+                  <span className="mail-rule-name">{nameOf(rule, index)}</span>
                 </label>
                 <span className="muted mail-rule-summary">
                   {accountName(rule.accountId)} · {summary(rule)}
@@ -368,23 +395,10 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
                   <Button size="sm" variant="ghost" onClick={() => setEditing(rule)}>
                     {t("Bearbeiten", "Edit")}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    loading={busy === `apply:${rule.id}`}
-                    onClick={() =>
-                      run(`apply:${rule.id}`, async () => {
-                        setStatus("");
-                        const accounts = rule.accountId ? [rule.accountId] : snapshot.accounts.map((a) => a.id);
-                        let count = 0;
-                        for (const id of accounts) count += await org.applyToExisting(rule, id);
-                        setStatus(count === 1 ? t("Die Regel hat 1 Mail bearbeitet.", "The rule acted on 1 mail.") : t(`Die Regel hat ${count} Mails bearbeitet.`, `The rule acted on ${count} mails.`));
-                      })
-                    }
-                  >
+                  <Button size="sm" variant="ghost" loading={busy === `apply:${rule.id}`} onClick={() => void apply(rule, index)}>
                     {t("Auf vorhandene Mails anwenden", "Apply to existing mail")}
                   </Button>
-                  <IconButton size="sm" label={t("Regel löschen", "Delete rule")} icon={<Trash size={14} />} onClick={() => run(`del:${rule.id}`, () => save(rules.filter((r) => r.id !== rule.id)))} />
+                  <IconButton size="sm" label={t("Regel löschen", "Delete rule")} icon={<Trash size={14} />} onClick={() => remove(rule, index)} />
                 </div>
               </li>
             ))}

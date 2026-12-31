@@ -118,10 +118,10 @@ export default function RoomsSection() {
                     className="icon-button ws-danger-icon"
                     aria-label={t(`${r.name} löschen`, `Delete ${r.name}`)}
                     onClick={async () => {
-                      const text = r.upcoming
+                      const bookings = r.upcoming
                         ? t(`Kommende Buchungen: ${r.upcoming}. Die Termine bleiben ohne Raum bestehen, wer sie organisiert, bekommt eine Nachricht.`, `Upcoming bookings: ${r.upcoming}. The events stay without a room, their organisers are told.`)
                         : t("Der Raum hat keine kommenden Buchungen.", "The room has no upcoming bookings.");
-                      if (await confirmDanger(text, t("Raum löschen", "Delete room"))) void post({ action: "delete", id: r.id });
+                      if (await confirmDanger(`${t(`Raum „${r.name}“ löschen?`, `Delete room “${r.name}”?`)} ${bookings}`, t("Raum löschen", "Delete room"))) void post({ action: "delete", id: r.id });
                     }}
                   >
                     <Trash size={16} aria-hidden />

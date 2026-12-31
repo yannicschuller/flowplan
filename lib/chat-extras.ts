@@ -116,12 +116,27 @@ export async function cancelScheduled(user: Identity, input: unknown) {
 }
 export async function scheduledMessages(user: Identity, channelId: string) {
   const { channel } = await requireChannel(user, channelId);
-  const rows = await all<{ id: string; text: string | null; cipher: string | null; thread_id: string | null; send_at: number }>(
-    "SELECT id,text,cipher,thread_id,send_at FROM chat_scheduled WHERE user_id=? AND channel_id=? ORDER BY send_at",
+  const rows = await all<{ id: string; text: string | null; cipher: string | null; thread_id: string | null; also_channel: number; mentions: string | null; attachments: string | null; send_at: number }>(
+    "SELECT id,text,cipher,thread_id,also_channel,mentions,attachments,send_at FROM chat_scheduled WHERE user_id=? AND channel_id=? ORDER BY send_at",
     user.id,
     channel.id,
   );
-  return { scheduled: rows.map((r) => ({ id: r.id, text: r.text, cipher: r.cipher, threadId: r.thread_id, sendAt: Number(r.send_at) })) };
+  // Everything `chat.schedule` takes: a message taken back can be planned again.
+  return {
+    scheduled: rows.map((r) => {
+      const mentions = r.mentions ? (JSON.parse(r.mentions) as { people: string[]; channel: boolean }) : null;
+      return {
+        id: r.id,
+        text: r.text,
+        cipher: r.cipher,
+        threadId: r.thread_id,
+        alsoChannel: !!r.also_channel,
+        ...(mentions ? { mentions: mentions.people, mentionsChannel: mentions.channel } : {}),
+        attachments: r.attachments ? (JSON.parse(r.attachments) as string[]) : [],
+        sendAt: Number(r.send_at),
+      };
+    }),
+  };
 }
 // Sends what is due, each as its writer with their rights of now; what
 // they may no longer send lapses. Returns how many went.

@@ -18,6 +18,7 @@ import {
   type TelegramLink,
 } from "@/lib/messenger-services";
 import { ConfirmButton } from "./confirm-button";
+import { confirmDanger } from "./confirm-dialog";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
@@ -127,7 +128,10 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
               className="button compact"
               disabled={!!busy}
               aria-label={t(`${messengerNames[target.service]} trennen`, `Disconnect ${messengerNames[target.service]}`)}
-              onClick={() => void act(target.id, { action: "remove", id: target.id })}
+              onClick={async () => {
+                const name = messengerNames[target.service];
+                if (await confirmDanger(t(`${name} trennen? Benachrichtigungen kommen dort nicht mehr an.`, `Disconnect ${name}? Notifications no longer arrive there.`), t("Trennen", "Disconnect"))) await act(target.id, { action: "remove", id: target.id });
+              }}
             >
               <Trash size={15} aria-hidden /> {t("Trennen", "Disconnect")}
             </button>

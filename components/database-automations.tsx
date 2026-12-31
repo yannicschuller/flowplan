@@ -4,6 +4,7 @@ import { NumberTextInput } from "./number-text-input";
 import { useState } from "react";
 import { formatClockTime } from "@/lib/clock";
 import { Lightning, Plus, Trash, PencilSimple, FlowArrow, ArrowSquareOut } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { api, reportError } from "./ui";
 import { Select } from "./select";
@@ -241,7 +242,11 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                     className="icon-button"
                     aria-label={t("Löschen", "Delete")}
                     disabled={busy}
-                    onClick={() => void store(rules.filter((r) => r.id !== rule.id))}
+                    onClick={async () => {
+                      const name = rule.name || t("Regel", "Rule");
+                      if (await confirmDanger(t(`Regel „${name}“ löschen? Sie läuft dann nicht mehr und lässt sich nicht wiederherstellen.`, `Delete the rule “${name}”? It no longer runs and cannot be restored.`), t("Löschen", "Delete")))
+                        void store(rules.filter((r) => r.id !== rule.id));
+                    }}
                   >
                     <Trash />
                   </button>

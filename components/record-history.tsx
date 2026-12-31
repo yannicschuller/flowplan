@@ -9,10 +9,10 @@
 // step; below "Anruf", "Treffen", "Notiz" note one by hand.
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowBendDownRight, CalendarBlank, ChatsCircle, CheckSquare, LockSimple, Note, PaperPlaneTilt, PencilSimple, Phone, Square, Trash, UsersThree } from "@phosphor-icons/react";
+import { confirmDanger, confirmDiscard } from "./confirm-dialog";
 import { useT } from "./i18n";
-import { confirmDiscard } from "./confirm-dialog";
+import { reportError } from "./ui";
 import { useReportDirty } from "./settings-draft";
-import { showNotice } from "./ui";
 import { useChanged } from "./use-changed";
 import { Button, IconButton } from "./ui-kit";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -36,6 +36,11 @@ const KIND_NAMES: Record<Kind, [string, string]> = {
   call: ["Anruf", "Call"],
   meeting: ["Treffen", "Meeting"],
   note: ["Notiz", "Note"],
+};
+// An entry with its day, for the names of its buttons and the question.
+const entryName = (e: RecordEntry, t: T) => {
+  const at = formatDateTime(new Date(e.at), LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  return e.kind === "call" ? t(`Anruf vom ${at}`, `call of ${at}`) : e.kind === "meeting" ? t(`Treffen vom ${at}`, `meeting of ${at}`) : t(`Notiz vom ${at}`, `note of ${at}`);
 };
 const KIND_ICONS = { call: Phone, meeting: UsersThree, note: Note };
 
@@ -111,6 +116,11 @@ export default function RecordHistory({
       }
       if (e.kind === "mail") continue;
       const Icon = KIND_ICONS[e.kind];
+      const name = entryName(e, t);
+      const remove = async () => {
+        if (!(await confirmDanger(t(`${name} löschen? Das lässt sich nicht rückgängig machen.`, `Delete the ${name}? This cannot be undone.`), t("Löschen", "Delete")))) return;
+        await changeRecordEntries({ action: "delete", pageId, rowId, entryId: e.id }).catch(reportError);
+      };
       list.push({
         ...place,
         node: (
@@ -122,13 +132,8 @@ export default function RecordHistory({
             </Line>
             {editable && (
               <span className="history-actions">
-                <IconButton size="sm" icon={<PencilSimple aria-hidden />} label={t("Bearbeiten", "Edit")} onClick={() => void openForm({ kind: e.kind as Kind, entry: e })} />
-                <IconButton
-                  size="sm"
-                  icon={<Trash aria-hidden />}
-                  label={t("Löschen", "Delete")}
-                  onClick={() => void changeRecordEntries({ action: "delete", pageId, rowId, entryId: e.id }).catch((error) => showNotice((error as Error).message))}
-                />
+                <IconButton size="sm" icon={<PencilSimple aria-hidden />} label={t(`${name} bearbeiten`, `Edit ${name}`)} onClick={() => void openForm({ kind: e.kind as Kind, entry: e })} />
+                <IconButton size="sm" icon={<Trash aria-hidden />} label={t(`${name} löschen`, `Delete ${name}`)} onClick={() => void remove()} />
               </span>
             )}
           </div>

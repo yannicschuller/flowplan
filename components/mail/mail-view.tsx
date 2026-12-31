@@ -402,6 +402,22 @@ function MailWorkspace({ place }: { place: MailPlace }) {
       .catch((error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" }));
   }, [cardWaiting, runtime, ctx, t]);
 
+  // A discarded draft wanted back opens here, unless another mail is being written.
+  const composing = useRef(false);
+  composing.current = !!compose;
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  const reopenDraft = (draft: ComposeDraft) => {
+    if (!shown.current || composing.current) return false;
+    setCompose(draft);
+    return true;
+  };
+
   // "Schreiben" on a record (#1439, lib/mail-known.ts): a new mail to its addresses.
   const [composeWaiting, setComposeWaiting] = useState(() => !!pendingMailCompose());
   useEffect(() => subscribeMailKnown(() => setComposeWaiting(!!pendingMailCompose())), []);
@@ -436,8 +452,6 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   );
   // Sending: the undo toast, and the draft back on "Rückgängig" or failure –
   // offered while another one is being written, or on another page.
-  const composing = useRef(false);
-  composing.current = !!compose;
   useEffect(() => {
     const failed = (here: boolean) => (job: SendJob, error: unknown) => {
       const text = mailErrorText(error, t, ctx.boot);
@@ -1127,6 +1141,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onLost={(draft, error) =>
             offerDraft({ draft, text: t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved."), detail: error ? mailErrorText(error, t, ctx.boot) : undefined, open: openDraft })
           }
+          onReopen={reopenDraft}
           onSend={onSend}
           onSchedule={org ? (draft, message, account, planned) => setSendLater({ draft, message, account, planned }) : undefined}
         />

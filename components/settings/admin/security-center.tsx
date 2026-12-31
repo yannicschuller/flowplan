@@ -16,7 +16,7 @@ import { securityDetail, securityKinds, securityRules, type SecurityKind, type S
 import { serverMessage } from "@/lib/server-message";
 import { securityPlaybooks, type PlaybookStep } from "@/lib/security-playbooks";
 import { useT } from "../../i18n";
-import { confirmDanger } from "../../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { showToast } from "../../toast";
 import { BarChart, Legend } from "../../charts";
@@ -38,9 +38,9 @@ type IncidentList = Overview["incidents"];
 type Incident = IncidentList["items"][number];
 type IncidentDetailData = Awaited<ReturnType<typeof securityIncident>>;
 type T = (de: string, en: string) => string;
-// A plain question (the browser asks) or, before a destructive action, the
-// themed one with the action's name on its button (components/confirm-dialog.tsx).
-type Question = string | { text: string; confirm: string };
+// Asked before the action, with its name on the button. `ask`: nothing is
+// lost for good, so the button is not red.
+type Question = { text: string; confirm: string; ask?: true };
 
 const URL = "/api/admin/security";
 const tone = (severity: string): Tone => (severity === "critical" ? "error" : severity === "warn" ? "warn" : "ok");
@@ -58,7 +58,7 @@ export default function SecurityCenterSection() {
   // worked ("Adresse für 24 Stunden gesperrt"). False when it was declined
   // or refused.
   const act = async (body: Record<string, unknown>, question?: Question, done?: string) => {
-    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return false;
+    if (question && !(await (question.ask ? confirmAsk : confirmDanger)(question.text, question.confirm))) return false;
     setBusy(true);
     try {
       live.setData(await api<Overview>(URL, body));
@@ -310,7 +310,7 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
       description={t("Was die Erkennungsregeln gefunden haben. Gleiches innerhalb eines Tages zählt beim selben Vorfall weiter.", "What the detection rules found. The same thing within a day counts on the same incident.")}
       actions={
         d.summary.openIncidents > 1 ? (
-          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "incident.resolveAll" }, t("Alle offenen Vorfälle als erledigt markieren?", "Mark all open incidents as resolved?"))}>
+          <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "incident.resolveAll" }, { text: t("Alle offenen Vorfälle als erledigt markieren?", "Mark all open incidents as resolved?"), confirm: t("Alle erledigt", "All resolved"), ask: true })}>
             {t("Alle erledigt", "All resolved")}
           </button>
         ) : undefined
@@ -487,7 +487,7 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
       type="button"
       className="text-button"
       disabled={busy}
-      onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End||sessions") })}
+      onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End||sessions"), ask: true })}
     >
       {t("Sitzungen beenden", "End sessions")}
     </button>
@@ -498,9 +498,9 @@ function DisableAccount({ actor, act, busy }: { actor: Actor; act: Act; busy: bo
   return (
     <button
       type="button"
-      className="text-button danger"
+      className="text-button"
       disabled={busy}
-      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable") })}
+      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable"), ask: true })}
     >
       {t("Konto sperren", "Disable account")}
     </button>
@@ -810,7 +810,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
           onClick={() =>
             void act(
               { action: "block.add", kind: "address", value: address, hours: 24, reason: "" },
-              t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."),
+              { text: t("Diese Adresse 24 Stunden sperren? Anfragen von ihr werden abgewiesen.", "Block this address for 24 hours? Its requests are refused."), confirm: t("Adresse sperren", "Block address"), ask: true },
               t("Adresse für 24 Stunden gesperrt.", "Address blocked for 24 hours."),
             )
           }
@@ -832,7 +832,7 @@ function BlockAddress({ address, network, blocked = NOT_BLOCKED, act, busy }: { 
             onClick={() =>
               void act(
                 { action: "block.add", kind: "network", value: network, hours: 24, reason: "" },
-                t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`),
+                { text: t(`Das ganze Netz ${network} 24 Stunden sperren? Das trifft alle Personen darin.`, `Block the whole network ${network} for 24 hours? This affects everyone in it.`), confirm: t("Netz sperren", "Block network"), ask: true },
                 t(`Netz ${network} für 24 Stunden gesperrt.`, `Network ${network} blocked for 24 hours.`),
               )
             }
@@ -1008,7 +1008,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions") })}>
+              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End||sessions"), ask: true })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -1159,7 +1159,7 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
           e.preventDefault();
           void act(
             { action: "block.add", kind: "network", value: network, hours: hours ? Number(hours) : null, reason },
-            t(`Das ganze Netz ${network.trim()} sperren? Das trifft alle Personen darin.`, `Block the whole network ${network.trim()}? This affects everyone in it.`),
+            { text: t(`Das ganze Netz ${network.trim()} sperren? Das trifft alle Personen darin.`, `Block the whole network ${network.trim()}? This affects everyone in it.`), confirm: t("Netz sperren", "Block network"), ask: true },
           ).then((worked) => worked && setNetwork(""));
         }}
       >

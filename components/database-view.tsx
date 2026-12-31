@@ -3026,12 +3026,15 @@ function DatabaseViewBody({
     // Who sets the default view expects to see it next time as well.
     if ((await updateSchema(fields, views.map((v) => ({ ...v, default: on && v.id === id ? true : undefined })))) && on && rememberView) keepView(page.id, id);
   }
+  // From the tab's menu and the view's settings; false: kept.
   async function deleteView(id: string) {
-    if (views.length < 2) return;
+    if (views.length < 2) return false;
     const gone = views.find((v) => v.id === id);
-    if (!gone || !(await confirmDanger(t(`Ansicht „${gone.name}“ löschen? Die Einträge bleiben erhalten.`, `Delete the view “${gone.name}”? The records are kept.`), t("Löschen", "Delete")))) return;
+    if (!gone || !(await confirmDanger(t(`Ansicht „${gone.name}“ löschen? Die Einträge bleiben erhalten.`, `Delete the view “${gone.name}”? The records are kept.`), t("Löschen", "Delete")))) return false;
     const rest = views.filter((v) => v.id !== id);
-    if (await updateSchema(fields, rest)) if (viewId === id) setViewId(rest[Math.max(0, views.indexOf(gone) - 1)].id);
+    if (!(await updateSchema(fields, rest))) return false;
+    if (viewId === id) setViewId(rest[Math.max(0, views.indexOf(gone) - 1)].id);
+    return true;
   }
   // A Flowlet for a view (#1318): the view is its first data source, and
   // properties of the same name are mapped already.
@@ -7180,6 +7183,7 @@ function DatabaseViewBody({
           pageId={page.id}
           database={data.database}
           rows={shown}
+          allRows={data.rows}
           members={members}
           editable={editable}
           readOnlyFields={data.readOnlyFields}
@@ -8208,11 +8212,7 @@ function DatabaseViewBody({
                         type="button"
                         className="button sd-danger-button"
                         onClick={async () => {
-                          await updateSchema(
-                            fields,
-                            data.database.views.filter((v) => v.id !== view.id),
-                          );
-                          setConfig(false);
+                          if (await deleteView(view.id)) setConfig(false);
                         }}
                       >
                         <Trash size={15} aria-hidden="true" />
@@ -9806,7 +9806,8 @@ function DatabaseViewBody({
           {t("Leeren Eintrag erstellen", "Create empty record")}
         </button>
         {data.rowTemplates?.map((template) => (
-          <div className="row-template-item" key={template.id}>
+          // A group: "Verwenden", "Bearbeiten" and "Standardvorlage" are named alike in each.
+          <div className="row-template-item" key={template.id} role="group" aria-label={template.name}>
             <strong>{template.name}</strong>
             <label className="checkbox-label">
               <input
@@ -9851,9 +9852,10 @@ function DatabaseViewBody({
               <button
                 className="icon-button danger"
                 title={t(`Vorlage ${template.name} löschen`, `Delete template ${template.name}`)}
-                onClick={() =>
-                  act({ action: "row.template.delete", templateId: template.id })
-                }
+                onClick={async () => {
+                  if (await confirmDanger(t(`Vorlage „${template.name}“ löschen? Ihre Eigenschaften und ihr Inhalt gehen verloren. Bereits erstellte Einträge bleiben erhalten.`, `Delete the template “${template.name}”? Its properties and content are lost. Records already created are kept.`), t("Löschen", "Delete")))
+                    void act({ action: "row.template.delete", templateId: template.id });
+                }}
               >
                 <Trash />
               </button>
@@ -10484,6 +10486,7 @@ function DatabaseViewBody({
           rowId={selected.id}
           title={cellText(selected.cells[fields[0]?.id || "title"])}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
+          restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setRowCoverPicker(false)}
           onSave={async (appearance) =>
             !!(await act({

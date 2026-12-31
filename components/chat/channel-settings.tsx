@@ -20,7 +20,8 @@ import { Archive, ArrowsClockwise, Bell, ClockCounterClockwise, Copy, FileText, 
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { Avatar, Modal, PageIcon, api, reportError } from "../ui";
-import { confirmDanger } from "../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../confirm-dialog";
+import { putBack, Select } from "../select";
 import { Switch, useSaveState, type SaveStatus } from "../settings-ui";
 import { ChoiceCards, Segmented, SettingsDialog, SettingsFooter, SettingsGroup, SettingsNote as Note, SettingsRow as Row, SettingsSection as Section, type SettingsSectionItem } from "../settings-dialog";
 import { patchChatList, useChatList } from "./chat-store";
@@ -30,7 +31,7 @@ import { PeoplePicker } from "../people-picker";
 import type { ChatContext } from "./chat-view";
 import { conversationTitle } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { SLOW_MODE_CHOICES, snoozeEnd, type CallRule, type MentionRule, type PostRule } from "@/lib/chat-rules";
+import { SLOW_MODE_CHOICES, deletesSooner, effectiveRetention, snoozeEnd, type CallRule, type MentionRule, type PostRule } from "@/lib/chat-rules";
 import type { ChannelSummary, NotifyLevel } from "@/lib/chat";
 import type { ChannelPerson } from "@/lib/chat-settings";
 import type { ChatWebhookView } from "@/lib/chat-webhooks";
@@ -268,7 +269,7 @@ function GeneralSection({
               { value: "private", title: t("Privat", "Private") },
             ]}
             onPick={(v) =>
-              confirmDanger(
+              confirmAsk(
                 v === "private"
                   ? t("Kanal privat machen? Mitglied wird, wer ihn schon geöffnet hat; alle anderen sehen ihn nicht mehr.", "Make the channel private? Everyone who has opened it becomes a member; nobody else sees it any more.")
                   : t("Kanal öffentlich machen? Alle, die den Bereich lesen dürfen, sehen dann seinen ganzen Verlauf.", "Make the channel public? Everyone who may read the space then sees its whole history."),
@@ -290,9 +291,9 @@ function GeneralSection({
             >
               <button
                 type="button"
-                className="button sd-danger-button"
+                className="button"
                 onClick={() =>
-                  void (channel.archived ? Promise.resolve(true) : confirmDanger(t("Diesen Kanal archivieren?", "Archive this channel?"), t("Archivieren", "Archive"))).then(async (ok) => {
+                  void (channel.archived ? Promise.resolve(true) : confirmAsk(t("Diesen Kanal archivieren?", "Archive this channel?"), t("Archivieren", "Archive"))).then(async (ok) => {
                     if (ok && (await update({ archived: !channel.archived })) && !channel.archived) onClose();
                   })
                 }
@@ -492,11 +493,11 @@ function MembersSection({
           ? t("Kanal-Admin", "Channel admin")
           : null;
   const leave = () =>
-    void confirmDanger(
-      channel.kind === "direct" || channel.private
-        ? t("Diese Unterhaltung verlassen?", "Leave this conversation?")
-        : t("Diesen Kanal verlassen? Du kannst ihm jederzeit wieder beitreten.", "Leave this channel? You can join it again at any time."),
-      t("Verlassen", "Leave"),
+    void (channel.kind === "direct"
+      ? confirmDanger(t("Diese Unterhaltung verlassen?", "Leave this conversation?"), t("Verlassen", "Leave"))
+      : channel.private
+        ? confirmDanger(t("Diesen Kanal verlassen? Er ist privat: Zurück kommst du nur, wenn dich jemand wieder hinzufügt.", "Leave this channel? It is private: you only get back when someone adds you again."), t("Verlassen", "Leave"))
+        : confirmAsk(t("Diesen Kanal verlassen? Du kannst ihm jederzeit wieder beitreten.", "Leave this channel? You can join it again at any time."), t("Verlassen", "Leave"))
     ).then(async (ok) => {
       if (!ok) return;
       try {
@@ -818,6 +819,18 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : n % 365 === 0 ? (n === 365 ? t("1 Jahr", "1 year") : t(`${n / 365} Jahre`, `${n / 365} years`)) : t(`${n} Tage`, `${n} days`));
   const workspaceText = workspaceDays === null ? t("für immer", "forever") : days(workspaceDays);
   const choices = [...new Set([...RETENTION_CHOICES, ...(channel.rules.retentionDays ? [channel.rules.retentionDays] : [])])].filter((d) => workspaceDays === null || d <= workspaceDays).sort((a, b) => a - b);
+  const kept = String(channel.rules.retentionDays ?? "");
+  // The worker deletes what is older for good at its next run.
+  const setRetention = async (select: HTMLSelectElement) => {
+    const retentionDays = select.value ? Number(select.value) : null;
+    const next = effectiveRetention(workspaceDays, retentionDays);
+    if (
+      deletesSooner(effectiveRetention(workspaceDays, channel.rules.retentionDays ?? null), next) &&
+      !(await confirmDanger(t(`Aufbewahrung auf ${days(next!)} verkürzen? Ältere Nachrichten dieses Kanals werden mit ihren Dateien endgültig gelöscht.`, `Shorten how long messages are kept to ${days(next!)}? Older messages of this channel are deleted for good, with their files.`), t("Verkürzen", "Shorten||retention")))
+    )
+      return putBack(select, kept);
+    await update({ retentionDays });
+  };
   const exportHref = (format: "md" | "json") => `/api/chat/export?channel=${channel.id}&format=${format}`;
   return (
     <Section title={t("Verlauf", "History")} hint={t("Wie lange Nachrichten bleiben, und der Verlauf als Datei.", "How long messages stay, and the history as a file.")} status={status}>
@@ -832,20 +845,14 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
                 : t("Das legen die Kanal-Admins fest, höchstens so lange wie der Arbeitsbereich.", "Channel admins set this, at most as long as the workspace.")
             }
           >
-            <select
-              id={`${id}-retention`}
-              className="input control-md"
-              value={channel.rules.retentionDays ?? ""}
-              disabled={!channel.mayAdmin}
-              onChange={(e) => void update({ retentionDays: e.target.value ? Number(e.target.value) : null })}
-            >
+            <Select id={`${id}-retention`} className="control-md" value={kept} disabled={!channel.mayAdmin} onChange={(e) => void setRetention(e.target)}>
               <option value="">{t("Wie der Arbeitsbereich", "As the workspace")}</option>
               {choices.map((d) => (
                 <option key={d} value={d}>
                   {days(d)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Row>
         </SettingsGroup>
       )}
