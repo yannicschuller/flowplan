@@ -26,6 +26,7 @@ import { keepDialogForLayer } from "./layer-host";
 import { noteCreated } from "@/lib/page-mode-client";
 import { noteLocked } from "@/lib/unlock-signal";
 import { usingKeyboard } from "./input-modality";
+import { markFocus, returnFocus, type FocusMark } from "./dialog-focus";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   X,
@@ -227,7 +228,8 @@ export function Modal({
     [notice, setNotice] = useState<{ text: string; copy?: string } | null>(null),
     content = useRef<HTMLDivElement>(null),
     alertRef = useRef<HTMLDivElement>(null),
-    overlay = useRef<HTMLDivElement>(null);
+    overlay = useRef<HTMLDivElement>(null),
+    opener = useRef<FocusMark>([]);
   // One message at a time: the newer one replaces the other.
   const showAlert = useCallback((e: ShownError | null) => {
     setAlert(e);
@@ -308,8 +310,12 @@ export function Modal({
             // one: taken from it, what is typed went into the page.
             if (content.current && content.current !== event.target) return event.preventDefault();
             onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            returnFocus(opener.current, event.target as Element | null);
           }}
           onOpenAutoFocus={(event) => {
+            opener.current = markFocus(content.current);
             onOpenAutoFocus?.(event);
             if (event.defaultPrevented) return;
             // A field with autoFocus had it already, and the dialog below (a

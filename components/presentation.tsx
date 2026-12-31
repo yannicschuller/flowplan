@@ -16,6 +16,7 @@ import { printPage } from "./print-page";
 import { planSlides } from "@/lib/slides";
 import { desktopApp } from "@/lib/native-app";
 import { applyTheme, syncThemeColor } from "@/lib/theme";
+import { useDialogFocus } from "./dialog-focus";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export type Slide = { html: string; notes: string };
@@ -112,6 +113,7 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
     (to: number) => setIndex(Math.max(0, Math.min(count - 1, to))),
     [count],
   );
+  useDialogFocus(root);
   // Full screen while the browser allows it; leaving it ends the presentation.
   useEffect(() => {
     const el = root.current;
@@ -119,7 +121,6 @@ export function Presentation({ html, title, onClose, onShow }: { html: string; t
       if (!full) closeRef.current();
     });
     enterFullscreen(el);
-    el?.focus();
     return () => {
       unwatch();
       leaveFullscreen();

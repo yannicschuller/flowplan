@@ -45426,6 +45426,7 @@ label.ws-search input {
 /* Presenting */
 .notebook-presentation {
   position: fixed;
+  outline: none;
   z-index: 2147483000;
   inset: 0;
   display: flex;
