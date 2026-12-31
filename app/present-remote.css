@@ -165,7 +165,7 @@ body:has(.call-bar) .present-bar {
   .present-bar {
     right: var(--space-2);
     left: var(--space-2);
-    bottom: calc(72px + var(--safe-bottom, 0px));
+    bottom: calc(64px + var(--safe-bottom, 0px));
   }
   .present-bar > .button {
     min-height: var(--control-touch);
