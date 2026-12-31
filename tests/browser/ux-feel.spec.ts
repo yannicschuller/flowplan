@@ -159,6 +159,10 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   });
   await page.goto("/#home");
   await expect(page.locator(`.page-nav[data-page-id="${a}"]`)).toBeAttached({ timeout: 20_000 });
+  // The tree comes from the server: a click before the workspace has hydrated goes nowhere.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
   // First visit (also loads the editor's code): the placeholder in the shape of a page.
   const first = timeToText(page, a, `Alter Stand ${stamp}`);
   await expect(page.locator(".page-skeleton")).toBeVisible();

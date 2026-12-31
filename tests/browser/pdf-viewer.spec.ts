@@ -61,7 +61,8 @@ test("PDF preview in a document and the viewer", async ({ page }, info) => {
     await more.click();
     const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
     for (const name of ["Umbenennen", "Versionen", "Verkleinern"]) await expect(menu.getByRole("menuitem", { name })).toBeVisible();
-    const wide = async () => (await viewer.locator(".pdf-page-wrap").first().boundingBox())!.width;
+    // By its class: under the open sheet the viewer has no role to be found by.
+    const wide = async () => (await page.locator(".pdf-viewer .pdf-page-wrap").first().boundingBox())!.width;
     const before = await wide();
     await menu.getByRole("menuitem", { name: "Vergrößern" }).click();
     await expect(menu.getByRole("menuitem", { name: "Vergrößern" })).toContainText("125 %");
