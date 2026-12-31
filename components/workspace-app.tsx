@@ -6065,6 +6065,7 @@ export default function WorkspaceApp({
                 onOpen={() => openSubspace(sub.id)}
                 selected={(screen === "subspace" && subspaceId === sub.id) || (screen === "library" && libraryPlace?.spaceId === sub.id)}
                 className="subspace-row"
+                badgeName={[count > 0 && pagesLabel(count), sub.visibility === "private" && t("Eigene Rechte", "Own access")].filter(Boolean).join(", ")}
                 badge={
                   <>
                     {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}

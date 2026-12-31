@@ -55,6 +55,7 @@ export function JournalTreeItem({
   onKey,
   onOpen,
   badge,
+  badgeName,
   selected,
   className,
   rowProps,
@@ -77,6 +78,8 @@ export function JournalTreeItem({
   onKey: (e: KeyboardEvent<HTMLDivElement>, item: TreeKeyItem) => void;
   onOpen?: () => void;
   badge?: ReactNode;
+  // What the badge says, for the row's name.
+  badgeName?: string;
   selected?: boolean;
   className?: string;
   rowProps?: HTMLAttributes<HTMLDivElement>;
@@ -87,7 +90,7 @@ export function JournalTreeItem({
   const folder = open !== undefined && !!onToggle;
   const activate = () => (onOpen ? onOpen() : folder ? onToggle!(!open) : onActivate?.());
   const name =
-    count === undefined ? label : count === 1 ? t(`${label}, 1 Tag`, `${label}, 1 day`) : t(`${label}, ${count} Tage`, `${label}, ${count} days`);
+    count === undefined ? (badgeName ? `${label}, ${badgeName}` : label) : count === 1 ? t(`${label}, 1 Tag`, `${label}, 1 day`) : t(`${label}, ${count} Tage`, `${label}, ${count} days`);
   return (
     <div>
       <div
