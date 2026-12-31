@@ -272,4 +272,6 @@ test("dragging a library's name reorders, it does not open it (#2014)", async ({
   await expect(page).not.toHaveURL(/#library/);
   await section.locator("a.space-open").click();
   await expect(page).toHaveURL(new RegExp(`#library/${f.spaceId}$`));
+  // Other specs write into the first space: a library there opens as a book.
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "space.update", spaceId: f.spaceId, name: f.name, private: false, library: false } });
 });
