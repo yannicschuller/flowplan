@@ -25,7 +25,8 @@ async function chat(page: Page) {
     await command({ action: "chat.send", channelId, messageId, text, ...(threadId ? { threadId } : {}) });
     return messageId;
   };
-  return { channelId, send };
+  // In its own workspace: only there the live signals of this chat arrive.
+  return { channelId, send, address: `/?workspace=${workspaceId}#chat/${channelId}` };
 }
 // Inside the part above the keyboard.
 const visible = (page: Page, selector: string) =>
@@ -40,9 +41,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
   test(`a conversation keeps its newest messages with the keyboard (${size.width} px)`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(size);
-    const { channelId, send } = await chat(page);
-    for (let i = 1; i <= 40; i++) await send(`Nachricht ${i}`);
-    await page.goto(`/#chat/${channelId}`);
+    const { address, send } = await chat(page);
+    // Long enough to scroll on an iPad as well.
+    for (let i = 1; i <= 40; i++) await send(i < 40 ? `Nachricht ${i}\nmit einer zweiten\nund einer dritten Zeile` : "Nachricht 40");
+    await page.goto(address);
     const list = ".chat-main .chat-messages";
     await expect(page.getByText("Nachricht 40", { exact: true })).toBeInViewport({ timeout: 60_000 });
     const field = page.locator(".chat-composer textarea").first();
@@ -72,10 +74,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
 
 test("a thread opens at its newest reply; head, field and Send stay in view with the keyboard", async ({ page }) => {
   test.setTimeout(120_000);
-  const { channelId, send } = await chat(page);
+  const { address, send } = await chat(page);
   const parent = await send("Worum es geht");
   for (let i = 1; i <= 25; i++) await send(`Antwort ${i}`, parent);
-  await page.goto(`/#chat/${channelId}`);
+  await page.goto(address);
   await page.locator(".chat-thread-link").click({ timeout: 60_000 });
   const list = ".chat-thread-messages";
   await expect(page.locator(list).getByText("Antwort 25", { exact: true })).toBeInViewport();
