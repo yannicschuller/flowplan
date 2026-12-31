@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
   "name": "Custom calendar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ein Kalender für erfundene Welten: eigene Wochen, Monate und Jahre, mit Ereignissen aus einer Datenbank. / A calendar for invented worlds: weeks, months and years of your own, with events from a database.",
   "entry": "index.html",
   "blocks": [
@@ -12,11 +12,11 @@
       "name": "Ereignisse / Events",
       "description": "Ein Eintrag je Ereignis, freiwillig / one entry per event, optional",
       "properties": {
-        "title": { "name": "Ereignis", "type": "text", "required": true },
-        "day": { "name": "Tag", "type": "number", "required": true },
-        "end": { "name": "Endtag", "type": "number" },
-        "category": { "name": "Art", "type": "select" },
-        "dateText": { "name": "Datum als Text", "type": "text" }
+        "title": { "name": "Event", "type": "text", "required": true },
+        "day": { "name": "Day", "type": "number", "required": true },
+        "end": { "name": "End day", "type": "number" },
+        "category": { "name": "Kind", "type": "select" },
+        "dateText": { "name": "Date as text", "type": "text" }
       }
     }
   },

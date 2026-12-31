@@ -188,9 +188,9 @@ test("Custom calendar: an event of the database, a new one by clicking a day, bo
   const events = await database(
     "Ereignisse",
     [
-      { id: "title", name: "Ereignis", type: "text" },
-      { id: "day", name: "Tag", type: "number" },
-      { id: "text", name: "Datum als Text", type: "text" },
+      { id: "title", name: "Event", type: "text" },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
     ],
     [{ title: "Rat der Neun", day: 12 }],
   );

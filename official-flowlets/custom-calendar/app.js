@@ -735,11 +735,11 @@
     );
   }
   const PROPERTIES = () => [
-    ["Ereignis", t("Titel des Ereignisses (Text)", "the event's title (text)")],
-    ["Tag", t("Tagesnummer (Zahl), trägt der Kalender ein", "its day number (number), the calendar fills it in")],
-    ["Endtag", t("freiwillig: letzter Tag (Zahl)", "optional: the last day (number)")],
-    ["Art", t("freiwillig: Auswahl für die Farbe", "optional: a select for the colour")],
-    ["Datum als Text", t("freiwillig: Text, bekommt das fertige Datum für deine Tabellen", "optional: a text that gets the written date, for your tables")],
+    ["Event", t("Titel des Ereignisses (Text)", "the event's title (text)")],
+    ["Day", t("Tagesnummer (Zahl), trägt der Kalender ein", "its day number (number), the calendar fills it in")],
+    ["End day", t("freiwillig: letzter Tag (Zahl)", "optional: the last day (number)")],
+    ["Kind", t("freiwillig: Auswahl für die Farbe", "optional: a select for the colour")],
+    ["Date as text", t("freiwillig: Text, bekommt das fertige Datum für deine Tabellen", "optional: a text that gets the written date, for your tables")],
   ];
   function source() {
     if (!list) {
@@ -804,7 +804,7 @@
   kit.start({ text: (d) => (d.cal?.months || []).map((m) => m.n).join(" "), view: draws });
   flowlet.ready.then((info) => {
     if (!info.bindings[SOURCE]?.bound) return;
-    missing = [["title", "Ereignis"], ["day", "Tag"]].filter(([key]) => !mapped(key)).map(([, name]) => name);
+    missing = [["title", "Event"], ["day", "Day"]].filter(([key]) => !mapped(key)).map(([, name]) => name);
     list = kit.follow(SOURCE, mapped("day") ? [{ property: "day", direction: "asc" }] : undefined);
     if (missing.length) kit.draw();
     else list.start();
