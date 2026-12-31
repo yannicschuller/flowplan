@@ -1460,6 +1460,7 @@ export const commandActions: ActionDoc[] = [
       type: z.enum(["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone", "relation", "rollup", "created_at", "updated_at", "created_by", "updated_by"]).optional(),
       options: z.array(z.string().max(100)).max(100).optional(),
       relationPage: uuid.optional().describe("relation: the database"),
+      showWithSubPages: z.boolean().optional().describe("relation, since 0.17.2: also list the records below the page's sub-pages"),
       relationField: uuid.optional().describe("rollup: the relation property it follows"),
       rollupField: z.string().max(200).optional().describe("rollup: the property of the related database"),
       aggregate: z.enum(rollupAggregates).optional().describe("rollup: the calculation"),

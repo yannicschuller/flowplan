@@ -437,6 +437,7 @@ Field = TypedDict("Field", {
     "formula": str,
     "relationPage": str,
     "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
+    "showWithSubPages": bool,  # Since 0.17.2, relations: also list the linked records below the record's sub-pages
     "relationField": str,
     "rollupField": str,
     "aggregate": Literal["count", "show_original", "show_unique", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "sum", "average", "median", "min", "max", "range", "count_checked", "count_unchecked", "percent_checked", "percent_unchecked", "earliest_date", "latest_date", "date_range"],
@@ -2216,6 +2217,7 @@ CommandPropertySave = TypedDict("CommandPropertySave", {
     "type": Literal["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone", "relation", "rollup", "created_at", "updated_at", "created_by", "updated_by"],
     "options": list[str],
     "relationPage": str,  # relation: the database
+    "showWithSubPages": bool,  # relation, since 0.17.2: also list the records below the page's sub-pages
     "relationField": str,  # rollup: the relation property it follows
     "rollupField": str,  # rollup: the property of the related database
     "aggregate": Literal["count", "show_original", "show_unique", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "sum", "average", "median", "min", "max", "range", "count_checked", "count_unchecked", "percent_checked", "percent_unchecked", "earliest_date", "latest_date", "date_range"],  # rollup: the calculation

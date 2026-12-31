@@ -8821,12 +8821,13 @@ function DatabaseViewBody({
                   e.target.value === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, showWithSubPages: undefined, ai: undefined }
                     : {
                         ...f,
                         type: e.target.value as FieldType,
                         parent: undefined,
                         pickerFilter: undefined,
+                        showWithSubPages: undefined,
                         ai: undefined,
                         ...(() => {
                           const options = optionsOfValues(e.target.value as FieldType, f);
@@ -9380,6 +9381,20 @@ function DatabaseViewBody({
                 </p>
               )}
             </>
+          )}
+          {fieldDraft.type === "relation" && !fieldDraft.parent && (
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={!!fieldDraft.showWithSubPages}
+                disabled={!editable || !allowFieldChanges || !fieldDraft.relationPage}
+                onChange={(e) => setFieldDraft((f) => ({ ...f, showWithSubPages: e.target.checked || undefined }))}
+              />
+              <span>
+                {t("Bei den Unterseiten zeigen", "Show with the sub-pages")}
+                <small className="muted">{t("Die verknüpften Einträge stehen dann auch unter den Unterseiten des Eintrags.", "The linked records are then also listed below the record's sub-pages.")}</small>
+              </span>
+            </label>
           )}
           {/* The conditions the picker opens with (#1709); also for the parent record of subtasks. */}
           {fieldDraft.type === "relation" && editable && allowFieldChanges && (
@@ -10262,6 +10277,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
+                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}
@@ -10293,6 +10309,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
+                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}

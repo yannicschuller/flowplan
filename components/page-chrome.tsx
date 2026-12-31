@@ -29,11 +29,13 @@ import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
 import { documentKey, useDocumentLinks, useSubpageList } from "@/lib/page-layout-prefs-client";
 import { listedSubPages } from "@/lib/linked-pages";
+import { linkedSubPageGroups } from "@/lib/linked-sub-pages";
+import { SubPageFold } from "./linked-sub-pages";
 import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
 import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { hasChosenIcon, shownPageIcon } from "@/lib/page-link-icons";
-import type { PageMeta } from "@/lib/page-properties";
+import { contextOf, type PageMeta } from "@/lib/page-properties";
 import type { AiRoute } from "@/lib/ai/device";
 import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
 import type { Page } from "@/lib/types";
@@ -44,6 +46,8 @@ type Act = (b: Record<string, unknown>) => Promise<unknown>;
 const command = (body: Record<string, unknown>) => api("/api/command", body);
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
+// The records of relations that show with the sub-pages (#2013).
+const PageLinkedSubPages = dynamic(() => loadView(() => import("./page-linked-sub-pages").then((m) => ({ default: m.PageLinkedSubPages }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];
 
 // The classes of the page's <article class="page-content …">.
@@ -427,12 +431,15 @@ export function SubPages({
   page,
   pages,
   recordParents,
+  linkedOf,
   onOpen,
   onAdd,
 }: {
   page: Page;
   pages: Page[];
   recordParents: { pageId: string; rowId: string }[] | undefined;
+  // For the records of its relations that show here too (#2013).
+  linkedOf: { taxonomy: Parameters<typeof PagePropertyBar>[0]["taxonomy"]; meta: PageMeta | undefined; members: Member[]; records: NonNullable<Parameters<typeof PagePropertyBar>[0]["records"]> };
   onOpen: (id: string) => void;
   // Shown while the page is editable.
   onAdd?: () => void;
@@ -451,24 +458,34 @@ export function SubPages({
     pref,
     linked,
   );
-  if (!listed.length && !onAdd) return null;
+  const { taxonomy, meta } = linkedOf;
+  const groups = taxonomy && meta?.related ? linkedSubPageGroups(contextOf(taxonomy.properties, page.space_id), meta.values, meta.related, pref, linked) : [];
+  if (!listed.length && !groups.length && !onAdd) return null;
+  const list = listed.map((p) => (
+    <button key={p.id} onClick={() => onOpen(p.id)}>
+      <PageIcon name={shownPageIcon(p.icon, p.kind)} />
+      {p.title}
+      {p.offline && <OfflineMark state={p.offline} />}
+      <ArrowUpRight />
+    </button>
+  ));
   return (
     <div className="subpages">
-      {listed
-        .map((p) => (
-          <button key={p.id} onClick={() => onOpen(p.id)}>
-            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
-            {p.title}
-            {p.offline && <OfflineMark state={p.offline} />}
-            <ArrowUpRight />
-          </button>
-        ))}
+      {/* A heading to fold them once linked records follow (#2013). */}
+      {groups.length > 0 && listed.length > 0 ? (
+        <SubPageFold foldKey="page:" heading={t("Unterseiten", "Sub-pages")} count={listed.length}>
+          {list}
+        </SubPageFold>
+      ) : (
+        list
+      )}
       {onAdd && (
         <button className="text-button" onClick={onAdd}>
           <Plus size={16} />
           {t("Unterseite hinzufügen", "Add sub-page")}
         </button>
       )}
+      {groups.length > 0 && <PageLinkedSubPages key={page.id} groups={groups} records={linkedOf.records} members={linkedOf.members} />}
     </div>
   );
 }

@@ -354,6 +354,7 @@ import {
 } from "./database-operations";
 import { versionHtml } from "./version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "./date-values";
+import { cleanShowWithSubPages } from "./linked-sub-pages";
 import { cleanMultiPerson, personCell, personIds } from "./person-values";
 import { convertPersonValues } from "./person-values-server";
 import { copiedPickerFilter } from "./relation-default-filter";
@@ -3803,6 +3804,8 @@ async function runCommand(
         cleanNoTime(fields);
         // "Mehrere Personen" (#535) only on person properties.
         cleanMultiPerson(fields);
+        // "Bei den Unterseiten zeigen" (#2013) only on relations.
+        cleanShowWithSubPages(fields);
         // AI properties: references, output types, who automatic updates run as.
         const aiChanges = await prepareAiFields(user, await write(), fields, d.fields);
         if (

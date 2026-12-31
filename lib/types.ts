@@ -218,6 +218,9 @@ export type Field = {
   // – the conditions its picker opens with, on properties of the linked
   // database.
   pickerFilter?: import("./relation-default-filter").PickerFilter;
+  // "relation": "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts)
+  // – its records also show below the sub-pages of the record.
+  showWithSubPages?: boolean;
   relationField?: string;
   rollupField?: string;
   aggregate?: import("./rollups").RollupAggregate;

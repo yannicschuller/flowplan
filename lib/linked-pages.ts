@@ -15,8 +15,10 @@
 //   database (data-linked-source="<id>");
 // - the "Unterseiten" block without a tag filter (data-sub-pages): it lists
 //   every sub-page in the text already (`all`).
-export type LinkedPages = { ids: ReadonlySet<string>; all: boolean };
-export const NOTHING_LINKED: LinkedPages = { ids: new Set(), all: false };
+// The records of such record links are kept apart (`rows`), for the linked
+// records listed with the sub-pages (#2013, lib/linked-sub-pages.ts).
+export type LinkedPages = { ids: ReadonlySet<string>; rows: ReadonlySet<string>; all: boolean };
+export const NOTHING_LINKED: LinkedPages = { ids: new Set(), rows: new Set(), all: false };
 
 const PAGE_REF = /#page=([A-Za-z0-9_-]+)((?:&amp;|&)[^"'\s<>]*)?/g;
 const BOARD = /data-whiteboard="([A-Za-z0-9_-]+)"/g;
@@ -28,11 +30,16 @@ const unescape = (value: string) => value.replace(/&quot;/g, '"').replace(/&#39;
 export function linkedPages(html: string | null | undefined): LinkedPages {
   const text = String(html || "");
   if (!text) return NOTHING_LINKED;
-  const ids = new Set<string>();
+  const ids = new Set<string>(),
+    rows = new Set<string>();
   if (text.includes("#page="))
     for (const m of text.matchAll(PAGE_REF)) {
       const rest = m[2] ? unescape(m[2]) : "";
-      if (/(?:^|&)row=/.test(rest)) continue;
+      const row = /(?:^|&)row=([^&]*)/.exec(rest);
+      if (row) {
+        rows.add(row[1].toLowerCase());
+        continue;
+      }
       ids.add(m[1].toLowerCase());
     }
   if (text.includes("data-whiteboard=")) for (const m of text.matchAll(BOARD)) ids.add(m[1].toLowerCase());
@@ -47,18 +54,18 @@ export function linkedPages(html: string | null | undefined): LinkedPages {
         all = true;
       }
     }
-  return { ids, all };
+  return { ids, rows, all };
 }
 
 export const sameLinked = (a: LinkedPages, b: LinkedPages) =>
-  a.all === b.all && a.ids.size === b.ids.size && [...a.ids].every((id) => b.ids.has(id));
+  a.all === b.all && a.ids.size === b.ids.size && a.rows.size === b.rows.size && [...a.ids].every((id) => b.ids.has(id)) && [...a.rows].every((id) => b.rows.has(id));
 
 // The sub-pages the automatic list shows for a choice: all of them, those
 // the text does not point to, or none.
 export function listedSubPages<T extends { id: string }>(
   children: readonly T[],
   pref: "all" | "unlinked" | "hide",
-  linked: LinkedPages,
+  linked: Pick<LinkedPages, "ids" | "all">,
 ): T[] {
   if (pref === "hide") return [];
   if (pref === "all") return [...children];

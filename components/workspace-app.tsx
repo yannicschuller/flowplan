@@ -7476,6 +7476,7 @@ export default function WorkspaceApp({
             page={data.page}
             pages={activePages}
             recordParents={boot.recordParents}
+            linkedOf={{ taxonomy: boot.taxonomy, meta: data.properties, members: boot.members, records: { userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError } }}
             onOpen={(id) => void openPage(id)}
             onAdd={writesIn(data.page.space_id) && editable && ui.subpageButton ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
           />

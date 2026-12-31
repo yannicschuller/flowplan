@@ -660,6 +660,8 @@ export type Field = {
       type?: string;
     })[];
   };
+  /** Since 0.17.2, relations: also list the linked records below the record's sub-pages */
+  showWithSubPages?: boolean;
   relationField?: string;
   rollupField?: string;
   aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";
@@ -3506,6 +3508,8 @@ export type CommandPropertySave = {
   options?: string[];
   /** relation: the database */
   relationPage?: string;
+  /** relation, since 0.17.2: also list the records below the page's sub-pages */
+  showWithSubPages?: boolean;
   /** rollup: the relation property it follows */
   relationField?: string;
   /** rollup: the property of the related database */
@@ -5342,6 +5346,8 @@ export type CommandDatabaseUpdate = {
         type?: string;
       })[];
     };
+    /** Since 0.17.2, relations: also list the linked records below the record's sub-pages */
+    showWithSubPages?: boolean;
     relationField?: string;
     rollupField?: string;
     aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";
