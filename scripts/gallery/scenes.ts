@@ -6893,6 +6893,7 @@ const databaseScenes: Scene[] = [
     id: "relation-show-with-sub-pages",
     group: "Databases",
     title: "Property settings (relation shown with the sub-pages)",
+    devices: ["desktop"],
     covers: ["components/database-view.tsx"],
     steps: async (page, ctx) => {
       const { orders } = await recordWithLinkedSubPages(ctx);

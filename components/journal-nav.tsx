@@ -126,7 +126,7 @@ export function JournalTreeItem({
         )}
         <button className="page-nav-title" tabIndex={-1} onClick={activate}>
           {icon}
-          <span className="page-nav-label">{label}</span>
+          <span className="page-nav-label">{label}</span>{" "}
           {/* In the row's name already (aria-label above). */}
           {count !== undefined && (
             <span className="tree-count" aria-hidden="true">

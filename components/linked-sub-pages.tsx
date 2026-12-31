@@ -20,7 +20,20 @@ const stored = () => {
   }
 };
 
-export function SubPageFold({ foldKey, heading, count, children }: { foldKey: string; heading: string; count: number; children: ReactNode }) {
+export function SubPageFold({
+  foldKey,
+  heading,
+  count,
+  level: Heading,
+  children,
+}: {
+  foldKey: string;
+  heading: string;
+  count: number;
+  // Below a page's title h2, in a record h3 as its other lists.
+  level: "h2" | "h3";
+  children: ReactNode;
+}) {
   const t = useT();
   const bodyId = useId();
   const [folded, setFolded] = useState(() => stored().includes(foldKey));
@@ -34,7 +47,7 @@ export function SubPageFold({ foldKey, heading, count, children }: { foldKey: st
   };
   return (
     <section className="subpage-group" aria-label={heading}>
-      <h3>
+      <Heading>
         <button
           type="button"
           className="related-pages-toggle"
@@ -46,7 +59,7 @@ export function SubPageFold({ foldKey, heading, count, children }: { foldKey: st
           <CaretRight size={13} weight="bold" className="page-properties-caret" aria-hidden />
           <span className="related-pages-label">{heading}</span> <span className="related-pages-count">· {count}</span>
         </button>
-      </h3>
+      </Heading>
       <div id={bodyId} className="subpage-group-list" hidden={folded}>
         {children}
       </div>
@@ -57,17 +70,19 @@ export function SubPageFold({ foldKey, heading, count, children }: { foldKey: st
 export function LinkedSubPages({
   groups,
   place,
+  level,
   onOpen,
 }: {
   groups: LinkedSubPageGroup[];
   // Whose list it is (the database, or all pages): its folds are remembered together.
   place: string;
+  level: "h2" | "h3";
   // As a relation cell opens a record.
   onOpen: (e: MouseEvent<HTMLAnchorElement>, pageId: string, rowId: string) => void;
 }) {
   const t = useT();
   return groups.map((group) => (
-    <SubPageFold key={`${place}:${group.id}`} foldKey={`${place}:${group.id}`} heading={group.name} count={group.records.length}>
+    <SubPageFold key={`${place}:${group.id}`} foldKey={`${place}:${group.id}`} level={level} heading={group.name} count={group.records.length}>
       {group.records.map((r) => (
         <a key={r.id} href={pageLocationHash({ pageId: group.pageId, rowId: r.id })} className="linked-subpage" onClick={(e) => onOpen(e, group.pageId, r.id)}>
           <PageIcon name={shownPageIcon(r.icon, "record")} />

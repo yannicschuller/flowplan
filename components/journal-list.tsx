@@ -101,7 +101,7 @@ export function JournalList({
         onClick={() => fold({ [key]: !open })}
       >
         <CaretRight size={12} aria-hidden="true" />
-        <span>{label}</span>
+        <span>{label}</span>{" "}
         <span aria-hidden="true">
           <CountBadge count={count} max={Infinity} />
         </span>

@@ -16,6 +16,7 @@ export function PageLinkedSubPages({ groups, records, members }: { groups: Linke
       <LinkedSubPages
         groups={groups}
         place="page"
+        level="h2"
         onOpen={(e, pageId, rowId) => {
           if (!plainClick(e)) return;
           e.preventDefault();

@@ -3572,7 +3572,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
 }
 /* Linked records after the sub-pages (#2013, components/linked-sub-pages.tsx):
    one group per relation, each with a heading that folds it. */
-.subpage-group h3 {
+.subpage-group :is(h2, h3) {
   margin: 0 0 4px;
   font-size: inherit;
   font-weight: inherit;
@@ -7092,6 +7092,14 @@ td:hover .link-cell-edit,
   gap: 8px;
   align-items: baseline;
   font-size: var(--text-md);
+}
+.row-backlinks li > a {
+  padding-block: 3px;
+}
+@media (pointer: coarse) {
+  .row-backlinks li > a {
+    padding-block: 13px;
+  }
 }
 /* "Auf Whiteboards" of a record (#1072): the board's icon beside its name. */
 .on-whiteboards li {

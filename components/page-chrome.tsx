@@ -480,7 +480,7 @@ export function SubPages({
     <div className="subpages">
       {/* A heading to fold them once linked records follow (#2013). */}
       {groups.length > 0 && listed.length > 0 ? (
-        <SubPageFold foldKey="page:" heading={t("Unterseiten", "Sub-pages")} count={listed.length}>
+        <SubPageFold foldKey="page:" level="h2" heading={t("Unterseiten", "Sub-pages")} count={listed.length}>
           {list}
         </SubPageFold>
       ) : (

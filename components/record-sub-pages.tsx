@@ -79,7 +79,8 @@ export function RecordSubPages({
   return (
     <section
       className={`record-subpages${place === "top" ? " at-top" : ""}${bare ? " empty" : ""}${dropping ? " dropping" : ""}`}
-      aria-label={heading}
+      // Folding, the list inside has the name.
+      aria-label={folds ? undefined : heading}
       onDragOver={(e) => {
         if (!editable || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
         e.preventDefault();
@@ -99,7 +100,7 @@ export function RecordSubPages({
       {!bare && !folds && <h3>{heading}</h3>}
       <div className="subpages">
         {folds ? (
-          <SubPageFold foldKey={`${database.id}:`} heading={heading} count={children.length}>
+          <SubPageFold foldKey={`${database.id}:`} level="h3" heading={heading} count={children.length}>
             {list}
           </SubPageFold>
         ) : (
@@ -111,7 +112,7 @@ export function RecordSubPages({
             {t("Unterseite hinzufügen", "Add sub-page")}
           </button>
         )}
-        <LinkedSubPages groups={groups} place={database.id} onOpen={linkedOf.onOpen} />
+        <LinkedSubPages groups={groups} place={database.id} level="h3" onOpen={linkedOf.onOpen} />
       </div>
       {editable && dropping && <p className="muted small">{t("Loslassen, um die Seite unter diesen Eintrag zu verschieben.", "Drop to move the page below this record.")}</p>}
     </section>
