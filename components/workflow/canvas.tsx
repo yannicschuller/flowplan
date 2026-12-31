@@ -25,7 +25,7 @@ import {
   type NodeChange,
   type NodeSelectionChange,
 } from "@xyflow/react";
-import { Plus } from "@phosphor-icons/react";
+import { Plus, Trash } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { isTrigger } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
@@ -64,8 +64,9 @@ export type CanvasProps = {
 
 const nodeTypes = { wf: NodeCard };
 
-// A connection with "+" to insert a node in between.
-function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; label: string }>>) {
+// A connection with "+" to insert a node in between; while it is selected
+// also with a button that removes it (without a keyboard there is no Delete).
+function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; onRemove?: (id: string) => void; label: string; removeLabel: string }>>) {
   const [path, x, y] = getBezierPath(props);
   return (
     <>
@@ -82,6 +83,18 @@ function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; lab
           >
             <Plus weight="bold" aria-hidden />
           </button>
+          {props.selected && (
+            <button
+              type="button"
+              className="wf-edge-add wf-edge-remove nodrag nopan"
+              style={{ transform: `translate(-50%, -50%) translate(${x}px,${y}px)` }}
+              aria-label={props.data.removeLabel}
+              title={props.data.removeLabel}
+              onClick={(e) => (e.stopPropagation(), props.data?.onRemove?.(props.id))}
+            >
+              <Trash weight="bold" aria-hidden />
+            </button>
+          )}
         </EdgeLabelRenderer>
       )}
     </>
@@ -163,6 +176,14 @@ function Flow(props: CanvasProps) {
     [derived],
   );
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const { onDeleteEdge } = props;
+  const removeEdge = useCallback(
+    (id: string) => {
+      onDeleteEdge(id);
+      setSelectedEdge(null);
+    },
+    [onDeleteEdge],
+  );
   const edges = useMemo<Edge[]>(() => {
     const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
     return graph.edges.map((e) => ({
@@ -175,9 +196,14 @@ function Flow(props: CanvasProps) {
       ariaLabel: t(`Verbindung von „${labels.get(e.from.node)}“ (${portLabel(e.from.port, t)}) nach „${labels.get(e.to.node)}“`, `Connection from “${labels.get(e.from.node)}” (${portLabel(e.from.port, t)}) to “${labels.get(e.to.node)}”`),
       className: `port-${e.from.port}`,
       selected: e.id === selectedEdge,
-      data: { onInsert: editable ? props.onInsert : undefined, label: t("Knoten dazwischen einfügen", "Insert a node in between") },
+      data: {
+        onInsert: editable ? props.onInsert : undefined,
+        onRemove: removeEdge,
+        label: t("Knoten dazwischen einfügen", "Insert a node in between"),
+        removeLabel: t("Trennen", "Disconnect"),
+      },
     }));
-  }, [graph, editable, props.onInsert, t, selectedEdge]);
+  }, [graph, editable, props.onInsert, removeEdge, t, selectedEdge]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<CardNode>[]) => {
@@ -209,10 +235,7 @@ function Flow(props: CanvasProps) {
     else if ((e.key === "Delete" || e.key === "Backspace") && editable) {
       const edge = document.activeElement?.closest?.(".react-flow__edge") as HTMLElement | null;
       const edgeId = edge?.dataset.id || selectedEdge;
-      if (edgeId && (edge || !id)) {
-        props.onDeleteEdge(edgeId);
-        setSelectedEdge(null);
-      }
+      if (edgeId && (edge || !id)) removeEdge(edgeId);
       else if (id) props.onDeleteNode(id);
       else return;
     } else if (k === "a" && editable) props.onAppend(id || null);

@@ -35,6 +35,11 @@
   color: var(--blue);
   border-color: transparent;
 }
+@media (pointer: coarse) {
+  .media-picker-search .chip {
+    min-height: var(--control-touch);
+  }
+}
 .media-picker-query {
   flex: 1 1 200px;
   min-width: 0;

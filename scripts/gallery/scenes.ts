@@ -4554,7 +4554,7 @@ const pages: Scene[] = [
   { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
-  { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
+  { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx", "components/workflow/workflow-view.tsx"], steps: loaded },
   {
     // The layout settings open in a record: "+ Property" and "+ Section" (#2008).
     id: "record-layout-properties",
@@ -5334,6 +5334,7 @@ const editorScenes: Scene[] = [
     group: "Documents & editor",
     title: "Table: cell and handles",
     devices: ["desktop"],
+    covers: ["components/table-controls.tsx"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, TABLE_HTML);
       await editor(page).getByText("1200", { exact: true }).click();
@@ -6115,6 +6116,23 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Build survey");
       await dialog(page, "Build survey").getByRole("tab", { name: "Settings" }).click();
       await dialog(page, "Build survey").locator(".survey-to-form").scrollIntoViewIfNeeded();
+    },
+  },
+  // A survey as people see it: 0 to 10 in one row, on phones in two (#2029).
+  {
+    id: "survey-preview",
+    group: "Databases",
+    title: "Survey builder – preview",
+    covers: ["components/survey-runner.tsx"],
+    steps: async (page, ctx) => {
+      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit survey").click();
+      await waitDialog(page, "Build survey");
+      const builder = dialog(page, "Build survey");
+      await builder.getByRole("tab", { name: "Preview" }).click();
+      await builder.getByRole("button", { name: "Start", exact: true }).click();
+      await builder.locator(".survey-scale").first().waitFor();
     },
   },
   // The form designer: "Formatting and pictures" of a long text question
@@ -10041,6 +10059,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Workflow: add a node",
     devices: ["desktop"],
+    covers: ["components/workflow/canvas.tsx", "components/workflow/node-card.tsx"],
     path: (c) => `#page=${c.ids.workflowId}`,
     steps: async (page) => {
       await button(page, "Insert a node in between").first().click();
@@ -10053,7 +10072,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Workflow: conditions",
     devices: ["desktop"],
-    covers: ["components/workflow/config-form.tsx", "components/moving-date.tsx"],
+    covers: ["components/workflow/config-form.tsx", "components/workflow/node-panel.tsx", "components/moving-date.tsx"],
     steps: async (page, ctx) => {
       const db = await ctx.fixture({ kind: "database", title: "Support requests" });
       const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();

@@ -382,8 +382,26 @@
 }
 @media (pointer: coarse) {
   .option-drag-handle {
-    width: 28px;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .option-color-button {
+    min-height: var(--control-touch);
+  }
+  /* Colours to pick from (status, tag, option, tile): 32 px with 12 px
+     between, so their areas touch. */
+  :is(.status-popover-colors, .tag-picker-colors, .tag-look-colors, .vocabulary-colors, .tile-look-colors):has(> button) {
+    gap: var(--space-3);
+  }
+  :is(.status-popover-colors, .tag-picker-colors, .tag-look-colors, .vocabulary-colors, .tile-look-colors) > button:is(.option-swatch, .tag-color-swatch) {
+    position: relative;
+    width: 32px;
     height: 32px;
+  }
+  :is(.status-popover-colors, .tag-picker-colors, .tag-look-colors, .vocabulary-colors, .tile-look-colors) > button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
   }
 }
 @media (prefers-reduced-motion: no-preference) {

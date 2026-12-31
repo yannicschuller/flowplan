@@ -635,6 +635,7 @@ function Editor(props: EditorProps) {
             values={values}
             editable={props.editable}
             onChange={(node) => change((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) }))}
+            onConnect={() => setConnect(selectedNode.id)}
             onDelete={() => deleteNode(selectedNode.id)}
             onBack={() => toNode(selectedNode.id)}
             onClose={() => {

@@ -204,3 +204,13 @@ label.people-picker-label {
   font-size: var(--text-sm);
   color: var(--secondary);
 }
+@media (pointer: coarse) {
+  .people-picker-chip {
+    height: var(--control-touch);
+    padding: 0 0 0 8px;
+  }
+  .people-picker-chip-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}

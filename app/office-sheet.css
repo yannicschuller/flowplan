@@ -1056,3 +1056,12 @@
     width: auto;
   }
 }
+@media (pointer: coarse) {
+  .sheet-toolbar .ui-icon-button,
+  .sheet-opener,
+  .sheet-foot .ui-icon-button,
+  .sheet-tab {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}

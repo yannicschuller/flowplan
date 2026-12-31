@@ -1041,6 +1041,11 @@
     padding: 6px 8px;
   }
 }
+@media (pointer: coarse) {
+  .paper-dialog-row .segmented label {
+    min-height: var(--control-touch);
+  }
+}
 /* Colours are round, in the toolbar row too. */
 .ink-toolbar .ink-swatch {
   border-radius: 50%;

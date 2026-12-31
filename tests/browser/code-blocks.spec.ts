@@ -96,6 +96,12 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
     .click();
   await expect(block.locator("pre")).toHaveAttribute("data-code-wrap", "true");
   await expect(code).toHaveCSS("white-space", "pre-wrap");
+  // Lines to highlight are typed as "3-5, 8": not on a keypad of digits (#2029).
+  await block.getByRole("button", { name: "Codeblock-Optionen", exact: true }).click();
+  const options = page.getByRole("dialog", { name: "Codeblock-Optionen" });
+  await expect(options.getByLabel("Zeilen hervorheben")).toHaveAttribute("inputmode", "text");
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
   const text = await code.textContent();
   await block.getByRole("button", { name: "Kopieren", exact: true }).click();
   await expect(block.getByRole("button", { name: "Kopiert", exact: true })).toBeVisible();

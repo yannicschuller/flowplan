@@ -3533,6 +3533,27 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   .table-add.column {
     width: 20px;
   }
+  /* Their areas reach away from the table, not over the text of its cells.
+     The "+" bars have none: below is the next block's text (#52), at the
+     right the page's edge. */
+  .table-handle::after,
+  .table-cells-button::after {
+    content: "";
+    position: absolute;
+  }
+  .table-handle.row::after {
+    inset: -7px 7px -7px -23px;
+  }
+  /* The first row lies beside the handle of the whole table. */
+  .table-handle.row.first::after {
+    left: 0;
+  }
+  .table-handle.column::after {
+    inset: -23px -7px 7px;
+  }
+  .table-cells-button::after {
+    inset: -23px -11px 0;
+  }
 }
 .dropdown .dropdown-item.danger {
   color: var(--danger);
@@ -5433,6 +5454,14 @@ tr:hover .row-open,
 @media (hover: none), (any-pointer: coarse) {
   .timeline-link-handle {
     opacity: 1;
+  }
+}
+/* Its area reaches away from the bar, whose end resizes it. */
+@media (pointer: coarse) {
+  .timeline-link-handle::after {
+    content: "";
+    position: absolute;
+    inset: -18px -34px -18px -2px;
   }
 }
 .timeline-drag-warning {
@@ -19995,9 +20024,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 /* The selection's tools in one row that scrolls sideways (an arrow has
    colours, width, path, ends, dashes, link, copy, layers, lock, delete –
-   wrapped, that was four rows over the board). Targets stay 40 px; the
-   menus of its buttons (arrange, link, tags) hang from the bar itself, so
-   the scroller does not cut them off. */
+   wrapped, that was four rows over the board). Targets stay 40 px (44 px
+   by touch); the menus of its buttons (arrange, link, tags) hang from the
+   bar itself, so the scroller does not cut them off. */
 .wb-style-scroll {
   display: contents;
 }
@@ -20044,6 +20073,18 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   content: "";
   position: absolute;
   inset: -7px;
+}
+@media (pointer: coarse) {
+  .whiteboard.wb-layout-dock .wb-style-scroll :is(button:not(.wb-swatch), .fp-select) {
+    min-width: var(--control-touch);
+    min-height: var(--control-touch);
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch {
+    margin: 8px;
+  }
+  .whiteboard.wb-layout-dock .wb-style-scroll .wb-swatch::after {
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
 }
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange {
   position: static;
@@ -29751,6 +29792,18 @@ h3 .block-reactions {
 .ink-selection-bar .ink-selection-style {
   width: 36px;
 }
+/* Made for the pen and the finger; the bar scrolls sideways. Not the
+   buttons in its menus (.ink-menu), which have sizes of their own. */
+@media (pointer: coarse) {
+  .ink-selection-bar button:not(:where(.ink-menu *)) {
+    flex: none;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .ink-selection-bar .ink-selection-style {
+    width: var(--control-touch);
+  }
+}
 .ink-selection-dot {
   display: block;
   width: 18px;
@@ -32687,7 +32740,14 @@ h3 .block-reactions {
 }
 .survey-scale {
   display: grid;
+  grid-template-columns: repeat(var(--scale-count), minmax(0, 1fr));
   gap: 4px;
+}
+/* A phone is too narrow for 0 to 10 side by side: two rows. */
+@media (pointer: coarse) and (max-width: 600px) {
+  .survey-scale {
+    grid-template-columns: repeat(var(--scale-half), minmax(0, 1fr));
+  }
 }
 .survey-scale button {
   min-width: 0;
@@ -45081,6 +45141,11 @@ label.ws-search input {
 @media (hover: hover) {
   .notebook-selection-actions button:hover:not(:disabled) {
     background: var(--bg);
+  }
+}
+@media (pointer: coarse) {
+  .notebook-selection-actions button {
+    min-height: var(--control-touch);
   }
 }
 .notebook-selection-actions button:disabled {

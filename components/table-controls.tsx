@@ -507,7 +507,7 @@ export function TableControls({
         <button
           key={`row-${table.pos}-${index}`}
           type="button"
-          className={`table-handle row${selectedLine("row", index) ? " selected" : ""}`}
+          className={`table-handle row${index ? "" : " first"}${selectedLine("row", index) ? " selected" : ""}`}
           style={{ left: left - 8, top: (row.top + row.bottom) / 2 - 12 }}
           aria-label={t(`Zeile ${index + 1}`, `Row ${index + 1}`)}
           aria-haspopup="menu"
