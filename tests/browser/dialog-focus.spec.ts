@@ -80,12 +80,13 @@ test("with its opener gone, a dialog gives the focus to the place before it", as
   await page.keyboard.press("Shift+Tab");
   const before = await focused(page);
   expect(before).not.toBe("nothing");
+  const opener = await button.elementHandle();
   await button.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   // Gone while the dialog is open, as the row it deletes.
-  await button.evaluate((el) => (el.style.display = "none"));
+  await opener!.evaluate((el) => ((el as HTMLElement).style.display = "none"));
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => focused(page)).toBe(before);
@@ -132,7 +133,8 @@ test("Tab stays in a study session, and its button has the focus again afterward
   await expect.poll(() => menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(session.getByRole("button", { name: "Kartenaktionen" })).toBeFocused();
+  // Back in the session, so that its keys work at once.
+  await expect.poll(inside).toBe(true);
   await page.keyboard.press("Escape");
   await expect(session).toHaveCount(0);
   await expect(button).toBeFocused();

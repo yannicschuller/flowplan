@@ -35,6 +35,8 @@ if (typeof document !== "undefined") document.addEventListener("focusin", (event
 // Taken when a dialog opens; `inside`: the dialog, whose own fields may have
 // the focus already (autoFocus).
 export function markFocus(inside?: Element | null): FocusMark {
+  // Without an event, as in a window that was not in front.
+  if (history.at(-1)?.el !== document.activeElement) remember(document.activeElement);
   return history.filter((place) => !inside?.contains(place.el));
 }
 
