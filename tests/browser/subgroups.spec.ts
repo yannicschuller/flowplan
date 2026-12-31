@@ -142,7 +142,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
     .getByTitle("Eintrag in Done / Hoch hinzufügen", { exact: true })
     .click();
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
-  await expect(entry).toBeVisible();
+  await arrived(entry);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect
     .poll(async () =>
@@ -174,6 +174,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
     expect((await find(ids[1])).version).toBe(2);
   } else {
     await open.locator(".title-cell").filter({ hasText: "Beta" }).tap();
+    await arrived(entry);
     // The option search (#423).
     await entry.getByRole("button", { name: /^Priorität: / }).click();
     await (await arrived(page.getByRole("listbox", { name: "Optionen von Priorität" }))).getByRole("option", { name: "Hoch", exact: true }).click();

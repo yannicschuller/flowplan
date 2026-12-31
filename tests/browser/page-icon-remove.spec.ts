@@ -46,6 +46,7 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
   await expect(dialog.getByRole("status")).toContainText("Emojis gefunden", { timeout: 15000 });
   await expect(remove).toHaveCount(0);
   await dialog.getByRole("searchbox", { name: "Emoji suchen" }).fill("Rakete");
+  await arrived(dialog);
   await dialog.locator(".emoji-grid button", { hasText: "🚀" }).first().click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => iconOf(page, id)).toBe("🚀");

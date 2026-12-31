@@ -39,6 +39,7 @@ test("embeds from several providers are inserted, stored and published", async (
     await (await arrived(page.locator(".slash-menu"))).getByRole("option", { name: /^Einbetten / }).first().click();
     const dialog = page.getByRole("dialog", { name: "Inhalt einbetten" });
     await dialog.getByLabel(/^Link/).fill(url);
+    await arrived(dialog);
     await dialog
       .getByRole("button", { name: "Einbetten", exact: true })
       .click();
@@ -63,6 +64,7 @@ test("embeds from several providers are inserted, stored and published", async (
   await (await arrived(page.locator(".slash-menu"))).getByRole("option", { name: /^Einbetten / }).first().click();
   const dialog = page.getByRole("dialog", { name: "Inhalt einbetten" });
   await dialog.getByLabel(/^Link/).fill("http://example.com/video/1");
+  await arrived(dialog);
   await dialog.getByRole("button", { name: "Einbetten", exact: true }).click();
   await expect(page.getByText(/Nur öffentliche HTTPS-Adressen/)).toBeVisible();
   await page.keyboard.press("Escape");

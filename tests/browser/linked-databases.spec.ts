@@ -84,6 +84,7 @@ test("linked databases insert, filter independently, edit source records, add vi
     await picker
       .getByLabel("Datenquelle suchen", { exact: true })
       .fill(f.source.title || "Linked source");
+    await arrived(picker);
     // The create response contains only the ID; pick the unique source by its current title.
     await picker
       .getByRole("button", {
@@ -116,11 +117,12 @@ test("linked databases insert, filter independently, edit source records, add vi
   const first = embeds.first(),
     second = embeds.nth(1);
   await first.getByRole("button", { name: /^Filtern/ }).click();
-  await first.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await (await arrived(first.getByRole("button", { name: "Erweitert …", exact: true }))).click();
   const filter = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,
   });
+  await arrived(filter);
   await filter
     .getByRole("button", { name: "Bedingung hinzufügen", exact: true })
     .click();
@@ -138,9 +140,10 @@ test("linked databases insert, filter independently, edit source records, add vi
   ]);
   await first.locator(".title-cell").filter({ hasText: "Beta" }).click();
   const entry = page.getByRole("dialog", { name: /^Eintrag „/ });
+  await arrived(entry);
   // The option search (#423).
   await entry.getByRole("button", { name: /^Status: / }).click();
-  await page.getByRole("listbox", { name: "Optionen von Status" }).getByRole("option", { name: "Open", exact: true }).click();
+  await (await arrived(page.getByRole("listbox", { name: "Optionen von Status" }))).getByRole("option", { name: "Open", exact: true }).click();
   await expect
     .poll(
       async () =>
@@ -194,6 +197,7 @@ test("linked databases insert, filter independently, edit source records, add vi
     name: "Eintrag verschieben",
     exact: true,
   });
+  await arrived(move);
   await move
     .getByRole("button", { name: "An den Anfang", exact: true })
     .click();
@@ -210,6 +214,7 @@ test("linked databases insert, filter independently, edit source records, add vi
   await expect(entry.locator(".row-document .tiptap")).toContainText(
     "Details from the linked view",
   );
+  await arrived(entry);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await first.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -255,11 +260,12 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   // The database view loads its code on demand (slow after a load).
   await expect(embed.locator(".title-cell")).toHaveCount(3, { timeout: 30_000 });
   await embed.getByRole("button", { name: /^Filtern/ }).click();
-  await embed.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await (await arrived(embed.getByRole("button", { name: "Erweitert …", exact: true }))).click();
   const filter = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,
   });
+  await arrived(filter);
   await filter
     .getByRole("button", { name: "Bedingung hinzufügen", exact: true })
     .click();
