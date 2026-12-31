@@ -84,6 +84,25 @@ test("@ offers the record's own properties above the other hits", async ({ page 
   await expect(editor.locator("span.live-value")).toHaveText("Crestvale");
 });
 
+// The record is a dialog itself and took the focus back (components/ui.tsx Modal).
+test("a dialog opened from a record's text has the focus in its field: what is typed arrives", async ({ page }, info) => {
+  const { row, editor, open } = await setup(page, { title: "Szene" });
+  await open(row);
+  await editor.click();
+  await page.keyboard.type("Text /Fußnote");
+  await page.keyboard.press("Enter");
+  const note = page.getByRole("dialog", { name: "Fußnote einfügen" }).getByLabel("Text der Fußnote");
+  await expect(note).toBeFocused();
+  await page.keyboard.type("Quelle");
+  await expect(note).toHaveValue("Quelle");
+  await page.keyboard.press("Escape");
+  await expect(note).toHaveCount(0);
+  if (info.project.name !== "desktop") return;
+  // Opened with a click, too.
+  await page.getByRole("button", { name: "Als Vorlage speichern", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Datensatzvorlage speichern" }).getByLabel("Name")).toBeFocused();
+});
+
 test("a template: {{…}} stays in the draft, a value picked with @ is each new record's own", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The templates' dialog is the same on phones; once is enough.");
   test.setTimeout(120_000);

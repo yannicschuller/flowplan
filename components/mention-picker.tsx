@@ -35,7 +35,7 @@
 // In a record's own text (#2006, `own`) its properties whose names match
 // come first, under "This record"; a bare "@" shows none of them, so people
 // and pages stay where they are.
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowLeft, CalendarBlank, CalendarDots, CaretRight } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { api, ApiError, Modal, PageIcon } from "./ui";
@@ -150,7 +150,6 @@ export function MentionPicker({
   const t = useT();
   const locale = useLocale();
   const listId = useId();
-  const search = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState<string | null>(null);
   const only = properties === "only";
   const [chosen, setChosen] = useState<RecordHit | null>(null);
@@ -343,12 +342,6 @@ export function MentionPicker({
   const heading = only ? t("Eigenschaft eines Eintrags", "Property of a record") : t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person");
   return (
     <Modal sheet
-      // autoFocus is not enough above a record: its dialog takes the focus
-      // back, and what is typed after "@" was lost (#2006).
-      onOpenAutoFocus={(event) => {
-        event.preventDefault();
-        search.current?.focus();
-      }}
       onCloseAutoFocus={onCloseAutoFocus}
       open={open}
       onEscapeKeyDown={(event) => {
@@ -365,7 +358,6 @@ export function MentionPicker({
       <div className="reference-list">
         <input
           className="input"
-          ref={search}
           autoFocus
           role="combobox"
           aria-expanded="true"

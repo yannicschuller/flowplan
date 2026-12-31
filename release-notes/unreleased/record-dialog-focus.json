@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Dialoge, die du aus einem Eintrag öffnest (Formel, Fußnote, Link, Einbetten …), haben die Schreibmarke jetzt gleich im Eingabefeld. Bisher ging das zuerst Getippte verloren.",
+  "en": "Dialogs you open from a record (formula, footnote, link, embed …) now put the cursor straight into their text field. Until now, the first things you typed were lost.",
+  "fr": "Les fenêtres ouvertes depuis un enregistrement (formule, note de bas de page, lien, intégration…) placent maintenant le curseur directement dans le champ. Jusqu’ici, les premiers caractères tapés étaient perdus.",
+  "zh": "从记录中打开的对话框（公式、脚注、链接、嵌入等）现在会直接把光标放在输入框中。此前最先输入的内容会丢失。",
+  "issues": [
+    2006
+  ]
+}
