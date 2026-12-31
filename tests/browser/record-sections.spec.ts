@@ -98,7 +98,7 @@ test("record properties are grouped in sections that fold and go away again", as
   await entry.getByRole("button", { name: "„Telefon“ verschieben" }).click();
   await move.getByRole("button", { name: "Eigenschaft bearbeiten …" }).click();
   const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
-  await expect(settings.getByLabel("Name", { exact: true })).toHaveValue("Telefon");
+  await expect(settings.getByRole("textbox", { name: "Eigenschaftsname" })).toHaveValue("Telefon");
   await page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
   await expect(entry).toBeVisible();

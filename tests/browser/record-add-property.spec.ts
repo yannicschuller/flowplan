@@ -14,7 +14,7 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, title: `Orte ${Date.now()}`, kind: "database" });
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Orte ${Date.now()}`, kind: "database" });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Crestvale" } });
   const fields = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields.map((f: { name: string }) => f.name) as string[];
   return { db: db.id as string, row: row.id as string, fields };
@@ -30,7 +30,7 @@ test("a property is added and renamed from the open record", async ({ page }) =>
   await recordAction(page, entry, "Layout anpassen");
   await entry.getByRole("button", { name: "Eigenschaft", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Eigenschaft hinzufügen" });
-  await add.getByLabel("Name", { exact: true }).fill("Klima");
+  await add.getByRole("textbox", { name: "Eigenschaftsname" }).fill("Klima");
   await add.locator(".button.primary").click();
   await expect(add).toBeHidden();
   // Still empty, and still shown in the record it was made from.
@@ -40,7 +40,7 @@ test("a property is added and renamed from the open record", async ({ page }) =>
   await entry.getByRole("button", { name: "„Klima“ verschieben" }).click();
   await page.getByRole("dialog", { name: "Eigenschaft verschieben" }).getByRole("button", { name: "Eigenschaft bearbeiten …" }).click();
   const edit = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
-  await edit.getByLabel("Name", { exact: true }).fill("Klimazone");
+  await edit.getByRole("textbox", { name: "Eigenschaftsname" }).fill("Klimazone");
   await edit.locator(".button.primary").click();
   await expect(edit).toBeHidden();
   await expect(entry.locator(".row-property-label", { hasText: "Klimazone" })).toBeVisible();
