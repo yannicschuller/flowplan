@@ -19,7 +19,7 @@ import { all, inTransaction, one, run, sql, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
-import { databaseSettings, storeSettings } from "./database-settings";
+import { databaseSettings, parsedSettings, storeSettings } from "./database-settings";
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFileIds } from "./row-files";
@@ -128,42 +128,85 @@ export async function cardsOfRows(settings: StudySettings, fields: Field[], rows
 // records read.
 const DRAIN_ROWS = 500;
 export async function drainStudyCards(pageId: string) {
-  let read = 0;
-  while (await one("SELECT 1 AS dirty FROM study_dirty WHERE page_id=? LIMIT 1", pageId)) {
-    // Others get a turn between the parts of a large deck.
-    if (read && !inTransaction()) await new Promise((resolve) => setImmediate(resolve));
-    read += await transaction(() => drainPart(pageId));
+  for (let read = 0; ; ) {
+    const next = await one<{ row_id: string }>("SELECT row_id FROM study_dirty WHERE page_id=? ORDER BY row_id LIMIT 1", pageId);
+    if (!next) return read;
+    if (read) await nextTurn();
+    // The mark "" stands for the whole deck.
+    read += next.row_id === "" ? await wholeDeck(pageId) : await transaction(() => drainPart(pageId));
   }
-  return read;
+}
+// Others get a turn between the parts of a large deck.
+async function nextTurn() {
+  if (!inTransaction()) await new Promise((resolve) => setImmediate(resolve));
 }
 async function drainPart(pageId: string) {
   // Locked in order (PostgreSQL): a second reader waits for the same records
   // and finds them done.
-  const marked = (await all<{ row_id: string }>(`SELECT row_id FROM study_dirty WHERE page_id=? ORDER BY row_id LIMIT ?${sql.forUpdate()}`, pageId, DRAIN_ROWS)).map((m) => m.row_id);
-  if (!marked.length) return 0;
+  const marked = (await all<{ row_id: string }>(`SELECT row_id FROM study_dirty WHERE page_id=? AND row_id<>'' ORDER BY row_id LIMIT ?${sql.forUpdate()}`, pageId, DRAIN_ROWS)).map((m) => m.row_id);
+  if (marked.length) await indexRecords(pageId, marked);
+  return marked.length;
+}
+// Every record of the deck, and those that only have a card left. The deck's
+// mark goes last, so that whoever reads it meanwhile, or after a restart,
+// starts here as well. The records get no marks of their own for it: a save
+// of several records would wait for some of them, and this for the save's
+// (PostgreSQL then ends one of the two).
+async function drainWhole(pageId: string) {
+  const settings = (await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId))?.settings;
+  const ids = (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? UNION SELECT row_id FROM study_cards WHERE page_id=?", pageId, pageId)).map((r) => r.id).sort();
+  // The deck's mark first and the records' in order: one process at a time.
+  const marked = () => one(`SELECT 1 AS dirty FROM study_dirty WHERE page_id=? AND row_id=''${sql.forUpdate()}`, pageId);
+  let read = 0;
+  do {
+    const part = ids.slice(read, read + DRAIN_ROWS);
+    const current = await transaction(async () => {
+      if (!(await marked())) return false;
+      if (part.length) await all(`SELECT row_id FROM study_dirty WHERE page_id=? AND row_id IN (${part.map(() => "?").join(",")}) ORDER BY row_id${sql.forUpdate()}`, pageId, ...part);
+      return await indexRecords(pageId, part, settings);
+    });
+    // Done by another process, or the mapping changed: whatever is still
+    // marked from the start.
+    if (!current) return read;
+    read += part.length;
+    await nextTurn();
+  } while (read < ids.length);
+  await transaction(async () => {
+    await marked();
+    const now = await one<{ settings: string }>(`SELECT settings FROM databases WHERE page_id=?${sql.forUpdate()}`, pageId);
+    if (now?.settings === settings) await run("DELETE FROM study_dirty WHERE page_id=? AND row_id=''", pageId);
+  });
+  return read;
+}
+// Readers of the same deck share one pass (not inside a transaction: on
+// SQLite the pass would wait for it).
+const passes = new Map<string, Promise<number>>();
+function wholeDeck(pageId: string) {
+  if (inTransaction()) return drainWhole(pageId);
+  const pass = passes.get(pageId) ?? drainWhole(pageId).finally(() => passes.delete(pageId));
+  passes.set(pageId, pass);
+  return pass;
+}
+// The cards of these records, in one transaction with their marks.
+// `expected`: only while these are the database's settings, else false.
+async function indexRecords(pageId: string, ids: string[], expected?: string) {
   const now = Date.now();
   const page = await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId);
-  const settings = page ? (await databaseSettings(pageId)).study : undefined;
-  const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
+  const raw = await one<{ fields: string; settings: string }>("SELECT fields,settings FROM databases WHERE page_id=?", pageId);
+  if (expected !== undefined && raw?.settings !== expected) return false;
+  const settings = page && raw ? parsedSettings(raw.settings).study : undefined;
   if (!page || !settings || !raw) {
     await run("DELETE FROM study_dirty WHERE page_id=?", pageId);
     await run("DELETE FROM study_cards WHERE page_id=?", pageId);
     await run("UPDATE card_states SET orphaned_at=? WHERE page_id=? AND orphaned_at IS NULL", now, pageId);
-    return marked.length;
+    return true;
   }
-  if (marked[0] === "") {
-    // The whole database: each of its records, and those that only have a
-    // card left.
-    await run("INSERT INTO study_dirty(page_id,row_id) SELECT page_id,id FROM rows WHERE page_id=? ON CONFLICT DO NOTHING", pageId);
-    await run("INSERT INTO study_dirty(page_id,row_id) SELECT DISTINCT page_id,row_id FROM study_cards WHERE page_id=? ON CONFLICT DO NOTHING", pageId);
-    await run("DELETE FROM study_dirty WHERE page_id=? AND row_id=''", pageId);
-    return 0;
-  }
-  const these = `row_id IN (${marked.map(() => "?").join(",")})`;
-  await run(`DELETE FROM study_dirty WHERE page_id=? AND ${these}`, pageId, ...marked);
+  if (!ids.length) return true;
+  const these = `row_id IN (${ids.map(() => "?").join(",")})`;
+  await run(`DELETE FROM study_dirty WHERE page_id=? AND ${these}`, pageId, ...ids);
   // A record whose cells cannot be read has no cards; it must not keep the
   // others of the deck from theirs.
-  const rows = (await rowsOf(pageId, marked)).filter((r) => {
+  const rows = (await rowsOf(pageId, ids)).filter((r) => {
     try {
       return !!JSON.parse(r.cells || "{}");
     } catch {
@@ -171,7 +214,7 @@ async function drainPart(pageId: string) {
     }
   });
   const derived = await cardsOfRows(settings, JSON.parse(raw.fields), rows);
-  const existing = await all<{ row_id: string; sub: string; content_hash: string; position: number }>(`SELECT row_id,sub,content_hash,position FROM study_cards WHERE page_id=? AND ${these}`, pageId, ...marked);
+  const existing = await all<{ row_id: string; sub: string; content_hash: string; position: number }>(`SELECT row_id,sub,content_hash,position FROM study_cards WHERE page_id=? AND ${these}`, pageId, ...ids);
   const keyOf = (rowId: string, sub: string) => `${rowId}\u0000${sub}`;
   const before = new Map(existing.map((e) => [keyOf(e.row_id, e.sub), e]));
   const position = new Map(rows.map((r) => [r.id, r.position]));
@@ -206,10 +249,10 @@ async function drainPart(pageId: string) {
     pageId,
     page.workspace_id,
     pageId,
-    ...marked,
+    ...ids,
     pageId,
   );
-  return marked.length;
+  return true;
 }
 const chunks = <T>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 
