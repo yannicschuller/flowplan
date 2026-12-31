@@ -268,7 +268,7 @@
 .pdf-template-row > .pdf-template-field {
   flex: 1 1 180px;
 }
-.pdf-template-field > span {
+.pdf-template-field > span:not(.fp-select) {
   font-size: var(--text-sm);
   color: var(--muted);
 }

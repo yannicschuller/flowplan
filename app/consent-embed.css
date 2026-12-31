@@ -78,28 +78,23 @@
   align-items: center;
   gap: 8px 14px;
 }
+/* A .button.primary at the interface's size, not the document's. */
 .consent-embed-load {
-  padding: 7px 14px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--blue);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .consent-embed-load:hover {
-    background: var(--accent-strong);
-  }
+  font-size: var(--text-md);
 }
 .consent-embed-open {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 14px;
+  overflow: hidden;
   color: var(--blue);
   font-size: var(--text-md);
   text-decoration: none;
+  white-space: nowrap;
+}
+.consent-embed-open > svg {
+  flex: none;
 }
 @media (hover: hover) {
   .consent-embed-open:hover {
@@ -139,10 +134,14 @@
   gap: 10px;
   padding: 6px 10px;
   font-size: var(--text-md);
+  container-type: inline-size;
+}
+.consent-embed-bar > svg {
+  flex: none;
 }
 .consent-embed-bar span {
   flex: 1;
-  min-width: 0;
+  min-width: 4em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -180,8 +179,15 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* On a phone the name needs the room. */
+@container (max-width: 420px) {
+  .nextcloud-embed-meta {
+    display: none;
+  }
+}
 .nextcloud-embed-close {
   display: grid;
+  flex: none;
   place-items: center;
   width: 26px;
   height: 26px;

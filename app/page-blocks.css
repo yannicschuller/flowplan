@@ -103,6 +103,9 @@ div.page-list-block:empty {
   gap: 6px;
   align-self: flex-end;
 }
+.page-list-settings :is(input, .fp-select) {
+  color: var(--text);
+}
 .page-list-settings input[type="text"] {
   width: 160px;
 }

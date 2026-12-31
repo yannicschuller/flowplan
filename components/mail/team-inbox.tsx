@@ -106,7 +106,7 @@ export default function TeamPanel({ accountId, row, convKey }: { accountId: stri
                   <div className="mail-team-note-head">
                     <strong>{personName(share.members, n.author, me, t)}</strong>
                     <time className="muted" dateTime={new Date(n.at).toISOString()}>
-                      {new Date(n.at).toLocaleString(LOCALE_TAG, { dateStyle: "short", timeStyle: "short" })}
+                      {new Date(n.at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}
                     </time>
                     {n.author === me && (
                       <IconButton size="sm" label={t("Notiz löschen", "Delete note")} icon={<Trash size={14} />} disabled={busy} onClick={() => void removeNote(n, convKey)} />

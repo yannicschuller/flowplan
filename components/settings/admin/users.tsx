@@ -57,6 +57,7 @@ import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
 import { NAME_MAX, useNameLockText } from "../../member-rename";
+import { fadeAtEnd } from "../../scroll-fade";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
@@ -106,11 +107,11 @@ const dateText = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toLocaleDat
 // Bytes as KB, MB or GB; a limit in MB likewise.
 const sizeText = (bytes: number) =>
   bytes >= 1024 ** 3
-    ? `${(bytes / 1024 ** 3).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} GB`
+    ? `${(bytes / 1024 ** 3).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })}\u00a0GB`
     : bytes > 0 && bytes < 1024 * 1024
-      ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(LOCALE_TAG)} KB`
+      ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString(LOCALE_TAG)}\u00a0KB`
       : bytes === 0
-        ? "0 KB"
+        ? "0\u00a0KB"
         : mbText(bytes);
 const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
@@ -351,7 +352,7 @@ export default function UsersSection() {
           </div>
           {/* Buttons, not a select: one tap on phones, and the system picker
               of some phones did not pass the choice on. */}
-          <div className="admin-user-filters" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
+          <div ref={fadeAtEnd} className="admin-user-filters" role="group" aria-label={t("Nach Status filtern", "Filter by status")}>
             {(
               [
                 ["all", t("Alle", "All"), data.users.length],
@@ -1985,7 +1986,7 @@ function UserDrawer({
                     : t(`„${w.name}“ bleibt erhalten – ${w.disabled} deaktivierte Mitglieder.`, `“${w.name}” is kept – ${w.disabled} deactivated members.`)}
                 </li>
               ))}
-              {plan.privateSpaces > 0 && <li>{t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
+              {plan.privateSpaces > 0 && <li>{plan.privateSpaces === 1 ? t("1 privater Bereich wird gelöscht.", "1 private space is deleted.") : t(`${plan.privateSpaces} private Bereiche werden gelöscht.`, `${plan.privateSpaces} private spaces are deleted.`)}</li>}
               <li>
                 {t(
                   "Beiträge in gemeinsamen Arbeitsbereichen (Seiten, Einträge, Kommentare, Dateien) bleiben und erscheinen als „Gelöschtes Konto“.",

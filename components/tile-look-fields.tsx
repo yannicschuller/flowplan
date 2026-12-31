@@ -30,7 +30,7 @@ export function TileLookFields({ look, onChange }: { look: LookDraft; onChange: 
   const setRule = (at: number, patch: Partial<(typeof rules)[number]>) => onChange({ ...look, rules: rules.map((rule, i) => (i === at ? { ...rule, ...patch } : rule)) });
   return (
     <details className="tile-look" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t("Aussehen", "Appearance")}</summary>
+      <summary className="fold-summary">{t("Aussehen", "Appearance")}</summary>
       <div className="tile-look-fields">
         <div className="tile-look-field">
           <span>{t("Symbol", "Icon")}</span>

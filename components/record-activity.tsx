@@ -253,7 +253,7 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
       icon = <PencilSimple size={14} aria-hidden />;
       what = (
         <>
-          <span className="activity-field">{e.field?.name}</span>
+          · <span className="activity-field">{e.field?.name}</span>
           <span className="activity-change">
             <ActivityValueView value={e.from} />
             <ArrowRight size={12} aria-label={t("zu", "to")} />

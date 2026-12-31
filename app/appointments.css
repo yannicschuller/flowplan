@@ -202,7 +202,7 @@ html:has(.booking-embed-clear) {
   gap: var(--space-1);
   margin: 0;
 }
-.booking-zone select {
+.booking-zone .fp-select {
   width: 100%;
   min-width: 0;
 }
@@ -275,11 +275,20 @@ html:has(.booking-embed-clear) {
 .booking-warning {
   color: var(--warn-text);
 }
+.booking-warning:has(> svg) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.booking-warning > svg {
+  flex: none;
+  margin-top: 2px;
+}
 
 /* ---- Settings ---- */
 .booking-own-types,
 .booking-upcoming {
-  padding: var(--space-4) 22px;
+  padding: var(--space-4) var(--card-inset);
 }
 .booking-url {
   overflow-wrap: anywhere;
@@ -319,7 +328,7 @@ html:has(.booking-embed-clear) {
 }
 /* The connected calendars (#1666): an account, its calendars to tick. */
 .booking-account {
-  padding: var(--space-4) 22px;
+  padding: var(--space-4) var(--card-inset);
   border-top: 1px solid var(--border);
 }
 .booking-account-head {
@@ -361,7 +370,7 @@ html:has(.booking-embed-clear) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: var(--space-4) 22px;
+  padding: var(--space-4) var(--card-inset);
   border-top: 1px solid var(--border);
 }
 /* The longest provider's name breaks on a narrow phone. */
@@ -380,7 +389,7 @@ html:has(.booking-embed-clear) {
   margin: 0 0 var(--space-3);
 }
 .booking-page-form > .booking-actions {
-  padding: var(--space-3) 22px;
+  padding: var(--space-3) var(--card-inset);
 }
 .booking-ranges,
 .booking-range,
@@ -403,7 +412,7 @@ html:has(.booking-embed-clear) {
 }
 .booking-range input {
   flex: 0 1 auto;
-  width: auto;
+  width: 8.5rem;
   min-width: 0;
   padding-inline: var(--space-2);
 }
@@ -411,7 +420,10 @@ html:has(.booking-embed-clear) {
   justify-self: start;
 }
 .booking-reminders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   gap: var(--space-2) var(--space-4);
+  width: 100%;
 }
 .booking-reminders label {
   display: inline-flex;
@@ -453,7 +465,7 @@ html:has(.booking-embed-clear) {
   grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   align-items: end;
   gap: var(--space-3) var(--space-4);
-  padding: var(--space-4) 22px;
+  padding: var(--space-4) var(--card-inset);
 }
 .booking-link-form .button {
   justify-self: start;
@@ -475,13 +487,13 @@ html:has(.booking-embed-clear) {
 }
 .booking-link-note {
   margin: 0;
-  padding: 0 22px var(--space-4);
+  padding: 0 var(--card-inset) var(--space-4);
 }
 .booking-link-made {
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-  margin: 0 22px var(--space-4);
+  margin: 0 var(--card-inset) var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--hover);
@@ -559,7 +571,7 @@ html:has(.booking-embed-clear) {
 .booking-numbers {
   display: grid;
   gap: var(--space-4);
-  padding: var(--space-4) 22px;
+  padding: var(--space-4) var(--card-inset);
 }
 .booking-numbers h3 {
   font-size: inherit;

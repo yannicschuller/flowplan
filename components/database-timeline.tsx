@@ -1607,7 +1607,7 @@ export default function DatabaseTimeline({
             {dependencyField && (
               <>
                 <label>
-                  {t("Verknüpfung", "Link")}
+                  {t("Art der Abhängigkeit", "Kind of dependency")}
                   <Select
                     aria-label={t("Timeline: Art der Abhängigkeit", "Timeline: kind of dependency")}
                     value={dependencyType}

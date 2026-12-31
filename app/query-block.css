@@ -279,6 +279,10 @@
   font-weight: 600;
   color: var(--secondary);
 }
+/* One column of labels, so the fields beside them start in one line. */
+.query-settings-row > .query-settings-label {
+  min-width: 6em;
+}
 .query-input {
   min-width: 0;
   flex: 1 1 200px;
@@ -353,6 +357,13 @@
     margin-left: -10px;
     margin-right: -10px;
     padding: 10px;
+  }
+  /* No room for a column beside "Seiten und Einträge | Aufgaben". */
+  .query-settings-row:has(> .query-settings-label) {
+    row-gap: 3px;
+  }
+  .query-settings-row > .query-settings-label {
+    flex-basis: 100%;
   }
   .query-settings-field {
     flex: 1 1 140px;

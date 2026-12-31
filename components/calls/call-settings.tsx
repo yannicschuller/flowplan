@@ -8,6 +8,7 @@
 import { GearSix, SpeakerHigh, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { videoAllowed } from "@/lib/calls/limits";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { SettingsBlock, SettingsDialog, SettingsGroup, SettingsRow, SettingsSection } from "../settings-dialog";
 import { noticeText } from "./call-extras";
 import { CallBackgroundSettings, CallSoundSettings } from "./call-media-settings";
@@ -102,14 +103,14 @@ function DeviceRow({ view, session, kind, label }: { view: SessionView; session:
   if (!list.length) return null;
   return (
     <SettingsRow label={label} htmlFor={id} wide>
-      <select id={id} className="input call-settings-select" value={view.choice[kind] ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
+      <Select id={id} className="input call-settings-select" value={view.choice[kind] ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
         <option value="">{t("Standard", "Default")}</option>
         {list.map((d) => (
           <option key={d.id} value={d.id}>
             {d.label}
           </option>
         ))}
-      </select>
+      </Select>
     </SettingsRow>
   );
 }

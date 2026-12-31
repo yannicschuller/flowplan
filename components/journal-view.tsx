@@ -270,10 +270,9 @@ export function JournalView({
   return (
     <div className="journal">
       <div className="journal-toolbar">
-        <div className="journal-layout" role="group" aria-label={t("Darstellung", "Display")}>
+        <div className="segmented" role="group" aria-label={t("Darstellung", "Display")}>
           <button
             type="button"
-            className={layout === "list" ? "active" : ""}
             aria-pressed={layout === "list"}
             onClick={() => chooseLayout("list")}
           >
@@ -281,7 +280,6 @@ export function JournalView({
           </button>
           <button
             type="button"
-            className={layout === "calendar" ? "active" : ""}
             aria-pressed={layout === "calendar"}
             onClick={() => chooseLayout("calendar")}
           >

@@ -559,7 +559,7 @@ function RuleEditor({ initial, onSave, onCancel }: { initial: FilterRule; onSave
             {error}
           </p>
         )}
-        <div className="mail-actions-row">
+        <div className="modal-actions">
           <Button onClick={onCancel}>{t("Zurück", "Back")}</Button>
           <Button type="submit" variant="primary" loading={busy}>
             {t("Regel speichern", "Save rule")}

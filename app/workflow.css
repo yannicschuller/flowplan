@@ -690,6 +690,7 @@
 }
 :is(.workflow-page, .wf-dialog) label.wf-field-label {
   display: block;
+  font-weight: 600;
 }
 :is(.wf-check, .wf-segmented label, .wf-onoff) {
   flex-direction: row !important;
@@ -708,6 +709,10 @@
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--secondary);
+}
+/* A legend stands outside its group's gap: the room of a label. */
+:is(.wf-group, .wf-list, .wf-checks) > legend {
+  margin-bottom: 4px;
 }
 .wf-panel input[type="text"],
 .wf-panel input:not([type]),

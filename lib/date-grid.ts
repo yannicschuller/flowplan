@@ -42,6 +42,8 @@ export const startOfWeek = (day: string, weekStart: WeekStart) => addDays(day, -
 export const endOfWeek = (day: string, weekStart: WeekStart) => addDays(day, 6 - columnOf(day, weekStart));
 // The weekdays in column order: 0 = Sunday … 6 = Saturday.
 export const weekdayOrder = (weekStart: WeekStart) => (weekStart === "sunday" ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]);
+// The same as ISO weekdays: 1 = Monday … 7 = Sunday.
+export const isoWeekdayOrder = (weekStart: WeekStart) => weekdayOrder(weekStart).map((n) => n || 7);
 
 // The weeks a month touches, as rows of seven days – the days of the
 // months before and after fill the first and last week (`outside`).

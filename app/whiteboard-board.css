@@ -1049,7 +1049,12 @@ p.wb-frame-notes {
   font-size: var(--text-md);
 }
 .wb-template-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
   margin-bottom: 10px;
+}
+.wb-template-tabs > button {
+  flex: 1 1 auto;
 }
 .wb-template-categories {
   display: flex;
@@ -1082,6 +1087,9 @@ p.wb-frame-notes {
 .wb-template-card,
 .wb-template-card.own > button:first-child {
   display: grid;
+  /* As wide as the card: a button centres its content, and a column of its
+     own width shrank around a short text. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   align-content: start;
   padding: 8px;
@@ -1837,7 +1845,7 @@ p.wb-frame-notes {
 }
 .wb-flowlet.is-active {
   pointer-events: auto;
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
 .wb-flowlet-body {

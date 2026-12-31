@@ -459,10 +459,15 @@
   gap: 4px;
   align-items: center;
 }
-.wb-rack-port-main select,
-.wb-rack-connect select {
-  font-size: var(--text-sm);
+.wb-rack-port-main .fp-select,
+.wb-rack-connect .fp-select {
   min-width: 0;
+  font-size: var(--text-sm);
+}
+/* As tall as the port's name beside them. */
+.wb-rack-port-main .fp-select {
+  gap: var(--space-1);
+  padding: 4px 6px;
 }
 .wb-rack-port-extra {
   display: grid;

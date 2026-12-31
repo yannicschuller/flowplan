@@ -1674,10 +1674,10 @@ function DocumentEditor({
       if (editor.isDestroyed) return;
       const writing = editor.view.dom.closest(".document-writing-surface"),
         surface = editor.view.dom.closest(".block-editor-surface");
-      if (writing && surface) rememberTextOffset(editable, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
+      if (writing && surface) rememberTextOffset(editable, toolbarShown, surface.getBoundingClientRect().top - writing.getBoundingClientRect().top);
     });
     return () => cancelAnimationFrame(frame);
-  }, [editor, embedded, rowId, editable]);
+  }, [editor, embedded, rowId, editable, toolbarShown]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document
@@ -5393,7 +5393,12 @@ function DocumentEditor({
               onChange={(e) => setEmbedUrl(e.target.value)}
             />
           </label>
-          <button className="button primary">{t("Einbetten", "Embed")}</button>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={() => setEmbed(false)}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+            <button className="button primary">{t("Einbetten", "Embed")}</button>
+          </div>
         </form>
       </Modal>
       <Modal sheet

@@ -320,7 +320,7 @@ export default function FormulaEditor({
         )}
       </section>
       <details className="formula-catalog" open>
-        <summary>{t("Funktionen und Eigenschaften", "Functions and properties")}</summary>
+        <summary className="fold-summary">{t("Funktionen und Eigenschaften", "Functions and properties")}</summary>
         <div className="formula-catalog-filters">
           <input
             type="search"

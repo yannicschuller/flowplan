@@ -121,6 +121,7 @@ test("the editor stores automatic as no value and the consumers pass the reader'
     assert.doesNotMatch(read(file), /formatDateValue\(/, file);
   for (const file of ["components/row-document.tsx", "components/setup-restore.tsx", "components/calls/call-history-views.tsx", "components/record-activity.tsx"])
     assert.doesNotMatch(read(file), /toLocaleString\(\s*LOCALE_TAG\s*,?\s*\)/, file);
+  for (const file of ["components/page-comment.tsx", "components/topbar-edited.tsx"]) assert.doesNotMatch(read(file), /toLocaleString\(/, file);
 });
 
 test("dates of the inbox and fixed times of day follow the person's clock", () => {

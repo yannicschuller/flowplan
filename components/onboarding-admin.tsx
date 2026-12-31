@@ -55,7 +55,7 @@ export function AdminSetup({
     ai: t("KI-Anbieter", "AI provider"),
   };
   const reason: Record<SetupItem["reason"], string> = {
-    ok: t("Eingerichtet.", "Set up."),
+    ok: t("Eingerichtet.", "Ready."),
     "https-plain": t(
       "APP_URL ist http auf einem anderen Rechner: Passwörter gehen unverschlüsselt durchs Netz, Passkeys, Apps und Offline gehen nicht. HTTPS über einen Reverse Proxy einrichten.",
       "APP_URL is http on another machine: passwords cross the network unencrypted, passkeys, apps and offline do not work. Set up HTTPS through a reverse proxy.",
@@ -164,7 +164,7 @@ export function AdminSetup({
         ) : (
           <>
             {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Administration → Instanz.", "The assistant under Administration → Instance settles which features the instance offers.")}{" "}
-            <button type="button" className="text-button" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
+            <button type="button" className="button compact" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
               {t("Assistent öffnen", "Open assistant")}
             </button>
           </>

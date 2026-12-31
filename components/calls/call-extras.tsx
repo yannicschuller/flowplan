@@ -12,6 +12,7 @@ import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour,
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import type { CallSession, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
@@ -171,14 +172,14 @@ export function RoomOf({ view, session, userId }: { view: SessionView; session: 
   const person = view.call?.people.find((p) => p.id === userId);
   if (!b || !person) return null;
   return (
-    <select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
+    <Select aria-label={t(`Raum von ${person.name}`, `${person.name}'s room`)} value={person.room} onChange={(e) => void session.moveTo(userId, Number(e.target.value))}>
       <option value={0}>{t("Hauptraum", "Main room")}</option>
       {Array.from({ length: b.rooms }, (_, i) => (
         <option key={i + 1} value={i + 1}>
           {t(`Raum ${i + 1}`, `Room ${i + 1}`)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -224,10 +225,10 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <>
             <label className="call-device">
               <span>{t("Was", "What")}</span>
-              <select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value as "av" | "audio")}>
                 <option value="av">{t("Bild und Ton (MP4)", "Video and audio (MP4)")}</option>
                 <option value="audio">{t("Nur Ton", "Audio only")}</option>
-              </select>
+              </Select>
             </label>
             <label className="call-check">
               <input type="checkbox" checked={transcript} onChange={(e) => setTranscript(e.target.checked)} /> {t("Mit Transkript und Zusammenfassung", "With transcript and summary")}

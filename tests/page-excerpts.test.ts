@@ -55,7 +55,7 @@ await run("UPDATE pages SET synced=1 WHERE id=?", synced);
 
 test("the start of a document's text, as plain text on one line", async () => {
   const out = await pageExcerpts(member, [plain, empty, database]);
-  assert.deepEqual(out, { [plain]: "Überschrift Erster Absatz mit fett." });
+  assert.deepEqual(out, { [plain]: "Überschrift · Erster Absatz mit fett." });
 });
 
 test("nothing the person may not read or the server may not show", async () => {
@@ -87,4 +87,14 @@ test("a long text is cut at a word", () => {
   assert.ok([...out].length <= EXCERPT_LENGTH + 1);
   assert.ok(out.endsWith("Wort…"));
   assert.equal(excerptOf("  kurz \n und  knapp "), "kurz und knapp");
+});
+
+test("a preview's text separates headings, list items and paragraphs", async () => {
+  const { excerptText } = await import("../lib/search-index");
+  assert.equal(
+    excerptText("<h2>Ziele</h2><p>Wir starten im <strong>Herb</strong>st.</p><ul><li><p>Plan</p></li><li><p>Einkauf:</p><ul><li><p>Milch</p></li></ul></li></ul><p></p><p>Ende</p>"),
+    "Ziele · Wir starten im Herbst. Plan · Einkauf: Milch · Ende",
+  );
+  assert.equal(excerptText("<p></p>"), "");
+  assert.equal(excerptText("nur Text"), "nur Text");
 });

@@ -62,7 +62,8 @@ function OwnPage() {
     <>
       {!data.mail && (
         <p className="setting-note booking-warning" role="note">
-          <WarningCircle size={16} aria-hidden /> {t("Diese Instanz kann noch keine E-Mails verschicken. Ohne sie lassen sich keine Termine bestätigen, deshalb bleibt deine Seite aus. Eine Verwaltung richtet den Mailversand ein.", "This instance can't send e-mail yet. Without it no appointment can be confirmed, so your page stays off. An administrator sets up sending e-mail.")}
+          <WarningCircle size={16} aria-hidden />
+          <span>{t("Diese Instanz kann noch keine E-Mails verschicken. Ohne sie lassen sich keine Termine bestätigen, deshalb bleibt deine Seite aus. Eine Verwaltung richtet den Mailversand ein.", "This instance can't send e-mail yet. Without it no appointment can be confirmed, so your page stays off. An administrator sets up sending e-mail.")}</span>
         </p>
       )}
       {asked && teams}

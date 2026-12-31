@@ -25,7 +25,7 @@ How to add, move and set up widgets is described under [Customize your home page
 | **Database view** | A view as a compact list, table or board. |
 | **Habits** | Today's habits to tick off. |
 | **Counter** | Count, sum or average of a view with its history. |
-| **Due cards** | What is due today in your [flashcard](/flashcards) decks, with your streak and a start button. |
+| **Cards for today** | What you can study today in your [flashcard](/flashcards) decks, with your streak and a start button. |
 | **What are you up to today?** | Quick starts for a new page, a note or a project. |
 | **Journal today** | Today's entry with your streak – and a few quick lines to add. |
 | **Pinned page** | One page with a preview and its sub pages. |

@@ -72,7 +72,7 @@ export function ServerFetchSection({ accounts, workspaceId }: { accounts: MailAc
     );
   };
   return (
-    <div className="mail-desktop-watch" data-testid="mail-server-fetch">
+    <div className="mail-switch-group" data-testid="mail-server-fetch">
       {offered.length === 1 && accounts.length === 1 ? (
         row(offered[0], label)
       ) : (

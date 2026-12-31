@@ -124,7 +124,7 @@ function Breakdown({
         .filter((p) => p.tables?.length)
         .map((p) => (
           <details key={`${p.key}-tables`} className="storage-tables">
-            <summary>{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
+            <summary className="fold-summary">{t("Größte Tabellen in „{group}“", "Largest tables in “{group}”").replace("{group}", p.label)}</summary>
             <ul>
               {p.tables!.map((row) => (
                 <li key={row.table}>

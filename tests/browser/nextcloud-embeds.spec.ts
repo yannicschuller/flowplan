@@ -79,6 +79,10 @@ test("a Nextcloud embed shows its card, loads through Flowplan on a click and as
   await expect(live).toContainText("Q3.pdf");
   await expect(live.locator(".pdf-inline")).toHaveAttribute("data-state", "ready", { timeout: 30_000 });
   expect(loads[0]).toMatchObject({ url: SHARE, pageId: doc.id });
+  // One bar with the whole name, phones included; the viewer below does not repeat it.
+  const name = live.getByText("Q3.pdf", { exact: true });
+  await expect(name).toHaveCount(1);
+  expect(await name.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
   if (process.env.SHOTS_DIR) await live.screenshot({ path: join(process.env.SHOTS_DIR, `1274-loaded-${info.project.name}.png`) });
 
   // A password: asked on the card, sent with that load only.

@@ -59,7 +59,7 @@ You can edit or delete your own page and record comments afterwards {since=0.11.
 
 ### Comments can't be changed after sending {since=0.14.3}
 
-For tickets, approvals or minutes, a database can keep comments on its records as they were sent: in its `⋯` menu under **Rules** {since=0.18.0}, **Comments can't be changed after sending** switches this on or off. Everyone who may change its settings can do so; off by default.
+For tickets, approvals or minutes, a database can keep comments on its records as they were sent: in its `⋯` menu under **Rules** {since=0.18.0}, **Lock comments after sending** switches this on or off. Everyone who may change its settings can do so; off by default.
 
 - Nobody edits or deletes these comments, not even their authors. A lock takes the place of the pencil and bin; its hint explains that a correction is a new comment. New comments, reactions and **Mark as resolved** still work.
 - The API, the app and a change started offline that only arrives after the switch is on are refused with the same message.
@@ -88,7 +88,7 @@ Below a document and in a database record's content, **Text comments (n)** opens
 
 When there is enough room beside the text – with the sidebar open from a window about 1180 pixels wide – open text comments appear as cards in the right margin, each at the height of its passage, on pages and on [records opened as a page](/databases#records). A card shows the first post's start, its author and the number of replies. Cards of nearby passages stack in text order. Comments on images and other blocks sit beside their block.
 
-- A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and **Resolve thread**; the passage is highlighted more strongly and the page does not jump away. ++Esc++ or a click in the text collapses the card again.
+- A click on the highlight or the card opens the thread right in the card, with replies, reactions, mentions and **Mark as resolved**; the passage is highlighted more strongly and the page does not jump away. ++Esc++ or a click in the text collapses the card again.
 - A new comment (++⌘/Ctrl ⌥/Alt M++ or **Comment** in the text menu) opens its field right in the margin beside the passage.
 - **Reply** opens one line, here and beside the passage: ++Enter++ sends, ++⇧ Enter++ adds a line, ++Esc++ closes it. {since=0.16.0}
 - Resolved threads leave the margin; the [page comments](#page-comments) list them under **Resolved**.
@@ -99,7 +99,7 @@ Under **Settings → Appearance & language → Editor**, set **Text comments** t
 
 ### Beside the passage when there is no margin {since=0.11.4}
 
-When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with replies, reactions and **Resolve thread**. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it.
+When there is too little room beside the text – a narrow window, a record in a dialog, the page comments are open – a click on a highlight or a new comment opens the thread as a window right beside or below the passage, with replies, reactions and **Mark as resolved**. On phones the thread comes up as a sheet from the bottom: the passage stays visible above it, the sheet sits on the keyboard while you type, and swiping down closes it.
 
 ### Colour, count and preview {since=0.11.4}
 

@@ -107,8 +107,32 @@
    the panel. */
 :is(.comment-margin-card, .comment-popover-body) > .inline-comment-actions:first-of-type {
   min-height: 26px;
-  padding-right: 28px;
+  padding: 0 28px 8px 0;
   gap: 6px;
+}
+/* Copying the link is the symbol alone here (its name stays for screen
+   readers), so the row holds in one line. */
+.comment-popover-body > .inline-comment-actions:first-of-type .confirm-button {
+  min-width: var(--control-sm);
+  min-height: var(--control-sm);
+}
+.comment-popover-body > .inline-comment-actions:first-of-type .confirm-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The card is narrow: the reply's tools below its text, not beside it. */
+.comment-margin-card .comment-compact-row {
+  flex-wrap: wrap;
+}
+.comment-margin-card .comment-compact-row > .comment-drop {
+  flex-basis: 100%;
+}
+.comment-margin-card .comment-inline-tools {
+  margin-inline-start: auto;
 }
 :is(.comment-margin-card, .comment-popover-body) .inline-comment-message {
   gap: 8px;
@@ -408,14 +432,33 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
   touch-action: none;
   cursor: grab;
 }
-.comment-popover-sheet > .comment-popover-close {
-  top: 20px;
-  width: 40px;
-  height: 40px;
+.comment-popover-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.comment-popover-head > h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comment-popover-head > .comment-popover-close {
+  position: static;
+  width: var(--control-touch);
+  height: var(--control-touch);
 }
 .comment-popover-sheet .comment-popover-body > .inline-comment-actions:first-of-type {
-  padding-right: 44px;
-  min-height: 40px;
+  padding-right: 0;
+}
+.comment-popover-sheet .comment-popover-body > .inline-comment-actions:first-of-type :is(.confirm-button, .comment-color-toggle) {
+  width: var(--control-touch);
+  height: var(--control-touch);
 }
 /* The passage stays in sight above the sheet (scrolled into view with the
    sheet's height as its margin); the document keeps room below its end for

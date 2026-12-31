@@ -90,7 +90,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 22px 0;
+  padding: 12px var(--card-inset) 0;
 }
 .branding-profile-head strong {
   overflow-wrap: anywhere;
@@ -118,5 +118,5 @@
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  padding: 8px 22px 16px;
+  padding: 8px var(--card-inset) 16px;
 }

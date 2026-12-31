@@ -26,12 +26,12 @@ function marked() {
   return pending === "page" ? `page:${root.getAttribute(ROUTE_SHAPE_ATTRIBUTE) || "document"}` : pending;
 }
 
-export function RoutePendingPlaceholder() {
+export function RoutePendingPlaceholder({ toolbar }: { toolbar: boolean }) {
   const shown = useSyncExternalStore(noSubscription, marked, () => ALL);
   const page = (variant: PageSkeletonVariant) =>
     (shown === ALL || shown === `page:${variant}`) && (
       <div key={variant} className="route-pending-page" data-shape={variant}>
-        <PageLoading variant={variant} marker={false} />
+        <PageLoading variant={variant} toolbar={toolbar} marker={false} />
       </div>
     );
   return (

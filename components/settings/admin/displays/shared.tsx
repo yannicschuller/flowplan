@@ -203,6 +203,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
     ) : (
       <PairForm
         view={view}
+        code={code}
         device={device}
         busy={status.state === "saving"}
         onCancel={() => setDevice(null)}
@@ -226,6 +227,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
 
 function PairForm({
   view,
+  code,
   device,
   busy,
   onPair,
@@ -233,6 +235,7 @@ function PairForm({
   onCancel,
 }: {
   view: AdminDisplays;
+  code: string;
   device: PendingDisplay;
   busy: boolean;
   onPair: (fields: Record<string, unknown>) => void;
@@ -274,6 +277,7 @@ function PairForm({
         label={[platformNames(t)[device.platform], device.model].filter(Boolean).join(" · ")}
         description={t("Koppel es nur, wenn du genau diesen Code gerade auf dem Bildschirm vor dir siehst.", "Only pair it if you see exactly this code on the screen in front of you.")}
       >
+        <strong className="setting-value display-code">{code}</strong>
         <button type="button" className="button" disabled={busy} onClick={onDecline}>
           {t("Ablehnen", "Decline")}
         </button>

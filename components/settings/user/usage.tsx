@@ -12,7 +12,7 @@ import { USAGE_LINK, afterLine, aiState, aiSummary, instanceCeiling, personalPer
 import { AI_REASON_TEXT, type AiStatus } from "@/lib/ai/features";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
-import { SettingGroup, SettingRow } from "../../settings-ui";
+import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { QuotaBarList } from "../../ai-quota-bars";
 import { upToLabel } from "../../ai-model-choice";
 import { refreshAiQuota, resetText, useAiQuota } from "../../ai-quota";
@@ -153,7 +153,7 @@ function TranscriptionCard({ limits, quota }: { limits: MyLimits; quota: Transcr
         <strong className="setting-value">{t(`${Math.round(quota.recordingMaxSeconds / 60)} Minuten`, `${Math.round(quota.recordingMaxSeconds / 60)} minutes`)}</strong>
       </SettingRow>
       <SettingRow anchor="live-transcription" label={t("Live-Transkription", "Live transcription")} description={sourceText(limits, "liveTranscription", t) ?? undefined}>
-        <strong className="setting-value">{quota.live ? t("an", "on||switch") : t("aus", "off")}</strong>
+        <StatusBadge tone={quota.live ? "ok" : "off"}>{quota.live ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
       </SettingRow>
     </SettingGroup>
   );
@@ -179,7 +179,7 @@ function CallsCard({ limits }: { limits: MyLimits }) {
       }
     >
       <SettingRow anchor="media-server" label={t("Medienserver für Anrufe", "Media server for calls")} description={source}>
-        <strong className="setting-value">{on ? t("an", "on||switch") : t("aus", "off")}</strong>
+        <StatusBadge tone={on ? "ok" : "off"}>{on ? t("An", "On") : t("Aus", "Off")}</StatusBadge>
       </SettingRow>
     </SettingGroup>
   );

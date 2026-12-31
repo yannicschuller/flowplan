@@ -79,6 +79,9 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
   const editor = await openEditor(page, pageId, rowId);
   await expect(editor).toContainText("Noch keine Masken");
   const mobile = info.project.name === "mobile";
+  // It fills a phone's screen; its buttons stay at the foot of the long form.
+  if (mobile) expect(await editor.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  await expect(editor.getByRole("button", { name: "Speichern", exact: true })).toBeInViewport({ ratio: 1 });
   if (!mobile) {
     // A rectangle by dragging, an ellipse with its tool.
     let p = await at(page, 0.1, 0.2);

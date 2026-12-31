@@ -391,7 +391,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
                 </table>
               </div>
               <details className="time-report-entries" open={showEntries} onToggle={(e) => setShowEntries((e.target as HTMLDetailsElement).open)}>
-                <summary>{t(`Zeiteinträge (${report.total.entries})`, `Time entries (${report.total.entries})`)}</summary>
+                <summary className="fold-summary">{t(`Zeiteinträge (${report.total.entries})`, `Time entries (${report.total.entries})`)}</summary>
                 {report.truncated && <p className="muted">{t("Die ersten 1000 Einträge; der Export enthält alle.", "The first 1000 entries; the export contains all.")}</p>}
                 <div className="time-report-scroll">
                   <table className="time-report-table">
@@ -451,7 +451,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
           )}
           {report.showAmounts && (
             <details className="time-report-rates print-hidden">
-              <summary>{t("Stundensätze", "Hourly rates")}</summary>
+              <summary className="fold-summary">{t("Stundensätze", "Hourly rates")}</summary>
               <p className="muted">
                 {report.canEditRates
                   ? t("Ein Satz für das Projekt geht dem Satz der Person vor. Leer lassen, um ihn zu entfernen.", "A project's rate takes precedence over the person's. Leave empty to remove it.")

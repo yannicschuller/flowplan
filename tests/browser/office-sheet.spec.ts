@@ -113,6 +113,20 @@ async function data(page: Page, item: RegExp) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+test("the path above a workbook names its folder and the page above it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A phone folds the path to its last part.");
+  const { boot, command, file, end } = await workbook(page, info.project.name);
+  const above = `Haushalt ${Date.now()}`;
+  const { id: parent } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "document", title: above });
+  const { id: folder } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: parent, kind: "folder", title: "Belege" });
+  const made = await page.request.post("/api/office/new", { headers: { origin }, data: { pageId: folder, kind: "sheet", name: "Kosten" } });
+  await page.goto(`/#office/${((await made.json()) as typeof file).id}`);
+  await ready(page);
+  await expect(page.getByRole("navigation", { name: "Pfad" }).getByRole("link")).toHaveText([above, "Belege"]);
+  await end();
+  await command({ action: "page.delete", pageId: parent });
+});
+
 test("text from an input method goes into a cell that is only selected", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "a finger opens the cell first");
   const { file, end } = await workbook(page, info.project.name);

@@ -126,7 +126,7 @@
 }
 .sidebar-footer-row > .sidebar-tools {
   flex: none;
-  gap: 0;
+  margin: 0;
   padding: 0;
 }
 .sidebar-footer-row > .sidebar-tools > button {

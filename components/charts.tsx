@@ -67,7 +67,7 @@ export function ChartTable({ caption, head, rows }: { caption: string; head: str
   const t = useT();
   return (
     <details className="vz-table">
-      <summary>{t("Als Tabelle", "As a table")}</summary>
+      <summary className="fold-summary">{t("Als Tabelle", "As a table")}</summary>
       <div className="data-table-scroll">
         <table className="data-table">
           <caption className="sr-only">{caption}</caption>

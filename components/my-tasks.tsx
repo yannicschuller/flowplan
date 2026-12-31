@@ -904,9 +904,10 @@ export function MyTasks({
   const fetchTargets = () => api<{ databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget }>(`/api/tasks/targets?workspace=${workspaceId}`);
   // The destinations in the panel's order: the own page, the task
   // databases, the journals (#1023: what the search and Alt+↑/↓ go through).
-  type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string | null };
+  const pageTargetIcon = shownPageIcon(personal.pageIcon, "document");
+  type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string };
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
-    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: personal.pageId && personal.pageIcon ? personal.pageIcon : null },
+    { key: "page", databaseId: null, journalId: null, name: pageName, detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: pageTargetIcon },
     ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
@@ -2472,6 +2473,12 @@ export function MyTasks({
       if (isCurrentTarget(choice)) backToField();
       else void chooseTarget(choice.databaseId, choice.journalId);
     };
+    const withIcon = (icon: string, name: string) => (
+      <span className="my-tasks-target-name">
+        <PageIcon name={icon} size={14} />
+        {name}
+      </span>
+    );
     return (
       <ChipPopover
         icon={<Tray size={15} />}
@@ -2533,7 +2540,7 @@ export function MyTasks({
             <label data-active={!target || target.kind === "page"}>
               <input type="radio" name={uid("my-tasks-target")} checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
               <span>
-                {pageName}
+                {withIcon(pageTargetIcon, pageName)}
                 <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
               </span>
             </label>
@@ -2542,7 +2549,7 @@ export function MyTasks({
             <label data-active="true">
               <input type="radio" name={uid("my-tasks-target")} checked readOnly />
               <span>
-                {targetName(target)}
+                {withIcon(shownPageIcon(target.icon, target.kind), targetName(target))}
                 <small>
                   {target.problem
                     ? t("Nimmt gerade keine Aufgaben an", "Takes no tasks right now")
@@ -2567,14 +2574,7 @@ export function MyTasks({
                   onChange={() => void chooseTarget(choice.databaseId, choice.journalId)}
                 />
                 <span>
-                  {choice.icon === null ? (
-                    choice.name
-                  ) : (
-                    <span className="my-tasks-target-name">
-                      <PageIcon name={choice.icon} size={14} />
-                      {choice.name}
-                    </span>
-                  )}
+                  {withIcon(choice.icon, choice.name)}
                   <small>{choice.detail}</small>
                 </span>
               </label>

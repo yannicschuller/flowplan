@@ -15,6 +15,13 @@
   flex-shrink: 0;
   gap: var(--space-2);
   margin: 0 10px var(--space-2);
+  container-type: inline-size;
+}
+/* A narrow sidebar keeps the words and leaves the shortcuts out. */
+@container (max-width: 210px) {
+  .sidebar-actions kbd {
+    display: none;
+  }
 }
 .sidebar-new {
   justify-content: flex-start;

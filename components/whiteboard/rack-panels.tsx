@@ -886,7 +886,7 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
       <PortList board={board} item={item} device={device} setDevice={setDevice} focus={focus?.device === item.id ? focus.port : null} t={t} />
       {board.editable && (
         <details className="wb-rack-add-ports">
-          <summary>{t("Ports hinzufügen", "Add ports")}</summary>
+          <summary className="fold-summary">{t("Ports hinzufügen", "Add ports")}</summary>
           <div className="wb-rack-row">
             <NumberField label={t("Anzahl", "Count")} min={1} max={96} value={adding.count} onChange={(count) => count && setAdding({ ...adding, count: Math.round(count) })} />
             <label className="wb-rack-field">

@@ -1147,7 +1147,7 @@ function HabitFields({ workspaceId, value, onChange }: { workspaceId: string; va
   );
 }
 
-// "Fällige Karten": all decks, or the ones ticked.
+// "Karten für heute": all decks, or the ones ticked.
 function StudyFields({ workspaceId, value, onChange }: { workspaceId: string; value: string[]; onChange: (ids: string[]) => void }) {
   const t = useT();
   const { value: options } = useOptions<{ decks: { id: string; name: string }[] }>(workspaceId, "study");

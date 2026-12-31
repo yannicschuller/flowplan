@@ -9,6 +9,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeft, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { Select } from "./select";
 import { PageMarks } from "./page-marks";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
 import { relativeTime } from "./home/format";
@@ -215,7 +216,7 @@ export const DocumentList = memo(function DocumentList({
           />
         </div>
         <div className="doclist-options">
-          <select
+          <Select
             className="doclist-sort"
             aria-label={t("Sortieren", "Sort")}
             value={sortValue}
@@ -228,7 +229,7 @@ export const DocumentList = memo(function DocumentList({
             <option value="updated-asc">{t("Am längsten unverändert", "Least recently updated")}</option>
             <option value="title-asc">{t("Titel A–Z", "Title A–Z")}</option>
             <option value="title-desc">{t("Titel Z–A", "Title Z–A")}</option>
-          </select>
+          </Select>
           <label className="doclist-deep">
             <input type="checkbox" checked={prefs.deep} onChange={(e) => setPrefs({ deep: e.target.checked })} />
             {t("Mit Unterseiten", "Include sub-pages")}

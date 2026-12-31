@@ -340,7 +340,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 9px 2px;
+  padding: 9px 0;
   cursor: pointer;
   list-style: none;
 }

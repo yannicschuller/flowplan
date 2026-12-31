@@ -199,6 +199,11 @@ export default function CommentPopover({
     };
   }, [editor]);
 
+  const closeButton = (
+    <button type="button" className="icon-button comment-popover-close" aria-label={t("Kommentar schließen", "Close comment")} title={t("Kommentar schließen", "Close comment")} onClick={onClose}>
+      <X size={sheet ? 18 : 14} />
+    </button>
+  );
   return (
     <section
       ref={(node) => {
@@ -221,9 +226,14 @@ export default function CommentPopover({
       }}
     >
       {sheet && <div className={SHEET_HANDLE} aria-hidden />}
-      <button type="button" className="icon-button comment-popover-close" aria-label={t("Kommentar schließen", "Close comment")} title={t("Kommentar schließen", "Close comment")} onClick={onClose}>
-        <X size={14} />
-      </button>
+      {sheet ? (
+        <div className="comment-popover-head">
+          <h2>{label}</h2>
+          {closeButton}
+        </div>
+      ) : (
+        closeButton
+      )}
       <div className="comment-popover-body">{children}</div>
     </section>
   );

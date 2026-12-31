@@ -620,7 +620,7 @@ function WebhookEditor({
               </div>
             )}
             <details open={!chat}>
-              <summary>{t("Gesendeter Inhalt", "Sent content")}</summary>
+              <summary className="fold-summary">{t("Gesendeter Inhalt", "Sent content")}</summary>
               <pre className="mcp-config" tabIndex={0} role="group" aria-label={t("Gesendeter Inhalt", "Sent content")}>{JSON.stringify(preview.raw, null, 2)}</pre>
             </details>
           </div>

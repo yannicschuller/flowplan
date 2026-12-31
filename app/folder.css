@@ -368,6 +368,10 @@ button.folder-file-link {
   .as-list .is-public .folder-meta {
     grid-column: 1;
   }
+  /* Only the person's name gives way. */
+  .as-list .folder-meta > :is(.folder-size, .folder-date) {
+    flex: none;
+  }
   .folder-list.as-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

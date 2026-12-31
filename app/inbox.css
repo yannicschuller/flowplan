@@ -386,7 +386,6 @@
   }
   .inbox .notification-row time {
     font-size: var(--text-xs);
-    padding-top: 2px;
   }
   .inbox-more {
     margin-top: 4px;
@@ -414,8 +413,10 @@
     .inbox-detail {
       grid-area: 2 / 3;
     }
+    /* The detail's size, so both stand on one line. */
     .inbox .notification-row time {
       grid-area: 2 / 4;
+      font-size: var(--text-sm);
     }
     /* Nothing below it: one line, as short as before. */
     .inbox .notification-row:not(:has(.inbox-detail)) {
@@ -453,7 +454,8 @@
     order: 3;
     flex-basis: 100%;
     margin-top: -2px;
-    padding: 0 0 8px 59px;
+    /* Below the text: past the dot, the picture and their gaps. */
+    padding: 0 0 8px 68px;
   }
   .inbox-cta:not([data-urgent]) {
     display: none;

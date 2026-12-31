@@ -633,8 +633,8 @@ export default function AppearanceSection() {
                 anchor="quote-shortcut"
                 label={t("„>“ erzeugt", "“>” creates")}
                 description={t(
-                  "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit „\"“ und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
-                  "What “>” and a space at the start of an empty line create. A quote is always “\"” and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
+                  "Was „>“ und ein Leerzeichen am Anfang einer leeren Zeile erzeugen. Ein Zitat bekommst du immer mit einem geraden Anführungszeichen (\") und einem Leerzeichen; eingefügtes und importiertes Markdown „> Text“ bleibt ein Zitat. Gilt auf allen Geräten.",
+                  "What “>” and a space at the start of an empty line create. A quote is always a straight quotation mark (\") and a space; pasted and imported Markdown “> text” stays a quote. Applies on all devices.",
                 )}
               >
                 <SaveState status={quoteStatus} />
@@ -774,7 +774,7 @@ export default function AppearanceSection() {
               <SettingRow anchor="ui-language" label={t("Sprache", "Language")} description={t("Gilt auf allen Geräten, auch für E-Mails und Push-Hinweise.", "Applies on all devices, also to e-mails and push notifications.")}>
                 <SaveState status={status} />
                 <Select
-                  className={`language-select ${CONTROL.md}`}
+                  className={`language-select ${CONTROL.lg}`}
                   name="profile-language"
                   aria-label={t("Sprache", "Language")}
                   value={boot.language ?? ""}

@@ -266,6 +266,7 @@ import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
+import { fadeAtEnd } from "../scroll-fade";
 import { keepLinkTexts } from "../page-link-icons-store";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
@@ -3882,7 +3883,7 @@ export default function Whiteboard({
         >
           {/* Phones: one row that scrolls sideways (app/globals.css); the
               menus of its buttons hang from the bar, outside the scroller. */}
-          <div className="wb-style-scroll">
+          <div className="wb-style-scroll" ref={fadeAtEnd}>
           {/* Topics of mind maps: the map's actions; their format after
               "Format" (mindmap.tsx, spec §5). */}
           {mind.bar(selected)}
@@ -5664,7 +5665,7 @@ export default function Whiteboard({
             <>
               <p>
                 {t("Du hast noch", "You have")}{" "}{Math.max(0, meta.voting.max - myVotes)} {t("von", "of")}{" "}
-                {meta.voting.max} {t("Stimmen. Klicke auf 👍 an Zetteln, Formen oder Karten.", "votes left. Click 👍 on notes, shapes or cards.")}
+                {meta.voting.max} {t("Stimmen. Wähle 👍 an Zetteln, Formen oder Karten.", "votes left. Choose 👍 on notes, shapes or cards.")}
               </p>
               <button
                 className="button"
@@ -6029,7 +6030,7 @@ export default function Whiteboard({
               {c}
             </button>
           ))}
-          <span className="wb-menu-hint">{t("Auf Elemente klicken", "Click on elements")}</span>
+          <span className="wb-menu-hint">{t("Elemente wählen", "Choose elements")}</span>
         </div>
       )}
       {editable && tool === "pen" && toolMenu && (

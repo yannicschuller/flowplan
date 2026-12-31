@@ -35,6 +35,7 @@ import {
   TreeStructure,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "../../i18n";
+import { fadeAtEnd } from "../../scroll-fade";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
 import { showNotice } from "../../ui";
@@ -102,7 +103,7 @@ export function Toolbar({
   const suggesting = commands["document-mode"]?.value === "suggesting";
   return (
     <div className="office-doc-tools" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
-      <div className="office-doc-tools-scroll">
+      <div className="office-doc-tools-scroll" ref={fadeAtEnd}>
         <div className="office-doc-group">
           {tool("undo", keyed(t("Rückgängig", "Undo"), "Z"), <ArrowCounterClockwise />)}
           {tool("redo", keyed(t("Wiederholen", "Redo"), t("Umschalt+Z", "Shift+Z")), <ArrowClockwise />)}

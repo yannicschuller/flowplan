@@ -140,22 +140,20 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
         <div className="consent-embed-bar">
           <FileIcon view={file.view} size={16} />
           <span>{file.name}</span>
-          <small className="nextcloud-embed-meta">
-            {sizeText(file.size)} · {file.mime}
-          </small>
+          <small className="nextcloud-embed-meta">{sizeText(file.size)}</small>
           {openLink}
           <button type="button" className="nextcloud-embed-close" onClick={close} aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")}>
             <X size={14} />
           </button>
         </div>
         {file.src && file.view === "pdf" ? (
-          <PdfInline src={file.src} title={file.name} />
+          <PdfInline src={file.src} title={file.name} named={false} />
         ) : file.src && file.view === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="nextcloud-embed-image" src={file.src} alt={file.name} />
         ) : file.src && file.view === "office" ? (
           <div className="nextcloud-embed-office">
-            <button type="button" className="consent-embed-load" onClick={() => openOffice(file.src!, file.name)}>
+            <button type="button" className="button primary consent-embed-load" onClick={() => openOffice(file.src!, file.name)}>
               {t("Vorschau öffnen", "Open preview")}
             </button>
           </div>
@@ -208,13 +206,13 @@ export function NextcloudEmbed({ src, title, context, published = false }: { src
               placeholder={t("Passwort der Freigabe", "Password of the share")}
               aria-invalid={state.wrong || undefined}
             />
-            <button type="submit" className="consent-embed-load" disabled={!password}>
+            <button type="submit" className="button primary consent-embed-load" disabled={!password}>
               {t("Mit Nextcloud laden", "Load from Nextcloud")}
             </button>
           </form>
         )}
         {!off && state.status !== "password" && !(state.status === "failed" && state.failure.code === "missing") && (
-          <button type="button" className="consent-embed-load" disabled={state.status === "loading"} onClick={() => void load()}>
+          <button type="button" className="button primary consent-embed-load" disabled={state.status === "loading"} onClick={() => void load()}>
             {state.status === "loading" ? t("Wird geladen …", "Loading …") : t("Mit Nextcloud laden", "Load from Nextcloud")}
           </button>
         )}

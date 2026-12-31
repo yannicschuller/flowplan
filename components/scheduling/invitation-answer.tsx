@@ -5,6 +5,7 @@
 // answer is sent only with a click (POST), never by opening the link.
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatWhen, formatWholeDay, type MeetingResponse } from "./meeting-format";
 import "@/app/scheduling.css";
@@ -91,14 +92,14 @@ export function InvitationAnswer({ token }: { token: string }) {
                     <tr key={s.id}>
                       <td>{formatWhen(s.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)}</td>
                       <td>
-                        <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
+                        <Select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
                           <option value="" disabled>
                             –
                           </option>
                           <option value="yes">{t("Ja", "Yes")}</option>
                           <option value="maybe">{t("Vielleicht", "Maybe")}</option>
                           <option value="no">{t("Nein", "No")}</option>
-                        </select>
+                        </Select>
                       </td>
                     </tr>
                   ))}

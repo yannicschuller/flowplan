@@ -3,7 +3,7 @@
 // "Verlinken" turns the first mention there into a link.
 import { useT } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
-import { CaretDown, CaretRight, LinkSimple } from "@phosphor-icons/react";
+import { CaretRight, LinkSimple } from "@phosphor-icons/react";
 import { api, PageIcon } from "./ui";
 import { recordPart } from "@/lib/record-context-client";
 
@@ -47,9 +47,9 @@ export function UnlinkedMentions({
   if (!mentions.length) return null;
   return (
     <section className="unlinked-mentions">
-      <button type="button" className="unlinked-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <CaretDown size={13} /> : <CaretRight size={13} />}
-        {t("Nicht verlinkte Erwähnungen", "Unlinked mentions")}{" "}<small>{mentions.length}</small>
+      <button type="button" className="related-pages-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <CaretRight size={13} weight="bold" className="page-properties-caret" aria-hidden />
+        <span className="related-pages-label">{t("Nicht verlinkte Erwähnungen", "Unlinked mentions")}</span> <span className="related-pages-count">· {mentions.length}</span>
       </button>
       {open && (
         <ul>

@@ -279,7 +279,7 @@ function Names({ title, names, open }: { title: ReactNode; names: string[]; open
   const t = useT();
   return (
     <details className="folder-tree-names" open={open}>
-      <summary>{title}</summary>
+      <summary className="fold-summary">{title}</summary>
       <ul>
         {names.slice(0, NAMES).map((name, i) => (
           <li key={i}>{name}</li>

@@ -13,6 +13,7 @@ import {
   phoneSystem,
   type PhoneSystem,
 } from "@/lib/app-links";
+import { openLayerCount } from "@/lib/back-layers";
 import { inDesktopApp, nativeApp } from "@/lib/native-app";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "./i18n";
@@ -41,9 +42,14 @@ export function AppPromo({ paused, firstSession = false }: { paused: boolean; fi
     } catch {
       return;
     }
-    // A moment after the workspace is there, not over its first paint.
-    const timer = window.setTimeout(() => setSystem(found), 1500);
-    return () => window.clearTimeout(timer);
+    // A moment after the workspace is there, not over its first paint nor
+    // over a dialog or menu that is open by then.
+    const timer = window.setInterval(() => {
+      if (openLayerCount()) return;
+      window.clearInterval(timer);
+      setSystem(found);
+    }, 1500);
+    return () => window.clearInterval(timer);
   }, [paused, firstSession]);
   const close = () => {
     try {

@@ -17,6 +17,7 @@ import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
 import { api } from "../../ui";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
+import { fadeAtEnd } from "../../scroll-fade";
 import { useUserSettings } from "../user-context";
 import { AdminLoading } from "../shell";
 
@@ -207,7 +208,7 @@ function Toolbar(props: {
         <MagnifyingGlass size={16} aria-hidden />
         <input type="search" aria-label={t("Nach Seitentitel suchen", "Search by page title")} placeholder={t("Seite suchen …", "Search page …")} value={props.query} onChange={(e) => props.setQuery(e.target.value)} />
       </span>
-      <div className="admin-user-filters" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
+      <div ref={fadeAtEnd} className="admin-user-filters" role="group" aria-label={t("Nach Art filtern", "Filter by kind")}>
         {kinds
           .filter(([key]) => key === "all" || props.counts[key])
           .map(([key, label]) => (
@@ -260,7 +261,7 @@ const itemKey = (s: SharingItem, i: number) =>
   `${s.kind}:${s.kind === "link" || s.kind === "collect" ? s.id : s.kind === "person" ? s.userId : s.kind === "group" ? s.groupId : s.kind === "invitation" ? s.email : s.kind === "web" ? s.rowId || "page" : i}`;
 
 function roleName(role: string, t: T) {
-  return role === "editor" ? t("bearbeiten", "edit") : role === "commenter" ? t("kommentieren", "comment") : t("ansehen", "view");
+  return role === "editor" ? t("Bearbeiten", "Edit") : role === "commenter" ? t("Kommentieren", "Comment") : t("Ansehen", "View||role");
 }
 
 function ShareRow({ row, all, act, busy }: { row: SharingRow; all: boolean; act: Act; busy: boolean }) {

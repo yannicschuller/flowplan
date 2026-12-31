@@ -89,15 +89,15 @@ export function TemplateGallery({
   }
   return (
     <Modal open={open} onClose={onClose} title={t("Vorlagen", "Templates")} wide sheet className="wb-template-gallery">
-      <div className="journal-layout wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")}>
-        <button type="button" role="tab" aria-selected={tab === "gallery"} className={tab === "gallery" ? "active" : ""} onClick={() => setTab("gallery")}>
+      <div className="segmented wb-template-tabs" role="tablist" aria-label={t("Vorlagen", "Templates")}>
+        <button type="button" role="tab" aria-selected={tab === "gallery"} onClick={() => setTab("gallery")}>
           {t("Galerie", "Gallery")}
         </button>
-        <button type="button" role="tab" aria-selected={tab === "own"} className={tab === "own" ? "active" : ""} onClick={() => setTab("own")}>
+        <button type="button" role="tab" aria-selected={tab === "own"} onClick={() => setTab("own")}>
           {t("Eigene Vorlagen", "Own templates")}
         </button>
         {editable && (
-          <button type="button" role="tab" aria-selected={tab === "save"} className={tab === "save" ? "active" : ""} onClick={() => setTab("save")}>
+          <button type="button" role="tab" aria-selected={tab === "save"} onClick={() => setTab("save")}>
             {t("Als Vorlage speichern", "Save as template")}
           </button>
         )}

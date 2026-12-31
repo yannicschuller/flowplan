@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowClockwise, FilePlus, PencilSimple, Sparkle, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { Select } from "./select";
 import { Modal, api } from "./ui";
 import { confirmAsk, confirmDanger, promptText } from "./confirm-dialog";
 import { showToast } from "./toast";
@@ -481,13 +482,13 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
       <header>
         <h3>{t("Vorschau", "Preview")}</h3>
         {plugin && plugin.blocks.length > 1 && (
-          <select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
+          <Select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
             {plugin.blocks.map((b) => (
               <option key={b.type} value={b.type}>
                 {b.label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         {hash && (
           <button type="button" className="icon-button" aria-label={t("Vorschau neu laden", "Reload the preview")} title={t("Vorschau neu laden", "Reload the preview")} onClick={() => setRound((n) => n + 1)}>
@@ -568,14 +569,14 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
       </div>
       <div className="flowlet-field">
         <label htmlFor={`${id}d`}>{t("Passend zu dieser Datenbank (freiwillig)", "To fit this database (optional)")}</label>
-        <select id={`${id}d`} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
+        <Select id={`${id}d`} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
           <option value="">–</option>
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <p className="flowlet-muted">
         {t("Die KI sieht deine Beschreibung, den Code und von der Datenbank nur Namen und Typen der Eigenschaften – keine Einträge. Sie ändert deinen Entwurf, veröffentlichen musst du selbst.", "The AI sees your description, the code and of the database only the names and types of its properties – no records. It changes your draft, publishing is up to you.")}

@@ -13,7 +13,7 @@ import { ConfirmButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
-import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
+import { EmptyState, SaveBar, SaveState, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow, useSaveState, useSaveButton, SaveActions } from "./settings-ui";
 import { AdminStatus, FixLink, type StatusItem } from "./settings/admin/parts";
 import { aiLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
@@ -688,7 +688,7 @@ export function UserAiSettings({ boot, onError, onRefresh }: { boot: Bootstrap; 
       <>
         <SettingGroup title={t("Künstliche Intelligenz", "Artificial intelligence")}>
           <SettingRow label={t("Status", "Status")} description={t("Die Administration hat KI über den Server auf dieser Instanz nicht eingeschaltet.", "The administration has not turned on AI through the server on this instance.")}>
-            <span className="setting-value">{t("aus", "off")}</span>
+            <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
           </SettingRow>
           {!settings.enabled && <SwitchRow label={t("KI-Funktionen verwenden", "Use AI features")} checked={false} onChange={(enabled) => void command({ action: "ai.settings", enabled })} />}
         </SettingGroup>
@@ -825,7 +825,7 @@ function DeviceAiSettings({
     >
       {!view.instance.device ? (
         <SettingRow label={t("Status", "Status")} description={t("Die Administration hat KI auf dem Gerät für diese Instanz ausgeschaltet.", "The administration has switched off on-device AI for this instance.")}>
-          <span className="setting-value">{t("aus", "off")}</span>
+          <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
         </SettingRow>
       ) : (
         <>

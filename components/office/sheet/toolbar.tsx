@@ -48,6 +48,7 @@ import { useMedia } from "../../use-media";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
+import { fadeAtEnd } from "../../scroll-fade";
 import { showNotice } from "../../ui";
 import { Button, IconButton } from "../../ui-kit";
 import { align, changeDecimals, clear, dateFormat, fitColumns, fitRows, fontSize, formatted, freeze, frozen, functionName, insert, kindOf, merge, merged, money, quick, remove, toggle, wrap, type Money, type Quick } from "./actions";
@@ -288,7 +289,7 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
   );
   return (
     <div className="sheet-toolbar" role="toolbar" aria-label={t("Werkzeuge der Tabelle", "Spreadsheet tools")}>
-      <div className="sheet-tools-scroll">
+      <div className="sheet-tools-scroll" ref={fadeAtEnd}>
       {tool(t("Rückgängig", "Undo"), <ArrowCounterClockwise />, view.undo, { disabled: !view.session.canUndo, shortcut: `${modifier}Z` })}
       {tool(t("Wiederholen", "Redo"), <ArrowClockwise />, view.redo, { disabled: !view.session.canRedo, shortcut: `${modifier}Y` })}
       <span className="sheet-rule" aria-hidden />

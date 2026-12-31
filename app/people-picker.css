@@ -8,9 +8,6 @@
   gap: 6px;
   min-width: 0;
 }
-.people-picker-label {
-  font-weight: 600;
-}
 .people-picker-field {
   display: flex;
   flex-wrap: wrap;
@@ -121,7 +118,7 @@
 .people-picker-option.unavailable .people-picker-name {
   color: var(--muted);
 }
-.people-picker-option.unavailable .chat-avatar-presence {
+.people-picker-option.unavailable :is(.chat-avatar-presence, .people-picker-mail) {
   opacity: var(--disabled-opacity);
 }
 .people-picker-text {
@@ -201,8 +198,6 @@
 label.people-picker-label {
   display: block;
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--secondary);
 }
 @media (pointer: coarse) {
   .people-picker-chip {

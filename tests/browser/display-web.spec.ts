@@ -189,6 +189,18 @@ test("the playlist turns through every type and stays small", async ({ page }) =
   expect(scenes).toBeLessThanOrEqual(2);
   expect(elements).toBeLessThan(700);
 });
+test("a dashboard: a tile's caption stays in its tile, the page number below the cards", async ({ page }) => {
+  await routeDisplay(page, state({}, ["dashboard"]));
+  await open(page);
+  const box = async (at: ReturnType<typeof scene>) => (await at.boundingBox())!;
+  const tile = await box(scene(page).locator(".tile", { hasText: "Revenue in March" }));
+  const caption = await box(scene(page).getByText("Target €20,000"));
+  expect(caption.x).toBeGreaterThanOrEqual(tile.x);
+  expect(caption.x + caption.width).toBeLessThanOrEqual(tile.x + tile.width);
+  expect(caption.y + caption.height).toBeLessThanOrEqual(tile.y + tile.height);
+  const last = await box(scene(page).locator(".tile", { hasText: "Next deals" }));
+  expect((await box(scene(page).getByText("1 of 2"))).y).toBeGreaterThan(last.y + last.height);
+});
 test("a long document turns its pages, no line is cut", async ({ page }) => {
   const server = await routeDisplay(page, state({}, ["page"]));
   server.bodies.page = { title: "Long", body: { blocks: Array.from({ length: 60 }, (_, i) => ({ type: "paragraph", spans: [{ text: `Paragraph ${i + 1} with some words that fill the line of a screen.` }] })) } };

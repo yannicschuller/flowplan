@@ -139,8 +139,8 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "channels.messenger": ["Chat-App", "Chat app"],
   "depth.children": ["Nur direkt darunter", "Directly below only"],
   "depth.all": ["Alles darunter", "Everything below"],
-  "join.and": ["Alle Bedingungen", "All conditions"],
-  "join.or": ["Eine der Bedingungen", "Any condition"],
+  "join.and": ["Alle Bedingungen (UND)", "All conditions (AND)"],
+  "join.or": ["Mindestens eine (ODER)", "Any condition (OR)"],
   "mode.sequential": ["Nacheinander", "One after the other"],
   "mode.parallel": ["Parallel (bis 5)", "In parallel (up to 5)"],
   "mode.duration": ["Eine Dauer", "For a duration"],
@@ -824,7 +824,7 @@ function GroupEditor({ group: g, depth, path, fields, ctx, onChange, onRemove, t
     <div className={`wf-cond-group depth-${depth}`}>
       {(g.rules.length > 1 || depth > 0) && (
         <div className="wf-inline">
-          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung", "Combination")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
+          <Select aria-label={depth ? t(`Gruppe ${path.join(".")}: Verknüpfung`, `Group ${path.join(".")}: combination`) : t("Verknüpfung der Bedingungen", "How conditions combine")} value={g.join} disabled={ctx.disabled} onChange={(e) => onChange({ ...g, join: e.target.value as "and" | "or" })}>
             <option value="and">{enumLabel("join", "and", t)}</option>
             <option value="or">{enumLabel("join", "or", t)}</option>
           </Select>
