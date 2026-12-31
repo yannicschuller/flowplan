@@ -1,4 +1,5 @@
 "use client";
+import { singleKeyOff } from "@/lib/keymap";
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { focusKeys, tabStop } from "./choice-keys";
@@ -298,7 +299,7 @@ function CellInputBody({
         // Choosing saves: the arrow keys only move, Enter or Space chooses,
         // 0 or Delete clears.
         onKeyDown={(e) => {
-          if (!["0", "Delete", "Backspace"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return focusKeys(e);
+          if (!["0", "Delete", "Backspace"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || singleKeyOff(e)) return focusKeys(e);
           e.preventDefault();
           e.stopPropagation();
           if (current && !disabled) void onChange(null);

@@ -75,7 +75,7 @@ import {
   type Shape,
 } from "@/lib/image-markup-edit";
 import { Modal } from "./ui";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff, singleKeysOn } from "@/lib/keymap";
 
 export { parseShapes, shapeHit, type Shape };
 type Tool = "select" | "pen" | "marker" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
@@ -849,6 +849,7 @@ export function ImageAnnotator({
           return;
         }
       }
+      if (singleKeyOff(event)) return;
       if (event.key === "+" || event.key === "=") zoomBy(1);
       else if (event.key === "-" || event.key === "−") zoomBy(-1);
       else if (event.key === "0") fitView();
@@ -900,7 +901,7 @@ export function ImageAnnotator({
   }
 
   // A single key in a title, where keyboard hints are shown.
-  const plainKey = (key: string) => (keyHints.visible ? ` (${key})` : "");
+  const plainKey = (key: string) => (keyHints.visible && singleKeysOn() ? ` (${key})` : "");
   const scale = pixelScale(view, layout.fit);
   // Where the text being typed sits on the canvas (it follows the view), in
   // the size it is drawn in.

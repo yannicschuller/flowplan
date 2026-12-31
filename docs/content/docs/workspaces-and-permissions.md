@@ -32,7 +32,7 @@ Was die Administration ausgeschaltet hat, bleibt aus. Alles entsteht in einem Zu
 Das Arbeitsbereich-Menü zeigt deine Arbeitsbereiche in der Reihenfolge, die du wählst – auf all deinen Geräten und in den Apps gleich; die Reihenfolge der anderen ändert sich nicht. Neue Arbeitsbereiche kommen ans Ende.
 
 - **Ziehen**: Zieh einen Arbeitsbereich im Menü an seinen Platz oder verschieb den fokussierten Eintrag mit <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>⌥</kbd> <kbd>↓</kbd> (<kbd>Alt</kbd> unter Windows und Linux).
-- **Auf Handy und Tablet** tippst du im Menü auf **Anordnen**: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; **Fertig** beendet es.
+- **Auf Handy und Tablet** tippst du im Menü auf **Anordnen**: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; **Fertig** beendet es. Mit den Pfeilen daneben geht es ohne Ziehen nach oben oder unten. {since=0.17.2}
 - **Tastatur**: <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>1</kbd> … <kbd>9</kbd> (<kbd>Strg</kbd> <kbd>Umschalt</kbd> unter Windows und Linux) öffnet den 1. … 9. Arbeitsbereich dieser Reihenfolge. Hältst du <kbd>⌘</kbd> <kbd>⇧</kbd> kurz gedrückt, stehen die Nummern neben dem aktuellen Arbeitsbereich und im offenen Menü ([Tastenkürzel](/keyboard-shortcuts#arbeitsbereiche-wechseln)).
 
 ## Arbeitsbereich, Bereich oder Unterseite?

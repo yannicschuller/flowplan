@@ -34,7 +34,7 @@ import { displayContext, issuesOf, nodeSummary, orderedNodes, portLabel, typeNam
 import { NodeCard, inlineNodes, type CardNode } from "./node-card";
 import { DRAG_TYPE } from "./palette";
 import { stepStatus } from "./node-panel";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 
 export type NodeStatus = { status: string; duration: string };
 export type CanvasProps = {
@@ -210,7 +210,8 @@ function Flow(props: CanvasProps) {
       }
       else if (id) props.onDeleteNode(id);
       else return;
-    } else if (k === "a" && editable) props.onAppend(id || null);
+    } else if (singleKeyOff(e)) return;
+    else if (k === "a" && editable) props.onAppend(id || null);
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });

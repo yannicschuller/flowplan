@@ -395,6 +395,26 @@ export function shortcutLetter(e: KeyLike): string {
   return e.key;
 }
 
+// ---- "Kürzel aus einer Taste" (WCAG 2.1.4, #2033) ----
+// Whether letters, digits and punctuation without Ctrl, ⌘ or Alt are
+// shortcuts outside of text fields: on by default, kept per person beside
+// the own combinations (lib/user-shortcuts.ts). Off, speech input or a slip
+// of the hand archives no mail. Space, Enter, Escape, the arrows, Delete,
+// Tab and the function keys stay, as does typing in fields and lists.
+let singleKeys = true;
+export const singleKeysOn = () => singleKeys;
+// Whether an event is such a key while they are switched off. Every handler
+// that listens for one asks this first.
+export function singleKeyOff(e: KeyLike): boolean {
+  if (singleKeys || e.ctrlKey || e.metaKey || e.altKey || e.key === " ") return false;
+  return [...e.key].length === 1 || eventKey(e)?.length === 1;
+}
+// The same for a combination or sequence in written form, for hints.
+export function singleComboOff(text: string): boolean {
+  const c = singleKeys ? null : parseCombo(comboSteps(text)?.[0] ?? "");
+  return !!c && !c.mod && !c.ctrl && !c.meta && !c.alt && (c.key.length === 1 || c.key === "Plus");
+}
+
 // The combination an event presses, for recording a new shortcut.
 export function comboFromEvent(e: KeyLike, mac: boolean): string | null {
   const key = eventKey(e);
@@ -465,7 +485,7 @@ export function cleanOverrides(input: unknown): KeymapOverrides {
 // merged on the server into the set as stored, so a shortcut changed
 // meanwhile in another tab or app stays. "Alle zurücksetzen" sends the
 // whole (empty) set instead.
-export type ShortcutChange = { bindings: KeymapOverrides } | { set: Partial<Record<AnyShortcut, string[] | null>> };
+export type ShortcutChange = { bindings: KeymapOverrides } | { set: Partial<Record<AnyShortcut, string[] | null>> } | { singleKeys: boolean };
 export function shortcutChange(before: KeymapOverrides, after: KeymapOverrides): ShortcutChange {
   const set: Partial<Record<AnyShortcut, string[] | null>> = {};
   for (const action of ALL_SHORTCUTS) {
@@ -709,6 +729,13 @@ export function setKeymapOverrides(overrides?: KeymapOverrides | null) {
   current = next;
   listeners.forEach((listener) => listener());
 }
+export function setSingleKeys(on: boolean) {
+  if (on === singleKeys) return;
+  singleKeys = on;
+  // A new keymap for useSyncExternalStore, so shown hints follow the switch.
+  current = { ...current };
+  listeners.forEach((listener) => listener());
+}
 export function activeKeymap(): Keymap {
   return current;
 }
@@ -729,7 +756,7 @@ export function preferredCombo(action: ShortcutAction, mac = isMacPlatform(), ma
 }
 // For the global handlers: the action of a key event under the active keymap.
 export function matchAction(e: KeyLike, typing: boolean, mac = isMacPlatform()): ShortcutAction | null {
-  return actionForEvent(e, current, mac, typing);
+  return singleKeyOff(e) ? null : actionForEvent(e, current, mac, typing);
 }
 // The same with sequences (#967), for the one global handler: it keeps the
 // pending first key. A key another handler took (defaultPrevented: a
@@ -742,9 +769,9 @@ export function matchKey(
   now = Date.now(),
   mac = isMacPlatform(),
 ): { action: ShortcutAction | null; waiting: string | null } {
-  if (e.defaultPrevented) {
+  if (e.defaultPrevented || singleKeyOff(e)) {
     if (eventKey(e)) pendingSequence = null;
-    return { action: actionForEvent(e, current, mac, typing), waiting: null };
+    return { action: matchAction(e, typing, mac), waiting: null };
   }
   const result = sequenceForEvent(e, current, mac, typing, pendingSequence, now);
   const started = !!result.pending && result.pending !== pendingSequence;
@@ -754,8 +781,9 @@ export function matchKey(
 export function cancelPendingSequence() {
   pendingSequence = null;
 }
-// The first combination of an action, for hints in titles ("Lesemodus (⌘ ⌥ E)").
+// The first combination of an action that works, for hints in titles
+// ("Lesemodus (⌘ ⌥ E)").
 export function shortcutHint(action: ShortcutAction, mac = isMacPlatform()): string {
-  const combo = current[action][0];
+  const combo = current[action].find((c) => !singleComboOff(c));
   return combo ? formatCombo(combo, mac) : "";
 }

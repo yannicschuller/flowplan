@@ -26,7 +26,7 @@ import type { Paper, PaperLayout } from "@/lib/notebook-paper";
 import type { NotebookSheet } from "@/lib/notebook";
 import type { NotebookLinkTarget } from "@/lib/notebook-organize-model";
 import { pointerTrail, type TrailPoint } from "@/lib/notebook-pointer";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { useDialogFocus } from "../dialog-focus";
 import { exitAnyFullscreen, requestFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -230,7 +230,7 @@ export function NotebookPresentation({
       } else if (k === "Home" || k === "End") {
         event.preventDefault();
         go(k === "Home" ? "first" : "last");
-      } else if (!follow && !event.metaKey && !event.ctrlKey && !event.altKey && (k === "l" || k === "m" || k === "h")) {
+      } else if (!follow && !event.metaKey && !event.ctrlKey && !event.altKey && !singleKeyOff(event) && (k === "l" || k === "m" || k === "h")) {
         setTool(k === "l" ? "laser" : k === "m" ? "marker" : "hand");
       } else return;
       wake();

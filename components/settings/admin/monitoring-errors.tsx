@@ -29,7 +29,6 @@ import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
 import { api } from "../../ui";
-import { Select } from "../../select";
 import { Sparkline } from "../../sparkline";
 import { EmptyState, ResponsiveTable, SaveState, SettingRow, StatusBadge, Switch, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";

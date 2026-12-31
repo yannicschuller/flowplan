@@ -37,6 +37,7 @@ import { LoadState } from "./load-state";
 import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
+import { singleKeyOff } from "@/lib/keymap";
 import { rememberMoveTarget, type MoveTarget } from "@/lib/move-targets";
 import { RULES_MAX, RULE_TEXT_MAX, type RuleField, type SortRule, type SortTier } from "@/lib/inbox-sort-match";
 import type { UndoState } from "@/lib/undo";
@@ -262,7 +263,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey || singleKeyOff(e)) return;
     // Wherever the focus is in the dialog – also when it fell back to the
     // page because the focused button was disabled or removed (✓ clicked,
     // "Übersprungene ansehen") – but not in another layer on top of it.

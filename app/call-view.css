@@ -137,6 +137,10 @@
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
+.call-tile-action[aria-disabled="true"] {
+  color: rgb(255 255 255 / 45%);
+  cursor: default;
+}
 .call-tile-action.on {
   background: var(--accent-strong);
 }
@@ -183,7 +187,18 @@
   filter: drop-shadow(0 0 1px var(--black));
 }
 
-/* A shared screen: zoom (pinch) and strokes. */
+/* A shared screen: zoom (two fingers, the tile's buttons) and strokes. */
+.call-screen.zoomed:not(.can-mark) {
+  cursor: grab;
+}
+.call-screen.zoomed:not(.can-mark):active {
+  cursor: grabbing;
+}
+/* Also over the frame of a pinned or spotlit tile. */
+.call-frame .call-screen:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
 .call-screen-inner {
   position: relative;
   transform: translate(var(--call-pan-x, 0), var(--call-pan-y, 0)) scale(var(--call-zoom, 1));

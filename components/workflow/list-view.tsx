@@ -12,7 +12,7 @@ import { displayContext, issuesOf, nodeSummary, outline, portLabel, typeName, wo
 import { NodeIcon } from "./node-icon";
 import { stepStatus } from "./node-panel";
 import type { NodeStatus } from "./canvas";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 
 export function ListView({
   graph,
@@ -53,6 +53,7 @@ export function ListView({
     else if (e.key === "Home") move(e.currentTarget, -1000);
     else if (e.key === "End") move(e.currentTarget, 1000);
     else if (editable && (e.key === "Delete" || e.key === "Backspace") && onDelete) onDelete(id);
+    else if (singleKeyOff(e)) return;
     else if (editable && shortcutLetter(e) === "a" && !e.metaKey && !e.ctrlKey && onAppend) onAppend(id);
     else if (editable && shortcutLetter(e) === "c" && !e.metaKey && !e.ctrlKey && onConnect) onConnect(id);
     else return;

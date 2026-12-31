@@ -200,6 +200,29 @@ test("shortcuts: ⌘/Ctrl+D microphone, ⌘/Ctrl+E camera (not while writing), S
   assert.deepEqual(focusContext(null), { typing: false, control: false });
 });
 
+test("a shared screen's zoom: steps keep the middle, nothing leaves the box, the arrows show more of their side", async () => {
+  const { arrowZoom, clampZoom, MAX_ZOOM, NO_ZOOM, stepZoom } = await import("../lib/calls/screen-zoom");
+  const box = { width: 400, height: 200 };
+  let zoom = stepZoom(NO_ZOOM, 1, box);
+  assert.deepEqual(zoom, { scale: 1.5, x: 0, y: 0 });
+  assert.equal(arrowZoom(NO_ZOOM, "ArrowRight", box), null, "nothing to move");
+  assert.equal(arrowZoom(zoom, "Enter", box), null);
+  zoom = arrowZoom(zoom, "ArrowRight", box)!;
+  assert.deepEqual(zoom, { scale: 1.5, x: -60, y: 0 });
+  // Up to the edge, no further.
+  assert.equal(arrowZoom(zoom, "ArrowRight", box)!.x, -100);
+  assert.equal(arrowZoom(zoom, "ArrowUp", box)!.y, 50);
+  // Larger: the same spot stays in the middle.
+  assert.deepEqual(stepZoom(zoom, 1, box), { scale: 2.25, x: -90, y: 0 });
+  for (let i = 0; i < 9; i++) zoom = stepZoom(zoom, 1, box);
+  assert.equal(zoom.scale, MAX_ZOOM);
+  for (let i = 0; i < 9; i++) zoom = stepZoom(zoom, -1, box);
+  assert.equal(zoom.scale, 1);
+  assert.ok(zoom.x === 0 && zoom.y === 0);
+  // Out of full screen the box shrinks.
+  assert.deepEqual(clampZoom({ scale: 2, x: 800, y: -10 }, box), { scale: 2, x: 200, y: -10 });
+});
+
 // ---- The spotlight as the call's state ----
 const { id, run } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");

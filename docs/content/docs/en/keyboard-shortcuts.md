@@ -7,7 +7,7 @@ filter: true
 
 All shortcuts at a glance. On Windows and Linux, <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd> and <kbd>Alt</kbd> for <kbd>⌥</kbd>.
 
-Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts – with a Russian layout, <kbd>⌘</kbd> <kbd>Z</kbd> is the key with “Я”. {since=0.9.8}
+Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts; with a Russian layout, <kbd>⌘</kbd> <kbd>Z</kbd> is the key with “Я”. {since=0.9.8}
 
 ## Everywhere
 
@@ -30,7 +30,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Y</kbd> | [Journal](/journal#from-day-to-day): open today (of the journal used last) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>X</kbd> | [Collapse all sections](/reading-and-presenting#collapsing-sections) (of the open document or record) |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>O</kbd> | Expand all sections |
-| <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing – there it moves by words) |
+| <kbd>⌘</kbd> <kbd>[</kbd> or <kbd>⌥</kbd> <kbd>←</kbd> | [Back](/first-steps#back-and-forward) to the page opened before (<kbd>⌥</kbd> <kbd>←</kbd> not while typing, there it moves by words) |
 | <kbd>⌘</kbd> <kbd>]</kbd> or <kbd>⌥</kbd> <kbd>→</kbd> | Forward to the next page |
 | – | Light or dark theme (no default, your own shortcut possible) |
 | <kbd>Esc</kbd> | Close a dialog, menu or the search |
@@ -47,7 +47,7 @@ Tabs, colours, filters and scales are one stop each for <kbd>Tab</kbd>; inside, 
 
 ### Go to: key sequences {since=0.14.0}
 
-Two letters one after the other – first <kbd>G</kbd>, then the second – take you to a place. After the <kbd>G</kbd> a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (such as <kbd>?</kbd>), they only work outside text fields, the editor and open menus.
+Two letters one after the other, first <kbd>G</kbd>, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without <kbd>⌘</kbd>, <kbd>Ctrl</kbd> or <kbd>⌥</kbd> (such as <kbd>?</kbd>), they only work outside text fields, the editor and open menus.
 
 | Shortcut | Effect |
 | --- | --- |
@@ -63,16 +63,17 @@ Two letters one after the other – first <kbd>G</kbd>, then the second – take
 
 ## Your own shortcuts
 
-<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> at the bottom of the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: press the new combination after it – <kbd>Esc</kbd> cancels. The combination applies at once and for your account on all devices and browsers.
+<kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> at the bottom of the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: then press the new combination; <kbd>Esc</kbd> cancels. It applies at once, for your account on all devices and browsers.
 
-The search field at the top filters by action name or keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
+The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
-- The arrow resets an action to its default, **×** removes its shortcut altogether, **Reset all** restores every default. Your own shortcuts are marked **Custom**.
+- The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default. Your own are marked **Custom**.
+- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.17.2}
 - The shortcuts of the editor, page tree, presentations and split view are fixed.
 
 For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press any digit. {since=0.14.1}
 
-When changing a shortcut, a letter or digit becomes a [key sequence](#go-to-key-sequences) if you press a second key right away; otherwise it counts on its own. {since=0.14.0}
+While changing, a letter or digit becomes a [key sequence](#go-to-key-sequences) if you press a second key right away; otherwise it counts alone. {since=0.14.0}
 
 In the [iPad app](/mobile-capture#ipad-windows-keyboard-and-handoff) with a hardware keyboard, holding <kbd>⌘</kbd> lists the shortcuts with <kbd>⌘</kbd>, <kbd>⌃</kbd> or <kbd>⌥</kbd>, your own included.
 
@@ -109,7 +110,7 @@ The overview names the keys as your device does (<kbd>⌘</kbd> <kbd>⌥</kbd> o
 | <kbd>⌘</kbd> <kbd>D</kbd> | Duplicate the block, also selected blocks or a selected table row or column |
 | <kbd>Esc</kbd> | Select the block with the cursor ([selecting several blocks](/blocks#selecting-several-blocks)); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>A</kbd> | In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6} |
-| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | With blocks selected: copy / cut the blocks – <kbd>⌘</kbd> <kbd>V</kbd> pastes them back as blocks, also in another page {since=0.9.6} |
+| <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>X</kbd> | With blocks selected: copy / cut them; <kbd>⌘</kbd> <kbd>V</kbd> pastes them back as blocks, also in another page {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>Enter</kbd> | In a heading: [collapse or expand its section](/reading-and-presenting#collapsing-sections); in a [toggle](/documents#toggles): collapse or expand it |
 | <kbd>⇧</kbd> <kbd>Enter</kbd> | Line break within the same block |
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Z</kbd> | Undo / redo |
@@ -124,8 +125,9 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 | Shortcut | Effect |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between pages |
-| <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages – also the year and month folders of a [journal](/journal#in-the-sidebar) |
+| <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages, also the year and month folders of a [journal](/journal#in-the-sidebar) |
 | <kbd>Enter</kbd> | Open the page |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the page up or down {since=0.17.2} |
 | <kbd>⇧</kbd>-click | Select several pages |
 | <kbd>⌘</kbd>-click / middle mouse button | Open in a new [tab](/tabs-and-split-view#tabs) {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-click | Open in the [split view](#split-view) {since=0.9.6} |
@@ -137,7 +139,7 @@ The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces,
 | Shortcut | Effect |
 | --- | --- |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between the destinations |
-| <kbd>Enter</kbd> | Move the page there – for a database, choose the record (or none) first |
+| <kbd>Enter</kbd> | Move the page there; for a database, choose the record (or none) first |
 | <kbd>Esc</kbd> | Clear the search, a second time close the dialog |
 
 ## Presentation
@@ -151,7 +153,7 @@ The **Move page** dialog (the `…` menu of a page) searches spaces, sub-spaces,
 
 ## Flashcards {since=0.10.0}
 
-In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. A shortcut of your own for **Study: open the due cards** is set under [Your own shortcuts](#your-own-shortcuts).
+In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. Set your own shortcut for **Study: open the due cards** under [Your own shortcuts](#your-own-shortcuts).
 
 | Shortcut | Action |
 | --- | --- |
@@ -176,7 +178,7 @@ In the [focus mode](/flashcards#studying-in-focus-mode) of a study session. A sh
 | Hold ++⌘++ (desktop app) | Show the tabs' numbers {since=0.14.0} |
 | <kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> (tab focused) | Move between tabs; <kbd>Enter</kbd> opens, <kbd>Delete</kbd> closes, ++⌥ ⇧ ←++/++⌥ ⇧ →++ moves |
 
-In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs – Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on.
+In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on.
 
 ## Split view
 
