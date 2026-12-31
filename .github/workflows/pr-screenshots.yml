@@ -33,9 +33,12 @@ on:
 permissions:
   contents: read
 
-# One at a time: they all rewrite the branch pr-screenshots.
+# One at a time per pull request. Not one queue for all of them: a queue
+# keeps a single waiting run, so the next pull request's would cancel it and
+# leave its commit pending for good. The branch pr-screenshots, which they all
+# rewrite, is pushed so that nobody's pictures go (step "Images onto …").
 concurrency:
-  group: pr-screenshots
+  group: pr-screenshots-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
@@ -103,29 +106,42 @@ jobs:
           count=$(find "$shots" -name '*.png' | wc -l)
           echo "count=$count" >> "$GITHUB_OUTPUT"
           [ "$count" -gt 0 ] || exit 0
-          work="$RUNNER_TEMP/branch"
-          git init -q "$work"
-          cd "$work"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git fetch -q --depth 1 "$remote" pr-screenshots; then git checkout -q FETCH_HEAD; fi
-          # Folders of pull requests that are closed now go; of this one only
-          # the newest commit stays.
-          for dir in */; do
-            n="${dir%/}"
-            case "$n" in ''|*[!0-9]*) continue ;; esac
-            [ "$n" = "$PR" ] && continue
-            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .state 2>/dev/null || echo closed)
-            [ "$state" = open ] || rm -rf "$n"
+          # Another pull request's run can push in between: the push only
+          # replaces the state it started from, else once more from the new one.
+          for attempt in 1 2 3 4 5 6 7 8; do
+            work="$RUNNER_TEMP/branch-$attempt"
+            git init -q "$work"
+            cd "$work"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            # Which state that is; empty: there is no such branch yet.
+            from=$(git ls-remote "$remote" refs/heads/pr-screenshots | cut -f1)
+            if [ -n "$from" ]; then
+              git fetch -q --depth 1 "$remote" pr-screenshots
+              from=$(git rev-parse FETCH_HEAD)
+              git checkout -q FETCH_HEAD
+            fi
+            # Folders of pull requests that are closed now go; of this one only
+            # the newest commit stays.
+            for dir in */; do
+              n="${dir%/}"
+              case "$n" in ''|*[!0-9]*) continue ;; esac
+              [ "$n" = "$PR" ] && continue
+              state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .state 2>/dev/null || echo closed)
+              [ "$state" = open ] || rm -rf "$n"
+            done
+            rm -rf "$PR"
+            mkdir -p "$PR/$SHA"
+            cp "$shots"/*.png "$PR/$SHA/"
+            git checkout -q --orphan next
+            git add -A
+            git commit -q -m "Screenshots of open pull requests"
+            if git push -q --force-with-lease="refs/heads/pr-screenshots:$from" "$remote" HEAD:refs/heads/pr-screenshots; then exit 0; fi
+            echo "Attempt $attempt: the branch was not taken over."
+            sleep $((RANDOM % 5 + 1))
           done
-          rm -rf "$PR"
-          mkdir -p "$PR/$SHA"
-          cp "$shots"/*.png "$PR/$SHA/"
-          git checkout -q --orphan next
-          git add -A
-          git commit -q -m "Screenshots of open pull requests"
-          git push -q -f "$remote" HEAD:refs/heads/pr-screenshots
+          exit 1
       - name: Comment
         id: comment
         if: steps.pr.outputs.number != '' && steps.push.outputs.count != '0'
