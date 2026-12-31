@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ token: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const offer = await linkOffer((await params).token);
-  return { title: offer ? `${offer.type.name} · ${offer.page.name}` : undefined, robots: { index: false, follow: false }, referrer: "no-referrer" };
+  if (!offer) notFound(); // app/book/not-found.tsx has its own title.
+  return { title: `${offer.type.name} · ${offer.page.name}`, robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function Page({ params }: Props) {
