@@ -214,3 +214,75 @@ test("tabs: two people edit different tabs at the same time (Yjs)", async ({ pag
     await other.close();
   }
 });
+
+test("tabs: an icon and a text colour for a tab (#1954)", async ({ page, browser }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const f = await setup(page, "Tabs mit Symbol");
+  const { htmlState } = await import("../../lib/document-server");
+  await f.command({
+    action: "document.sync",
+    pageId: f.host.id,
+    generation: (await f.read()).generation,
+    update: Buffer.from(
+      htmlState(
+        '<div data-tabs="true" data-block-id="tabslook"><section data-tab="true"><h4 class="editor-tab-title">Erster</h4><div data-tab-body="true"><p>Text eins</p></div></section>' +
+          '<section data-tab="true"><h4 class="editor-tab-title" data-tab-icon="🎯">Zweiter</h4><div data-tab-body="true"><p>Text zwei</p></div></section></div>',
+      ),
+    ).toString("base64"),
+  });
+  await page.goto(`/#page=${f.host.id}`);
+  await dismissWelcome(page);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const tabs = editor.getByRole("tablist", { name: "Tabs" }).getByRole("tab");
+  const first = tabs.nth(0);
+  await expect(first).toContainText("Erster");
+  await expect(tabs.nth(1).locator(".tabs-tab-icon")).toHaveText("🎯");
+  const html = async () => String((await f.read()).html);
+  const more = editor.getByRole("button", { name: "Tab-Aktionen" });
+
+  // The text colour, from the level of the menu (on phones in its sheet).
+  await more.click();
+  await page.getByRole("menuitem", { name: "Textfarbe" }).click();
+  await page.getByRole("menuitemradio", { name: "Rot", exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(first.locator(".tabs-tab-label")).toHaveAttribute("data-block-color", "red");
+
+  // The icon: a symbol of the library.
+  await more.click();
+  await page.getByRole("menuitem", { name: "Symbol hinzufügen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Symbol des Tabs" });
+  await dialog.getByRole("tab", { name: "Symbole" }).click();
+  await dialog.getByRole("option", { name: "Symbol Star", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(first.locator(".tabs-tab-icon svg")).toBeVisible();
+  await expect.poll(html, { timeout: 15000 }).toMatch(/<h4(?=[^>]*data-block-color="red")(?=[^>]*data-tab-icon="icon:Star:#[0-9a-f]{6}")[^>]*>Erster/);
+
+  // Published: both on the title's heading.
+  await f.command({ action: "page.publish", pageId: f.host.id, enabled: true });
+  const token = (await f.read()).page.public_token;
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(`${f.origin}/share/${token}`);
+  const heading = visitor.getByRole("heading", { name: "Erster" });
+  await expect(heading).toHaveAttribute("data-block-color", "red");
+  await expect(heading.locator("svg")).toBeVisible();
+  await visitor.context().close();
+
+  // Each change is one step to undo; both can be removed.
+  await editor.locator("p", { hasText: "Text eins" }).click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(first.locator(".tabs-tab-icon")).toHaveCount(0);
+  await expect(first.locator(".tabs-tab-label")).toHaveAttribute("data-block-color", "red");
+  await more.click();
+  await page.getByRole("menuitem", { name: "Textfarbe" }).click();
+  await page.getByRole("menuitemradio", { name: "Standard", exact: true }).click();
+  await expect(first.locator(".tabs-tab-label")).not.toHaveAttribute("data-block-color");
+  await tabs.nth(1).click();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Symbol ändern" }).click();
+  await dialog.getByRole("button", { name: "Symbol entfernen" }).click();
+  await expect(tabs.nth(1).locator(".tabs-tab-icon")).toHaveCount(0);
+  await expect.poll(html, { timeout: 15000 }).not.toMatch(/data-tab-icon|data-block-color/);
+  await expect(editor.getByText("Text zwei")).toBeVisible();
+  expect(errors).toEqual([]);
+});

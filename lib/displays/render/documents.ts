@@ -29,6 +29,7 @@ import { parsePageLocation } from "../../page-location";
 import { embedSection } from "../../page-embed-server";
 import { statusColor, statusText, tocLevel } from "../../page-blocks";
 import { tabTitle } from "../../tabs-commands";
+import { tabColor, withTabEmoji } from "../../tab-look";
 import { tagMentionText } from "../../tag-mention";
 import { isClosedStatus, shownStatusOf } from "../../task-status";
 import { parseTaskAssignees } from "../../task-assignee";
@@ -295,7 +296,7 @@ class Converter {
       case "tabs":
         for (let i = 0; i < node.childCount && !this.full(); i++) {
           const tab = node.child(i);
-          this.push(out, { type: "heading", level: 3, spans: [{ text: this.take(line(tabTitle(tab.attrs.title))) }] });
+          this.push(out, { type: "heading", level: 3, spans: [{ text: this.take(line(withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon))), ...colored(tabColor(tab.attrs.color)) }] });
           await this.children(tab, out);
         }
         return;

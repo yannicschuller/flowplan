@@ -5,6 +5,7 @@
 import { statusColor, statusText } from "./page-blocks";
 import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
+import { tabColorHex, withTabEmoji } from "./tab-look";
 import { columnShares, columnWidth } from "./columns-block";
 import type { Node } from "@tiptap/pm/model";
 import { creditPieces, type CoverCredit, type CreditPiece } from "./cover-credit";
@@ -359,7 +360,11 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       // Tabs (#272): every tab one after another, its title as a heading.
       case "tabs": {
         let result = "";
-        node.forEach((tab) => (result += `<section class="tab"><h4 class="tab-title">${xml(tabTitle(tab.attrs.title))}</h4>${children(tab)}</section>`));
+        node.forEach((tab) => {
+          const color = tabColorHex(tab.attrs.color);
+          const title = xml(withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon));
+          result += `<section class="tab"><h4 class="tab-title"${color ? ` style="color:${color}"` : ""}>${title}</h4>${children(tab)}</section>`;
+        });
         return `<div class="tabs">${result}</div>`;
       }
       case "whiteboardEmbed": {

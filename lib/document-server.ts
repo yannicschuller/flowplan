@@ -10,6 +10,7 @@ import { Parser as HtmlTokenizer } from "htmlparser2";
 import { shallowHtml } from "./html-nesting";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
+import { tabIcon } from "./tab-look";
 import { BLOCK_COLOR_VALUES } from "./block-colors";
 import { fenceLanguage } from "./code-languages";
 import { importedCodeAttributes } from "./code-block-options";
@@ -322,6 +323,8 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
           ["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "li"].includes(tag) ? [dir, blockColorAttr] : [dir],
         ]),
       ),
+      // A tab's icon on its title (#1954, lib/tab-look.ts), checked below.
+      h4: [dir, blockColorAttr, "data-tab-icon"],
       // A callout's own symbol and colour name (checked in transformTags).
       aside: [dir, "data-callout-icon", "data-callout-color"],
       // data-page-link: a page link as a chip (#466, lib/page-chip.ts).
@@ -429,6 +432,12 @@ function sanitizedHtml(html: string, transform?: sanitize.Transformer) {
         tagName,
         attribs: { ...attribs, rel: "noopener noreferrer" },
       }),
+      // Only an emoji or a symbol of the library stays a tab's icon.
+      h4: (tagName, attribs) => {
+        const { "data-tab-icon": raw, ...rest } = attribs;
+        const icon = tabIcon(raw);
+        return { tagName, attribs: { ...rest, ...(icon ? { "data-tab-icon": icon } : {}) } };
+      },
       // Only a single emoji or symbol stays a callout's symbol, only a
       // colour name of the palette its colour.
       aside: (tagName, attribs) => {

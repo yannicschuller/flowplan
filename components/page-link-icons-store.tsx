@@ -243,6 +243,26 @@ export function destroyLinkIcon(element: Node) {
   setTimeout(() => root.unmount());
 }
 
+// The icons of a tabs block's tabs (#1954, lib/tabs-view.ts) are drawn the
+// same way: the options of its editor extensions.
+export const tabIconOptions = { drawIcon: (name: string) => linkIconElement(name), dropIcon: destroyLinkIcon };
+// Read-only documents: the library symbol in front of a tab's title (an
+// emoji comes from app/tabs-block.css).
+export function decorateTabIcons(root: HTMLElement): () => void {
+  const icons = [...root.querySelectorAll<HTMLElement>('.editor-tab-title[data-tab-icon^="icon:"]')].map((title) => {
+    title.querySelector(":scope > .page-link-icon")?.remove();
+    const icon = linkIconElement(title.dataset.tabIcon!, root.ownerDocument);
+    title.prepend(icon);
+    return icon;
+  });
+  return () => {
+    for (const icon of icons) {
+      destroyLinkIcon(icon);
+      icon.remove();
+    }
+  };
+}
+
 // React links (comments, lists): the icon in front of the text.
 export function LinkTargetIcon({ href }: { href: string }) {
   useLinkTargetsVersion();

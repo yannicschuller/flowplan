@@ -7,6 +7,7 @@
 import { statusColor, statusText } from "./page-blocks";
 import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
+import { tabColorHex, withTabEmoji } from "./tab-look";
 import { columnShares } from "./columns-block";
 import type { Node } from "@tiptap/pm/model";
 import { STATUS_BOX, continuedSuffix, shownStatusOf } from "./task-status";
@@ -627,7 +628,8 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
       // Tabs (#272): each tab's title as a heading, its content below.
       case "tabs":
         return node.forEach((tab) => {
-          paragraph(run({ text: tabTitle(tab.attrs.title) }), paragraphProps(null, block, "Heading4"));
+          const color = tabColorHex(tab.attrs.color)?.slice(1).toUpperCase();
+          paragraph(run({ text: withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon), props: color ? { color } : {} }), paragraphProps(null, block, "Heading4"));
           children(tab, block);
         });
       case "whiteboardEmbed": {

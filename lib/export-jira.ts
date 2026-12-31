@@ -13,6 +13,7 @@
 import { statusColor, statusText } from "./page-blocks";
 import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
+import { tabColorHex, withTabEmoji } from "./tab-look";
 import type { Node } from "@tiptap/pm/model";
 import { audit } from "./db";
 import { offThread, type PoolJobOptions } from "./worker-pool";
@@ -411,7 +412,11 @@ export function documentJira(html: string, context: TextExportContext): string {
       // Tabs (#272): each tab's title as a heading, its content below.
       case "tabs": {
         const parts: string[] = [];
-        node.forEach((tab) => parts.push([`h4. ${jiraText(tabTitle(tab.attrs.title))}`, children(tab)].filter(Boolean).join("\n\n")));
+        node.forEach((tab) => {
+          const color = tabColorHex(tab.attrs.color);
+          const title = jiraText(withTabEmoji(tabTitle(tab.attrs.title), tab.attrs.icon));
+          parts.push([`h4. ${color && title ? `{color:${color}}${title}{color}` : title}`, children(tab)].filter(Boolean).join("\n\n"));
+        });
         return parts.join("\n\n");
       }
       case "whiteboardEmbed": {

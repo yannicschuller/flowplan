@@ -4516,6 +4516,25 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "tabs-look",
+    group: "Documents & editor",
+    title: "Tabs with icons and text colours, the tab's menu",
+    covers: ["components/tabs-tools.tsx", "lib/tabs-view.ts", "app/tabs-block.css"],
+    steps: async (page, ctx) => {
+      const tab = (title: string, look: string, body: string) =>
+        `<section data-tab="true"><h4 class="editor-tab-title"${look}>${title}</h4><div data-tab-body="true"><p>${body}</p></div></section>`;
+      await editorWith(
+        page,
+        ctx,
+        `<p>Install Flowplan</p><div data-tabs="true" data-block-id="gallerytabs">${tab("Mac", ' data-block-color="purple" data-tab-icon="icon:Rocket:#9065b0"', "Drag the app into the folder Applications.")}${tab("Linux", ' data-block-color="green" data-tab-icon="🐧"', "Use your package manager.")}${tab("Windows", ' data-block-color="yellow"', "Run the installer.")}${tab("Help", "", "Ask in the forum.")}</div><p>End</p>`,
+      );
+      await editor(page).getByRole("button", { name: "Tab actions" }).click();
+      await page.getByRole("menuitem", { name: /^Text colou?r$/ }).click();
+      await page.getByRole("menuitemradio", { name: "Purple" }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
     id: "block-menu",
     group: "Documents & editor",
     title: "Block menu",

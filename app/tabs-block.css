@@ -22,6 +22,53 @@
   font-weight: 650;
   color: var(--text);
 }
+/* A tab's look (#1954, lib/tab-look.ts): the emoji in front of its title
+   (library symbols are drawn by components/page-link-icons-store.tsx) … */
+.editor-tab-title[data-tab-icon]:not([data-tab-icon^="icon:"])::before {
+  content: attr(data-tab-icon);
+  margin-inline-end: 4px;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-weight: 400;
+}
+/* … and its text colour: the editor's nine, on the light theme darker as
+   far as a title of this size needs it (tests/tabs-block.test.ts). */
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color] {
+  --tab-color-share: 66%;
+  color: color-mix(in srgb, var(--tab-color) var(--tab-color-share), var(--text));
+}
+[data-theme="dark"] :is(.tabs-tab-label, .editor-tab-title)[data-block-color] {
+  --tab-color-share: 100%;
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="gray"] {
+  --tab-color: var(--block-gray);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="brown"] {
+  --tab-color: var(--block-brown);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="orange"] {
+  --tab-color: var(--block-orange);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="yellow"] {
+  --tab-color: color-mix(in srgb, var(--block-yellow) 80%, var(--text));
+}
+[data-theme="dark"] :is(.tabs-tab-label, .editor-tab-title)[data-block-color="yellow"] {
+  --tab-color: var(--block-yellow);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="green"] {
+  --tab-color: var(--block-green);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="blue"] {
+  --tab-color: var(--block-blue);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="purple"] {
+  --tab-color: var(--block-purple);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="pink"] {
+  --tab-color: var(--block-pink);
+}
+:is(.tabs-tab-label, .editor-tab-title)[data-block-color="red"] {
+  --tab-color: var(--block-red);
+}
 .editor-tab-body > :first-child {
   margin-top: 0;
 }
@@ -64,6 +111,7 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   max-width: 240px;
   min-height: 34px;
   padding: 0 12px;
@@ -78,6 +126,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tabs-tab-icon {
+  flex: none;
+  line-height: 1;
+}
+.tabs-tab-icon .page-link-glyph {
+  margin: 0;
 }
 .tabs-tab-label.untitled {
   font-style: italic;
@@ -149,43 +204,6 @@
 .tabs-add[hidden],
 .tabs-more[hidden] {
   display: none;
-}
-.tabs-menu {
-  position: absolute;
-  inset-inline-end: 4px;
-  top: calc(100% + 4px);
-  z-index: 40;
-  display: grid;
-  min-width: 190px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  box-shadow: var(--shadow);
-}
-.tabs-menu button {
-  display: block;
-  width: 100%;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font-size: var(--text-base);
-  text-align: start;
-  cursor: pointer;
-}
-.tabs-menu button:hover,
-.tabs-menu button:focus-visible {
-  background: var(--hover);
-  outline: none;
-}
-.tabs-menu button.danger {
-  color: var(--danger);
-}
-.tabs-menu button[aria-disabled="true"] {
-  opacity: var(--disabled-opacity);
-  cursor: default;
 }
 .tabs-panels {
   padding: 8px 14px 10px;
