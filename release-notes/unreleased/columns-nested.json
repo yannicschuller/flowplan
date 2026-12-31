@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Spalten: kein Rahmen mehr, bis zu vier nebeneinander und Spalten in einer Spalte. Die Trennlinie erscheint nur unter der Maus oder beim Schreiben.",
+  "en": "Columns: no more frame, up to four side by side, and columns inside a column. The dividing line shows only under the mouse or while you write.",
+  "fr": "Colonnes : plus de cadre, jusqu’à quatre côte à côte, et des colonnes dans une colonne. La ligne de séparation n’apparaît qu’au survol ou lorsque vous écrivez.",
+  "zh": "分栏：不再显示边框，最多可四栏并排，栏内还可再分栏。分隔线仅在鼠标悬停或输入时显示。",
+  "issues": [
+    1955
+  ]
+}

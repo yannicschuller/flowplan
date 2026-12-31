@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Pflichtfelder können Bedingungen haben: Mit „Nur wenn …“ ist eine Eigenschaft nur in passenden Einträgen Pflicht, zum Beispiel „Menge“ nur beim Typ „Preis“. Mehrere Bedingungen lassen sich mit Und und Oder kombinieren, auch Formulare richten sich danach.",
+  "en": "Required properties can have conditions: with “Only if …” a property is required only in matching records, for example “Quantity” only when Type is “Price”. Combine several conditions with And and Or; forms follow them too.",
+  "fr": "Les propriétés obligatoires acceptent des conditions : avec « Seulement si … », une propriété n’est obligatoire que dans les enregistrements concernés, par exemple « Quantité » pour le type « Prix ». Vous pouvez combiner les conditions avec Et et Ou, y compris pour les formulaires.",
+  "zh": "必填属性现在可以设置条件：使用“仅当…”，属性只在符合条件的记录中必填，例如仅当类型为“价格”时才需填写“数量”。可用“且”和“或”组合多个条件，表单也会遵循这些条件。",
+  "issues": [
+    1953
+  ]
+}

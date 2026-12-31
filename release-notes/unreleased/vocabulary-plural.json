@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Ein Vokabular kann seine Begriffe auch mit -s am Ende markieren: „APIs“ gehört dann zu „API“, ohne eigenen Alias. Einschalten kannst du das im Dialog „Vokabular“ der Datenbank.",
+  "en": "A vocabulary can also mark its terms with an -s at the end: “APIs” then belongs to “API”, without an alias of its own. Switch it on in the database’s “Vocabulary” dialog.",
+  "fr": "Un vocabulaire peut aussi marquer ses termes avec un -s à la fin : « APIs » est alors rattaché à « API », sans alias supplémentaire. Activez cette option dans la fenêtre « Vocabulaire » de la base de données.",
+  "zh": "词汇表还可以标出词尾加 -s 的术语：“APIs”会归入“API”，无需单独添加别名。可在数据库的“词汇表”对话框中开启。",
+  "issues": [
+    1965
+  ]
+}

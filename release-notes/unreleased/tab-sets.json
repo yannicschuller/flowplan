@@ -1,0 +1,11 @@
+{
+  "section": "features",
+  "de": "Tab-Sets: Speichere deine offenen Tabs unter einem Namen, zum Beispiel „Entwicklung“ und „Design“, und wechsle über den Knopf am Ende der Tab-Leiste oder die Schnellsuche zwischen ihnen. Sie sind auf allen deinen Computern und Tablets da.",
+  "en": "Tab sets: save your open tabs under a name, for example “Development” and “Design”, and switch between them with the button at the end of the tab bar or from the quick search. They are there on all your computers and tablets.",
+  "fr": "Jeux d’onglets : enregistrez vos onglets ouverts sous un nom, par exemple « Développement » et « Design », et passez de l’un à l’autre avec le bouton au bout de la barre d’onglets ou la recherche rapide. Ils sont disponibles sur tous vos ordinateurs et tablettes.",
+  "zh": "标签页集：将打开的标签页以名称保存，例如“开发”和“设计”，并通过标签栏末尾的按钮或快速搜索在它们之间切换。您的所有电脑和平板电脑上都可使用。",
+  "issues": [
+    1961,
+    1964
+  ]
+}

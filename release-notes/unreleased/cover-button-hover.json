@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "„Cover ändern“ liegt nicht mehr immer auf dem Bild: Am Computer erscheint der Knopf, wenn du mit der Maus über das Cover fährst.",
+  "en": "“Change cover” no longer covers the picture all the time: on a computer the button shows when you point at the cover.",
+  "fr": "« Changer la couverture » ne recouvre plus l’image en permanence : sur ordinateur, le bouton apparaît quand vous passez la souris sur la couverture.",
+  "zh": "“更改封面”按钮不再一直遮挡图片：在电脑上，将鼠标移到封面上时才会显示。",
+  "issues": [
+    1959
+  ]
+}

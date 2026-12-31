@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Bildbibliothek im Cover-Dialog: Die Vorschaubilder von Openverse werden wieder angezeigt; fehlt eines, siehst du seinen Titel und kannst es neu laden.",
+  "en": "Image library in the cover dialog: previews from Openverse show again; if one is missing, you see its title and can reload it.",
+  "fr": "Bibliothèque d’images dans la fenêtre de couverture : les aperçus d’Openverse s’affichent de nouveau ; s’il en manque un, vous voyez son titre et pouvez le recharger.",
+  "zh": "封面对话框中的图片库：Openverse 的预览图恢复显示；如果缺少某张预览图，会显示其标题，并可重新加载。",
+  "issues": [
+    1960
+  ]
+}
