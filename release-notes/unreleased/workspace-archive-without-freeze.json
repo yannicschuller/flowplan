@@ -1,0 +1,7 @@
+{
+  "section": "improvements",
+  "de": "Während ein Arbeitsbereich als ZIP gesichert oder wiederhergestellt wird, antwortet der Server allen anderen weiter: Seiten, Datensätze und Dateien werden nebenbei gelesen, umgewandelt und abgelegt.",
+  "en": "While a workspace is exported or restored as a ZIP, the server keeps answering everyone else: pages, records and files are read, converted and put in place on the side.",
+  "fr": "Pendant l’export ou la restauration d’un espace de travail en ZIP, le serveur continue de répondre à tout le monde : les pages, les enregistrements et les fichiers sont lus, convertis et déposés en parallèle.",
+  "zh": "以 ZIP 导出或恢复工作区时，服务器会继续响应其他人：页面、记录和文件在后台读取、转换并存放。"
+}

@@ -943,9 +943,10 @@ export async function pruneUploadCache(now = Date.now(), limit = cacheLimitBytes
   try {
     names = readdirSync(uploadsDir());
   } catch {}
-  // Temporary downloads left by a process that ended while reading.
+  // Temporary downloads left by a process or an export that ended while
+  // reading.
   for (const name of names)
-    if (/\.[0-9a-f]{12}\.read$/.test(name))
+    if (/\.[0-9a-f]{12}\.read$|\.\d+(\.[0-9a-f]{8})?\.part(\.raw)?$/.test(name))
       try {
         if (now - statSync(localPath(name)).mtimeMs > 3_600_000) rmSync(localPath(name), { force: true });
       } catch {}

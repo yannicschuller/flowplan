@@ -25,6 +25,7 @@ const { nativePdfSource } = await import("../lib/export-native-pdf");
 const { exportJira } = await import("../lib/export-jira");
 const { exportConfluence } = await import("../lib/export-confluence");
 const { exportMarkdown } = await import("../lib/markdown-export");
+const { exportArchive } = await import("../lib/archive");
 const { parseImportOffThread } = await import("../lib/importers/parse-transfer");
 const { importFileData } = await import("../lib/importers/types");
 const { HttpError } = await import("../lib/auth");
@@ -122,6 +123,7 @@ test("every moved export gives in the worker what it gives on the request thread
     ["print", () => exportPrintHtml(owner, { pageId: root, children: true }), async (r) => ({ ...(r as object), html: stamp((r as { html: string }).html) })],
     ["jira", () => exportJira(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
     ["confluence", () => exportConfluence(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
+    ["workspace archive", async () => ({ bytes: await exportArchive(owner, wid) }), async (r) => await zipText((r as { bytes: Buffer }).bytes)],
     // The PDF file's Typst document and pictures (#1205); the compiler runs elsewhere.
     ["pdf file", () => nativePdfSource(owner, { pageId: root, children: true }), async (r) => {
       const source = r as { main: string; files: [string, Uint8Array][] };

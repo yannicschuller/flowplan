@@ -18,9 +18,12 @@ import { importedDocument } from "./document-import";
 import { storedCleanDocument } from "./document-server";
 import { checkBackupDatabase } from "./instance-backup";
 import { sqliteSnapshot } from "./db-snapshot";
+import { archiveHere } from "./archive";
 
 export const workerJobs = {
   "export.markdown": exportMarkdown,
+  // The workspace archive's entries: flowplan.json and where its files lie.
+  "export.archive": archiveHere,
   "export.docx": exportDocx,
   "export.epub": exportEpub,
   "export.print": exportPrintHtml,

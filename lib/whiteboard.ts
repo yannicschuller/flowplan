@@ -147,6 +147,19 @@ export async function whiteboardData(page: Page) {
     generation: s.generation,
   };
 }
+// The board's state for the workspace archive, only read (in a worker thread,
+// which does not write): one that was never opened is an empty board.
+export async function whiteboardArchive(page: Page) {
+  const row = await one<Stored>("SELECT state,generation FROM whiteboards WHERE page_id=?", page.id);
+  if (row) return Buffer.from(row.state).toString("base64");
+  const doc = new Y.Doc();
+  try {
+    doc.getMap("items");
+    return Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64");
+  } finally {
+    doc.destroy();
+  }
+}
 export async function whiteboardSnapshotItems(page: Page) {
   // Only read: a board that was never opened has no row yet and no items
   // (the exports read it in a worker thread, which does not write).
