@@ -403,7 +403,7 @@ test("an unplugged camera goes off and says so; no other camera switches itself 
 test("the notices of a lost device are said in words", async () => {
   const { noticeText } = await import("../components/calls/call-extras");
   for (const code of ["device:mic-default", "device:mic-gone", "device:cam-gone"]) {
-    const [de, en] = [noticeText((d) => d, code), noticeText((_, e) => e, code)];
+    const [de, en] = [noticeText((d) => d, code), noticeText((_, e) => e ?? "", code)];
     assert.ok(!de.includes("device:") && !en.includes("device:") && de !== en, code);
   }
 });
