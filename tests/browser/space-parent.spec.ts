@@ -69,7 +69,7 @@ test("a space goes into another one, back with undo, and to the top level again"
   await question.getByRole("button", { name: "Verschieben", exact: true }).click();
   await expect(settings).toHaveCount(0);
   await expect(page.getByText(`„${f.shelf}“ liegt jetzt in „${f.parent}“.`)).toBeVisible();
-  await page.getByRole("button", { name: "Rückgängig", exact: true }).click();
+  await page.locator(".toast-action", { hasText: "Rückgängig" }).click();
   await expect.poll(f.parentOf).toBe(null);
   await openNavigation(page, mobile);
   await expect(own).toBeVisible();
