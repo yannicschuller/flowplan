@@ -38,15 +38,11 @@ const replace = (to: string) => {
 };
 
 const { holdPlace, leaveFreely, leavesUnsaved, mayLeave } = await import("../lib/leave-guard");
-// The workspace's own listener. Browsers call capturing listeners first, Node
-// all in the order they came: so this one comes after the guard's.
-const follow = () => heard.push(hash());
-const hold = (exact?: boolean) => {
-  win.removeEventListener("hashchange", follow);
-  const release = holdPlace({ ask, exact });
-  win.addEventListener("hashchange", follow);
-  return release;
-};
+// The workspace's own listener, there long before something is unsaved. An
+// event of the window reaches its listeners in the order they were added,
+// here as in the browsers.
+win.addEventListener("hashchange", () => void heard.push(hash()));
+const hold = (exact?: boolean) => holdPlace({ ask, exact });
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 let answer = false;

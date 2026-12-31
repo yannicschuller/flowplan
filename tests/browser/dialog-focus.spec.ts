@@ -30,7 +30,7 @@ for (const motion of ["no-preference", "reduce"] as const)
     test.skip(info.project.name !== "desktop", "keyboard focus");
     await page.emulateMedia({ reducedMotion: motion });
     const { create } = await signedIn(page);
-    await page.goto(`/#page=${await create("database", `Fokus ${Date.now()}`)}`);
+    await page.goto(`/#page=${await create("database", `Dialogtest ${Date.now()}`)}`);
     const button = page.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true }).first();
     const dialog = page.getByRole("dialog");
     await expect(button).toBeVisible({ timeout: 20_000 });
@@ -57,7 +57,7 @@ for (const motion of ["no-preference", "reduce"] as const)
 
 test("a dialog opened from a menu entry gives the focus back to the menu's button", async ({ page }) => {
   const { create } = await signedIn(page);
-  await page.goto(`/#page=${await create("document", `Fokus ${Date.now()}`)}`);
+  await page.goto(`/#page=${await create("document", `Dialogtest ${Date.now()}`)}`);
   const button = page.getByRole("button", { name: "Seitenaktionen", exact: true });
   await expect(button).toBeVisible({ timeout: 20_000 });
   await button.click();
@@ -72,7 +72,7 @@ test("a dialog opened from a menu entry gives the focus back to the menu's butto
 test("a dialog whose field has the focus from the start gives it back to the text", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "⌘K on a keyboard");
   const { create } = await signedIn(page);
-  await page.goto(`/#page=${await create("document", `Fokus ${Date.now()}`)}`);
+  await page.goto(`/#page=${await create("document", `Dialogtest ${Date.now()}`)}`);
   const text = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(text).toBeVisible({ timeout: 20_000 });
   await text.click();
@@ -92,7 +92,7 @@ test("a dialog whose field has the focus from the start gives it back to the tex
 test("with its opener gone, a dialog gives the focus to the place before it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard focus");
   const { create } = await signedIn(page);
-  await page.goto(`/#page=${await create("database", `Fokus ${Date.now()}`)}`);
+  await page.goto(`/#page=${await create("database", `Dialogtest ${Date.now()}`)}`);
   const button = page.getByRole("button", { name: "Ansicht und Eigenschaften", exact: true }).first();
   await expect(button).toBeVisible({ timeout: 20_000 });
   // Something else in the same part of the page had the focus before.
@@ -115,8 +115,7 @@ test("with its opener gone, a dialog gives the focus to the place before it", as
 test("Tab stays in a study session, and its button has the focus again afterwards", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard focus");
   const { create, command } = await signedIn(page);
-  // Not "Fokus": the quick search's "> fokus" finds decks as well.
-  const pageId = await create("database", `Vokabelrunde ${Date.now()}`);
+  const pageId = await create("database", `Dialogtest ${Date.now()}`);
   const db = (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
   await command({
     action: "database.update",

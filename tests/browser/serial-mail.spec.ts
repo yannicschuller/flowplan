@@ -153,7 +153,7 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await page.keyboard.press("Escape");
     await page.getByRole("alertdialog", { name: /^Senden anhalten\?/ }).getByRole("button", { name: "Weiter senden" }).click();
     await expect(dialog.getByTestId("serial-mail-progress")).toHaveText("2 von 2 gesendet", { timeout: 60_000 });
-    await expect(dialog.getByText("Fertig.")).toBeVisible();
+    await expect(dialog.getByText("Fertig.", { exact: true })).toBeVisible();
 
     // One mail per recipient, nobody else in To or Cc.
     expect(fake.sent.map((m) => m.to)).toEqual([["lena@partner.test"], ["max@partner.test"]]);
