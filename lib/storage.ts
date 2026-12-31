@@ -356,9 +356,11 @@ export function kickStorage() {
 // From this many failures on a file that is missing here is given up (its
 // content is nowhere this instance can read it); one that is here never is.
 const MAX_ATTEMPTS = 12;
-// A deletion is tried for about a month, hourly at the end: a bucket that
-// allows no deletions would keep every one of them for good.
-const MAX_DELETE_ATTEMPTS = MAX_ATTEMPTS + 30 * 24;
+// About a month, hourly at the end: for a deletion (a bucket that allows none
+// would keep every one of them for good), and in a cluster for a file that is
+// not here and was never confirmed in the bucket – another instance may have
+// it, and its tries count together with the ones here.
+const MONTH_ATTEMPTS = MAX_ATTEMPTS + 30 * 24;
 // How long a claimed job stays with its worker before another may take it
 // (the worker died): longer than an upload takes.
 const LEASE_MS = 10 * 60_000;
@@ -470,7 +472,8 @@ async function mirrorJob(config: StorageConfig, job: StorageJob) {
     }
     await finish();
   } catch (error) {
-    const limit = job.op !== "put" ? MAX_DELETE_ATTEMPTS : here ? Infinity : MAX_ATTEMPTS;
+    const month = job.op !== "put" || (!here && clusterMode() && !(await one("SELECT 1 FROM storage_sealed WHERE key=?", job.key)));
+    const limit = month ? MONTH_ATTEMPTS : here ? Infinity : MAX_ATTEMPTS;
     if (job.attempts + 1 >= limit) {
       console.error(`Dateispeicher: ${job.op} ${job.key} aufgegeben`, error);
       return void (await finish());

@@ -207,6 +207,27 @@ test("an import kept between preview and import: another instance fetches it fro
   await until(async () => !(await staging("imports").folders("")).length, "staged import removed");
 });
 
+test("a file another instance still has to upload is not given up here", async () => {
+  const waiting = (key: string) => one<{ attempts: number }>("SELECT attempts FROM storage_queue WHERE key=?", key);
+  // Not in this instance's folder: a job that has failed for hours already.
+  const lateTry = async (key: string) => {
+    await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", key, pageId, "e.txt", "text/plain", 1);
+    await until(async () => Number((await waiting(key))?.attempts) > 0, "first failure");
+    await run("UPDATE storage_queue SET attempts=40,next_at=0 WHERE key=?", key);
+    storage.kickStorage();
+    await until(async () => Number((await waiting(key))?.attempts ?? 41) > 40, "tried again");
+    return (await waiting(key))?.attempts;
+  };
+  const missing = id();
+  assert.equal(await lateTry(missing), 41, "confirmed nowhere: the other instance may be stopped for a while");
+  // In the bucket since an earlier key: nothing is lost without the job.
+  const confirmed = id();
+  await run("INSERT INTO storage_sealed(key,key_id) VALUES(?,'earlier')", confirmed);
+  assert.equal(await lateTry(confirmed), undefined);
+  await run("DELETE FROM files WHERE id IN (?,?)", missing, confirmed);
+  await until(async () => !(await one("SELECT 1 FROM storage_queue WHERE key IN (?,?)", missing, confirmed)), "queue empty");
+});
+
 test("every file that is read goes through the storage layer (no direct reads of the uploads folder)", async () => {
   // Paths into data/uploads may only be built for writing or by the
   // storage layer itself; readers use localUpload/readUpload/uploadSource.
