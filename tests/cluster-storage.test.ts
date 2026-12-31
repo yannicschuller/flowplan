@@ -212,6 +212,8 @@ test("a file another instance still has to upload is not given up here", async (
   // Not in this instance's folder: a job that has failed for hours already.
   const lateTry = async (key: string) => {
     await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", key, pageId, "e.txt", "text/plain", 1);
+    // On PostgreSQL an instance without the file waits for its next round.
+    storage.kickStorage();
     await until(async () => Number((await waiting(key))?.attempts) > 0, "first failure");
     await run("UPDATE storage_queue SET attempts=40,next_at=0 WHERE key=?", key);
     storage.kickStorage();
