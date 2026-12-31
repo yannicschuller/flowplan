@@ -27,7 +27,7 @@ Listenpunkte und Aufgaben bleiben beim Verschieben, was sie sind: Außerhalb ihr
 
 Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am Handy von unten). <kbd>Esc</kbd> schließt das Menü, der Block bleibt [ausgewählt](#mehrere-bloecke-auswaehlen). {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist. Oben steht ein **Suchfeld**: Tippen filtert alle Aktionen und Blocktypen, <kbd>Enter</kbd> führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.
 
-- **Umwandeln in …** – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, [aufklappbarer Block](/documents#aufklappbare-bloecke), aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, **Seite** (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder **2, 3 oder 4 Spalten** {since=0.18.0}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen
+- **Umwandeln in …** – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, [aufklappbarer Block](/documents#aufklappbare-bloecke), aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, **Seite** (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder **2, 3 oder 4 Spalten** {since=0.17.2}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen
   **Text** auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}
 - **Farbe** – Text- oder Hintergrundfarbe für den ganzen Block (siehe [Blockfarben](/formatting#blockfarben))
 - **Block darunter einfügen** und **Block darüber einfügen** – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}
@@ -80,7 +80,7 @@ Mit dem Block **Tabs** legst du Inhalte in Reitern übereinander – etwa Anleit
 
 - **Hinzufügen:** **+** rechts in der Tableiste – den Namen tippst du gleich ein.
 - **Umbenennen:** Doppelklick auf den Tab oder <kbd>F2</kbd>.
-- **Symbol und Textfarbe:** im Menü **⋯** rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. **Symbol entfernen** und **Standard** nehmen sie wieder weg. {since=0.18.0}
+- **Symbol und Textfarbe:** im Menü **⋯** rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. **Symbol entfernen** und **Standard** nehmen sie wieder weg. {since=0.17.2}
 - **Verschieben:** den Tab mit der Maus ziehen oder ++⌘ ⇧ ←++/++⌘ ⇧ →++ (Windows/Linux: <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd>/<kbd>→</kbd>).
 - **Löschen:** <kbd>Entf</kbd> auf dem Tab; **Rückgängig** holt ihn zurück. Der letzte Tab bleibt – den ganzen Block löschst du über sein Blockmenü.
 - **Am Handy:** Die Tableiste lässt sich wischen, alle Aktionen stehen im Menü **⋯**.
@@ -90,7 +90,7 @@ Welchen Tab du siehst, merkt sich Flowplan für dich auf diesem Gerät. Andere s
 
 **Umwandeln in → Tabs** macht aus markierten Blöcken Tabs: Jede Überschrift beginnt einen neuen Tab. **Umwandeln in → Überschriften mit Inhalt** macht daraus wieder normalen Text.
 
-Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.18.0}
+Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.17.2}
 
 **Markdown:** Flowplan schreibt und liest das Format des Obsidian-Plugins „Tabs“:
 
@@ -104,7 +104,7 @@ Installiere das Paket mit deinem Paketmanager.
 ```
 ````
 
-Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter `tab:`, etwa `<!-- flowplan:tab icon=emoji color=blue -->`; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.18.0}
+Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (`` ````tabs ``) – oder du nimmst `~~~tabs`. Eine Optionszeile des Plugins wie `top, multi` wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter `tab:`, etwa `<!-- flowplan:tab icon=emoji color=blue -->`; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.17.2}
 
 ## Inhaltsverzeichnis, Unterseiten und Zuletzt geändert {since=0.13.0}
 

@@ -1855,7 +1855,7 @@
    "anchor": "blockmenue",
    "paragraphs": [
     "Ein Klick auf den Griff wählt den Block aus und öffnet das Blockmenü (am Handy von unten). Esc schließt das Menü, der Block bleibt ausgewählt. {since=0.9.6} Mit der Maus öffnet es sich links vom Griff, damit der Block sichtbar bleibt; nur wenn links kein Platz ist, rechts davon. Oben steht, was für ein Block es ist. Oben steht ein Suchfeld: Tippen filtert alle Aktionen und Blocktypen, Enter führt den ersten Treffer aus. Mit der Maus öffnen sich Untermenüs seitlich – weiter links oder, wenn dort kein Platz ist, über dem Menü, nie über dem Block; am Handy an Ort und Stelle. Neben den Einträgen stehen ihre Tastenkürzel.",
-    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2, 3 oder 4 Spalten {since=0.18.0}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
+    "– Umwandeln in … – Text, Überschrift 1–4, Aufzählung, nummerierte Liste, Aufgabenliste, aufklappbarer Block, aufklappbare Überschrift 1–4, Zitat, Hinweis, Code, Formel, Seite (der Block wird eine Unterseite, ein Link darauf bleibt stehen; im Text eines Eintrags liegt sie unter dem Eintrag {since=0.17.1}) oder 2, 3 oder 4 Spalten {since=0.17.2}; Listenpunkte werden zum aufklappbaren Block mit ihren Unterpunkten als Inhalt, Zitate und Hinweise lassen sich auflösen Text auf einer Aufgabe oder einem Listenpunkt nimmt ihn aus der Liste: Die Liste wird um ihn herum geteilt, die übrigen Punkte bleiben, wie sie sind, Unterpunkte bleiben als Liste darunter. {since=0.11.5}",
     "– Farbe – Text- oder Hintergrundfarbe für den ganzen Block (siehe Blockfarben)",
     "– Block darunter einfügen und Block darüber einfügen – ein leerer Block mit dem Blockmenü mit /, auch auf Touch-Geräten {since=0.9.6}",
     "– Kopieren (⌘ C), Ausschneiden (⌘ X) {since=0.9.6}, Duplizieren (⌘ D), Verschieben (nach oben, nach unten oder mit Verschieben nach … an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0}), Kommentieren, KI fragen, Link zum Block kopieren und Löschen",
@@ -1931,18 +1931,18 @@
     "Mit dem Block Tabs legst du Inhalte in Reitern übereinander – etwa Anleitungen für verschiedene Systeme oder Varianten eines Textes. Tippe /tabs, um ihn einzufügen. Jeder Tab hat einen Titel und kann beliebige Blöcke enthalten: Absätze, Listen, Tabellen, Bilder, aufklappbare Blöcke und sogar weitere Tabs.",
     "– Hinzufügen: + rechts in der Tableiste – den Namen tippst du gleich ein.",
     "– Umbenennen: Doppelklick auf den Tab oder F2.",
-    "– Symbol und Textfarbe: im Menü ⋯ rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. Symbol entfernen und Standard nehmen sie wieder weg. {since=0.18.0}",
+    "– Symbol und Textfarbe: im Menü ⋯ rechts in der Tableiste, für den gerade gezeigten Tab: ein Emoji oder ein Symbol in einer Farbe deiner Wahl, dazu eine der neun Textfarben für den Namen. Symbol entfernen und Standard nehmen sie wieder weg. {since=0.17.2}",
     "– Verschieben: den Tab mit der Maus ziehen oder ⌘ ⇧ ←/⌘ ⇧ → (Windows/Linux: Strg+Umschalt+←/→).",
     "– Löschen: Entf auf dem Tab; Rückgängig holt ihn zurück. Der letzte Tab bleibt – den ganzen Block löschst du über sein Blockmenü.",
     "– Am Handy: Die Tableiste lässt sich wischen, alle Aktionen stehen im Menü ⋯.",
     "– Tastatur: ←/→, Pos1 und Ende wechseln den Tab, Enter springt in seinen Inhalt.",
     "Welchen Tab du siehst, merkt sich Flowplan für dich auf diesem Gerät. Andere sehen ihren eigenen Tab, und durchs Umschalten entsteht keine neue Version. Ihr könnt gleichzeitig in verschiedenen Tabs schreiben.",
     "Umwandeln in → Tabs macht aus markierten Blöcken Tabs: Jede Überschrift beginnt einen neuen Tab. Umwandeln in → Überschriften mit Inhalt macht daraus wieder normalen Text.",
-    "Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.18.0}",
+    "Beim Drucken, als PDF, in E-Books, im HTML-Export und auf veröffentlichten Seiten stehen alle Tabs untereinander, jeweils mit ihrem Titel als Überschrift; Word, Confluence und Jira bekommen ebenso eine Überschrift pro Tab. Die Textfarbe kommt überall mit, ein Emoji überall außer im PDF-Export, ein Symbol nur beim Drucken und auf veröffentlichten Seiten. {since=0.17.2}",
     "Markdown: Flowplan schreibt und liest das Format des Obsidian-Plugins „Tabs“:",
     "tab: Windows Lade das Installationsprogramm herunter.",
     "tab: Linux Installiere das Paket mit deinem Paketmanager.",
-    "Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (` ``tabs ) – oder du nimmst ~~~tabs. Eine Optionszeile des Plugins wie top, multi wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter tab:, etwa `; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.18.0}"
+    "Enthält ein Tab selbst Codeblöcke, wird der äußere Zaun länger (` ``tabs ) – oder du nimmst ~~~tabs. Eine Optionszeile des Plugins wie top, multi wird beim Import ignoriert. Symbol und Textfarbe stehen in einer Kommentarzeile unter tab:, etwa `; Obsidian zeigt sie nicht, und Flowplan liest sie wieder ein. {since=0.17.2}"
    ]
   },
   {
@@ -4933,7 +4933,7 @@
     "– Gruppieren: Gruppierst du nach einem Pflichtfeld, entfällt die Gruppe ohne Wert. Nur solange ältere Einträge noch leer sind, erscheint sie als Wert fehlt (Pflichtfeld).",
     "– Beim Einschalten zeigen die Einstellungen, wie viele Einträge noch keinen Wert haben. Sie bleiben unverändert, bis du sie ausfüllst.",
     "– In Formularen ist ein Pflichtfeld automatisch eine Pflichtfrage.",
-    "Nur in manchen Einträgen {since=0.18.0}: Nur wenn … unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei Filtern. „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.",
+    "Nur in manchen Einträgen {since=0.17.2}: Nur wenn … unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei Filtern. „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.",
     "– Macht eine andere Änderung eine leere Eigenschaft zur Pflicht, wird sie trotzdem gespeichert; die Eigenschaft steht als Wert fehlt da.",
     "– Formulare fragen sie als Pflichtfrage, solange die Antworten passen.",
     "– Berechnete Eigenschaften wie Formeln und Rollups gehen nicht als Bedingung. Löschst du eine Eigenschaft, entfällt ihre Bedingung; ohne die letzte schaltet sich Pflichtfeld aus.",
@@ -6207,9 +6207,9 @@
    "anchor": "spalten",
    "paragraphs": [
     "Mit /spalten stellst du 2, 3 oder 4 Spalten nebeneinander – etwa zwei PDFs oder ein Bild neben seinem Text. In eine Spalte passt jeder Block, und jede Spalte hat immer einen Absatz zum Weiterschreiben, auch unter einer PDF. {since=0.12.3}",
-    "– Anlegen: /spalten → 2 Spalten, 3 Spalten oder 4 Spalten {since=0.18.0}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü Nebeneinander.",
-    "– {since=0.18.0} Spalten in Spalten: /spalten in einer Spalte legt noch einmal Spalten an, eine Ebene tief.",
-    "– {since=0.18.0} Trennlinie: erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.",
+    "– Anlegen: /spalten → 2 Spalten, 3 Spalten oder 4 Spalten {since=0.17.2}. Oder zieh einen Block am Griff an den linken oder rechten Rand eines anderen. Oder wähle zwei bis vier Blöcke aus und nimm im Blockmenü Nebeneinander.",
+    "– {since=0.17.2} Spalten in Spalten: /spalten in einer Spalte legt noch einmal Spalten an, eine Ebene tief.",
+    "– {since=0.17.2} Trennlinie: erscheint nur unter der Maus oder wenn du in einer Spalte schreibst.",
     "– Breite: Zieh die Lücke zwischen zwei Spalten, um sie breiter oder schmaler zu machen (jede mindestens 20 %). Ein Doppelklick auf die Lücke macht alle wieder gleich breit. Die Breiten gelten für alle.",
     "– Entfernen: In einer leeren Spalte löscht ⌫ die Spalte. Bleibt nur eine übrig, fließt ihr Inhalt zurück in die Seite.",
     "– Wenig Platz: Nebeneinander stehen Spalten, solange jede etwa 200 Pixel breit sein kann (vier und Spalten in einer Spalte: 140) – vier passen bei normaler Seitenbreite. Auf dem Smartphone und in schmalen Fenstern stehen sie untereinander.",
@@ -11909,7 +11909,7 @@
     "## Links",
     "Text und Listen wie gewohnt.",
     "## Rechts",
-    "{since=0.18.0} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen ::::::columns und :::::column, innen ::::columns und :::column.",
+    "{since=0.17.2} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen ::::::columns und :::::column, innen ::::columns und :::column.",
     "Attribute stehen als name=wert; Werte mit Leerzeichen in doppelten Anführungszeichen. Ein Label in eckigen Klammern ist Markdown-Text (\\] für eine Klammer). Nur die Namen oben sind Direktiven – anderer Text wie 10:30 oder :smile: bleibt, wie er ist, und \\::toc schreibt ::toc als Text."
    ]
   },
@@ -24683,7 +24683,7 @@
    "anchor": "block-menu",
    "paragraphs": [
     "A click on the handle selects the block and opens the block menu (from the bottom on phones). Esc closes the menu and keeps the block selected. {since=0.9.6} With a mouse it opens to the left of the handle, so the block stays visible; only without room on the left does it open to the right. Its heading names the kind of block. At its top is a search field: typing filters every action and block type, Enter runs the first hit. With a mouse, submenus open to the side – further left, or over the menu when there is no room, never over the block; on phones in place. Entries show their keyboard shortcuts.",
-    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2, 3 or 4 columns {since=0.18.0}; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
+    "– Turn into … – text, heading 1–4, bulleted list, numbered list, task list, toggle, toggle heading 1–4, quote, callout, code, block equation, page (the block becomes a sub-page, also below a record {since=0.17.1}, a link stays) or 2, 3 or 4 columns {since=0.17.2}; list items become a toggle with their sub-items as its content, quotes and callouts can be dissolved Text on a task or list item takes it out of the list: the list is split around it, the other items stay as they are, and sub-items stay below it as a list. {since=0.11.5}",
     "– Colour – text or background colour for the whole block (see block colours)",
     "– Add block below and Add block above – an empty block with the block menu with /, also on touch devices {since=0.9.6}",
     "– Copy (⌘ C), Cut (⌘ X) {since=0.9.6}, Duplicate (⌘ D), Move (up, down, or with Move to … to the top, below any block of the page or to the end {since=0.16.0}), Comment, Ask AI, Copy link to block and Delete",
@@ -24759,18 +24759,18 @@
     "The Tabs block (/tabs) stacks content in tabs – for example instructions for different systems. Each tab has a title and can hold any blocks, even more tabs.",
     "– Add: + at the right of the tab strip.",
     "– Rename: double-click the tab or press F2.",
-    "– Icon and text colour: in the ⋯ menu, for the tab shown. Remove icon and Default take them away. {since=0.18.0}",
+    "– Icon and text colour: in the ⋯ menu, for the tab shown. Remove icon and Default take them away. {since=0.17.2}",
     "– Reorder: drag the tab or press ⌘ ⇧ ←/⌘ ⇧ → (Windows/Linux: Ctrl+Shift+←/→).",
     "– Delete: Delete on the tab; Undo brings it back. The last tab goes with its block.",
     "– On phones: swipe the strip; the ⋯ menu has every action.",
     "– Keyboard: ←/→, Home and End switch tabs, Enter jumps into the tab's content.",
     "Flowplan remembers your tab on this device. Others see their own, and switching creates no version.",
     "Turn into → Tabs makes tabs from selected blocks, one per heading; Turn into → Headings with content turns them back.",
-    "Printing, exports and published pages show all tabs one after another, each with its title as a heading. The text colour is exported too, an emoji except to PDF; icons show only in print and on published pages. {since=0.18.0}",
+    "Printing, exports and published pages show all tabs one after another, each with its title as a heading. The text colour is exported too, an emoji except to PDF; icons show only in print and on published pages. {since=0.17.2}",
     "Markdown: Flowplan writes and reads the format of the Obsidian \"Tabs\" plugin:",
     "tab: Windows Download the installer.",
     "tab: Linux Install the package with your package manager.",
-    "If a tab contains code blocks, the outer fence gets longer (` ``tabs ) – or use ~~~tabs. A plugin options line (top, multi) is ignored on import. Icon and text colour go in a comment below tab:: `. {since=0.18.0}"
+    "If a tab contains code blocks, the outer fence gets longer (` ``tabs ) – or use ~~~tabs. A plugin options line (top, multi) is ignored on import. Icon and text colour go in a comment below tab:: `. {since=0.17.2}"
    ]
   },
   {
@@ -27761,7 +27761,7 @@
     "– Grouping: grouped by a required property, the group without a value is gone. It shows up as Value missing (required) only while older records are still empty.",
     "– When you switch it on, the settings show how many records have no value yet. They stay as they are until you fill them in.",
     "– In forms, a required property is automatically a required question.",
-    "Only in some records {since=0.18.0}: Only if … below the switch takes conditions on other properties, combined with And, Or and groups as in filters. “Quantity” is then required only when Type is “Price”.",
+    "Only in some records {since=0.17.2}: Only if … below the switch takes conditions on other properties, combined with And, Or and groups as in filters. “Quantity” is then required only when Type is “Price”.",
     "– A change that makes an empty property required is saved anyway; the property is marked Value missing.",
     "– Forms ask it as required while the answers match.",
     "– Conditions can't use computed properties such as formulas and rollups. If a property is deleted, its condition goes; without the last one, Required switches off.",
@@ -29035,9 +29035,9 @@
    "anchor": "columns",
    "paragraphs": [
     "/columns puts 2, 3 or 4 columns side by side – two PDFs, say, or a picture next to its text. A column takes any block, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}",
-    "– Create: /columns → 2 columns, 3 columns or 4 columns {since=0.18.0}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose Side by side.",
-    "– {since=0.18.0} Columns in columns: /columns inside a column creates columns once more, one level deep.",
-    "– {since=0.18.0} Dividing line: shown only under the mouse or while you write in a column.",
+    "– Create: /columns → 2 columns, 3 columns or 4 columns {since=0.17.2}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose Side by side.",
+    "– {since=0.17.2} Columns in columns: /columns inside a column creates columns once more, one level deep.",
+    "– {since=0.17.2} Dividing line: shown only under the mouse or while you write in a column.",
     "– Width: drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths apply for everyone.",
     "– Remove: in an empty column, ⌫ deletes the column. When only one is left, its content flows back into the page.",
     "– Little room: columns stand side by side while each can be about 200 pixels wide (four, and columns in a column, 140) – four fit at normal page width. On phones and in narrow windows they are stacked.",
@@ -34734,7 +34734,7 @@
     "## Left",
     "Text and lists as usual.",
     "## Right",
-    "{since=0.18.0} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: ::::::columns and :::::column outside, ::::columns and :::column inside.",
+    "{since=0.17.2} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: ::::::columns and :::::column outside, ::::columns and :::column inside.",
     "Attributes are name=value; values with spaces go in double quotes. A label in square brackets is Markdown text (\\] for a bracket). Only the names above are directives – other text like 10:30 or :smile: stays as it is, and \\::toc writes ::toc as text."
    ]
   },

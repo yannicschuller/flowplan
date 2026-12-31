@@ -23,7 +23,7 @@ On computers and tablets you open pages in **tabs**, as in a code editor. <kbd>�
 - **Browser tab** {since=0.14.2}: the browser's tab (and the desktop app's window) is titled with what is open – a page's or record's title, otherwise the view's name – followed by the workspace, or “Flowplan” if you have only one. In [encrypted spaces](/encrypted-spaces) it shows only the space's name, because browsers keep tab titles in their history.
 - Phones have no tabs – everything stays as before.
 
-### Tab sets {since=0.18.0}
+### Tab sets {since=0.17.2}
 
 Save the open tabs under a name and switch between such **tab sets** later, for example “Development” and “Design”. A set keeps all views with their tabs in order, pinned tabs, tab groups and the active tab. It is not a [tab group](#tabs): a group sorts the tabs that are open, a set replaces them.
 

@@ -26,7 +26,7 @@ Im selben Dialog wählst du für jedes Vokabular:
 - **Farbe:** eine der Optionsfarben oder keine.
 - **Farbe je Begriff nach:** eine Auswahl-Eigenschaft, etwa **Bereich**. Jeder Begriff nimmt dann die Farbe seiner Option; Begriffe ohne Wert behalten die Farbe des Vokabulars.
 
-## Mehrzahl mit -s markieren {since=0.18.0}
+## Mehrzahl mit -s markieren {since=0.17.2}
 
 Schalte im selben Dialog **Auch mit -s am Ende markieren** ein, dann gehören „APIs“ zu „API“ und „Teams“ zu „Team“, ohne eigene Aliasse. Das gilt für alle Titel und Aliasse des Vokabulars und ist zuerst ausgeschaltet.
 

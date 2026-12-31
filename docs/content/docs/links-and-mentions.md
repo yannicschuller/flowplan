@@ -115,7 +115,7 @@ Das Netz-Symbol unten in der Seitenleiste (oder `> graph` in der Schnellsuche) z
 - **Journaltage** steuert die Tage von [Journalen](/journal): **ausblenden**, **je Monat ein Punkt** (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder **einzeln zeigen**.
 - Als Verbindung zählen Links auf Seiten und Einträge (auch aus dem Text eines Eintrags), eingebettete Seiten und Whiteboards, verknüpfte Datenbanken und synchronisierte Blöcke. Der Graph zeigt nur, was du sehen darfst.
 
-### Nur bestimmte Bereiche oder Datenbanken {since=0.18.0}
+### Nur bestimmte Bereiche oder Datenbanken {since=0.17.2}
 
 - **Zeigen** grenzt den Graph auf Bereiche (samt Unterbereichen) und Datenbanken ein, auch mehrere zugleich. Eine gewählte Datenbank zeigt auch Einträge ohne Links, solange **Seiten ohne Verbindung** an ist. **Direkt Verlinktes mitzeigen** ergänzt, was daran hängt.
 - **Relationen verbinden** zeichnet Relationen zwischen Einträgen als gebogene Strichpunktlinien, etwa von einer Figur zu ihrem Ort. Wähl dafür beide Datenbanken oder nimm direkt Verlinktes dazu.

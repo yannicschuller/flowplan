@@ -50,7 +50,7 @@ Text und Listen wie gewohnt.
 ::::
 ```
 
-{since=0.18.0} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen `::::::columns` und `:::::column`, innen `::::columns` und `:::column`.
+{since=0.17.2} Eine Spalte darf noch einmal Spalten enthalten, eine dritte Ebene nicht. Die äußeren Zeilen brauchen dann mehr Doppelpunkte als die inneren: außen `::::::columns` und `:::::column`, innen `::::columns` und `:::column`.
 
 Attribute stehen als `name=wert`; Werte mit Leerzeichen in doppelten Anführungszeichen. Ein Label in eckigen Klammern ist Markdown-Text (`\]` für eine Klammer). Nur die Namen oben sind Direktiven – anderer Text wie `10:30` oder `:smile:` bleibt, wie er ist, und `\::toc` schreibt `::toc` als Text.
 

@@ -115,7 +115,7 @@ The network icon at the bottom of the sidebar (or `> graph` in the quick search)
 - **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; it gathers the links of all its days, a click opens the journal) or **show each day**.
 - Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see.
 
-### Only certain spaces or databases {since=0.18.0}
+### Only certain spaces or databases {since=0.17.2}
 
 - **Show** narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while **Pages without connections** is on. **Include what is directly linked** adds their neighbours.
 - **Connect relations** draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.

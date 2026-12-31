@@ -105,10 +105,11 @@ follows them; existing interface is changed only where he picked it.
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
-- The next server release is **0.18.0** (0.17.1, desktop 1.6.3 and app 1.6.3 came out on 2026-12-31): new
-  sections carry `{since=0.18.0}`, the release runs `release.yml` with `bump: minor`. The finished pull
-  requests for it and what follows them are listed in #2000; no further features without his yes.
-  `scripts/bring-main.mjs` reads this sentence.
+- The next server release is **0.17.2** (Yannic's decision of 2026-12-31: everything finished since 0.17.1;
+  0.17.1, desktop 1.6.3 and app 1.6.3 came out that day): new sections carry `{since=0.17.2}`, the release
+  runs `release.yml` with `bump: patch`. Its contents are listed in #2000; no further features without his yes.
+  Features he approved that are not finished yet come with 0.18.0. `scripts/bring-main.mjs` reads the
+  first sentence.
 - flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
   straight to their `main` (Yannic's OK of 2026-12-21).
 - Legal pages (terms, privacy, imprint) change only with Yannic's OK.

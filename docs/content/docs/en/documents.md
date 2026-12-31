@@ -99,9 +99,9 @@ A synced block (`/sync` → **Synced block**) is content that is the same in sev
 
 `/columns` puts **2, 3 or 4 columns** side by side – two PDFs, say, or a picture next to its text. A column takes any block, and every column always has a paragraph to keep writing in, also below a PDF. {since=0.12.3}
 
-- **Create:** `/columns` → **2 columns**, **3 columns** or **4 columns** {since=0.18.0}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose **Side by side**.
-- {since=0.18.0} **Columns in columns:** `/columns` inside a column creates columns once more, one level deep.
-- {since=0.18.0} **Dividing line:** shown only under the mouse or while you write in a column.
+- **Create:** `/columns` → **2 columns**, **3 columns** or **4 columns** {since=0.17.2}. Or drag a block by its handle to the left or right edge of another. Or select two to four blocks and choose **Side by side**.
+- {since=0.17.2} **Columns in columns:** `/columns` inside a column creates columns once more, one level deep.
+- {since=0.17.2} **Dividing line:** shown only under the mouse or while you write in a column.
 - **Width:** drag the gap between two columns to make them wider or narrower (each at least 20 %). A double-click on the gap makes them all equal again. The widths apply for everyone.
 - **Remove:** in an empty column, <kbd>⌫</kbd> deletes the column. When only one is left, its content flows back into the page.
 - **Little room:** columns stand side by side while each can be about 200 pixels wide (four, and columns in a column, 140) – four fit at normal page width. On phones and in narrow windows they are stacked.

@@ -50,7 +50,7 @@ Text and lists as usual.
 ::::
 ```
 
-{since=0.18.0} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: `::::::columns` and `:::::column` outside, `::::columns` and `:::column` inside.
+{since=0.17.2} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: `::::::columns` and `:::::column` outside, `::::columns` and `:::column` inside.
 
 Attributes are `name=value`; values with spaces go in double quotes. A label in square brackets is Markdown text (`\]` for a bracket). Only the names above are directives – other text like `10:30` or `:smile:` stays as it is, and `\::toc` writes `::toc` as text.
 
