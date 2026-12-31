@@ -409,6 +409,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         api("/api/command", {
           action: "chat.schedule",
           channelId,
+          messageId: s.id,
           ...(s.cipher ? { cipher: s.cipher, mentions: s.mentions, mentionsChannel: s.mentionsChannel } : { text: s.text ?? "" }),
           ...(s.threadId ? { threadId: s.threadId, alsoChannel: s.alsoChannel } : {}),
           attachments: s.attachments,
