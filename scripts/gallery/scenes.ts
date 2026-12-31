@@ -6931,7 +6931,9 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     covers: ["components/record-menu.tsx", "components/record-export.tsx", "components/database-view.tsx"],
     steps: async (page, ctx) => {
+      // The view shown last is remembered, another scene may have left the timeline.
       if (ctx.phone) await phoneDatabase(page, ctx);
+      else await openView(page, "Table");
       if (ctx.phone) await page.locator(".phone-card-more").first().click();
       else await page.locator(".data-table tbody tr[data-row-id]").first().getByRole("gridcell").first().click({ button: "right" });
       await menu(page).getByRole("menuitem", { name: "Duplicate", exact: true }).waitFor();
@@ -10046,6 +10048,7 @@ const dialogScenes: Scene[] = [
     devices: ["desktop"],
     covers: ["components/record-transfer.tsx"],
     steps: async (page) => {
+      await openView(page, "Table");
       await page.getByRole("checkbox", { name: "Select Simplify onboarding" }).check();
       await page.getByRole("checkbox", { name: "Select Mobile navigation" }).check();
       await page.getByRole("button", { name: /Move/ }).first().click();
