@@ -102,7 +102,7 @@ Only properties you may see and change are offered – never the title, computed
 
 - **Files:** drop images, PDFs, Markdown and text files on the window, or choose them with **Attach…**. They are checked as when [dropping files on the main window](/desktop-app#more-from-the-desktop-app), at most 10 attachments. The list below the text shows them, **×** removes one. Images and PDFs go into the files property and the text, Markdown and text files into the text.
 - **Screen region:** **Region** – the window steps aside and you drag a region; it is attached as a PNG. On the Mac this uses the system's screenshot tool (Space picks a window, <kbd>Esc</kbd> cancels); on Windows and Linux Flowplan shows the screen under the pointer, you drag the region, <kbd>Enter</kbd> takes the whole screen, <kbd>Esc</kbd> cancels. Temporary files are deleted right away.
-- **Voice note:** press and hold **Hold to talk** (or ++⌘/Ctrl Shift R++), release to stop. If your instance has transcription (Whisper, see [Configuration](/configuration)), the recording becomes text there and appears in the field – to check before saving; the recording stays attached as well (switch this off in the settings with **Keep the recording**, desktop app 1.4.3 or later). Without transcription, offline or if it fails, the recording is attached; the instance tries again when it is saved.
+- **Voice note:** press and hold **Hold to talk** (or ++⌘/Ctrl Shift R++), release to stop. After 1.6.3, with the keyboard one press starts and the next one stops. If your instance has transcription (Whisper, see [Configuration](/configuration)), the recording becomes text there and appears in the field – to check before saving; the recording stays attached as well (switch this off in the settings with **Keep the recording**, desktop app 1.4.3 or later). Without transcription, offline or if it fails, the recording is attached; the instance tries again when it is saved.
 
 ### Permissions per system
 
@@ -112,7 +112,7 @@ Only properties you may see and change are offered – never the title, computed
 | **Windows** | no permission needed | **Settings → Privacy & security → Microphone** must allow desktop apps |
 | **Linux** | X11: none. Wayland: the desktop asks (portal) and often offers a screen or a window – Flowplan takes what it hands over. | depends on the desktop (PipeWire/PulseAudio) |
 
-Flowplan never uses the camera, and the capture window may only use the microphone – and only while you hold the button.
+Flowplan never uses the camera, and the capture window may only use the microphone – and only while a recording runs.
 
 ## Offline: the queue
 
@@ -120,7 +120,7 @@ If the instance cannot be reached, the capture goes into a **queue** – with te
 
 - **Sent by itself:** as soon as the connection is back, the computer wakes up or is unlocked, otherwise with growing pauses (5 s, 15 s, 30 s … at most every 15 minutes). **Send now** (window, tray icon, settings) tries right away.
 - **Nothing twice:** every capture has its own key (`Idempotency-Key`); if an answer gets lost after saving, the next attempt receives the stored answer instead of a second record.
-- **Nothing lost:** if the instance refuses something for good (target deleted, file too large), it stays in the queue and the window shows it with **Copy** (back into the field) and **Discard**. While signed out, the capture waits until you are signed in again.
+- **Nothing lost:** if the instance refuses something for good (target deleted, file too large), it stays in the queue and the window shows it with **Copy** (back into the field up to 1.6.3, to the clipboard after it) and **Discard**. While signed out, the capture waits until you are signed in again.
 - **Stored encrypted:** the queue and “Recently captured” are kept per profile in the app's data folder (`capture/`), encrypted with the system's key store (macOS Keychain, Windows DPAPI, Secret Service/KWallet on Linux). Without a key store on Linux they are stored unencrypted, readable only by your user account – the settings say which applies. Removing a profile deletes them.
 
 ## Undo and “Recently captured”
