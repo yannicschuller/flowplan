@@ -105,7 +105,7 @@ In the call of a channel or direct message the chat writes into the conversation
 | ++⌘ E++ | Camera on or off – not while writing, where it stays code |
 | Hold <kbd>Space</kbd> | Talk while muted; letting go mutes again |
 | <kbd>F</kbd> | Full screen in **Show large** |
-| <kbd>Esc</kbd> | Decline a ringing call – with the focus in its card {since=0.17.2} |
+| <kbd>Esc</kbd> | Decline a ringing call – with the focus in its card {since=0.18.0} |
 
 On Windows and Linux <kbd>Ctrl</kbd> stands for <kbd>⌘</kbd>. Space does nothing in text fields, on a focused button and on the whiteboard, which pans with it.
 

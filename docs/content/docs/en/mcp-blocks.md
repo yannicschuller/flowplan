@@ -31,11 +31,11 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `::linkcard[Title]{url="https://…" description="…"}` | A link card (https only) |
 | `::embed[Page]{page=<ID> heading="Section"}` | A [live embed](/links-and-mentions#embedding-pages) of a page or one section |
 | `![[Page#Section]]` | The same by title, as in Obsidian |
-| `::file[plan.pdf]{id=<file ID>}` | An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. `display=compact` shows the small card, `width` (25, 50, 75) sets the width {since=0.17.1}, `display=pages` shows all pages of a PDF one below the other {since=0.17.2} |
+| `::file[plan.pdf]{id=<file ID>}` | An uploaded file shown in the page: PDF, video, audio, spreadsheet, Office and 3D files. `display=compact` shows the small card, `width` (25, 50, 75) sets the width {since=0.17.1}, `display=pages` shows all pages of a PDF one below the other {since=0.18.0} |
 | `::toc{depth=3}` | Table of contents down to heading level 1–4 |
 | `::subpages{depth=1 sort=tree}` | The sub-page list (`depth` 1–3, `sort` `tree`, `title` or `updated`) |
 | `::recent{scope=space limit=10}` | Recently updated pages (`scope` `space` or `workspace`) |
-| `::library{book=<page ID>}` | A book of the library to navigate, with `shelf=<space ID>` a shelf, without either the page's book; `view=covers` shows cards {since=0.17.2} |
+| `::library{book=<page ID>}` | A book of the library to navigate, with `shelf=<space ID>` a shelf, without either the page's book; `view=covers` shows cards {since=0.18.0} |
 
 Columns are a container: two to four `:::column` blocks inside `::::columns`, each closed by a line of its own colons. `width` is the share in percent (20–80):
 
@@ -51,7 +51,7 @@ Text and lists as usual.
 ::::
 ```
 
-{since=0.17.2} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: `::::::columns` and `:::::column` outside, `::::columns` and `:::column` inside.
+{since=0.18.0} A column may hold columns once more, but no third level. The outer lines then need more colons than the inner ones: `::::::columns` and `:::::column` outside, `::::columns` and `:::column` inside.
 
 Attributes are `name=value`; values with spaces go in double quotes. A label in square brackets is Markdown text (`\]` for a bracket). Only the names above are directives – other text like `10:30` or `:smile:` stays as it is, and `\::toc` writes `::toc` as text.
 

@@ -87,7 +87,7 @@ What was made shows as a link below it.
 
 ## Threads {since=0.14.0}
 
-**Reply in thread** opens the thread beside the conversation, on a phone in its place; <kbd>Esc</kbd> closes it {since=0.17.2}. Replies show only there unless you tick **Also send to channel**. Whoever wrote there is notified of new replies.
+**Reply in thread** opens the thread beside the conversation, on a phone in its place; <kbd>Esc</kbd> closes it {since=0.18.0}. Replies show only there unless you tick **Also send to channel**. Whoever wrote there is notified of new replies.
 
 ## Notifications {since=0.14.0}
 

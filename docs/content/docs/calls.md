@@ -105,7 +105,7 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 | ++⌘ E++ | Kamera an oder aus – nicht beim Schreiben, dort bleibt es Code |
 | <kbd>Leertaste</kbd> halten | Sprechen, solange du stumm bist; loslassen schaltet wieder stumm |
 | <kbd>F</kbd> | Vollbild in **Groß anzeigen** |
-| <kbd>Esc</kbd> | Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.17.2} |
+| <kbd>Esc</kbd> | Anruf ablehnen, der klingelt – mit dem Fokus in seiner Karte {since=0.18.0} |
 
 Auf Windows und Linux steht <kbd>Strg</kbd> für <kbd>⌘</kbd>. Die Leertaste wirkt nicht in Textfeldern, auf einer fokussierten Schaltfläche und auf dem Whiteboard, das damit verschiebt.
 

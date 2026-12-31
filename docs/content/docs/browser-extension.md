@@ -64,7 +64,7 @@ Dieselbe Stelle derselben Webseite wird nur einmal übernommen: Markierst du sie
 
 Ein grünes Häkchen am Symbol bestätigt das Speichern, ein rotes Ausrufezeichen meldet einen Fehler (etwa ein abgelaufenes Token).
 
-Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst (nicht, solange der Mauszeiger oder der Fokus darin ist; <kbd>Esc</kbd> schließt sie {since=0.17.2}) und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung **Wird gespeichert …**, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}
+Nach jedem Speichern und Markieren erscheint außerdem oben rechts auf der Webseite selbst eine kurze Meldung – mit einem Link zum Ergebnis in Flowplan oder mit dem Fehler und was zu tun ist. Sie verschwindet nach ein paar Sekunden von selbst (nicht, solange der Mauszeiger oder der Fokus darin ist; <kbd>Esc</kbd> schließt sie {since=0.18.0}) und erscheint auch, wenn das Symbol der Erweiterung nicht an die Symbolleiste angeheftet ist. Die Webseite kann die Meldung und ihren Link nicht lesen. {since=0.13.2} Gleich nach dem Klick zeigt die Meldung **Wird gespeichert …**, sobald Flowplan gespeichert hat das Ergebnis – auch auf Seiten, die noch laden. {since=0.14.0}
 
 Die Tastenkürzel änderst du in Chrome unter `chrome://extensions/shortcuts`, in Firefox unter **Add-ons → Zahnrad → Tastenkombinationen für Erweiterungen verwalten**.
 

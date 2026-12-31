@@ -39,7 +39,7 @@ In der App für iPhone, iPad und Android (neuer als 1.6.2) schaltest du in den M
 - **Neues Passwort oder Microsoft:** Die App bekommt die neue Anmeldung, wenn du Mail öffnest und entsperrst. Eine Microsoft-Anmeldung gilt nur etwa einen Tag; danach ruht die Prüfung bis dahin.
 - **Nicht möglich** sind Mailserver mit privater Adresse und mehr als 10 Postfächer pro Gerät.
 
-## Neue Mails, die der Server abruft {since=0.17.2}
+## Neue Mails, die der Server abruft {since=0.18.0}
 
 Solange Mail gesperrt ist, kann niemand außer dir deine Konten öffnen, deshalb steht am Mail-Tab dann keine Zahl. Möchtest du eine, setze in den Mail-Einstellungen je Konto den Haken bei **Auf dem Server nach neuen Mails sehen** (Standard: aus). Der Server sieht dann etwa alle fünf Minuten im Posteingang nach, und der Tab zeigt die ungelesenen Mails auch, solange Mail gesperrt ist. Sobald du entsperrst, zählt dein Browser wieder selbst.
 
@@ -77,7 +77,7 @@ Kein Symboldienst ist beteiligt. Dein Flowplan-Server fragt die Website der Doma
 
 Der Server fragt nur öffentliche Websites über HTTPS und zeichnet jedes Symbol als kleines Bild neu. Hat eine Website keines oder nur eine SVG-Datei, bleiben die Initialen.
 
-{since=0.17.2} **Für die ganze Instanz abschalten:** Admins schalten unter **Einstellungen → Instanz → Name & Version → Mail** den Schalter **Website-Symbole neben Mails erlauben** aus (Standard: an). Der Server fragt dann keine Website mehr und löscht die gespeicherten Symbole. In den Mail-Einstellungen steht, warum der Schalter nicht verfügbar ist; die eigene Wahl gilt wieder, sobald Admins es erlauben.
+{since=0.18.0} **Für die ganze Instanz abschalten:** Admins schalten unter **Einstellungen → Instanz → Name & Version → Mail** den Schalter **Website-Symbole neben Mails erlauben** aus (Standard: an). Der Server fragt dann keine Website mehr und löscht die gespeicherten Symbole. In den Mail-Einstellungen steht, warum der Schalter nicht verfügbar ist; die eigene Wahl gilt wieder, sobald Admins es erlauben.
 
 ## KI für Mail {since=0.16.0}
 

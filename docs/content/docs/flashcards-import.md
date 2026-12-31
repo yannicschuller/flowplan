@@ -32,7 +32,7 @@ Der Import schreibt in Eigenschaften; eine Kartenseite aus dem Dokument des Eint
 2. Wähle die Datei und den Zielbereich. Die Vorschau zeigt die Stapel mit ihren Unterstapeln, die Zahl der Notizen, Karten und Mediendateien und Hinweise. {since=0.11.0} Hat das Paket Unterstapel, wählst du unter **Unterstapel**, was aus ihnen wird: **In die Eigenschaft „Deck“** (Vorgabe) oder **Als eigene Datenbanken**.
 3. Prüfe je Notiztyp, was seine Felder werden – **Vorderseite**, **Rückseite**, **Hinweis**, **Zusatz** oder **nicht übernehmen** –, dazu den Kartentyp und **Auch umgekehrt abfragen** (nicht bei Lückentext und Bildverdeckung). Vorgeschlagen wird, was Anki selbst vorne und hinten zeigt; darunter steht eine Beispielkarte. {since=0.11.0} Lücken zeigt sie als **[…]** und aufgedeckt markiert, Masken einer Bildverdeckung als **Maske 1** usw. – nicht als `{{c1::…}}`.
 4. Auf Wunsch **Meinen Lernstand übernehmen**.
-5. **… Notizen importieren**. Danach öffnet **Stapel öffnen** den ersten Stapel. Schließt du das Fenster vorher, läuft der Import weiter, und eine Meldung nennt das Ergebnis. {since=0.17.2} {since=0.11.0} Enthält das Paket keine Notizen, sagt der Assistent das, statt einen Knopf anzubieten.
+5. **… Notizen importieren**. Danach öffnet **Stapel öffnen** den ersten Stapel. Schließt du das Fenster vorher, läuft der Import weiter, und eine Meldung nennt das Ergebnis. {since=0.18.0} {since=0.11.0} Enthält das Paket keine Notizen, sagt der Assistent das, statt einen Knopf anzubieten.
 
 | Anki | Flowplan |
 | --- | --- |
