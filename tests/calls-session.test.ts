@@ -339,3 +339,64 @@ test("a page put away takes itself out and switches everything off", async () =>
   assert.ok(Connection.all.every((c) => c.closed));
   void session;
 });
+
+test("an unplugged microphone: the default one takes over, said once, and never goes round in circles", async () => {
+  store.set("flowplan-call-devices", JSON.stringify({ audioinput: "headset" }));
+  const { session, view } = await inCall({ mic: true, cam: false });
+  assert.equal(running()[0].device, "headset");
+  running()[0].unplug();
+  await settle();
+  assert.deepEqual(
+    running().map((t) => t.device),
+    ["default"],
+  );
+  assert.equal(view().mic, true);
+  assert.equal(session.notice()?.text, "device:mic-default");
+  // The one that is gone is not asked for again in this call; the choice for the next one stays.
+  assert.equal(view().choice.audioinput, undefined);
+  assert.match(store.get("flowplan-call-devices")!, /headset/);
+  // The default one is gone at once as well: off.
+  running()[0].unplug();
+  await settle();
+  assert.deepEqual(running(), []);
+  assert.equal(view().mic, false);
+  assert.equal(session.notice()?.text, "device:mic-gone");
+  assert.equal((sent("media").at(-1)!.media as Json).mic, false);
+  await session.toggleMic();
+  assert.equal(view().mic, true);
+  // None left.
+  await tick(10_000);
+  missing.add("audio");
+  running()[0].unplug();
+  await settle();
+  assert.equal(view().mic, false);
+  assert.equal(session.notice()?.text, "device:mic-gone");
+  await session.leave();
+});
+
+test("an unplugged camera goes off and says so; no other camera switches itself on", async () => {
+  const { session, view } = await inCall({ mic: false, cam: true });
+  assert.equal(view().cam, true);
+  const before = asked;
+  running()[0].unplug();
+  await settle();
+  assert.equal(asked, before);
+  assert.equal(view().cam, false);
+  assert.equal(view().preview, null);
+  assert.equal(session.notice()?.text, "device:cam-gone");
+  assert.equal((sent("media").at(-1)!.media as Json).cam, false);
+  // Switched off by hand is no loss.
+  await session.toggleCam();
+  await session.toggleCam();
+  assert.equal(session.notice()?.text, "device:cam-gone");
+  assert.deepEqual(running(), []);
+  await session.leave();
+});
+
+test("the notices of a lost device are said in words", async () => {
+  const { noticeText } = await import("../components/calls/call-extras");
+  for (const code of ["device:mic-default", "device:mic-gone", "device:cam-gone"]) {
+    const [de, en] = [noticeText((d) => d, code), noticeText((_, e) => e, code)];
+    assert.ok(!de.includes("device:") && !en.includes("device:") && de !== en, code);
+  }
+});

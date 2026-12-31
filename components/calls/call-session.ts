@@ -161,6 +161,9 @@ async function acquire<R>(kind: MediaKind, start: () => Promise<R>): Promise<R> 
 const REACTION_MS = 4000;
 // A device that starts faster than this shows no loading state (no flicker).
 const STARTING_MS = 200;
+// A microphone that is gone again this soon after the default one took over
+// is not replaced once more.
+const GONE_AGAIN_MS = 5000;
 const POINTER_MS = 2500;
 // A stroke drawn on a shared screen stays a little longer, fading.
 const MARK_MS = 4000;
@@ -384,6 +387,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     notice = { text: (error as Error)?.message || String(error), at: Date.now() };
     for (const listener of [...listeners]) listener();
   };
+  const say = (text: string) => {
+    notice = { text, at: Date.now() };
+    for (const listener of [...listeners]) listener();
+  };
   // Pointers on a shared screen: a person's latest point, and the dots of
   // their marks (a stroke) – points fading after POINTER_MS, strokes after
   // MARK_MS.
@@ -570,6 +577,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
       stopMic();
       rawMic = raw;
+      raw.addEventListener("ended", () => void micGone(raw).catch(fail));
       const sent = await micTrack(raw);
       if (rawMic !== raw) return false;
       tracks.audio = sent;
@@ -585,11 +593,43 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
       stopCamera();
       rawCamera = raw;
+      raw.addEventListener("ended", () => void cameraGone(raw).catch(fail));
       const sent = await cameraTrack(raw);
       if (rawCamera !== raw) return false;
       tracks.camera = sent;
       return true;
     });
+  // The microphone or the camera is gone while it runs (unplugged, its
+  // permission withdrawn). The microphone goes on with the default one, else
+  // it is off; the camera goes off – no other one shows the person unasked.
+  // Both say so. The next start does not ask for the missing device again.
+  let micGoneAt = 0;
+  async function micGone(raw: MediaStreamTrack | null) {
+    if (ended || !raw || rawMic !== raw) return;
+    const again = Date.now() - micGoneAt < GONE_AGAIN_MS;
+    micGoneAt = Date.now();
+    stopMic();
+    set({ choice: { ...view.choice, audioinput: undefined } });
+    try {
+      if (again) say("device:mic-gone");
+      // Muted meanwhile: that is told already.
+      else if (!(await openMic())) return;
+      else say("device:mic-default");
+    } catch (e) {
+      if (/^media:microphone:(denied|busy)/.test((e as Error)?.message)) fail(e);
+      else say("device:mic-gone");
+    }
+    await publishMedia();
+    void listDevices().then((devices) => set({ devices }));
+  }
+  async function cameraGone(raw: MediaStreamTrack | null) {
+    if (ended || !raw || rawCamera !== raw) return;
+    stopCamera();
+    set({ choice: { ...view.choice, videoinput: undefined } });
+    say("device:cam-gone");
+    await publishMedia();
+    void listDevices().then((devices) => set({ devices }));
+  }
   const savePrefs = () => writeCallPrefs({ effect: view.effect, noise: view.noise, shareAudio: view.shareAudio });
   const applyEffect = async (effect: VideoEffect, reload = false) => {
     effectNoticed = null;
@@ -737,7 +777,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // A moderator muted everyone: the microphone goes off here (it can be
       // switched on again).
       case "mute":
-        if (tracks.audio) {
+        if (tracks.audio || view.mic) {
           stopMic();
           void publishMedia().catch(fail);
         } else stopMic();
@@ -1230,7 +1270,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       talkWanted = false;
       set({ talking: false });
       // Let go while the microphone was starting: it ends at once.
-      const on = !!tracks.audio;
+      const on = !!tracks.audio || view.mic;
       stopMic();
       if (on) await publishMedia();
     }),
