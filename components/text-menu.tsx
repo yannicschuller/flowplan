@@ -381,6 +381,12 @@ export function TextMenu({
         return;
       }
       event.preventDefault();
+      // A word selected just before (a busy page works off the clicks in one
+      // go): its menu is still to come and would take this one's place, and
+      // the editor has not heard of the selection yet. It reads it first, or
+      // the caret set below would take the word's selection away.
+      clearTimeout(timer);
+      (editor.view as unknown as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
       // Right click outside the selection moves the caret there first.
       const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
       const { from, to } = editor.state.selection;
