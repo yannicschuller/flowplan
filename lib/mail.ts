@@ -20,7 +20,7 @@ import { notificationOn } from "./notification-kinds";
 import { notificationUrl } from "./page-location";
 import { LOCKED_NOTICE, lockedNotification } from "./journal-extras";
 import { notifyHtml } from "./notify-text";
-import { mapAsync } from "./each-async";
+import { forEachLimited, mapAsync } from "./each-async";
 import { dutiesStopped, leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { runQueue } from "./queue-runs";
@@ -544,7 +544,9 @@ export async function flushMailQueue(now = Date.now()) {
       }
     }
   };
-  await Promise.all(Array.from({ length: MAILS_AT_ONCE }, lane));
+  // An error of one lane is thrown once the others have ended too: a run
+  // that began meanwhile would write to the same addresses beside them.
+  await forEachLimited(Array.from({ length: MAILS_AT_ONCE }), MAILS_AT_ONCE, lane);
   // Sent mail is kept a week for the overview, then removed; acknowledged
   // given-up mail MAIL_RESOLVED_KEEP_DAYS after the acknowledgement.
   await run("DELETE FROM mail_queue WHERE sent_at IS NOT NULL AND sent_at<?", now - 7 * 86400_000);

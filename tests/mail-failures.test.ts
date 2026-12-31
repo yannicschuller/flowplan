@@ -214,3 +214,25 @@ test("a mail server that is away ends the round; mail nobody tried keeps its att
   assert.equal(got.length, 19);
   await run("DELETE FROM mail_queue");
 });
+
+test("a run that fails in between ends only once nothing is on its way any more", async () => {
+  let open = 0,
+    calls = 0;
+  mail.setMailSender(async () => {
+    calls++;
+    open++;
+    try {
+      // What the queue cannot even write down as an error.
+      if (calls === 1) throw { get message() { throw new Error("queue broken"); } };
+      await new Promise((done) => setTimeout(done, 30));
+    } finally {
+      open--;
+    }
+  });
+  for (let i = 0; i < 3; i++) await mail.queueMail(`e${i}@example.org`, `Mail ${i}`, "x", "x");
+  await assert.rejects(mail.flushMailQueue(), /queue broken/);
+  assert.equal(open, 0);
+  assert.equal(calls, 3);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NOT NULL"))!.n), 2);
+  await run("DELETE FROM mail_queue");
+});
