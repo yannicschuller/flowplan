@@ -13,7 +13,7 @@
 //   4. No answer and no error message contains a word of the private space.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { people, ROLES, SECRET, open, hidden, type Content, type Who } from "./world";
+import { people, ROLES, SECRET, MEMBERS_FLOW, membersFlow, open, hidden, type Content, type Who } from "./world";
 import type { Identity } from "../../lib/types";
 const { all, transaction } = await import("../../lib/db");
 const { onPostgres } = await import("../helpers/backend");
@@ -117,6 +117,11 @@ export async function check(action: string, item: Case, call: Call = send) {
       assert.ok([401, 403, 404, item.refusal?.status].includes(outcome.status ?? -1), `${who} was refused for another reason (${where}): ${tell(outcome)}`);
     }
     if (who !== "owner") assert.ok(clean(outcome), `${who} reads something private (${where}): ${tell(outcome)}`);
+    if (who === "guest" || who === "outsider") {
+      const text = outcome.ok ? outcome.answer : outcome.message;
+      const at = Math.max(text.indexOf(MEMBERS_FLOW), text.indexOf(membersFlow));
+      assert.ok(at < 0, `${who} reads of a workflow page (${where}): … ${text.slice(Math.max(0, at - 200), at + 100)} …`);
+    }
   };
   for (const who of ROLES) await expect(who, open, item.as.includes(who), "open content");
   const used = await named(item, people.owner);
