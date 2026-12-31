@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Chat in schmalen Fenstern: Ein Klick auf „Senden“ geht nicht mehr ins Leere, weil die untere Leiste gerade zurückkommt.",
+  "en": "Chat in narrow windows: a click on “Send” no longer misses because the bottom bar is just coming back.",
+  "fr": "Chat dans les fenêtres étroites : un clic sur « Envoyer » n’échoue plus parce que la barre du bas réapparaît à ce moment-là.",
+  "zh": "窄窗口中的聊天：点击“发送”不再因底部栏恰好重新出现而落空。",
+  "issues": []
+}
