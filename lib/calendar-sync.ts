@@ -1741,6 +1741,7 @@ async function rowsOf(ctx: Context, ids?: string[]): Promise<LiveRow[]> {
   // Placed by a formula (#1385): the events go out with its computed value.
   return scheduleFields(ctx.fields, ctx.view).computed ? rows.map((r) => ({ ...r, cells: computedCells(r, ctx.fields) })) : rows;
 }
+const viewed = (ctx: Context, rows: LiveRow[]) => queryRows(rows, ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id });
 const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "owner" || row.role === "editor");
 // What the calendar shows of a record. With the view's event text (#844)
 // title and description carry the chosen properties, so a changed property
@@ -1885,18 +1886,32 @@ async function keepShow(mappingId: string, event: RemoteEvent, items: Map<string
 // The record an event without a link was made from: the run that created it
 // was cut off before it noted the event, its answer got lost, or the
 // calendar is connected anew. Linked again, instead of a second record that
-// would go out as a second event. A record that has an event already (this
-// one is a copy, or was moved to another calendar) is not meant.
-async function madeFrom(ctx: Context, event: RemoteEvent): Promise<Row | null> {
-  if (!event.row || !ctx.canWrite || (await one("SELECT 1 FROM calendar_sync_items WHERE row_id=?", event.row))) return null;
+// would go out as a second event. Not meant is a record that has its event
+// here (this one is a copy), or that has one in another calendar and is not in
+// this view, so it never went out here (this one was moved over).
+// `named`: the events without a link by the record they name. Several are
+// copies or the occurrences of a series made of the event: the one that still
+// reads like the record is it, else the one on its dates; the others are
+// events of their own.
+type Named = Map<string, RemoteEvent[]>;
+async function madeFrom(ctx: Context, event: RemoteEvent, named: Named): Promise<Row | null> {
+  if (!event.row || !ctx.canWrite) return null;
+  const links = await all<{ mapping_id: string }>("SELECT mapping_id FROM calendar_sync_items WHERE row_id=?", event.row);
+  if (links.some((l) => l.mapping_id === ctx.mapping.id)) return null;
   const [row] = await rowsOf(ctx, [event.row]);
-  return row && editable(ctx, row) && contentOf(ctx, row) ? row : null;
+  const local = row && editable(ctx, row) ? contentOf(ctx, row) : null;
+  if (!local || (links.length && !viewed(ctx, [row]).length)) return null;
+  const same = named.get(event.row) ?? [];
+  if (same.length < 2) return row;
+  const hash = contentHash(local);
+  const it = same.find((e) => contentHash(shapeRemote(e, shapeIn(ctx))) === hash) ?? same.find((e) => e.start === local.start && e.end === local.end);
+  return it === event ? row : null;
 }
 // A calendar change applied to the database.
-async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, Item>, result: SyncResult) {
+async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, Item>, result: SyncResult, named: Named) {
   let item = items.get(event.id);
   if (!item && !event.deleted) {
-    const row = await madeFrom(ctx, event);
+    const row = await madeFrom(ctx, event, named);
     if (row) {
       // Without a common state: what differs below counts as changed on both sides.
       item = { row_id: row.id, event_id: event.id, hash: "", etag: event.etag || null, attendees: "[]" };
@@ -2057,7 +2072,7 @@ async function pushPlan(ctx: Context, items: Map<string, Item>): Promise<PushPla
   const plan: PushPlan = { pushes: [], drop: [], unsynced: {} };
   const byRow = new Map([...items.values()].map((i) => [i.row_id, i]));
   const rows = await rowsOf(ctx);
-  const inView = new Set(queryRows(rows, ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id }).map((r) => r.id));
+  const inView = new Set(viewed(ctx, rows).map((r) => r.id));
   const now = Date.now();
   for (const row of rows) {
     const item = byRow.get(row.id);
@@ -2097,7 +2112,7 @@ const MAX_REFUSALS = 5;
 // event changed there meanwhile (CalDAV 412: the next run reads the change
 // first), is left out. `refused`: those of the last run, then of this one,
 // the ones not tried again first. `stopped`: the refusal it ended with;
-// `more`: the records one run does not reach.
+// `more`: records this run did not try and the last one was not refused.
 async function pushLocal(ctx: Context, turn: Turn, items: Map<string, Item>, result: SyncResult, refused: Set<string>): Promise<{ stopped: EventRefused | null; more: boolean }> {
   const { pushes, drop, unsynced } = await pushPlan(ctx, items);
   result.unsynced = unsynced;
@@ -2106,13 +2121,16 @@ async function pushLocal(ctx: Context, turn: Turn, items: Map<string, Item>, res
   // Refused last time: after all others, so they hold none of them up.
   const byRow = new Map(pushes.map((p) => [p.rowId, p]));
   const again = [...refused].flatMap((rowId) => byRow.get(rowId) ?? []);
-  const due = [...pushes.filter((p) => !refused.has(p.rowId)), ...again].slice(0, maxPushes);
+  const fresh = pushes.filter((p) => !refused.has(p.rowId));
+  const due = [...fresh, ...again].slice(0, maxPushes);
   refused.clear();
   for (const p of again) refused.add(p.rowId);
   let stopped: EventRefused | null = null;
-  let inARow = 0;
+  let inARow = 0,
+    tried = 0;
   for (const push of due) {
     await stillMine(turn);
+    tried++;
     refused.delete(push.rowId);
     try {
       if (push.local) await writeEvent(ctx, push, push.local, result);
@@ -2132,7 +2150,7 @@ async function pushLocal(ctx: Context, turn: Turn, items: Map<string, Item>, res
     }
     turn.done++;
   }
-  return { stopped, more: !stopped && due.length < pushes.length };
+  return { stopped, more: tried < fresh.length };
 }
 async function removeEvent(ctx: Context, item: Item, result: SyncResult) {
   await ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx));
@@ -2219,10 +2237,17 @@ async function syncOnce(turn: Turn): Promise<SyncResult> {
     const counted = turn.total === null;
     // Somebody watching sees the whole of it from the start: also what goes out.
     if (counted && turn.started) turn.total = changes.events.length + (await pushPlan(ctx, items)).pushes.length;
+    const named: Named = new Map();
+    for (const event of changes.events)
+      if (event.row && !items.has(event.id)) {
+        const same = named.get(event.row);
+        if (same) same.push(event);
+        else named.set(event.row, [event]);
+      }
     for (const event of changes.events) {
       await stillMine(turn);
       try {
-        await applyRemote(ctx, event, items, result);
+        await applyRemote(ctx, event, items, result, named);
         await keepShow(mapping.id, event, items);
       } catch (error) {
         result.skipped++;

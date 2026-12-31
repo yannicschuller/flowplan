@@ -742,6 +742,85 @@ test("a calendar connected again: its events are the records they were made from
   await act({ action: "calendarSync.unmap", id: mapping });
 });
 
+test("a database two people sync: what the one's cut-off run left is linked again, although the other has events for the records too", async () => {
+  const s = await pair("Gemeinsam", some(3));
+  const mine = await s.map();
+  await sync.syncCalendarMapping(mine);
+  const second = await user("zweite");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, second.id, "editor");
+  const cal = `c${randomBytes(4).toString("hex")}`;
+  mock.addCalendar(cal, { name: "Zweite" });
+  await sync.connectCalDav(second, { url: mock.origin, username, password });
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=?", second.id))!.id;
+  const map = async (calendar: string) => (await act({ action: "calendarSync.map", connectionId: cid, pageId: s.pageId, viewId: "cal", calendarId: mock.calendarUrl(calendar) }, second)).id as string;
+  const theirs = await map(cal);
+  await sync.syncCalendarMapping(theirs);
+  assert.equal(mock.calendars.get(cal)!.events.size, 3);
+  // As a run leaves it that was cut off after the events were written.
+  await run("DELETE FROM calendar_sync_items WHERE mapping_id=?", theirs);
+  await run("UPDATE calendar_sync_mappings SET sync_token=NULL WHERE id=?", theirs);
+  const result = await sync.syncCalendarMapping(theirs);
+  assert.deepEqual([result.created, result.pushed], [0, 0]);
+  assert.deepEqual([(await s.titles()).length, mock.calendars.get(cal)!.events.size], [3, 3]);
+  await act({ action: "calendarSync.unmap", id: theirs }, second);
+
+  // Both with the same calendar: its events are those of the records for both.
+  const shared = await map(s.cal);
+  await sync.syncCalendarMapping(shared);
+  await act({ action: "row.update", pageId: s.pageId, rowId: s.rows[0], version: await version(s.rows[0]), cells: { title: "Neu" } });
+  await act({ action: "row.delete", pageId: s.pageId, rowId: s.rows[1] });
+  for (const mapping of [mine, shared, mine, shared]) await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([await s.titles(), s.events()], [["Neu", "Termin 2"], ["Neu", "Termin 2"]]);
+  await act({ action: "calendarSync.unmap", id: shared }, second);
+
+  // Not in the view, so never sent from it: an event moved here from another calendar is one of its own.
+  const moved = [...mock.calendars.get(s.cal)!.events.values()].find((e) => /SUMMARY:Termin 2/.test(e.ics))!.ics;
+  const d = await database(s.pageId);
+  await act({
+    action: "database.update",
+    pageId: s.pageId,
+    version: d.version,
+    fields: d.fields,
+    views: [...d.views, { ...d.views[0], id: "other", name: "Andere", filters: [{ field: "title", op: "contains", value: "Zweite" }] }],
+  });
+  const other = `c${randomBytes(4).toString("hex")}`;
+  mock.addCalendar(other, { name: "Andere" });
+  mock.putEvent(other, "moved.ics", moved);
+  const apart = (await act({ action: "calendarSync.map", connectionId: cid, pageId: s.pageId, viewId: "other", calendarId: mock.calendarUrl(other) }, second)).id;
+  assert.equal((await sync.syncCalendarMapping(apart)).created, 1);
+  assert.deepEqual((await all("SELECT 1 FROM calendar_sync_items WHERE row_id=?", s.rows[2])).length, 1);
+  await act({ action: "calendarSync.unmap", id: apart }, second);
+  await act({ action: "calendarSync.unmap", id: mine });
+});
+
+test("several events name the same record: the one that is its event is linked, the others keep their dates", async () => {
+  const s = await pair("Kopien", some(2));
+  const first = await s.map();
+  await sync.syncCalendarMapping(first);
+  await act({ action: "calendarSync.unmap", id: first });
+  const events = mock.calendars.get(s.cal)!.events;
+  const [a, b] = [...events.keys()];
+  // Copies to another day, listed before the originals; one original was renamed there.
+  const copies: string[] = [];
+  for (const file of [a, b]) {
+    const { ics: own } = events.get(file)!;
+    copies.push(own.replace(/UID:[^\r]*/, `UID:copy-${file}`).replace(/DTSTART:\d{8}/, `DTSTART:${compact(soon(30))}`).replace(/DTEND:\d{8}/, `DTEND:${compact(soon(30))}`));
+    events.delete(file);
+    mock.putEvent(s.cal, `copy-${file}`, copies.at(-1)!);
+    mock.putEvent(s.cal, file, file === b ? own.replace(/SUMMARY:[^\r]*/, "SUMMARY:Anders").replace(/LAST-MODIFIED:[^\r]*/, `LAST-MODIFIED:${stamp()}`) : own);
+  }
+  // Changed here last, so the record's side would win over whatever it is linked to.
+  await run("UPDATE rows SET updated_at=? WHERE page_id=?", nowText(Date.now() + 60_000), s.pageId);
+  const mapping = await s.map();
+  await sync.syncCalendarMapping(mapping);
+  assert.equal(events.size, 4);
+  for (const [i, file] of [a, b].entries()) assert.equal(events.get(`copy-${file}`)!.ics, copies[i], "a copy stays as it is");
+  const linked = async (rid: string) => fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapping, rid))!.event_id);
+  assert.deepEqual((await Promise.all(s.rows.map(linked))).sort(), [a, b].sort());
+  assert.equal((await s.titles()).length, 4);
+  await act({ action: "calendarSync.unmap", id: mapping });
+});
+
 test("an event sent again after an error of the server is still one event", async () => {
   const s = await pair("Antwort verloren", some(1));
   const mapping = await s.map();
@@ -802,6 +881,28 @@ test("an event the calendar does not take is left out; everything else goes on, 
   assert.deepEqual([await stateOf(s.pageId), await refusedRows(mapping)], [[null, 0], []]);
   assert.equal((await sync.syncCalendarMapping(mapping)).created, 0);
   await act({ action: "calendarSync.unmap", id: mapping });
+});
+
+test("a first sync goes on past several refused events in a row", async () => {
+  const s = await pair("Mittendrin", some(20));
+  const mapping = await s.map();
+  const tries = new Map<string, number>();
+  mock.options.refuse = (_, __, ics) => {
+    const n = Number(/SUMMARY:Termin (\d+)/.exec(ics)![1]);
+    if (n < 3 || n > 9) return;
+    tries.set(String(n), (tries.get(String(n)) ?? 0) + 1);
+    return 400;
+  };
+  const tasks: (() => Promise<void>)[] = [];
+  await sync.startOwnSync(owner, { id: mapping }, (task) => void tasks.push(task));
+  await tasks[0]();
+  assert.equal(s.events().length, 13);
+  assert.equal((await refusedRows(mapping)).length, 7);
+  // At most once more, after all others.
+  assert.ok([...tries.values()].every((n) => n <= 2));
+  assert.ok((await sync.calendarSyncStatus(owner, s.pageId)).mappings[0].nextAt > Date.now() + 60_000);
+  await act({ action: "calendarSync.unmap", id: mapping });
+  await run("DELETE FROM background_jobs WHERE label='Mittendrin'");
 });
 
 test("a calendar one may only read: few tries, its own words in the status, and its events still come in", async () => {

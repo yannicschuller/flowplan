@@ -540,6 +540,31 @@ test("Google: an event created although the answer was an error is not created t
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", second);
 });
 
+test("Google: a series made of an event while not connected: its occurrences keep their days", async () => {
+  const pageId = await calendarDatabase("Termine Serie");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  handlers = [tokenEndpoint(() => ""), google.handler];
+  const row = (await act({ action: "row.create", pageId, cells: { title: "Training", start: `${soon(5)}T08:00Z`, end: `${soon(5)}T09:00Z` } })).id;
+  const map = async () => (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  const first = await map();
+  await sync.syncCalendarMapping(first);
+  await act({ action: "calendarSync.unmap", id: first });
+  // Each occurrence carries what the event had, listed in any order.
+  const [event] = google.events.values();
+  google.events.clear();
+  for (const days of [19, 5, 12]) google.touch({ ...event, id: `${event.id}_${days}`, recurringEventId: event.id, start: { dateTime: `${soon(days)}T08:00:00Z` }, end: { dateTime: `${soon(days)}T09:00:00Z` } });
+  await run("UPDATE rows SET updated_at=? WHERE id=?", nowText(Date.now() + 60_000), row);
+  const mapping = await map();
+  requests.length = 0;
+  const result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.created, result.updated, result.pushed, result.conflicts], [2, 0, 0, 0]);
+  assert.ok(requests.every((r) => r.method === "GET"));
+  assert.equal((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapping, row))!.event_id, `${event.id}_5`);
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
 test("Google: a change it does not allow is left out, a limit on the requests ends the run", async () => {
   const pageId = await calendarDatabase("Termine Nein");
   const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
