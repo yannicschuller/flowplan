@@ -493,8 +493,8 @@ test("a survey, the sign-in page and the chat reach 44 × 44 px on a phone", asy
   await expect(builder.locator(".survey-accents")).toBeVisible();
   found.push(...report("survey settings", await smallTargets(page, ".survey-accents")));
   await builder.getByRole("tab", { name: "Teilen" }).click();
-  // Both saved before the visitor comes: the link shows at once.
-  for (const name of ["Umfrage ist geöffnet", "Öffentlich"]) {
+  // Open to someone without an account, and saved before they come.
+  for (const name of ["Umfrage ist geöffnet", "Öffentlich", "Anonym"]) {
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes("form.update"));
     await builder.getByLabel(name).check();
     expect((await saved).ok(), name).toBe(true);
