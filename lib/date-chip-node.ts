@@ -8,6 +8,7 @@ import { Node } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { tr } from "./locale-tag";
+import { onEditableChange } from "./editable-change";
 import { chipFromElement, chipIso, cleanDateChip, type DateChipValue } from "./date-chip";
 import { shownDateChip } from "./date-chip-show";
 import { addImeGuards, androidKeyboard } from "./ime-guard";
@@ -97,6 +98,7 @@ export const DateChip = Node.create<DateChipOptions>({
           render();
           return true;
         },
+        destroy: onEditableChange(editor, render),
         ignoreMutation: (mutation) => mutation.type !== "selection",
       };
     };

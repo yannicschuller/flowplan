@@ -1,9 +1,9 @@
 {
   "section": "improvements",
-  "de": "Bilder lassen sich wieder in der Größe ziehen, wenn du ein Dokument zum Lesen geöffnet hast und dann bearbeitest.",
-  "en": "Images can be resized again after you opened a document for reading and then switched to editing.",
-  "fr": "Les images peuvent de nouveau être redimensionnées lorsque vous ouvrez un document en lecture, puis passez à la modification.",
-  "zh": "以阅读方式打开文档后再切换到编辑时，图片又可以调整大小了。",
+  "de": "Hast du ein Dokument zum Lesen geöffnet und bearbeitest es dann, lassen sich Bilder und Tabellenspalten wieder in der Größe ziehen, Titel aufklappbarer Blöcke ändern und Tabs hinzufügen.",
+  "en": "After you open a document for reading and then switch to editing, you can again resize images and table columns, change toggle titles and add tabs.",
+  "fr": "Lorsque vous ouvrez un document en lecture puis passez à la modification, vous pouvez de nouveau redimensionner les images et les colonnes de tableau, modifier les titres des blocs dépliables et ajouter des onglets.",
+  "zh": "以阅读方式打开文档后再切换到编辑时，又可以调整图片和表格列的大小、修改折叠块标题并添加标签页了。",
   "issues": [
     1991
   ]

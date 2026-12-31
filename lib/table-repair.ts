@@ -5,12 +5,19 @@
 // table is completed only after this person's own change to it.
 import { Table } from "@tiptap/extension-table";
 import { Plugin } from "@tiptap/pm/state";
-import { tableEditingKey } from "@tiptap/pm/tables";
+import { columnResizing, columnResizingPluginKey, tableEditingKey } from "@tiptap/pm/tables";
 import { hasOwnEdit } from "./own-edits";
 
 export const SharedTable = Table.extend({
   addProseMirrorPlugins() {
-    return (this.parent?.() ?? []).map((plugin: Plugin) => {
+    const plugins: Plugin[] = this.parent?.() ?? [];
+    // Tiptap leaves the column handles out of an editor made for reading,
+    // also once one writes in it (#1991). They ask by themselves whether the
+    // document can be written in. (An extension of this one runs this twice.)
+    const { resizable, handleWidth, cellMinWidth, lastColumnResizable } = this.options;
+    if (resizable && !plugins.some((plugin) => plugin.spec.key === columnResizingPluginKey))
+      plugins.unshift(columnResizing({ handleWidth, cellMinWidth, defaultCellMinWidth: cellMinWidth, View: null, lastColumnResizable }));
+    return plugins.map((plugin: Plugin) => {
       const { appendTransaction } = plugin.spec;
       if (plugin.spec.key !== tableEditingKey || !appendTransaction) return plugin;
       return new Plugin({

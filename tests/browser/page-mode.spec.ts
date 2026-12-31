@@ -151,6 +151,64 @@ test("images of a page opened for reading get their resize handles once one edit
   await expect(handles).toHaveCount(0);
 });
 
+// The same for table columns, a toggle's title, tabs, formulas and footnotes.
+test("tables, toggles, tabs, formulas and footnotes of a page opened for reading can be worked with once one edits it", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Pointing at a column border needs a mouse; the rest is the same code.");
+  const { boot, command } = await setup(page);
+  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Erst lesen ${Date.now()}`, kind: "document" })).id as string;
+  const { htmlState } = await import("../../lib/document-server");
+  const { generation } = await (await page.request.get(`/api/pages/${id}`)).json();
+  const html =
+    '<p>Text<sup data-footnote="Anmerkung"></sup> und <span data-math="x^2"></span></p>' +
+    "<table><tbody><tr><th><p>Aufgabe</p></th><th><p>Wer</p></th></tr><tr><td><p>Planen</p></td><td><p>Anna</p></td></tr></tbody></table>" +
+    "<details><summary>Titel</summary><p>Inhalt</p></details>" +
+    "<div data-tabs><section data-tab><p>Eins</p></section><section data-tab><p>Zwei</p></section></div>";
+  await command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+  await command({ action: "profile.pageMode", pageMode: "read" });
+  await page.goto("about:blank");
+  await page.goto(`/#page=${id}`);
+  const text = content(page);
+  await expect(text).toHaveAttribute("contenteditable", "false", { timeout: 60_000 });
+  const cell = text.locator("table td").first();
+  const title = text.locator(".toggle-title");
+  const addTab = text.getByRole("button", { name: "Tab hinzufügen" });
+  const note = text.locator(".footnote-text");
+  await expect(cell).toBeVisible();
+  const lines = text.locator(".column-resize-handle");
+  const atBorder = async () => {
+    const box = (await cell.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, { steps: 4 });
+    return box;
+  };
+  await atBorder();
+  await expect(lines).toHaveCount(0);
+  await expect(addTab).toBeHidden();
+
+  await toggleReadingMode(page, "Bearbeiten");
+  await expect(text).toHaveAttribute("contenteditable", "true");
+  await expect(addTab).toBeVisible();
+  await expect(note).toHaveAttribute("role", "button");
+  await expect(text.locator(".math-inline")).toHaveAttribute("role", "button");
+  const box = await atBorder();
+  await expect(lines).toHaveCount(2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 80, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await cell.boundingBox())!.width).toBeGreaterThan(box.width + 60);
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" neu");
+  await expect(title).toHaveText("Titel neu");
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).html, { timeout: 15_000 }).toContain("Titel neu");
+
+  // Reading again: nothing of it.
+  await toggleReadingMode(page);
+  await expect(addTab).toBeHidden();
+  await expect(note).not.toHaveAttribute("role", "button");
+  await expect(title).not.toHaveAttribute("contenteditable", "plaintext-only");
+});
+
 test("records follow their database's space; a switch beats it", async ({ page }, info) => {
   test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "The record dialog is the same on phones; once is enough.");
