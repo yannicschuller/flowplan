@@ -44,9 +44,9 @@ async function choose(page: Page, action: string, set: string) {
   await page.getByRole("menu").last().getByRole("menuitem", { name: set, exact: true }).click();
 }
 async function name(page: Page, text: string, confirm: string) {
-  await page.getByLabel("Name des Tab-Sets:").fill(text);
+  await page.getByRole("textbox", { name: "Name des Tab-Sets:" }).fill(text);
   await page.getByRole("button", { name: confirm, exact: true }).click();
-  await expect(page.getByLabel("Name des Tab-Sets:")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Name des Tab-Sets:" })).toHaveCount(0);
 }
 async function search(page: Page, text: string) {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -105,7 +105,7 @@ test("tab sets: save, switch with undo, update, rename, delete, another device",
   await sets(page).click();
   await page.getByRole("menuitem", { name: "Offene Tabs als Tab-Set speichern …" }).click();
   // The name of another set is refused.
-  await page.getByLabel("Name des Tab-Sets:").fill("entwicklung");
+  await page.getByRole("textbox", { name: "Name des Tab-Sets:" }).fill("entwicklung");
   await expect(page.getByText("Es gibt schon ein Tab-Set mit diesem Namen.")).toBeVisible();
   await name(page, "Design", "Speichern");
   await expect.poll(names).toEqual(["Design", "Entwicklung"]);
