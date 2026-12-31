@@ -461,7 +461,7 @@ function QuestionTiles({ a, q, focus }: { a: FeatureAssistantState; q: Question;
   // step's or dialog's heading has the focus then).
   useEffect(() => {
     if (focus) heading.current?.focus({ preventScroll: false });
-    // On mount only (each question mounts anew).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only (each question mounts anew)
   }, []);
   const chosen = a.answers[q.id] ?? [];
   return (
@@ -631,7 +631,7 @@ function ProposalView({ a, focus }: { a: FeatureAssistantState; focus: boolean }
   // As for the questions: it takes the place of the last one.
   useEffect(() => {
     if (focus) heading.current?.focus();
-    // On mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on mount only
   }, []);
   const view = a.levelView();
   const proposed = a.proposed;
