@@ -4,18 +4,18 @@ import { assertMayPublish } from "./public-sharing";
 import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
-import { whiteboardSnapshotItems } from "./whiteboard";
-import { previewPictures } from "./whiteboard-model";
+import { boardFiles, documentFiles } from "./shown-files";
 import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
-import { all, one, run, id, nowText } from "./db";
+import { all, one, run, id, inTransaction, nowText, sql } from "./db";
 import { HttpError } from "./auth";
-import { assertSharingRight, requirePageSharer } from "./permissions";
+import { assertSharingRight, pageRole, requirePageSharer, workspaceRoles } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
-import { cleanHtml, cleanHtmlAsync } from "./document-server";
+import { cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
 import type { Field, Identity, Page } from "./types";
 import { mapAsync } from "./each-async";
+import { memoized, withReadMemo } from "./read-memo";
 import { recordFile, recordScope, recordSharePages, recordSubPage } from "./record-share";
 import { privateRecordPageIds, readonlyRecordPageIds } from "./record-pages";
 import { parsePageLocation } from "./page-location";
@@ -309,11 +309,17 @@ async function joinedSubPages(root: Page, publishedBy: string | null, descendant
     isAdmin: false,
   };
   const locked = await lockedPageIds(publisher, root.workspace_id);
+  // Many pages: the roles of all of them at once (lib/permissions.ts), which
+  // pageRole() then answers from; for a few it is cheaper to ask per page.
+  if (candidates.length > 20) await workspaceRoles(publisher, root.workspace_id);
   const joined: string[] = [];
   for (const p of candidates) {
     if (locked.has(p.id)) continue;
+    // As requirePageSharer(), on the page as just read.
+    const role = await pageRole(publisher, p);
+    if (role !== "editor" && role !== "owner") continue;
     try {
-      await requirePageSharer(publisher, p.id);
+      await assertSharingRight(publisher, p);
       joined.push(p.id);
     } catch {
       // Not theirs to publish: stays private.
@@ -328,41 +334,53 @@ export async function publicTree(token: string) {
 export async function servedPageIds(token: string): Promise<ReadonlySet<string>> {
   return new Set(await resolveTree(token, false).then((tree) => tree.pages.map((p) => p.id), () => []));
 }
+// What stands behind a token, as stored: the page it opens, and the link's or
+// the publication's settings. Remembered for the request (lib/read-memo.ts).
+type LinkRow = { root_id: string; role: "viewer" | "commenter" | "editor"; password_hash: string | null; expires_at: number | null };
+type PublicationRow = { password_hash: string | null; expires_at: number | null; include_children: number; auto_children: number; published_by: string | null; space_id: string | null; sidebar: number };
+const shareRoot = async (token: string) =>
+  await memoized(`share-root:${token}`, async () => {
+    const link = await one<LinkRow>("SELECT root_id,role,password_hash,expires_at FROM share_links WHERE token=?", token);
+    const root = link
+      ? await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", link.root_id)
+      : await one<Page>("SELECT * FROM pages WHERE public_token=? AND deleted_at IS NULL", token);
+    // Nothing of a journal with a PIN goes out through a link or a
+    // publication – also when a shared page was moved into one later.
+    if (!root || await inPinJournal(root)) return null;
+    const publication = link
+      ? undefined
+      : await one<PublicationRow>(
+          "SELECT password_hash,expires_at,include_children,auto_children,published_by,space_id,sidebar FROM publications WHERE page_id=?",
+          root.id,
+        );
+    return { link, root, publication };
+  });
 // protect=false: only the owner's count in the share dialog and servedPageIds().
-async function resolveTree(token: string, protect: boolean) {
-  const link = await one<{
-    root_id: string;
-    role: "viewer" | "commenter" | "editor";
-    password_hash: string | null;
-    expires_at: number | null;
-  }>("SELECT root_id,role,password_hash,expires_at FROM share_links WHERE token=?", token);
-  const root = link
-    ? (await one<Page>(
-        "SELECT * FROM pages WHERE id=? AND deleted_at IS NULL",
-        link.root_id,
-      ))
-    : (await one<Page>(
-        "SELECT * FROM pages WHERE public_token=? AND deleted_at IS NULL",
-        token,
-      ));
-  // Nothing of a journal with a PIN goes out through a link or a
-  // publication – also when a shared page was moved into one later.
-  if (!root || await inPinJournal(root)) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
-  // "Veröffentlichen & öffentliche Links" switched off for the instance
-  // (#836, lib/instance-modules.ts): nothing goes out through a link or a
-  // publication; they are kept and work again once it is on.
-  if (protect && (await moduleOff("publishing"))) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
-  // End date and password (lib/share-access.ts) hold for everything served
-  // through the link: pages, records, files, live updates and guest edits.
-  const publication = link
-    ? undefined
-    : await one<{ password_hash: string | null; expires_at: number | null; include_children: number; auto_children: number; published_by: string | null; space_id: string | null; sidebar: number }>(
-        "SELECT password_hash,expires_at,include_children,auto_children,published_by,space_id,sidebar FROM publications WHERE page_id=?",
-        root.id,
-      );
-  if (protect) checkShareProtection(token, link || publication || { password_hash: null, expires_at: null });
-  // A published space: its own tree (the start page holds the token).
-  if (publication?.space_id) return await spaceTree(root, publication as typeof publication & { space_id: string });
+async function resolveTree(token: string, protect: boolean): Promise<PublicTree> {
+  return await withReadMemo(async () => {
+    const found = await shareRoot(token);
+    if (!found) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
+    const { link, root, publication } = found;
+    // "Veröffentlichen & öffentliche Links" switched off for the instance
+    // (#836, lib/instance-modules.ts): nothing goes out through a link or a
+    // publication; they are kept and work again once it is on.
+    if (protect && (await moduleOff("publishing"))) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
+    // End date and password (lib/share-access.ts) hold for everything served
+    // through the link: pages, records, files, live updates and guest edits.
+    // Checked for every question, also when the pages are remembered.
+    if (protect) checkShareProtection(token, link || publication || { password_hash: null, expires_at: null });
+    // One request asks for the pages again and again (each picture of the
+    // page, its links, the side bar).
+    const tree = await memoized(`share-tree:${token}`, async () =>
+      // A published space: its own tree (the start page holds the token).
+      publication?.space_id
+        ? await spaceTree(root, publication as typeof publication & { space_id: string })
+        : await pageTree(token, root, link, publication),
+    );
+    return { ...tree, pages: [...tree.pages] };
+  });
+}
+async function pageTree(token: string, root: Page, link: LinkRow | undefined, publication: PublicationRow | undefined): Promise<PublicTree> {
   // The explicit publication set is intersected with the current tree. Moving a page out revokes inherited publication.
   const descendants = await all<Page>(
     `WITH RECURSIVE tree AS (SELECT * FROM pages WHERE id=? AND deleted_at IS NULL UNION ALL SELECT p.* FROM pages p JOIN tree t ON p.parent_id=t.id WHERE p.deleted_at IS NULL) SELECT * FROM tree ORDER BY position`,
@@ -515,58 +533,46 @@ export async function publicFile(token: string, fileId: string) {
   }
   throw new HttpError(404, "Datei nicht veröffentlicht.");
 }
-// Whether a page of a link shows the file: its document and its public
-// records (documents, files, icons, covers), its cover and icon, a
-// whiteboard's items, a notebook's pages and handwriting.
+// Whether a page of a link shows the file. The first question of a request
+// looks for this one file; from the second on (a gallery's cards, a page's
+// file list) the page is read once for all of them.
 async function pageShowsFile(page: Page, fileId: string) {
   // A shared folder shows the files that lie in it (#1658).
   if (page.kind === "folder" && (await inFolder(page, fileId))) return true;
-  const html =
-    String(
-      (await one("SELECT html FROM documents WHERE page_id=?", page.id))?.html ||
-        "",
-    ) +
-    (await all<{ html: string }>(
-      "SELECT d.html FROM row_documents d JOIN rows r ON r.id=d.row_id WHERE r.page_id=? AND r.access!='private'",
-      page.id,
-    ))
-      .map((d) => d.html)
-      .join("");
-  // An old, unused upload is not published simply because its parent page is public.
-  const referenced = new Set<string>();
-  // Images placed on a whiteboard, and the pictures of its link cards and
-  // table previews (#898).
-  if (page.kind === "whiteboard")
-    for (const item of await whiteboardSnapshotItems(page))
-      if ([item.src, ...previewPictures(item)].includes(`/api/files/${fileId}`)) referenced.add(fileId);
-  // PDFs imported as the pages of a notebook (lib/notebook.ts).
-  if (
-    page.kind === "notebook" &&
-    await one("SELECT 1 FROM notebook_sheets WHERE page_id=? AND background LIKE ?", page.id, `%"file":"${fileId}"%`)
-  )
-    referenced.add(fileId);
-  // Pictures in a notebook's handwriting and its own paper templates (#280:
-  // shown on the shared notebook, read and edited by guests).
-  if (
-    page.kind === "notebook" &&
-    (await one(
-      `SELECT 1 FROM page_ink WHERE page_id=? AND data LIKE ?
-       UNION ALL SELECT 1 FROM notebook_sheets WHERE page_id=? AND paper LIKE ?
-       UNION ALL SELECT 1 FROM notebooks WHERE page_id=? AND paper LIKE ?
-       LIMIT 1`,
-      page.id,
-      `%"file":"${fileId}"%`,
-      page.id,
-      `%"file":"${fileId}"%`,
-      page.id,
-      `%"file":"${fileId}"%`,
-    ))
-  )
-    referenced.add(fileId);
-  const coverId = imageFileId(page.cover || "");
-  if (coverId) referenced.add(coverId);
-  const iconId = imageFileId(page.icon || "");
-  if (iconId) referenced.add(iconId);
+  const asked = await memoized(`shown-files:${page.id}`, () => ({ before: false, files: undefined as Promise<Set<string>> | undefined }));
+  if (!asked.before) {
+    asked.before = true;
+    return (await shownFiles(page, fileId)).has(fileId);
+  }
+  asked.files ??= shownFiles(page);
+  return (await asked.files).has(fileId);
+}
+// The files a page of a link shows: its document and its public records
+// (documents, files, icons, covers), its cover and icon, a whiteboard's
+// items, a notebook's pages and handwriting. An old, unused upload is not
+// published simply because its parent page is public.
+// `only`: just whether this file is among them – the places that are quick
+// to read first, ending with the first one that shows it.
+async function shownFiles(page: Page, only?: string): Promise<Set<string>> {
+  const shown = new Set<string>();
+  const found = () => only !== undefined && shown.has(only);
+  for (const value of [page.cover, page.icon]) {
+    const fid = imageFileId(value || "");
+    if (fid) shown.add(fid);
+  }
+  if (found()) return shown;
+  const url = `/api/files/${only ?? ""}`;
+  for (const row of await all<{ icon: string; cover: string }>(
+    "SELECT icon,cover FROM rows WHERE page_id=? AND access!='private' AND (icon LIKE ? OR cover LIKE ?)",
+    page.id,
+    `${url}%`,
+    `${url}%`,
+  ))
+    for (const value of [row.icon, row.cover]) {
+      const fid = imageFileId(value || "");
+      if (fid) shown.add(fid);
+    }
+  if (found()) return shown;
   // Files attached to records of a published database are published with
   // it, except in properties with a read rule (lib/field-access.ts) – and
   // in cells of no property (a removed property's, whose rule left with it).
@@ -574,28 +580,46 @@ async function pageShowsFile(page: Page, fileId: string) {
     String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"),
   ) as Field[];
   const restricted = publicHiddenFieldIds(dbFields);
-  for (const row of await all<{ cells: string }>(
-    "SELECT cells FROM rows WHERE page_id=? AND access!='private' AND cells LIKE ?",
-    page.id,
-    `%/api/files/${fileId}%`,
-  ))
-    if (stripCells(row.cells, restricted, dbFields).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
-  for (const row of await all<{ icon: string; cover: string }>(
-    "SELECT icon,cover FROM rows WHERE page_id=? AND access!='private' AND (icon LIKE '/api/files/%' OR cover LIKE '/api/files/%')",
-    page.id,
-  ))
-    for (const value of [row.icon, row.cover]) {
-      const fid = imageFileId(value);
-      if (fid) referenced.add(fid);
+  for (const row of await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? AND access!='private' AND cells LIKE ?", page.id, `%${url}%`))
+    for (const m of stripCells(row.cells, restricted, dbFields).matchAll(/"\/api\/files\/([\w-]+)(?=")/g)) shown.add(m[1]);
+  if (found()) return shown;
+  if (page.kind === "notebook") {
+    // PDFs imported as the pages of a notebook (lib/notebook.ts), and
+    // pictures in its handwriting and its own paper templates (#280: shown
+    // on the shared notebook, read and edited by guests).
+    const names = `%"file":"${only === undefined ? "" : `${only}"`}%`;
+    for (const row of await all<{ text: string }>(
+      `SELECT background text FROM notebook_sheets WHERE page_id=? AND background LIKE ?
+       UNION ALL SELECT data FROM page_ink WHERE page_id=? AND data LIKE ?
+       UNION ALL SELECT paper FROM notebook_sheets WHERE page_id=? AND paper LIKE ?
+       UNION ALL SELECT paper FROM notebooks WHERE page_id=? AND paper LIKE ?`,
+      page.id, names, page.id, names, page.id, names, page.id, names,
+    ))
+      for (const m of row.text.matchAll(/"file":"([\w-]+)"/g)) shown.add(m[1]);
+    if (found()) return shown;
+  }
+  // Images placed on a whiteboard, and the pictures of its link cards and
+  // table previews (#898).
+  if (page.kind === "whiteboard") {
+    const board = await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", page.id);
+    if (board) for (const fid of boardFiles(board.state)) shown.add(fid);
+    if (found()) return shown;
+  }
+  // The documents last: finding their files cleans them (lib/shown-files.ts).
+  // Only the ones that name a file (this file) are read at all.
+  const named = sql.instr("d.html", "?");
+  let since = performance.now();
+  for (const table of ["documents d WHERE d.page_id=?", "row_documents d JOIN rows r ON r.id=d.row_id WHERE r.page_id=? AND r.access!='private'"])
+    for (const { html } of await all<{ html: string }>(`SELECT d.html FROM ${table} AND ${named}>0`, page.id, url)) {
+      for (const fid of documentFiles(html)) shown.add(fid);
+      if (found()) return shown;
+      // Many documents with pictures: others get their turn in between.
+      if (performance.now() - since > 20 && !inTransaction()) {
+        await new Promise((resolve) => setImmediate(resolve));
+        since = performance.now();
+      }
     }
-  cleanHtml(html, (tagName, attribs) => {
-    for (const attr of ["src", "href", "data-pdf", "data-model"]) {
-      const m = /^\/api\/files\/([\w-]+)$/.exec(attribs[attr] || "");
-      if (m) referenced.add(m[1]);
-    }
-    return { tagName, attribs };
-  });
-  return referenced.has(fileId);
+  return shown;
 }
 // The published pages with the icons links to them show (#96): uploaded
 // pictures through the share's own file address, or none when the picture
