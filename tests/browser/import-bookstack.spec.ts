@@ -105,7 +105,7 @@ test("import from BookStack: token, shelves and books, preview, import", async (
   };
   try {
     await page.goto("/#settings/data");
-    await page.getByRole("button", { name: "Importieren …" }).click();
+    await page.getByRole("button", { name: "Importieren …", exact: true }).click();
     const wizard = page.getByRole("dialog", { name: "Importieren" });
     await wizard.locator('label[data-source="bookstack"]').click();
     await wizard.getByRole("button", { name: "Weiter", exact: true }).click();

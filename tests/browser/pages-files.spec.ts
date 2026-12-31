@@ -83,7 +83,7 @@ test("the Microsoft Word import turns a Pages file into a page", async ({ page }
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const title = `Sitzung ${info.project.name} ${Date.now()}`;
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard
     .getByLabel("Datei für den Import")

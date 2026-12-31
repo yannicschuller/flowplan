@@ -64,7 +64,9 @@ test("workspace, documents, databases and mobile navigation", async ({
     .click();
   // The database opens in the view this account used last, on the same server
   // the calendar this test ends with in the other project.
-  await page.getByRole("button", { name: "Alle Aufgaben", exact: true }).click();
+  // (Not tapped when it is open already: that opens the view's menu.)
+  await expect(page.locator(".data-table, .calendar-grid")).toBeVisible();
+  if (await page.locator(".calendar-grid").isVisible()) await page.getByRole("button", { name: "Alle Aufgaben", exact: true }).click();
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();
