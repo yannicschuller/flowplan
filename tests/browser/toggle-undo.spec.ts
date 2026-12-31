@@ -143,3 +143,21 @@ test("Enter of an on-screen keyboard leaves the title for the content", async ({
   await expect(title).toHaveText("Mehr");
   await expect.poll(async () => (await f.read()).html as string, { timeout: 20_000 }).toMatch(/<summary>Mehr<\/summary><div><p[^>]*>Ganz Geheim/);
 });
+
+test("the toolbar's undo leaves the caret in the title", async ({ page }) => {
+  test.setTimeout(90_000);
+  const f = await fixture(page, `Titel Leiste ${Date.now()}`);
+  await page.goto(`/#page=${f.host.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const title = editor.locator("details .toggle-title");
+  await expect(title).toHaveText("Mehr", { timeout: 30_000 });
+  await page.waitForTimeout(800);
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ab", { delay: 20 });
+  await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(title).toHaveText("Mehr");
+  await page.keyboard.type(" neu");
+  await expect(title).toHaveText("Mehr neu");
+  expect(await editor.locator("p").allTextContents()).toEqual(["Intro", "Geheim", "Zweite Zeile", "Ende"]);
+});

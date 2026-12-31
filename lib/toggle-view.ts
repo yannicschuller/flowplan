@@ -488,6 +488,18 @@ export function toggleEdgeKeys(viewOf: () => EditorView): Record<string, () => b
 const CARET =
   '<svg viewBox="0 0 256 256" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M181.66 133.66l-80 80a8 8 0 0 1-11.32-11.32L164.69 128 90.34 53.66a8 8 0 0 1 11.32-11.32l80 80a8 8 0 0 1 0 11.32Z"/></svg>';
 
+// The titles on screen, and how each takes a step back or forth.
+const titleHistory = new WeakMap<Element, (step: UndoStep) => void>();
+/** Undo or redo of a toolbar while one writes in a toggle's title: the caret
+ *  stays there. The editor's own focus put it at the start of the page on an
+ *  iPhone. False: the focus is not in a title. */
+export function undoInTitle(view: EditorView, step: UndoStep): boolean {
+  const field = view.dom.ownerDocument.activeElement;
+  const go = field && view.dom.contains(field) ? titleHistory.get(field) : undefined;
+  go?.(step);
+  return !!go;
+}
+
 /** Whether an input in a title is the ↵ of an on-screen keyboard. */
 export const titleEnter = (e: Pick<InputEvent, "inputType" | "data">) =>
   e.inputType === "insertParagraph" || e.inputType === "insertLineBreak" || (e.inputType === "insertText" && e.data === "\n");
@@ -637,6 +649,7 @@ export function toggleNodeView({
     title.textContent = text;
     title.ownerDocument.getSelection()?.collapse(title, title.childNodes.length);
   };
+  titleHistory.set(title, takeBack);
   const intoContent = (pos: number) => {
     commit();
     if (!open) openToggles(view, [pos]);

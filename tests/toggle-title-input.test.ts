@@ -1,4 +1,5 @@
-// What reaches a toggle's title without a key: ↵ of an on-screen keyboard.
+// What reaches a toggle's title without a key: ↵ of an on-screen keyboard,
+// the undo button of the toolbar.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
@@ -50,5 +51,23 @@ test("↵ of an on-screen keyboard in a toggle's title goes into the content, no
 test("ordinary letters in a title are left to the browser", async () => {
   const { editor, field } = await toggleEditor("Mein Titel");
   assert.equal(beforeInput(field, "insertText", "a"), false);
+  editor.destroy();
+});
+
+test("the toolbar's undo and redo in a title keep the caret there (iPhone: it went to the start of the page)", async () => {
+  const { undoInTitle } = await import("../lib/toggle-view");
+  const { editor, field } = await toggleEditor("Mein Titel");
+  assert.equal(undoInTitle(editor.view, "undo"), false, "the focus is not in a title");
+  field.focus();
+  field.textContent = "Mein Titel ab";
+  field.dispatchEvent(new win.InputEvent("input", { inputType: "insertText" }) as unknown as Event);
+  const title = () => editor.state.doc.child(1).attrs.title;
+  assert.equal(title(), "Mein Titel ab");
+  for (const [step, text] of [["undo", "Mein Titel"], ["redo", "Mein Titel ab"]] as const) {
+    assert.equal(undoInTitle(editor.view, step), true);
+    assert.equal(title(), text);
+    assert.equal(field.textContent, text);
+    assert.equal(document.activeElement, field);
+  }
   editor.destroy();
 });
