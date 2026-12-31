@@ -39,7 +39,7 @@ In the app for iPhone, iPad and Android (newer than 1.6.2) you switch on **Check
 - **New password or Microsoft:** the app gets the new sign-in when you open and unlock Mail. A Microsoft sign-in lasts only about a day; after that the check pauses until then.
 - **Not possible:** mail servers with a private address, and more than 10 inboxes per device.
 
-## New mail checked by the server {since=0.17.2}
+## New mail checked by the server {since=0.18.0}
 
 While Mail is locked, nobody but you can open your accounts, so the Mail tab has no number then. If you want one, tick **Check for new mail on the server** in the mail settings, per account (default: off). The server then checks the inbox about every five minutes, and the tab shows the unread mails even while Mail is locked. Once you unlock it, your browser counts itself again.
 
@@ -77,7 +77,7 @@ No icon service is involved. Your Flowplan server asks the domain's own website,
 
 The server only asks public websites over HTTPS and draws every icon anew as a small picture. If a website has none, or only an SVG file, the initials stay.
 
-{since=0.17.2} **Switching them off for the whole instance:** admins switch off **Allow website icons beside messages** under **Settings → Instance → Name & version → Mail** (default: on). The server then asks no website any more and deletes the icons it kept. The mail settings say why the switch is not available; everyone's own choice applies again once admins allow it.
+{since=0.18.0} **Switching them off for the whole instance:** admins switch off **Allow website icons beside messages** under **Settings → Instance → Name & version → Mail** (default: on). The server then asks no website any more and deletes the icons it kept. The mail settings say why the switch is not available; everyone's own choice applies again once admins allow it.
 
 ## AI for mail {since=0.16.0}
 
