@@ -387,6 +387,9 @@ async function main() {
       // Started only after the job was given up: nobody closes it otherwise.
       if (result.givenUp) return void (await context.close().catch(() => {}));
       context.setDefaultTimeout(10_000);
+      // A database opens in the view open last (components/last-view.ts), kept
+      // in the account all scenes share: each starts in its first view.
+      await context.route("**/api/command", (route) => (route.request().postData()?.includes('"database.lastView"') ? route.fulfill({ json: { ok: true } }) : route.fallback()));
       const page = await context.newPage();
       page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
       // What an error boundary caught is only in the console.
