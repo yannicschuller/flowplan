@@ -147,7 +147,7 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await expect(history.getByText("Rückruf wegen Zeitplan")).toBeVisible();
     await expect(history.locator(".history-summary")).toContainText("Letzter Kontakt");
     // "Bearbeiten" once more on the entry being edited keeps the text; another form asks first.
-    const edit = history.getByRole("button", { name: "Bearbeiten", exact: true });
+    const edit = history.getByRole("button", { name: /^Anruf vom .+ bearbeiten$/ });
     await edit.click();
     await history.getByLabel("Worum ging es?").fill("Rückruf, halb");
     await edit.click();

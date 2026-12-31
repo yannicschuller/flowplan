@@ -251,6 +251,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     const io = new IntersectionObserver(([entry]) => entry.isIntersecting && void conv.loadNewer(), { root: box, rootMargin: "0px 0px 300px 0px" });
     io.observe(el);
     return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- conv is a new object on every render; only these parts matter here
   }, [conv.hasNewer, conv.loadNewer, conv.messages]);
 
   // Read marks: the newest message while the end is in view and the tab shown.
