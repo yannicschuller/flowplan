@@ -35,8 +35,11 @@ async function makePart(ids: readonly string[], previews?: Map<string, DocumentP
   const batch = ids.slice(0, part);
   const marks = batch.map(() => "?").join(",");
   const read = async () => {
+    // Written in this order: two who keep the same previews (an opening, the
+    // background) wait for each other instead of locking each other out
+    // (PostgreSQL).
     const texts = await all<{ id: string; source: string }>(
-      `SELECT r.id,COALESCE(d.html,r.content,'') source FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id IN (${marks})`,
+      `SELECT r.id,COALESCE(d.html,r.content,'') source FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id IN (${marks}) ORDER BY r.id`,
       ...batch,
     );
     const started = performance.now();
@@ -64,7 +67,7 @@ async function makePart(ids: readonly string[], previews?: Map<string, DocumentP
 }
 
 // The databases whose previews this worker thread made without keeping
-// them, once.
+// them, once: they go back with the job's answer (lib/worker-pool.ts).
 const unkept = new Set<string>();
 export function takeUnkeptPreviews(): string[] {
   const databases = [...unkept];
@@ -111,13 +114,14 @@ export async function recordPreviews(databaseId: string, records: readonly { id:
 // meanwhile joins it.
 const PAUSE_MS = 10;
 const pause = () => new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-async function makeInBackground(ids: readonly string[]) {
+async function makeInBackground(ids: readonly string[], until = Infinity) {
   for (let i = 0; i < ids.length; ) {
     await pause();
     i += await inArea("search", () => makePart(ids.slice(i, i + MAX_PART)));
+    if (performance.now() >= until) return;
   }
 }
-const runtime = globalThis as typeof globalThis & { flowplanPreviews?: { wanted: Set<string>; run: Promise<void> | null } };
+const runtime = globalThis as typeof globalThis & { flowplanPreviews?: { wanted: Set<string>; run: Promise<void> | null; marked?: Promise<void> | null } };
 const background = (runtime.flowplanPreviews ??= { wanted: new Set(), run: null });
 export function keepRecordPreviews(databases: Iterable<string>) {
   for (const id of databases) background.wanted.add(id);
@@ -147,12 +151,21 @@ export function previewsKept(): Promise<void> {
 }
 // The marked records after an import or a restore, before somebody opens
 // their database (lib/search-index.ts startSearchWorker). What a few edits
-// leave behind is made when the database is opened next.
+// leave behind is made when the database is opened next. A call goes on for
+// about `budgetMs`, so that the search worker's next round is not held up;
+// another during it joins it.
 const BACKLOG = 50;
-export async function keepMarkedPreviews() {
-  for (;;) {
-    const marked = await all<{ row_id: string }>("SELECT row_id FROM row_preview_dirty ORDER BY row_id LIMIT 500");
-    if (marked.length <= BACKLOG) return;
-    await makeInBackground(marked.map((m) => m.row_id));
-  }
+export function keepMarkedPreviews(budgetMs = 4000): Promise<void> {
+  return (background.marked ??= (async () => {
+    const until = performance.now() + budgetMs;
+    while (performance.now() < until) {
+      const marked = await all<{ row_id: string }>("SELECT row_id FROM row_preview_dirty ORDER BY row_id LIMIT 500");
+      if (marked.length <= BACKLOG) return;
+      await makeInBackground(marked.map((m) => m.row_id), until);
+    }
+  })()
+    .catch((error) => console.error("Keeping record previews failed", error))
+    .finally(() => {
+      background.marked = null;
+    }));
 }

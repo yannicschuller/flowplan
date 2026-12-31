@@ -121,7 +121,9 @@ export function transferables(value: unknown, into: ArrayBuffer[] = [], depth = 
 }
 
 export type JobMessage = { id: number; name: WorkerJobName; args: unknown[]; locale: string };
-export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[] } | { id: number; error: SerializedError } | { ready: true };
+// `unkept`: databases whose record previews the job made without being able
+// to keep them (lib/record-previews.ts).
+export type ResultMessage = { id: number; value: unknown; audits: AuditEntry[]; unkept?: string[] } | { id: number; error: SerializedError } | { ready: true };
 
 type Job = {
   id: number;
@@ -193,6 +195,7 @@ function spawn(p: Pool): Slot | null {
       void (async () => {
         const { writeAudits } = await import("./db");
         await writeAudits(message.audits);
+        if (message.unkept?.length) (await import("./record-previews")).keepRecordPreviews(message.unkept);
         return revive(message.value);
       })().then(job.resolve, job.reject);
     pump(p);

@@ -20,7 +20,7 @@
 // function on the request thread. The links table of the backlinks, which
 // typing elsewhere keeps marking, is brought up to date here first
 // (lib/text-links.ts); record previews the worker had to make are kept
-// afterwards (lib/record-previews.ts).
+// afterwards (lib/record-previews.ts, for every job lib/worker-pool.ts).
 import { pageData, type PageRowsOptions } from "./api";
 import { requirePage } from "./permissions";
 import { notePresence, pagePresence } from "./page-presence";
@@ -31,13 +31,11 @@ import { isEncryptedPage } from "./e2ee-server";
 import { contentTag } from "./etag";
 import { offThread } from "./worker-pool";
 import { refreshTextLinks } from "./text-links";
-import { keepRecordPreviews, takeUnkeptPreviews } from "./record-previews";
 import type { Identity } from "./types";
 
 // `body`: the JSON as UTF-8 – encoded in the worker, and moved to the
 // request thread rather than copied (lib/worker-pool.ts transferables).
-// `unkept`: databases whose previews the worker made without keeping them.
-export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null; unkept: string[] };
+export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null };
 // What the app's answer with `rows` holds (lib/row-delta.ts), for its
 // header X-Flowplan-Rows; null for the API's answer.
 export type RowsKind = "all" | "delta" | "window";
@@ -55,7 +53,7 @@ export async function openedDatabaseJson(user: Identity, pageId: string, present
   // withActivity()'s spread.
   data.present = present;
   const body = Buffer.from(JSON.stringify(Object.assign(data, activity)));
-  return { body, etag: contentTag(body), rows: rowsKind(data), unkept: takeUnkeptPreviews() };
+  return { body, etag: contentTag(body), rows: rowsKind(data) };
 }
 
 // The answer of opening the page with its ETag, or null: not a database
@@ -71,7 +69,5 @@ export async function openDatabase(user: Identity, pageId: string, presence: boo
   // The backlinks' table brought up to date here (it writes; the worker
   // takes it as it is).
   await refreshTextLinks();
-  const opened = await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
-  if (opened) keepRecordPreviews(opened.unkept);
-  return opened;
+  return await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
 }

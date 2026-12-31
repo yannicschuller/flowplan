@@ -396,6 +396,7 @@ test("the search gives in a worker thread what it gives on the request thread", 
 
 test("MCP query_database gives in a worker thread what it gives on the request thread", async () => {
   const { queryDatabase } = await import("../lib/mcp");
+  const { previewsKept } = await import("../lib/record-previews");
   const schema = await database(table);
   await command(owner, {
     action: "database.update",
@@ -413,6 +414,12 @@ test("MCP query_database gives in a worker thread what it gives on the request t
     assert.deepEqual(there, here, JSON.stringify(args));
   }
   assert.ok(((await queryDatabase(owner, { databaseId: table, viewId: "big" })) as { total: number }).total > 0);
+  // The previews a search there had to make are kept for the next one.
+  const record = ((await command(owner, { action: "row.create", pageId: table, cells: { title: "Walze" } })) as { id: string }).id;
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record, htmlState("<p>Lagerspiel</p>"), "<p>Lagerspiel</p>", "1");
+  assert.equal(((await inWorker(() => query(owner, { databaseId: table, query: "Lagerspiel" }))) as { total: number }).total, 1);
+  await previewsKept();
+  assert.ok(await one("SELECT 1 FROM row_previews p WHERE row_id=? AND NOT EXISTS(SELECT 1 FROM row_preview_dirty m WHERE m.row_id=p.row_id)", record));
   // No access: the same error from the worker.
   const refusal = async (fn: () => Promise<unknown>) => await fn().then(() => null, (e: unknown) => (e instanceof HttpError ? [e.status, e.message] : String(e)));
   const here = await inThread(() => refusal(() => queryDatabase(stranger, { databaseId: table })));

@@ -107,7 +107,6 @@ test("record previews to be made anew: the worker answers with them, the backgro
   // Kept now: the next opening has nothing to make, with the same bytes.
   const opened = (await ranInWorker(() => withReadMemo(() => openDatabase(reader, table, true))))!;
   assert.equal(text(opened), text(first));
-  assert.deepEqual(opened.unkept, []);
 });
 
 test("backlinks written meanwhile: the request thread brings their table up to date, the worker builds the answer", async () => {

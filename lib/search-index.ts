@@ -986,7 +986,7 @@ export function startSearchWorker() {
       await keepTextLinks();
       await drainSearchIndex();
       await inArea("search", () => keepCellSearch()).catch((error) => console.error("Database search indexing failed", error));
-      await keepMarkedPreviews().catch((error) => console.error("Keeping record previews failed", error));
+      await keepMarkedPreviews();
     });
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();

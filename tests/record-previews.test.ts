@@ -9,12 +9,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Row } from "../lib/types";
+import { onPostgres } from "./helpers/backend";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-previews-"));
 const { id, run, one, all, transaction } = await import("../lib/db");
 const { bootstrap, command, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { documentPreview } = await import("../lib/document-preview");
-const { keepMarkedPreviews, keepRecordPreviews, previewsKept } = await import("../lib/record-previews");
+const { keepMarkedPreviews, keepRecordPreviews, previewsKept, recordPreviews } = await import("../lib/record-previews");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Owner", "owner@example.com");
@@ -88,6 +89,30 @@ test("a change while a preview is made is not lost", async () => {
   await check("after");
 });
 
+test("who keeps the same previews at the same time waits its turn", { skip: !onPostgres && "PostgreSQL only: SQLite has one writer at a time" }, async () => {
+  // In the table the other way round than by their keys.
+  const [first, last] = [id(), id()].sort();
+  for (const rid of [last, first]) {
+    await run("INSERT INTO rows(id,page_id,cells,created_by) VALUES(?,?,'{}',?)", rid, db, owner.id);
+    await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, new Uint8Array([0]), "<p>Vorher</p>", id());
+  }
+  await check("made once");
+  await run("UPDATE row_documents SET html='<p>Nachher</p>' WHERE row_id IN (?,?)", first, last);
+  // The other one writes both in the order of their keys, and has the first.
+  let started = () => {};
+  const begun = new Promise<void>((resolve) => (started = resolve));
+  const other = transaction(async () => {
+    await run("UPDATE row_previews SET format=0 WHERE row_id=?", first);
+    started();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await run("UPDATE row_previews SET format=0 WHERE row_id=?", last);
+  });
+  await begun;
+  await Promise.all([other, recordPreviews(db, [{ id: last }, { id: first }], { only: true })]);
+  await check("kept by the second");
+  await run("DELETE FROM rows WHERE id IN (?,?)", first, last);
+});
+
 test("many previews at once: others get their turn, and all of them are kept", async () => {
   const filler = "<p>" + "Ein <strong>Satz</strong> mit <a href=\"https://example.org\">Link</a>. ".repeat(40) + "</p>";
   await transaction(async () => {
@@ -122,8 +147,16 @@ test("the background keeps missing previews: of one database, and of marked reco
   await keepMarkedPreviews();
   assert.equal(await missing(), (await one("SELECT 1 FROM row_documents WHERE row_id=?", withDocument)) ? 1 : 0);
   await run("UPDATE row_documents SET html=html||'<p>Noch ein Absatz</p>'");
-  assert.ok(await missing() >= 400);
-  await keepMarkedPreviews();
+  const marked = await missing();
+  assert.ok(marked >= 400);
+  // A round ends with its time (the next one of the search worker goes on),
+  // and there is only one at a time.
+  const round = keepMarkedPreviews(1);
+  assert.equal(keepMarkedPreviews(), round);
+  await round;
+  const left = await missing();
+  assert.ok(left > 0 && left < marked, `${left} of ${marked} left`);
+  await keepMarkedPreviews(Infinity);
   assert.equal(await missing(), 0);
   await check("kept from the marks");
 });
