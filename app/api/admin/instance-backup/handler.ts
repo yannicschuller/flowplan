@@ -12,11 +12,12 @@ import {
   PGDUMP_MAGIC,
   cancelRestore,
   instanceBackupStream,
+  sealedBackupStream,
   stageDumpRestore,
   stageInstanceRestore,
 } from "@/lib/instance-backup";
 import { dateFromName, head } from "@/lib/setup-restore";
-import { encryptionEnabled, fileIsEncrypted, sealStream, unsealFile } from "@/lib/encryption";
+import { encryptionEnabled, fileIsEncrypted, unsealFile } from "@/lib/encryption";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const failure = (e: unknown) => {
@@ -34,12 +35,7 @@ export async function GET() {
     requireAdmin(user);
     const encrypted = encryptionEnabled();
     await audit(user.id, "instance.backup", "", encrypted ? "encrypted" : "");
-    const zip = await instanceBackupStream();
-    let body: Readable = zip;
-    if (encrypted) {
-      body = zip.pipe(sealStream());
-      zip.once("error", (e) => body.destroy(e));
-    }
+    const body = await (encrypted ? sealedBackupStream() : instanceBackupStream());
     return new Response(
       Readable.toWeb(body) as ReadableStream,
       {

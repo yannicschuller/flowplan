@@ -80,8 +80,7 @@ import {
 } from "./archive-extras";
 import { fromBuffer, open as openZip, type Entry } from "yauzl";
 import { zipEntryName } from "./zip-names";
-import { ZipFile } from "yazl";
-import { Readable } from "node:stream";
+import { openForZip, zipOf } from "./zip-parts";
 import { lazyZipEntry, readZipEntrySync, type ZipData, type ZipEntryRef } from "./zip-file";
 import { zipEntryMethod, zipEntryMismatch, zipError } from "./zip-errors";
 import { createHash } from "node:crypto";
@@ -891,32 +890,22 @@ async function snapshotFor(user: Identity, wid: string) {
   binaries.set("flowplan.json", encoded);
   return binaries;
 }
-function zipFile(entries: Map<string, ArchiveEntry>) {
-  const zip = new ZipFile();
-  for (const [name, entry] of entries)
-    if (Buffer.isBuffer(entry)) zip.addBuffer(entry, name);
-    else zip.addFile(entry.path, name);
-  zip.end();
-  return zip;
-}
+// A file deleted since the export began ends it with an error: the import
+// wants every file flowplan.json names.
+const zipFile = (entries: Map<string, ArchiveEntry>) =>
+  zipOf([...entries].map(([name, entry]) => (Buffer.isBuffer(entry) ? { name, bytes: entry } : { name, open: () => openForZip(entry.path) })));
 export async function writeZip(entries: Map<string, ArchiveEntry>) {
   const zip = zipFile(entries);
   return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
-    zip.outputStream.on("data", (chunk: Buffer) => {
+    zip.on("data", (chunk: Buffer) => {
       total += chunk.length;
-      if (total > ARCHIVE_LIMIT) {
-        (zip.outputStream as Readable).destroy(
-          new HttpError(413, "ZIP überschreitet 100 MB."),
-        );
-        return;
-      }
+      if (total > ARCHIVE_LIMIT) return void zip.destroy(new HttpError(413, "ZIP überschreitet 100 MB."));
       chunks.push(chunk);
     });
-    zip.outputStream.once("error", reject);
     zip.once("error", reject);
-    zip.outputStream.once("end", () => resolve(Buffer.concat(chunks)));
+    zip.once("end", () => resolve(Buffer.concat(chunks)));
   });
 }
 // The workspace part of the JSON export (GET /api/export, "flowplan-1"):
@@ -936,7 +925,7 @@ export async function jsonExportWorkspace(wid: string) {
 export async function exportArchiveStream(user: Identity, wid: string) {
   const entries = await transaction(async () => await snapshotFor(user, wid));
   await audit(user.id, "workspace.archive.export", wid);
-  return zipFile(entries).outputStream as Readable;
+  return zipFile(entries);
 }
 export async function exportArchive(user: Identity, wid: string) {
   const entries = await transaction(async () => await snapshotFor(user, wid));

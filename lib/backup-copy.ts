@@ -79,6 +79,28 @@ export function sweepCopies(owner: CopyOwner, now = Date.now()) {
   return swept;
 }
 
+// What a killed process left in <data>/tmp of an instance backup, an
+// uploaded archive or an unpacked one: gone after a day, longer than any of
+// them is written or read for. Every process sweeps (in a cluster each has
+// a folder of its own).
+const LEFT = /^(instance-[0-9a-f-]{36}\.sqlite(-journal)?|instance-upload-[0-9a-f-]{36}\.zip(\.plain)?|upload-[0-9a-f-]{36}\.zip|archive-[0-9a-f-]{36})$/;
+export function sweepTemporary(now = Date.now()) {
+  const swept: string[] = [];
+  let names: string[] = [];
+  try {
+    names = readdirSync(tmpDir());
+  } catch {}
+  for (const name of names.filter((n) => LEFT.test(n)))
+    try {
+      const path = resolve(tmpDir(), name);
+      if (now - statSync(path).mtimeMs < 86_400_000) continue;
+      rmSync(path, { recursive: true, force: true });
+      swept.push(name);
+    } catch {}
+  if (swept.length) console.warn(`Backups: removed ${swept.length} temporary files of interrupted downloads and uploads.`);
+  return swept;
+}
+
 // Room for the copy before it is made: the database's size, twice when the
 // copy is sealed (the plain copy and the sealed one exist for a moment),
 // plus a margin. Unknown sizes (PostgreSQL, an unreadable volume) never

@@ -27,7 +27,7 @@
 // come back when a request needs them (ensureLocal). Files not confirmed in
 // the bucket always stay. Whole-instance copies (backup, SFTP mirror, move)
 // read the evicted ones from the bucket without putting them back into the
-// cache (withUploadFile, openUploadStream). The SQLite database is never
+// cache (withUploadFile, openUpload). The SQLite database is never
 // part of this. S3_LOCAL_CACHE_MAX_AGE (#1896, e.g. "7d") removes what was
 // not used for that long as well, alone or together with the size limit.
 import { AwsClient } from "aws4fetch";
@@ -708,7 +708,7 @@ export async function localUpload(id: string): Promise<string | null> {
 // backup, SFTP mirror, instance move): the uploads folder as it is – in
 // cache mode (cluster, S3_LOCAL_CACHE), where it holds only part of them,
 // also every file confirmed in the bucket. Nothing is fetched here: the copy
-// reads each with withUploadFile() or openUploadStream().
+// reads each with withUploadFile() or openUpload().
 export async function localUploadNames(): Promise<string[]> {
   let here: string[] = [];
   try {
@@ -1149,12 +1149,6 @@ export async function openUpload(key: string): Promise<{ fd: number; size: numbe
     rmSync(temporary, { force: true });
   }
 }
-// As a stream (the instance backup's ZIP reads its entries one by one).
-export async function openUploadStream(key: string, start = 0): Promise<Readable | null> {
-  const file = await openUpload(key);
-  return file ? createReadStream("", { fd: file.fd, start }) : null;
-}
-
 // Shutdown (lib/cluster/runtime.ts): the uploads under way finish, then the
 // due jobs of the queue this instance can do (its files) are drained – at
 // most until the deadline. What is left, another instance takes over.

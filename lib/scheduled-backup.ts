@@ -19,7 +19,7 @@ import { instanceSettings } from "./instance-settings";
 import { bucketFetch, putObject, storageConfig } from "./storage";
 import { lastMarkdownExport, runMarkdownExports } from "./scheduled-markdown-export";
 import { encryptionEnabled } from "./encryption";
-import { backupName, beyondKeep, copyPath, databaseCopy, sweepCopies } from "./backup-copy";
+import { backupName, beyondKeep, copyPath, databaseCopy, sweepCopies, sweepTemporary } from "./backup-copy";
 import { DELETED_UPLOADS, oldestBackup, parseDeleted, purgeable } from "./deleted-uploads";
 import { sendToSftp, sftpBackupActive, sftpBackupStatus, type SftpRun } from "./sftp-backup";
 import { runDueSpaceGitExports } from "./space-git-export";
@@ -245,7 +245,10 @@ const runtime = globalThis as unknown as { flowplanBackupTimer?: ReturnType<type
 // Checks every 10 minutes whether the next backup is due.
 export function startBackupWorker() {
   if (runtime.flowplanBackupTimer) return;
-  const tick = () => leaderDuty("scheduled-backup", round);
+  const tick = () => {
+    sweepTemporary();
+    return leaderDuty("scheduled-backup", round);
+  };
   const round = async () => {
     // Cluster mode: the leader only (lib/cluster/leader.ts).
     if (runtime.flowplanBackupBusy || (await workersPaused())) return;

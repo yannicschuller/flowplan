@@ -11,14 +11,15 @@ import {
 } from "node:fs";
 import { snapshotDatabase } from "./db-snapshot";
 import { resolve } from "node:path";
-import { Readable } from "node:stream";
+import { pipeline } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
 import { open as openZip, type Entry } from "yauzl";
-import { ZipFile } from "yazl";
-import { SCHEMA_VERSION, id, run, sql } from "./db";
+import { CONTENT_IN_USE, SCHEMA_VERSION, id, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { ForeignObjectsError, dumpSummary } from "./pg-backup";
-import { localCacheMode, localUploadNames, openUploadStream } from "./storage";
+import { localCacheMode, localUploadNames, openUpload } from "./storage";
+import { sealStream } from "./encryption";
+import { openForZip, zipOf } from "./zip-parts";
 import { KEEP_UPLOADS } from "./instance-restore-apply";
 
 // Whole-instance backups for admins: a consistent SQLite copy, all uploads
@@ -34,46 +35,61 @@ export async function instanceBackupStream() {
     tmp = resolve(dir, "tmp");
   mkdirSync(tmp, { recursive: true });
   const copy = resolve(tmp, `instance-${id()}.sqlite`);
-  await snapshotDatabase(copy);
-  const uploads = resolve(dir, "uploads");
+  const cleanup = () => rmSync(copy, { force: true });
+  let files: string[];
   // Cache mode (cluster, S3_LOCAL_CACHE): the folder holds only part of the
   // files – every file confirmed in the bucket as well, each read from the
   // bucket when its turn comes, without filling the cache.
   const cached = localCacheMode();
-  const files = cached
-    ? await localUploadNames()
-    : existsSync(uploads)
-      ? readdirSync(uploads).filter((n) => /^[A-Za-z0-9_-]{1,100}$/.test(n))
-      : [];
-  const zip = new ZipFile();
-  zip.addBuffer(
-    Buffer.from(
-      JSON.stringify({
-        format: INSTANCE_FORMAT,
-        createdAt: new Date().toISOString(),
-        files: files.length,
-      }),
-    ),
-    "manifest.json",
-  );
-  zip.addFile(copy, "flowplan.sqlite");
-  for (const name of files)
-    if (!cached) zip.addFile(resolve(uploads, name), `uploads/${name}`);
+  const uploads = resolve(dir, "uploads");
+  try {
+    await snapshotDatabase(copy);
+    files = cached
+      ? await localUploadNames()
+      : existsSync(uploads)
+        ? readdirSync(uploads).filter((n) => /^[A-Za-z0-9_-]{1,100}$/.test(n))
+        : [];
+  } catch (error) {
+    // Not half a copy of the database.
+    cleanup();
+    throw error;
+  }
+  const open = async (name: string) => {
+    let fd: number | null = null;
+    if (cached) fd = (await openUpload(name))?.fd ?? null;
     else
-      zip.addReadStreamLazy(`uploads/${name}`, {}, (done) => {
-        openUploadStream(name).then(
-          (stream) => (stream ? done(null, stream) : done(new Error(`Datei ${name} weder lokal noch im Bucket.`), undefined as never)),
-          (error) => done(error as Error, undefined as never),
-        );
-      });
-  zip.end();
-  const stream = zip.outputStream as Readable;
-  const cleanup = () => rmSync(copy, { force: true });
+      try {
+        fd = openForZip(resolve(uploads, name));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    if (fd !== null) return fd;
+    // Deleted for good since the backup began: left out (the restore knows
+    // no other entries, so nothing names it). A file that is still in use
+    // but cannot be read ends the backup – it would not be complete.
+    if (await one(CONTENT_IN_USE, name, name, name)) throw new Error(`Datei ${name} weder lokal noch im Bucket.`);
+    console.warn(`Instance backup: ${name} was deleted meanwhile and is left out.`);
+    return null;
+  };
+  const manifest = { format: INSTANCE_FORMAT, createdAt: new Date().toISOString(), files: files.length };
+  const stream = zipOf([
+    { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+    { name: "flowplan.sqlite", open: () => openForZip(copy) },
+    ...files.map((name) => ({ name: `uploads/${name}`, open: () => open(name) })),
+  ]);
   stream.once("end", cleanup);
   stream.once("close", cleanup);
-  stream.once("error", cleanup);
+  stream.once("error", (error: NodeJS.ErrnoException) => {
+    cleanup();
+    // Not a download that was cancelled.
+    if (error.code !== "ERR_STREAM_PREMATURE_CLOSE") console.error("Instance backup ended early", error);
+  });
   return stream;
 }
+
+// Encrypted on the way. As a pipeline: a cancelled download ends the ZIP as
+// well, which removes its copy of the database.
+export const sealedBackupStream = async () => pipeline(await instanceBackupStream(), sealStream(), () => {});
 
 // The database of a backup must be intact, look like a Flowplan database
 // and not come from a newer version (PRAGMA user_version, SCHEMA_VERSION in
