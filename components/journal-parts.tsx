@@ -468,7 +468,7 @@ export function JournalSettingsDialog({
                     title={t("Der Inhalt des heutigen Tages wird zur Vorlage für jeden neuen Tag.", "Today's content becomes the template for every new day.")}
                     onClick={() => void setTemplate({ templateFromDay: todayId }, t("Der heutige Tag ist jetzt die Vorlage.", "Today is now the template."))}
                   >
-                    {t("Heutigen Tag als Vorlage speichern", "Save today as template")}
+                    {t("Heute als Vorlage speichern", "Save today as template")}
                   </button>
                 )}
                 {workspaceId && (

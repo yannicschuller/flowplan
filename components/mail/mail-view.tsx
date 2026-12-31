@@ -1096,7 +1096,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
               icon={<EnvelopeSimple />}
               title={t("Die Mail lässt sich nicht laden", "The mail can't be loaded")}
               text={last.error ? mailErrorText(last.error, t, ctx.boot) : t("Diese E-Mail ist nicht mehr in der Liste.", "This e-mail is no longer in the list.")}
-              action={<Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
+              action={!ctx.phone && <Button onClick={() => open(null)}>{t("Zurück zur Liste", "Back to the list")}</Button>}
             />
           ) : place.uid ? (
             <p className="muted mail-reader-loading" role="status">
