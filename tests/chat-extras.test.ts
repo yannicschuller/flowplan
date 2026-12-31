@@ -123,6 +123,24 @@ test("read receipts in direct conversations, off for both ways per person", asyn
   await act(vera, { action: "chat.receipts", on: true });
 });
 
+test("encrypted spaces: a message sent later can still be read", async () => {
+  const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Geheim" })).id;
+  await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
+  const g = await general(olga, vault);
+  const e2ee = await import("../lib/e2ee");
+  const key = await e2ee.newSpaceKey(1);
+  const messageId = crypto.randomUUID(),
+    sendAt = Date.now() + 120_000;
+  const plan = { action: "chat.schedule", channelId: g.id, cipher: await e2ee.encryptChat(key, g.id, messageId, "Bis später"), sendAt };
+  assert.equal(await status(() => act(olga, plan)), 400, "without the id its text is bound to");
+  assert.equal((await act(olga, { ...plan, messageId })).id, messageId);
+  assert.equal(await status(() => act(olga, { ...plan, messageId })), 409);
+  assert.equal(await extras.sendScheduledMessages(sendAt + 1), 1);
+  const sent = (await one<{ id: string; cipher: string }>("SELECT id,cipher FROM chat_messages WHERE channel_id=? AND cipher IS NOT NULL", g.id))!;
+  assert.equal(await e2ee.decryptChat(() => key, g.id, sent.id, sent.cipher), "Bis später");
+  assert.equal(await status(() => act(olga, { ...plan, messageId })), 409, "sent already");
+});
+
 test("encrypted spaces: channel names encrypted, notifications say only 'Neue Nachricht'", async () => {
   const vault = (await act(olga, { action: "space.create", workspaceId: wid, name: "Tresor" })).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);

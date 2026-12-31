@@ -21605,6 +21605,7 @@
   "This page is not available: pages of this kind are switched off on this instance.": "Эта страница недоступна: страницы этого типа отключены на этом экземпляре.",
   "This page is not published.": "Эта страница не опубликована.",
   "This page is not shared through a share link of this workspace.": "Эта страница не открыта по ссылке для общего доступа этого рабочего пространства.",
+  "This page is older than the server. Reload it and schedule the message again.": "Эта страница старше сервера. Перезагрузите её и запланируйте сообщение ещё раз.",
   "This page is protected": "Эта страница защищена",
   "This page is protected through a page above it.": "Эта страница защищена через вышестоящую страницу.",
   "This page is protected with a password.": "Эта страница защищена паролем.",

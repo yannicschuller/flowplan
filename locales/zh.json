@@ -21605,6 +21605,7 @@
   "This page is not available: pages of this kind are switched off on this instance.": "此页面不可用：此实例已关闭此类页面。",
   "This page is not published.": "此页面未发布。",
   "This page is not shared through a share link of this workspace.": "此页面未通过此工作区的分享链接共享。",
+  "This page is older than the server. Reload it and schedule the message again.": "此页面的版本比服务器旧。请刷新页面，然后重新安排这条消息。",
   "This page is protected": "此页面受保护",
   "This page is protected through a page above it.": "此页面通过其上级页面受到保护。",
   "This page is protected with a password.": "此页面受密码保护。",

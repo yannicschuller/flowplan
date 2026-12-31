@@ -64,6 +64,9 @@ export async function pinMessage(user: Identity, input: unknown) {
 
 const scheduleInput = z.object({
   channelId: uuid,
+  // The id it is sent under, as in chat.send. Encrypted text is bound to it
+  // (lib/e2ee.ts encryptChat): under another one nobody can read it.
+  messageId: uuid.optional(),
   sendAt: z.number().int(),
   text: z.string().max(CHAT_LIMITS.text).optional(),
   cipher: z.string().max(CHAT_LIMITS.cipher).optional(),
@@ -80,12 +83,15 @@ export async function scheduleMessage(user: Identity, input: unknown, now = Date
   if (b.sendAt < now + 30_000 || b.sendAt > now + YEAR) fail(400, "Wähle einen Zeitpunkt zwischen einer Minute und einem Jahr ab jetzt.");
   if (access.encrypted ? !b.cipher || b.text !== undefined : b.cipher !== undefined || (!b.text?.trim() && !b.attachments?.length))
     fail(400, access.encrypted ? "In verschlüsselten Bereichen sind Nachrichten verschlüsselt." : "Die Nachricht ist leer.");
+  // A tab from before the server's update: better said than unreadable.
+  if (access.encrypted && !b.messageId) fail(400, "Diese Seite ist älter als der Server. Lade sie neu und plane die Nachricht noch einmal.");
+  if (b.messageId && (await one("SELECT id FROM chat_scheduled WHERE id=? UNION SELECT id FROM chat_messages WHERE id=?", b.messageId, b.messageId))) fail(409, "Diese Kennung ist bereits vergeben.");
   // The channel's rules as they hold now (lib/chat-rules.ts); checked again
   // when it goes – slow mode only then not.
   await requireChannelRules(user, channel, access, b, access.encrypted ? !!b.mentionsChannel : textMentions(b.text ?? "").channel, { scheduled: true });
   const waiting = await one<{ n: number | string }>("SELECT COUNT(*) n FROM chat_scheduled WHERE user_id=?", user.id);
   if (Number(waiting?.n ?? 0) >= SCHEDULED_MAX) fail(409, `Höchstens ${SCHEDULED_MAX} geplante Nachrichten.`);
-  const scheduledId = id();
+  const scheduledId = b.messageId ?? id();
   await run(
     "INSERT INTO chat_scheduled(id,channel_id,user_id,thread_id,also_channel,text,cipher,mentions,attachments,send_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     scheduledId,
