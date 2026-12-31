@@ -6,6 +6,7 @@
 // may edit the page the file belongs to (not in encrypted spaces or on
 // locked pages: the server says `canEdit`). Both show the same annotations;
 // there is no second store.
+import { jumpedTo } from "@/lib/pdf-current-page";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -417,18 +418,11 @@ export function PdfNotice({ notice, onDismiss }: { notice: PdfNoticeText | null;
   );
 }
 
-// The page of `scroller` a third down from its top.
-export function currentPageOf(scroller: HTMLElement | null) {
-  if (!scroller) return 1;
-  const pages = [...scroller.querySelectorAll<HTMLElement>(".pdf-page-wrap")];
-  const middle = scroller.scrollTop + scroller.clientHeight / 3;
-  const page = pages.findLast((p) => p.offsetTop <= middle);
-  return Number(page?.dataset.page || 1);
-}
 // Scrolls `scroller` to the top of page `number` once it is laid out.
-export function scrollToPage(scroller: HTMLElement | null, number: number, behavior: ScrollBehavior = "auto") {
+export function scrollToPage(scroller: HTMLElement | null, number: number) {
   const page = scroller?.querySelector<HTMLElement>(`.pdf-page-wrap[data-page="${number}"]`);
   if (!scroller || !page) return false;
-  scroller.scrollTo({ top: Math.max(0, page.offsetTop - 12), behavior });
+  scroller.scrollTo({ top: Math.max(0, page.offsetTop - 12), behavior: "auto" });
+  jumpedTo(scroller, number);
   return true;
 }

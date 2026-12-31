@@ -389,7 +389,9 @@ test("mail: an attachment's name opens pictures and PDFs in the viewer, saves ev
     // The PDF, sent without a type of its own; Back closes it as well.
     await files.getByRole("button", { name: "raum.pdf öffnen" }).click();
     const viewer = page.getByRole("dialog", { name: "raum.pdf" });
-    await expect(viewer.getByText("Seite 1 von 1")).toBeVisible({ timeout: 30_000 });
+    // Its page (the bar has no room for the counter on a phone).
+    await expect(viewer.locator(".pdf-page-wrap")).toHaveCount(1, { timeout: 30_000 });
+    await expect.poll(() => viewer.locator("canvas.pdf-page").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(300);
     await expect(viewer.getByRole("button", { name: "Anmerken" })).toHaveCount(0);
     await page.goBack();
     await expect(viewer).toHaveCount(0);
@@ -1201,7 +1203,7 @@ test("mail: website icons – off by default, the initials at once, the icon fro
     const before = asked.length;
     await page.reload();
     await page.getByLabel("Mail-Passphrase").fill(PASSPHRASE);
-    await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await page.locator("form").getByRole("button", { name: "Entsperren", exact: true }).click();
     await expect(rows.first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator(".mail-row-avatar")).toHaveCount(0);
     await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
