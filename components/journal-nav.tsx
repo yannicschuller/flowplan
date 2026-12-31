@@ -14,6 +14,11 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { neighbourDays, type DayLike } from "@/lib/journal-nav";
 import { CalendarGrid, type DayState } from "./calendar-grid";
 import { useBackLayer } from "./use-back-layer";
+import dynamic from "next/dynamic";
+import { loadView } from "./load-view";
+
+// Loaded once somebody unfolds the days above a day page (#2015).
+const JournalHeatmap = dynamic(() => loadView(() => import("./journal-heatmap").then((m) => m.JournalHeatmap), { quiet: true }), { ssr: false });
 
 export const monthLabel = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" });
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -149,6 +154,7 @@ export function JournalDayNav({
   onOpen,
   onToday,
   onCreate,
+  overview = false,
 }: {
   date: string;
   today: string;
@@ -159,12 +165,15 @@ export function JournalDayNav({
   // People who may write in the journal: a past day without an entry gets
   // its page (#288). Without it such days cannot be chosen.
   onCreate?: (date: string) => void;
+  // "Tagesleiste → Heatmap" in the journal's settings (#2015).
+  overview?: boolean;
 }) {
   const t = useT();
   const { previous, next } = useMemo(() => neighbourDays(days, date), [days, date]);
   const [picker, setPicker] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
+    <>
     <nav className="journal-daynav" aria-label={t("Tage im Journal", "Days in the journal")}>
       <button
         type="button"
@@ -237,6 +246,37 @@ export function JournalDayNav({
         />
       )}
     </nav>
+    {overview && <DayOverview date={date} today={today} days={days} onOpen={onOpen} onCreate={onCreate && ((day) => (day === today ? onToday() : onCreate(day)))} />}
+    </>
+  );
+}
+
+// The journal's heatmap below the way from day to day: one quiet row until
+// it is unfolded; the device remembers which.
+const OVERVIEW_KEY = "flowplan:journal-day-overview";
+function DayOverview({ date, today, days, onOpen, onCreate }: { date: string; today: string; days: DayLike[]; onOpen: (id: string) => void; onCreate?: (date: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(OVERVIEW_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(OVERVIEW_KEY, open ? "0" : "1");
+    } catch {}
+  };
+  return (
+    <div className="journal-day-overview">
+      <button type="button" className="journal-day-overview-toggle" aria-expanded={open} onClick={toggle}>
+        <CaretRight size={12} aria-hidden="true" />
+        {t("Heatmap", "Heatmap")}
+      </button>
+      {open && <JournalHeatmap days={days} today={today} current={date} onOpen={onOpen} onCreate={onCreate} />}
+    </div>
   );
 }
 

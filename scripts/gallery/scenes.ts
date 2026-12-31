@@ -65,6 +65,55 @@ async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Recor
   );
   await ctx.open(`#page=${journal}`);
 }
+// A journal of two and a half years (#2015), its days put into the server's
+// answer: a day can only be rolled around the server's own date.
+async function longJournal(page: Page, ctx: SceneContext) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  const texts = ["Walked along the river and read for an hour.", "Long day at the office, dinner with Ada.", "Rain all day. Finished the first chapter."];
+  const days: Record<string, unknown>[] = [];
+  for (let i = 0; i < 900; i++) {
+    const date = new Date(Date.UTC(2026, 9, 15 - i)).toISOString().slice(0, 10);
+    if (i % 7 === 3 || i % 11 === 5) continue;
+    days.push({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      title: "",
+      journal_date: date,
+      updated_at: `${date} 20:00:00`,
+      values: { mood: 1 + (i % 5), sleep: 6 + (i % 3) },
+      place: i % 4 === 0 ? "Hamburg" : "",
+      image: null,
+      words: (i * 137) % 700,
+      excerpt: texts[i % 3],
+      properties: { met: i % 2 ? "Ada" : "Ada, Grace" },
+    });
+  }
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.journal) {
+        data.journal.days = days;
+        data.journal.settings.trackers = [
+          { id: "mood", name: "Mood", kind: "mood" },
+          { id: "sleep", name: "Sleep", kind: "number", unit: "h" },
+        ];
+        Object.assign(data.journal.settings.options, { listTrackers: ["sleep"], listProperties: ["met"], showMemories: false });
+      }
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/bootstrap",
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.taxonomy?.properties?.push({ id: "met", name: "Met", type: "relation", options: [], position: 99, spaceId: null });
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await ctx.open(`#page=${journal}`);
+}
 // A journal with a PIN, locked, its lock screen's app unlock as given.
 async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
@@ -8695,13 +8744,60 @@ const whiteboardScenes: Scene[] = [
 
 const journalScenes: Scene[] = [
   {
+    // #2015: the heatmap with earlier years, the list by month and year with
+    // a tracker and a relation on each day.
+    id: "journal-years",
+    group: "Journal",
+    title: "Journal of several years",
+    covers: ["components/journal-view.tsx", "components/journal-heatmap.tsx", "components/journal-list.tsx", "app/journal-overview.css"],
+    steps: async (page, ctx) => {
+      await longJournal(page, ctx);
+      await page.getByRole("button", { name: "Earlier year" }).waitFor();
+      await ctx.shot("list", "The days by month and year");
+      await page.getByLabel("Jump to a month or year").selectOption("2025");
+      await page.getByRole("button", { name: /^2025, / }).waitFor();
+    },
+  },
+  {
+    // #2015: what the journal's page and its list show.
+    id: "journal-settings-overview",
+    group: "Journal",
+    title: "Journal settings: overview",
+    path: (c) => `#page=${c.ids.journalId}`,
+    covers: ["components/journal-overview-settings.tsx", "app/journal-overview.css"],
+    steps: async (page) => {
+      await button(page, "Set up journal").click();
+      await waitDialog(page, "Set up journal");
+      const settings = dialog(page, "Set up journal").first();
+      await settings.getByRole("tab", { name: "Overview" }).click();
+      await settings.getByRole("group", { name: "Above the days" }).waitFor();
+    },
+  },
+  {
+    // #2015: the heatmap above a day, unfolded.
+    id: "journal-day-heatmap",
+    group: "Journal",
+    title: "Heatmap above a day",
+    covers: ["components/journal-nav.tsx", "components/journal-heatmap.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+      await ctx.command({ action: "journal.settings", pageId: journal, options: { dayOverview: true } });
+      await ctx.open(`#page=${journal}`);
+      await page.locator(".journal-today").click();
+      await editor(page).waitFor();
+      await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+      await page.locator(".journal-heatmap").waitFor();
+    },
+  },
+  {
     id: "journal-today",
     group: "Journal",
     title: "Today's page",
     path: (c) => `#page=${c.ids.journalId}`,
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page.locator(".journal-today").click();
       await editor(page).waitFor();
     },
   },
@@ -8713,7 +8809,7 @@ const journalScenes: Scene[] = [
     covers: ["components/journal-nav.tsx"],
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page.locator(".journal-today").click();
       await editor(page).waitFor();
       await page.getByRole("button", { name: /^Choose a day/ }).click();
       await waitDialog(page, "Choose a day in the journal");

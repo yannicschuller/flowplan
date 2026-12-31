@@ -138,6 +138,7 @@ import {
   whiteboardData,
 } from "./whiteboard";
 import { journalDate, openJournalDay, rollJournal, rollJournals } from "./journal";
+import { journalDayProperties } from "./journal-day-properties";
 import { journalDayLink, journalZone, pageCounts, removeEmptyJournalDays } from "./journal-days";
 import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
@@ -1174,7 +1175,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     ...(p.kind === "journal"
       ? {
           journal: {
-            days: await journalDayDetails(user, p.id),
+            days: await journalDaysShown(user, p),
             settings: (({ icsUrl, ...rest }) =>
               role === "viewer" ? rest : { ...rest, icsUrl })(
               await journalSettings(p.id),
@@ -1200,6 +1201,12 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     html: await labelsFor(user, doc?.html || ""),
     generation: doc?.generation || "1",
   };
+}
+// A journal's days with the page properties its list shows (#2015).
+async function journalDaysShown(user: Identity, journal: Page) {
+  const days = await journalDayDetails(user, journal.id);
+  const properties = await journalDayProperties(user, journal, (await journalSettings(journal.id)).options.listProperties);
+  return properties.size ? days.map((day) => (properties.has(day.id) ? { ...day, properties: properties.get(day.id) } : day)) : days;
 }
 // Where page.move (and page.moveCheck) puts a page.
 async function moveDestination(user: Identity, p: Page, b: Record<string, unknown>) {
