@@ -13,7 +13,10 @@
 # On a pull request that touches the interface, the job "screenshots" also
 # renders the UI gallery's scenes of the changed files from the same build
 # (scripts/gallery/pr-scenes.ts); pr-screenshots.yml posts them on the pull
-# request and sets its commit status "screenshots-posted".
+# request and sets its commit status "screenshots-posted". axe-core looks at
+# the same scenes: something it finds that is not in
+# scripts/gallery/axe-known.json fails the job, and with it the required
+# check "browser". Every scene is looked at once a week (interface-check.yml).
 #
 # A pull request runs on its merge ref (refs/pull/N/merge: the branch with
 # the base branch's head of when the event fired), also when the branch is
@@ -300,9 +303,10 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The required check: one name for all shards and the E2EE spec.
+  # The required check: one name for all shards, the E2EE spec and, on a pull
+  # request, axe-core over the scenes it touches (job "screenshots").
   browser:
-    needs: [changes, build, shard, e2ee]
+    needs: [changes, build, shard, e2ee, screenshots]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -314,11 +318,14 @@ jobs:
       - name: All shards passed
         env:
           GH_TOKEN: ${{ github.token }}
-          NEEDS: ${{ toJSON(needs) }}
+          ALL: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.run }}
           WHY: ${{ needs.changes.outputs.why }}
         run: |
+          # The scenes are only rendered on a pull request.
+          NEEDS=$(jq --arg event "$EVENT" 'if $event == "pull_request" then . else del(.screenshots) end' <<<"$ALL")
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "$WHY No browser specs."; exit 0; fi
           # A failed part fails the check; all passed passes it. A part
@@ -373,7 +380,9 @@ jobs:
   # Screenshots of the scenes a pull request touches (desktop and phone,
   # light and dark), from the same build; pr-screenshots.yml (workflow_run,
   # with write access) posts them as one comment on the pull request. No
-  # interface file changed: nothing is rendered.
+  # interface file changed: nothing is rendered. axe-core looks at every
+  # scene after its picture; its result is the last step, so the pictures are
+  # posted either way.
   screenshots:
     needs: build
     if: github.event_name == 'pull_request'
@@ -425,7 +434,7 @@ jobs:
           tar -xf "$RUNNER_TEMP/e2e-build.tar"
           # The server's static files where startProductionServer links them from.
           cp -r .next-e2e/standalone/.next-e2e/static .next-e2e/static
-          npm run gallery -- --dist .next-e2e --scene "$IDS" --out "$RUNNER_TEMP/gallery" --concurrency 2 || echo "::warning::Some scenes failed; their cards show the error."
+          npm run gallery -- --dist .next-e2e --scene "$IDS" --out "$RUNNER_TEMP/gallery" --axe "$RUNNER_TEMP/axe.json" --concurrency 2 || echo "::warning::Some scenes failed; their cards show the error."
       - name: Pack for the comment
         if: steps.scenes.outputs.ids != ''
         env:
@@ -447,3 +456,14 @@ jobs:
           path: ${{ runner.temp }}/pr-screenshots
           retention-days: 14
           if-no-files-found: ignore
+      # Only some scenes: a known cause that does not show up is not gone.
+      - name: axe-core against the known list
+        if: steps.scenes.outputs.ids != ''
+        run: |
+          if [ ! -s "$RUNNER_TEMP/axe.json" ]; then echo "::error::The scenes were not looked at: see the step before."; exit 1; fi
+          code=0
+          node --import tsx scripts/gallery/axe-check.ts --partial "$RUNNER_TEMP/axe.json" > "$RUNNER_TEMP/axe.md" || code=$?
+          cat "$RUNNER_TEMP/axe.md"
+          head -c 900000 "$RUNNER_TEMP/axe.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" != 0 ]; then echo "::error::axe-core found something new in the changed scenes (table above and in the run's summary)."; fi
+          exit "$code"
