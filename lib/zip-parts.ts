@@ -3,10 +3,11 @@
 // comes, one at a time, so one deleted during a long download is noticed
 // before its entry is begun. A failure ends the stream with an error – the
 // download fails instead of standing still – and a download that is cancelled
-// closes the file that is open.
+// closes the file that is open. Begun by the first read: until somebody takes
+// the ZIP and listens for its errors, nothing is open and nothing can fail.
 // (A folder's ZIP, lib/zip-stream.ts, stores everything as it is.)
 import { closeSync, createReadStream, fstatSync, openSync, read } from "node:fs";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { finished } from "node:stream/promises";
 import { promisify } from "node:util";
 import { deflateRaw } from "node:zlib";
@@ -22,7 +23,7 @@ export function zipOf(parts: Iterable<ZipPart>): Readable {
   let current: Readable | null = null;
   zip.once("error", (error) => out.destroy(error as Error));
   out.once("close", () => current?.destroy());
-  void (async () => {
+  const write = async () => {
     for (const part of parts) {
       if (out.destroyed) return;
       if ("bytes" in part) {
@@ -45,8 +46,27 @@ export function zipOf(parts: Iterable<ZipPart>): Readable {
       await finished(current);
     }
     zip.end();
-  })().catch((error) => out.destroy(error));
+  };
+  const take = out._read.bind(out);
+  out._read = (size) => {
+    out._read = take;
+    void write().catch((error) => out.destroy(error));
+    take(size);
+  };
   return out;
+}
+
+// A download as the body of its answer, ended with its request. A request
+// that is gone before the answer begins never reads its body, and nothing
+// else would end the stream then: the backup's copy of the database stayed.
+export function downloadBody(stream: Readable, signal: AbortSignal) {
+  const gone = () => void stream.destroy();
+  if (signal.aborted) gone();
+  else {
+    signal.addEventListener("abort", gone, { once: true });
+    stream.once("close", () => signal.removeEventListener("abort", gone));
+  }
+  return Readable.toWeb(stream) as ReadableStream;
 }
 
 // Photos, films, PDFs and Office files are compressed already: once more

@@ -18,6 +18,7 @@ import {
 } from "@/lib/instance-backup";
 import { dateFromName, head } from "@/lib/setup-restore";
 import { encryptionEnabled, fileIsEncrypted, unsealFile } from "@/lib/encryption";
+import { downloadBody } from "@/lib/zip-parts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const failure = (e: unknown) => {
@@ -29,7 +30,7 @@ const failure = (e: unknown) => {
 };
 // Download of the whole instance (admins only), streamed. With
 // FLOWPLAN_ENCRYPTION_KEY encrypted on the way (flowplan-instanz-….zip.enc).
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const user = await requireUser();
     requireAdmin(user);
@@ -37,7 +38,7 @@ export async function GET() {
     await audit(user.id, "instance.backup", "", encrypted ? "encrypted" : "");
     const body = await (encrypted ? sealedBackupStream() : instanceBackupStream());
     return new Response(
-      Readable.toWeb(body) as ReadableStream,
+      downloadBody(body, req.signal),
       {
         headers: {
           "Content-Type": encrypted ? "application/octet-stream" : "application/zip",

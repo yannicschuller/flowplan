@@ -21,7 +21,9 @@ import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../lib/types";
 const dir = mkdtempSync(join(tmpdir(), "flowplan-instance-backup-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
-const { run, id } = await import("../lib/db");
+const { inRequestScope } = await import("./helpers/next-request");
+const { all, run, id } = await import("../lib/db");
+const { createSession, cookieName, adminGroup } = await import("../lib/auth");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
 const { writeZip } = await import("../lib/archive");
@@ -33,9 +35,18 @@ const {
   cancelRestore,
 } = await import("../lib/instance-backup");
 const { applyPendingRestore } = await import("../lib/instance-restore-apply");
+const { zipOf } = await import("../lib/zip-parts");
+const instanceRoute = await import("../app/api/admin/instance-backup/handler");
+const archiveRoute = await import("../app/api/backup/handler");
+// Created before a worker thread reads it, as at the server's start.
+await all("SELECT 1 FROM users");
 
 const uploads = join(dir, "uploads");
 const copies = () => readdirSync(join(dir, "tmp")).filter((n) => n.startsWith("instance-"));
+async function goneCopies() {
+  for (let i = 0; i < 200 && copies().length; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(copies(), []);
+}
 async function methods(path: string) {
   const zip = await new Promise<import("yauzl").ZipFile>((resolve, reject) => openZip(path, (e, z) => (e ? reject(e) : resolve(z))));
   const found: Record<string, number> = {};
@@ -77,14 +88,77 @@ test("a file deleted while the backup is downloaded is left out; one that is onl
 test("a cancelled download removes its copy of the database, encrypted as well", async (t) => {
   t.after(() => void delete process.env.FLOWPLAN_ENCRYPTION_KEY);
   process.env.FLOWPLAN_ENCRYPTION_KEY = randomBytes(32).toString("base64");
-  for (const start of [instanceBackupStream, sealedBackupStream]) {
-    const stream = await start();
-    assert.equal(copies().length, 1);
-    await once(stream, "readable");
-    stream.destroy();
-    for (let i = 0; i < 200 && copies().length; i++) await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(copies(), []);
-  }
+  const logged = t.mock.method(console, "error", () => {});
+  // As a request that ends does it (downloadBody), and as Next cancels a body.
+  const responseAborted = Object.assign(new Error("aborted"), { name: "ResponseAborted" });
+  for (const start of [instanceBackupStream, sealedBackupStream])
+    for (const reason of [undefined, responseAborted]) {
+      const stream = await start();
+      stream.on("error", () => {});
+      assert.equal(copies().length, 1);
+      await once(stream, "readable");
+      stream.destroy(reason);
+      await goneCopies();
+    }
+  assert.equal(logged.mock.callCount(), 0, "not reported as a failure");
+});
+
+test("a request that is gone before its download begins leaves no copy, no open file and no running job", async () => {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "gone", `${uid}@example.test`);
+  const wid = await createWorkspace(uid, "Abgebrochen");
+  // More than an answer holds that nobody reads.
+  const { createPage } = await import("../lib/seed");
+  const { one } = await import("../lib/db");
+  const page = await createPage(wid, (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id, uid, "P");
+  const film = id();
+  mkdirSync(uploads, { recursive: true });
+  writeFileSync(join(uploads, film), randomBytes(2_000_000));
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", film, page, "film.mp4", "video/mp4", 2_000_000, uid);
+  const cookie = `${cookieName}=${(await createSession(uid, [adminGroup()], undefined, {}, new Headers())).token}`;
+  for (const [path, get] of [
+    ["admin/instance-backup", instanceRoute.GET],
+    [`backup?workspace=${wid}`, archiveRoute.GET],
+  ] as const)
+    // Closed while the download is made, and after its answer was built.
+    for (const early of [true, false]) {
+      const ended = new AbortController();
+      const req = new Request(`http://localhost/api/${path}`, { headers: { cookie }, signal: ended.signal });
+      const answer = inRequestScope(req, () => get(req));
+      if (early) ended.abort();
+      const { value } = await answer;
+      // Next never reads the body of such an answer, and never cancels it.
+      if (!early) {
+        assert.equal(value.status, 200);
+        ended.abort();
+      }
+      await goneCopies();
+      let jobs: unknown[] = [];
+      for (let i = 0; i < 200; i++) {
+        jobs = await all("SELECT 1 FROM background_jobs WHERE status='running'");
+        if (!jobs.length) break;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      assert.deepEqual(jobs, [], path);
+    }
+  await run("DELETE FROM files WHERE id=?", film);
+  rmSync(join(uploads, film));
+});
+
+test("a ZIP is begun by its reader: until then nothing is open and nothing fails unheard", async () => {
+  let opened = 0;
+  const part = {
+    name: "a.txt",
+    open: async (): Promise<number> => {
+      opened++;
+      throw new Error("missing");
+    },
+  };
+  const zip = zipOf([part]);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(opened, 0);
+  await assert.rejects(pipeline(zip, createWriteStream(join(dir, "none.zip"))), /missing/);
+  assert.equal(opened, 1);
 });
 
 test("photos and films go into the backup as they are, what gets smaller is compressed", async () => {

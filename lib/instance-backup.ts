@@ -81,8 +81,8 @@ export async function instanceBackupStream() {
   stream.once("close", cleanup);
   stream.once("error", (error: NodeJS.ErrnoException) => {
     cleanup();
-    // Not a download that was cancelled.
-    if (error.code !== "ERR_STREAM_PREMATURE_CLOSE") console.error("Instance backup ended early", error);
+    // Not a download that was cancelled (Next ends the body with its own error).
+    if (error.code !== "ERR_STREAM_PREMATURE_CLOSE" && error.name !== "ResponseAborted") console.error("Instance backup ended early", error);
   });
   return stream;
 }
