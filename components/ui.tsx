@@ -247,6 +247,9 @@ export function Modal({
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const contentRef = useCallback((node: HTMLDivElement | null) => {
     content.current = node;
+    // Here already: with a field that has autoFocus, onOpenAutoFocus is
+    // never called.
+    if (node) opener.current = markFocus(node);
     setElement(node);
   }, []);
   useSheetDrag(element, sheet && open, { onDismiss: onClose, media: SHEET_MEDIA, backdrop: () => overlay.current });
