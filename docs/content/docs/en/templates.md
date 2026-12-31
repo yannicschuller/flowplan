@@ -27,9 +27,7 @@ The **Diagram page** is a full-width page with one empty [draw.io diagram](/math
 
 As soon as there are [templates of your own](#your-own-templates), the category **My templates** comes right after **All**: it shows only the saved templates – your personal ones ("Only me"), the workspace's and those for all workspaces – without the built-in ones.
 
-If you open the gallery from the **New page** dialog, the page goes where you were creating it – in the chosen space and under the chosen page – with your own templates too. Closing the gallery takes you back to the dialog.
-
-The same goes for your own templates: **Use** leads to the **New page** dialog, where you give the page its own name before it is created. The template's name is only the suggestion.
+Opened from the **New page** dialog, the gallery keeps the space and page you chose there; closing it takes you back. **Use** on your own templates leads to that dialog too, with the template's name as a suggestion.
 
 ### Templates of several databases {since=0.14.2}
 
@@ -103,8 +101,6 @@ If the chosen template carries [properties](/page-tags#tags-and-properties), the
 - With many properties (more than about eight) the section scrolls inside the dialog. Encrypted spaces don't have it – their pages have no properties.
 
 Through the [API](/openapi), `page.create` takes the values in the `properties` field (by property ID or name), and `template.properties` lists a template's properties. Without `properties` everything stays as before.
-
-**Page templates and record templates:** page templates (documents, databases) create whole pages – saved with **Page actions → Save as template**, used from **New page**. Record templates belong to a database and fill new records (see below); you change them with **Edit** in the database.
 
 ## Record templates
 

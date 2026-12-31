@@ -73,7 +73,9 @@ test("a book in a page: inserted from the / menu, the open page marked, then a s
   await expect(block.locator(`.library-book[href="#library/${f.spaceId}/${f.book}"]`)).toHaveAttribute("aria-current", "true");
 
   // Stored: which shelf and how, no titles.
-  const stored = async () => (await (await page.request.get(`/api/pages/${f.first}`)).json()).html as string;
+  // Only an editor that knows the block gets the text (lib/document-format.ts).
+  const { formatHeaders } = await import("../../lib/document-format");
+  const stored = async () => (await (await page.request.get(`/api/pages/${f.first}`, { headers: formatHeaders })).json()).html as string;
   await expect.poll(stored, { timeout: 15_000 }).toMatch(new RegExp(`data-library-nav="[^"]*${f.spaceId}[^"]*covers`));
   expect(await stored()).not.toContain("Reisen");
 
