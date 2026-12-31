@@ -63,8 +63,10 @@ test("linked records after a record's sub-pages: switched on in the relation's s
   const entry = linked.getByRole("link", { name: `Chronik ${stamp}` });
   await expect(own.getByRole("link", { name: `Stadtplan ${stamp}` })).toBeVisible();
   await expect(entry).toBeVisible();
-  // After the sub-pages.
-  expect((await linked.boundingBox())!.y).toBeGreaterThan((await own.boundingBox())!.y);
+  // After the sub-pages; read in one go, the record above them still loads.
+  const tops = await list.evaluate((el) => [...el.querySelectorAll(".subpage-group")].map((g) => ({ name: g.getAttribute("aria-label"), top: g.getBoundingClientRect().top })));
+  expect(tops.map((g) => g.name)).toEqual(["Unterseiten", "Erzählfäden"]);
+  expect(tops[1].top).toBeGreaterThan(tops[0].top);
   if (mobile) expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 
   // Each group folds on its own and stays so.
