@@ -11,7 +11,8 @@ import { join } from "node:path";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-query-block-"));
 process.env.APP_URL = "https://flowplan.example.test";
-const { one, run, id } = await import("../lib/db");
+const { one, run, id, sql, transaction } = await import("../lib/db");
+const { statementsOf } = await import("./helpers/statements");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, database: schemaOf } = await import("../lib/api");
 const { cleanHtml, htmlJson, jsonHtml, htmlState } = await import("../lib/document-server");
@@ -307,4 +308,52 @@ test("exports: the current results as a static list or table, per reader", async
   const memo = new Map();
   await expandQueryBlocks(anna, (await one("SELECT * FROM pages WHERE id=?", host))!, stored + stored, memo);
   assert.equal(memo.size, 1);
+});
+
+test("a workspace full of other tasks hides none the block asks for: the limit counts what fits", async () => {
+  // 1,100 open records in an older database and 20,480 tasks in one text.
+  const big = await page("Altdaten", team, "database");
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", tasksDb))!.fields) as { id: string }[];
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), big);
+  await run("UPDATE pages SET created_at='2000-01-01 00:00:00' WHERE id=?", big);
+  const add = (cells: Record<string, unknown>, position: number) =>
+    run("INSERT INTO rows(id,page_id,cells,position,created_by,content) VALUES(?,?,?,?,?,?)", id(), big, JSON.stringify(cells), position, anna.id, "<p>Text</p>");
+  await transaction(async () => {
+    for (let i = 0; i < 1100; i++) await add({ title: `Alt ${i}`, status: i % 2 ? "Done" : "Open", who: vera.id, due: day(5), prio: "Low" }, i);
+    for (let i = 0; i < 1100; i++) await add({ title: `Offen ${i}`, status: "Open", who: vera.id }, 2000 + i);
+    // Due by its time of day in the reader's zone; a status that only names the other.
+    await add({ title: "Ganz hinten", status: "Open", who: [ben.id, vera.id], due: `${day(0)}T09:30`, prio: "High" }, 9000);
+    await add({ title: 'Sagt "status":"Done"', status: "Open", who: ben.id }, 9001);
+  });
+  const notes = await page("Notizen", team);
+  await run("INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,assignee,due,workspace_id,updated_at) VALUES(?,?,'',0,'Viele',0,NULL,NULL,?,0)", id(), notes, wid);
+  for (let n = 1; n < 20480; n *= 2)
+    await run(
+      `INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,assignee,due,workspace_id,updated_at) SELECT ${sql.randomHex()},page_id,row_id,idx+?,text,checked,assignee,due,workspace_id,updated_at FROM doc_tasks WHERE page_id=?`,
+      n,
+      notes,
+    );
+  // The last page by id: beyond the limit when it was cut before the conditions.
+  const last = "ffffffff-ffff-4fff-bfff-ffffffffffff";
+  await run("INSERT INTO pages(id,workspace_id,space_id,title,kind,created_by) VALUES(?,?,?,?,'document',?)", last, wid, team, "Zuletzt", anna.id);
+  for (const person of [ben.id, vera.id])
+    await run("INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,assignee,due,workspace_id,updated_at) VALUES(?,?,'',0,'Am Ende',0,?,?,?,0)", id(), last, person, day(0), wid);
+
+  const mine = await tasks({ assignee: "me", due: "today" }, ben);
+  assert.ok(["Am Ende", "Ganz hinten", "Kunde anrufen"].every((t) => texts(mine.tasks).includes(t)), texts(mine.tasks).join());
+  assert.equal(mine.capped, false);
+  // With everyone it is given to.
+  for (const t of ["Am Ende", "Ganz hinten"]) assert.deepEqual(mine.tasks.find((x) => x.text === t)!.assignees.map((a) => a.name).sort(), ["Ben", "Vera"]);
+  assert.ok(texts((await tasks({ assignee: "me", sources: "databases" }, ben)).tasks).includes('Sagt "status":"Done"'));
+  for (const filter of [{ due: "range", from: day(0), to: day(0) }, { due: "week", priority: "high" }, { due: "overdue", scope: "page", scopeId: tasksDb }, { assignee: "none", scope: "this" }, { status: "done", assignee: ben.id }])
+    assert.equal((await tasks({ assignee: "any", ...filter })).capped, false, JSON.stringify(filter));
+  assert.deepEqual(texts((await tasks({ assignee: "any", due: "range", from: day(0), to: day(0), sources: "databases" })).tasks), ["Ganz hinten"]);
+  assert.deepEqual(texts((await tasks({ assignee: "any", priority: "high", scope: "page", scopeId: big })).tasks), ["Ganz hinten"]);
+  // Too many that fit: said so.
+  assert.equal((await tasks({ assignee: "any", sources: "databases" })).capped, true);
+  assert.equal((await tasks({ assignee: "none", sources: "documents" })).capped, true);
+  // Records that are done or not due yet are not read, none with its text.
+  const { statements } = await statementsOf(() => tasks({ assignee: "any", due: "overdue", sources: "databases" }));
+  const read = statements.filter((q) => /FROM rows WHERE page_id=\?/.test(q) && /ORDER BY position/.test(q));
+  assert.ok(read.length >= 2 && read.every((q) => !q.includes("*") && q.includes("substr(") && q.includes(")=0")), read.join("\n"));
 });
