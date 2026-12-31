@@ -1642,7 +1642,8 @@ const exact: Record<string, string> = {
   "Blöcke liegen bereits in diesen Spalten.": "The blocks are already in these columns.",
   "Hier können keine Spalten entstehen.": "Columns cannot be created here.",
   "Die Blöcke passen hier nicht in Spalten.": "The blocks do not fit into columns here.",
-  "Spalten lassen sich nicht verschachteln.": "Columns cannot be nested.",
+  "Spalten in Spalten gehen nur eine Ebene tief: In dieser Spalte sind keine weiteren möglich.": "Columns in columns go one level deep only: this column cannot hold any more.",
+  "Dieses Dokument nutzt Spalten, die dieses Fenster noch nicht kennt. Bitte lade die Seite neu.": "This document uses columns this window does not know yet. Please reload the page.",
   "Dokument nicht gefunden.": "Document not found.",
   // Block links (#88, lib/block-links.ts).
   "Ungültiger Blocklink.": "Invalid block link.",
@@ -2708,7 +2709,8 @@ const exact: Record<string, string> = {
   "Eine Linkkarte braucht eine https-Adresse (url=).": "A link card needs an https address (url=).",
   "Eine Einbettung braucht page= oder einen Seitentitel.": "An embed needs page= or a page title.",
   "Eine :::column gehört in einen ::::columns-Block.": "A :::column belongs in a ::::columns block.",
-  "Ein ::::columns-Block enthält zwei oder drei :::column-Blöcke und sonst nichts.": "A ::::columns block holds two or three :::column blocks and nothing else.",
+  "Ein ::::columns-Block enthält zwei bis vier :::column-Blöcke und sonst nichts.": "A ::::columns block holds two to four :::column blocks and nothing else.",
+  "Ein ::::columns-Block in einer Spalte nimmt keinen weiteren auf: Spalten in Spalten gehen nur eine Ebene tief.": "A ::::columns block in a column takes no further one: columns in columns go one level deep only.",
   // Whiteboards over MCP (#923, lib/mcp-whiteboard.ts).
   "Mermaid und Canvas nur für Whiteboards.": "Mermaid and canvas are for whiteboards only.",
   "Gib items, mermaid oder canvas an – eines davon.": "Pass items, mermaid or canvas – one of them.",

@@ -1,5 +1,6 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
+import { DOCUMENT_FORMAT } from "@/lib/document-format";
 import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
@@ -84,6 +85,7 @@ export function useSharedLive({
           pageId,
           rowId,
           pgen: pgen.current || undefined,
+          format: DOCUMENT_FORMAT,
           ...(d ? { vector: to64(Y.encodeStateVector(d)) } : {}),
           ...(send ? { update: to64(Y.encodeStateAsUpdate(d!)) } : {}),
           ...(ride ? { presence: ride.presence } : {}),

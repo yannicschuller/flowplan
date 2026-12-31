@@ -7,6 +7,7 @@
 import * as Y from "yjs";
 import { one } from "./db";
 import { MAX_VECTOR_CHARS } from "./live-vector";
+import { newerLayouts } from "./document-format";
 
 
 export function vectorParam(value: string | null): Uint8Array | null {
@@ -20,11 +21,13 @@ export function vectorParam(value: string | null): Uint8Array | null {
   }
 }
 
-export async function documentCatchUp(pageId: string, rowId: string | null, generation: string, vector: Uint8Array) {
+export async function documentCatchUp(pageId: string, rowId: string | null, generation: string, vector: Uint8Array, older = false) {
   const stored = rowId
-    ? await one<{ state: Uint8Array | null; generation: string }>("SELECT state,generation FROM row_documents WHERE row_id=?", rowId)
-    : await one<{ state: Uint8Array | null; generation: string }>("SELECT state,generation FROM documents WHERE page_id=?", pageId);
+    ? await one<{ state: Uint8Array | null; html: string; generation: string }>("SELECT state,html,generation FROM row_documents WHERE row_id=?", rowId)
+    : await one<{ state: Uint8Array | null; html: string; generation: string }>("SELECT state,html,generation FROM documents WHERE page_id=?", pageId);
   if (!stored?.state || String(stored.generation) !== generation) return null;
+  // Its full check is refused with the reason (lib/document-format.ts).
+  if (older && newerLayouts(stored.html)) return null;
   const update = Y.diffUpdate(new Uint8Array(stored.state), vector);
   return { update: Buffer.from(update).toString("base64"), generation };
 }

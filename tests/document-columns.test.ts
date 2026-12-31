@@ -42,13 +42,15 @@ test("dropping a block beside another creates or extends columns", () => {
       { columns: [{ column: ["A"] }, { column: ["B"] }, { column: ["C"] }] },
     ]),
   );
-  // No fourth column.
-  const more = state(
-    '<div data-columns="true"><div data-column="true"><p>A</p></div><div data-column="true"><p>B</p></div><div data-column="true"><p>C</p></div></div><p>D</p>',
+  // A fourth one, and no fifth.
+  const three = state(
+    '<div data-columns="true"><div data-column="true"><p>A</p></div><div data-column="true"><p>B</p></div><div data-column="true"><p>C</p></div></div><p>D</p><p>E</p>',
   );
+  const more = three.apply(columnBlocks(three, [find(three, "D")], find(three, "C"), "right"));
+  assert.equal(shape(more), JSON.stringify([{ columns: [{ column: ["A"] }, { column: ["B"] }, { column: ["C"] }, { column: ["D"] }] }, "E"]));
   assert.throws(
-    () => columnBlocks(more, [find(more, "D")], find(more, "A"), "right"),
-    /Höchstens 3/,
+    () => columnBlocks(more, [find(more, "E")], find(more, "A"), "right"),
+    /Höchstens 4/,
   );
 });
 

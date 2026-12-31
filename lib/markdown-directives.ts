@@ -63,7 +63,7 @@
 // lib/mcp-blocks.ts answers.
 import type { Node } from "@tiptap/pm/model";
 import type { Token, TokenizerAndRendererExtension } from "marked";
-import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "./columns-block";
+import { MAX_COLUMNS, MAX_COLUMN_LEVELS, MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH, columnLevels } from "./columns-block";
 import { inlineStart } from "./marked-start";
 import { chipFromIso, chipIso } from "./date-chip";
 import { queryDirectiveConfig } from "./query-block-directive";
@@ -223,14 +223,7 @@ export function keepKey(node: Node) {
   return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0").slice(0, 4);
 }
 // The number of columns blocks nested in a node (the colons its fence needs).
-export function columnsDepth(node: Node): number {
-  let depth = 0;
-  node.descendants((child) => {
-    if (child.type.name === "columns") depth = Math.max(depth, 1 + columnsDepth(child));
-    return child.type.name !== "columns";
-  });
-  return depth;
-}
+export const columnsDepth = (node: Node) => columnLevels(node) - (node.type.name === "columns" ? 1 : 0);
 
 // ---- Reading Markdown (the import's extensions) ----
 
@@ -358,7 +351,8 @@ type Nested = Token & { name?: string; attrs?: Record<string, string>; tokens?: 
 export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, settings: Settings): Extension[] {
   const label = (parser: { parseInline: (tokens: Token[]) => string }, tokens: Token[] | undefined) => plainLabel(parser.parseInline(tokens || []));
   // New blocks of this text, counted in their order (the same in every pass).
-  let count = 0;
+  let count = 0,
+    level = 0;
   // Synced, query and linked database blocks (#920, phase 2).
   const blockDirective = (name: string, title: string, attrs: Record<string, string>): Record<string, string> | null => {
     if (name === "synced") {
@@ -553,13 +547,16 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
       }
       if (token.name === "column") throw new DirectiveError("Eine :::column gehört in einen ::::columns-Block.");
       const columns = ((token.tokens || []) as Nested[]).filter((t) => t.type !== "space");
-      if (columns.some((t) => t.type !== "flowContainer" || t.name !== "column") || columns.length < 2 || columns.length > 3)
-        throw new DirectiveError("Ein ::::columns-Block enthält zwei oder drei :::column-Blöcke und sonst nichts.");
+      if (columns.some((t) => t.type !== "flowContainer" || t.name !== "column") || columns.length < 2 || columns.length > MAX_COLUMNS)
+        throw new DirectiveError("Ein ::::columns-Block enthält zwei bis vier :::column-Blöcke und sonst nichts.");
+      if (level >= MAX_COLUMN_LEVELS) throw new DirectiveError("Ein ::::columns-Block in einer Spalte nimmt keinen weiteren auf: Spalten in Spalten gehen nur eine Ebene tief.");
+      level++;
       const inner = columns.map((column) => {
         const width = columnWidthValue(column.attrs?.width);
         const body = this.parser.parse(column.tokens || []).trim();
         return `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${body || "<p></p>"}</div>`;
       });
+      level--;
       return `<div data-columns="true">${inner.join("")}</div>\n`;
     },
   };

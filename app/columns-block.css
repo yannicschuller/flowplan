@@ -1,5 +1,5 @@
 /* ---------- The columns block (lib/columns-block.ts, lib/columns-view.ts) ----------
-   Two or three columns side by side. Stored and published HTML has the
+   Two to four columns side by side, on two levels. Stored and published HTML has the
    columns right inside .editor-columns; the editor puts them in a row of
    their own (.editor-columns-row) next to the resize handles. A column's
    data-width (20–80, its share of the row after a resize) is its flex
@@ -12,6 +12,8 @@
      columns at normal page width (the dashboard template), stacked on
      phones even for two. */
   --column-min: 200px;
+  /* The width of a column around this layout is not that of its columns. */
+  --column-width: initial;
   position: relative;
   margin: 18px 0;
 }
@@ -19,6 +21,18 @@
 .editor-columns:has(> .editor-columns-row > .editor-column ~ .editor-column ~ .editor-column) {
   --columns-count: 3;
   --column-share: 33.333;
+}
+/* Four fit into the normal page width only a little narrower. */
+.editor-columns:has(> .editor-column ~ .editor-column ~ .editor-column ~ .editor-column),
+.editor-columns:has(> .editor-columns-row > .editor-column ~ .editor-column ~ .editor-column ~ .editor-column) {
+  --columns-count: 4;
+  --column-share: 25;
+  --column-min: 140px;
+}
+/* Columns in a column: two of them fit into half a page. They go by the
+   width of the column they are in, like every layout by its own. */
+.editor-column .editor-columns {
+  --column-min: 140px;
 }
 .editor-columns:not(:has(> .editor-columns-row)),
 .editor-columns-row {
@@ -34,9 +48,9 @@
   flex: var(--column-width, var(--column-share)) 1
     calc((var(--columns-count) * var(--column-min) + (var(--columns-count) - 1) * var(--columns-gap) - 100%) * 999);
   min-width: 0;
-  padding: 4px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-xs);
+  /* Nothing at the sides: without a frame, the text of a column (also of one
+     in a column) starts where the text around the layout does. */
+  padding: 4px 0;
 }
 .editor-column[data-width="20"] {
   --column-width: 20;
@@ -251,11 +265,26 @@
   left: 7px;
   width: 2px;
   border-radius: 1px;
-  background: var(--blue);
+  background: var(--border);
   opacity: 0;
   transition: opacity var(--motion-base) var(--ease-out);
 }
-.editor-columns-resize:is(:hover, :focus-visible, :active)::after {
+/* The dividing lines: only while the pointer is over the layout or the caret
+   in it (#1955; lib/columns-block.ts columnsCaretPlugin) – by touch the
+   caret alone. Blue under the pointer, dragged or with the keyboard on it. */
+.ProseMirror-focused .editor-columns.has-caret > .editor-columns-handles > .editor-columns-resize::after {
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .editor-columns:hover > .editor-columns-handles > .editor-columns-resize::after {
+    opacity: 1;
+  }
+  .editor-columns-handles > .editor-columns-resize:hover::after {
+    background: var(--blue);
+  }
+}
+.editor-columns-handles > .editor-columns-resize:is(:focus-visible, :active)::after {
+  background: var(--blue);
   opacity: 1;
 }
 .editor-columns-resize:focus-visible {
@@ -274,14 +303,22 @@
     transition: none;
   }
 }
+/* A phone: columns in a column one below the other as well. */
+@media (max-width: 767.98px) {
+  .editor-column .editor-columns {
+    --column-min: 200px;
+  }
+}
 /* Paper is narrower than a screen: side by side down to smaller columns. */
 @media print {
-  .editor-columns {
-    --column-min: 200px;
+  .editor-columns,
+  .editor-column .editor-columns,
+  .editor-columns:has(> .editor-column ~ .editor-column ~ .editor-column ~ .editor-column),
+  .editor-columns:has(> .editor-columns-row > .editor-column ~ .editor-column ~ .editor-column ~ .editor-column) {
+    --column-min: 120px;
   }
   .editor-column {
     padding: 0;
-    border: 0;
   }
   .editor-columns-handles {
     display: none;

@@ -192,6 +192,29 @@ test("create_page writes each directive as its node", async () => {
   assert.match(markdown, /::recent\{scope=workspace limit=5\}/);
 });
 
+test("columns: four, and columns in a column written and read back; a third level says why not (#1955)", async () => {
+  const four = "::::columns\n" + ["Eins", "Zwei", "Drei", "Vier"].map((x) => `:::column\n${x}\n:::\n`).join("") + "::::";
+  const inner = "::::columns\n:::column{width=30}\nInnen eins\n:::\n:::column{width=70}\nInnen zwei\n:::\n::::";
+  const nested = `::::::columns\n:::::column\nOben\n\n${inner}\n:::::\n:::::column\nDaneben\n:::::\n::::::`;
+  const { id: created } = await ok(benMcp, "create_page", { workspaceId: wid, spaceId: team, title: "Spalten", markdown: `${four}\n\n${nested}` });
+  const stored = (await html(created)).replace(/ (class|data-block-id)="[^"]*"/g, "");
+  const box = (...x: string[]) => `<div data-columns="true">${x.map((i) => `<div data-column="true">${i}</div>`).join("")}</div>`;
+  assert.ok(stored.includes(box("<p>Eins</p>", "<p>Zwei</p>", "<p>Drei</p>", "<p>Vier</p>")), stored);
+  assert.match(stored, /<p>Oben<\/p><div data-columns="true"><div data-width="30" data-column="true"><p>Innen eins<\/p><\/div><div data-width="70" data-column="true"><p>Innen zwei<\/p><\/div><\/div><\/div><div data-column="true"><p>Daneben<\/p>/);
+  const { markdown } = await read(benMcp, created);
+  assert.ok(markdown.includes(four) && markdown.includes(nested), markdown);
+  // Written back: the same.
+  await ok(benMcp, "update_page", { pageId: created, markdown: markdown.replace(/^# Spalten\n\n/, "") });
+  assert.equal((await read(benMcp, created)).markdown, markdown);
+  const deeper = `::::::::columns\n:::::::column\n${nested}\n:::::::\n:::::::column\nX\n:::::::\n::::::::`;
+  const third = await call(benMcp, "update_page", { pageId: created, markdown: deeper });
+  assert.equal(third.error, true);
+  assert.match(third.text, /one level deep/);
+  const five = await call(benMcp, "update_page", { pageId: created, markdown: four.replace(/::::$/, ":::column\nFünf\n:::\n::::") });
+  assert.match(five.text, /two to four/);
+  assert.equal((await read(benMcp, created)).markdown, markdown);
+});
+
 test("journal days as mentions: today's entry, other days only when they exist", async () => {
   const journal = await page("Journal", team, "journal");
   void journal;
@@ -234,7 +257,7 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   // Malformed blocks say what is wrong.
   const columns = await call(benMcp, "update_page", { pageId: doc, markdown: "::::columns\n:::column\nNur eine\n:::\n::::" });
   assert.equal(columns.error, true);
-  assert.match(columns.text, /two or three/);
+  assert.match(columns.text, /two to four/);
   const card = await call(benMcp, "update_page", { pageId: doc, markdown: "::linkcard{url=http://plain.example}" });
   assert.equal(card.error, true);
   assert.match(card.text, /https/);

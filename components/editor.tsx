@@ -93,7 +93,8 @@ import {
 } from "@/lib/block-ids";
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast, showUndo } from "./toast";
-import { documentStoreName, markUnsent, rescueOlderGenerations } from "./unsent-rescue";
+import { documentStoreName, DOCUMENT_FORMAT, formatHeaders } from "@/lib/document-format";
+import { markUnsent, rescueOlderGenerations } from "./unsent-rescue";
 import { accountHeaders, openWriter, type Writer } from "./unsent-store";
 import { noteLocked } from "@/lib/unlock-signal";
 import { copyImage } from "@/lib/copy-image";
@@ -145,7 +146,7 @@ import { togglesAround, undoInTitle, withTitleFocus } from "@/lib/toggle-view";
 import { toggleDocumentKey } from "@/lib/toggle-memory";
 import { Tab, Tabs } from "@/lib/tabs-block";
 import { newTabs } from "@/lib/tabs-commands";
-import { ColumnKeys, insideColumn } from "@/lib/columns-block";
+import { ColumnKeys, MAX_COLUMNS, MAX_COLUMN_LEVELS, NESTED_COLUMNS, columnLevel } from "@/lib/columns-block";
 import { ShortcutBlockquote } from "@/lib/quote-shortcut";
 import { quoteShortcut } from "@/lib/quote-shortcut-pref-client";
 import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
@@ -2032,6 +2033,7 @@ function DocumentEditor({
     caughtUp.current = false;
     const vector = initial.current.state && created.current && !draftRef.current ? bytesTo64(Y.encodeStateVector(doc)) : "";
     if (vector && vector.length <= MAX_VECTOR_CHARS) params.set("vector", vector);
+    params.set("format", String(DOCUMENT_FORMAT));
     const source = new EventSource(`/api/documents/live?${params}`);
     const key = `${pageId}:${rowId || ""}:${generation}`;
     source.onmessage = (event) => {
@@ -2142,7 +2144,7 @@ function DocumentEditor({
       last = pending.current.at(-1);
     void fetch("/api/command", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...accountHeaders() },
+      headers: { "Content-Type": "application/json", ...formatHeaders, ...accountHeaders() },
       body,
       keepalive: new TextEncoder().encode(body).length < 60000,
     })
@@ -2570,11 +2572,10 @@ function DocumentEditor({
     if (note) await insertVoice(note.file, !!note.transcript || (note.text && transcription), note.summarize && aiSummarize === "ok", false, note.transcript);
   };
   // A columns block (lib/columns-block.ts) with an empty paragraph in each
-  // column; writing starts in the first. Not inside another one.
+  // column; writing starts in the first. In a column once more, not deeper.
   const insertColumns = (count: number) => {
     if (!editor) return;
-    if (insideColumn(editor.state.doc, editor.state.selection.from))
-      return onError(t("Spalten lassen sich nicht verschachteln.", "Columns cannot be nested."));
+    if (columnLevel(editor.state.doc, editor.state.selection.from) >= MAX_COLUMN_LEVELS) return onError(serverMessage(NESTED_COLUMNS));
     editor
       .chain()
       .focus()
@@ -3264,7 +3265,7 @@ function DocumentEditor({
         setLinkedPicker(true);
       },
     },
-    // Columns (2 or 3) side by side; the toolbar's button inserts two.
+    // Columns (2 to 4) side by side; the toolbar's button inserts two.
     {
       id: "columns",
       group: "blocks",
@@ -3273,12 +3274,12 @@ function DocumentEditor({
       description: t("Inhalte nebeneinander, auf dem Handy untereinander", "Content side by side, stacked on phones"),
       icon: ColumnsIcon,
       run: () => insertColumns(2),
-      children: [2, 3].map((count) => ({
+      children: Array.from({ length: MAX_COLUMNS - 1 }, (_, i) => i + 2).map((count) => ({
         id: `columns-${count}`,
         group: "blocks" as const,
-        name: count === 2 ? t("2 Spalten", "2 columns") : t("3 Spalten", "3 columns"),
+        name: [t("2 Spalten", "2 columns"), t("3 Spalten", "3 columns"), t("4 Spalten", "4 columns")][count - 2],
         keywords: ["spalten", "columns", "cols", String(count)],
-        description: count === 2 ? t("Zwei Spalten nebeneinander", "Two columns side by side") : t("Drei Spalten nebeneinander", "Three columns side by side"),
+        description: [t("Zwei Spalten nebeneinander", "Two columns side by side"), t("Drei Spalten nebeneinander", "Three columns side by side"), t("Vier Spalten nebeneinander", "Four columns side by side")][count - 2],
         icon: count === 2 ? ColumnsIcon : Kanban,
         run: () => insertColumns(count),
       })),
