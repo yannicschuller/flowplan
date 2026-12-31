@@ -182,3 +182,34 @@ test("Decision matrix: a winner once every option is rated", async ({ page }) =>
   await expect(app.locator("li.winner")).toContainText("Option A");
   await expect(app).toContainText("Option A gewinnt mit 60 Prozentpunkten Vorsprung vor Option B.");
 });
+
+test("Custom calendar: an event of the database, a new one by clicking a day, both moved without a mouse", async ({ page }) => {
+  const { database, open } = await setup(page);
+  const events = await database(
+    "Ereignisse",
+    [
+      { id: "title", name: "Ereignis", type: "text" },
+      { id: "day", name: "Tag", type: "number" },
+      { id: "text", name: "Datum als Text", type: "text" },
+    ],
+    [{ title: "Rat der Neun", day: 12 }],
+  );
+  const rows = async () => ((await (await page.request.get(`/api/pages/${events}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells);
+  const app = await open("custom-calendar", { events: { database: events, properties: { title: "title", day: "day", dateText: "text" } } });
+  await app.getByRole("button", { name: /Zehntage/ }).click(SLOW);
+  await expect(app.locator(".chip")).toHaveText("Rat der Neun", SLOW);
+  await app.locator('[data-focus="day-22"]').click();
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).fill("Duell <b>");
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).press("Enter");
+  await expect(app.locator(".chip").getByText("Duell <b>")).toBeVisible();
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 22, text: "3-ten of 3rd, Tethmarifrin, Jahr 1" }));
+  await app.getByRole("button", { name: "Datum von „Duell <b>“ ändern" }).press("Enter");
+  await app.getByRole("spinbutton", { name: "Tag", exact: true }).fill("40");
+  await app.getByRole("spinbutton", { name: "Tag", exact: true }).press("Enter");
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 39, text: "10-ten of 4th, Tethmarifrin, Jahr 1" }));
+  // The calendar is the block's state: there after loading the page again.
+  await expect(page.getByText("Gespeichert").first()).toBeAttached(SLOW);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(app.locator(".chip")).toHaveText(["Rat der Neun", "Duell <b>"], SLOW);
+});

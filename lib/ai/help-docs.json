@@ -11731,7 +11731,7 @@
    "heading": "Offizielle Flowlets",
    "anchor": "offizielle-flowlets",
    "paragraphs": [
-    "Sechs Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter Nur offizielle; keines greift aufs Netzwerk zu.",
+    "Sieben Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter Nur offizielle; keines greift aufs Netzwerk zu.",
     "Flowlet Wofür Woher die Daten kommen",
     "Entscheidungsmatrix Optionen nach gewichteten Kriterien bewerten, mit Rangliste steht im Block",
     "Retro-Board Karten in Spalten sammeln und darüber abstimmen steht im Block",
@@ -11739,6 +11739,7 @@
     "Eisenhower-Matrix offene Aufgaben nach wichtig und dringend; Verschieben ändert Priorität und Fälligkeit Datenbank, passend zur Vorlage Aufgabenliste",
     "Budgetübersicht Plan und Ist je Kategorie Datenbank, passend zur Vorlage Budgetplanung",
     "Abwesenheitsplaner wer in welchem Monat weg ist Datenbank mit Person, Von, Bis und Art",
+    "Eigener Kalender Wochen, Monate und Jahre einer erfundenen Welt, mit Ereignissen darauf der Kalender steht im Block; Ereignisse freiwillig aus einer Datenbank mit Ereignis und Tag (Zahl)",
     "Heißen die Eigenschaften deiner Datenbank wie in der Vorlage, ordnet Flowplan sie beim Verknüpfen selbst zu. Sonst wählst du sie unter Datenquellen."
    ]
   },
@@ -34556,7 +34557,7 @@
    "heading": "Official Flowlets",
    "anchor": "official-flowlets",
    "paragraphs": [
-    "Six Flowlets come from Flowplan itself. Find them in the marketplace with the filter Official only; none of them uses the network.",
+    "Seven Flowlets come from Flowplan itself. Find them in the marketplace with the filter Official only; none of them uses the network.",
     "Flowlet What for Where the data is",
     "Decision matrix rate options by weighted criteria, with a ranking in the block",
     "Retro board collect cards in columns and vote on them in the block",
@@ -34564,6 +34565,7 @@
     "Eisenhower matrix open tasks by important and urgent; moving one changes its priority and due date database, fits the template Task list",
     "Budget overview planned and actual per category database, fits the template Budget planning",
     "Absence planner who is away in which month database with Person, Von (from), Bis (until) and Art (kind)",
+    "Custom calendar weeks, months and years of an invented world, with events on them the calendar in the block; events optional, from a database with Ereignis (event) and Tag (day, a number)",
     "If your database's properties have the names of the template (German, such as Priorität), Flowplan matches them by itself when you connect it. Otherwise choose them under Data sources."
    ]
   },

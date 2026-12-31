@@ -124,4 +124,20 @@ export const extraFlowlets: ExtraFlowlet[] = [
       en: "Shows where the money went and where there is some left.\n\n- **planned, spent, left** in total\n- a **bar per category**; what is too much follows in red, with the amount next to it\n- open a category for its **entries**; a click opens one\n- euros, francs, dollars, pounds or no currency\n\nFits the template **Budget planning** without any matching. Other databases need a select for the category and two numbers for planned and actual. The property names under “Data sources” are German: *Posten* is the entry, *Kategorie* the category, *Plan* planned, *Ist* actual. The overview only reads. Works on pages, the home page and dashboards, and as a view of the database.",
     },
   },
+  {
+    kind: "flowlet",
+    id: "custom-calendar",
+    title: { de: "Eigener Kalender", en: "Custom calendar" },
+    category: "personal",
+    language: "multi",
+    tags: ["Kalender", "Weltenbau", "Rollenspiel"],
+    summary: {
+      de: "Ein Kalender für erfundene Welten: Wochen, Monate und Jahre, wie du sie brauchst, mit Ereignissen aus deiner Datenbank.",
+      en: "A calendar for invented worlds: weeks, months and years the way you need them, with events from your database.",
+    },
+    description: {
+      de: "Für Romane, Rollenspiele und alle Welten, in denen die Woche zehn Tage hat und das Jahr fünfzehn Monate.\n\n- **Wochentage und Monate** mit eigenen Namen und Längen, erstes Jahr und Zeitalter\n- das **Datum** aus Stücken zusammengesetzt, etwa „1-ten of 1st, Tethmarifrin“\n- **Monat und Jahr** auf einen Blick und ein **Heute der Geschichte**, das du setzt\n- einen **Tag anklicken** und ein Ereignis eintragen, mit der Maus oder über **Datum ändern** verschieben\n- **Zu Datum** rechnet Daten in Tagesnummern um und zurück\n\nDer Kalender läuft allein. Für Ereignisse verknüpfst du eine Datenbank mit einem Eintrag je Ereignis. Heißen die Eigenschaften so, sind sie schon zugeordnet: **Ereignis** (Text) und **Tag** (Zahl), freiwillig **Endtag** (Zahl), **Art** (Auswahl, für die Farbe) und **Datum als Text** (Text). In **Tag** steht die Zahl der Tage seit dem ersten Tag des Kalenders; der Kalender trägt sie ein, du musst nie rechnen. In **Datum als Text** schreibt er das fertige Datum, damit es auch in deinen Tabellen steht.\n\nÄnderst du später die Monate, bleiben die Tagesnummern und die Daten verschieben sich; das sagt er vor dem Speichern. Jedes Jahr ist gleich lang, Schaltjahre gibt es nicht. Einrichten kann, wer die Seite bearbeiten darf. Läuft auf Seiten, Startseite und Dashboards und als Ansicht der Datenbank.",
+      en: "For novels, role-playing games and every world where a week has ten days and a year fifteen months.\n\n- **weekdays and months** with names and lengths of your own, a first year and an era\n- the **date** put together from pieces, such as “1-ten of 1st, Tethmarifrin”\n- **month and year** at a glance, and a **today of the story** that you set\n- **click a day** to add an event; move it with the mouse or with **Change date**\n- **Go to date** turns dates into day numbers and back\n\nThe calendar works on its own. For events, connect a database with one entry per event. Properties of these names are matched already: **Ereignis** (text, the event) and **Tag** (number, the day), optionally **Endtag** (number, the last day), **Art** (a select for the kind, which gives the colour) and **Datum als Text** (text, the written date). Any other names work too, choose them under “Data sources”. The day is the number of days since the calendar's first day; the calendar fills it in, so you never have to calculate. The written date goes into the text property, so your tables show it as well.\n\nIf you change the months later, the day numbers stay and the dates shift; it says so before saving. Every year has the same length, there are no leap years. Whoever may edit the page can set it up. Works on pages, the home page and dashboards, and as a view of the database.",
+    },
+  },
 ];

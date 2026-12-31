@@ -148,7 +148,7 @@ Flowplan lehnt ab:
 
 ### Offizielle Flowlets
 
-Sechs Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter **Nur offizielle**; keines greift aufs Netzwerk zu.
+Sieben Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter **Nur offizielle**; keines greift aufs Netzwerk zu.
 
 | Flowlet | Wofür | Woher die Daten kommen |
 |---|---|---|
@@ -158,6 +158,7 @@ Sechs Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit de
 | Eisenhower-Matrix | offene Aufgaben nach wichtig und dringend; Verschieben ändert Priorität und Fälligkeit | Datenbank, passend zur Vorlage **Aufgabenliste** |
 | Budgetübersicht | Plan und Ist je Kategorie | Datenbank, passend zur Vorlage **Budgetplanung** |
 | Abwesenheitsplaner | wer in welchem Monat weg ist | Datenbank mit **Person**, **Von**, **Bis** und **Art** |
+| Eigener Kalender | Wochen, Monate und Jahre einer erfundenen Welt, mit Ereignissen darauf | der Kalender steht im Block; Ereignisse freiwillig aus einer Datenbank mit **Ereignis** und **Tag** (Zahl) |
 
 Heißen die Eigenschaften deiner Datenbank wie in der Vorlage, ordnet Flowplan sie beim Verknüpfen selbst zu. Sonst wählst du sie unter **Datenquellen**.
 
