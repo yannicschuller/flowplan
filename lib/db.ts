@@ -2348,11 +2348,22 @@ function migrate(d: DatabaseSync) {
   // the time zone a person's devices last reported, and sched_day_sent.
   // An older version would refuse and drop the new reminder.
   migrateAllDayReminders(d);
+  // One run of a calendar sync at a time (lib/calendar-sync.ts): whose turn
+  // it is and until when. An older version ignores the columns, so no new
+  // number.
+  migrateCalendarSyncRuns(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
   forgetStatements(d);
   globalDb.flowplanSchema = SCHEMA_VERSION;
+}
+// calendar_sync_mappings.lease: until when the run `run_id` has the mapping
+// for itself (ms; 0: none runs).
+function migrateCalendarSyncRuns(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(calendar_sync_mappings)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("lease")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN lease INTEGER NOT NULL DEFAULT 0");
+  if (!columns.includes("run_id")) d.exec("ALTER TABLE calendar_sync_mappings ADD COLUMN run_id TEXT");
 }
 // `secret`: the link, sealed (whoever has it reads the calendar); `host` is
 // what the settings show of it.

@@ -505,7 +505,8 @@ export type Attendee = { email: string; name: string; own?: boolean };
 // out of office – kept with the synced item (calendar_sync_items.free_busy) for
 // finding a time and the chat's status (lib/scheduling/freebusy.ts). Not
 // part of the content: it never goes back to the calendar.
-export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string; show?: EventShow };
+// `row`: the record Flowplan made the event from, as the event says itself.
+export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated: string; attendees: Attendee[]; plain?: string; etag?: string; place?: string; organizedBy?: string; show?: EventShow; row?: string };
 type CalendarInfo = { id: string; name: string; primary: boolean; color?: string };
 
 // Also the device calendars (lib/device-calendars.ts): an all-day event's
@@ -517,6 +518,8 @@ export const minute = (instant: Temporal.Instant) => `${instant.round({ smallest
 // The link back to the record at the end of a description.
 const FOOTER = /\s*— Flowplan: \S+\s*$/;
 export const stripFooter = (text: string) => normalizeText(text.replace(FOOTER, ""));
+// The record in that link.
+const rowInFooter = (text: string) => /[&?]row=([\w-]+)$/.exec(FOOTER.exec(text)?.[0].trim() ?? "")?.[1];
 const textToHtml = (text: string) =>
   normalizeText(text)
     .split("\n")
@@ -592,6 +595,7 @@ type GoogleEvent = {
   attendees?: { email?: string; displayName?: string; resource?: boolean }[];
   transparency?: string;
   eventType?: string;
+  extendedProperties?: { private?: { flowplanRow?: unknown } };
 };
 // Google: an out-of-office event, or one marked "free" (transparent).
 export const googleShow = (item: Pick<GoogleEvent, "transparency" | "eventType">): EventShow =>
@@ -617,8 +621,10 @@ export function fromGoogle(item: GoogleEvent): RemoteEvent {
   }
   const description = item.description || "";
   const html = HTML_TAG.test(description);
+  const row = item.extendedProperties?.private?.flowplanRow;
   return {
     ...base,
+    ...(typeof row === "string" ? { row } : {}),
     deleted: false,
     title: (item.summary || "").slice(0, 500),
     allDay,
@@ -684,7 +690,13 @@ const google: Adapter = {
     throw new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
   },
   async create(conn, calendarId, event, zone, rowId, link) {
-    const answer = await call(conn, "POST", googleEvents(calendarId), toGoogle(event, zone, rowId, link));
+    // Named by Flowplan: sent again (call() does after an error), it is still one event.
+    const eventId = randomUUID().replaceAll("-", "");
+    const answer = await call(conn, "POST", googleEvents(calendarId), { id: eventId, ...toGoogle(event, zone, rowId, link) });
+    if (answer.status === 409) {
+      const there = await call(conn, "GET", `${googleEvents(calendarId)}/${eventId}`);
+      if (there.status === 200) return fromGoogle(there.data as GoogleEvent);
+    }
     if (answer.status !== 200 && answer.status !== 201) failed(answer, "create");
     return fromGoogle(answer.data as GoogleEvent);
   },
@@ -741,14 +753,17 @@ export function fromGraph(item: GraphEvent): RemoteEvent {
     end = minute(item.end ? graphInstant(item.end) : first.add({ hours: 1 }));
   }
   const body = item.body?.content || "";
+  const text = item.body?.contentType === "html" ? htmlToText(body) : body;
+  const row = rowInFooter(text);
   return {
     ...base,
+    ...(row ? { row } : {}),
     deleted: false,
     title: (item.subject || "").slice(0, 500),
     allDay,
     start,
     end,
-    description: stripFooter(item.body?.contentType === "html" ? htmlToText(body) : body),
+    description: stripFooter(text),
     show: graphShow(item.showAs),
     attendees: (item.attendees || [])
       .filter((a) => a.emailAddress?.address && a.type !== "resource")
@@ -807,7 +822,10 @@ const microsoft: Adapter = {
     throw new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
   },
   async create(conn, calendarId, event, _zone, _rowId, link) {
-    const answer = await call(conn, "POST", `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events`, toGraph(event, link), GRAPH_PREFER);
+    const answer = await call(conn, "POST", `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events`, { transactionId: randomUUID(), ...toGraph(event, link) }, GRAPH_PREFER);
+    // Sent again by call() and there already, without telling its id: the
+    // next run reads it and finds the record it was made from.
+    if (answer.status === 409) throw new ChangedMeanwhile();
     if (answer.status !== 200 && answer.status !== 201) failed(answer, "create");
     return fromGraph(answer.data as GraphEvent);
   },
@@ -1016,11 +1034,15 @@ function davEvents(url: string, ics: string, etag: string, zone: string): Remote
     }
     return null;
   }
+  const xRow = /^X-FLOWPLAN-ROW:([\w-]+)\s*$/m.exec(ics)?.[1];
   return parsed.occurrences.map((o) => {
     const id = o.rid ? `${path}#${o.rid}` : path;
     if (o.cancelled) return goneEvent(id);
+    // An occurrence of a series is not the one event a record was sent as.
+    const row = o.rid ? undefined : (rowInFooter(o.description) ?? xRow);
     return {
       id,
+      ...(row ? { row } : {}),
       deleted: false,
       title: o.title,
       allDay: o.allDay,
@@ -1129,7 +1151,16 @@ const caldav: Adapter = {
     return withDav(conn, async (client, secret) => {
       const uid = randomUUID();
       const url = `${davCalendar(secret, calendarId)}${uid}.ics`;
-      const saved = await client.put(url, newIcsEvent({ ...event, description: describe(event.description, link) }, { uid, link, rowId }), { create: true });
+      const ics = newIcsEvent({ ...event, description: describe(event.description, link) }, { uid, link, rowId });
+      let saved: Awaited<ReturnType<CalDavClient["put"]>>;
+      try {
+        saved = await client.put(url, ics, { create: true });
+      } catch (error) {
+        // There already: davSend() sent it again after an error.
+        const there = error instanceof DavChanged ? await client.get(url) : null;
+        if (!there) throw error;
+        saved = { url, etag: there.etag };
+      }
       if (!saved) throw new DavFailed("event write", 404);
       return { ...event, id: new URL(saved.url).pathname, deleted: false, updated: new Date().toISOString(), attendees: [], etag: saved.etag };
     });
@@ -1405,7 +1436,8 @@ export async function saveCalendarMapping(user: Identity, input: unknown) {
     if (current) await run("DELETE FROM calendar_sync_mappings WHERE id=?", current.id);
     if (elsewhere.page_id === page.id) {
       // Another view of the same database (a deleted or duplicated one): the
-      // records are the same, so the links and the sync state stay.
+      // records are the same, so the links and the sync state stay. A run
+      // under way ends with the view it began with; then this one is due.
       await run(
         "UPDATE calendar_sync_mappings SET view_id=?,calendar_name=?,last_error=NULL,failures=0,next_at=0 WHERE id=?",
         view.id,
@@ -1578,7 +1610,48 @@ export type SyncResult = {
   skipped: number;
   // Records of the view left out, by reason (#965).
   unsynced: Partial<Record<UnsyncedReason, number>>;
+  // Nothing done: another run has the mapping just now.
+  running?: true;
 };
+
+/* One run at a time */
+
+// Two runs of a mapping at once would both create what is new: the events,
+// and from the other one's events new records. So a run takes the mapping's
+// turn first, in the database: the worker runs on one process or instance,
+// "Jetzt synchronisieren" wherever its request lands. The turn is renewed
+// while the run lives; one that was cut off leaves it to run out.
+const TURN_MS = 3 * 60_000;
+const RENEW_MS = 30_000;
+type Turn = { id: string; mappingId: string; until: number; seen: number; lost: boolean };
+// Somebody else has the mapping, or it was ended.
+class TurnLost extends Error {}
+async function takeTurn(mappingId: string): Promise<Turn | null> {
+  const now = Date.now(),
+    turn: Turn = { id: randomUUID(), mappingId, until: now + TURN_MS, seen: now, lost: false };
+  return (await run("UPDATE calendar_sync_mappings SET lease=?,run_id=? WHERE id=? AND lease<?", turn.until, turn.id, mappingId, now)).changes ? turn : null;
+}
+async function renewTurn(turn: Turn) {
+  const now = Date.now();
+  if ((await run("UPDATE calendar_sync_mappings SET lease=? WHERE id=? AND run_id=?", now + TURN_MS, turn.mappingId, turn.id)).changes) turn.until = now + TURN_MS;
+  else turn.lost = true;
+  turn.seen = now;
+}
+// Asked before every write, at most every two seconds in the database.
+async function stillMine(turn: Turn) {
+  if (!turn.lost && Date.now() - turn.seen >= 2000) await renewTurn(turn);
+  if (turn.lost || Date.now() >= turn.until) throw new TurnLost();
+}
+async function withTurn<T>(turn: Turn, work: () => Promise<T>): Promise<T> {
+  const timer = setInterval(() => void renewTurn(turn).catch(() => {}), RENEW_MS);
+  timer.unref?.();
+  try {
+    return await work();
+  } finally {
+    clearInterval(timer);
+    await run("UPDATE calendar_sync_mappings SET lease=0,run_id=NULL WHERE id=? AND run_id=?", turn.mappingId, turn.id).catch(() => {});
+  }
+}
 
 async function identityOf(userId: string): Promise<Identity | null> {
   const account = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0 AND demo_until IS NULL", userId);
@@ -1780,9 +1853,28 @@ async function keepShow(mappingId: string, event: RemoteEvent, items: Map<string
   await run("UPDATE calendar_sync_items SET free_busy=? WHERE mapping_id=? AND row_id=?", show, mappingId, item.row_id);
   item.free_busy = show;
 }
+// The record an event without a link was made from: the run that created it
+// was cut off before it noted the event, its answer got lost, or the
+// calendar is connected anew. Linked again, instead of a second record that
+// would go out as a second event. A record that has an event already (this
+// one is a copy, or was moved to another calendar) is not meant.
+async function madeFrom(ctx: Context, event: RemoteEvent): Promise<Row | null> {
+  if (!event.row || !ctx.canWrite || (await one("SELECT 1 FROM calendar_sync_items WHERE row_id=?", event.row))) return null;
+  const [row] = await rowsOf(ctx, [event.row]);
+  return row && editable(ctx, row) && contentOf(ctx, row) ? row : null;
+}
 // A calendar change applied to the database.
 async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, Item>, result: SyncResult) {
-  const item = items.get(event.id);
+  let item = items.get(event.id);
+  if (!item && !event.deleted) {
+    const row = await madeFrom(ctx, event);
+    if (row) {
+      // Without a common state: what differs below counts as changed on both sides.
+      item = { row_id: row.id, event_id: event.id, hash: "", etag: event.etag || null, attendees: "[]" };
+      await saveItem(ctx, row.id, event.id, "", [], event.etag);
+      items.set(event.id, item);
+    }
+  }
   if (event.deleted) {
     if (!item) return;
     items.delete(event.id);
@@ -1928,7 +2020,7 @@ const unchangedVersions = (item: Item) => (item.seen && item.seen !== item.hash 
 
 // Database changes sent to the calendar.
 // `refused`: the records whose write the calendar refused as changed there.
-async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncResult, refused: Set<string>) {
+async function pushLocal(ctx: Context, turn: Turn, items: Map<string, Item>, result: SyncResult, refused: Set<string>) {
   const byRow = new Map([...items.values()].map((i) => [i.row_id, i]));
   const rows = await rowsOf(ctx);
   const inView = new Set(queryRows(rows, ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id }).map((r) => r.id));
@@ -1952,6 +2044,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       // The date was removed: the event goes.
       if (item) {
         budget--;
+        await stillMine(turn);
         if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
           refused.add(row.id);
           continue;
@@ -1982,18 +2075,18 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
         local.guests,
       );
     }
+    await stillMine(turn);
     let saved: RemoteEvent | null = null;
-    if (item)
-      try {
-        saved = await ctx.adapter.update(ctx.conn, ctx.mapping.calendar_id, item.event_id, local, ctx.zone, row.id, link, item.etag, unchangedVersions(item));
-      } catch (error) {
-        if (!(error instanceof ChangedMeanwhile)) throw error;
-        result.conflicts++;
-        refused.add(row.id);
-        continue;
-      }
-    // Gone in the calendar without us noticing: created again.
-    if (!saved) saved = await ctx.adapter.create(ctx.conn, ctx.mapping.calendar_id, { ...local, retired: [] }, ctx.zone, row.id, link);
+    try {
+      if (item) saved = await ctx.adapter.update(ctx.conn, ctx.mapping.calendar_id, item.event_id, local, ctx.zone, row.id, link, item.etag, unchangedVersions(item));
+      // Gone in the calendar without us noticing: created again.
+      if (!saved) saved = await ctx.adapter.create(ctx.conn, ctx.mapping.calendar_id, { ...local, retired: [] }, ctx.zone, row.id, link);
+    } catch (error) {
+      if (!(error instanceof ChangedMeanwhile)) throw error;
+      result.conflicts++;
+      refused.add(row.id);
+      continue;
+    }
     await saveItem(ctx, row.id, saved.id, localHash, attendees, saved.etag);
     result.pushed++;
   }
@@ -2005,6 +2098,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
+    await stillMine(turn);
     if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, unchangedVersions(item), shapeIn(ctx))))) {
       refused.add(item.row_id);
       continue;
@@ -2042,12 +2136,21 @@ function readToken(raw: string | null) {
 // Shown in the sync status instead of only counted (#881).
 const REFUSED = "Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab, als wären sie dort geändert worden. Sie erreichen den Kalender nicht.";
 
-// One sync run of a mapping. Errors of single events are counted, not
-// fatal; an error of the calendar itself ends the run (the worker backs off).
+const nothing = (): SyncResult => ({ pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0, unsynced: {} });
+// One sync run of a mapping, or none while another one has it.
 export async function syncCalendarMapping(mappingId: string): Promise<SyncResult> {
-  const mapping = await one<MappingRow>("SELECT * FROM calendar_sync_mappings WHERE id=?", mappingId);
+  const turn = await takeTurn(mappingId);
+  if (turn) return await withTurn(turn, () => syncOnce(turn));
+  if (!(await one("SELECT 1 FROM calendar_sync_mappings WHERE id=?", mappingId))) throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
+  return { ...nothing(), running: true };
+}
+// Errors of single events are counted, not fatal; an error of the calendar
+// itself ends the run (the worker backs off).
+async function syncOnce(turn: Turn): Promise<SyncResult> {
+  // Read in its turn: what the run before left.
+  const mapping = await one<MappingRow>("SELECT * FROM calendar_sync_mappings WHERE id=?", turn.mappingId);
   if (!mapping) throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
-  const result: SyncResult = { pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0, unsynced: {} };
+  const result = nothing();
   try {
     const ctx = await contextOf(mapping);
     const stored = readToken(mapping.sync_token);
@@ -2070,6 +2173,7 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     changes.events = changes.events.filter((e) => items.has(e.id) || !entered.has(e.id));
     result.pulled = changes.events.length;
     for (const event of changes.events) {
+      await stillMine(turn);
       try {
         await applyRemote(ctx, event, items, result);
         await keepShow(mapping.id, event, items);
@@ -2078,13 +2182,14 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
         if (!(error instanceof HttpError)) console.error("Calendar sync: event", error);
       }
     }
-    await run("UPDATE calendar_sync_mappings SET sync_token=? WHERE id=?", JSON.stringify({ token: changes.token, since }), mapping.id);
+    await run("UPDATE calendar_sync_mappings SET sync_token=? WHERE id=? AND run_id=?", JSON.stringify({ token: changes.token, since }), mapping.id, turn.id);
     const refused = new Set<string>();
-    await pushLocal(ctx, items, result, refused);
+    await pushLocal(ctx, turn, items, result, refused);
     const stuck = (stored?.refused || []).some((rowId) => refused.has(rowId));
     if (stuck) console.error(`Calendar sync: the calendar keeps refusing writes (mapping ${mapping.id})`);
+    // Moved to another view meanwhile: that one is due at once.
     await run(
-      "UPDATE calendar_sync_mappings SET sync_token=?,last_sync_at=?,last_error=?,failures=0,next_at=? WHERE id=?",
+      "UPDATE calendar_sync_mappings SET sync_token=?,last_sync_at=?,last_error=?,failures=0,next_at=CASE WHEN view_id=? THEN CAST(? AS BIGINT) ELSE 0 END WHERE id=? AND run_id=?",
       JSON.stringify({
         token: changes.token,
         since,
@@ -2093,21 +2198,28 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
       }),
       Date.now(),
       stuck ? REFUSED : null,
+      mapping.view_id,
       Date.now() + SYNC_INTERVAL_MS,
       mapping.id,
+      turn.id,
     );
     return result;
   } catch (error) {
+    // Ended while it ran (its records can no longer be linked), or no longer its turn.
+    if (!(error instanceof HttpError) && !turn.lost) await renewTurn(turn).catch(() => {});
+    if (turn.lost || error instanceof TurnLost) return result;
     const message = error instanceof HttpError ? error.message : "Die Synchronisierung ist fehlgeschlagen.";
     if (!(error instanceof HttpError)) console.error("Calendar sync", error);
     // Back off: 20 minutes, 40, 80 … at most a day.
     const failures = mapping.failures + 1;
     await run(
-      "UPDATE calendar_sync_mappings SET last_error=?,failures=?,next_at=? WHERE id=?",
+      "UPDATE calendar_sync_mappings SET last_error=?,failures=?,next_at=CASE WHEN view_id=? THEN CAST(? AS BIGINT) ELSE 0 END WHERE id=? AND run_id=?",
       message,
       failures,
+      mapping.view_id,
       Date.now() + Math.min(DAY_MS, SYNC_INTERVAL_MS * 2 ** failures),
       mapping.id,
+      turn.id,
     );
     throw error instanceof HttpError ? error : new HttpError(502, message);
   }
@@ -2126,7 +2238,7 @@ export async function syncDueCalendars(now = Date.now()) {
   if (runtime.flowplanCalendarBusy || (await workersPaused()) || (await moduleOff("calendar"))) return;
   runtime.flowplanCalendarBusy = true;
   try {
-    for (const m of await all<{ id: string }>("SELECT id FROM calendar_sync_mappings WHERE next_at<=? ORDER BY next_at LIMIT 50", now))
+    for (const m of await all<{ id: string }>("SELECT id FROM calendar_sync_mappings WHERE next_at<=? AND lease<? ORDER BY next_at LIMIT 50", now, now))
       await syncCalendarMapping(m.id).catch(() => {});
   } finally {
     runtime.flowplanCalendarBusy = false;
