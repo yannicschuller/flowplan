@@ -110,7 +110,7 @@ Bringt die gewählte Vorlage [Eigenschaften](/page-tags#tags-und-eigenschaften) 
 
 In einer Datenbank öffnet **Datensatzvorlagen** die Vorlagen für Einträge: Eigenschaftswerte und Inhalt werden bei jedem neuen Eintrag übernommen. Eine Vorlage kann Standard sein, sodass **Neu** sie automatisch nutzt.
 
-Der Pfeil neben **Neu** zeigt die Vorlagen, ab acht mit Suchfeld. Die Nadel neben einer Vorlage macht sie zum Standard dieser Ansicht: **Neu** nutzt sie dort statt der Standardvorlage der Datenbank, auch in einer [verknüpften Ansicht](/views). Ein zweiter Klick hebt das auf. Auf dem Handy wählst du sie beim Anlegen unter **Vorlage**. {since=0.17.2}
+Der Pfeil neben **Neu** zeigt die Vorlagen, ab acht mit Suchfeld. Die Nadel neben einer Vorlage macht sie zum Standard dieser Ansicht: **Neu** nutzt sie dort statt der Standardvorlage der Datenbank, auch in einer [verknüpften Ansicht](/views). Ein zweiter Klick hebt das auf. Auf dem Handy wählst du sie beim Anlegen unter **Vorlage**. {since=0.18.0}
 
 Eine Vorlage entsteht aus einem Eintrag: Inhalt schreiben, dann **Als Vorlage speichern**. Zum Ändern wählst du in **Datensatzvorlagen** bei der Vorlage **Bearbeiten** – ein Entwurf öffnet sich als Eintrag; speichere ihn mit **Als Vorlage speichern** und unter **Speichern als** mit **„…“ ersetzen**. Die Vorlage behält dabei ihre Rolle als Standardvorlage und in Automationen. Den Entwurfseintrag kannst du danach löschen.
 
@@ -127,7 +127,7 @@ Werte erscheinen wie in der Tabelle: Datumsangaben in deiner Sprache und im Datu
 
 Eigenschaften umbenennen ist kein Problem: Vorlagen merken sich die Eigenschaft, nicht nur ihren Namen. Im Entwurf einer Vorlage bleiben die Platzhalter stehen.
 
-`{{Eigenschaft}}` in einer Vorlage wird **einmal** eingesetzt, beim Erstellen des Eintrags. Soll der Text der Eigenschaft folgen, wähl sie im Entwurf mit `@` unter **Dieser Eintrag**: Jeder neue Eintrag zeigt dann [seinen eigenen aktuellen Wert](/links-and-mentions#eigenschaft-eines-eintrags-im-text). Schreibst du eine neue Vorlage in einem normalen Eintrag, wird ein getipptes `{{Eigenschaft}}` ebenfalls zu so einem Wert; den Platzhalter setzt das Symbol **{ }** ein. {since=0.17.2}
+`{{Eigenschaft}}` in einer Vorlage wird **einmal** eingesetzt, beim Erstellen des Eintrags. Soll der Text der Eigenschaft folgen, wähl sie im Entwurf mit `@` unter **Dieser Eintrag**: Jeder neue Eintrag zeigt dann [seinen eigenen aktuellen Wert](/links-and-mentions#eigenschaft-eines-eintrags-im-text). Schreibst du eine neue Vorlage in einem normalen Eintrag, wird ein getipptes `{{Eigenschaft}}` ebenfalls zu so einem Wert; den Platzhalter setzt das Symbol **{ }** ein. {since=0.18.0}
 
 ### Eine Datenbank je Eintrag {since=0.12.3}
 
@@ -135,14 +135,14 @@ Eine Vorlage kann keine eigene Datenbank enthalten, wohl aber eine [verknüpfte 
 
 ### Vorlage auf einen bestehenden Eintrag anwenden
 
-Im Menü **…** eines geöffneten Eintrags oder per Rechtsklick auf eine Zeile wählst du **Mehr → Vorlage anwenden …** {since=0.17.2}, dann die Vorlage und was mit dem vorhandenen Inhalt geschieht:
+Im Menü **…** eines geöffneten Eintrags oder per Rechtsklick auf eine Zeile wählst du **Mehr → Vorlage anwenden …** {since=0.18.0}, dann die Vorlage und was mit dem vorhandenen Inhalt geschieht:
 
 - **Nur anwenden, wenn der Inhalt leer ist** – hat der Eintrag schon Text, sagt Flowplan das und ändert nichts.
 - **Unten anhängen** – der Text der Vorlage kommt unter den vorhandenen Text.
 
 Vorhandener Text wird nie überschrieben, ausgefüllte Eigenschaften bleiben; nur leere Eigenschaften erhalten die Werte der Vorlage. Der vorherige Inhalt bleibt als Version erhalten, und **Rückgängig** im Hinweis stellt ihn wieder her. Dafür braucht es Bearbeitungsrechte am Eintrag; Workflow-Regeln der Datenbank gelten auch hier. Automatisch geht das mit einer [Automation](/projects-and-tickets#automationen).
 
-## Datenbank duplizieren {since=0.17.2}
+## Datenbank duplizieren {since=0.18.0}
 
 **Duplizieren** im `…`-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Datensatz- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.
 

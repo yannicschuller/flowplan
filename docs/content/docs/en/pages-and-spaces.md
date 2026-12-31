@@ -32,7 +32,7 @@ Sub-pages listed below a page or record: **Settings → Appearance & language �
 
 ## Page actions
 
-The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with **Appearance**, **More** (**Edit**, **Share & export**, **View**, **Manage**) and **Move to trash**. {since=0.17.2}
+The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with **Appearance**, **More** (**Edit**, **Share & export**, **View**, **Manage**) and **Move to trash**. {since=0.18.0}
 
 {{screenshot:page-menu-desktop}}
 
@@ -63,7 +63,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**. {since=0.17.2} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
@@ -96,7 +96,7 @@ The star in the header (on a phone **Favourite** in the `⋯` menu) puts a page 
 
 {{screenshot:space-manager-desktop}}
 
-Spaces and sub-spaces have the same menu: `…` next to the name, right click or long press; what is rarer is under **More**, **Move to trash …** comes last. {since=0.17.2} **Space settings …** in it or **Settings → Spaces**:
+Spaces and sub-spaces have the same menu: `…` next to the name, right click or long press; what is rarer is under **More**, **Move to trash …** comes last. {since=0.18.0} **Space settings …** in it or **Settings → Spaces**:
 
 - rename it, give it an emoji or an icon from the icon library {since=0.12.4} and one of nine colours, or an image of your own: **Upload image** next to **Choose icon** crops a PNG, JPEG, WebP or GIF to a small square; only people who can see the space receive it, and **Remove** goes back to the default folder icon,
 - switch the visibility between open (all members) and private,

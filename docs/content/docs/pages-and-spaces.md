@@ -32,7 +32,7 @@ Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache 
 
 ## Seitenaktionen
 
-Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Es endet mit **Darstellung**, **Mehr** (**Bearbeiten**, **Teilen & Export**, **Ansicht**, **Verwaltung**) und **In den Papierkorb**. {since=0.17.2}
+Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Es endet mit **Darstellung**, **Mehr** (**Bearbeiten**, **Teilen & Export**, **Ansicht**, **Verwaltung**) und **In den Papierkorb**. {since=0.18.0}
 
 {{screenshot:page-menu-desktop}}
 
@@ -63,7 +63,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 ### Rechtsklick in der Seitenleiste
 
-Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen**. {since=0.17.2} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
+Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen in derselben Reihenfolge wie `…` auf der Seite; unter **Mehr** stehen auch **In neuem Tab öffnen**, **In geteilter Ansicht öffnen** und **Unterseite hinzufügen**. {since=0.18.0} Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl, gelten sie für alle ausgewählten Seiten. {since=0.9.6}
 
 ### Seiten filtern
 
@@ -98,7 +98,7 @@ Der Stern in der Kopfzeile (auf dem Telefon **Favorit** im Menü `⋯`) legt ein
 
 {{screenshot:space-manager-desktop}}
 
-Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtsklick oder langes Drücken; Selteneres steht unter **Mehr**, **In den Papierkorb …** am Ende. {since=0.17.2} **Bereichseinstellungen …** darin oder **Einstellungen → Bereiche**:
+Bereiche und Unterbereiche haben dasselbe Menü: `…` neben dem Namen, Rechtsklick oder langes Drücken; Selteneres steht unter **Mehr**, **In den Papierkorb …** am Ende. {since=0.18.0} **Bereichseinstellungen …** darin oder **Einstellungen → Bereiche**:
 
 - umbenennen, ein Emoji oder ein Symbol aus der Symbolbibliothek {since=0.12.4} und eine von neun Farben vergeben oder ein eigenes Bild: **Bild hochladen** neben **Symbol auswählen** schneidet ein PNG, JPEG, WebP oder GIF quadratisch zu; nur wer den Bereich sehen darf, bekommt es, und **Entfernen** führt zurück zum Standard-Ordnersymbol,
 - Sichtbarkeit zwischen öffentlich (alle Mitglieder) und privat wechseln,

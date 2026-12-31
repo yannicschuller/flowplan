@@ -14,7 +14,7 @@ Karten für einen [Lernkarten-Stapel](/flashcards) kommen nicht nur einzeln: Der
 2. Flowplan erkennt die Trennzeichen – zwischen Begriff und Definition Tab, Komma oder Semikolon, zwischen Karten neue Zeile oder Semikolon – und ob die erste Zeile die Spalten benennt. Beides lässt sich ändern, auch auf eigene Trennzeichen.
 3. Ordne jede Spalte einer Eigenschaft zu oder lass sie weg. Vorgeschlagen werden Vorder- und Rückseite, Hinweis, Zusatz, Tags, Kartentyp und Antwortoptionen nach den Spaltennamen („Front“, „Back“, „Term“, „Definition“, die Namen deiner Eigenschaften …), ohne Kopfzeile die erste Spalte als Vorder- und die zweite als Rückseite.
 4. Die Vorschau zeigt die ersten Karten und jede Zeile, die keine Karte wird – mit Nummer und Grund (Vorder- oder Rückseite fehlt, Wert zu lang). Doppelte Zeilen kommen nur einmal.
-5. **… Karten importieren** legt die Einträge an, höchstens 5000 auf einmal. {since=0.17.2} Bricht der Import ab, macht der nächste Versuch mit dem Rest weiter.
+5. **… Karten importieren** legt die Einträge an, höchstens 5000 auf einmal. {since=0.18.0} Bricht der Import ab, macht der nächste Versuch mit dem Rest weiter.
 
 **Quizlet**: Öffne das Set, wähle **Exportieren** und kopiere den Text – Tab zwischen Begriff und Definition, neue Zeile oder Semikolon zwischen Karten. Bilder kommen so nicht mit. Dasselbe Formular passt für den Textexport von Anki, Brainscape und anderen. Lücken in Anki-Schreibweise (`{{c1::…}}`) bleiben erhalten und werden Lückentext-Karten. Tags in einer Spalte trennst du mit Komma oder Semikolon, sonst mit Leerzeichen (wie bei Anki).
 
@@ -32,7 +32,7 @@ Der Import schreibt in Eigenschaften; eine Kartenseite aus dem Dokument des Eint
 2. Wähle die Datei und den Zielbereich. Die Vorschau zeigt die Stapel mit ihren Unterstapeln, die Zahl der Notizen, Karten und Mediendateien und Hinweise. {since=0.11.0} Hat das Paket Unterstapel, wählst du unter **Unterstapel**, was aus ihnen wird: **In die Eigenschaft „Deck“** (Vorgabe) oder **Als eigene Datenbanken**.
 3. Prüfe je Notiztyp, was seine Felder werden – **Vorderseite**, **Rückseite**, **Hinweis**, **Zusatz** oder **nicht übernehmen** –, dazu den Kartentyp und **Auch umgekehrt abfragen** (nicht bei Lückentext und Bildverdeckung). Vorgeschlagen wird, was Anki selbst vorne und hinten zeigt; darunter steht eine Beispielkarte. {since=0.11.0} Lücken zeigt sie als **[…]** und aufgedeckt markiert, Masken einer Bildverdeckung als **Maske 1** usw. – nicht als `{{c1::…}}`.
 4. Auf Wunsch **Meinen Lernstand übernehmen**.
-5. **… Notizen importieren**. Danach öffnet **Stapel öffnen** den ersten Stapel. Schließt du das Fenster vorher, läuft der Import weiter, und eine Meldung nennt das Ergebnis. {since=0.17.2} {since=0.11.0} Enthält das Paket keine Notizen, sagt der Assistent das, statt einen Knopf anzubieten.
+5. **… Notizen importieren**. Danach öffnet **Stapel öffnen** den ersten Stapel. Schließt du das Fenster vorher, läuft der Import weiter, und eine Meldung nennt das Ergebnis. {since=0.18.0} {since=0.11.0} Enthält das Paket keine Notizen, sagt der Assistent das, statt einen Knopf anzubieten.
 
 | Anki | Flowplan |
 | --- | --- |

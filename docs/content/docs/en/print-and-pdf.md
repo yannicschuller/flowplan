@@ -104,7 +104,7 @@ A **page break** (`/page break`, also `/pagebreak`) sets where a new page starts
 
 ## QR codes and labels {since=0.11.4}
 
-**Page actions → More → QR code** shows the page's link as a QR code; for a record, **⋯ → More → QR code** at the top of the record (or by right-click) {since=0.17.2}. Scanned, the code opens the page or record for everyone who is signed in and may see it – for example as a label on a box of inventory. As with [forms](/forms), you can download the code as SVG or PNG, or **Print** it on a sheet with the title and link.
+**Page actions → More → QR code** shows the page's link as a QR code; for a record, **⋯ → More → QR code** at the top of the record (or by right-click) {since=0.18.0}. Scanned, the code opens the page or record for everyone who is signed in and may see it – for example as a label on a box of inventory. As with [forms](/forms), you can download the code as SVG or PNG, or **Print** it on a sheet with the title and link.
 
 **Print QR labels**: in a database under **Export → Print QR labels …**, in the selection bar, or by right-clicking several selected records. It prints the selected records, otherwise those of the current view – with its filters, in its order.
 

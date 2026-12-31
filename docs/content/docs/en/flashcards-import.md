@@ -14,7 +14,7 @@ Cards for a [flashcard deck](/flashcards) need not come one by one: the wizard *
 2. Flowplan detects the separators – between term and definition tab, comma or semicolon, between cards a new line or a semicolon – and whether the first line names the columns. Both can be changed, to separators of your own too.
 3. Map every column to a property or skip it. Front and back, hint, extra, tags, card type and answer options are suggested by the column names (“Front”, “Back”, “Term”, “Definition”, the names of your properties …), without a header the first column as the front and the second as the back.
 4. The preview shows the first cards and every line that will not become a card – with its number and the reason (front or back missing, value too long). Duplicate lines come only once.
-5. **Import … cards** creates the records, at most 5000 at once. {since=0.17.2} If the import stops, the next try continues with the rest.
+5. **Import … cards** creates the records, at most 5000 at once. {since=0.18.0} If the import stops, the next try continues with the rest.
 
 **Quizlet**: open the set, choose **Export** and copy the text – tab between term and definition, new line or semicolon between cards. Images do not come along this way. The same form fits the text export of Anki, Brainscape and others. Clozes in Anki's syntax (`{{c1::…}}`) are kept and become cloze cards. Separate tags in a column with commas or semicolons, otherwise with spaces (as in Anki).
 
@@ -32,7 +32,7 @@ The import writes into properties; it does not fill a side that comes from the r
 2. Choose the file and the target space. The preview shows the decks with their sub-decks, the number of notes, cards and media files, and notes on what changes. {since=0.11.0} If the package has sub-decks, choose under **Sub-decks** what they become: **Into the property “Deck”** (the default) or **As databases of their own**.
 3. Check per note type what its fields become – **Front**, **Back**, **Hint**, **Extra** or **skip** – plus the card type and **Also ask in reverse** (not for cloze and image occlusion). The suggestion is what Anki itself shows on front and back; a sample card is shown below. {since=0.11.0} It shows gaps as **[…]** and, revealed, marked; the masks of an image occlusion as **Mask 1** and so on – not as `{{c1::…}}`.
 4. If you like, **Take over my learning state**.
-5. **Import … notes**. Then **Open the deck** opens the first deck. If you close the window before that, the import goes on and a message gives the result. {since=0.17.2} {since=0.11.0} If the package has no notes, the wizard says so instead of offering a button.
+5. **Import … notes**. Then **Open the deck** opens the first deck. If you close the window before that, the import goes on and a message gives the result. {since=0.18.0} {since=0.11.0} If the package has no notes, the wizard says so instead of offering a button.
 
 | Anki | Flowplan |
 | --- | --- |

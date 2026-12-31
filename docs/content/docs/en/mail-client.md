@@ -46,11 +46,11 @@ A click on an account's heading in the **Mail** tab collapses it: only the inbox
 
 The list shows the newest mail first, grouped into conversations, with sender, subject, text preview, date, flag and paper clip for attachments. Unread mail is bold, counted at the folder and the **Mail** tab (phones: the menu). **Load older** fetches more. While unlocked, new mail arrives by itself.
 
-HTML mail shows cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: they tell senders when you open it. **Load once** or **Always for this sender** allows them. {since=0.17.2} A click on an attachment opens pictures and PDFs, anything else is saved. For mails over 1 MB Flowplan first fetches text and embedded pictures, bigger attachments when needed.
+HTML mail shows cleaned up in a sealed-off frame: no scripts, no forms, links open in a new tab. **External images** are blocked at first: they tell senders when you open it. **Load once** or **Always for this sender** allows them. {since=0.18.0} A click on an attachment opens pictures and PDFs, anything else is saved. For mails over 1 MB Flowplan first fetches text and embedded pictures, bigger attachments when needed.
 
 The mail's bar replies, forwards, archives, deletes (into the trash), flags or moves it. {since=0.17.1} **Undo** reverses that. The mail settings decide whether opening marks it read.
 
-Right-clicking a mail in the list (phones: long press, then **More**; keyboard: `Shift`+`F10`) opens the same actions as a menu, {since=0.17.2} forward, flag and **Download as .eml** under **More**.
+Right-clicking a mail in the list (phones: long press, then **More**; keyboard: `Shift`+`F10`) opens the same actions as a menu, {since=0.18.0} forward, flag and **Download as .eml** under **More**.
 
 | Key | |
 | --- | --- |
@@ -110,7 +110,7 @@ The search field above the list searches the folder: at once the mail already on
 
 ## Using mail in Flowplan {since=0.16.0}
 
-In a mail's **…** menu under **Add to Flowplan** {since=0.17.2}:
+In a mail's **…** menu under **Add to Flowplan** {since=0.18.0}:
 
 - **As a task …** creates a task in **My tasks** with the subject as its title, with a due date if you like. Only the title is saved.
 - **As a page …** creates a page with the sender, date and the mail's text as a quote.

@@ -7,7 +7,7 @@ new: wann-ist-ein-eintrag-faellig 2026-11-13
 
 Werkzeuge für Teams, die mit Tickets arbeiten – alle optional: Eine Datenbank verhält sich wie bisher, bis du eines davon einrichtest.
 
-Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Datensatzvorlagen, **Zeiten auswerten**, unter **Regeln** **Automationen**, **Statusregeln und Erledigt** und **SLA (Fristen)**, unter **Verbindungen** **Git-Anbindung**. {since=0.17.2}
+Die meisten findest du im Menü **…** rechts in der Werkzeugleiste einer Datenbank: Datensatzvorlagen, **Zeiten auswerten**, unter **Regeln** **Automationen**, **Statusregeln und Erledigt** und **SLA (Fristen)**, unter **Verbindungen** **Git-Anbindung**. {since=0.18.0}
 
 **Mehr zum Thema:** [Git und Issues](/git-and-issues)
 

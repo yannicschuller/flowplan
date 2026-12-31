@@ -28,13 +28,13 @@ A form view collects answers directly as records in the database – from member
 
 Flowplan checks required fields and input types in the browser and on the server. {since=0.16.0} Number questions take a decimal comma or point, whatever the browser's language (“199,99” stays 199.99, see [Properties](/database-properties#properties)); what is not a number is marked and not sent. Files properties allow uploads in the form. Flowplan does not take a completely empty answer, even when no question is required; a form that shows only checkboxes can be sent with none ticked {since=0.16.1}.
 
-**Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form; existing descriptions stay as they are.
+**Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form.
 
 ### Long text with formatting and pictures {since=0.16.0}
 
 A long text question can take formatted text and pictures, like a record's document. Switch on **Formatting and pictures** at the question in **Design form**; new long text questions have it on, existing forms keep their plain text field until you switch it on.
 
-- The field gets a small toolbar: **bold**, *italic*, bulleted and numbered lists, a link (http, https or mailto) and `code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ and ++⌘ K++ work too, and `- ` or `1. ` at the start of a line starts a list. It works with the keyboard, on phones, in public and anonymous forms and in the [customer portal](#customer-portal).
+- The field gets a small toolbar: **bold**, *italic*, bulleted and numbered lists, a link (http, https or mailto) and `code`; ++⌘ B++, ++⌘ I++, ++⌘ E++ and ++⌘ K++ work too, and `- ` or `1. ` at the start of a line starts a list. It works on phones, in public and anonymous forms and in the [customer portal](#customer-portal).
 - **Pictures** (PNG, JPEG, GIF or WebP) come from **Insert picture**, the clipboard or by dropping them in: up to 10 per answer, at most 10 MB each. They follow the rules of [file uploads](#share-a-form) – the 25 MB per answer, the storage limits and, in anonymous forms, the daily budget and the [spam protection](#spam-protection) – and become files of the database.
 - **Save the answer in**: **the record's document** shows the answer with its lists and pictures as blocks; the question's property then stays empty. **Property** keeps bold, italic, code and links in the text property; list items become lines and pictures links to their files. The title holds plain text only.
 - Flowplan cleans every answer on the server: only these formats, only safe links and only the pictures uploaded with the answer. A [draft](#continue-later) keeps the text but not the pictures; add them again before sending.
@@ -52,7 +52,7 @@ Every question, text block and page break can **Only show if …** an earlier an
 
 Under **After sending**, **Confirmation by e-mail** and **Notify the team** – in the form editor and in a survey's settings:
 
-- **Then redirect to**: an `https://` address the thank-you page leads to after 0–60 seconds (default 3). **Stay here** stops that. With the [customer portal](#customer-portal) the address is a button. {since=0.17.2}
+- **Then redirect to**: an `https://` address the thank-you page leads to after 0–60 seconds (default 3). **Stay here** stops that. With the [customer portal](#customer-portal) the address is a button. {since=0.18.0}
 - **Placeholders**: `{Name of the question}` inserts the answer to that question – in the title and text after submitting, in the redirect (there only after the domain name, e.g. `https://example.com/thanks?name={Name}`) and in the e-mail. Unknown names stay as they are; people, relations and files are not inserted.
 - **Confirmation by e-mail to the people answering**: subject and text are up to you. The e-mail contains the text and the answered questions as a list – without hidden and internal properties – and, with the [customer portal](#customer-portal), the link to the request (then only this one e-mail is sent). It goes to the first answered e-mail question; in forms that are not anonymous, otherwise to the signed-in account's address. Anonymous forms only write when the person types their address. E-mail must be set up ([Configuration](/en/configuration)); at most 5 e-mails per hour go to an address, 10 per sender and 300 per form.
 - **Notify the team**: the chosen members get a notification of the kind “Guest comments and guest records” for each new answer – if they may see the record.
@@ -126,7 +126,7 @@ Every answer is a normal record: it appears in all views and can be filtered, as
 
 **Turn into a survey** makes a form a survey – or create a new page from the **Survey** template. The builder has five tabs: **Questions**, **Preview**, **Settings**, **Share** and **Results**.
 
-On the left is the flow with questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types in groups. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.17.2} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
+On the left is the flow with questions, text blocks and page breaks; on the right you edit the selected item. **Add question** shows the question types in groups. Everything is **saved automatically**; the dot at the top right shows the state. {since=0.18.0} A new question is saved once it has text and answers; closing before that asks first. If a saved question lacks something, or a redirect its `https://`, saving waits and says why.
 
 ### Question types
 

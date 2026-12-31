@@ -78,7 +78,7 @@ Die Wahl gilt für den Unterbereich und alle, die ihn sehen; ändern darf sie, w
 
 ## Löschen, wiederherstellen, duplizieren {since=0.13.0}
 
-- **⋯ → In den Papierkorb …** {since=0.17.2} fragt, wohin die Seiten gehen: **Nach „Bereich“ verschieben** (Seiten und Unterbereiche bleiben und bekommen dessen Rechte; nur wer den Unterbereich sieht und im Bereich bearbeiten darf) oder **Mit in den Papierkorb**.
+- **⋯ → In den Papierkorb …** {since=0.18.0} fragt, wohin die Seiten gehen: **Nach „Bereich“ verschieben** (Seiten und Unterbereiche bleiben und bekommen dessen Rechte; nur wer den Unterbereich sieht und im Bereich bearbeiten darf) oder **Mit in den Papierkorb**.
 - Ein Bereich im Papierkorb nimmt seine Unterbereiche mit; **Wiederherstellen** holt alles zurück, was mit ihm ging. Ein Unterbereich, dessen Bereich im Papierkorb liegt, kommt nur mit diesem zurück.
 - **Bereich duplizieren** kopiert die Unterbereiche mit, die du sehen darfst. Eigene Rechte werden nicht kopiert: Die Kopie eines Unterbereichs mit eigenen Rechten sieht zunächst nur du.
 
