@@ -67,6 +67,7 @@ test("@ offers the record's own properties above the other hits", async ({ page 
   await page.keyboard.type("Reise nach @");
   const menu = page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" });
   await expect(menu).toBeVisible();
+  await expect(menu.getByRole("combobox")).toBeFocused();
   const own = menu.getByRole("group", { name: "Dieser Eintrag" });
   // Nothing of it before one searches: pages and people keep their place.
   await expect(menu.getByRole("group").first()).toBeVisible();
@@ -96,7 +97,7 @@ test("a template: {{…}} stays in the draft, a value picked with @ is each new 
   await expect(page.getByText("Entwurf einer Vorlage", { exact: false })).toBeVisible({ timeout: 30_000 });
   await editor.click();
   await page.keyboard.type("Von {{Name}} nach @");
-  await expect(page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" }).getByRole("combobox")).toBeFocused();
   await page.keyboard.type("Haupts");
   await expect(page.getByRole("group", { name: "Dieser Eintrag" }).getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Enter");
