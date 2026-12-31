@@ -79,6 +79,11 @@ self.addEventListener("message", (event) => {
     offlineEnabled = undefined;
     staticCache = undefined;
   }
+  // A page listens for "flowplan-answered" (components/use-workspace-signals.ts).
+  if (event.data?.type === "flowplan-start" && opened.has(event.source?.id)) {
+    opened.set(event.source.id, true);
+    if (!unanswered) tellOpened();
+  }
 });
 function offlineKind(request, url) {
   if (request.method !== "GET" || url.origin !== self.location.origin)
@@ -117,6 +122,17 @@ async function signedOut(request, response) {
   if (request.mode !== "navigate") return false;
   return (await response.clone().text()).includes(SIGNED_OUT);
 }
+// Whether the last page of the server was the sign-in page: who comes after
+// it may be somebody else than the person the copy belongs to.
+const SIGNED_OUT_NOTE = "/__flowplan-signed-out";
+async function noteSignedOut(out) {
+  try {
+    const settings = await caches.open(SETTINGS_CACHE);
+    if (out) await settings.put(SIGNED_OUT_NOTE, new Response("1"));
+    else await settings.delete(SIGNED_OUT_NOTE);
+  } catch {}
+}
+const wasSignedOut = async () => !!(await (await caches.open(SETTINGS_CACHE)).match(SIGNED_OUT_NOTE));
 // The app's files a stored page loads (its scripts, style sheets and
 // preloads), as the refresh finds them (components/offline.ts).
 function pageAssets(html) {
@@ -146,15 +162,27 @@ async function store(cacheName, key, response) {
 /* A device that has a connection but gets no answer (a home server without the
    VPN, one bar of reception): a request may hang for a minute and more. The
    app's page waits this long for the server, then opens from the copy. From
-   there on the copy also answers what the page asks for, until the server
+   there on the copy also answers what this page asks for, until the server
    answers anything: each request still goes out as well. Only a start sets
-   this. While someone works, a slow answer is waited for: the copy would show
-   the state from before their own change. */
+   this. While someone works, in another tab too, a slow answer is waited for:
+   the copy would show the state from before their own change. */
 const START_LIMIT = 4000;
 let unanswered = false;
+// The pages opened from the copy (client ids) until they are told that the
+// server answers; true: the page listens.
+const opened = new Map();
+function tellOpened() {
+  for (const [id, listens] of opened) {
+    if (!listens) continue;
+    opened.delete(id);
+    void self.clients.get(id).then((page) => page?.postMessage({ type: "flowplan-answered" }), () => undefined);
+  }
+}
 // Flowplan has answered, or something that is no proxy's error page.
 function answered(response) {
-  if (!fromProxy(response)) unanswered = false;
+  if (fromProxy(response)) return;
+  unanswered = false;
+  tellOpened();
 }
 // Files may come from the browser's own cache: those say nothing about the
 // server.
@@ -172,7 +200,10 @@ async function copyWhileUnanswered(event, cacheName, key, anyCache) {
   const { request } = event;
   const start = request.mode === "navigate";
   const network = networkFirst(request, cacheName, key, anyCache);
-  if (!start && !unanswered) return network;
+  // The app's files are the same for every tab. A browser that does not name
+  // the page a start opens (resultingClientId): the copy is for all tabs.
+  const mine = anyCache || !opened.size || opened.has(event.clientId);
+  if (!start && !(unanswered && mine)) return network;
   let done = false;
   const settled = network.then(
     () => (done = true),
@@ -184,8 +215,11 @@ async function copyWhileUnanswered(event, cacheName, key, anyCache) {
     clearTimeout(timer);
   }
   const cached = done ? undefined : await storedAnswer(request, cacheName, key, anyCache);
-  if (!cached || done) return network;
-  if (start) unanswered = true;
+  if (!cached || (start && (await wasSignedOut())) || done) return network;
+  if (start) {
+    unanswered = true;
+    if (event.resultingClientId) opened.set(event.resultingClientId, false);
+  }
   // The answer renews the copy, however late it comes; nobody reads it.
   event.waitUntil(network.then((response) => response.body?.cancel()).catch(() => undefined));
   return cached;
@@ -221,7 +255,11 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
     }
     const rows = appRows(key);
     const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
-    if (response.ok && response.type === "basic" && keptAs && !(await signedOut(request, response))) await store(cacheName, keptAs, response);
+    if (response.ok && response.type === "basic" && keptAs) {
+      const out = await signedOut(request, response);
+      if (request.mode === "navigate") await noteSignedOut(out);
+      if (!out) await store(cacheName, keptAs, response);
+    }
     return response;
   } catch (error) {
     const cached = await storedAnswer(request, cacheName, key, anyCache);

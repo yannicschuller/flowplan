@@ -53,8 +53,15 @@ function hangingWorker(extra: Record<string, string> = {}) {
   const find = (map: Map<string, Response>, key: string) => map.get(key)?.clone();
   const waiting: { path: string; answer: (response: Response) => void; fail: () => void }[] = [];
   let listener: (event: unknown) => void = () => {};
+  let heard: (event: unknown) => void = () => {};
+  // The tabs told that the server answers.
+  const told: string[] = [];
   const context: Record<string, unknown> = {
-    self: { addEventListener: (type: string, l: typeof listener) => type === "fetch" && (listener = l), location: { origin: ORIGIN } },
+    self: {
+      addEventListener: (type: string, l: typeof listener) => void (type === "fetch" ? (listener = l) : type === "message" && (heard = l)),
+      location: { origin: ORIGIN },
+      clients: { get: async (id: string) => (id === "closed" ? undefined : { postMessage: (data: { type: string }) => told.push(`${id} ${data.type}`) }) },
+    },
     URL,
     URLSearchParams,
     Response,
@@ -75,10 +82,11 @@ function hangingWorker(extra: Record<string, string> = {}) {
   };
   runInNewContext(readFileSync("public/sw.js", "utf8"), context);
   // `text` stays undefined while the page still waits for its answer.
-  const ask = (path: string, { mode = "cors", method = "GET", type = "" } = {}) => {
+  const ask = (path: string, { mode = "cors", method = "GET", type = "", tab = "tab" } = {}) => {
     const asked: { text?: string; error?: unknown; answered: boolean } = { answered: false };
     listener({
       request: { url: ORIGIN + path, mode, method, headers: new Headers(type ? { "content-type": type } : {}) },
+      ...(mode === "navigate" ? { clientId: "", resultingClientId: tab } : { clientId: tab }),
       waitUntil: () => undefined,
       respondWith: (answer: Promise<Response>) => {
         asked.answered = true;
@@ -94,7 +102,8 @@ function hangingWorker(extra: Record<string, string> = {}) {
   const settle = async () => {
     for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
   };
-  return { ask, waiting, data, files, from, settle, open: () => ask("/", { mode: "navigate" }) };
+  const listen = (tab = "tab") => heard({ data: { type: "flowplan-start" }, source: { id: tab } });
+  return { ask, waiting, data, files, from, settle, told, listen, open: (tab = "tab") => ask("/", { mode: "navigate", tab }) };
 }
 
 test("a start without an answer opens the copy after four seconds, and what the page asks for comes from it until the server answers", async (t) => {
@@ -212,4 +221,69 @@ test("after a change made in a page from the copy, the page reads what the serve
     await w.settle();
     assert.equal(refresh.text, "after");
   }
+});
+
+test("a page from the copy hears once that the server answers, also when it listens later", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const w = hangingWorker();
+  for (const tab of ["one", "two", "closed"]) w.open(tab);
+  await w.settle();
+  t.mock.timers.tick(4000);
+  await w.settle();
+  w.listen("one");
+  w.listen("closed");
+  // A tab that was open before shows no copy.
+  w.listen("other");
+  await w.settle();
+  assert.deepEqual(w.told, []);
+  w.waiting[0].answer(w.from("<p>app</p>"));
+  await w.settle();
+  assert.deepEqual(w.told, ["one flowplan-answered"]);
+  w.listen("two");
+  await w.settle();
+  assert.deepEqual(w.told, ["one flowplan-answered", "two flowplan-answered"]);
+  // Said once: a change of the workspace listens anew.
+  w.listen("one");
+  w.waiting[1].answer(w.from("<p>app</p>"));
+  await w.settle();
+  assert.equal(w.told.length, 2);
+});
+
+test("a tab that was open before waits for the server while another one shows the copy", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const w = hangingWorker();
+  w.files.set("/_next/static/chunks/a.js", new Response("script"));
+  w.open("new");
+  await w.settle();
+  t.mock.timers.tick(4000);
+  await w.settle();
+  const mine = w.ask("/api/bootstrap?workspace=w", { tab: "old" }),
+    page = w.ask("/api/pages/p", { tab: "new" }),
+    file = w.ask("/_next/static/chunks/a.js", { tab: "old" });
+  await w.settle();
+  assert.deepEqual([mine.text, page.text, file.text], [undefined, "copy", "script"]);
+});
+
+test("after the sign-in page a start waits for the server: the copy may be somebody else's", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const w = hangingWorker();
+  const signIn = w.open();
+  await w.settle();
+  w.waiting[0].answer(w.from('<html data-signed-out="">'));
+  await w.settle();
+  assert.equal(signIn.text, '<html data-signed-out="">');
+  const next = w.open();
+  await w.settle();
+  t.mock.timers.tick(60_000);
+  await w.settle();
+  assert.equal(next.text, undefined);
+  w.waiting[1].answer(w.from("<p>the next person's</p>"));
+  await w.settle();
+  assert.equal(next.text, "<p>the next person's</p>");
+  // Signed in: a start opens the copy again.
+  const again = w.open();
+  await w.settle();
+  t.mock.timers.tick(4000);
+  await w.settle();
+  assert.equal(again.text, "<p>the next person's</p>");
 });
