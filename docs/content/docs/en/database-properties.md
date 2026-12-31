@@ -15,7 +15,7 @@ A database's property types at a glance, colours for select options, formatted t
 | Number | Numbers with a format: currency, percent, decimal places, thousands separators, own unit (kg, m …); typed with a decimal comma or point {since=0.16.0} |
 | Date | With or without time and end date, time zone, personal reminders, recurrence |
 | Select, multi-select | Options with a colour each ([see below](#option-colours)), e.g. for status or tags |
-| Checkbox, checklist | Tick off; checklists with editable items {since=0.17.2} |
+| Checkbox, checklist | Tick off; checklists with editable items {since=0.18.0} |
 | URL, e-mail, phone | Clickable |
 | Person | Members of the workspace; assigning someone notifies them |
 | Files | Attachments and images right on the record |
@@ -67,7 +67,7 @@ In a property's settings, switch on **Required – Cannot be empty**. It's avail
 - **When you switch it on**, the settings show how many records have no value yet. They stay as they are until you fill them in.
 - **In forms**, a required property is automatically a required question.
 
-**Only in some records** {since=0.17.2}: **Only if …** below the switch takes conditions on other properties, combined with And, Or and groups as in [filters](/views). “Quantity” is then required only when Type is “Price”.
+**Only in some records** {since=0.18.0}: **Only if …** below the switch takes conditions on other properties, combined with And, Or and groups as in [filters](/views). “Quantity” is then required only when Type is “Price”.
 
 - A change that makes an empty property required is saved anyway; the property is marked **Value missing**.
 - Forms ask it as required while the answers match.

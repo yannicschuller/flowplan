@@ -34,7 +34,7 @@ Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen. Such den Eintrag mit 
 
 Ändert sich der Eintrag, folgt der Text. Ein Klick öffnet den Eintrag. Jede Person sieht den Wert mit ihren Rechten; wer ihn nicht lesen darf, sieht **Nicht verfügbar**, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Nicht dabei sind Dateien, verschlüsselte Bereiche, Kommentare, Chat und Whiteboards.
 
-Im Text eines Eintrags findet `@` auch dessen eigene Eigenschaften, unter **Dieser Eintrag**, sobald du zu tippen beginnst. Oder tipp `{{Name der Eigenschaft}}`: Daraus wird der Wert, Rückgängig holt den Text zurück. Unbekannte Namen bleiben stehen. [Vorlagen](/templates#platzhalter) nutzen `{{…}}` anders. {since=0.17.2}
+Im Text eines Eintrags findet `@` auch dessen eigene Eigenschaften, unter **Dieser Eintrag**, sobald du zu tippen beginnst. Oder tipp `{{Name der Eigenschaft}}`: Daraus wird der Wert, Rückgängig holt den Text zurück. Unbekannte Namen bleiben stehen. [Vorlagen](/templates#platzhalter) nutzen `{{…}}` anders. {since=0.18.0}
 
 Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: [Vokabular](/vocabulary). {since=0.17.0}
 
@@ -117,7 +117,7 @@ Das Netz-Symbol unten in der Seitenleiste (oder `> graph` in der Schnellsuche) z
 - **Journaltage** steuert die Tage von [Journalen](/journal): **ausblenden**, **je Monat ein Punkt** (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder **einzeln zeigen**.
 - Als Verbindung zählen Links auf Seiten und Einträge (auch aus dem Text eines Eintrags), eingebettete Seiten und Whiteboards, verknüpfte Datenbanken und synchronisierte Blöcke. Der Graph zeigt nur, was du sehen darfst.
 
-### Nur bestimmte Bereiche oder Datenbanken {since=0.17.2}
+### Nur bestimmte Bereiche oder Datenbanken {since=0.18.0}
 
 - **Zeigen** grenzt den Graph auf Bereiche (samt Unterbereichen) und Datenbanken ein, auch mehrere zugleich. Eine gewählte Datenbank zeigt auch Einträge ohne Links, solange **Seiten ohne Verbindung** an ist. **Direkt Verlinktes mitzeigen** ergänzt, was daran hängt.
 - **Relationen verbinden** zeichnet Relationen zwischen Einträgen als gebogene Strichpunktlinien, etwa von einer Figur zu ihrem Ort. Wähl dafür beide Datenbanken oder nimm direkt Verlinktes dazu.

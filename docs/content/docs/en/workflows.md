@@ -50,7 +50,7 @@ Find more workflows in the [marketplace](/marketplace). Share one of your own wi
 - **Node list** on the left: triggers, logic, records, pages, notify, AI, HTTP – with a search. Drag, or click (appends after the selected node).
 - **Nodes** show an icon, a label and a one-line summary; a dot marks errors or warnings of the check. The ⚡ means: runs right away when the record is saved (the “immediate part”).
 - **Side panel** on the right: the settings of the selected node, “On error”, a note and the input and output of the last test.
-- **List** shows the same flow as an outline – fully usable with the keyboard. **⋯ → Tidy up** {since=0.17.2} arranges the nodes from left to right.
+- **List** shows the same flow as an outline – fully usable with the keyboard. **⋯ → Tidy up** {since=0.18.0} arranges the nodes from left to right.
 - Several people edit the same draft at the same time; what runs only changes with **Activate**.
 
 ## Placeholders and filters
@@ -89,7 +89,7 @@ Tests always use the draft. The result shows as a status ring at every node; a c
 
 ## Workflow settings {since=0.10.0}
 
-**⋯** at the top of the editor opens **Workflow settings** {since=0.17.2}. They belong to the draft and apply from the next activation.
+**⋯** at the top of the editor opens **Workflow settings** {since=0.18.0}. They belong to the draft and apply from the next activation.
 
 **AI and trigger data may choose recipients and targets** – off by default. Then an AI answer, an HTTP answer or data the trigger brings from outside (form answers, webhook bodies, inbound e-mails, comment texts) must not decide
 
@@ -111,7 +111,7 @@ The **Runs** tab lists every run with status, duration and version; filter by fa
 
 Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.
 
-**Versions** shows activated versions and draft states in one timeline, compares two of them and restores one as the draft. The previous draft stays among the versions, also with **Discard**. {since=0.17.2}
+**Versions** shows activated versions and draft states in one timeline, compares two of them and restores one as the draft. The previous draft stays among the versions, also with **Discard**. {since=0.18.0}
 
 ## AI builder
 
@@ -143,7 +143,7 @@ Content archives and the [instance move](/move-instance) take workflows along wi
 - **Phone**: status with an on/off switch, the flow as a list, runs and approvals. Editing happens on a tablet or computer.
 - **Approvals**: the notification opens the workflow page on the **Approvals** tab – message, comment, **Reject** or **Approve**.
 - **Approvals in the app**: in the iPhone and Android app, the notification carries **Approve** and **Reject** buttons, as long as notifications show their text on the lock screen. **Approve** asks for Face ID, Touch ID or a fingerprint first – without biometrics the **Approvals** tab opens instead. **Reject** needs no biometrics, but the phone has to be unlocked. The device must be signed in and active within the last 14 days; on Android the very first Approve opens the tab once, because that is when the key is created.
-- **Tablet**: the full editor; connecting also works by tapping an output, then the target, or with **Connect …** in the node's panel. A selected connection has a button that removes it. {since=0.17.2}
+- **Tablet**: the full editor; connecting also works by tapping an output, then the target, or with **Connect …** in the node's panel. A selected connection has a button that removes it. {since=0.18.0}
 
 ## Keyboard
 
@@ -151,7 +151,7 @@ Content archives and the [instance move](/move-instance) take workflows along wi
 | --- | --- |
 | <kbd>Tab</kbd> / ++Shift Tab++ | between nodes |
 | Arrow keys (further with <kbd>Shift</kbd>) | move the selected node |
-| <kbd>Enter</kbd> / <kbd>Esc</kbd> | into the node's panel / back to the node, once more closes it {since=0.17.2} |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | into the node's panel / back to the node, once more closes it {since=0.18.0} |
 | <kbd>A</kbd> | append a node |
 | <kbd>C</kbd> | connect to … |
 | <kbd>Delete</kbd> | delete |
