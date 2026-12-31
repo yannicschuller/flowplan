@@ -3,6 +3,8 @@
 // A small force layout places linked pages close together; drag to pan,
 // scroll or pinch to zoom, click a page to open it.
 import { counted } from "@/lib/counted";
+import type { Positions } from "@/lib/graph-layout";
+import { layOutInWorker } from "./graph-layout";
 import { useT } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Graph, MagnifyingGlass } from "@phosphor-icons/react";
@@ -23,10 +25,7 @@ type Answer = {
   // Dots left out of a graph too large to draw (lib/page-graph.ts).
   omitted: { linked: number; below: number; alone: number; lines: boolean };
 };
-type Point = { x: number; y: number; vx: number; vy: number };
-
-// Fewer rounds for large graphs: the browser stands still meanwhile.
-export const layoutSteps = (count: number) => Math.max(60, Math.min(300, Math.round(60_000_000 / (0.26 * count * count + 1))));
+export { layoutGraph, layoutSteps } from "@/lib/graph-layout";
 
 // The choices kept on this device; a browser without storage keeps none.
 const kept = (key: string) => {
@@ -48,6 +47,7 @@ const MIN_ZOOM = 0.05;
 const CROWDED = 300;
 const CROWDED_TITLES = 60;
 const NOWHERE: ChosenPlaces = { spaces: [], databases: [] };
+const NOTHING: { nodes: Node[]; edges: Edge[]; positions: Positions; missing: number; linesMissing: boolean } = { nodes: [], edges: [], positions: new Map(), missing: 0, linesMissing: false };
 export function keptPlaces(raw: string | null): ChosenPlaces {
   try {
     const value = JSON.parse(raw || "{}") as Partial<Record<keyof ChosenPlaces, unknown>> | null;
@@ -56,77 +56,6 @@ export function keptPlaces(raw: string | null): ChosenPlaces {
   } catch {
     return NOWHERE;
   }
-}
-
-// Deterministic start positions (a spiral), then repulsion between all
-// pages, springs along edges and a pull to the middle.
-export function layoutGraph(nodes: Node[], edges: Edge[], steps = layoutSteps(nodes.length)) {
-  const pos = new Map<string, Point>();
-  nodes.forEach((node, i) => {
-    const angle = i * 2.399963;
-    const radius = 30 * Math.sqrt(i + 1);
-    pos.set(node.id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, vx: 0, vy: 0 });
-  });
-  const list = nodes.map((n) => pos.get(n.id)!);
-  const springs: [Point, Point, number][] = [];
-  for (const e of edges) {
-    const a = pos.get(e.from),
-      b = pos.get(e.to);
-    if (a && b) springs.push([a, b, e.kind === "parent" ? 0.5 : 1]);
-  }
-  const many = list.length > 400;
-  const linked = new Set(springs.flatMap(([a, b]) => [a, b]));
-  for (let step = 0; step < steps; step++) {
-    const cool = 1 - step / steps;
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i];
-      // Large graphs: only a sample of pairs per step keeps it quick.
-      for (let j = i + 1; j < list.length; j += many ? 1 + ((i + step) % 4) : 1) {
-        const b = list[j];
-        let dx = a.x - b.x,
-          dy = a.y - b.y;
-        let d2 = dx * dx + dy * dy;
-        if (d2 < 0.01) {
-          dx = 0.1;
-          dy = 0.1;
-          d2 = 0.02;
-        }
-        if (d2 > 250_000) continue;
-        const force = 900 / d2;
-        a.vx += dx * force;
-        a.vy += dy * force;
-        b.vx -= dx * force;
-        b.vy -= dy * force;
-      }
-    }
-    for (const [a, b, strength] of springs) {
-      const dx = b.x - a.x,
-        dy = b.y - a.y;
-      const d = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = ((d - 70) / d) * 0.04 * strength;
-      a.vx += dx * force;
-      a.vy += dy * force;
-      b.vx -= dx * force;
-      b.vy -= dy * force;
-    }
-    for (const p of list) {
-      // Pages without links gather in a ring around the connected ones.
-      const pull = linked.has(p) ? 0.004 : 0.012;
-      p.vx -= p.x * pull;
-      p.vy -= p.y * pull;
-      const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
-      const limit = 12 * cool + 0.5;
-      if (speed > limit) {
-        p.vx = (p.vx / speed) * limit;
-        p.vy = (p.vy / speed) * limit;
-      }
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vx *= 0.6;
-      p.vy *= 0.6;
-    }
-  }
-  return pos;
 }
 
 export function PageGraph({
@@ -207,16 +136,21 @@ export function PageGraph({
       live = false;
     };
   }, [workspaceId, onError, days, spaceIds, databaseIds, linked, relations, attempt]);
-  const edges = useMemo(
-    () => (graph?.edges || []).filter((e) => parents || e.kind !== "parent"),
-    [graph, parents],
-  );
-  const nodes = useMemo(() => {
-    if (!graph) return [];
+  const scene = useMemo(() => {
+    if (!graph) return null;
+    const { omitted } = graph;
+    const edges = graph.edges.filter((e) => parents || e.kind !== "parent");
     const connected = new Set(edges.flatMap((e) => [e.from, e.to]));
-    return graph.nodes.filter((n) => orphans || connected.has(n.id) || n.id === currentId);
-  }, [graph, edges, orphans, currentId]);
-  const positions = useMemo(() => layoutGraph(nodes, edges), [nodes, edges]);
+    const nodes = graph.nodes.filter((n) => orphans || connected.has(n.id) || n.id === currentId);
+    const missing = omitted.linked + (parents || orphans ? omitted.below : 0) + (orphans ? omitted.alone : 0);
+    return { nodes, edges, missing, linesMissing: omitted.lines };
+  }, [graph, parents, orphans, currentId]);
+  // What is drawn: the picture before stays until the next one is laid out.
+  const [drawn, setDrawn] = useState<typeof NOTHING | null>(null);
+  useEffect(() => {
+    if (scene) return layOutInWorker(scene, (positions) => setDrawn({ ...scene, positions }));
+  }, [scene]);
+  const { nodes, edges, positions, missing, linesMissing } = drawn || NOTHING;
   // Fit the graph into view once it is laid out.
   useEffect(() => {
     if (!svg.current || !nodes.length) return;
@@ -252,7 +186,6 @@ export function PageGraph({
   const recordCount = nodes.filter((n) => n.kind === "record").length;
   const pageCount = nodes.filter((n) => n.kind !== "journal-month").length - recordCount;
   const relationCount = edges.filter((e) => e.kind === "relation").length;
-  const missing = graph ? graph.omitted.linked + (parents || orphans ? graph.omitted.below : 0) + (orphans ? graph.omitted.alone : 0) : 0;
   // Wheel zooms the graph and must not scroll the page as well (#761): React's
   // onWheel is passive, so a native listener that may preventDefault.
   const shown = nodes.length > 0;
@@ -274,7 +207,8 @@ export function PageGraph({
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, [shown]);
-  // Drawn again only when something in them changes, not while panning.
+  // Drawn again only when something in them changes, not while panning or
+  // hovering.
   const labelled = view.k > 0.9;
   const lines = useMemo(
     () =>
@@ -282,15 +216,14 @@ export function PageGraph({
         const a = positions.get(edge.from);
         const b = positions.get(edge.to);
         if (!a || !b) return null;
-        const active = focus && (edge.from === focus || edge.to === focus);
         const key = `${edge.from}-${edge.to}-${edge.kind}`,
-          className = `graph-edge ${edge.kind}${active ? " active" : ""}${focus && !active ? " dim" : ""}`;
+          shared = { className: `graph-edge ${edge.kind}`, "data-from": edge.from, "data-to": edge.to };
         // A relation bends: a link between the same two stays visible next to it.
         if (edge.kind === "relation")
-          return <path key={key} className={className} d={`M${a.x} ${a.y}Q${(a.x + b.x) / 2 + (b.y - a.y) * 0.15} ${(a.y + b.y) / 2 - (b.x - a.x) * 0.15} ${b.x} ${b.y}`} />;
-        return <line key={key} className={className} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+          return <path key={key} {...shared} d={`M${a.x} ${a.y}Q${(a.x + b.x) / 2 + (b.y - a.y) * 0.15} ${(a.y + b.y) / 2 - (b.x - a.x) * 0.15} ${b.x} ${b.y}`} />;
+        return <line key={key} {...shared} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
       }),
-    [edges, positions, focus],
+    [edges, positions],
   );
   const titled = useMemo(
     () => (nodes.length > CROWDED ? new Set([...nodes].sort((a, b) => b.links - a.links).slice(0, CROWDED_TITLES).map((n) => n.id)) : null),
@@ -304,12 +237,12 @@ export function PageGraph({
     return nodes.map((node) => {
       const p = positions.get(node.id)!;
       const match = needle && node.title.toLocaleLowerCase("de").includes(needle);
-      const dim = (focus && node.id !== focus && !near?.has(node.id)) || (needle && !match);
-      const showLabel = (titled ? titled.has(node.id) : node.links > 0) || node.id === focus || near?.has(node.id) || match || labelled;
+      const dim = needle && !match;
+      const showLabel = (titled ? titled.has(node.id) : node.links > 0) || match || labelled;
       return (
         <g
           key={node.id}
-          data-node=""
+          data-node={node.id}
           className={`graph-node kind-${node.kind}${node.id === currentId ? " current" : ""}${dim ? " dim" : ""}${match ? " match" : ""}`}
           transform={`translate(${p.x} ${p.y})`}
           role="link"
@@ -329,15 +262,32 @@ export function PageGraph({
           onKeyDown={(e) => e.key === "Enter" && open(node)}
         >
           <circle r={radius(node)} />
-          {showLabel && (
-            <text y={radius(node) + 12 * screen} textAnchor="middle" style={{ fontSize: 11 * screen }}>
-              {node.title.length > 32 ? `${node.title.slice(0, 30)}…` : node.title}
-            </text>
-          )}
+          {/* Without a label of its own it shows it while in focus. */}
+          <text className={showLabel ? undefined : "unlabelled"} y={radius(node) + 12 * screen} textAnchor="middle" style={{ fontSize: 11 * screen }}>
+            {node.title.length > 32 ? `${node.title.slice(0, 30)}…` : node.title}
+          </text>
         </g>
       );
     });
-  }, [nodes, positions, focus, near, needle, currentId, screen, labelled, titled, t]);
+  }, [nodes, positions, needle, currentId, screen, labelled, titled, t]);
+  // The dot in focus and what it is connected with stand out (.graph-canvas
+  // [data-focus] in app/globals.css). Marked on the elements: hovering would
+  // draw thousands of dots and lines again.
+  useEffect(() => {
+    const canvas = svg.current;
+    if (!canvas || !focus) return;
+    const id = CSS.escape(focus);
+    const lit = [
+      ...canvas.querySelectorAll(`[data-from="${id}"],[data-to="${id}"]`),
+      ...[...canvas.querySelectorAll<SVGGElement>("[data-node]")].filter((dot) => dot.dataset.node === focus || near?.has(dot.dataset.node!)),
+    ];
+    for (const el of lit) el.setAttribute("data-lit", "");
+    canvas.setAttribute("data-focus", "");
+    return () => {
+      for (const el of lit) el.removeAttribute("data-lit");
+      canvas.removeAttribute("data-focus");
+    };
+  }, [focus, near, lines, dots]);
   return (
     <div className="utility-content page-graph">
       <div className="utility-title">
@@ -380,12 +330,12 @@ export function PageGraph({
           )}
         </p>
       )}
-      {graph?.omitted.lines && (
+      {linesMissing && (
         <p className="graph-limit" role="status">
           {t("Es sind zu viele Linien, um alle zu zeichnen. Einige fehlen.", "There are too many lines to draw them all. Some are missing.")}
         </p>
       )}
-      {!graph ? (
+      {!drawn ? (
         <LoadState error={failed} onRetry={() => setAttempt((n) => n + 1)}>
           <p className="muted">{t("Graph wird berechnet …", "Computing graph …")}</p>
         </LoadState>

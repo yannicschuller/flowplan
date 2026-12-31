@@ -26243,11 +26243,13 @@ h3 .block-reactions {
   stroke-width: 1.6;
   stroke-dasharray: 8 3 1.5 3;
 }
-.graph-edge.active {
+/* A dot in focus: its lines and the dots they lead to stand out
+   ([data-lit], components/page-graph.tsx). */
+.graph-edge[data-lit] {
   stroke: var(--blue);
   stroke-width: 1.8;
 }
-.graph-edge.dim {
+.graph-canvas[data-focus] .graph-edge:not([data-lit]) {
   opacity: 0.25;
 }
 .graph-node {
@@ -26266,7 +26268,7 @@ h3 .block-reactions {
 .graph-node.kind-journal circle { fill: var(--paint-violet-60); }
 .graph-node.kind-record circle { fill: var(--paint-blue-60-2); }
 /* Hundreds of dots: finer lines, and nothing fades one by one. */
-.graph-canvas.crowded .graph-edge:not(.active) {
+.graph-canvas.crowded .graph-edge:not([data-lit]) {
   stroke: color-mix(in srgb, var(--text) 18%, transparent);
   stroke-width: 0.8;
 }
@@ -26381,7 +26383,14 @@ h3 .block-reactions {
   stroke-width: 3px;
   pointer-events: none;
 }
-.graph-node.dim {
+.graph-node text.unlabelled {
+  display: none;
+}
+.graph-node[data-lit] text.unlabelled {
+  display: inline;
+}
+.graph-node.dim,
+.graph-canvas[data-focus] .graph-node:not([data-lit]) {
   opacity: 0.22;
 }
 .graph-node:focus-visible {
