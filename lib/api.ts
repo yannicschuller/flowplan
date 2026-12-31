@@ -371,6 +371,7 @@ import { creatableRelations, relatedForView, validateDatabaseRelations } from ".
 import { configureRelation } from "./two-way-relations";
 import { pairedFields, relationPairs, restoreRelationPairs } from "./relation-sync";
 import { duplicatePageTree, withDeferredCopyPlacement } from "./page-tree";
+import { copiesAhead, withCopiesAhead } from "./copy-ahead";
 import { movePlaces } from "./move-places";
 import { hasConnectedApps } from "./oauth";
 import { privateSpaceOf, requireCopyBeside, requireTakeOut } from "./private-spaces";
@@ -6425,7 +6426,9 @@ async function runCommand(
     ? await applied()
     : keeps
       ? await transactionKeepingRefusals(applied, user, keeps(user, b))
-      : await transaction(applied, user);
+      : copiesAhead(action, b)
+        ? await withCopiesAhead(user, action, b, async () => await transaction(applied, user))
+        : await transaction(applied, user);
   try {
     await commandWebhooks(action, b, result, user.name);
   } catch (error) {
