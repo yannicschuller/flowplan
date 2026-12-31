@@ -1048,6 +1048,14 @@ function DatabaseViewBody({
   // a template opened for editing (its draft record and the template).
   const [applyTo, setApplyTo] = useState<string | null>(null);
   const [templateDraft, setTemplateDraft] = useState<{ rowId: string; templateId: string } | null>(null);
+  // Still a draft after a reload of this tab: "{{…}}" typed in it stays (#2006).
+  const templateDraftKey = `flowplan-record-template-draft:${page.id}`;
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(templateDraftKey) || "null") as typeof templateDraft;
+      if (kept) setTemplateDraft((now) => now ?? kept);
+    } catch {}
+  }, [templateDraftKey]);
   const [documentRevision, setDocumentRevision] = useState(0);
   const [bulk, setBulk] = useState<"update" | "delete" | null>(null),
     [bulkField, setBulkField] = useState(""),
@@ -9772,7 +9780,12 @@ function DatabaseViewBody({
                 onClick={async () => {
                   setManageTemplates(false);
                   const created = await createRow({}, true, template.id, true);
-                  if (created) setTemplateDraft({ rowId: created.id, templateId: template.id });
+                  if (!created) return;
+                  const draft = { rowId: created.id, templateId: template.id };
+                  setTemplateDraft(draft);
+                  try {
+                    sessionStorage.setItem(templateDraftKey, JSON.stringify(draft));
+                  } catch {}
                 }}
               >
                 {t("Bearbeiten", "Edit")}

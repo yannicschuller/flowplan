@@ -125,6 +125,8 @@ Werte erscheinen wie in der Tabelle: Datumsangaben in deiner Sprache und im Datu
 
 Eigenschaften umbenennen ist kein Problem: Vorlagen merken sich die Eigenschaft, nicht nur ihren Namen. Im Entwurf einer Vorlage bleiben die Platzhalter stehen.
 
+`{{Eigenschaft}}` in einer Vorlage wird **einmal** eingesetzt, beim Erstellen des Eintrags. Soll der Text der Eigenschaft folgen, wähl sie im Entwurf mit `@` unter **Dieser Eintrag**: Jeder neue Eintrag zeigt dann [seinen eigenen aktuellen Wert](/links-and-mentions#eigenschaft-eines-eintrags-im-text). Schreibst du eine neue Vorlage in einem normalen Eintrag, wird ein getipptes `{{Eigenschaft}}` ebenfalls zu so einem Wert; den Platzhalter setzt das Symbol **{ }** ein. {since=0.17.2}
+
 ### Eine Datenbank je Eintrag {since=0.12.3}
 
 Eine Vorlage kann keine eigene Datenbank enthalten, wohl aber eine [verknüpfte Datenbank](/views#nur-die-eintraege-dieses-eintrags) mit dem Filter *Relation ist Dieser Eintrag*. So zeigt jeder Eintrag, den du aus der Vorlage anlegst, nur seine eigenen Einträge der gemeinsamen Datenbank – etwa jedes Projekt seine Aufgaben –, und **Neu** dort verknüpft neue Einträge gleich mit ihm.

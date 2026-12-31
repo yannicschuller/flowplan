@@ -206,7 +206,8 @@ import { TaskDateSuggest, useTaskDateSuggest } from "./task-date-suggest";
 import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { RecordValueView } from "./record-value-view";
-import { RECORD_VALUE, recordValueHref } from "@/lib/record-value-node";
+import { RECORD_VALUE, recordValueHref, suitableProperty } from "@/lib/record-value-node";
+import { RecordValueInput, type OwnRecord } from "@/lib/record-value-input";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
@@ -303,7 +304,7 @@ import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
 import { pageLocationHash, parsePageLocation } from "@/lib/page-location";
 import { withPdfView } from "./pdf-node";
 import { LiveFileNames } from "./file-live-names";
-import type { Page, User } from "@/lib/types";
+import type { Field, Page, User } from "@/lib/types";
 import { relatedRecordsView } from "@/lib/this-record";
 import {
   mathNodeViews,
@@ -419,6 +420,7 @@ function DocumentEditor({
   sourceNotice,
   readOnlyHint,
   templateDraft,
+  recordFields,
   onSourceClose,
   draft,
   captionNumbers = false,
@@ -445,6 +447,9 @@ function DocumentEditor({
   draft?: { ensure: () => Promise<boolean>; journal?: boolean };
   // The draft of a template: it cannot hold a database of its own.
   templateDraft?: boolean;
+  // A record's text: the properties of the record this person may read,
+  // offered as "This record" after "@" and for "{{Name}}" (#2006).
+  recordFields?: Pick<Field, "id" | "name" | "type">[];
   // "Als Markdown bearbeiten": the page as Markdown instead of the editor.
   source?: boolean;
   // Why the source can only be read (locked page …), if so.
@@ -1010,6 +1015,14 @@ function DocumentEditor({
   const numberCaptions = !rowId && captionNumbers;
   const captionsNumbered = useRef(numberCaptions);
   captionsNumbered.current = numberCaptions;
+  // The record this text belongs to, for its own values in it (#2006).
+  const ownRecord = useMemo<OwnRecord | null>(
+    () => (rowId && recordFields ? { pageId, rowId, fields: recordFields.filter(suitableProperty) } : null),
+    [pageId, rowId, recordFields],
+  );
+  // In a template's draft "{{Name}}" stays: it is filled in when a record is made.
+  const typedRecord = useRef<OwnRecord | null>(null);
+  typedRecord.current = templateDraft ? null : ownRecord;
   const syncedContext = useRef<SyncedContext>(null!);
   syncedContext.current = { userId, place: home, pages, members, editable, onError };
   // The meeting block (#199, components/meeting-block.tsx).
@@ -1294,6 +1307,8 @@ function DocumentEditor({
         TagMentionView,
         // Properties of records (#1885): their current values, a click opens the record.
         RecordValueView,
+        // "{{Name}}" typed in a record's text: its own property (#2006).
+        RecordValueInput.configure({ record: () => typedRecord.current }),
         // Dates (#983): a click opens the chip's dialog.
         DateChip.configure({ onOpen: (pos) => openDateChip.current(pos) }),
         // The linked page's or record's own icon in front of the link (#96).
@@ -5265,6 +5280,7 @@ function DocumentEditor({
         files
         dates
         properties={referenceProperty ? "only" : "too"}
+        own={ownRecord}
         peopleFirst={referenceTask}
         selfId={userId}
         extra={{

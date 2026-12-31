@@ -125,6 +125,8 @@ Values appear as in the table: dates in your language and in the property's date
 
 Renaming properties is fine: templates remember the property, not just its name. In the draft of a template the placeholders stay as written.
 
+`{{Property}}` in a template is filled in **once**, when the record is created. If the text should follow the property, pick it with `@` under **This record** in the draft: each new record then shows [its own current value](/links-and-mentions). When you write a new template in an ordinary record, a typed `{{Property}}` becomes such a live value too; the **{ }** icon inserts the placeholder. {since=0.17.2}
+
 ### A database per record {since=0.12.3}
 
 A template cannot hold a database of its own, but it can hold a [linked database](/views#only-the-records-of-this-record) filtered by *Relation is This record*. Every record you create from the template then shows only its own records of the shared database – each project its tasks, say – and **New** there relates new records to it right away.
