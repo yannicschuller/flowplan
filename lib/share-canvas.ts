@@ -31,10 +31,11 @@ import { all, one, run, id, nowText, transaction, audit, lockFor, sql } from "./
 import { HttpError } from "./auth";
 import { publicFile, publicPage } from "./publication";
 import { isEncryptedPage } from "./e2ee-server";
-import { liveKey, loadLive, saveLive } from "./shared-live";
+import { boardProps, giveDecoded, missingFor, missingFrom, propsFrom, takeDecoded } from "./decoded-boards";
+import { liveKey, loadLive, saveLive, touchLive } from "./shared-live";
 import { limitLiveChanges, limitShareRequests } from "./shared-content";
 import { GUEST_LIVE_MB, takeAnonymousBudget } from "./anonymous-budget";
-import { boardChanged, missingFor, whiteboardData, whiteboardItems, whiteboardSnapshotItems, whiteboardSummary } from "./whiteboard";
+import { boardChanged, whiteboardData, whiteboardItems, whiteboardSnapshotItems, whiteboardSummary } from "./whiteboard";
 import { mapLinkPictures as mapLinks, mapPreviewPictures as mapPictures, previewPictures, sharedArray, whiteboardItemTypes, type WhiteboardItem } from "./whiteboard-model";
 import { boardFlowletLabel, isBoardFlowlet } from "./flowlet-surfaces";
 import { ITEM_ID, parseElementLink, safeHref } from "./whiteboard-links";
@@ -108,13 +109,6 @@ function canonical(value: unknown): unknown {
   return value;
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
-function plainItems(doc: Y.Doc) {
-  const out = new Map<string, Props>();
-  doc.getMap<unknown>("items").forEach((value, key) => {
-    if (value instanceof Y.Map) out.set(key, value.toJSON() as Props);
-  });
-  return out;
-}
 
 type BoardContext = {
   token: string;
@@ -125,20 +119,17 @@ type BoardContext = {
   // Texts without titles of pages outside the link (lib/link-labels-server.ts).
   text?: (value: string) => string;
 };
-async function boardContext(token: string, page: Page, shared: Set<string>, items: Map<string, Props>): Promise<BoardContext> {
+async function boardContext(token: string, page: Page, shared: Set<string>, items: ReadonlyMap<string, Props>): Promise<BoardContext> {
   const files = new Map<string, boolean>();
   for (const raw of items.values())
     for (const value of [raw.src, raw.url, ...previewPictures(raw)]) {
       const m = FILE.exec(typeof value === "string" ? value : "");
       if (m) files.set(m[1], false);
     }
-  for (const fid of files.keys()) {
-    const file = await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=? AND deleted_at IS NULL", fid);
-    if (!file) continue;
-    // The board's own files are published with it (it shows them); files
-    // of other pages only if the link publishes them there.
-    files.set(fid, file.page_id === page.id || (await publicFile(token, fid).then(() => true, () => false)));
-  }
+  const stored = files.size ? await all<{ id: string; page_id: string }>(`SELECT id,page_id FROM files WHERE id IN ${sql.jsonValues()} AND deleted_at IS NULL`, JSON.stringify([...files.keys()])) : [];
+  // The board's own files are published with it (it shows them); files of
+  // other pages only if the link publishes them there.
+  for (const file of stored) files.set(file.id, file.page_id === page.id || (await publicFile(token, file.id).then(() => true, () => false)));
   const text = await boardLabels([...items.values()].map((raw) => raw.text), publicLabels(shared));
   return { token, page, shared, files, text };
 }
@@ -236,15 +227,29 @@ export async function guestBoardItems(token: string, page: Page, shared: Set<str
   const doc = new Y.Doc();
   try {
     Y.applyUpdate(doc, row.state);
-    return projectAll(doc, await boardContext(token, page, shared, plainItems(doc)));
+    const items = boardProps(doc);
+    return projectAll(items, await boardContext(token, page, shared, items));
   } finally {
     doc.destroy();
   }
 }
-function projectAll(real: Y.Doc, ctx: BoardContext) {
+function projectAll(items: ReadonlyMap<string, Props>, ctx: BoardContext) {
   const out = new Map<string, Props>();
-  for (const [key, raw] of plainItems(real)) out.set(key, projectItem(raw, ctx));
+  for (const [key, raw] of items) out.set(key, projectItem(raw, ctx));
   return out;
+}
+// What a link's copy shows, as one value: kept with the copy
+// (share_live.source_html), it says whether the copy is still what the
+// board and the link's rights make of it now – the elements, and whatever
+// decided about its pages, pictures and titles.
+function shownAs(target: Map<string, Props>) {
+  const hash = createHash("sha256");
+  // Sorted: the same board decoded elsewhere may list them differently.
+  for (const key of [...target.keys()].sort()) {
+    const props = target.get(key)!;
+    hash.update(JSON.stringify([key, ...Object.keys(props).sort().map((k) => [k, props[k]])]));
+  }
+  return hash.digest("hex");
 }
 // Brings the projection to `target`, changing only what differs.
 function setProjection(doc: Y.Doc, target: Map<string, Props>) {
@@ -401,52 +406,75 @@ const boardInput = z.object({
   vector: z.string().max(100_000).optional(),
   client: z.string().max(100).optional(),
 });
+type Exchange = z.infer<typeof boardInput>;
+// The answer to a guest who only asks while the link's copy is as the board
+// and the link's rights make it now: nothing to decode, compare or write.
+// null: it has to be brought up to date first.
+async function currentCopy(token: string, page: Page, shared: Set<string>, b: Exchange) {
+  const key = liveKey(token, page.id, "whiteboard");
+  const board = await one<{ state: Uint8Array; generation: string }>("SELECT state,generation FROM whiteboards WHERE page_id=?", page.id);
+  const stored = await loadLive(key);
+  if (!board || !stored || stored.generation !== board.generation || stored.state.byteLength > MAX_PROJECTION) return null;
+  if (b.generation !== undefined && b.generation !== stored.pgen) return null;
+  const items = propsFrom(page.id, board.state);
+  if (stored.source_html !== shownAs(projectAll(items, await boardContext(token, page, shared, items)))) return null;
+  await touchLive(key, stored);
+  return { state: b64(b.vector && b.generation ? missingFrom(key, stored.state, b.vector) : stored.state), generation: stored.pgen, presence: [] as never[] };
+}
 // Loads (without `generation`) or synchronises a guest's board: the
 // projection's full state and its generation, like whiteboard.sync.
 export async function syncSharedBoard(token: string, input: unknown) {
   const b = boardInput.parse(input);
+  if (!b.update) {
+    const { page, shared } = await canvasAccess(token, b.pageId, "whiteboard");
+    const current = await currentCopy(token, page, shared, b);
+    if (current) return current;
+  }
   return await transaction(async () => {
     const { page, shared } = await canvasAccess(token, b.pageId, "whiteboard", !!b.update);
     const key = liveKey(token, page.id, "whiteboard");
     await lockFor(`share-board:${key}`);
+    // Another guest's exchange may just have brought the copy up to date.
+    const current = b.update ? null : await currentCopy(token, page, shared, b);
+    if (current) return current;
     const board = await realBoard(page, !!b.update);
-    const real = new Y.Doc(),
-      projection = new Y.Doc();
+    const stored = await loadLive(key);
+    // A projection that has grown with the history of guest edits, or a
+    // board restored to another version, starts afresh (guests reload).
+    const kept = stored && stored.generation === board.generation && stored.state.byteLength <= MAX_PROJECTION ? stored : null;
+    const pgen = kept?.pgen ?? id();
+    if (b.generation !== undefined && b.generation !== pgen) throw new HttpError(409, NEW_VERSION);
+    let items = propsFrom(page.id, board.state);
+    let ctx = await boardContext(token, page, shared, items);
+    let target = projectAll(items, ctx);
+    const real = b.update ? takeDecoded(page.id, board.state) : null,
+      projection = kept ? takeDecoded(key, kept.state) : new Y.Doc();
+    // What of the two was written, and is kept in memory for the next ones.
+    let writtenBoard: Uint8Array | null = null,
+      writtenCopy: Uint8Array | null = null;
     try {
-      Y.applyUpdate(real, board.state);
-      const stored = await loadLive(key);
-      let pgen: string;
-      // A projection that has grown with the history of guest edits, or a
-      // board restored to another version, starts afresh (guests reload).
-      if (!stored || stored.generation !== board.generation || stored.state.byteLength > MAX_PROJECTION) pgen = id();
-      else {
-        Y.applyUpdate(projection, stored.state);
-        pgen = stored.pgen;
-      }
-      if (b.generation !== undefined && b.generation !== pgen) throw new HttpError(409, NEW_VERSION);
-      let ctx = await boardContext(token, page, shared, plainItems(real));
       // Members' changes since the last exchange.
-      setProjection(projection, projectAll(real, ctx));
-      if (b.update) {
+      setProjection(projection, target);
+      if (b.update && real) {
         if (b.generation === undefined) throw new HttpError(409, NEW_VERSION);
         // Every update counts, also one that changes nothing visible.
         await limitLiveChanges(token);
         await takeAnonymousBudget(`live:${token}`, Math.ceil((b.update.length * 3) / 4), GUEST_LIVE_MB);
-        const before = plainItems(projection);
+        const before = boardProps(projection);
         try {
           Y.applyUpdate(projection, Buffer.from(b.update, "base64"), "guest");
         } catch {
           throw new HttpError(400, "Ungültige Änderung.");
         }
-        const { changed, refused } = applyGuestChanges(real, before, plainItems(projection), ctx, {
+        const { changed, refused } = applyGuestChanges(real, before, boardProps(projection), ctx, {
           author: guestAuthor(token),
           name: await guestName(token),
         });
         // Values no browser of the board writes (scripts, foreign files).
         if (refused.length) securityEvent("blocked.content", { detail: `share link ${token.slice(0, 6)}… whiteboard ${refused.slice(0, 5).join(", ")}` });
         if (changed) {
-          const items = whiteboardItems(real);
-          if (items.length > MAX_ITEMS && items.length > before.size) throw new HttpError(413, "Zu viele Elemente auf dem Whiteboard.");
+          const elements = whiteboardItems(real);
+          if (elements.length > MAX_ITEMS && elements.length > before.size) throw new HttpError(413, "Zu viele Elemente auf dem Whiteboard.");
           if (!(await one("SELECT id FROM snapshots WHERE page_id=? AND created_at>?", page.id, nowText(Date.now() - 300_000)))) {
             const previous = new Y.Doc();
             try {
@@ -466,21 +494,28 @@ export async function syncSharedBoard(token: string, input: unknown) {
             // Like the snapshots: once in five minutes of guest editing.
             await audit("guest", "share.whiteboard", page.id);
           }
-          await run("UPDATE whiteboards SET state=?,updated_at=? WHERE page_id=?", Y.encodeStateAsUpdate(real), nowText(), page.id);
+          const boardState = Y.encodeStateAsUpdate(real);
+          await run("UPDATE whiteboards SET state=?,updated_at=? WHERE page_id=?", boardState, nowText(), page.id);
           boardChanged(page.id, b.client);
-          await run("UPDATE documents SET html=?,updated_at=? WHERE page_id=?", whiteboardSummary(items), nowText(), page.id);
+          await run("UPDATE documents SET html=?,updated_at=? WHERE page_id=?", whiteboardSummary(elements), nowText(), page.id);
           await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), page.id);
-          ctx = await boardContext(token, page, shared, plainItems(real));
+          items = boardProps(real);
+          ctx = await boardContext(token, page, shared, items);
+          target = projectAll(items, ctx);
+          writtenBoard = boardState;
         }
         // What was refused goes back to how the board has it.
-        setProjection(projection, projectAll(real, ctx));
+        setProjection(projection, target);
       }
       const state = Y.encodeStateAsUpdate(projection);
-      await saveLive(key, { state, source_html: "", generation: board.generation, pgen });
+      await saveLive(key, { state, source_html: shownAs(target), generation: board.generation, pgen });
+      writtenCopy = state;
       return { state: b64(b.vector && b.generation === pgen ? missingFor(projection, b.vector) : state), generation: pgen, presence: [] as never[] };
     } finally {
-      real.destroy();
-      projection.destroy();
+      if (real && writtenBoard) giveDecoded(page.id, writtenBoard, real);
+      else real?.destroy();
+      if (writtenCopy) giveDecoded(key, writtenCopy, projection);
+      else projection.destroy();
     }
   });
 }
