@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived } from "./phone-bar";
 
 test("tables and lists nest subgroups that collapse, create and move entries on both levels", async ({
   page,
@@ -175,7 +176,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
     await open.locator(".title-cell").filter({ hasText: "Beta" }).tap();
     // The option search (#423).
     await entry.getByRole("button", { name: /^Priorität: / }).click();
-    await page.getByRole("listbox", { name: "Optionen von Priorität" }).getByRole("option", { name: "Hoch", exact: true }).click();
+    await (await arrived(page.getByRole("listbox", { name: "Optionen von Priorität" }))).getByRole("option", { name: "Hoch", exact: true }).click();
     await expect.poll(async () => (await find(ids[1])).cells.prio).toBe("Hoch");
     await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   }

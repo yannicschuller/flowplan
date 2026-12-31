@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { startWriting } from "./phone-bar";
+import { arrived, startWriting } from "./phone-bar";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -66,20 +66,21 @@ test("linked databases insert, filter independently, edit source records, add vi
     await page
       .getByRole("button", { name: "Block hinzufügen", exact: true })
       .click();
-    // The phone's sheet has slid in: pressed on its way, the press and its
-    // release can fall on two entries, which chooses none.
-    const menu = page.locator(".slash-menu");
-    await menu.waitFor();
-    // Not the animations without an end: a loading shimmer, a fade that follows the scrolling.
-    await menu.evaluate((el) => Promise.all((el.closest(".slash-sheet") ?? el).getAnimations({ subtree: true }).filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime)).map((a) => a.finished.catch(() => {}))));
+    const menu = await arrived(page.locator(".slash-menu"));
     await menu.getByRole("option", { name: /^Verknüpfte Datenbank/ }).first().click();
     const picker = page.getByRole("dialog", {
       name: "Datenbank verknüpfen",
       exact: true,
     });
-    // The search is as wide as the list below it.
-    const widths = await Promise.all([picker.getByLabel("Datenquelle suchen", { exact: true }), picker.locator(".linked-source-list")].map((x) => x.evaluate((el) => el.getBoundingClientRect().width)));
-    expect(Math.abs(widths[0] - widths[1])).toBeLessThanOrEqual(1);
+    // The search is as wide as the list below it: both measured at the same
+    // moment, the dialog grows while it opens.
+    const search = picker.getByLabel("Datenquelle suchen", { exact: true });
+    await expect(picker.locator(".linked-source-list")).toBeVisible();
+    const apart = await search.evaluate((el) => {
+      const width = (x: Element) => x.getBoundingClientRect().width;
+      return Math.abs(width(el) - width(el.closest("[role=dialog]")!.querySelector(".linked-source-list")!));
+    });
+    expect(apart).toBeLessThanOrEqual(1);
     await picker
       .getByLabel("Datenquelle suchen", { exact: true })
       .fill(f.source.title || "Linked source");
@@ -163,6 +164,7 @@ test("linked databases insert, filter independently, edit source records, add vi
     name: "Ansicht hinzufügen",
     exact: true,
   });
+  await arrived(add);
   await add.getByLabel("Name", { exact: true }).fill("Lokale Liste");
   await add.getByRole("radio", { name: /^Liste/ }).check();
   await add

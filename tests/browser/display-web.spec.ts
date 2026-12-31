@@ -460,10 +460,13 @@ test("a call sent to the room: it joins by itself, silent until a press here, an
   await appears(page, "Sent by Cem Yilmaz");
   server.state = state(inRoom);
   server.events.push({ event: "state" });
+  // Its scene fades out on the page's clock, once the page heard of it: the
+  // clock goes on until it is gone. (The words alone may still be the ones
+  // of the first call's end.)
+  await expect
+    .poll(async () => (await page.clock.runFor(500), await button(page, "End it here").count()), { intervals: [150] })
+    .toBe(0);
   await appears(page, "The call on this display has ended.");
-  // The call's scene fades out on the page's clock.
-  await pass(page, 1000);
-  await expect(button(page, "End it here")).toHaveCount(0);
   expect(bodies("call/leave")).toHaveLength(1);
 });
 test("a call sent to one's own display: watch and listen, no microphone; a recording asks a room first", async ({ page }) => {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived } from "./phone-bar";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
@@ -35,6 +36,7 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
     .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Seitensymbol", exact: true });
+  await arrived(dialog);
   await dialog.getByRole("tab", { name: "Bild", exact: true }).click();
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "logo.png",
@@ -60,6 +62,7 @@ test("pages accept an uploaded image as icon, show it in navigation and switch b
   await page
     .getByRole("button", { name: "Seitensymbol ändern", exact: true })
     .click();
+  await arrived(dialog);
   await dialog.getByRole("tab", { name: "Bild", exact: true }).click();
   await expect(
     dialog.getByRole("option", { name: "logo.png als Seitensymbol" }),

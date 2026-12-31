@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived } from "./phone-bar";
 import { recordAction } from "./phone-record";
 
 // One way to give a record a symbol (#788): the record icon dialog has the
@@ -52,6 +53,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await expect(iconDialog.getByRole("tab")).toHaveText(["Emoji", "Symbole", "Bild"]);
   await expect(iconDialog.getByRole("searchbox", { name: "Emoji suchen", exact: true })).toBeVisible();
   await expect(iconDialog.getByText("Symbole statt Emojis")).toHaveCount(0);
+  await arrived(iconDialog);
   await iconDialog.getByRole("tab", { name: "Symbole", exact: true }).click();
   await iconDialog.getByLabel("Symbole durchsuchen").fill("ziel");
   await iconDialog.getByRole("radio", { name: "Farbe Rot" }).click();

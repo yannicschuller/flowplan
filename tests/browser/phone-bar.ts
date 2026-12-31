@@ -14,6 +14,27 @@ export async function startWriting(page: Page, scope: Page | Locator = page) {
   await expect(scope.getByRole("toolbar", { name: "Textformatierung" })).toBeVisible();
 }
 
+// A menu or dialog that slides in as a sheet on a phone, once it has arrived:
+// pressed on its way, the press and its release can fall on two entries, which
+// chooses none of them. (Two still frames do not say that it stands: a busy
+// machine draws none for a while.) Not the animations without an end: a
+// loading shimmer, a fade that follows the scrolling.
+export async function arrived(sheet: Locator) {
+  await sheet.waitFor();
+  await sheet.evaluate((el) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => {
+          const moved = (a.effect as KeyframeEffect | null)?.target;
+          return moved && (moved.contains(el) || el.contains(moved)) && Number.isFinite(a.effect!.getComputedTiming().endTime);
+        })
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
+  return sheet;
+}
+
 // A bar of one's own is not shortened on a phone: every button is on it, as
 // on a computer (only "Autoren anzeigen" is hidden, so it is not the
 // default). `null` goes back to the default.

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { arrived } from "./phone-bar";
 
 test("page icons come from the icon library in a colour and size", async ({
   page,
@@ -23,6 +24,7 @@ test("page icons come from the icon library in a colour and size", async ({
   await page.goto(`/#page=${p.id}`);
   await page.getByTitle("Seitensymbol ändern").click();
   const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
+  await arrived(dialog);
   await dialog.getByRole("tab", { name: "Symbole" }).click();
   await dialog.getByLabel("Symbole durchsuchen").fill("ziel");
   await dialog.getByRole("radio", { name: "Farbe Rot" }).click();

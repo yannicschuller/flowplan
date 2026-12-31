@@ -63,9 +63,14 @@ for (const kind of ["PDF", "image"] as const)
     const { before, target, editor } = await setup(page);
     const viewer = page.getByRole("dialog", { name: kind === "PDF" ? "Angebot.pdf" : "foto.png", exact: true });
     const open = async () => {
-      if (kind === "PDF") await editor.getByRole("button", { name: "PDF „Angebot.pdf“ öffnen" }).click();
+      const card = editor.getByRole("button", { name: "PDF „Angebot.pdf“ öffnen" });
+      if (kind === "PDF") await card.click();
       else {
+        // Loaded and the file's card above it drawn: until then the picture
+        // moves, and its toolbar away from under the pointer.
         const picture = editor.locator('img[alt="foto.png"]');
+        await expect(card).toBeVisible();
+        await expect.poll(() => picture.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(1600);
         if (info.project.name === "mobile") await picture.tap();
         else await picture.hover();
         await page.getByRole("toolbar", { name: "Bild", exact: true }).getByRole("button", { name: "Bild vergrößern" }).click();

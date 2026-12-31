@@ -79,6 +79,12 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     // The first visit makes the account's workspace.
     await page.goto(`${origin}/`);
     await expect(page.locator(".app-shell, main").first()).toBeVisible({ timeout: LOAD });
+    // Hydrated: the document is opened below by changing only the hash, and a
+    // hash changed while the first page still hydrates is undone by Next.js
+    // (as in instance-modules.spec.ts); the start page then stayed (#1249).
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: LOAD })
+      .toBeGreaterThan(0);
     await expect.poll(async () => (await (await page.request.get(`${origin}/api/bootstrap`)).json()).workspace?.id, { timeout: LOAD }).toBeTruthy();
     const boot = await (await page.request.get(`${origin}/api/bootstrap`)).json();
     await send(page, { action: "profile.commentMargin", commentMargin: false });
