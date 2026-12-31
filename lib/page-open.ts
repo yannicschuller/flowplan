@@ -16,10 +16,11 @@
 // Only database pages and only the opening (a visit): refreshes stay on
 // the request thread, where their answer is kept for the cheap 304
 // (lib/kept-answers.ts). A journal lock or an encrypted space are built as
-// before; no free thread, or work that would write on the way (a record
-// preview made anew): the same function on the request thread. The links
-// table of the backlinks, which typing elsewhere keeps marking, is brought
-// up to date here first (lib/text-links.ts).
+// before; no free thread, or work that would write on the way: the same
+// function on the request thread. The links table of the backlinks, which
+// typing elsewhere keeps marking, is brought up to date here first
+// (lib/text-links.ts); record previews the worker had to make are kept
+// afterwards (lib/record-previews.ts).
 import { pageData, type PageRowsOptions } from "./api";
 import { requirePage } from "./permissions";
 import { notePresence, pagePresence } from "./page-presence";
@@ -30,11 +31,13 @@ import { isEncryptedPage } from "./e2ee-server";
 import { contentTag } from "./etag";
 import { offThread } from "./worker-pool";
 import { refreshTextLinks } from "./text-links";
+import { keepRecordPreviews, takeUnkeptPreviews } from "./record-previews";
 import type { Identity } from "./types";
 
 // `body`: the JSON as UTF-8 – encoded in the worker, and moved to the
 // request thread rather than copied (lib/worker-pool.ts transferables).
-export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null };
+// `unkept`: databases whose previews the worker made without keeping them.
+export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null; unkept: string[] };
 // What the app's answer with `rows` holds (lib/row-delta.ts), for its
 // header X-Flowplan-Rows; null for the API's answer.
 export type RowsKind = "all" | "delta" | "window";
@@ -52,7 +55,7 @@ export async function openedDatabaseJson(user: Identity, pageId: string, present
   // withActivity()'s spread.
   data.present = present;
   const body = Buffer.from(JSON.stringify(Object.assign(data, activity)));
-  return { body, etag: contentTag(body), rows: rowsKind(data) };
+  return { body, etag: contentTag(body), rows: rowsKind(data), unkept: takeUnkeptPreviews() };
 }
 
 // The answer of opening the page with its ETag, or null: not a database
@@ -68,5 +71,7 @@ export async function openDatabase(user: Identity, pageId: string, presence: boo
   // The backlinks' table brought up to date here (it writes; the worker
   // takes it as it is).
   await refreshTextLinks();
-  return await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
+  const opened = await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
+  if (opened) keepRecordPreviews(opened.unkept);
+  return opened;
 }

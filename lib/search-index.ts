@@ -33,6 +33,7 @@ import { moduleOff } from "./instance-modules";
 import { searchReadable, withLiveFileNames } from "./file-live-names-server";
 import { keepCellSearch } from "./cell-search";
 import { keepTextLinks } from "./text-links";
+import { keepMarkedPreviews } from "./record-previews";
 import { commonLabels, labelsFor, withLinkLabels } from "./link-labels-server";
 import { pageLinksIn } from "./link-labels";
 import { commentIndexText } from "./comment-extras";
@@ -978,12 +979,14 @@ export function startSearchWorker() {
   if (runtime.flowplanSearchTimer) return;
   // Cluster mode: the leader only (lib/cluster/leader.ts). The links of
   // changed texts before it (lib/text-links.ts, quick), the cells of large
-  // databases after it (#1170, lib/cell-search.ts).
+  // databases (#1170, lib/cell-search.ts) and the previews of imported
+  // records (lib/record-previews.ts) after it.
   const tick = () =>
     void leaderDuty("search-index", async () => {
-      await inArea("search", keepTextLinks);
+      await keepTextLinks();
       await drainSearchIndex();
       await inArea("search", () => keepCellSearch()).catch((error) => console.error("Database search indexing failed", error));
+      await keepMarkedPreviews().catch((error) => console.error("Keeping record previews failed", error));
     });
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();

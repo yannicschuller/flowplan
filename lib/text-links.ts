@@ -16,6 +16,7 @@
 import { all, inTransaction, one, run, sql, transaction } from "./db";
 import { afterTransaction, readerThread } from "./db-driver/context";
 import { withoutOwnRecordValues } from "./record-value-node";
+import { inArea } from "./server-metrics";
 
 // The characters of a page or record id (UUIDs); an id with others is
 // looked up by the scan (lib/text-backlinks.ts).
@@ -94,8 +95,10 @@ export async function refreshTextLinks() {
 // startSearchWorker). One drain at a time; a call during one joins it.
 const runtime = globalThis as typeof globalThis & { flowplanTextLinksDrain?: Promise<void> };
 export function keepTextLinks(): Promise<void> {
-  return (runtime.flowplanTextLinksDrain ??= nextTurn()
-    .then(drainTextLinks)
+  return (runtime.flowplanTextLinksDrain ??= (async () => {
+    do await nextTurn();
+    while (await inArea("search", readMarked));
+  })()
     .catch((error) => console.error("Reading the links of texts failed", error))
     .finally(() => {
       runtime.flowplanTextLinksDrain = undefined;
