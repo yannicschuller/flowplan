@@ -28,6 +28,7 @@ import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
 import { useLoad } from "../use-load";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
+import { ThreadMessages } from "./thread-messages";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
@@ -261,7 +262,11 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     const box = list.current;
     if (!box || !conv.loaded || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      if (atEnd.current && !anchor.current) box.scrollTop = box.scrollHeight;
+      if (!atEnd.current || anchor.current) return;
+      box.scrollTop = box.scrollHeight;
+      // A higher box (the phone's bottom bar goes as the keyboard comes) moves
+      // the list up by itself: the event of that is nobody scrolling up.
+      lastTop.current = box.scrollTop;
     });
     observer.observe(box);
     for (const child of box.children) observer.observe(child);
@@ -837,7 +842,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <X size={18} />
             </button>
           </header>
-          <div className="chat-messages chat-thread-messages" role="log" aria-live={threadLive} aria-relevant="additions" aria-label={t("Antworten", "Replies")}>
+          <ThreadMessages
+            key={thread}
+            label={t("Antworten", "Replies")}
+            live={threadLive}
+            last={threadState.parent ? (threadState.replies.at(-1)?.id ?? threadState.parent.id) : null}
+            writing={!!threadState.replies.at(-1)?.pending}
+            goal={target.thread === thread && target.id !== thread ? target.id : null}
+          >
             {threadState.parent ? (
               renderList([threadState.parent, ...threadState.replies], true)
             ) : (
@@ -845,7 +857,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                 <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>
               </LoadState>
             )}
-          </div>
+          </ThreadMessages>
           <TypingLine ids={threadTypers} people={people} />
           {mayPost && channel?.mayReply !== false && (
             <ThreadComposer
