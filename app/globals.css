@@ -40142,6 +40142,29 @@ tr:hover .row-open-mark,
   text-decoration: none;
   font-variant-numeric: tabular-nums;
 }
+/* Metric tiles beside each other are equally high (#1999): a line stays one
+   line, and one without a target or a source keeps the room where another
+   tile has them. */
+@media (min-width: 768px) {
+  .type-number .dashboard-value {
+    min-height: calc(2.6rem * 1.05);
+  }
+  .type-number .dashboard-number > small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-grid:has(.type-number .dashboard-muted) .type-number .dashboard-number:not(:has(.dashboard-muted))::before,
+  .dashboard-grid:has(.type-number .dashboard-progress) .type-number .dashboard-number:not(:has(.dashboard-progress))::after {
+    order: 1;
+    content: "\a0";
+    font-size: var(--text-sm);
+  }
+  /* The bar of a target (8 px) and the gap below it. */
+  .dashboard-grid:has(.type-number .dashboard-progress) .type-number .dashboard-number:not(:has(.dashboard-progress))::after {
+    padding-top: 14px;
+  }
+}
 .dashboard-value svg {
   color: var(--signal);
 }

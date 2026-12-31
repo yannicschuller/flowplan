@@ -3,6 +3,9 @@ import { test, expect, type Page } from "@playwright/test";
 // The page title saves while one types (#1408, components/title-save.ts):
 // a reload a moment after typing keeps it, also without leaving the field,
 // and the top bar says "Speichern …" only while the change waits.
+// One test answers a save itself: in WebKit the requests of a page with a
+// service worker pass page.route by, and the server took the title (#1999).
+test.use({ serviceWorkers: "block" });
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function createPage(page: Page, title: string) {

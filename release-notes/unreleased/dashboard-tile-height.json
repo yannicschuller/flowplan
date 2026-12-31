@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Dashboard: Kennzahl-Kacheln nebeneinander sind gleich hoch, auch wenn nur eine ein Ziel oder die Quelle zeigt.",
+  "en": "Dashboard: metric tiles beside each other are equally high, even if only one shows a target or its source.",
+  "fr": "Tableau de bord : les tuiles d’indicateurs côte à côte ont la même hauteur, même si une seule affiche un objectif ou sa source.",
+  "zh": "仪表板：并排的指标磁贴高度一致，即使只有一个显示目标或来源。",
+  "issues": [
+    1999
+  ]
+}
