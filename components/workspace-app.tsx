@@ -4215,6 +4215,21 @@ export default function WorkspaceApp({
     () => activePages.map((p) => ({ id: p.id, title: p.title, icon: shownPageIcon(p.icon, p.kind), kind: p.kind, space_id: p.space_id })),
     [activePages],
   );
+  // A conversation of another workspace is open: its workspace around it
+  // (openPage does the same for a page).
+  const showChatWorkspace = useCallback(async (id: string) => {
+    const version = navigationVersion.current;
+    const place = location.hash;
+    try {
+      const next = await api<Bootstrap>(`/api/bootstrap?workspace=${id}`);
+      if (version !== navigationVersion.current || screenRef.current !== "chat" || location.hash !== place) return;
+      currentWorkspace.current = next.workspace.id;
+      setBoot(next);
+      setSpaceId(next.spaces[0]?.id || "");
+    } catch {
+      // The conversation stays readable where one is.
+    }
+  }, []);
   const chatCtx = useMemo<ChatContext>(
     () => ({
       workspaceId: boot.workspace.id,
@@ -4229,6 +4244,7 @@ export default function WorkspaceApp({
       navigate: (hash) => {
         location.hash = hash;
       },
+      onOtherWorkspace: (id) => void showChatWorkspace(id),
     }),
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
   );
