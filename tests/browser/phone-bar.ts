@@ -14,6 +14,16 @@ export async function startWriting(page: Page, scope: Page | Locator = page) {
   await expect(scope.getByRole("toolbar", { name: "Textformatierung" })).toBeVisible();
 }
 
+// A press as the device does it: with a finger on a phone, with the mouse
+// elsewhere. While a field has the focus, a sheet on a phone keeps room for
+// "Tastatur ausblenden"; the press takes the focus, the room goes and the sheet
+// moves by 56 px. A finger's press, release and click come in one go, before
+// that. With click() a busy machine draws the move in between, and the release
+// falls beside the button (#1249).
+export async function press(target: Locator) {
+  await (onPhone(target.page()) ? target.tap() : target.click());
+}
+
 // A menu or dialog that slides in as a sheet on a phone, once it has arrived:
 // pressed on its way, the press and its release can fall on two entries, which
 // chooses none of them. (Two still frames do not say that it stands: a busy

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { arrived } from "./phone-bar";
+import { arrived, press } from "./phone-bar";
 import { menuLevel } from "./page-top-bar";
 
 // "Symbol entfernen" in the page icon dialog (#787, components/page-icon-picker.tsx):
@@ -47,7 +47,7 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
   await expect(remove).toHaveCount(0);
   await dialog.getByRole("searchbox", { name: "Emoji suchen" }).fill("Rakete");
   await arrived(dialog);
-  await dialog.locator(".emoji-grid button", { hasText: "🚀" }).first().click();
+  await press(dialog.locator(".emoji-grid button", { hasText: "🚀" }).first());
   await expect(dialog).toBeHidden();
   await expect.poll(() => iconOf(page, id)).toBe("🚀");
   await expect(header.locator(".page-emoji")).toHaveText("🚀");
@@ -69,7 +69,7 @@ test("a document's emoji is chosen, removed with “Symbol entfernen” and stay
     await page.screenshot({ path: `${shots}/787-${info.project.name}.png` });
   }
   await arrived(dialog);
-  await remove.click();
+  await press(remove);
   await expect(dialog).toBeHidden();
   await expect.poll(() => iconOf(page, id)).toBe("");
   await expect(header.locator(".page-emoji")).toHaveCount(0);
@@ -100,7 +100,7 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     await page.getByRole("menuitem", { name: "Icon ändern" }).click();
     const dialog = page.getByRole("dialog", { name: "Seitensymbol" });
     await arrived(dialog);
-    await dialog.getByRole("button", { name: "Symbol entfernen" }).click();
+    await press(dialog.getByRole("button", { name: "Symbol entfernen" }));
     await expect(dialog).toBeHidden();
     await expect.poll(() => iconOf(page, id)).toBe("");
     await page.reload();

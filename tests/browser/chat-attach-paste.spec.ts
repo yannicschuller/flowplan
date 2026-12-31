@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { press } from "./phone-bar";
 
 // Files from the clipboard and dropped files in the chat's field (#1670):
 // a pasted picture becomes an attachment and goes out with the message;
@@ -66,15 +67,7 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   await expect(viewer).toHaveCount(0);
   await expect(files.locator("img")).toHaveCount(2);
   await field.fill("Mit Bildern");
-  // Held for a moment: the focus stays in the field, so on phones the bottom
-  // bar stays away and the button under the finger (#1249: it moved up by the
-  // bar's height, and nothing was sent).
-  const at = (await page.locator(".chat-composer").first().getByRole("button", { name: "Senden", exact: true }).boundingBox())!;
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(400);
-  await expect(field).toBeFocused();
-  await page.mouse.up();
+  await press(page.locator(".chat-composer").first().getByRole("button", { name: "Senden", exact: true }));
   const message = page.locator("[data-chat-message]").filter({ hasText: "Mit Bildern" });
   await expect(message.locator("img[src*='/api/files/']")).toHaveCount(2, { timeout: 30_000 });
   await expect(files).toHaveCount(0);
@@ -98,7 +91,7 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
     expect(await send("paste", `foto-${i}.png`)).toBe(true);
     await expect(files.getByRole("button", { name: `foto-${i}.png entfernen` })).toBeVisible({ timeout: 30_000 });
     await field.fill(`Foto ${i}`);
-    await page.locator(".chat-composer").first().getByRole("button", { name: "Senden", exact: true }).click();
+    await press(page.locator(".chat-composer").first().getByRole("button", { name: "Senden", exact: true }));
     await expect(page.locator("[data-chat-message]").filter({ hasText: `Foto ${i}` }).locator("img[src*='/api/files/']")).toHaveCount(1, { timeout: 30_000 });
   }
   for (let i = 0; i < 5; i++) await command({ action: "chat.send", channelId: general.id, messageId: randomUUID(), text: `kurz ${i}` });

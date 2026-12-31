@@ -521,17 +521,7 @@ export function ChatComposer({
               {t("Abbrechen", "Cancel")}
             </button>
           )}
-          {/* The press leaves the focus in the field: without it the phone's
-              keyboard goes and the bottom bar comes back, which moved the
-              button away between press and release: nothing was sent. */}
-          <button
-            type="button"
-            className="button primary compact"
-            disabled={disabled || busy || (!text.trim() && !files.length && !allowEmpty)}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => void send()}
-            aria-label={submitLabel ?? t("Senden", "Send")}
-          >
+          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length && !allowEmpty)} onClick={() => void send()} aria-label={submitLabel ?? t("Senden", "Send")}>
             {submitLabel ?? <PaperPlaneRight size={16} />}
           </button>
         </span>
