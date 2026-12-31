@@ -926,6 +926,9 @@ async function openMore(page: Page, name = "More") {
   const sub = menu(page).getByRole("menuitem", { name, exact: true });
   await level.or(sub).first().waitFor();
   if (await level.count()) return level.click();
+  // The menu may have opened under the pointer, whose entry would take the
+  // focus back.
+  await page.mouse.move(0, 0);
   await sub.focus();
   await page.keyboard.press("ArrowRight");
 }
