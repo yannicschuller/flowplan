@@ -168,7 +168,6 @@ export function PrintOptionsForm({ options, onChange, kind, file }: { options: P
 // ---- Presets ----
 
 type Scope = "user" | "workspace";
-export type PresetLists = { user: PrintPreset[]; workspace: WorkspacePrintPresets };
 
 // Saves a whole list: the person's own or the workspace's.
 export async function savePresets(command: Command, workspaceId: string, scope: Scope, presets: PrintPreset[], defaultId?: string | null) {

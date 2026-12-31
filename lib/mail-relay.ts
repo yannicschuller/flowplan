@@ -162,8 +162,6 @@ function refuse(socket: Duplex, status: number) {
   setTimeout(() => socket.destroy(), 1000).unref();
 }
 
-export { isMailRelayRequest } from "./mail-relay-install";
-
 function headersOf(req: IncomingMessage) {
   const h = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {

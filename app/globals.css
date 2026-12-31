@@ -465,8 +465,7 @@ label input:where([type="radio"]) {
   width: auto;
   flex-shrink: 0;
 }
-kbd,
-.keycap {
+kbd {
   font-size: var(--text-xs);
   color: var(--muted);
   border: 1px solid var(--border);
@@ -477,17 +476,17 @@ kbd,
 }
 /* The server cannot know whether it is a Mac: until the script does, the
    keys keep their room but are not shown ("Ctrl + N" became "⌘ N"). */
-:root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+:root:not([data-keyboard-hints]) :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
   visibility: hidden;
 }
 /* Shortcut hints only where a keyboard is (lib/keyboard-hints.ts sets
    data-keyboard-hints; before that, touch-only screens hide them). The
    shortcut overview itself always lists the keys. */
-:root[data-keyboard-hints="off"] :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+:root[data-keyboard-hints="off"] :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
   display: none !important;
 }
 @media (hover: none) and (pointer: coarse) {
-  :root:not([data-keyboard-hints]) :is(kbd, .keycap, .kbd-hint):not(.shortcuts-dialog *) {
+  :root:not([data-keyboard-hints]) :is(kbd, .kbd-hint):not(.shortcuts-dialog *) {
     display: none !important;
   }
 }
@@ -3990,16 +3989,6 @@ html {
   gap: 25px;
   font-weight: 500;
 }
-.row-open {
-  opacity: 0;
-  color: var(--muted);
-  padding: 2px;
-  margin: -2px;
-}
-tr:hover .row-open,
-.row-open:focus-visible {
-  opacity: 1;
-}
 .data-table .add-property {
   width: 35px;
   min-width: 35px;
@@ -5644,12 +5633,6 @@ tr:hover .row-open,
 .timeline-range.label-left .timeline-range-label {
   right: calc(100% + var(--timeline-label-gap));
 }
-/* The hint on holding a bar is for touch screens. */
-@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-  .timeline-touch-help {
-    display: none;
-  }
-}
 .timeline-resize {
   position: absolute;
   top: 0;
@@ -5919,13 +5902,6 @@ tr:hover .row-open,
   color: var(--secondary);
 }
 .settings-section form > label input {
-  max-width: 450px;
-}
-.shortcut {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 0;
-  font-size: var(--text-md);
   max-width: 450px;
 }
 .file-label {
@@ -8559,11 +8535,6 @@ mark[data-color],
 }
 
 /* Settings pages: groups of rows (components/settings-ui.tsx). */
-.limits-overview {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px 28px;
-}
 .setting-value {
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
@@ -9676,58 +9647,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   align-items: center;
   padding: 38px;
 }
-.login-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--display-sm);
-  font-weight: 700;
-  letter-spacing: -1px;
-  align-self: flex-start;
-}
-.login-card {
-  width: 440px;
-  max-width: 100%;
-  padding: 45px 40px;
-  margin: auto;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  text-align: center;
-  box-shadow: 0 10px 60px var(--paint-blue-35-a3);
-}
-.login-mark {
-  background: var(--blue-light);
-  color: var(--blue);
-  height: 76px;
-  width: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 26px;
-  border-radius: var(--radius-lg);
-}
-.login-card h1 {
-  font-size: var(--display-md);
-  letter-spacing: -1px;
-  margin-bottom: 17px;
-}
-.login-card p {
-  font-size: var(--text-base);
-  color: var(--secondary);
-  line-height: 1.8;
-  margin-bottom: 27px;
-}
-.login-card small {
-  display: block;
-  margin-top: 26px;
-  font-size: var(--badge-text);
-}
-.login-card .callout {
-  text-align: left;
-  font-size: var(--text-sm);
-  line-height: 1.8;
-}
 .login footer {
   font-size: var(--badge-text);
   letter-spacing: 1px;
@@ -9989,7 +9908,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 /* Dark chips: a translucent tint with light text (the --chip-* tokens of
    the dark block); only the plain tag is dimmed, so a coloured tag looks
    like the page tag of the same colour (#700). */
-[data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
+[data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray) {
   filter: brightness(0.85);
 }
 [data-theme="dark"] .workspace-letter {
@@ -10571,12 +10490,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .login {
     padding: 23px;
-  }
-  .login-card {
-    padding: 30px 22px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
   }
   .login footer > span {
     display: none;
@@ -20137,14 +20050,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   outline: none;
   box-shadow: none;
 }
-.settings-tile-group h2 {
-  margin: 26px 2px 10px;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .settings-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -20574,9 +20479,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   }
   .settings-tile-value {
     font-size: var(--text-base);
-  }
-  .settings-tile-group h2 {
-    margin-top: 20px;
   }
   /* Detail page: a sticky bar with "back" instead of the breadcrumb. */
   .sk-settings-crumbs,
@@ -21264,14 +21166,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   gap: 12px 16px;
   margin-bottom: 14px;
 }
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 16px;
-}
-.kpi-grid.placeholder {
-  min-height: 110px;
-}
 .kpi {
   display: grid;
   align-content: start;
@@ -21920,7 +21814,6 @@ h3 {
 code,
 kbd,
 pre,
-.keycap,
 .font-mono {
   font-family: var(--font-mono);
 }
@@ -21954,8 +21847,7 @@ pre,
 .brand-mark g.brand-mark-ink {
   stroke: var(--logo-ink, #fff);
 }
-.brand,
-.login-brand {
+.brand {
   font-weight: 620;
   letter-spacing: -0.035em;
 }
@@ -21966,34 +21858,12 @@ pre,
 .brand > span:first-of-type {
   transform: translateY(-1px);
 }
-.login-brand {
-  font-size: var(--display-sm);
-}
-.login-mark {
-  background: none;
-  height: auto;
-  width: auto;
-  margin: 0 auto 24px;
-}
-.login-mark .brand-mark {
-  margin: 0 auto;
-  transition: transform 0.5s var(--ease-spring, ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .login-card:hover .login-mark .brand-mark {
-    transform: rotate(-4deg) translateY(-2px);
-  }
-}
 /* The serif speaks only at entrances: sign-in and the home greeting. */
-.login-card h1,
 .home-greeting h1 {
   font-family: var(--font-display);
   font-weight: var(--font-display-weight);
   letter-spacing: -0.01em;
   line-height: 1.05;
-}
-.login-card h1 {
-  font-size: var(--display-xl);
 }
 .home-greeting h1 {
   font-size: var(--display-xl);
@@ -22012,29 +21882,9 @@ pre,
   }
 }
 @media (max-width: 700px) {
-  .login-card h1 {
-    font-size: var(--display-lg);
-  }
-  /* Phones: the logo row sits centred above the card, which then needs no
-     second logo; less outer margin leaves room for the form. */
+  /* Phones: less outer margin leaves room for the form. */
   .login {
     padding: max(28px, var(--safe-top, 0px)) 16px max(24px, var(--safe-bottom, 0px));
-  }
-  .login-brand {
-    align-self: center;
-    margin-bottom: 22px;
-  }
-  .login-card {
-    margin: 0 auto auto;
-    padding: 32px 22px;
-  }
-  .login-card .login-mark {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .login-card:hover .login-mark .brand-mark {
-    transform: none;
   }
 }
 
@@ -24053,8 +23903,7 @@ button.task-assignee {
 .chip-panel.chip-options {
   gap: 2px;
 }
-.chip-panel.chip-options > label,
-.chip-options > .chip-option {
+.chip-panel.chip-options > label {
   position: relative;
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
@@ -24140,19 +23989,6 @@ button.task-assignee {
   font-size: var(--text-xs);
   font-weight: 650;
   vertical-align: 1px;
-}
-.notification-count + .notification-count {
-  margin-left: 4px;
-}
-.notification-count.new-tasks {
-  background: var(--blue);
-  color: var(--on-accent);
-}
-/* "Meine Aufgaben" with something overdue (#1112): the danger tint and
-   text of both themes (4.5:1 and more, the tokens' own promise). */
-.notification-count.due-tasks.overdue {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 /* Phones: the choices in the sheet "Filter" (touch sizes in
    app/mobile-ux.css). */
@@ -28615,41 +28451,12 @@ h3 .block-reactions {
 .login-form .button {
   margin-top: 4px;
 }
-.login-card > .button + .button,
-.login-card > .button + a.button {
-  margin-top: 10px;
-}
-.login-or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 14px 0;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.login-or::before,
-.login-or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-.login-card .login-switch {
-  margin: 18px 0 0;
-  font-size: var(--text-md);
-}
 .login-switch .text-button {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--blue);
 }
 /* In the apps: the sign-in in the system browser, for password managers. */
-.login-card .login-browser {
-  margin: 0 0 14px;
-  font-size: var(--text-md);
-  line-height: 1.5;
-  color: var(--muted);
-}
 .login-browser a {
   display: inline-flex;
   align-items: center;
@@ -28731,17 +28538,6 @@ h3 .block-reactions {
   margin-top: 8px;
 }
 /* Plain http (components/plain-http-note.tsx): one quiet note, no alarm. */
-.login-card .login-http-note {
-  display: flex;
-  gap: 8px;
-  margin: 18px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  text-align: left;
-}
 .login-http-note > svg {
   flex: none;
   margin-top: 2px;
@@ -29604,12 +29400,6 @@ h3 .block-reactions {
   .ink-selection-bar button:hover {
     background: var(--light-12);
   }
-}
-.ink-selection-hint {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  color: var(--paint-grey-75-2);
 }
 /* Lasso selection: corner and rotation handles, the bar's style menu,
    "In Text umwandeln" with the AI (components/ink/ink-selection-bar.tsx,
@@ -34182,9 +33972,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: -2px 0 2px;
   font-size: var(--text-md);
 }
-.login-card .login-options {
-  margin-bottom: 12px;
-}
 .login-form .login-remember,
 .login-remember {
   margin: 0;
@@ -34826,11 +34613,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: block;
   font-size: var(--text-md);
 }
-.calendar-sync-mapping-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 /* The syncs of a database in its "Kalender-Sync" dialog (#964). */
 .calendar-sync-current {
   display: grid;
@@ -35078,24 +34860,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   color: var(--secondary);
 }
 
-/* Sign-in and sign-up fit the screen without scrolling: tighter spacing,
-   and on short screens the logo and the tagline give way to the form. */
+/* Sign-in and sign-up fit the screen without scrolling: tighter spacing. */
 .login {
   padding: 24px 32px;
-}
-.login-card {
-  padding: 32px 36px 28px;
-}
-.login-card .login-mark {
-  margin-bottom: 16px;
-}
-.login-card h1 {
-  font-size: var(--display-lg);
-  margin-bottom: 10px;
-}
-.login-card > p {
-  line-height: 1.55;
-  margin-bottom: 20px;
 }
 .login-form {
   gap: 12px;
@@ -35107,46 +34874,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .login-form .button {
   margin-top: 2px;
 }
-.login-card > .button + .button,
-.login-card > .button + a.button,
-.login-card > a.button + a.button {
-  margin-top: 8px;
-}
-.login-or {
-  margin: 12px 0;
-}
-.login-card .login-switch {
-  margin-top: 14px;
-}
-.login-card small {
-  margin-top: 16px;
-}
 .login footer {
   margin-top: 16px;
-}
-@media (max-height: 940px) {
-  .login-card .login-mark {
-    display: none;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-  }
 }
 @media (max-height: 700px) {
   .login {
     padding-top: 16px;
     padding-bottom: 12px;
-  }
-  .login-card {
-    padding: 22px 28px 20px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-    margin-bottom: 6px;
-  }
-  .login-card > p {
-    font-size: var(--text-md);
-    margin-bottom: 14px;
   }
   .login-form {
     gap: 9px;
@@ -35154,36 +34888,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .login-form input {
     padding: 8px 11px;
   }
-  .login footer,
-  .login-card > small {
+  .login footer {
     display: none;
   }
 }
 @media (max-width: 700px) {
   .login {
     padding: max(16px, var(--safe-top, 0px)) 16px max(14px, var(--safe-bottom, 0px));
-  }
-  .login-brand {
-    margin-bottom: 14px;
-  }
-  .login-card {
-    padding: 24px 20px 20px;
-  }
-  .login-card h1 {
-    font-size: var(--display-md);
-  }
-}
-@media (max-width: 700px) and (max-height: 700px) {
-  .login-brand {
-    margin-bottom: 10px;
-    font-size: var(--text-xl);
-  }
-  .login-card h1 {
-    font-size: var(--display-sm);
-  }
-  /* The tagline is a greeting; the form matters more on a small phone. */
-  .login-card > p:not(.login-switch) {
-    display: none;
   }
 }
 
@@ -37741,25 +37452,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .ask-panel-pill {
     display: none !important;
   }
-}
-.ai-provider-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border);
-  color: var(--secondary);
-  font-size: var(--text-sm);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ai-provider-chip.local {
-  color: var(--accent-strong);
-  border-color: var(--blue-light);
-  background: var(--blue-light);
 }
 /* AI answers as Markdown (components/ai-markdown.tsx). */
 .ai-md {
@@ -42241,7 +41933,6 @@ body:not(.print-view) .presentation-print {
   font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
-  --group-line: var(--opt-fg);
 }
 .frame-tab-group-name {
   min-width: 0;
@@ -43011,71 +42702,6 @@ html.split-resizing.split-resizing-stacked * {
 .import-sources-preview ul {
   margin: 0 0 10px;
   padding-left: 20px;
-}
-/* AFFiNE (#167): documents with one link to them below the linking one. */
-.import-sources-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 10px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-.import-sources-option-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.import-sources-option-text small {
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-.import-sources-option .switch {
-  flex-shrink: 0;
-}
-/* PDFs only recognised (#936): as file pages or as notebooks. */
-.import-sources-pdf-as {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 10px;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.import-sources-pdf-as legend {
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-.import-sources-pdf-as-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 400;
-}
-.import-sources-pdf-as-option.chosen {
-  border-color: var(--blue);
-  background: var(--blue-light);
-}
-.import-sources-pdf-as-option input[type="radio"] {
-  flex: none;
-  margin-top: 3px;
-}
-.import-sources-pdf-as-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.import-sources-pdf-as-option small {
-  color: var(--secondary);
 }
 .import-sources-warnings {
   color: var(--muted);
@@ -44075,12 +43701,6 @@ label.ws-search input {
 }
 .ws-modal-field {
   margin-bottom: 16px;
-}
-/* The space dialog: duplicate and delete apart from the fields. */
-.ws-modal-more {
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
 }
 /* Gruppen & Rechte: one block per space, the groups indented below it. */
 .ws-space + .ws-space {
@@ -50117,7 +49737,6 @@ html.native-app body {
     --auth-glow-x: 72.73%;
   }
   /* The panel carries the logo and the instance's name. */
-  .auth-split .login-brand,
   .login-head-mark,
   .login-instance {
     display: none;
@@ -50127,11 +49746,6 @@ html.native-app body {
   }
   .login-head h1 {
     font-size: var(--display-xl);
-  }
-  .auth-split .login-card {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
   }
 }
 /* The other pages before signing in (components/auth-screen.tsx, #737):
@@ -50375,20 +49989,6 @@ html.native-app body {
 .meeting-panel p {
   margin: 0;
 }
-.meeting-choice {
-  padding: 5px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  text-align: start;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .meeting-choice:hover {
-    background: var(--hover);
-  }
-}
 .meeting-panel input:not([type]),
 .meeting-panel textarea,
 .meeting-panel select {
@@ -50468,16 +50068,6 @@ html.native-app body {
   grid-column: 2;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-.meeting-settings label {
-  display: grid;
-  gap: 4px;
-  color: var(--secondary);
-}
-.meeting-settings-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 .meeting-consent .meeting-consent-check {
   display: flex;
@@ -50976,9 +50566,6 @@ p[data-segment]::before {
 }
 p[data-segment][data-track="others"]::before {
   color: var(--accent-strong);
-}
-.meeting-segment-flash {
-  background: color-mix(in srgb, var(--blue) 14%, var(--bg));
 }
 /* A citation chip: the time of its transcript passage ("08:17"). */
 sup.meeting-cite,
@@ -51582,9 +51169,6 @@ td > span > .required-missing:only-child {
   padding: 0;
   border: 0;
   min-width: 0;
-}
-.space-library-toggle small.space-library-workspace {
-  color: var(--secondary);
 }
 
 /* ---------- My tasks: all workspaces and the board (#564) ----------

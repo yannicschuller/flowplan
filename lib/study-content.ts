@@ -70,9 +70,6 @@ const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input"
 // Media and formulas count as content even without text; so does a
 // drawing block (#812: a handwritten side).
 const CONTENT_TAGS = new Set(["img", "video", "audio", "iframe", "svg", "canvas", "math"]);
-// A drawing block where only text can be shown: HANDWRITING_MARK
-// (lib/study-handwriting.ts).
-export { HANDWRITING_MARK, handwritingText } from "./study-handwriting";
 export const hasHandwriting = (side: CardSide) => "html" in side && side.html.includes("data-ink-block");
 export function htmlHasContent(html: string) {
   if (!html) return false;
@@ -93,8 +90,6 @@ export function htmlHasContent(html: string) {
   return found;
 }
 export const sideIsEmpty = (side: CardSide) => ("html" in side ? !htmlHasContent(side.html) : !toPlain(side.text).trim());
-// A side as text, for hashes and the preview.
-export const sideText = (side: CardSide) => ("html" in side ? side.html : side.text);
 
 function fieldSide(fields: Field[], cells: Record<string, unknown>, id: string): CardSide {
   const field = fields.find((f) => f.id === id);

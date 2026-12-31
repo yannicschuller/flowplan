@@ -17,7 +17,7 @@ import { ROWS_BULK_MAX } from "./bulk-limits";
 import type { DatabaseSettings } from "./database-settings-schema";
 import type { Field, Row, User, View } from "./types";
 
-export { CHECKLIST_META_MAX, checklistSchema, defaultChecklist, type ChecklistConfig } from "./checklist-schema";
+export type { ChecklistConfig } from "./checklist-schema";
 export const checklistConfig = (view: Pick<View, "checklist">): Required<ChecklistConfig> => ({
   meta: view.checklist?.meta ?? defaultChecklist.meta,
   completed: view.checklist?.completed ?? defaultChecklist.completed,

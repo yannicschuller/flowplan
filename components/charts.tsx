@@ -11,7 +11,6 @@ import { useT } from "./i18n";
 
 import { SERIES, seriesColor } from "@/lib/chart-colors";
 import { shownLabels } from "@/lib/chart-text";
-export { SERIES, Sparkline } from "./sparkline";
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);

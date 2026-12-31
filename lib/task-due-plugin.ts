@@ -15,9 +15,6 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 
-// The labels and states of due dates need no editor (lib/task-due.ts).
-export { localToday, dueLabel, dueState } from "./task-due";
-
 export const taskDueKey = new PluginKey("taskDue");
 function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   void import("./task-due-picker").then((m) => m.pickDate(view, pos, anchor));

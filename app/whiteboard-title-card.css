@@ -132,7 +132,7 @@
   width: 20px;
   height: 20px;
 }
-.wb-title-card .large-page-icon :is(span, .page-icon-emoji) {
+.wb-title-card .large-page-icon span {
   font-size: var(--text-lg);
   line-height: 1;
 }

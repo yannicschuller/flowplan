@@ -587,15 +587,6 @@
 .sv-usage-item > div span {
   color: var(--secondary);
 }
-.sv-usage-item.trend {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 6px;
-}
-.sv-usage-item.trend .sparkline {
-  width: 100%;
-}
 .sv-example {
   font-size: var(--text-xs);
   font-style: italic;

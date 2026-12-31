@@ -10,7 +10,7 @@ import { pageRole } from "../../permissions";
 import { hiddenRowIds } from "../../row-access";
 import { hiddenFieldsFor, stripCells } from "../../field-access";
 import type { Identity, Page } from "../../types";
-import { headerSafe, isEmpty, renderText, renderValue } from "../placeholders";
+import { headerSafe, renderText, renderValue } from "../placeholders";
 import { hasNotifyMarkup, MAX_NOTIFY_MARKUP, notifyEscape, notifyMarkup, notifyPlain, renderNotifyRuns } from "../../notify-text";
 import { mailConfig, mailEscape, mailLayout, queueMail } from "../../mail";
 import { queueWorkflowMessage } from "../../webhooks";
@@ -164,7 +164,6 @@ function trimRuns(runs: InlineRun[]): InlineRun[] {
   while (out.length && !isAtom(out[out.length - 1]) && !(out[out.length - 1].text = out[out.length - 1].text.replace(/\s+$/, ""))) out.pop();
   return out;
 }
-export const hasRecipients = (to: unknown) => Array.isArray(to) && to.some((v) => !isEmpty(v));
 
 /* ---------- Wave 2: e-mail and chat ---------- */
 

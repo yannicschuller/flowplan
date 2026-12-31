@@ -51,9 +51,9 @@ import { cellPlain, nameLookup, recordTitle } from "./sources";
 import { ACTION_LIMITS, cellPatch, databaseTarget, documentTarget, editable, memberBy, members, storedCells, syncDocument, tasksHtml, validDay } from "./actions";
 import { applyPageEdits, type BlockSnapshot } from "./page-edits";
 import { parseMarkdown } from "./page-edit";
-import { isRef, PLAN_LIMITS, PLAN_TOOLS, REF_PATTERN, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
+import { isRef, PLAN_LIMITS, REF_PATTERN, type PlanPreview, type PlanStepResult, type PlanUndo, type PlanUndoResult, type PlanView } from "./plan-shared";
 
-export { PLAN_LIMITS, PLAN_TOOLS };
+export { PLAN_LIMITS };
 
 // ---- The steps ----
 

@@ -7,7 +7,6 @@ import { cleanTextLook, type InkText } from "./model";
 
 // "shape": draws shapes (or recognises a stroke at once), with the pen's colour and width.
 export type InkTool = "pen" | "highlighter" | "eraser" | "lasso" | "text" | "laser" | "shape";
-export type { EraserMode } from "./eraser";
 export type InkPreset = { type: "pen" | "highlighter"; color: string; width: number };
 
 export const PEN_COLORS = ["#1f1f1f", "#1c5fd6", "#e03131", "#2f9e44", "#f08c00", "#7048e8"];
@@ -75,7 +74,6 @@ export function loadPresets(): InkPreset[] {
   } catch {}
   return DEFAULT_PRESETS.map((p) => ({ ...p }));
 }
-export const savePresets = (presets: InkPreset[]) => write(PRESETS_KEY, JSON.stringify(presets));
 
 // Own colours (the colour picker), most recent first, on this device.
 export const RECENT_COLORS = 8;

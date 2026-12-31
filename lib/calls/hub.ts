@@ -57,10 +57,3 @@ export function watchCall(callId: string, userId: string, clientId: string, send
     if (set && !set.size) calls.delete(callId);
   };
 }
-
-// What this hub holds (tests, metrics): open call streams.
-export function callStreamCount() {
-  let n = 0;
-  for (const set of calls.values()) n += set.size;
-  return n;
-}

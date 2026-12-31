@@ -21,7 +21,6 @@ export const LINK_STYLES = ["auto", "plain", "underline", "dashed", "address"] a
 export type PaperSize = (typeof PAPER_SIZES)[number];
 export type TitleSize = (typeof TITLE_SIZES)[number];
 export type PrintFont = (typeof PRINT_FONTS)[number];
-export type LinkStyle = (typeof LINK_STYLES)[number];
 
 export const printOptionsSchema = z.object({
   // Content

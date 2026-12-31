@@ -61,7 +61,7 @@ export const choiceTypes = new Set<SurveyType>(["single", "dropdown", "multiple"
 
 const fid = z.string().min(1).max(500);
 // Conditions are shared with ordinary forms (lib/form-logic.ts).
-export { conditionSchema, conditionMet, type Condition } from "./form-logic";
+export { conditionMet, type Condition } from "./form-logic";
 
 const questionSchema = z.object({
   kind: z.literal("question"),

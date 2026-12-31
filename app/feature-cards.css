@@ -232,12 +232,6 @@
   aspect-ratio: auto;
   min-height: 64px;
 }
-/* A member's view of the workspace's switches. */
-.feature-cards-note {
-  margin: 0 16px;
-  color: var(--secondary);
-  font-size: var(--text-sm);
-}
 /* "Whiteboards sind für dich ausgeblendet – Einschalten" on a page. */
 .hidden-feature-hint {
   display: flex;

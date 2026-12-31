@@ -87,7 +87,7 @@
   max-width: none;
 }
 /* The record the panel shows, in the view beside it. */
-.database [data-docked]:is(tr, .board-card, .record-list-item, .timeline-entry) {
+.database [data-docked]:is(tr, .record-list-item, .timeline-entry) {
   box-shadow: inset 3px 0 0 var(--accent-strong);
 }
 .database tr[data-docked] > td {

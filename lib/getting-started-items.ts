@@ -27,9 +27,6 @@ export type OnboardingSource = (typeof ONBOARDING_SOURCES)[number];
 //   (goal "study") and may create pages
 export const CHECKLIST_ITEMS = ["page", "task", "invite", "app", "search", "import", "shortcuts"] as const;
 export type ChecklistItem = (typeof CHECKLIST_ITEMS)[number];
-// Items the server sees happen; the others are reported by the browser or
-// ticked by hand (every item can be ticked by hand).
-export const AUTOMATIC_ITEMS: readonly ChecklistItem[] = ["page", "task", "invite", "import", "shortcuts"];
 
 export type ChecklistState = {
   startedAt: number;

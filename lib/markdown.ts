@@ -214,7 +214,6 @@ export type MarkdownSource = {
   // What gets lost anyway (alignment, indent …), for the notice.
   lossy: Set<string>;
 };
-export { BLOCK_MARKER } from "./markdown-html";
 import { flowFenceMeta } from "./flow-diagram";
 import { exportImageSource } from "./image-view";
 // Blocks Markdown holds completely (with their content).

@@ -6,7 +6,7 @@
 import { DAY, dateDay, dayKey, rowRange } from "./database-timeline";
 import { cellText } from "./cell-text";
 import type { Field, Row } from "./types";
-import type { TimelineBar, TimelineData, TimelineLane, TimelineScale, TimelineSource } from "./whiteboard-diagram-model";
+import type { TimelineBar, TimelineData, TimelineLane, TimelineSource } from "./whiteboard-diagram-model";
 
 export const TIMELINE_HEADER = 46;
 export const TIMELINE_LABELS = 130;
@@ -295,4 +295,4 @@ export function timelineSvg(box: { w: number; h: number; text?: string }, data: 
   const layout = timelineLayout(box, data, options);
   return timelineBackground(box, layout, box.text || "") + layout.bars.map(barSvg).join("");
 }
-export type { TimelineData, TimelineScale };
+export type { TimelineData };

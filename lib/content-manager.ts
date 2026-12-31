@@ -21,7 +21,6 @@ import { canManageSpace } from "./workspace-lifecycle";
 import type { Identity, Page, Space } from "./types";
 
 export const CONTENT_FILTERS = ["stale", "unowned", "overdue", "archived"] as const;
-export type ContentFilter = (typeof CONTENT_FILTERS)[number];
 // At most this many candidates are looked at per request; the list is
 // paginated over the readable ones among them.
 const CANDIDATES = 5000;

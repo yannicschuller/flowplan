@@ -8,7 +8,7 @@ import { useLocale } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
-import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
+import { isTrigger } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
 import { displayContext, nodeSummary, portLabel, typeName, type Issue, type Person, type Workspace, useStableT } from "./model";
 import { Palette } from "./palette";
@@ -455,8 +455,6 @@ export function AppendDialog({ open, title, triggers, onPick, onClose }: { open:
     </Modal>
   );
 }
-
-export const writesData = (type: string) => !!nodeSpec(type) && (type.startsWith("action.") || type.startsWith("notify."));
 
 // The trigger's own form for "own values" of a test run.
 function CustomValues({ trigger, form, setForm, json, setJson, jsonId, t }: { trigger: WorkflowGraph["nodes"][number]; form: Record<string, string>; setForm: (f: Record<string, string>) => void; json: string; setJson: (v: string) => void; jsonId: string; t: (de: string, en: string) => string }) {

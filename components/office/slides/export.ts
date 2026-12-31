@@ -4,7 +4,7 @@
 // changed. So layouts, animations, transitions, SmartArt, charts, videos,
 // comments and everything the editor does not know survive.
 import { type XNode, attr, copyNode, deep, escapeXml, find, fragment, isNode, make, named, nodes, num, parseXml, put, setAttr, writeXml } from "./xml";
-import { type Rel, Zip, relsOf, resolveTarget } from "./zip";
+import { type Rel, relsOf, resolveTarget } from "./zip";
 import { MEDIUM_STYLE, type Opened, type Theme, paraStyle, readRels, relKind, runStyle, writeRels } from "./import";
 import { writeTransition } from "./transition";
 import { type Cell, type Deck, type El, type Line, type Para, type ParaStyle, type Run, type RunStyle, type ShapeEl, type Slide, type TableEl, same, stacked } from "./model";
@@ -623,4 +623,3 @@ export async function writePptx(opened: Pick<Opened, "zip" | "deck" | "emu" | "t
   zip.set("[Content_Types].xml", HEAD + writeXml(contents));
   return await zip.write();
 }
-export { Zip };

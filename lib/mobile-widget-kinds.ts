@@ -36,7 +36,7 @@ import { localizedMessage } from "./i18n-errors";
 import { notificationUrl } from "./page-location";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { mapAsync } from "./each-async";
-import { joinUrl, meetingHosts, stripHtml } from "./meeting-links";
+import { joinUrl, stripHtml } from "./meeting-links";
 import {
   calendarSourceList,
   chosenSources,
@@ -66,7 +66,7 @@ import type { WidgetConfig, WidgetKind } from "./mobile-widget-schema";
 const iso = (ms: number) => new Date(ms).toISOString();
 
 // Join links of video meetings: lib/meeting-links.ts.
-export { joinUrl, meetingHosts };
+export { joinUrl };
 const LOCATION = /^(ort|location|lieu|place|venue|raum|room|adresse|address|地点|地址|会议室|장소|위치|주소|회의실)$/i;
 
 // The location and join link of one appointment: from its visible

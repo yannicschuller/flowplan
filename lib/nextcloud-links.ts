@@ -131,9 +131,6 @@ export function storedNextcloudShare(src: string): NextcloudShare | null {
   return share && share.url === src ? share : null;
 }
 
-// The name a card shows before anything is loaded.
-export const nextcloudShownName = (share: Pick<NextcloudShare, "file">) => share.file || "";
-
 // How Flowplan shows a loaded file: in the PDF viewer, as a picture, in the
 // Office viewer, as text, or not at all (only "Open in Nextcloud").
 export type NextcloudView = "pdf" | "image" | "office" | "text" | "other";

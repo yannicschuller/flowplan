@@ -69,7 +69,7 @@ import {
 } from "./mobile-widget-schema";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 
-export { MAX_ITEMS, MAX_WIDGET_BYTES, LIST_WIDGET_BYTES, MAX_WIDGETS, widgetKinds, type WidgetKind } from "./mobile-widget-schema";
+export { MAX_WIDGET_BYTES, LIST_WIDGET_BYTES, MAX_WIDGETS, widgetKinds, type WidgetKind } from "./mobile-widget-schema";
 const TITLE = 80;
 const DETAIL = 60;
 const uuid = z.uuid();

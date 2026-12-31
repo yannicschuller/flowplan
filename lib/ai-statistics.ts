@@ -166,4 +166,3 @@ export async function aiDaily(now = Date.now(), days = 14) {
     people,
   };
 }
-export type AiDaily = Awaited<ReturnType<typeof aiDaily>>;

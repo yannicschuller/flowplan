@@ -20,8 +20,3 @@ export function domToHtmlNodes(nodes: ChildNode[]): HtmlNode[] {
 export function htmlToInline(html: string): string {
   return htmlNodesToInline(domToHtmlNodes(parseDocument(html, { decodeEntities: true }).children));
 }
-
-// Element children (e.g. a <td> of htmlparser2) → inline Markdown.
-export function elementToInline(nodes: ChildNode[]): string {
-  return htmlNodesToInline(domToHtmlNodes(nodes));
-}

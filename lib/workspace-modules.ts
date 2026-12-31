@@ -113,12 +113,6 @@ export async function requireModuleIn(module: FeatureModule | undefined, workspa
   if (where === "instance") throw moduleOffError(module!);
   if (where === "workspace") throw workspaceModuleOffError(module!);
 }
-// The same for a page: its workspace.
-export async function requireModuleForPage(module: FeatureModule | undefined, pageId: string) {
-  if (!module) return;
-  const page = await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId);
-  await requireModuleIn(module, page?.workspace_id);
-}
 
 // The commands of POST /api/command that create something of a block –
 // refused in a workspace that switched it off (besides those the instance

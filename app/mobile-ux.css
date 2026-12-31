@@ -297,7 +297,6 @@
   .public-calendar-date,
   .public-calendar-weekday,
   .survey-rank,
-  .live-strip-state,
   .home-agenda-day,
   .home-progress,
   .calendar-hour,
@@ -307,7 +306,6 @@
   .time-report-entries,
   .record-time-entries,
   time,
-  .kpi-grid,
   .admin-list-card td,
   .responsive-table td,
   .mobile-tab-badge,
@@ -326,7 +324,6 @@
   .modal-heading h2,
   .settings-home-head h1,
   .settings-detail-head h1,
-  .settings-tile-group h2,
   .settings-tile-text strong,
   .home-greeting h1,
   .home-widget-head h2,
@@ -335,7 +332,6 @@
   .home-gallery h3,
   .empty-state :is(h1, h2, h3),
   .ui-empty-state-title,
-  .login-card h1,
   .public-page h1,
   .onboarding-body h2,
   .template-grid strong,
@@ -352,7 +348,6 @@
   .settings-detail-head p,
   .settings-tile-text small,
   .setting-text small,
-  .login-card > p,
   .onboarding-body > section > p,
   .home-unconfigured
 ) {
@@ -1238,7 +1233,7 @@ label.hit-check {
 .sidebar-more-account :is(button, a):focus-visible {
   outline-offset: -2px;
 }
-/* The account part (#197): below a line, signing out last and apart. */
+/* A part below the places (#197, #846): below a line. */
 .sidebar-more-account {
   margin-top: 10px;
   padding-top: 10px;
@@ -1253,15 +1248,6 @@ label.hit-check {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--secondary);
-}
-.sidebar-more-account .sidebar-more-sign-out {
-  margin-top: 18px;
-  justify-content: center;
-  border: 1px solid var(--border);
-  font-weight: 600;
-}
-.sidebar-more-account .sidebar-more-sign-out > svg {
-  color: inherit;
 }
 
 /* ===== Nothing widens the page sideways on phones (#98). The panes below
@@ -1357,9 +1343,6 @@ label.hit-check {
   }
   .page-menu-quick-item.favourite[data-state="checked"] svg {
     color: var(--paint-yellow-75-2);
-  }
-  .page-menu-quick-item.follow[data-state="checked"] {
-    color: var(--blue);
   }
 }
 

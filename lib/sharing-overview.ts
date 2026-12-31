@@ -63,7 +63,6 @@ export type SharingItem =
   // A link to collect files in the folder (#1661, lib/collect-links.ts);
   // `id`: for those who may delete it, and Offene Zugänge's of it.
   | { kind: "collect"; id: string; name: string; open: boolean; password: boolean; expiresAt: number | null; since: number | null; by: string; files: number };
-export type SharingKind = SharingItem["kind"];
 
 export type SharingRow = {
   pageId: string;

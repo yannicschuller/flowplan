@@ -40,8 +40,6 @@ export function insertTransform(at: Pt, sx: number, sy: number, angle: number, b
 // the direction its x axis points to – for text heights and angles.
 export const matScale = (m: Mat) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
 export const matAngle = (m: Mat) => Math.atan2(m[1], m[0]);
-// Whether it mirrors (text then still reads left to right, as in CAD).
-export const matMirrors = (m: Mat) => m[0] * m[3] - m[1] * m[2] < 0;
 
 // Segments for a sweep of `angle` radians: 128 for a full circle, at
 // least 4, at most 1024 for very long arcs.

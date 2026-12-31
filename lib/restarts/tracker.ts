@@ -435,7 +435,6 @@ export function takePreviousRuns(): PreviousRun[] {
   s.snapshot = [];
   return runs;
 }
-export const trackerStarted = () => !!state()?.started;
 // For the tests: forget this process's tracker (listeners off).
 export function resetTrackerForTests() {
   const s = state();

@@ -19,7 +19,7 @@
 //   database's owners and trigger automations and workflows ("SLA at risk",
 //   "SLA missed").
 import { doneRule, type DatabaseSettings } from "./database-settings-schema";
-import { addWorkingMs, hasWorkingTime, MINUTE, workingMs, type WorkCalendar } from "./sla-time";
+import { addWorkingMs, MINUTE, workingMs, type WorkCalendar } from "./sla-time";
 import type { SlaSettings, SlaState, SlaTarget } from "./sla-schema";
 export * from "./sla-schema";
 import { cellText } from "./cell-text";
@@ -123,15 +123,9 @@ export function slaStatus(sla: SlaSettings, clock: SlaClock, cells: Record<strin
   const due = running && left !== null && left > 0 ? addWorkingMs(cal, now, left) : null;
   return { state, active, left, running, asOf: now, due, targets: out };
 }
-// Whether a record has any target at all (else it shows no state).
-export const hasTargets = (sla: SlaSettings, cells: Record<string, unknown>) => {
-  const t = slaTargets(sla, cells);
-  return !!(t.response || t.resolution);
-};
 // The working time left of a status the client got at `asOf`, now.
 export function slaLeftNow(sla: SlaSettings, info: Pick<SlaStatus, "left" | "running" | "asOf">, now: number) {
   if (info.left === null) return null;
   if (!info.running) return info.left;
   return info.left - workingMs(slaCalendar(sla), info.asOf, now);
 }
-export const slaCalendarUsable = (sla: SlaSettings) => hasWorkingTime(slaCalendar(sla));
