@@ -139,7 +139,6 @@ test("Kompakt hides header and toolbar for editors (a handle stays) and for read
   // Off again from the handle.
   await block.locator("tbody tr").first().hover();
   await handle.click();
-  await blockMenuLevel(page, "Anzeige");
   await page.getByRole("menuitemcheckbox", { name: "Kompakt", exact: true }).click();
   await expect(block.locator(".linked-database-header")).toBeVisible();
   await expect(block.locator(".database-toolbar")).toBeVisible();

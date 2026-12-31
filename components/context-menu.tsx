@@ -69,7 +69,9 @@ function FloatingContextMenu({ x, y, label, items, onClose, onlyOpener }: Contex
     const opened = Date.now();
     const scrolled = (e: Event) => Date.now() - opened > 300 && !root.current?.contains(e.target as Node) && shut();
     const away = (e: Event) => !root.current?.contains(e.target as Node) && shut();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && shut();
+    // Not the Escape that closed the second level (React listens on the
+    // document as well, so stopping it there is not enough).
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && shut();
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);
     window.addEventListener("scroll", scrolled, true);

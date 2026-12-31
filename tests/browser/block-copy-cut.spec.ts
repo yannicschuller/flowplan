@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockMenuLevel, closeBlockMenu } from "./block-menu";
+import { blockMenuLevel } from "./block-menu";
 
 // "Kopieren" and "Ausschneiden" in the block menu (#263), for one block and
 // for chosen blocks, with their shortcuts and in the menu's search; the
@@ -61,7 +61,7 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
 
   // Several chosen blocks (heading to list): the menu of the chosen ones.
   await editor.getByText("Titel").click();
-  await closeBlockMenu(page);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("Shift+ArrowDown");
   await expect(page.locator(".document-block-marked")).toHaveCount(3);
@@ -69,7 +69,7 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   await expect(page.getByRole("menu", { name: "3 Blöcke" })).toBeVisible();
   // Found by the search, in German and English.
   await page.keyboard.type("copy");
-  await expect(page.getByRole("menuitem", { name: "Kopieren", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Kopieren · Mehr" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(toast(page, "3 Blöcke kopiert")).toBeVisible();
   data = await clipboard(page);
@@ -115,7 +115,7 @@ test("copy and cut from the block menu, pasted as blocks into another page (#263
   await editor.getByText("Bravo").hover();
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Bravo", exact: true }).click();
   await page.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" }).fill("ausschneiden");
-  await page.getByRole("menuitem", { name: "Ausschneiden", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Ausschneiden/ }).click();
   await expect(toast(page, "1 Block ausgeschnitten")).toBeVisible();
   await expect(editor.getByText("Bravo")).toHaveCount(0);
   await expect(page.locator(".document-block-marked")).toHaveCount(0);
@@ -148,7 +148,8 @@ test("touch: the selection bar copies, its ⋯ menu copies and cuts (#263)", asy
   await bar.getByRole("button", { name: "Kopieren" }).tap();
   await expect(toast(page, "2 Blöcke kopiert")).toBeVisible();
   expect((await clipboard(page)).text).toContain("Alpha");
-  // ⋯ → Ausschneiden: both go.
+  // ⋯ → Ausschneiden: both go. The confirmation lies over the sheet's end.
+  await expect(toast(page, "2 Blöcke kopiert")).toHaveCount(0);
   await bar.getByRole("button", { name: "Weitere Aktionen" }).tap();
   await blockMenuLevel(page);
   await page.getByRole("menuitem", { name: "Ausschneiden", exact: true }).tap();

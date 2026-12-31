@@ -138,7 +138,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
     await bar.getByRole("button", { name: "Fertig" }).tap();
   } else {
     await editor.getByText("Koffer", { exact: true }).click();
-    await closeBlockMenu(page);
+    await page.keyboard.press("Escape");
     // Koffer (with its subtasks) and Ticket.
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("/");
@@ -157,7 +157,7 @@ test("several chosen blocks: only their tasks (#309)", async ({ page }, info) =>
     await page.getByRole("toolbar", { name: "Ausgewählte Blöcke" }).getByRole("button", { name: "Weitere Aktionen" }).tap();
   } else {
     await editor.getByText("Koffer", { exact: true }).click();
-    await closeBlockMenu(page);
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("/");
   }

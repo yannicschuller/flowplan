@@ -266,6 +266,7 @@ test("outside data choosing recipients: an error until the workflow's settings a
   await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Aufräumen", "Einstellungen des Workflows", "Verwerfen"]);
   await expect(page.getByRole("menuitem", { name: "Verwerfen" })).toHaveClass(/danger/);
   await page.getByRole("menuitem", { name: "Verwerfen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen" }).click();
   await expect(page.locator(".wf-check-state")).toHaveText("1 Warnung", { timeout: 10_000 });
 });
 
@@ -383,7 +384,8 @@ test("the editor for wave 2: switch cases, nested conditions, chips with filters
   await expect(page.locator(".wf-testbar")).toContainText("erfolgreich", { timeout: 30_000 });
 
   // Discarding the draft asks first.
-  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
+  await page.locator(".wf-actions").getByRole("button", { name: "Mehr", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Verwerfen", exact: true }).click();
   const question = page.getByRole("alertdialog");
   await expect(question).toContainText("Zurück zur aktiven Version?");
   await question.getByRole("button", { name: "Weiter bearbeiten" }).click();

@@ -57,7 +57,6 @@ export function holdPlace(place: HeldPlace): () => void {
   if (!held.size) {
     here = { url: location.href, key: "" };
     note();
-    window.addEventListener("hashchange", moved, true);
     window.addEventListener("beforeunload", warn);
   }
   held.set(place, placeOf(location.hash, place.exact));
@@ -72,13 +71,12 @@ export function leaveFreely() {
   unwatch();
 }
 function unwatch() {
-  if (held.size) return;
-  window.removeEventListener("hashchange", moved, true);
-  window.removeEventListener("beforeunload", warn);
+  if (!held.size) window.removeEventListener("beforeunload", warn);
 }
 
 // The address has changed already: nobody else hears of it until the answer.
 async function moved(event: Event) {
+  if (!moving && !held.size) return;
   if (!moving && !leavesUnsaved(location.hash)) return note();
   event.stopImmediatePropagation();
   if (moving) return;
@@ -96,3 +94,8 @@ async function moved(event: Event) {
   }
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
+// With this module, before the workspace adds its own in effects: an event of
+// the window itself reaches its listeners in the order they were added, the
+// capturing ones too. Added once something was unsaved, it came last: the next
+// place showed already, and what was typed was gone without a question.
+if (typeof window !== "undefined") window.addEventListener("hashchange", moved, true);

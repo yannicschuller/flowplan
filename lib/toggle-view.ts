@@ -491,14 +491,30 @@ const CARET =
 
 // The titles on screen, and how each takes a step back or forth.
 const titleHistory = new WeakMap<Element, (step: UndoStep) => void>();
+// The title one wrote in last, until something else in the text has the focus:
+// a menu of the toolbar ("More" on a phone) takes the focus while it is open.
+const leftTitle = new WeakMap<EditorView, HTMLElement>();
 /** Undo or redo of a toolbar while one writes in a toggle's title: the caret
  *  stays there. The editor's own focus put it at the start of the page on an
  *  iPhone. False: the focus is not in a title. */
 export function undoInTitle(view: EditorView, step: UndoStep): boolean {
-  const field = view.dom.ownerDocument.activeElement;
-  const go = field && view.dom.contains(field) ? titleHistory.get(field) : undefined;
-  go?.(step);
-  return !!go;
+  const doc = view.dom.ownerDocument;
+  const field = doc.activeElement;
+  const title = field && view.dom.contains(field) ? field : leftTitle.get(view);
+  const go = title?.isConnected ? titleHistory.get(title) : undefined;
+  if (!title || !go) return false;
+  go(step);
+  if (title === field || !title.isConnected) return true;
+  const back = () => {
+    if (!title.isConnected || doc.activeElement === title) return;
+    (title as HTMLElement).focus({ preventScroll: true });
+    doc.getSelection()?.collapse(title, title.childNodes.length);
+  };
+  // At once for iOS, which opens the keyboard only then, and again when the
+  // menu has closed: until then it takes the focus back.
+  back();
+  requestAnimationFrame(back);
+  return true;
 }
 
 /** Whether an input in a title is the ↵ of an on-screen keyboard. */
@@ -685,6 +701,9 @@ export function toggleNodeView({
     // ↵ of an on-screen keyboard, which need not come as a key: a title has
     // one line, and a second one ran into it once saved.
     if (titleEnter(e)) {
+      // Android, the last word still underlined: nothing to prevent, the
+      // break is taken out again below ("input").
+      if (!e.cancelable) return;
       e.preventDefault();
       const pos = getPos();
       if (typeof pos === "number" && editable()) enter(pos);
@@ -697,11 +716,22 @@ export function toggleNodeView({
     if (step === "undo") keepNativeRedo(view);
   });
   title.addEventListener("input", (e) => {
-    if ((e as InputEvent).isComposing) return;
+    const { inputType = "" } = e as InputEvent;
+    const text = title.textContent || "";
+    if (titleEnter(e as InputEvent) || (text.includes("\n") && !inputType.startsWith("insertFrom"))) {
+      title.textContent = text.replace(/\n/g, "");
+      const pos = getPos();
+      if (typeof pos === "number" && editable()) enter(pos);
+      return;
+    }
+    // Also while a word is still being composed: Android's keyboards keep the
+    // last one open, and it was lost when the app was closed then.
     commit();
   });
   title.addEventListener("compositionend", commit);
   title.addEventListener("blur", () => {
+    leftTitle.set(view, title);
+    view.dom.addEventListener("focusin", () => leftTitle.delete(view), { once: true });
     commit();
     const text = String(node.attrs.title ?? "");
     if (title.textContent !== text) title.textContent = text;

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { blockMenuLevel, closeBlockMenu } from "./block-menu";
+import { blockMenuLevel } from "./block-menu";
 import { wholeBar } from "./phone-bar";
 
 // Indent and outdent without a keyboard (#302): "Einrücken" / "Ausrücken"
@@ -209,7 +209,7 @@ test("several chosen list items indent at once and come back with one undo (#302
   } else {
     // Chosen with the keyboard, the menu of the chosen blocks.
     await editor.getByText("Drei", { exact: true }).click();
-    await closeBlockMenu(page);
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Shift+ArrowDown");
     await expect(page.locator(".document-block-marked")).toHaveCount(2);
     await page.keyboard.press("/");

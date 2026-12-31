@@ -41567,7 +41567,7 @@ html.keyboard-docked .app-shell.keyboard-open .main:has(.comments-panel) > .topb
 }
 /* A chat starts below the bar: its name and the newest messages stay in
    view above the message field, also when there are only a few. */
-html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-main {
+html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat-thread) {
   padding-top: var(--keyboard-visible-top, 0px);
 }
 /* A phone or tablet turned while writing, either way: iOS moves the page for
@@ -41577,10 +41577,19 @@ html.keyboard-docked .app-shell.keyboard-open .main-scroll :is(.chat-main, .chat
   padding-bottom: var(--keyboard-cover, 0px);
 }
 /* On a phone held sideways its name makes room: little more than the field
-   fits there. */
+   fits there. A thread one answers in takes the whole width: beside the
+   chat its buttons needed a second row, below the keyboard. */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.keyboard-docked .app-shell.keyboard-open .chat-main > .chat-header {
+  html.keyboard-docked .app-shell.keyboard-open :is(.chat-main, .chat-thread) > .chat-header {
     display: none;
+  }
+  html.keyboard-docked .app-shell.keyboard-open .chat-conversation:has(> .chat-thread:focus-within) {
+    position: relative;
+  }
+  html.keyboard-docked .app-shell.keyboard-open .main-scroll .chat-thread:focus-within {
+    position: absolute;
+    inset: 0;
+    width: auto;
   }
 }
 @media (min-width: 768px) {

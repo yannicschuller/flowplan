@@ -40,7 +40,7 @@ import { confirmAsk } from "../confirm-dialog";
 import { api } from "../ui";
 import { StatusBadge } from "../settings-ui";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
-import { checkGraph, graphFingerprint, issueMessage, newNodeId, workflowGraphSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
+import { checkGraph, graphFingerprint, issueMessage, newNodeId, stableJson, workflowGraphSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
 import { layeredLayout } from "@/lib/whiteboard-autolayout";
 import { freeLabel, orderedNodes, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
 import { useWorkflowDraft } from "./use-draft";
@@ -83,12 +83,13 @@ export type WorkflowViewProps = {
 
 const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]");
 
-// How many nodes and connections differ from the active version.
+// How many nodes and connections differ from the active version, plus one
+// for its settings.
 function changes(draft: WorkflowGraph, active: WorkflowGraph | null) {
   if (!active) return null;
   const a = new Map(active.nodes.map((n) => [n.id, JSON.stringify({ ...n, position: undefined, note: undefined })]));
   const d = new Map(draft.nodes.map((n) => [n.id, JSON.stringify({ ...n, position: undefined, note: undefined })]));
-  let n = 0;
+  let n = stableJson(draft.settings ?? {}) === stableJson(active.settings ?? {}) ? 0 : 1;
   for (const [id, v] of d) if (a.get(id) !== v) n++;
   for (const id of a.keys()) if (!d.has(id)) n++;
   const ae = new Set(active.edges.map((e) => `${e.from.node}:${e.from.port}>${e.to.node}`));

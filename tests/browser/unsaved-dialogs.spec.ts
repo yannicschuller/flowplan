@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { openAdvancedFilter, openView } from "./database-controls";
+import { menuLevel } from "./page-top-bar";
 
 // A dialog that holds unsaved input asks before Escape, its X or a click
 // beside closes it; one nobody touched just closes. One dialog of each part:
@@ -41,7 +42,7 @@ test("a space and a collection ask before their changes go", async ({ page }, in
   const space = `Ungespeichert ${info.project.name} ${Date.now()}`;
   await command({ action: "space.create", workspaceId: boot.workspace.id, name: space });
   await page.goto("/#home");
-  const manage = page.getByRole("dialog", { name: "Bereich verwalten", exact: true });
+  const manage = page.getByRole("dialog", { name: "Bereichseinstellungen", exact: true });
   const name = manage.getByRole("textbox", { name: "Name", exact: true });
   await asks(
     page,
@@ -49,7 +50,7 @@ test("a space and a collection ask before their changes go", async ({ page }, in
       if (info.project.name === "mobile" && !(await page.locator(".app-shell").getAttribute("class"))?.includes("nav-open"))
         await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen", exact: true }).click();
       await page.getByRole("button", { name: `Bereich ${space} verwalten`, exact: true }).click();
-      await page.getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true }).click();
     },
     manage,
     () => name.fill("Halb umbenannt"),
@@ -108,6 +109,7 @@ test("a database's dialogs ask before their changes go", async ({ page }, info) 
     page,
     async () => {
       await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+      await menuLevel(page, "Regeln");
       await page.getByRole("menuitem", { name: /Automationen/ }).click();
     },
     rules,
