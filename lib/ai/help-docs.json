@@ -10837,12 +10837,25 @@
    "anchor": "bereich-als-bibliothek",
    "paragraphs": [
     "Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als Bibliothek: … neben dem Bereich → Bereich bearbeiten … → Als Bibliothek anzeigen. Eine zweite Ordnung gibt es nicht: Die Seiten oben im Bereich sind die Bücher, ihre Unterseiten die Kapitel, deren Unterseiten die Seiten.",
-    "– Seitenleiste: Der Bereich bleibt zugeklappt, darunter steht nur Bibliothek öffnen. Ein Klick auf den Bereichsnamen klappt den Seitenbaum trotzdem auf, zum Umsortieren.",
+    "– Seitenleiste: Der Bereich bleibt zugeklappt. Ein Klick auf seinen Namen öffnet die Bibliothek, der Pfeil davor klappt den Seitenbaum auf und zu, zum Umsortieren. {since=0.17.2}",
     "– Übersicht: Jedes Buch ist eine Kachel mit Symbol, Cover, Zahl der Seiten und letzter Bearbeitung, in der Reihenfolge des Seitenbaums. Ein Klick zeigt das Inhaltsverzeichnis mit zuklappbaren Kapiteln, Lesen beginnen und Weiterlesen (die Seite des Buchs, die du zuletzt geöffnet hast).",
     "– Lesen: Über jeder Seite stehen Buch und Kapitel und Pfeile zur vorherigen und nächsten Seite in Lesereihenfolge, unten führt Weiter zur nächsten.",
     "– Suchen: Das Suchfeld der Bibliothek sucht nur in diesem Bereich.",
     "– Anlegen: Neues Buch in der Übersicht, Neues Kapitel im Buch, + an einem Kapitel für eine Seite.",
     "Du siehst nur Seiten, die du sehen darfst; Journaltage stehen nicht in der Bibliothek. Über die API schaltet space.update mit library die Ansicht um, GET /api/spaces/{spaceId}/library liefert Bücher und Kapitel."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Bibliothek",
+   "heading": "Regale in einem Bereich sammeln",
+   "anchor": "regale-in-einem-bereich-sammeln",
+   "paragraphs": [
+    "Auch ein Unterbereich kann eine Bibliothek sein. So stehen viele Regale in der Seitenleiste zusammen in einem Bereich, zum Beispiel „Bibliotheken“:",
+    "– Lege im übergeordneten Bereich über ⋯ → Unterbereich hinzufügen für jedes Regal einen Unterbereich an.",
+    "– Schalte in seinen Einstellungen unter Lesen und Bibliothek die Option Als Bibliothek anzeigen ein.",
+    "Ein Klick auf den Unterbereich öffnet dann sein Regal statt der Übersichtsseite. In Bibliothek steht es neben allen anderen Regalen, direkt nach dem Bereich, in dem es liegt; Suche, Weiterlesen und die Navigation im Buch gelten auch dort. Der übergeordnete Bereich muss selbst keine Bibliothek sein. Ist er eine, gehören die Seiten eines Unterbereichs trotzdem nicht zu seinen Büchern: Unterbereiche stehen in seiner Übersicht unter Unterbereiche und sind nur dann eigene Regale, wenn du sie dafür einschaltest.",
+    "Einen vorhandenen obersten Bereich in einen anderen zu legen geht bisher nur über die API (space.move mit parentId). In der App legst du den Unterbereich neu an und verschiebst die Bücher dorthin: Seiten auswählen am alten Bereich, dann Verschieben."
    ]
   },
   {
@@ -10878,11 +10891,11 @@
    "anchor": "alle-regale-auf-einen-blick",
    "paragraphs": [
     "Sobald du mindestens einen Bereich als Bibliothek siehst, steht Bibliothek in der Navigation unter Startseite – am Handy unter Navigation. Sie zeigt alle Regale nebeneinander in zwei Gruppen:",
-    "– Meine Regale: deine privaten Bereiche, die als Bibliothek angezeigt werden.",
+    "– Meine Regale: deine privaten Bereiche, die als Bibliothek angezeigt werden, und ihre Unterbereiche mit denselben Rechten.",
     "– Geteilte Regale: Bereiche des Teams und private Bereiche, die mit dir geteilt sind.",
     "Auf breiten Bildschirmen stehen die beiden Gruppen nebeneinander, am Handy untereinander. Jedes Regal zeigt seine Bücher als Kacheln mit Cover oder Symbol, Titel, Zahl der Seiten und Kapitel in einer Reihe, die du seitlich weiterschiebst; nach zwölf Büchern führt Alle n Bücher ins Regal. Ein Klick auf den Namen des Regals öffnet seine Übersicht, Alle Regale führt zurück.",
     "Oben steht Weiterlesen: die Bücher, in denen du zuletzt gelesen hast, mit der Seite, auf der du warst, und ihrer Stelle im Buch („Seite 4 von 37“). Ein Klick öffnet genau diese Seite.",
-    "In der Seitenleiste bleibt alles, wie es war: Bibliotheken sind zugeklappt, mit Bibliothek öffnen darunter. Auch die Befehlspalette kennt Bibliothek öffnen."
+    "In der Seitenleiste bleiben Bibliotheken zugeklappt, ein Klick auf ihren Namen öffnet sie. Die Befehlspalette führt mit Bibliothek öffnen zu allen Regalen."
    ]
   },
   {
@@ -19992,6 +20005,7 @@
     "Unterbereiche gehen höchstens drei Ebenen tief: Bereich → Unterbereich → Unterbereich → Unterbereich. Anlegen darf, wer im übergeordneten Bereich bearbeiten darf. Verschlüsselte Bereiche haben keine Unterbereiche.",
     "In der Seitenleiste steht ein Unterbereich als Ordner mit der Zahl seiner Seiten, darunter seine Seiten und Unterbereiche. Ein Schloss zeigt eigene Rechte. Der Pfeil klappt den Ordner auf und zu, ein Klick auf den Namen öffnet die Übersichtsseite. Öffnest du eine Seite in einem Unterbereich, klappen ihre Ordner auf, und der Pfad oben zeigt Bereich / Unterbereich / Seite.",
     "Gibst du einem Unterbereich unter ⋯ → Bereich bearbeiten … ein Symbol oder eine Farbe, steht es überall statt des Ordners: in der Seitenleiste, im Tab, im Kopf seiner Übersichtsseite und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber. {since=0.13.2}",
+    "Zeig einen Unterbereich in seinen Einstellungen unter Lesen und Bibliothek als Bibliothek, und ein Klick auf seinen Namen öffnet sein Regal statt der Übersichtsseite. So sammelst du viele Regale in einem Bereich. {since=0.17.2}",
     "> Ein Unterbereich in einem Unterbereich öffnet sich mit einem Klick auf seinen Namen als eigene Übersichtsseite. Wie einen Ordner auf- und zuklappen kannst du ihn in der Seitenleiste mit dem Pfeil davor – dann stehen seine Seiten und Unterbereiche direkt darunter."
    ]
   },
@@ -20001,7 +20015,7 @@
    "heading": "Reihenfolge und Menü",
    "anchor": "reihenfolge-und-menue",
    "paragraphs": [
-    "Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs Nach oben oder Nach unten. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht in den Einstellungen des Unterbereichs.",
+    "Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs Nach oben oder Nach unten. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht bisher nur über die API (space.move).",
     "Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit ⋯ an seiner Zeile, mit der Kontextmenü-Taste oder auf dem Handy durch langes Drücken. Es zeigt nur, was du darfst:",
     "– Öffnen und Einstellungen … (wie das Zahnrad auf der Übersichtsseite)",
     "– Neue Seite und Unterbereich hinzufügen in diesem Unterbereich",
@@ -33727,12 +33741,25 @@
    "anchor": "a-space-as-a-library",
    "paragraphs": [
     "For documentation with hundreds of pages, show a space as a library: … next to the space → Edit space … → Show as library. There is no second structure: the pages at the top of the space are the books, their sub-pages the chapters, and theirs the pages.",
-    "– Sidebar: the space stays collapsed with just Open library below it. A click on the space's name still expands the page tree, to reorder pages.",
+    "– Sidebar: the space stays collapsed. A click on its name opens the library, the arrow in front of it expands and collapses the page tree, to reorder pages. {since=0.17.2}",
     "– Overview: every book is a tile with icon, cover, number of pages and last edit, in the order of the page tree. A click shows the table of contents with collapsible chapters, Start reading and Continue reading (the page of the book you opened last).",
     "– Reading: above every page you see its book and chapter and arrows to the previous and next page in reading order; at the bottom Next leads on.",
     "– Search: the library's search field searches only this space.",
     "– Create: New book on the overview, New chapter in a book, + on a chapter for a page.",
     "You see only pages you may see; journal days are not part of the library. Through the API, space.update with library switches the view, and GET /api/spaces/{spaceId}/library returns the books and chapters."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Library",
+   "heading": "Gather shelves in one space",
+   "anchor": "gather-shelves-in-one-space",
+   "paragraphs": [
+    "A sub-space can be a library too. That way many shelves sit together inside one space in the sidebar, for example \"Libraries\":",
+    "– In the parent space, create a sub-space for each shelf with ⋯ → Add sub-space.",
+    "– In its settings, switch on Show as library under Reading and library.",
+    "A click on the sub-space then opens its shelf instead of the overview page. Library lists it beside all other shelves, right after the space it sits in; search, Continue reading and the navigation in a book work there as well. The parent space does not have to be a library itself. If it is one, the pages of a sub-space still do not belong to its books: its overview lists them under Sub-spaces, and each is a shelf of its own only when you switch it on.",
+    "Putting an existing top-level space into another one is only possible through the API so far (space.move with parentId). In the app, create the sub-space and move the books there: Select pages on the old space, then Move."
    ]
   },
   {
@@ -33768,11 +33795,11 @@
    "anchor": "all-shelves-at-a-glance",
    "paragraphs": [
     "As soon as you see at least one space shown as a library, Library appears in the navigation below Home – on a phone under Navigation. It shows all shelves side by side in two groups:",
-    "– My shelves: your private spaces shown as a library.",
+    "– My shelves: your private spaces shown as a library, and their sub-spaces with the same access.",
     "– Shared shelves: the team's spaces and private spaces shared with you.",
     "On wide screens the two groups stand side by side, on a phone one below the other. Each shelf shows its books as tiles with cover or icon, title and the number of pages and chapters, in a row you scroll sideways; after twelve books, All n books leads to the shelf. A click on the shelf's name opens its overview, All shelves leads back.",
     "At the top, Continue reading lists the books you read last, with the page you were on and its place in the book (\"Page 4 of 37\"). A click opens exactly that page.",
-    "The sidebar stays as it was: libraries are collapsed with Open library below them. The command palette knows Open library too."
+    "In the sidebar, libraries stay collapsed and a click on their name opens them. Open library in the command palette leads to all shelves."
    ]
   },
   {
@@ -42882,6 +42909,7 @@
     "Sub-spaces go at most three levels deep: space → sub-space → sub-space → sub-space. Anyone who may edit in the parent space can create one. Encrypted spaces have no sub-spaces.",
     "In the sidebar a sub-space shows as a folder with the number of its pages, its pages and sub-spaces below it. A lock marks own access. The arrow expands and collapses the folder, a click on the name opens the overview page. When you open a page in a sub-space, its folders expand and the path at the top shows Space / Sub-space / Page.",
     "Give a sub-space an icon or a colour under ⋯ → Edit space … and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}",
+    "Show a sub-space as a library in its settings under Reading and library, and a click on its name opens its shelf instead of the overview page. That way you gather many shelves in one space. {since=0.17.2}",
     "> A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below."
    ]
   },
@@ -42891,7 +42919,7 @@
    "heading": "Order and menu",
    "anchor": "order-and-menu",
    "paragraphs": [
-    "The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use Move up or Move down in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; that is done in the sub-space's settings.",
+    "The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use Move up or Move down in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; so far only the API does that (space.move).",
     "Open the menu by right-clicking the sub-space, with ⋯ on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:",
     "– Open and Settings… (like the gear on the overview page)",
     "– New page and Add sub-space in this sub-space",

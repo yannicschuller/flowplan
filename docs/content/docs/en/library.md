@@ -12,13 +12,24 @@ For knowledge with hundreds of pages – handbooks, policies, documentation – 
 
 For documentation with hundreds of pages, show a space as a **library**: `…` next to the space → **Edit space …** → **Show as library**. There is no second structure: the pages at the top of the space are the **books**, their sub-pages the **chapters**, and theirs the **pages**.
 
-- **Sidebar:** the space stays collapsed with just **Open library** below it. A click on the space's name still expands the page tree, to reorder pages.
+- **Sidebar:** the space stays collapsed. A click on its name opens the library, the arrow in front of it expands and collapses the page tree, to reorder pages. {since=0.17.2}
 - **Overview:** every book is a tile with icon, cover, number of pages and last edit, in the order of the page tree. A click shows the table of contents with collapsible chapters, **Start reading** and **Continue reading** (the page of the book you opened last).
 - **Reading:** above every page you see its book and chapter and arrows to the previous and next page in reading order; at the bottom **Next** leads on.
 - **Search:** the library's search field searches only this space.
 - **Create:** **New book** on the overview, **New chapter** in a book, **+** on a chapter for a page.
 
 You see only pages you may see; journal days are not part of the library. Through the API, `space.update` with `library` switches the view, and `GET /api/spaces/{spaceId}/library` returns the books and chapters.
+
+## Gather shelves in one space {since=0.17.2}
+
+A [sub-space](/subspaces) can be a library too. That way many shelves sit together inside one space in the sidebar, for example "Libraries":
+
+1. In the parent space, create a sub-space for each shelf with **⋯ → Add sub-space**.
+2. In its settings, switch on **Show as library** under **Reading and library**.
+
+A click on the sub-space then opens its shelf instead of the overview page. **Library** lists it beside all other shelves, right after the space it sits in; search, **Continue reading** and the navigation in a book work there as well. The parent space does not have to be a library itself. If it is one, the pages of a sub-space still do not belong to its books: its overview lists them under **Sub-spaces**, and each is a shelf of its own only when you switch it on.
+
+Putting an existing top-level space into another one is only possible through the API so far (`space.move` with `parentId`). In the app, create the sub-space and move the books there: **Select pages** on the old space, then **Move**.
 
 ## A workspace as a library {since=0.12.0}
 
@@ -45,14 +56,14 @@ The window for new pages keeps its place while you type: it stays anchored at th
 
 As soon as you see at least one space shown as a library, **Library** appears in the navigation below **Home** – on a phone under **Navigation**. It shows all shelves side by side in two groups:
 
-- **My shelves:** your private spaces shown as a library.
+- **My shelves:** your private spaces shown as a library, and their sub-spaces with the same access.
 - **Shared shelves:** the team's spaces and private spaces shared with you.
 
 On wide screens the two groups stand side by side, on a phone one below the other. Each shelf shows its books as tiles with cover or icon, title and the number of pages and chapters, in a row you scroll sideways; after twelve books, **All n books** leads to the shelf. A click on the shelf's name opens its overview, **All shelves** leads back.
 
 At the top, **Continue reading** lists the books you read last, with the page you were on and its place in the book ("Page 4 of 37"). A click opens exactly that page.
 
-The sidebar stays as it was: libraries are collapsed with **Open library** below them. The command palette knows **Open library** too.
+In the sidebar, libraries stay collapsed and a click on their name opens them. **Open library** in the command palette leads to all shelves.
 
 ## Search all shelves {since=0.11.0}
 

@@ -4028,6 +4028,12 @@ export default function WorkspaceApp({
   // The library shown (#329) and the library the open page belongs to (its
   // book navigation): only spaces switched to "Als Bibliothek anzeigen".
   const librarySpace = screen === "library" && libraryPlace ? boot.spaces.find((sp) => sp.id === libraryPlace.spaceId && !sp.deleted_at) : undefined;
+  // A sub-space shown as a library has the library as its overview (#2014):
+  // its own address (an old link, or switched on right there) leads on.
+  const overviewLibrary = screen === "subspace" && !!subspaceId && boot.spaces.some((sp) => sp.id === subspaceId && sp.library && !sp.deleted_at);
+  useEffect(() => {
+    if (overviewLibrary && subspaceId) location.replace(`#${libraryHash(subspaceId)}`);
+  }, [overviewLibrary, subspaceId]);
   // "Bibliothek" in the main navigation: once a space one sees is a library.
   const hasLibrary = boot.spaces.some((sp) => sp.library && !sp.deleted_at);
   // Shelves whose access the person may change ("Wer sieht dieses Regal?").
@@ -4582,12 +4588,13 @@ export default function WorkspaceApp({
   useEffect(() => {
     // Not a library (#329): its book navigation leads on, the tree stays folded.
     if (openSpaceId && !boot.spaces.find((sp) => sp.id === openSpaceId)?.library) foldSpace(openSpaceId, false);
-    // In a sub-space (#818): its folders and the space it sits in open too.
+    // In a sub-space (#818): its folders and the space it sits in open too,
+    // so a library among them is in sight – its own tree stays folded.
     const open = boot.spaces.find((sp) => sp.id === openSpaceId);
     if (open?.parent_id) {
       const chain = [open, ...spaceAncestors(boot.spaces, open)];
       const top = chain[chain.length - 1];
-      folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
+      folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id && !sp.library).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSpaceId]);
@@ -6036,7 +6043,7 @@ export default function WorkspaceApp({
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
                 onOpen={() => openSubspace(sub.id)}
-                selected={screen === "subspace" && subspaceId === sub.id}
+                selected={(screen === "subspace" && subspaceId === sub.id) || (screen === "library" && libraryPlace?.spaceId === sub.id)}
                 className="subspace-row"
                 badge={
                   <>
@@ -6189,13 +6196,18 @@ export default function WorkspaceApp({
       key: `space:${sp.id}`,
       title: sp.name,
       icon: "folder",
-      hash: `#${subspaceHash(sp.id)}`,
+      hash: `#${sp.library ? libraryHash(sp.id) : subspaceHash(sp.id)}`,
       current: current && i === all.length - 1,
     }));
   }
-  // Opening a sub-space: its overview, or the page chosen as overview.
+  // Opening a sub-space: its overview, or the page chosen as overview; one
+  // shown as a library opens as its shelf (#2014).
   function openSubspace(id: string) {
     const sub = boot.spaces.find((sp) => sp.id === id);
+    if (sub?.library) {
+      location.hash = libraryHash(id);
+      return;
+    }
     if (sub?.overview === "page" && sub.overview_page && activePages.some((p) => p.id === sub.overview_page)) {
       void openPage(sub.overview_page);
       return;
@@ -7853,12 +7865,33 @@ export default function WorkspaceApp({
             .filter((space) => spaceMatches(space.id))
             .map((space, spaceIndex, shownSpaces) => {
               // While filtering every space with a match stays open.
-              // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
+              // A library (#329) starts folded: its name opens it, the arrow
+              // before it folds the tree (#2014).
               const library = !!space.library,
                 folded = library ? !folds.has(`so:${space.id}`) : folds.has(`s:${space.id}`),
                 spaceClosed = !filterMatches && folded,
                 spaceOrder = rootSpaces(boot.spaces).map((s) => s.id),
-                reorderable = canReorderSpaces && !filterMatches;
+                reorderable = canReorderSpaces && !filterMatches,
+                foldLabel = spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`),
+                foldArrow = <CaretRight size={10} className="space-caret" aria-hidden="true" />,
+                spaceName = (
+                  <>
+                    {/* A quiet tree shows only a symbol someone chose (#1704). */}
+                    {library && !hasOwnSpaceIcon(space) ? (
+                      <span className="space-icon space-color-none" aria-hidden="true">
+                        <Books size={15} />
+                      </span>
+                    ) : (!ui.quietTree || hasOwnSpaceIcon(space)) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
+                    {(space as { encrypted?: number }).encrypted ? (
+                      <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
+                    ) : space.visibility === "private" && (
+                      <Lock size={12} aria-label={t("Privater Bereich", "Private space")} />
+                    )}{" "}
+                    <span className="space-name" title={space.name}>
+                      {space.name}
+                    </span>
+                  </>
+                );
               return (
             <section
               className={`nav-section${spaceDrop?.id === space.id ? ` space-drop-${spaceDrop.placement}` : ""}${spaceClosed ? " space-collapsed" : ""}${fileDrop === `s:${space.id}` ? " space-file-drop" : ""}`}
@@ -7919,24 +7952,28 @@ export default function WorkspaceApp({
               >
                 <button
                   type="button"
-                  className="space-toggle"
+                  className={`space-toggle${library ? " space-fold" : ""}`}
                   aria-expanded={!spaceClosed}
                   aria-controls={`space-tree-${space.id}`}
-                  title={spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`)}
+                  aria-label={library ? foldLabel : undefined}
+                  title={foldLabel}
                   onClick={() => foldSpace(space.id, !folded)}
                 >
-                  <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  {/* A quiet tree shows only a symbol someone chose (#1704). */}
-                  {(!ui.quietTree || hasOwnSpaceIcon(space)) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
-                  {(space as { encrypted?: number }).encrypted ? (
-                    <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
-                  ) : space.visibility === "private" && (
-                    <Lock size={12} aria-label={t("Privater Bereich", "Private space")} />
-                  )}{" "}
-                  <span className="space-name" title={space.name}>
-                    {space.name}
-                  </span>
+                  {foldArrow}
+                  {!library && spaceName}
                 </button>
+                {library && (
+                  // Not draggable itself: the title around it is (reordering).
+                  <a
+                    className={`space-toggle space-open${screen === "library" && libraryPlace?.spaceId === space.id ? " selected" : ""}`}
+                    href={`#${libraryHash(space.id)}`}
+                    draggable={false}
+                    aria-current={screen === "library" && libraryPlace?.spaceId === space.id && !libraryPlace.bookId ? "page" : undefined}
+                    onClick={() => closeNav()}
+                  >
+                    {spaceName}
+                  </a>
+                )}
                 {/* The tools wrap under a long name instead of squeezing it; Export
                     is in the … menu (#674), one icon fewer to wrap. */}
                 <span className="nav-section-tools">
@@ -8110,17 +8147,6 @@ export default function WorkspaceApp({
                   )}
                 </span>
               </div>
-              {library && !filterMatches && (
-                <a
-                  className={`favorite-nav library-nav${screen === "library" && libraryPlace?.spaceId === space.id ? " selected" : ""}`}
-                  href={`#${libraryHash(space.id)}`}
-                  aria-current={screen === "library" && libraryPlace?.spaceId === space.id && !libraryPlace.bookId ? "page" : undefined}
-                  onClick={() => closeNav()}
-                >
-                  <Books size={16} aria-hidden />
-                  <span>{t("Bibliothek öffnen", "Open library")}</span>
-                </a>
-              )}
               {/* Folding keeps the tree mounted only while open. */}
               <Collapse open={!spaceClosed} className="space-tree">
                 {!spaceClosed ? (
@@ -9768,7 +9794,7 @@ export default function WorkspaceApp({
               pages={activePages}
             />
           )}
-          {screen === "subspace" &&
+          {screen === "subspace" && !overviewLibrary &&
             (() => {
               const sub = subspaceId ? boot.spaces.find((sp) => sp.id === subspaceId && !sp.deleted_at) : undefined;
               if (!sub) return <div className="loading-content">{t("Unterbereich nicht verfügbar.", "Sub-space not available.")}</div>;
@@ -9811,13 +9837,14 @@ export default function WorkspaceApp({
             (librarySpace ? (
               <LibraryView
                 space={librarySpace}
+                subspaces={childSpaces(boot.spaces, librarySpace.id)}
                 pages={activePages}
                 bookId={libraryPlace?.bookId ?? null}
                 chapterId={libraryPlace?.chapterId ?? null}
                 workspaceId={boot.workspace.id}
                 visits={boot.recentVisits || []}
                 clock={clock}
-                canEdit={canCreate}
+                canEdit={writesIn(librarySpace.id)}
                 onCreate={(parentId, title) => createLibraryPage(librarySpace.id, parentId, title)}
                 onRename={(pageId, title) => act({ action: "page.update", pageId, patch: { title } })}
                 userId={boot.user.id}

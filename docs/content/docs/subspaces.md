@@ -21,12 +21,14 @@ In der Seitenleiste steht ein Unterbereich als Ordner mit der Zahl seiner Seiten
 
 Gibst du einem Unterbereich unter **⋯ → Bereich bearbeiten …** ein Symbol oder eine Farbe, steht es überall statt des Ordners: in der Seitenleiste, im Tab, im Kopf seiner Übersichtsseite und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber. {since=0.13.2}
 
+Zeig einen Unterbereich in seinen Einstellungen unter **Lesen und Bibliothek** als [Bibliothek](/library#regale-in-einem-bereich-sammeln), und ein Klick auf seinen Namen öffnet sein Regal statt der Übersichtsseite. So sammelst du viele Regale in einem Bereich. {since=0.17.2}
+
 > [!TIP]
 > Ein Unterbereich in einem Unterbereich öffnet sich mit einem Klick auf seinen Namen als eigene Übersichtsseite. Wie einen Ordner auf- und zuklappen kannst du ihn in der Seitenleiste mit dem Pfeil davor – dann stehen seine Seiten und Unterbereiche direkt darunter.
 
 ## Reihenfolge und Menü {since=0.13.2}
 
-Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs **Nach oben** oder **Nach unten**. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht in den Einstellungen des Unterbereichs.
+Die Unterbereiche eines Bereichs stehen in der Seitenleiste in einer Reihenfolge, die alle sehen – auf der Übersichtsseite darüber ebenso. Zieh einen Unterbereich mit der Maus über oder unter einen anderen im selben Bereich; eine Linie zeigt, wo er landet. Oder nimm im Menü des Unterbereichs **Nach oben** oder **Nach unten**. Umsortieren darf, wer im übergeordneten Bereich bearbeiten darf – wie bei Seiten. In einen anderen Bereich verschiebt das Ziehen nicht; das geht bisher nur über die API (`space.move`).
 
 Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an seiner Zeile, mit der Kontextmenü-Taste oder auf dem Handy durch langes Drücken. Es zeigt nur, was du darfst:
 

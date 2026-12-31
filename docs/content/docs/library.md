@@ -12,13 +12,24 @@ Für Wissen mit Hunderten Seiten – Handbücher, Richtlinien, Dokumentation –
 
 Für Dokumentation mit Hunderten Seiten zeigst du einen Bereich als **Bibliothek**: `…` neben dem Bereich → **Bereich bearbeiten …** → **Als Bibliothek anzeigen**. Eine zweite Ordnung gibt es nicht: Die Seiten oben im Bereich sind die **Bücher**, ihre Unterseiten die **Kapitel**, deren Unterseiten die **Seiten**.
 
-- **Seitenleiste:** Der Bereich bleibt zugeklappt, darunter steht nur **Bibliothek öffnen**. Ein Klick auf den Bereichsnamen klappt den Seitenbaum trotzdem auf, zum Umsortieren.
+- **Seitenleiste:** Der Bereich bleibt zugeklappt. Ein Klick auf seinen Namen öffnet die Bibliothek, der Pfeil davor klappt den Seitenbaum auf und zu, zum Umsortieren. {since=0.17.2}
 - **Übersicht:** Jedes Buch ist eine Kachel mit Symbol, Cover, Zahl der Seiten und letzter Bearbeitung, in der Reihenfolge des Seitenbaums. Ein Klick zeigt das Inhaltsverzeichnis mit zuklappbaren Kapiteln, **Lesen beginnen** und **Weiterlesen** (die Seite des Buchs, die du zuletzt geöffnet hast).
 - **Lesen:** Über jeder Seite stehen Buch und Kapitel und Pfeile zur vorherigen und nächsten Seite in Lesereihenfolge, unten führt **Weiter** zur nächsten.
 - **Suchen:** Das Suchfeld der Bibliothek sucht nur in diesem Bereich.
 - **Anlegen:** **Neues Buch** in der Übersicht, **Neues Kapitel** im Buch, **+** an einem Kapitel für eine Seite.
 
 Du siehst nur Seiten, die du sehen darfst; Journaltage stehen nicht in der Bibliothek. Über die API schaltet `space.update` mit `library` die Ansicht um, `GET /api/spaces/{spaceId}/library` liefert Bücher und Kapitel.
+
+## Regale in einem Bereich sammeln {since=0.17.2}
+
+Auch ein [Unterbereich](/subspaces) kann eine Bibliothek sein. So stehen viele Regale in der Seitenleiste zusammen in einem Bereich, zum Beispiel „Bibliotheken“:
+
+1. Lege im übergeordneten Bereich über **⋯ → Unterbereich hinzufügen** für jedes Regal einen Unterbereich an.
+2. Schalte in seinen Einstellungen unter **Lesen und Bibliothek** die Option **Als Bibliothek anzeigen** ein.
+
+Ein Klick auf den Unterbereich öffnet dann sein Regal statt der Übersichtsseite. In **Bibliothek** steht es neben allen anderen Regalen, direkt nach dem Bereich, in dem es liegt; Suche, **Weiterlesen** und die Navigation im Buch gelten auch dort. Der übergeordnete Bereich muss selbst keine Bibliothek sein. Ist er eine, gehören die Seiten eines Unterbereichs trotzdem nicht zu seinen Büchern: Unterbereiche stehen in seiner Übersicht unter **Unterbereiche** und sind nur dann eigene Regale, wenn du sie dafür einschaltest.
+
+Einen vorhandenen obersten Bereich in einen anderen zu legen geht bisher nur über die API (`space.move` mit `parentId`). In der App legst du den Unterbereich neu an und verschiebst die Bücher dorthin: **Seiten auswählen** am alten Bereich, dann **Verschieben**.
 
 ## Arbeitsbereich als Bibliothek {since=0.12.0}
 
@@ -45,14 +56,14 @@ Das Fenster für neue Seiten behält beim Tippen seinen Platz: Es hängt am ober
 
 Sobald du mindestens einen Bereich als Bibliothek siehst, steht **Bibliothek** in der Navigation unter **Startseite** – am Handy unter **Navigation**. Sie zeigt alle Regale nebeneinander in zwei Gruppen:
 
-- **Meine Regale:** deine privaten Bereiche, die als Bibliothek angezeigt werden.
+- **Meine Regale:** deine privaten Bereiche, die als Bibliothek angezeigt werden, und ihre Unterbereiche mit denselben Rechten.
 - **Geteilte Regale:** Bereiche des Teams und private Bereiche, die mit dir geteilt sind.
 
 Auf breiten Bildschirmen stehen die beiden Gruppen nebeneinander, am Handy untereinander. Jedes Regal zeigt seine Bücher als Kacheln mit Cover oder Symbol, Titel, Zahl der Seiten und Kapitel in einer Reihe, die du seitlich weiterschiebst; nach zwölf Büchern führt **Alle n Bücher** ins Regal. Ein Klick auf den Namen des Regals öffnet seine Übersicht, **Alle Regale** führt zurück.
 
 Oben steht **Weiterlesen**: die Bücher, in denen du zuletzt gelesen hast, mit der Seite, auf der du warst, und ihrer Stelle im Buch („Seite 4 von 37“). Ein Klick öffnet genau diese Seite.
 
-In der Seitenleiste bleibt alles, wie es war: Bibliotheken sind zugeklappt, mit **Bibliothek öffnen** darunter. Auch die Befehlspalette kennt **Bibliothek öffnen**.
+In der Seitenleiste bleiben Bibliotheken zugeklappt, ein Klick auf ihren Namen öffnet sie. Die Befehlspalette führt mit **Bibliothek öffnen** zu allen Regalen.
 
 ## In allen Regalen suchen {since=0.11.0}
 

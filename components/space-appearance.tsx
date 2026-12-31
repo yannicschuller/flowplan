@@ -2,7 +2,7 @@
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { useRef, useState } from "react";
-import { FolderSimple, ImageSquare, Trash } from "@phosphor-icons/react";
+import { Books, FolderSimple, ImageSquare, Trash } from "@phosphor-icons/react";
 import { DEFAULT_SPACE_ICON, spaceColors, spaceImage } from "@/lib/space-appearance";
 import { hasOwnSpaceIcon } from "@/lib/subspace-tree";
 import { PageIcon } from "./ui";
@@ -41,18 +41,19 @@ export function SpaceIcon({
   );
 }
 // A sub-space (#818, #858): its own symbol from its settings (and its
-// colour), else the folder – in the sidebar, the tabs, its overview and
+// colour), else the folder, or books when it is shown as a library – in the sidebar, the tabs, its overview and
 // the cards and lists of the space it sits in.
 export function SubspaceIcon({
   space,
   size = 17,
   className = "",
 }: {
-  space: { icon?: string | null; icon_color?: string | null };
+  space: { icon?: string | null; icon_color?: string | null; library?: number | boolean | null };
   size?: number;
   className?: string;
 }) {
-  if (!hasOwnSpaceIcon(space)) return <FolderSimple size={size} className={`subspace-folder-icon ${className}`.trim()} aria-hidden />;
+  const Default = space.library ? Books : FolderSimple;
+  if (!hasOwnSpaceIcon(space)) return <Default size={size} className={`subspace-folder-icon ${className}`.trim()} aria-hidden />;
   return <SpaceIcon icon={space.icon!} color={space.icon_color ?? "none"} size={size} className={`subspace-own-icon ${className}`.trim()} />;
 }
 export function SpaceAppearance({

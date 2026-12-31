@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Unterbereiche lassen sich als Bibliothek anzeigen: So sammelst du viele Regale in einem Bereich. In der Seitenleiste öffnet ein Klick auf den Namen die Bibliothek, der Pfeil klappt den Seitenbaum auf; die Zeile „Bibliothek öffnen“ entfällt.",
+  "en": "Sub-spaces can be shown as a library, so many shelves fit inside one space. In the sidebar a click on the name opens the library and the arrow expands the page tree; the line “Open library” is gone.",
+  "fr": "Les sous-espaces peuvent s’afficher comme bibliothèque : regroupez ainsi de nombreuses étagères dans un espace. Dans la barre latérale, un clic sur le nom ouvre la bibliothèque et la flèche déplie les pages ; la ligne « Ouvrir la bibliothèque » disparaît.",
+  "zh": "子空间也可以显示为书库，从而把多个书架集中到一个空间中。在侧边栏中，点击名称即可打开书库，箭头用于展开页面树；“打开书库”一行已移除。",
+  "issues": [
+    2014
+  ]
+}

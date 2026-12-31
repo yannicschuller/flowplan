@@ -21,12 +21,14 @@ In the sidebar a sub-space shows as a folder with the number of its pages, its p
 
 Give a sub-space an icon or a colour under **⋯ → Edit space …** and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}
 
+Show a sub-space as a [library](/library#gather-shelves-in-one-space) in its settings under **Reading and library**, and a click on its name opens its shelf instead of the overview page. That way you gather many shelves in one space. {since=0.17.2}
+
 > [!TIP]
 > A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below.
 
 ## Order and menu {since=0.13.2}
 
-The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; that is done in the sub-space's settings.
+The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; so far only the API does that (`space.move`).
 
 Open the menu by right-clicking the sub-space, with **⋯** on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:
 

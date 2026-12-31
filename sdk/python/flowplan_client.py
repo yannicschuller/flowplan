@@ -367,7 +367,7 @@ Space = TypedDict("Space", {
     "name": Required[str],
     "icon": Required[str],
     "icon_color": str,
-    "library": Literal[0, 1],  # 1: shown as a library (books, chapters, pages) instead of its whole page tree in the sidebar
+    "library": Literal[0, 1],  # 1: shown as a library (books, chapters, pages); its name in the sidebar opens the library
     "visibility": Required[Literal["team", "private"]],
     "owner_id": Required[str],
     "deleted_at": Optional[str],
@@ -381,7 +381,7 @@ Space = TypedDict("Space", {
 }, total=False)
 
 LibraryOverview = TypedDict("LibraryOverview", {
-    "personal": Required[list[dict[str, Any]]],  # Your own private library spaces
+    "personal": Required[list[dict[str, Any]]],  # Your own private library spaces and the sub-spaces with their access
     "shared": Required[list[dict[str, Any]]],  # Team library spaces and private ones shared with you
     "continueReading": Required[list[dict[str, Any]]],
 }, total=False)
@@ -1968,7 +1968,7 @@ CommandSpaceMoveResult = TypedDict("CommandSpaceMoveResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Change a space's name, visibility, look, library view or how its pages open. Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – with a single “Open library” entry in the sidebar instead of the whole page tree.
+# Change a space's name, visibility, look, library view or how its pages open. Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – whose name in the sidebar opens the library, its page tree folded. A sub-space can be one too, whatever its parent is.
 CommandSpaceUpdate = TypedDict("CommandSpaceUpdate", {
     "action": Required[Literal["space.update"]],
     "spaceId": Required[str],

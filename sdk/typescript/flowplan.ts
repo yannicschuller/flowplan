@@ -392,7 +392,7 @@ export type Space = {
   name: string;
   icon: string;
   icon_color?: string;
-  /** 1: shown as a library (books, chapters, pages) instead of its whole page tree in the sidebar */
+  /** 1: shown as a library (books, chapters, pages); its name in the sidebar opens the library */
   library?: 0 | 1;
   visibility: "team" | "private";
   owner_id: string;
@@ -414,7 +414,7 @@ export type Space = {
 };
 
 export type LibraryOverview = {
-  /** Your own private library spaces */
+  /** Your own private library spaces and the sub-spaces with their access */
   personal: ({
     id: string;
     name: string;
@@ -3195,7 +3195,7 @@ export type CommandSpaceMoveResult = {
   ok: true;
 };
 
-/** Change a space's name, visibility, look, library view or how its pages open. Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – with a single “Open library” entry in the sidebar instead of the whole page tree. */
+/** Change a space's name, visibility, look, library view or how its pages open. Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – whose name in the sidebar opens the library, its page tree folded. A sub-space can be one too, whatever its parent is. */
 export type CommandSpaceUpdate = {
   action: "space.update";
   spaceId: string;
