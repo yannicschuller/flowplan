@@ -2,11 +2,14 @@
 // DOM, and for the blocks that changed only (lib/html-writer.ts, stateHtml()).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
 import * as Y from "yjs";
 import { DOMSerializer, Fragment, Node as PMNode, type Attrs, type Mark, type NodeType } from "@tiptap/pm/model";
 import { documentSchema } from "../lib/document-schema";
 import { cleanHtml, htmlState, jsonHtml, stateHtml } from "../lib/document-server";
+import { htmlWriter } from "../lib/html-writer";
 
 const schema = documentSchema();
 const window = new Window();
@@ -148,5 +151,60 @@ test("the state writes the HTML that goes through the sanitizer as one", () => {
   const doc = opened(html);
   assert.equal(stateHtml(doc, "sanitized"), whole(doc));
   assert.equal(cleanHtml(stateHtml(doc, "sanitized")), stateHtml(doc, "sanitized"));
+  doc.destroy();
+});
+
+test("a document nested deeper than the limit is saved as its text as a whole, save after save", () => {
+  const doc = opened("<p>vor</p><p>nach</p>");
+  const body = doc.getXmlFragment("default");
+  const edge = (body.get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  // Two elements per level (lib/html-nesting.ts MAX_HTML_DEPTH).
+  let into: Y.XmlFragment = body;
+  for (let i = 0; i < 1010; i++) {
+    const toggle = new Y.XmlElement("toggle");
+    into.insert(i ? 0 : 1, [toggle]);
+    into = toggle;
+  }
+  into.insert(0, [new Y.XmlElement("paragraph")]);
+  for (const typed of ["", "neu ", "ganz "]) {
+    // Only a block beside the deep one changes.
+    edge.insert(0, typed);
+    const html = stateHtml(doc, "deep");
+    assert.equal(html, whole(doc));
+    assert.equal(html.split("<").length, 3, "one paragraph");
+  }
+  doc.destroy();
+});
+
+test("the writer takes any depth", () => {
+  const { document, root } = htmlWriter((css) => css);
+  let into = root as unknown as HTMLElement;
+  for (let i = 0; i < 20_000; i++) into = into.appendChild(document.createElement("div"));
+  into.appendChild(document.createTextNode("a & b"));
+  assert.equal(root.innerHTML, `${"<div>".repeat(20_000)}a &amp; b${"</div>".repeat(20_000)}`);
+});
+
+test("what is kept of a save is its blocks, not the text they were cut out of", () => {
+  setFlagsFromString("--expose-gc");
+  const collect = runInNewContext("gc") as () => void;
+  const used = () => (collect(), process.memoryUsage().heapUsed);
+  const long = "Wort ".repeat(300);
+  const doc = opened("");
+  const body = doc.getXmlFragment("default");
+  const paragraph = (text: string) => {
+    const block = new Y.XmlElement("paragraph");
+    block.insert(0, [new Y.XmlText(text)]);
+    return block;
+  };
+  // Every save leaves one block of the one before and replaces the others.
+  const round = (n: number) => {
+    body.delete(n, body.length - n);
+    body.insert(n, [paragraph(`bleibt ${n}`), ...Array.from({ length: 200 }, (_, i) => paragraph(`${n} ${i} ${long}`))]);
+    stateHtml(doc, "kept");
+  };
+  round(0);
+  const before = used();
+  for (let n = 1; n <= 30; n++) round(n);
+  assert.ok(used() - before < 4_000_000, `${used() - before} bytes more`);
   doc.destroy();
 });

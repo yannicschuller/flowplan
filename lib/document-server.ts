@@ -845,7 +845,8 @@ type BlockJson = Record<string, unknown>;
 // While people write, one document is saved again and again with one block
 // changed: the HTML of its blocks as of the last save, by their content. What
 // a block becomes depends on nothing but its content, so nothing here can be
-// out of date.
+// out of date. (Except in a document nested too deep, lib/html-nesting.ts:
+// that one is written as a whole.)
 const SAVED_CHARACTERS = 20_000_000;
 const SAVED_MINUTES = 10;
 const saved = new Map<string, { blocks: Map<string, string>; size: number; at: number }>();
@@ -868,7 +869,11 @@ function savedHtml(key: string, blocks: BlockJson[]) {
     // Cleaned in one go (each call costs) and taken apart again between the
     // blocks, by a text that cannot be in the document.
     const cut = randomUUID();
-    const parts = cleanHtml([...changed.values()].map((block) => jsonHtml({ type: "doc", content: [block] })).join(cut)).split(cut);
+    const html = [...changed.values()].map((block) => jsonHtml({ type: "doc", content: [block] })).join(cut);
+    // Nested too deep: of the whole document only the text is kept then.
+    if (shallowHtml(html) !== html) return null;
+    // Copied: a part cut out of a text keeps all of that text in memory.
+    const parts = JSON.parse(JSON.stringify(cleanHtml(html).split(cut))) as string[];
     if (parts.length !== changed.size) return null;
     [...changed.keys()].forEach((content, i) => now.set(content, parts[i]));
   }
