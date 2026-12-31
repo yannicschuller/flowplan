@@ -308,7 +308,7 @@ test("frames: encoding, masking, limits", () => {
   }
 });
 
-test("frames in tiny pieces: read the same, without keeping the memory of every read", () => {
+test("frames in tiny pieces: read the same, without keeping the memory of every read", async () => {
   const data = randomBytes(5000);
   const mask = Buffer.from([9, 8, 7, 6]);
   const header = Buffer.from([0x82, 0xfe, data.length >> 8, data.length & 255]);
@@ -327,20 +327,25 @@ test("frames in tiny pieces: read the same, without keeping the memory of every 
     const big = `2 ${data.toString("hex")}`;
     assert.deepEqual(got, [big, `9 ${Buffer.from("hi").toString("hex")}`, big, big], `pieces of ${size}`);
   }
-  // 400 reads of 64 KiB that brought one byte each.
+  // 400 reads of 64 KiB that brought one byte each: the memory of hardly any
+  // is still reachable. Not by process.memoryUsage(): V8 frees such memory on
+  // a thread of its own, after the collection, and counts it until then.
   setFlagsFromString("--expose-gc");
   const gc = runInNewContext("gc") as () => void;
   const reader = new relay.FrameReader();
-  gc();
-  const before = process.memoryUsage().arrayBuffers;
+  const reads: WeakRef<ArrayBuffer>[] = [];
   reader.push(Buffer.from([0x82, 0xfe, 0xff, 0xff]));
   for (let i = 0; i < 400; i++) {
-    reader.push(Buffer.from(new ArrayBuffer(65536), 0, 1));
+    const read = new ArrayBuffer(65536);
+    reads.push(new WeakRef(read));
+    reader.push(Buffer.from(read, 0, 1));
     assert.equal(reader.next(), null);
   }
+  // A WeakRef keeps its target until the task that made it is over.
+  await new Promise((done) => setImmediate(done));
   gc();
-  const held = process.memoryUsage().arrayBuffers - before;
-  assert.ok(held < 4 * 1024 * 1024, `${held} bytes held for 404`);
+  const held = reads.filter((read) => read.deref()).length;
+  assert.ok(held < 5, `the memory of ${held} of 400 reads is held`);
   assert.equal(reader.next(), null);
 });
 
