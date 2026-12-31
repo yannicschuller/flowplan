@@ -63,7 +63,8 @@ The misses that came back in review and CI again and again:
   `tests/css-tokens.test.ts`.
 - A `<label>` inside a component inherits the global `label { flex-direction: column;
   margin-bottom: 18px }`: override it where the label is a row or sits in a toolbar.
-- Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts), so the PR's
+- Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts, new ones in
+  scripts/gallery/scenes/), so the PR's
   screenshots show them.
 - Browser specs never depend on today's date (weekday, month end, "today" in a calendar).
 - A change to phone-only behaviour: review the `mobile` project's specs too. Specs can run

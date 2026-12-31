@@ -35,7 +35,7 @@ test("every component with a dialog, menu or popover has a gallery scene", () =>
   assert.deepEqual(
     missing,
     [],
-    `These components render a dialog, menu or popover but no gallery scene shows them – add a gallery scene (scripts/gallery/scenes.ts, with covers: ["${missing[0]}"]) or list it in ${UNCOVERED_FILE}:\n  ${missing.join("\n  ")}`,
+    `These components render a dialog, menu or popover but no gallery scene shows them – add a gallery scene (scripts/gallery/scenes, with covers: ["${missing[0]}"]) or list it in ${UNCOVERED_FILE}:\n  ${missing.join("\n  ")}`,
   );
 });
 
@@ -56,6 +56,7 @@ test("gallery scenes have unique ids and cover files that exist", () => {
 // Started before the click that causes it and awaited after: when the click
 // fails, its own timeout rejects unhandled, which ended the nightly run twice.
 test("gallery scenes wait for an event together with what causes it", () => {
-  const source = readFileSync("scripts/gallery/scenes.ts", "utf8");
+  const files = ["scripts/gallery/scenes.ts", ...readdirSync("scripts/gallery/scenes").map((f) => `scripts/gallery/scenes/${f}`)];
+  const source = files.map((f) => readFileSync(f, "utf8")).join("\n");
   assert.deepEqual(source.match(/const \w+ = page\.waitFor(?:Event|Response|Request)\(.*/g) ?? [], [], "Use Promise.all([page.waitForEvent(…), <the click>])");
 });
