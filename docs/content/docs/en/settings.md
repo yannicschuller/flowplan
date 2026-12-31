@@ -79,7 +79,7 @@ Hidden places stay reachable through the [quick search](/search-and-notification
 
 ## Single-key shortcuts {since=0.17.2}
 
-With speech input, or after a slip of the hand, a single letter can trigger something, such as <kbd>E</kbd> in [Mail](/mail-client). Then switch off **Single-key shortcuts** in the [shortcut overview](/keyboard-shortcuts#your-own-shortcuts) under **Everywhere**: letters, digits and punctuation on their own no longer trigger anything outside text fields, nor does <kbd>G</kbd>, then <kbd>T</kbd>. Combinations with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, the space bar, <kbd>Enter</kbd>, <kbd>Esc</kbd>, the arrow keys and <kbd>Delete</kbd> keep working. Applies on all devices.
+With speech input or a slip, a single letter can trigger something, such as <kbd>E</kbd> in [Mail](/mail-client). Then switch off **Single-key shortcuts** in the [shortcut overview](/keyboard-shortcuts#your-own-shortcuts) under **Everywhere**: letters, digits and punctuation alone then do nothing outside text fields, nor does <kbd>G</kbd>, then <kbd>T</kbd>. Combinations with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, the space bar, <kbd>Enter</kbd>, <kbd>Esc</kbd>, the arrow keys and <kbd>Delete</kbd> keep working. Applies on all devices.
 
 ## Help and feedback {since=0.13.0}
 

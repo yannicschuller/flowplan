@@ -41877,7 +41877,7 @@
    "heading": "Single-key shortcuts",
    "anchor": "single-key-shortcuts",
    "paragraphs": [
-    "With speech input, or after a slip of the hand, a single letter can trigger something, such as E in Mail. Then switch off Single-key shortcuts in the shortcut overview under Everywhere: letters, digits and punctuation on their own no longer trigger anything outside text fields, nor does G, then T. Combinations with Ctrl, ⌘ or Alt, the space bar, Enter, Esc, the arrow keys and Delete keep working. Applies on all devices."
+    "With speech input or a slip, a single letter can trigger something, such as E in Mail. Then switch off Single-key shortcuts in the shortcut overview under Everywhere: letters, digits and punctuation alone then do nothing outside text fields, nor does G, then T. Combinations with Ctrl, ⌘ or Alt, the space bar, Enter, Esc, the arrow keys and Delete keep working. Applies on all devices."
    ]
   },
   {
