@@ -253,7 +253,8 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const [page, setPage] = useState<IncidentList | null>(null);
   const [loading, setLoading] = useState(false);
   const asked = useRef(0);
-  const shownRef = useRef(0);
+  // The items the own page shows (0: no hits), null without one.
+  const shownRef = useRef<number | null>(null);
   const load = async (f: IncidentFilter, offset: number, limit: number, append: boolean) => {
     const ask = ++asked.current;
     setLoading(true);
@@ -277,18 +278,19 @@ function Incidents({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
       setPage(null);
     } else void load(f, 0, PAGE, false);
   };
-  // Typing searches after a short pause.
+  // Typing searches after a short pause; a filter chosen meanwhile takes the
+  // text along, so the search that waited (with the filter before) ends.
   useEffect(() => {
     if (text === filter.q) return;
     const timer = window.setTimeout(() => apply({ ...filter, q: text }), 250);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
+  }, [text, filter]);
   const list = page ?? (isAll(filter) ? d.incidents : null);
-  shownRef.current = page?.items.length ?? 0;
+  shownRef.current = page ? page.items.length : null;
   // The overview was refreshed (every 30 s, after an action): so is the own page.
   useEffect(() => {
-    if (shownRef.current) void load(filter, 0, Math.min(500, Math.max(PAGE, shownRef.current)), false);
+    if (shownRef.current !== null) void load(filter, 0, Math.min(500, Math.max(PAGE, shownRef.current)), false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.incidents]);
   const items = list?.items ?? [];

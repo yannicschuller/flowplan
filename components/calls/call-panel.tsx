@@ -629,16 +629,18 @@ function CallChat({ view, session, active }: { view: SessionView; session: CallS
 
 // The call's chat: kept in this tab only, gone when the call ends. Read
 // (no more unread count) while its tab is shown.
-function Chat({ view, session, active }: { view: SessionView; session: CallSession; active: boolean }) {
+export function Chat({ view, session, active }: { view: SessionView; session: CallSession; active: boolean }) {
   const t = useT();
   const [text, setText] = useState("");
   const list = useRef<HTMLOListElement | null>(null);
+  // By its id: only the latest lines are kept, so their number stops growing.
+  const newest = view.chat.at(-1)?.id;
   useEffect(() => {
     if (!active) return;
     list.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
     session.readChat();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.chat.length, active]);
+  }, [newest, active]);
   const submit = async () => {
     const line = text.trim();
     if (!line) return;

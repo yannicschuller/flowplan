@@ -61,6 +61,8 @@ export type ComposeDraft = {
   answered: { folder: string; uid: number } | null;
   // The copy in the Drafts folder.
   saved: { folder: string; uid: number } | null;
+  // Taken back from sending with changes that copy does not have.
+  unsaved?: boolean;
   showCc: boolean;
   // "Erinnern, wenn keine Antwort" after this many days (0: no).
   remindDays?: number;
@@ -388,9 +390,9 @@ export function MailCompose({
     const timer = setTimeout(() => void saveDraft(), 4000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId]);
-  // At once when the app goes to the background: the system may end it there
-  // before the seconds are over.
+  }, [draft.to, draft.cc, draft.bcc, draft.subject, draft.body, draft.attachments, draft.accountId, draft.from]);
+  // At once when the app goes to the background (the system may end it there
+  // before the seconds are over) or the panel goes away.
   const saveNow = useRef(saveDraft);
   saveNow.current = saveDraft;
   useEffect(() => {
@@ -451,15 +453,21 @@ export function MailCompose({
     // after it), the copy that waits there replaces it.
     if (later && onSchedule) void saveDraft().then(() => onSchedule(draftRef.current, built.message, account, () => (settled.current = true)));
     else {
+      // The mail is with the caller now, no draft any more.
       settled.current = true;
-      onSend(filled, built.message, account);
+      const unsaved = changed.current;
+      changed.current = false;
+      onSend({ ...filled, unsaved }, built.message, account);
     }
   };
 
   const discard = async () => {
-    const saved = draftRef.current.saved;
     settled.current = true;
+    changed.current = false;
     onClose();
+    // The copy an autosave under way is still writing goes, too.
+    await savingRef.current;
+    const saved = draftRef.current.saved;
     if (saved && account) await runtime.discardDraft(account.id, saved).catch(() => undefined);
   };
 

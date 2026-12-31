@@ -63,6 +63,7 @@ import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
 import { activeSince, activityCounts, isLive, midnightIn } from "@/lib/user-activity-counts";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { settingsHash } from "@/lib/settings-sections";
 import { explainStorage } from "@/lib/limit-explain";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
 import { MAX_RECORDING_MINUTES } from "@/lib/transcription-quota-text";
@@ -115,18 +116,20 @@ const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
 // A notification's link to one account (lib/dormant-accounts.ts):
 // #settings/instance/users/user/<id>.
-const linkedUser = () => (typeof location === "undefined" ? null : (/\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null));
+const linkedUser = () => /\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
 
 export default function UsersSection() {
   const t = useT();
-  const { data, mutate, load, act, onError } = useAdminData("base", "people");
+  const { data, mutate, load, act, ensure, onError } = useAdminData("base", "people");
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState<Filter>("all"),
     [sort, setSort] = useState<Sort>({ key: "last", dir: "desc" }),
     [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(25),
     [selected, setSelected] = useState<Set<string>>(new Set()),
-    [open, setOpen] = useState<string | null>(linkedUser),
+    [open, setOpen] = useState<string | null>(null),
+    // The account a link led to, until the search has found it.
+    [linked, setLinked] = useState<string | null>(null),
     [bulk, setBulk] = useState(false),
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
@@ -134,13 +137,32 @@ export default function UsersSection() {
   const now = useMemo(() => Date.now(), [data]);
   const live = useLiveActivity();
   const scroll = useEdgeShadows();
-  // Opened from a notification's link to one account: the search finds it.
-  const loaded = !!data;
+  // A link followed while the section shows opens its account as well, with
+  // its state of now. The account leaves the address at once: the same link
+  // works again, and "back" does not open it a second time – with a
+  // hashchange, so that the tabs do not keep the old address as their step.
   useEffect(() => {
-    const u = loaded && open === linkedUser() ? data?.users.find((x) => x.id === open) : null;
-    if (u) setQuery(u.email || u.name);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
+    const follow = () => {
+      const id = linkedUser();
+      if (!id) return;
+      setOpen(id);
+      setLinked(id);
+      ensure("base", "people");
+      location.replace(settingsHash({ area: "admin", section: "users" }));
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [ensure]);
+  // … and the search finds it.
+  const found = linked ? data?.users.find((u) => u.id === linked) : undefined;
+  useEffect(() => {
+    if (!found) return;
+    setLinked(null);
+    setQuery(found.email || found.name);
+    setFilter("all");
+    setPage(1);
+  }, [found]);
   if (!data) return <AdminLoading />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };

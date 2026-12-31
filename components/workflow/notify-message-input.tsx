@@ -97,6 +97,7 @@ export function NotifyMessageInput({
             chipLabel={chipLabel}
             handle={handle}
             describedBy={error ? errorId : `${id}-hint`}
+            invalid={!!error}
             placeholder={t("Nachricht (optional)", "Message (optional)")}
             onPlaceholder={() => picker && setOpen(true)}
           />
@@ -129,7 +130,7 @@ export function NotifyMessageInput({
         )}
       </small>
       {error && (
-        <small className="wf-field-error" id={errorId}>
+        <small className="wf-field-error" id={errorId} role="alert">
           {error}
         </small>
       )}

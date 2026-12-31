@@ -207,6 +207,8 @@ export class FakeMailServer {
   readonly password: string;
   imapPort = 0;
   smtpPort = 0;
+  // LIST is refused: the client does not learn the account's folders.
+  refusesList = false;
   private servers: Server[] = [];
   private sockets = new Set<Socket>();
   // What the client sent (commands without their literals), for a failing test to show.
@@ -410,6 +412,7 @@ export class FakeMailServer {
     switch (name) {
       case "LIST":
       case "LSUB":
+        if (this.refusesList) return no("[UNAVAILABLE] try again later");
         for (const mailbox of this.mailboxes.values()) s.write(`* ${name} (\\HasNoChildren${mailbox.specialUse ? ` ${mailbox.specialUse}` : ""}) "/" ${quote(mailbox.path)}${CRLF}`);
         return ok();
       case "STATUS": {

@@ -1738,7 +1738,7 @@ export default function Whiteboard({
       x: target.x + target.w / 2 - w / 2 / zoom,
       y: target.y + target.h / 2 - h / 2 / zoom,
     });
-  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Database records on the board stay current.
   const rowRefs = items
     .filter((i) => i.type === "card" && i.rowId && i.pageId)

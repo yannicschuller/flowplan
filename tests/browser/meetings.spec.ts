@@ -55,7 +55,7 @@ async function organiser(page: Page, browser: Browser) {
   const org: Page = await orgContext.newPage();
   // Meetings, calls and guest links are off until the owners switch them on.
   restore = await switchOn(page.request, boot.workspace.id, ["scheduling", "calls", "guestlinks"], org.request);
-  return { org, orgContext, boot };
+  return { org, orgContext, boot, uid };
 }
 
 test("plan a meeting, check the devices, admit a waiting guest from the banner into the call", async ({ page, browser }, info) => {
@@ -222,6 +222,40 @@ test("editing a meeting: a failed refresh keeps the dialog, closing asks, a repe
     await question.getByRole("button", { name: "Verwerfen" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(org.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  } finally {
+    await orgContext.close();
+  }
+});
+
+// Joined by a link (the desktop app's notification: "?join=1"), the call has
+// the name of now, also after renaming oneself without a reload.
+test("joining by a link after renaming oneself uses the new name", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The same handler on phones.");
+  const { org, orgContext, boot, uid } = await organiser(page, browser);
+  try {
+    // An account with e-mail and password: its name is changed in Flowplan.
+    const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+    db.exec("PRAGMA busy_timeout=5000;");
+    db.prepare("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,verify_required,created_at) VALUES(?,?,'x',0,1,0,?)").run(uid, `${uid}@test.invalid`, Date.now());
+    db.close();
+    const r = await org.request.post("/api/command", {
+      data: { action: "scheduling.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Umbenannt ${randomUUID().slice(0, 6)}`, start: "2031-03-10T10:00", duration: 30, timeZone: "Europe/Berlin" },
+      headers: { origin },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id } = await r.json();
+
+    await org.goto(`${origin}/#settings/account`);
+    const profile = org.locator("#profile");
+    const name = profile.getByLabel("Anzeigename");
+    await expect(name).toHaveValue("Meeting Orga", { timeout: 30_000 });
+    await name.fill("Zoe Quint");
+    await name.press("Enter");
+    await expect(profile.locator(".account-identity-text strong")).toHaveText("Zoe Quint", { timeout: 15_000 });
+
+    await org.evaluate((meeting) => (location.hash = `meeting/${meeting}?join=1`), id);
+    const check = org.locator(".side-panel-call").getByRole("region", { name: "Gerätetest" });
+    await expect(check.locator(".dc-initials")).toHaveText("ZQ", { timeout: 15_000 });
   } finally {
     await orgContext.close();
   }

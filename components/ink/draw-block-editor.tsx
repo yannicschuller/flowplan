@@ -125,6 +125,9 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     onConflict: () => setNotice(t("Jemand hat gleichzeitig gezeichnet; beides ist erhalten.", "Someone drew at the same time; both are kept.")),
   });
   const copied = useRef(false);
+  // The id is another record's and the block was opened for reading: it takes
+  // an id of its own once it can be written on.
+  const [taken, setTaken] = useState(false);
   const { reset } = ink;
   const { prime } = sync;
 
@@ -147,7 +150,9 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
         reset(start);
         // A copy saves the ink it starts with as its own.
         copied.current = !!state.copied;
-        prime(id, state.version, state.copied ? [] : start.pages[id]);
+        // Never saved under the other record's id: it is refused (409).
+        if (!state.taken) prime(id, state.version, state.copied ? [] : start.pages[id]);
+        setTaken(!!state.taken);
         setCanEdit(state.canEdit);
         setLoaded(true);
       })
@@ -159,10 +164,19 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, pageId]);
 
+  // Read first, then switched to editing: the id of its own now; the ink is
+  // loaded under it as a copy, and nothing is drawn or saved until then.
+  useEffect(() => {
+    if (!taken || !writable) return;
+    setTaken(false);
+    setCanEdit(false);
+    updateAttributes({ id: newDrawBlockId(), from: `${pageId}/${id}` });
+  }, [taken, writable, id, pageId, updateAttributes]);
+
   // The block belongs to this page once its ink is here.
   const settled = useRef(false);
   useEffect(() => {
-    if (!loaded || !writable || settled.current) return;
+    if (!loaded || !writable || taken || settled.current) return;
     if (copied.current && sync.status !== "saved") return;
     if (copied.current && sync.known(id) === 0) return;
     if (node.attrs.page === pageId && !node.attrs.from) {
@@ -171,7 +185,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     }
     settled.current = true;
     updateAttributes({ page: pageId, from: "" });
-  }, [loaded, writable, sync.status, sync, id, node.attrs.page, node.attrs.from, pageId, updateAttributes]);
+  }, [loaded, writable, taken, sync.status, sync, id, node.attrs.page, node.attrs.from, pageId, updateAttributes]);
 
   // Activation: only "Zeichnen" (#322) – editing is intentional; leaving
   // with a click outside or Done.

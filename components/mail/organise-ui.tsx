@@ -418,6 +418,9 @@ function RuleEditor({ initial, onSave, onCancel }: { initial: FilterRule; onSave
   const patch = (p: Partial<FilterRule>) => setRule((r) => ({ ...r, ...p }));
   const actions = (p: Partial<FilterRule["actions"]>) => setRule((r) => ({ ...r, actions: { ...r.actions, ...p } }));
   const changed = useChanged(rule);
+  // A folder of another account is no target.
+  const setAccount = (accountId: string | null) =>
+    setRule((r) => ({ ...r, accountId, actions: { ...r.actions, move: accountId && snapshot.folders[accountId]?.some((f) => f.selectable && f.path === r.actions.move) ? r.actions.move : null } }));
   const submit = async () => {
     const normalized = normalizeRule({ ...rule, actions: { ...rule.actions, label: keywordOf(rule.actions.label) } });
     if (!normalized) return setError(t("Bitte mindestens eine Bedingung mit Text angeben.", "Please add at least one condition with text."));
@@ -446,8 +449,7 @@ function RuleEditor({ initial, onSave, onCancel }: { initial: FilterRule; onSave
         {snapshot.accounts.length > 1 && (
           <label>
             {t("Konto", "Account")}
-            {/* A folder of another account is no target. */}
-            <Select value={rule.accountId ?? ""} onChange={(e) => patch({ accountId: e.target.value || null, actions: { ...rule.actions, move: null } })}>
+            <Select value={rule.accountId ?? ""} onChange={(e) => setAccount(e.target.value || null)}>
               <option value="">{t("Alle Konten", "All accounts")}</option>
               {snapshot.accounts.map((a) => (
                 <option key={a.id} value={a.id}>

@@ -15,7 +15,11 @@ import { confirmDiscard } from "./confirm-dialog";
 import { Modal } from "./ui";
 
 type Phase = "choose" | "starting" | "recording" | "done";
-type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null };
+// What one recording holds open. `over`: released, also while the browser still
+// asked for the camera – what it grants after that is switched off at once.
+type Live = { streams: MediaStream[]; timer: number | null; draw: number | null; audio: AudioContext | null; over: boolean };
+const newLive = (): Live => ({ streams: [], timer: null, draw: null, audio: null, over: false });
+const switchOff = (s: MediaStream) => s.getTracks().forEach((track) => track.stop());
 
 export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 
@@ -24,7 +28,14 @@ export type RecordedClip = { file: File; seconds: number; source: ClipSource };
 // sound mixed).
 async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => void) {
   const media = navigator.mediaDevices;
-  const add = (s: MediaStream) => (live.streams.push(s), s);
+  const add = (s: MediaStream) => {
+    if (live.over) {
+      switchOff(s);
+      throw new Error("closed");
+    }
+    live.streams.push(s);
+    return s;
+  };
   const screen = source === "camera" ? null : add(await media.getDisplayMedia({ video: { frameRate: 30 }, audio: true }));
   screen?.getVideoTracks()[0]?.addEventListener("ended", onScreenEnd);
   // The microphone (and, for the camera, the picture): a refused
@@ -33,7 +44,7 @@ async function captureFor(source: ClipSource, live: Live, onScreenEnd: () => voi
   try {
     camera = add(await media.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: source === "screen" ? false : { width: { ideal: 1280 }, height: { ideal: 720 } } }));
   } catch (error) {
-    if (source !== "screen") throw error;
+    if (source !== "screen" || live.over) throw error;
   }
   const sounds = [...(camera?.getAudioTracks() ?? []), ...(screen?.getAudioTracks() ?? [])];
   let sound: MediaStreamTrack[] = sounds.slice(0, 1);
@@ -99,16 +110,17 @@ export function ClipRecorder({ open, onClose, onUse, useLabel, aside = false }: 
   const [away, setAway] = useState(false);
   const preview = useRef<HTMLVideoElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
-  const live = useRef<Live>({ streams: [], timer: null, draw: null, audio: null });
+  const live = useRef<Live>(newLive());
   const [stream, setStream] = useState<MediaStream | null>(null);
 
   const release = () => {
     const l = live.current;
+    l.over = true;
     if (l.timer !== null) window.clearInterval(l.timer);
     if (l.draw !== null) window.clearInterval(l.draw);
-    for (const s of l.streams) s.getTracks().forEach((track) => track.stop());
+    l.streams.forEach(switchOff);
     void l.audio?.close().catch(() => {});
-    live.current = { streams: [], timer: null, draw: null, audio: null };
+    live.current = newLive();
     setStream(null);
   };
   const reset = () => {
@@ -147,10 +159,13 @@ export function ClipRecorder({ open, onClose, onUse, useLabel, aside = false }: 
     if (!type || !navigator.mediaDevices?.getUserMedia) return setError(t("Dieser Browser kann keine Videos aufnehmen.", "This browser cannot record video."));
     if (source !== "camera" && !navigator.mediaDevices.getDisplayMedia) return setError(t("Dieser Browser kann den Bildschirm nicht aufnehmen.", "This browser cannot record the screen."));
     setPhase("starting");
+    const mine = live.current;
     let tracks: MediaStream;
     try {
-      tracks = await captureFor(source, live.current, stop);
+      tracks = await captureFor(source, mine, stop);
     } catch {
+      // Closed meanwhile: nothing to say, and a new attempt may be running.
+      if (mine.over) return;
       release();
       setPhase("choose");
       return setError(
