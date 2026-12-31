@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { blockMenuLevel } from "./block-menu";
 
 test("link cards show previews and videos take a chosen width", async ({
   page,
@@ -57,6 +58,7 @@ test("link cards show previews and videos take a chosen width", async ({
     .getByRole("button", { name: /^Blockaktionen: Medium/ })
     .first()
     .click();
+  await blockMenuLevel(page);
   await page.getByRole("menuitem", { name: "Breite" }).click();
   await page.getByRole("menuitemradio", { name: "50 %" }).click();
   await expect.poll(async () => (await read()).html).toMatch(/width:\s?50%/);

@@ -10,6 +10,7 @@ import { Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { NumberInput } from "./number-field";
 import { Select } from "./select";
+import { DraftConflict, useReportDirty, useStoredDraft } from "./settings-draft";
 import { browserZone } from "@/lib/date-values";
 import { formatDuration, parseMinutes } from "@/lib/durations";
 import { slaStatusField, type SlaSettings } from "@/lib/sla";
@@ -46,21 +47,22 @@ export function defaultSla(zone: string): Draft {
 // A duration in working time: "4h", "30m", "1h 30m", "1:30"; empty is none.
 function DurationInput({ label, value, onChange, disabled }: { label: string; value: number | null; onChange: (minutes: number | null) => void; disabled?: boolean }) {
   const t = useT();
-  const [text, setText] = useState(value ? formatDuration(value * 60) : "");
+  // As typed until the field is left; what it says counts at once.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
       className="sla-duration"
       aria-label={label}
       placeholder={t("z. B. 4h", "e.g. 4h")}
-      value={text}
+      value={typed ?? (value ? formatDuration(value * 60) : "")}
       disabled={disabled}
       inputMode="text"
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => {
-        const minutes = text.trim() ? parseMinutes(text) : 0;
+      onChange={(e) => {
+        const minutes = parseMinutes(e.target.value);
+        setTyped(e.target.value);
         onChange(minutes > 0 ? minutes : null);
-        setText(minutes > 0 ? formatDuration(minutes * 60) : "");
       }}
+      onBlur={() => setTyped(null)}
     />
   );
 }
@@ -70,28 +72,33 @@ export function DatabaseSla({
   settings,
   editable,
   save,
+  onDirty,
 }: {
   fields: Field[];
   settings: DatabaseSettings;
   editable: boolean;
   save: (patch: Record<string, unknown>) => Promise<boolean>;
+  onDirty?: (dirty: boolean) => void;
 }) {
   const t = useT();
   const zones = useMemo(() => [...new Set([browserZone(), "UTC", ...Intl.supportedValuesOf("timeZone")])].sort(), []);
   const stored = settings.sla;
-  const [on, setOn] = useState(!!stored?.enabled);
-  const [draft, setDraft] = useState<Draft>(() => {
+  const start = useMemo<Draft>(() => {
     if (!stored) return defaultSla(browserZone());
     const { since: _since, ...rest } = stored;
     return rest;
-  });
+  }, [stored]);
+  const { draft: form, setDraft: setForm, dirty, stale, reload } = useStoredDraft({ on: !!stored?.enabled, draft: start });
+  const { on, draft } = form;
+  const setOn = (next: boolean) => setForm((f) => ({ ...f, on: next }));
   const [holiday, setHoliday] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  useReportDirty(dirty && !busy, onDirty);
   const selects = fields.filter((f) => f.type === "select" && f.options?.length);
   const status = slaStatusField(fields, { ...settings, sla: { ...draft, enabled: true } });
   const byField = fields.find((f) => f.id === draft.field && f.type === "select");
-  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, draft: { ...f.draft, ...patch } }));
   const setRule = (i: number, patch: Partial<Rule>) => set({ rules: draft.rules.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const disabled = !editable || !on;
   return (
@@ -99,6 +106,7 @@ export function DatabaseSla({
       className="workflow-settings sla-settings"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (stale) return;
         // What the server would refuse with "Ungültige Eingabe." only (lib/sla-schema.ts, #1640).
         const wrong =
           !stored && !on
@@ -319,9 +327,10 @@ export function DatabaseSla({
           </>
         )}
       </fieldset>
+      {stale && !busy && <DraftConflict onReload={reload} />}
       {editable && (
         <div className="modal-actions">
-          <button className="button primary" disabled={busy || (on && !draft.hours.days.length)}>
+          <button className="button primary" disabled={busy || stale || (on && !draft.hours.days.length)}>
             {busy ? t("Wird gespeichert …", "Saving …") : t("Speichern", "Save")}
           </button>
         </div>

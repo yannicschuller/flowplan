@@ -7,7 +7,7 @@ new: when-is-a-record-due 2026-11-13
 
 Tools for teams that work with tickets – all optional: a database behaves as before until you set one of them up.
 
-Most of them sit in the **…** menu on the right of a database's toolbar: record templates, **Automations**, **Status rules and done**, **Time report** and **Git connection**.
+Most of them sit in the **…** menu on the right of a database's toolbar: record templates, **Time report**, under **Rules** **Automations**, **Status rules and done** and **SLA (deadlines)**, under **Connections** **Git connection**. {since=0.17.2}
 
 **More on this topic:** [Git and issues](/git-and-issues)
 
@@ -39,11 +39,11 @@ Sprints, progress, overdue records and “My tasks” need to know when a record
 - from a status select with an option like “Done”, “Erledigt”, “Terminé” or “已完成”,
 - otherwise from a “Done” checkbox (or “Erledigt”, “Terminé” …).
 
-Set it under **… → Status rules and done** when it should be different. Statuses such as “Expired”, “Expiré” or “Utilisé” do not count as done by themselves – tick them there if they should.
+Set it under **Rules → Status rules and done** when it should be different. Statuses such as “Expired”, “Expiré” or “Utilisé” do not count as done by themselves – tick them there if they should.
 
 ## When is a record due?
 
-“My tasks”, due reminders (also the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **… → Status rules and done → Due date** you choose:
+“My tasks”, due reminders (also the daily summary for chat apps and webhooks), the app's widgets and quick capture use a database's due date. Under **Rules → Status rules and done → Due date** you choose:
 - **Automatic** (default): a date property named like a due date – such as “Due”, “Deadline” or “Échéance”, then “Termin” or “Valid until” –, else the first date property; if a calendar or timeline range starts there, its end, if set. {since=0.16.0} The option shows which one.
 - **A specific date property**, e.g. “Fin de validité” rather than “Date d'achat”.
 - **No due date**: records show without a date everywhere and trigger no reminders.
@@ -62,7 +62,7 @@ The rules apply everywhere: table and board, bulk edits, guests and the Git conn
 
 ## Automations
 
-**… → Automations** takes care of recurring steps in the form *When … only if … then …*:
+**Rules → Automations** takes care of recurring steps in the form *When … only if … then …*:
 
 - **When**: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an [SLA](#sla) deadline is at risk or missed, or it is time according to a schedule (see [Scheduled automations](#scheduled-automations)).
 - **Only if** (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before [Today](/databases#filter-sort-group)”. {since=0.17.1}
@@ -132,7 +132,7 @@ On a board, **View → WIP limits** sets a maximum per column, e.g. “In progre
 
 ## SLA {since=0.16.0}
 
-**… → SLA (deadlines)** gives new records deadlines for the **first response** and the **resolution**, in **working time** (working days, hours, time zone, holidays).
+**Rules → SLA (deadlines)** gives new records deadlines for the **first response** and the **resolution**, in **working time** (working days, hours, time zone, holidays).
 
 - **Targets**: one for all or per value of a select (e.g. priority).
 - **First response**: the first status change or a comment by a member who didn't create the record. **Resolution**: the record is [done](#when-is-a-record-done).

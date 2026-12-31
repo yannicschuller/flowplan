@@ -93,6 +93,7 @@ import {
   Moon,
   Graph,
 } from "@phosphor-icons/react";
+import { confirmDanger } from "../confirm-dialog";
 import { useNotSaved } from "../not-saved";
 import { Modal, PageIcon, api, isTransient, requireConnection, sessionEnded } from "../ui";
 import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type RecordSearchHit } from "@/lib/board-record-search";
@@ -699,6 +700,8 @@ export default function Whiteboard({
     penWidth = penSettings[penSettings.mode].width;
   const plusButton = useRef<HTMLButtonElement>(null),
     moderationButton = useRef<HTMLButtonElement>(null),
+    moreButton = useRef<HTMLButtonElement>(null),
+    actionsButton = useRef<HTMLButtonElement>(null),
     arrangeButton = useRef<HTMLButtonElement>(null),
     shapeButton = useRef<HTMLButtonElement>(null);
   // The arrange menu and the shapes take the arrow keys, Home and End;
@@ -1518,7 +1521,7 @@ export default function Whiteboard({
       e.stopPropagation();
       close();
       // Back to the button that opened the popover, as with menus.
-      const trigger = plusOpen ? plusButton.current : moderationOpen ? moderationButton.current : null;
+      const trigger = (plusOpen ? plusButton : moderationOpen ? moderationButton : actionsOpen ? actionsButton : moreButton).current;
       (trigger || container.current)?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", down, true);
@@ -1738,7 +1741,7 @@ export default function Whiteboard({
       x: target.x + target.w / 2 - w / 2 / zoom,
       y: target.y + target.h / 2 - h / 2 / zoom,
     });
-  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Database records on the board stay current.
   const rowRefs = items
     .filter((i) => i.type === "card" && i.rowId && i.pageId)
@@ -1837,6 +1840,17 @@ export default function Whiteboard({
     if (commentOpen && item && !(item.toJSON().messages || []).length)
       change(() => itemsMap.delete(commentOpen));
     setCommentOpen(null);
+  }
+  // The whole thread, with what others wrote: it can be brought back. A
+  // guest's page shows no toast, so there it asks.
+  async function removeComment(id: string) {
+    const was = itemsMap.get(id)?.toJSON();
+    const written = !!was?.messages?.length;
+    if (guest && written && !(await confirmDanger(t("Kommentar mit allen Antworten löschen?", "Delete the comment with all its replies?"), t("Löschen", "Delete")))) return;
+    undo.stopCapturing();
+    change(() => itemsMap.delete(id));
+    setCommentOpen(null);
+    if (was && written && !guest) mind.removedToast(1, [{ ...was, id } as WhiteboardItem], t("Kommentar gelöscht", "Comment deleted"));
   }
   // Over every element: votes inside collapsed frames count too (#892).
   const myVotes = allItems.filter((i) => i.votes?.[userId]).length;
@@ -1950,7 +1964,7 @@ export default function Whiteboard({
     [itemsMap, read],
   );
   // A note keeps who wrote it: for "Nach Person gruppieren" and for the
-  // records made of notes.
+  // records made of notes. Not in private mode (lib/whiteboard-private-mode.ts).
   const noteBy = userId ? { author: userId } : {};
   const selected = items.filter((i) => selection.has(i.id));
   // The card of a device (#187, rack-card.tsx): not while presenting, with
@@ -4251,19 +4265,23 @@ export default function Whiteboard({
               <LockSimple size={16} />
             )}
           </button>
-          <button
-            aria-label={t("Löschen", "Delete")}
-            title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
-            onClick={() => {
-              removeSelected();
-              setSelection(new Set());
-            }}
-          >
-            <Trash size={16} />
-          </button>
           </>
           )}
           </div>
+          {/* Outside the scroller: in view on phones without swiping. */}
+          {(layout.dock || !mind.hidesStyle(selected)) && (
+            <button
+              className="wb-style-delete"
+              aria-label={t("Löschen", "Delete")}
+              title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
+              onClick={() => {
+                removeSelected();
+                setSelection(new Set());
+              }}
+            >
+              <Trash size={16} />
+            </button>
+          )}
         </div>
       );
     })();
@@ -4753,6 +4771,7 @@ export default function Whiteboard({
   );
   const actionsToggle = (
     <button
+      ref={actionsButton}
       className={`wb-actions-toggle${actionsOpen ? " active" : ""}`}
       aria-label={t("Ansicht und Aktionen", "View and actions")}
       title={t("Ansicht und Aktionen", "View and actions")}
@@ -4788,7 +4807,11 @@ export default function Whiteboard({
   // The tools sheet goes away with a swipe down as well.
   const [moreSheet, setMoreSheet] = useState<HTMLDivElement | null>(null);
   useSheetDrag(moreSheet, moreOpen, { onDismiss: closeMore });
-  const closeActions = () => setActionsOpen(false);
+  const closeActions = () => {
+    setActionsOpen(false);
+    // Not lost with the chosen entry; what the entry opens takes it from here.
+    actionsButton.current?.focus({ preventScroll: true });
+  };
   const closePopovers = () => {
     setMoreOpen(false);
     setActionsOpen(false);
@@ -4890,10 +4913,14 @@ export default function Whiteboard({
       {moderationActive && <i className="wb-live-dot" aria-hidden />}
     </button>
   );
-  // The menu takes the keyboard when it opens.
+  // The menu takes the keyboard when it opens; so do the view and actions,
+  // which stand before their button in the document.
   useEffect(() => {
     if (moderationOpen) container.current?.querySelector<HTMLButtonElement>(".wb-moderation > button")?.focus({ preventScroll: true });
   }, [moderationOpen]);
+  useEffect(() => {
+    if (actionsOpen) container.current?.querySelector<HTMLButtonElement>(".wb-actions button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [actionsOpen]);
   // Frame by frame through the board without presenting (bottom bar).
   const goFrame = (step: number) => {
     if (!slides.length) return;
@@ -5445,10 +5472,7 @@ export default function Whiteboard({
                 edit: (messageId, text, content) => editMessage(item.id, messageId, text, content),
                 removeMessage: (messageId) => deleteMessage(item.id, messageId),
                 resolve: () => change(() => setProps(item.id, { resolved: !item.resolved })),
-                remove: () => {
-                  change(() => itemsMap.delete(item.id));
-                  setCommentOpen(null);
-                },
+                remove: () => void removeComment(item.id),
                 setColor: (color) => change(() => setProps(item.id, { commentColor: color })),
                 close: closeComment,
                 flush: flushBoard,
@@ -5791,6 +5815,7 @@ export default function Whiteboard({
             {dockKeys.map(railButton)}
             {panelSections.length > 0 && (
               <button
+                ref={moreButton}
                 className={`wb-more${moreOpen || panelTool ? " active" : ""}`}
                 aria-label={t("Weitere Werkzeuge", "More tools")}
                 title={panelTool ? panelTool.label : t("Weitere Werkzeuge", "More tools")}

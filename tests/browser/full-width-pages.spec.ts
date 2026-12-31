@@ -75,9 +75,6 @@ test("all pages at full width for this person, without a jump; the page's switch
   // The page's own switch: shown as on, locked, with the reason.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page, "Darstellung");
-  // In the submenu "Darstellung" (a level of the sheet on phones).
-  const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
-  if (await appearance.count()) await appearance.click();
   const item = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
   await expect(item).toBeChecked();
   await expect(item).toContainText("Deine Einstellung");

@@ -32,7 +32,7 @@ Hat eine Veröffentlichung mehr als eine Seite, sehen Besucher sie wie eine Webs
 
 ## Einen ganzen Bereich veröffentlichen {since=0.16.0}
 
-`⋯` neben einem Bereich in der Seitenleiste → **Im Web veröffentlichen …** macht den ganzen Bereich zu einer Website. Der Schalter **Im Web veröffentlichen** veröffentlicht alle Seiten des Bereichs; Seiten, die später dort entstehen, hineinverschoben oder wiederhergestellt werden, kommen von selbst dazu – wie bei **Neue Unterseiten automatisch veröffentlichen**.
+`⋯` neben einem Bereich in der Seitenleiste → **Mehr → Im Web veröffentlichen …** macht den ganzen Bereich zu einer Website. Der Schalter **Im Web veröffentlichen** veröffentlicht alle Seiten des Bereichs; Seiten, die später dort entstehen, hineinverschoben oder wiederhergestellt werden, kommen von selbst dazu – wie bei **Neue Unterseiten automatisch veröffentlichen**.
 
 - **Startseite:** die Seite, die der Link öffnet (voreingestellt die erste Seite oben im Bereich). Eine andere Startseite behält Link, Aussehen und eigene Domain. Eine Seite, die schon einzeln veröffentlicht ist, kann nicht Startseite werden; den Reiter **Web** der Startseite ändert man hier, nicht dort.
 - Dieselben Optionen wie bei einer Seite: Seitenleiste, Kopieren, Pfeil hinter Links, Aussehen, Passwort, Ablaufdatum und [eigene Domain](#eigene-domain). Die Sitemap der Domain nennt alle Seiten des Bereichs.
@@ -78,7 +78,7 @@ Geteilte und veröffentlichte Seiten – auch [einzeln geteilte Einträge](/shar
 Ein [Lernkarten-Stapel](/flashcards) zeigt über einen Link mit eigenen Berechtigungen oder als Veröffentlichung seine Ansicht **Lernen**:
 
 - **Durchblättern**: alle Karten als Raster, je 100 auf einer Seite; ein Klick oder **Umdrehen** zeigt die Rückseite. Ohne JavaScript klappt **Umdrehen** die Rückseite unter der Karte auf. {since=0.11.0}
-- **Üben**: der Fokusmodus mit Wertungen, ohne Konto. Der Lernstand liegt nur im Browser des Besuchers (im lokalen Speicher unter `flowplan-study:` und dem Link) – kein Cookie, nichts geht an den Server. Ein Hinweis sagt das einmal; **Fortschritt löschen** entfernt ihn. Erlaubt der Browser keinen Speicher, gilt die Übung nur für diese Sitzung.
+- **Üben**: der Fokusmodus mit Wertungen, ohne Konto. Der Lernstand liegt nur im Browser des Besuchers (im lokalen Speicher unter `flowplan-study:` und dem Link) – kein Cookie, nichts geht an den Server. Ein Hinweis sagt das einmal; **Fortschritt löschen** auf der Seite entfernt ihn nach einer Rückfrage. Erlaubt der Browser keinen Speicher, gilt die Übung nur für diese Sitzung.
 - Öffentlich ist eine Lernen-Ansicht nur, wenn alle Eigenschaften der Kartenzuordnung öffentlich sind; private Einträge werden nie zu Karten. Bilder kommen über den Link, Passwort und Ablaufdatum gelten wie für alles andere.
 - Wer im Arbeitsbereich angemeldet ist und den Stapel lesen darf, bekommt **In Flowplan lernen** mit dem eigenen Lernstand. Eine Kopie der Veröffentlichung übernimmt die Kartenzuordnung.
 - **In Flowplan lernen** öffnet den Stapel in der App auf derselben Lernen-Ansicht und startet gleich den Fokusmodus – auch in der App fürs Smartphone. Gibt es die Ansicht nicht mehr, öffnet sich die erste Lernen-Ansicht des Stapels mit einem Hinweis. Auf einer eigenen Domain gibt es den Knopf nicht. {since=0.11.0}

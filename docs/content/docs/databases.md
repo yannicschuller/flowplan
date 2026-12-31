@@ -30,14 +30,14 @@ Darunter stehen **Deine Vorlagen**: gespeicherte Datenbank-Vorlagen, etwa eine e
 - **Datum in der Tabelle:** Ein Klick auf die Zelle öffnet das Datum in einem Feld daneben – mit **+ Uhrzeit**, **Datum entfernen** und der Zeitzone, auch in schmalen Spalten. <kbd>Enter</kbd> speichert und schließt, <kbd>Esc</kbd> schließt ohne zu speichern, <kbd>Tab</kbd> speichert und geht weiter; ein Klick daneben speichert ebenfalls. {since=0.12.1}
 - Ein Klick auf den Titel öffnet den Eintrag als Seite: oben der Titel zum direkten Bearbeiten, darunter die Eigenschaften, dann ein vollständiges Dokument wie jede Seite – samt Kommentaren, Versionsverlauf und gemeinsamer Bearbeitung.
 - **Inhaltshinweis** {since=0.14.3}: Einträge mit Inhalt zeigen in der Tabelle ein Zeichen neben dem Titel, im Tooltip den Textanfang (pro Ansicht: **Inhaltshinweis anzeigen**).
-- **Einträge öffnen als** (Regler oben im Eintrag → Layout, für alle Einträge; eine Ansicht kann unter **Ansicht konfigurieren** abweichen): **Seitenleiste** rechts neben der Ansicht, **Mittig** als Dialog (die Voreinstellung) oder **Ganze Seite** – dann füllt der Eintrag den Inhaltsbereich wie jede Seite, ohne Datenbank dahinter.
+- **Einträge öffnen als** (**⋯ → Mehr → Layout anpassen** im Eintrag, für alle Einträge; eine Ansicht kann unter **Ansicht konfigurieren** abweichen): **Seitenleiste** rechts neben der Ansicht, **Mittig** als Dialog (die Voreinstellung) oder **Ganze Seite** – dann füllt der Eintrag den Inhaltsbereich wie jede Seite, ohne Datenbank dahinter.
 - **Position der Eigenschaften** {since=0.14.2}: **Rechts neben dem Text** zeigt sie in einer mitlaufenden, einklappbaren Spalte neben dem Dokument, auch geteilt; schmale Fenster, Handy, Seitenleiste und Druck zeigen sie darüber.
 - **Seitenleiste daneben** {since=0.11.0}: In einer Timeline legt sie sich neben die Ansicht, die schmaler wird und anklickbar bleibt; <kbd>↑</kbd>/<kbd>↓</kbd> blättern, <kbd>Esc</kbd> schließt, die Breite ziehst du am linken Rand. Tabellen, Boards und Listen stellst du unter **Ansicht konfigurieren → Seitenleiste** auf **Daneben** oder **Darüber**. Unter 1000 Pixel Breite öffnet sich der Eintrag als Seite.
 - **Reihenfolge der Eigenschaften** {since=0.9.8}: Wer die Struktur der Datenbank ändern darf, sortiert die Eigenschaften im geöffneten Eintrag um – am Griff (`⋮⋮`) ziehen, oder den Griff antippen bzw. anklicken für **An den Anfang**, **Nach oben**, **Nach unten** und **Ans Ende** (mit der Tastatur auch ++⌥ ↑/↓++ auf dem Griff). Sie gilt für alle Einträge, auch geteilt, gedruckt und exportiert; Ansichten behalten ihre Spaltenreihenfolge.
 - **Vorheriger/nächster Eintrag** {since=0.15.0}: Die Pfeile oben im Eintrag, ++⌥ ↑/↓++ oder <kbd>K</kbd>/<kbd>J</kbd> folgen der Reihenfolge der Ansicht; **Zurück zu …** führt dorthin, wo du ihn geöffnet hast.
 - **Als Seite öffnen** (Pfeile oben im Eintrag) zeigt einen Eintrag einmalig als ganze Seite, mit ++⌘/Strg++-Klick oder mittlerer Maustaste in einem neuen Tab. Zurück führen Pfad, Zurück-Taste oder Pfeile.
-- Oben rechts im Eintrag außerdem: der Stern für die Favoriten (als ganze Seite geöffnet), **Link kopieren**, **Teilen** für Links und Veröffentlichung nur dieses Eintrags ([Einzelne Einträge teilen](/sharing#einzelne-eintraege-teilen)), das Schloss für seine Rechte und die Regler für das Layout aller Einträge. **Symbol** (Emoji, Symbolbibliothek in zehn Farben {since=0.12.4} oder Bild) und **Cover** erscheinen beim Zeigen auf den Titel.
-- **Lesemodus** (Buch-Symbol oder ++⌘ ⌥ E++) öffnet den Text nur zum Lesen; das Gerät merkt es sich pro Eintrag. Als ganze Seite geöffnet, nutzt **Volle Breite** den ganzen Bildschirm – die Eigenschaften bleiben lesbar schmal, der Text bekommt die Breite.
+- Oben rechts im Eintrag außerdem: der Stern für die Favoriten (als ganze Seite geöffnet), **Link kopieren**, **Teilen** für Links und Veröffentlichung nur dieses Eintrags ([Einzelne Einträge teilen](/sharing#einzelne-eintraege-teilen)), und **⋯**, mit Rechten, Layout und **Volle Breite** unter **Mehr** {since=0.17.2}. **Symbol** (Emoji, Symbolbibliothek in zehn Farben {since=0.12.4} oder Bild) und **Cover** erscheinen beim Zeigen auf den Titel.
+- **Lesemodus** (Buch-Symbol oder ++⌘ ⌥ E++) öffnet den Text nur zum Lesen; das Gerät merkt es sich pro Eintrag. Als ganze Seite geöffnet, nutzt **Volle Breite** den ganzen Bildschirm für den Text.
 - Ein geöffneter Eintrag hat seine eigene Adresse (`/#page=<Datenbank>&row=<Eintrag>`, als ganze Seite mit `&full=1`). Sie lässt sich teilen, speichern oder per `@` verlinken; Zurück und Vorwärts im Browser funktionieren. Unter den Eigenschaften zeigt **Verknüpft von**, welche Einträge per Relation und welche Seiten und Einträge per Link im Text auf ihn verweisen.
 - **Datensatzvorlagen** geben neuen Einträgen Eigenschaften und Inhalt vor. Eine Vorlage kann Standard für neue Einträge sein.
 - Mehrere Einträge auswählen (Kästchen links) und gemeinsam bearbeiten, duplizieren oder löschen – bis zu 500 auf einmal; der Versionsverlauf hält den Stand davor. {since=0.16.0} Das Kästchen im Tabellenkopf wählt nur die [Seite](/views#tabelle) oder Geladenes; **Alle 501 auswählen** nimmt den Rest dazu.
@@ -80,7 +80,7 @@ Zieh Dateien auf die freie Fläche einer Datenbankansicht – oder wähle **Impo
 
 ### Eintrag in eine Seite umwandeln
 
-**In Seite umwandeln …** (im Menü **…** des Eintrags oder per Rechtsklick) nimmt einen Eintrag aus seiner Datenbank und macht ihn zu einer eigenständigen Dokumentseite. Dafür brauchst du Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:
+**In Seite umwandeln …** (im Menü des Eintrags unter **Mehr**) nimmt einen Eintrag aus seiner Datenbank und macht ihn zu einer eigenständigen Dokumentseite. Dafür brauchst du Bearbeitungsrechte am Eintrag und Schreibrechte am Zielort:
 
 - Titel, Symbol und Cover ziehen mit, das Dokument des Eintrags wird ihr Inhalt; Dateien und Bilder bleiben dieselben (sie gehören dann zur Seite).
 - Die Eigenschaften bleiben als Liste „Eigenschaft: Wert“ oben auf der Seite (auch im Markdown-Export); der Dialog kann sie weglassen.
@@ -94,7 +94,7 @@ Um einen Eintrag anderswo zu zeigen, etwa auf einem Whiteboard ([Seite verknüpf
 
 ### Einträge kopieren und verschieben
 
-Ein **Rechtsklick** auf einen Eintrag öffnet in jeder Ansicht sein Menü: **Öffnen**, **Duplizieren**, **Kopieren nach …**, **Verschieben nach …**, **In Seite umwandeln …** und **Löschen**. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen über der Tabelle stehen und hat auch **Verschieben / kopieren nach …**.
+Ein **Rechtsklick** auf einen Eintrag öffnet in jeder Ansicht sein Menü: **Öffnen**, **Duplizieren**, **Verschieben nach …**, **Kopieren nach …**, **Mehr** und **In den Papierkorb**; **⋯** im Eintrag hat dieselben {since=0.17.2}. Bei mehreren ausgewählten gilt es für alle; die Leiste der Auswahl bleibt beim Scrollen stehen.
 
 **Einträge kopieren:** Wähle Einträge in der Tabelle aus und dann **Kopieren** in der Leiste der Auswahl (oder ++⌘/Strg C++, solange kein Text markiert ist). Sie kommen mit den sichtbaren Spalten als Kopfzeile und den Werten, wie die Tabelle sie zeigt, in die Zwischenablage.
 
@@ -150,7 +150,7 @@ Im Eintrag kann jede Person für jedes gefüllte Datumsfeld eine persönliche Er
 
 ## Rechte pro Eintrag
 
-Über das Rechte-Symbol oben im Eintrag lässt sich ein Eintrag über die Rechte der Datenbank hinaus einschränken:
+Über **⋯ → Mehr → Rechte des Eintrags** lässt sich ein Eintrag über die Rechte der Datenbank hinaus einschränken:
 
 - **Rechte wie Datenbank**: Standard.
 - **Schreibgeschützter Eintrag**: nur die Verwaltenden (Seiteneigentümer und die Person, die den Eintrag erstellt hat) und ausdrücklich Freigegebene ändern ihn.
@@ -160,4 +160,4 @@ Freigaben an Personen oder Gruppen gehen nie über die Rolle an der Datenbanksei
 
 ## Automationen und Workflows
 
-Wiederkehrende Handgriffe einer Datenbank – Datum setzen, benachrichtigen, Vorlage anwenden – erledigen [Automationen](/projects-and-tickets#automationen) unter **… → Automationen**. Für längere Abläufe mit Verzweigungen, Warten, Freigaben, KI, E-Mails oder anderen Diensten gibt es [Workflows](/workflows); jede Regel lässt sich dorthin mit **Im Canvas öffnen** erweitern.
+Wiederkehrende Handgriffe einer Datenbank – Datum setzen, benachrichtigen, Vorlage anwenden – erledigen [Automationen](/projects-and-tickets#automationen) unter **… → Regeln → Automationen**. Für längere Abläufe mit Verzweigungen, Warten, Freigaben, KI, E-Mails oder anderen Diensten gibt es [Workflows](/workflows); jede Regel lässt sich dorthin mit **Im Canvas öffnen** erweitern.

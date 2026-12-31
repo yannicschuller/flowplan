@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
+  DotsThree,
   DownloadSimple,
   Flask,
   GearSix,
@@ -25,18 +26,23 @@ import {
   SidebarSimple,
   Sparkle,
   Storefront,
+  Trash,
   TreeStructure,
   Users,
   Warning,
 } from "@phosphor-icons/react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useLocale } from "../i18n";
+import { MenuContent } from "../menu-sheet";
+import { safeCollisionPadding } from "../safe-area";
 import { PublishDialog, useMarketplace } from "../marketplace";
+import { confirmAsk } from "../confirm-dialog";
 import { api } from "../ui";
 import { StatusBadge } from "../settings-ui";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
 import { checkGraph, graphFingerprint, issueMessage, newNodeId, workflowGraphSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
 import { layeredLayout } from "@/lib/whiteboard-autolayout";
-import { freeLabel, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
+import { freeLabel, orderedNodes, typeName, type Issue, type PageRef, type Person, type Workspace, type WorkflowState, useStableT } from "./model";
 import { useWorkflowDraft } from "./use-draft";
 import { databasesOf, useDatabases } from "./use-databases";
 import { Palette } from "./palette";
@@ -75,7 +81,7 @@ export type WorkflowViewProps = {
   onError: (error: unknown, retry?: () => void) => void;
 };
 
-const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
+const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]");
 
 // How many nodes and connections differ from the active version.
 function changes(draft: WorkflowGraph, active: WorkflowGraph | null) {
@@ -311,8 +317,6 @@ function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { grap
     onInsert: noop,
     onConnectDialog: noop,
     onDuplicate: noop,
-    onUndo: noop,
-    onRedo: noop,
     onList: noop,
   };
   return (
@@ -355,6 +359,10 @@ function Editor(props: EditorProps) {
   const narrow = useMedia("(max-width: 1100px)");
   useEffect(() => setPalette(!narrow), [narrow]);
   props.live.current = { graph, flush: draft.flush, select: (id) => setSelected(id) };
+  // From a node into its settings and back (the panel stands after the whole canvas).
+  const workspace = useRef<HTMLDivElement>(null);
+  const toPanel = () => requestAnimationFrame(() => workspace.current?.querySelector<HTMLElement>(".wf-panel h2")?.focus());
+  const toNode = (id: string) => workspace.current?.querySelector<HTMLElement>(`:is(.react-flow__node[data-id="${CSS.escape(id)}"], [data-node="${CSS.escape(id)}"])`)?.focus({ preventScroll: true });
 
   // The check: the structure at once, the references from the server.
   const local = useMemo(() => checkGraph(parsed(graph) as WorkflowGraph).map((i) => ({ ...i, message: issueMessage(i, locale) })), [graph, locale]);
@@ -419,7 +427,22 @@ function Editor(props: EditorProps) {
     const port = node ? nodeSpec(node.type)?.ports(node.config)[0] : undefined;
     return node && port ? { node: node.id, port } : null;
   };
+  // What had the focus goes with a deleted node or connection and with the
+  // closed panel: a node gets it, else the area around them.
+  const main = useRef<HTMLDivElement>(null);
+  const refocus = useRef<{ node?: string } | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    const id = refocus.current.node && CSS.escape(refocus.current.node);
+    refocus.current = null;
+    ((id && main.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"], [data-node="${id}"]`)) || main.current)?.focus();
+  });
   const deleteNode = (id: string) => {
+    const order = orderedNodes(graph);
+    const at = order.findIndex((n) => n.id === id);
+    refocus.current = { node: (order[at - 1] || order[at + 1])?.id };
+    // Its own undo step, also right after typing.
+    draft.stopCapturing();
     change((g) => ({ ...g, nodes: g.nodes.filter((n) => n.id !== id), edges: g.edges.filter((e) => e.from.node !== id && e.to.node !== id) }));
     if (selected === id) setSelected(null);
   };
@@ -449,6 +472,7 @@ function Editor(props: EditorProps) {
     });
   const discard = async () => {
     if (!state.active) return;
+    if (!(await confirmAsk(t("Zurück zur aktiven Version? Der jetzige Entwurf bleibt in den Versionen.", "Back to the active version? The current draft stays in the versions."), t("Verwerfen", "Discard"), { dismiss: t("Weiter bearbeiten", "Continue editing") }))) return;
     try {
       await draft.flush();
       await api("/api/command", { action: "workflow.restore", pageId, versionId: state.active.id });
@@ -458,11 +482,15 @@ function Editor(props: EditorProps) {
   };
 
   const key = (e: KeyboardEvent) => {
-    if (inField(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (shortcutLetter(e) === "l") {
-      setView((v) => (v === "canvas" ? "list" : "canvas"));
-      e.preventDefault();
-    }
+    if (inField(e.target) || e.altKey) return;
+    const mod = e.metaKey || e.ctrlKey;
+    const k = shortcutLetter(e);
+    // Undo and redo from anywhere in the editor, the list and the panel too.
+    if (mod && k === "z" && !e.shiftKey) draft.undo();
+    else if (mod && (k === "y" || k === "z")) draft.redo();
+    else if (!mod && k === "l") setView((v) => (v === "canvas" ? "list" : "canvas"));
+    else return;
+    e.preventDefault();
   };
   const canvasProps: CanvasProps = {
     graph,
@@ -473,17 +501,19 @@ function Editor(props: EditorProps) {
     selected,
     statuses,
     onSelect: setSelected,
+    onOpen: toPanel,
     onMove: (moves) => change((g) => ({ ...g, nodes: g.nodes.map((n) => { const m = moves.find((x) => x.id === n.id); return m ? { ...n, position: { x: m.x, y: m.y } } : n; }) })),
     onConnect: connectNodes,
     onDeleteNode: deleteNode,
-    onDeleteEdge: (id) => change((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) })),
+    onDeleteEdge: (id) => {
+      refocus.current = { node: graph.edges.find((e) => e.id === id)?.from.node };
+      change((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) }));
+    },
     onAdd: (type, at) => addNode(type, at),
     onAppend: (id) => setAppend({ after: id }),
     onInsert: (edge) => setAppend({ after: null, edge }),
     onConnectDialog: setConnect,
     onDuplicate: duplicate,
-    onUndo: draft.undo,
-    onRedo: draft.redo,
     onList: () => setView("list"),
   };
   const saveText =
@@ -523,37 +553,44 @@ function Editor(props: EditorProps) {
           <button type="button" className="button compact" aria-pressed={view === "list"} onClick={() => setView(view === "canvas" ? "list" : "canvas")}>
             {view === "canvas" ? <ListBullets /> : <Graph />} {view === "canvas" ? t("Liste", "List") : t("Fläche", "Canvas")}
           </button>
-          {view === "canvas" && (
-            <button type="button" className="button compact" onClick={tidy} disabled={graph.nodes.length < 2}>
-              <TreeStructure /> {t("Aufräumen", "Tidy up")}
-            </button>
-          )}
           {props.editable && aiDraft && (
             <button type="button" className="button compact" onClick={() => setAiOpen(true)}>
               <Sparkle /> {t("Mit KI", "With AI")}
             </button>
           )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("Einstellungen des Workflows", "Workflow settings")}
-            title={t("Einstellungen des Workflows", "Workflow settings")}
-            aria-haspopup="dialog"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <GearSix />
-          </button>
           <button type="button" className="button compact" onClick={() => setTesting("dry")}>
             <Flask /> {t("Probelauf", "Dry run")}
           </button>
           <button type="button" className="button compact" onClick={() => setTesting("test")}>
             <Play /> {t("Testlauf", "Test run")}
           </button>
-          {state.active && changed !== 0 && (
-            <button type="button" className="button compact" onClick={discard}>
-              {t("Verwerfen", "Discard")}
-            </button>
-          )}
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <button type="button" className="icon-button" aria-label={t("Mehr", "More")} title={t("Mehr", "More")}>
+                <DotsThree size={20} />
+              </button>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
+                {view === "canvas" && (
+                  <Dropdown.Item className="dropdown-item" onSelect={tidy} disabled={graph.nodes.length < 2}>
+                    <TreeStructure /> {t("Aufräumen", "Tidy up")}
+                  </Dropdown.Item>
+                )}
+                <Dropdown.Item className="dropdown-item" onSelect={() => setSettingsOpen(true)}>
+                  <GearSix /> {t("Einstellungen des Workflows", "Workflow settings")}
+                </Dropdown.Item>
+                {state.active && changed !== 0 && (
+                  <>
+                    <Dropdown.Separator className="dropdown-separator" />
+                    <Dropdown.Item className="dropdown-item danger" onSelect={() => void discard()}>
+                      <Trash /> {t("Verwerfen", "Discard")}
+                    </Dropdown.Item>
+                  </>
+                )}
+              </MenuContent>
+            </Dropdown.Portal>
+          </Dropdown.Root>
           {(state.status !== "active" || changed !== 0) && (
             <button type="button" className="button compact primary" onClick={props.onActivate}>
               <MagicWand /> {state.status === "active" ? t("Änderungen aktivieren", "Activate changes") : t("Aktivieren", "Activate")}
@@ -583,7 +620,7 @@ function Editor(props: EditorProps) {
           </button>
         </div>
       )}
-      <div className={`wf-workspace${palette ? " with-palette" : ""}${selectedNode ? " with-panel" : ""}`}>
+      <div ref={workspace} className={`wf-workspace${palette ? " with-palette" : ""}${selectedNode ? " with-panel" : ""}`}>
         {props.editable && (
           <div className={`wf-side${palette ? " open" : ""}`}>
             <button type="button" className="icon-button wf-palette-toggle" aria-expanded={palette} aria-label={palette ? t("Knotenliste ausblenden", "Hide the node list") : t("Knotenliste zeigen", "Show the node list")} onClick={() => setPalette(!palette)}>
@@ -592,7 +629,7 @@ function Editor(props: EditorProps) {
             {palette && <Palette onPick={(type) => addNode(type, undefined, appendAfter(selected))} compact={narrow} />}
           </div>
         )}
-        <div className="wf-main">
+        <div className="wf-main" ref={main} tabIndex={-1}>
           {view === "canvas" ? (
             <Canvas {...canvasProps} />
           ) : (
@@ -630,8 +667,13 @@ function Editor(props: EditorProps) {
             values={values}
             editable={props.editable}
             onChange={(node) => change((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === node.id ? node : n)) }))}
+            onConnect={() => setConnect(selectedNode.id)}
             onDelete={() => deleteNode(selectedNode.id)}
-            onClose={() => setSelected(null)}
+            onBack={() => toNode(selectedNode.id)}
+            onClose={() => {
+              refocus.current = { node: selectedNode.id };
+              setSelected(null);
+            }}
           />
         )}
       </div>

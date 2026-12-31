@@ -208,3 +208,26 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   await page.mouse.click(again.x + 4, again.y + again.height / 2);
   await expect(bar.getByRole("button", { name: "Schrift", exact: true })).toHaveAttribute("title", /Caveat/);
 });
+
+test("on a phone Delete of a lasso selection is in view beside the scrolling tools", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { create } = await setup(page);
+  const tools = await openNotebook(page, await create(`Heft ${Date.now()}`, "notebook"));
+  await tools.getByRole("radio", { name: "Text", exact: true }).click();
+  await typeAt(page, 80, 120, "Weg damit");
+  const text = (await sheetText(page).boundingBox())!;
+  await tools.getByRole("radio", { name: "Lasso", exact: true }).click();
+  // Around the text.
+  const left = text.x - 15,
+    right = text.x + text.width + 15,
+    top = text.y - 15,
+    bottom = text.y + text.height + 15;
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  for (const [x, y] of [[right, top], [right, bottom], [left, bottom], [left, top + 1]]) await page.mouse.move(x, y, { steps: 5 });
+  await page.mouse.up();
+  const remove = page.getByRole("toolbar", { name: "Auswahl" }).getByRole("button", { name: "Auswahl löschen" });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.click();
+  await expect(sheetText(page)).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
+import { linkedPdf } from "../helpers/pdf-links";
 import { stlCube } from "../helpers/model-fixtures";
 import { dxfPlan } from "../helpers/drawing-fixtures";
 
@@ -73,6 +74,12 @@ test("the PDF, 3D and 2D viewers take the focus and give it back to their opener
     await expect(dialog.locator("header")).toBeVisible({ timeout: 20_000 });
     await expect(dialog).not.toHaveClass(/viewer-state/, { timeout: 20_000 });
     await expect.poll(() => focusInside(page, title), { message: `focus in the ${title} viewer` }).toBe(true);
+    // Tab goes round in it, not into the page behind.
+    for (const key of ["Tab", "Shift+Tab"])
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press(key);
+        expect(await focusInside(page, title), `${key} ${i + 1} in the ${title} viewer`).toBe(true);
+      }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => focusedId(page), { message: `focus back after ${title}` }).toBe("viewer-opener");
@@ -215,4 +222,96 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
   // Opened at a page: the viewer shows that page.
   await openFrom(page, "flowplan:pdf", urls["Lang.pdf"], "Lang.pdf", { page: 6 });
   await expect(viewer).toContainText("Seite 6 von 8", { timeout: 20_000 });
+});
+
+// A record in the centre (on phones: any record) is a modal dialog; a viewer
+// opened from it lies in it as its top layer, not dead beside it.
+test("a viewer over an open record takes clicks, scrolls, and closes without the record", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Unterlagen ${info.project.name} ${Date.now()}`, kind: "database" });
+  const initial = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: initial.database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "media", name: "Anhänge", type: "files" },
+    ],
+    views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], recordOpen: "center" }],
+  });
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId: db.id, file: { name, mimeType, buffer } } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return ((await response.json()) as { url: string }).url;
+  };
+  const media = [
+    await upload("Planer.pdf", "application/pdf", Buffer.from(await linkedPdf())),
+    await upload("Liste.csv", "text/csv", Buffer.from("Stadt,Einwohner\nKöln,1084831\n")),
+  ];
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot", media } });
+  await page.goto(`/#page=${db.id}&row=${row.id}`);
+  const record = page.locator(".modal.record-dialog");
+  const link = (name: string) => record.getByRole("link", { name, exact: true });
+  await expect(link("Planer.pdf")).toBeVisible({ timeout: 30_000 });
+  const address = page.url();
+  // The viewer's own step in the history (components/use-viewer-entry.ts).
+  const onStep = () => page.evaluate(() => !!(history.state as Record<string, unknown> | null)?.flowplanRelated);
+
+  // Opened by the keyboard: the focus is in the viewer, over the whole window.
+  await link("Planer.pdf").focus();
+  await page.keyboard.press("Enter");
+  const pdf = page.getByRole("dialog", { name: "Planer.pdf", exact: true });
+  const first = pdf.locator('.pdf-page-wrap[data-page="1"]');
+  await expect(first.locator(".pdf-link")).toHaveCount(4, { timeout: 30_000 });
+  await expect.poll(() => focusInside(page, "Planer.pdf")).toBe(true);
+  const box = (await pdf.boundingBox())!;
+  expect(box.width).toBeGreaterThan(page.viewportSize()!.width * 0.85);
+  const pages = pdf.locator(".pdf-viewer-pages-area");
+  if (info.project.name === "desktop") {
+    await pages.hover();
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => pages.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    await pages.evaluate((el) => el.scrollTo({ top: 0 }));
+  }
+  // The question before a link takes clicks too; Escape closes one at a time.
+  const question = page.getByRole("alertdialog", { name: "Link öffnen: example.com?" });
+  await first.getByRole("button", { name: "Link öffnen: example.com" }).click();
+  await question.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(question).toHaveCount(0);
+  await first.getByRole("button", { name: "Link öffnen: example.com" }).click();
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(pdf).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pdf).toHaveCount(0);
+  await expect(record).toBeVisible();
+  await expect(link("Planer.pdf")).toBeFocused();
+  await expect.poll(onStep).toBe(false);
+
+  // Closed by its button and by Back: the record stays each time.
+  const sheet = page.getByRole("dialog", { name: "Liste.csv", exact: true });
+  for (const way of ["button", "back"]) {
+    await link("Liste.csv").click();
+    await expect(sheet.locator(".sheet-head")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(onStep).toBe(true);
+    if (way === "button") await sheet.getByRole("button", { name: "Schließen", exact: true }).click();
+    else await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(onStep).toBe(false);
+    await expect(record).toBeVisible();
+    await expect.poll(() => page.url()).toBe(address);
+  }
+  expect(errors).toEqual([]);
 });

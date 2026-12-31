@@ -27,6 +27,13 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await expect(builder.getByLabel(/^(Frage|Question)$/)).toBeFocused();
   await expect(builder.getByLabel(/^(Frage|Question)$/)).toHaveValue("");
   await expect(status).toHaveClass(/is-paused/);
+  // Closing would lose it: asked first, and "Weiter bearbeiten" keeps it.
+  await page.keyboard.press("Escape");
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText(/Umfrage schließen\?|Close the survey\?/);
+  await question.getByRole("button", { name: /Weiter bearbeiten|Continue editing/ }).click();
+  await expect(question).toHaveCount(0);
+  await expect(status).toHaveClass(/is-paused/);
   const properties = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.length;
   const before = await properties();
   await builder.getByRole("tab", { name: /Einstellungen|Settings/ }).click();
@@ -46,6 +53,14 @@ test("survey builder, public survey and results", async ({ page, browser }, info
   await expect(status).toHaveClass(/is-paused/);
   await expect(status).toContainText(/keinen Text|no text/);
   await builder.getByLabel(/^(Frage|Question)$/).fill("Wie gefällt dir das Design?");
+  await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });
+  // A deleted question is back at its place with "Rückgängig".
+  const outline = builder.locator(".survey-outline li");
+  const order = await outline.allTextContents();
+  await builder.getByRole("button", { name: /^(Wie gefällt dir das Design\? löschen|Delete Wie gefällt dir das Design\?)$/ }).click();
+  await expect(outline).toHaveCount(order.length - 1);
+  await page.locator(".toast").getByRole("button", { name: /^(Rückgängig|Undo)$/ }).click();
+  await expect(outline).toHaveText(order);
   await expect(status).toHaveClass(/is-saved/, { timeout: 10_000 });
   await builder.getByRole("tab", { name: /Teilen|Share/ }).click();
   await builder.getByLabel(/Umfrage ist geöffnet|Survey is open/).check();

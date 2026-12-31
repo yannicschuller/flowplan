@@ -456,6 +456,11 @@ test("embeds load only on click; template gallery and own templates; export dial
   await gallery.getByRole("button", { name: "Als Vorlage speichern" }).click();
   await expect(gallery.getByRole("tab", { name: "Eigene Vorlagen" })).toHaveAttribute("aria-selected", "true");
   await expect(gallery.locator(".wb-template-card", { hasText: own })).toBeVisible();
+  // Deleting it asks; "Abbrechen" keeps it and the dialog.
+  await gallery.getByRole("button", { name: `Vorlage „${own}“ löschen` }).click();
+  const ask = page.getByRole("alertdialog", { name: new RegExp(`^Vorlage „${own}“ .*löschen\\?`) });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
   await gallery.getByRole("button", { name: `Vorlage „${own}“ einfügen` }).click();
   await expect(wb.locator(".wb-frame-title", { hasText: "Sofort erledigen" })).toHaveCount(2);
 

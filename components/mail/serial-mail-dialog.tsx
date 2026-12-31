@@ -15,6 +15,8 @@ import type { PlaceholderContext } from "@/lib/mail-app/placeholders";
 import { FAILURES_STOP, PAUSE_DEFAULT, PAUSE_MAX, PAUSE_MIN, SERIAL_MAX, clampPause, serialMail, serialProblems, type SerialProblem, type SerialRecord } from "@/lib/mail-app/serial";
 import { mailClient } from "@/lib/mail-known";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { announce } from "@/lib/announce";
+import { confirmDanger } from "../confirm-dialog";
 import { useT } from "../i18n";
 import { NumberInput } from "../number-field";
 import { Select } from "../select";
@@ -22,6 +24,7 @@ import { api, Modal } from "../ui";
 import { PasswordInput } from "../password-input";
 import { DialogFooter } from "../settings-dialog";
 import { Button, IconButton } from "../ui-kit";
+import { useChanged } from "../use-changed";
 import { installMailBackground } from "./background";
 import { mailRuntime, passkeysPossible, type MailRuntime, type MailSnapshot } from "./runtime";
 import { mailErrorText } from "./use-mail";
@@ -209,6 +212,12 @@ export default function SerialMailDialog({
     return () => window.removeEventListener("beforeunload", warn);
   }, [running]);
   useEffect(() => () => abort.current?.abort(), []);
+  // Closing while it sends would end the run: asked, and the dialog stays
+  // open with what has gone out.
+  const askStop = async () => {
+    if (await confirmDanger(t("Senden anhalten? Die übrigen Personen bekommen keine Mail.", "Stop sending? The remaining people will get no mail."), t("Anhalten", "Stop"), { dismiss: t("Weiter senden", "Keep sending") })) abort.current?.abort();
+  };
+  const changed = useChanged([subject, text, footer]);
 
   const insertPlaceholder = (name: string) => {
     const area = textRef.current;
@@ -317,7 +326,7 @@ export default function SerialMailDialog({
         </p>
       );
     if (!list) return <p className="muted">{t("Empfänger werden geladen …", "Loading recipients …")}</p>;
-    if (progress) return <ProgressView progress={progress} t={t} />;
+    if (progress) return <ProgressView progress={progress} error={error} t={t} />;
     const skipped = list.skipped;
     return (
       <div className="serial-mail">
@@ -477,7 +486,7 @@ export default function SerialMailDialog({
   const ready = phase === "unlocked" && !!account && !!list && !progress;
   const firstProblem = problems.find((p) => p !== "unknown-placeholders") ?? problems[0];
   return (
-    <Modal open onClose={running ? () => undefined : onClose} wide title={t("An diese Ansicht senden", "Send to this view")} subtitle={viewName} className="serial-mail-dialog">
+    <Modal open onClose={running ? () => void askStop() : onClose} dirty={changed && !progress} wide title={t("An diese Ansicht senden", "Send to this view")} subtitle={viewName} className="serial-mail-dialog">
       {body()}
       <DialogFooter text={ready && firstProblem ? problemText(firstProblem, t) : undefined}>
         {running ? (
@@ -499,14 +508,29 @@ export default function SerialMailDialog({
   );
 }
 
-function ProgressView({ progress, t }: { progress: Progress; t: T }) {
+function ProgressView({ progress, error, t }: { progress: Progress; error: string; t: T }) {
+  const box = useRef<HTMLDivElement>(null);
   const done = progress.sent + progress.failed.length;
+  // For screen readers: the start, every tenth of the way and the end, not
+  // each mail.
+  const step = Math.max(1, Math.ceil(progress.total / 10));
+  const ended = progress.state === "stopped" ? t("Angehalten.", "Stopped.") : progress.state === "done" ? t("Fertig.", "Done.") : "";
+  const failed = progress.failed.length > 0 ? t(` · ${progress.failed.length} fehlgeschlagen`, ` · ${progress.failed.length} failed`) : "";
+  const said = ended
+    ? `${ended} ${t(`${progress.sent} von ${progress.total} gesendet`, `${progress.sent} of ${progress.total} sent`)}${failed}`
+    : t(`Mails werden gesendet: ${Math.floor(done / step) * step} von ${progress.total}`, `Sending mails: ${Math.floor(done / step) * step} of ${progress.total}`);
+  useEffect(() => announce(said, box.current), [said]);
   return (
-    <div className="serial-mail-progress" aria-live="polite">
+    <div ref={box} className="serial-mail-progress">
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
       <p>
         <EnvelopeSimple size={16} aria-hidden="true" />{" "}
         <strong data-testid="serial-mail-progress">{t(`${progress.sent} von ${progress.total} gesendet`, `${progress.sent} of ${progress.total} sent`)}</strong>
-        {progress.failed.length > 0 && <span className="muted">{t(` · ${progress.failed.length} fehlgeschlagen`, ` · ${progress.failed.length} failed`)}</span>}
+        {failed && <span className="muted">{failed}</span>}
       </p>
       <progress max={progress.total} value={done} aria-label={t("Fortschritt", "Progress")} />
       <p className="muted">

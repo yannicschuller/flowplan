@@ -67,7 +67,7 @@ import {
   type MeetingKind,
   type MeetingProblem,
 } from "@/lib/meeting-wizard";
-import { browserZone, formatWhen, formatWholeDay, localOf, nextHalfHour, remindText, timeZones, zonedMs } from "./meeting-format";
+import { browserZone, formatWhen, formatWholeDay, localOf, meetingProblemText, nextHalfHour, remindText, timeZones, zonedMs } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms } from "../rooms/room-data";
@@ -79,15 +79,6 @@ type T = (de: string, en: string) => string;
 type FreeBusy = { people: { id: string; name: string; shared: boolean; busy: [number, number][] }[]; slots: number[] };
 type Change = (patch: Partial<MeetingDraft>) => void;
 
-function problemText(t: T, p: MeetingProblem) {
-  return {
-    title: t("Gib dem Meeting einen Titel.", "Give the meeting a title."),
-    start: t("Wähle Tag und Uhrzeit.", "Choose the day and time."),
-    duration: t("Ein Meeting dauert 5 Minuten bis 24 Stunden.", "A meeting lasts 5 minutes to 24 hours."),
-    slots: t("Schlag mindestens zwei Zeiten vor.", "Propose at least two times."),
-    until: t("Das Ende der Wiederholung liegt vor dem ersten Termin.", "The repeat ends before the first meeting."),
-  }[p];
-}
 function repeatText(t: T, rule: Recurrence | null) {
   if (!rule) return t("Einmalig", "Once");
   const n = rule.interval;
@@ -194,7 +185,7 @@ export function MeetingWizard({
           </p>
         ) : missing.length ? (
           <p className="step-dialog-failed" role="alert">
-            {missing.map((p) => problemText(t, p)).join(" ")}
+            {missing.map((p) => meetingProblemText(t, p)).join(" ")}
           </p>
         ) : null
       }

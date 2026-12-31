@@ -52,7 +52,7 @@ Jede Frage, jeder Textblock und jeder Seitenumbruch kann **Nur zeigen, wenn …*
 
 Unter **Nach dem Absenden**, **Bestätigung per E-Mail** und **Team benachrichtigen** – im Formular-Editor wie in den Einstellungen einer Umfrage:
 
-- **Danach weiterleiten zu**: eine Adresse mit `https://`, zu der die Dankeschön-Seite nach einigen Sekunden (0–60, Standard 3) weiterleitet.
+- **Danach weiterleiten zu**: eine Adresse mit `https://`, zu der die Dankeschön-Seite nach einigen Sekunden (0–60, Standard 3) weiterleitet. **Hier bleiben** hält das an. Mit [Kundenportal](#kundenportal) geht es nicht von selbst weiter: Die Adresse steht dort als Knopf. {since=0.17.2}
 - **Platzhalter**: `{Name der Frage}` setzt die Antwort auf diese Frage ein – im Titel und Text nach dem Absenden, in der Weiterleitung (dort nur nach dem Domainnamen, z. B. `https://example.com/danke?name={Name}`) und in der E-Mail. Unbekannte Namen bleiben stehen; Personen, Relationen und Dateien werden nicht eingesetzt.
 - **Bestätigung per E-Mail an die Antwortenden**: Betreff und Text sind frei wählbar. Die E-Mail enthält den Text und die beantworteten Fragen als Liste – ohne ausgeblendete und interne Eigenschaften – und, mit [Kundenportal](#kundenportal), den Link zur Anfrage (dann kommt nur diese eine E-Mail). Sie geht an die erste beantwortete E-Mail-Frage; in Formularen, die nicht anonym sind, sonst an die Adresse des angemeldeten Kontos. Anonyme Formulare schreiben nur, wenn die Person ihre Adresse selbst eingibt. Voraussetzung ist eingerichtetes E-Mail ([Konfiguration](/configuration)); je Adresse gehen höchstens 5 E-Mails pro Stunde, je Absender 10 und je Formular 300.
 - **Team benachrichtigen**: Die gewählten Mitglieder bekommen bei jeder neuen Antwort eine Benachrichtigung der Art „Gastkommentare und Gasteinträge“ – sofern sie den Eintrag sehen dürfen.
@@ -126,7 +126,7 @@ Jede Antwort ist ein normaler Eintrag: Er erscheint in allen Ansichten und läss
 
 Ein Formular wird mit **Als Umfrage gestalten** zur Umfrage – oder du legst eine neue Seite aus der Vorlage **Umfrage** an. Der Builder hat fünf Reiter: **Fragen**, **Vorschau**, **Einstellungen**, **Teilen** und **Ergebnisse**.
 
-Links steht der Ablauf mit nummerierten Fragen, Textblöcken und Seitenumbrüchen, rechts bearbeitest du das gewählte Element. **Frage hinzufügen** zeigt die Fragetypen nach Auswahl, Bewertung sowie Text und Angaben geordnet. Alles wird **automatisch gespeichert**, kurz nachdem du aufhörst zu tippen – der Punkt oben rechts zeigt den Stand. {since=0.17.2} Eine neue Frage wird erst gespeichert, wenn sie Text und Antworten hat, der Rest schon vorher. Fehlt einer gespeicherten Frage etwas oder einer Weiterleitung das `https://`, wartet das Speichern und nennt den Grund.
+Links steht der Ablauf mit nummerierten Fragen, Textblöcken und Seitenumbrüchen, rechts bearbeitest du das gewählte Element. **Frage hinzufügen** zeigt die Fragetypen nach Auswahl, Bewertung sowie Text und Angaben geordnet. Alles wird **automatisch gespeichert**, kurz nachdem du aufhörst zu tippen – der Punkt oben rechts zeigt den Stand. {since=0.17.2} Eine neue Frage wird erst gespeichert, wenn sie Text und Antworten hat, der Rest schon vorher; vor dem Schließen fragt Flowplan nach. Fehlt einer gespeicherten Frage etwas oder einer Weiterleitung das `https://`, wartet das Speichern und nennt den Grund.
 
 ### Fragetypen
 

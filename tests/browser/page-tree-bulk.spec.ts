@@ -105,10 +105,10 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await expect(bar).toContainText("2 ausgewählt");
   }
   await bar.getByRole("button", { name: "Papierkorb" }).click();
-  await page
-    .getByRole("dialog", { name: "Seiten in den Papierkorb" })
-    .getByRole("button", { name: "In den Papierkorb" })
-    .click();
+  // At once, without a question: "Rückgängig" brings them back.
+  const undo = page.locator(".toast", { hasText: "2 Seiten in den Papierkorb gelegt" }).getByRole("button", { name: "Rückgängig" });
+  await expect(undo).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Seiten in den Papierkorb" })).toHaveCount(0);
   // Trashed pages are no longer served.
   const gone = async (id: string) =>
     !(await page.request.get(`/api/pages/${id}`)).ok();

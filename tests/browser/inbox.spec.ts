@@ -153,6 +153,19 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   }
   await expect(cluster).not.toHaveClass(/unread/);
   expect(commands).toEqual(["notification.bulk"]);
+  // Removing the whole group asks, they do not come back.
+  if (testInfo.project.name === "mobile") {
+    await cluster.getByRole("button", { name: /^Aktionen: 2 Sicherheitsvorfälle/ }).click();
+    await page.getByRole("menuitem", { name: "Alle davon entfernen" }).click();
+  } else {
+    await cluster.hover();
+    await cluster.getByRole("button", { name: "Alle davon entfernen" }).click();
+  }
+  const ask = page.getByRole("alertdialog", { name: /^2 Benachrichtigungen entfernen\?/ });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(cluster).toBeVisible();
+  expect(commands).toEqual(["notification.bulk"]);
   // Older ones page by page.
   await expect(inbox.getByText(`Alt 99 ${tag}`)).toHaveCount(0);
   await inbox.getByRole("button", { name: "Ältere laden" }).click();

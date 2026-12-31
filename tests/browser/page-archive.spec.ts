@@ -53,6 +53,14 @@ test("archive a page from its menu, find it in the space's archive, restore it",
   await expect(banner).toContainText("Archiviert am", { timeout: 15_000 });
   await expect.poll(async () => !!(await stored(parent)).archived_at).toBe(true);
   expect((await stored(child)).archived_at).toBeTruthy();
+  // "Rückgängig" brings both back; archived once more for the rest.
+  await page.locator(".toast", { hasText: `„Leitfaden ${tag}“ archiviert` }).getByRole("button", { name: "Rückgängig" }).click();
+  await expect(banner).toHaveCount(0, { timeout: 15_000 });
+  await expect.poll(async () => (await stored(child)).archived_at).toBeNull();
+  await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await menuLevel(page);
+  await page.getByRole("menuitem", { name: "Archivieren", exact: true }).click();
+  await expect(banner).toContainText("Archiviert am", { timeout: 15_000 });
   await openNav();
   await expect(treeRow).toHaveCount(0);
   await expect.poll(() => search(tag)).toEqual([]);
@@ -63,6 +71,7 @@ test("archive a page from its menu, find it in the space's archive, restore it",
   // The space's archive lists it once, with its sub-page.
   await openNav();
   await page.getByRole("button", { name: `Bereich ${boot.spaces[0].name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Archiv", exact: true }).click();
   const archive = page.getByRole("dialog", { name: "Archiv" });
   const row = archive.locator(".content-manager-item", { hasText: `Leitfaden ${tag}` });
@@ -94,6 +103,7 @@ test("the content manager archives several overdue pages at once", async ({ page
   await expect(page.locator(".tiptap")).toBeVisible({ timeout: 30_000 });
   if (mobile) await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await page.getByRole("button", { name: `Bereich ${boot.spaces[0].name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Inhaltspflege …" }).click();
   const manager = page.getByRole("dialog", { name: "Inhaltspflege" });
   await manager.getByRole("tab", { name: "Prüfung überfällig" }).click();

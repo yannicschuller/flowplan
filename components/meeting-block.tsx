@@ -89,6 +89,7 @@ import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
 import { localeTag, textLocale } from "@/lib/i18n";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { NodeSelection } from "@tiptap/pm/state";
 import { streamAiFrom } from "@/lib/ai/client";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { AnchoredPopover } from "./meeting-popover";
@@ -219,6 +220,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [menu, setMenu] = useState<DOMRect | null>(null);
   const [picker, setPicker] = useState<"" | "attendees" | "events">("");
   const [consentOpen, setConsentOpen] = useState(false);
+  // Files chosen for upload that wait for the consent; none: it is about recording.
+  const [waiting, setWaiting] = useState<File[]>([]);
   const [askOpen, setAskOpen] = useState(false);
   const [consent, setConsent] = useState(false);
   const [recorder, setRecorder] = useState<MeetingRecorder | null>(null);
@@ -314,7 +317,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     );
   }, [recorder]);
 
-  // ---- Citation chips: hover and click (they are document content) ----
+  // ---- Citation chips: hover, focus and click (they are document content) ----
   const segmentElement = useCallback((sid: string) => root.current?.querySelector<HTMLElement>(`[data-meeting-part="transcript"] [data-segment="${CSS.escape(sid)}"]`) || null, []);
   const openSegment = useCallback(
     (sid: string) => {
@@ -351,7 +354,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     const el = root.current;
     if (!el) return;
     const chip = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<HTMLElement>("sup[data-meeting-cite]") || null;
-    const over = (event: MouseEvent) => {
+    const over = (event: Event) => {
       const c = chip(event.target);
       if (!c) return setHover(null);
       const segment = segmentElement(c.getAttribute("data-meeting-cite") || "");
@@ -372,11 +375,20 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       event.stopPropagation();
       setHover(null);
       openSegment(c.getAttribute("data-meeting-cite") || "");
+      // By key: the chip goes with its tab, the focus to the open one.
+      if (!event.detail) requestAnimationFrame(() => el.querySelector<HTMLElement>('.meeting-tabs [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }));
+    };
+    const left = (event: FocusEvent) => {
+      if (chip(event.target)) setHover(null);
     };
     el.addEventListener("mouseover", over);
+    el.addEventListener("focusin", over);
+    el.addEventListener("focusout", left);
     el.addEventListener("click", click, true);
     return () => {
       el.removeEventListener("mouseover", over);
+      el.removeEventListener("focusin", over);
+      el.removeEventListener("focusout", left);
       el.removeEventListener("click", click, true);
     };
   }, [segmentElement, openSegment, t]);
@@ -405,7 +417,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     setMix(readPref(PREF_MIX));
   }, []);
   const begin = async (everyone = browserAll && captureAll) => {
-    if (settings?.consentRequired && !consent) return setConsentOpen(true);
+    if (settings?.consentRequired && !consent) {
+      setWaiting([]);
+      return setConsentOpen(true);
+    }
     setConsentOpen(false);
     setNotice("");
     if (browserAll) {
@@ -462,7 +477,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     if (!recorder) return;
     // Ending means: transcribe, summarise, done – asked once (not when the
     // longest recording is reached, #817).
-    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
+    if (!atLimit && !(await confirmAsk(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End||meeting")))) return;
     try {
       await recorder.stop(spoken);
     } catch (error) {
@@ -487,14 +502,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const quota = settings?.transcriptionQuota;
   const quotaText = quota ? minutesLeftText(quota, t) : null;
   const quotaUsedUp = minutesUsedUp(quota);
-  const uploadFiles = async (list: FileList | null) => {
-    const picked = [...(list || [])].slice(0, 2);
+  const uploadFiles = async (picked: File[]) => {
     if (!picked.length) return;
     if (settings?.consentRequired && !consent) {
-      setConsentOpen(true);
-      if (files.current) files.current.value = "";
-      return;
+      setWaiting(picked);
+      return setConsentOpen(true);
     }
+    setConsentOpen(false);
     // Two files: the first is the microphone, the second the call.
     const chosen: Partial<Record<MeetingTrack, File>> = picked.length === 2 ? { me: picked[0], others: picked[1] } : { mixed: picked[0] };
     setUpload(0);
@@ -505,7 +519,6 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       handle(error);
     } finally {
       setUpload(null);
-      if (files.current) files.current.value = "";
     }
   };
   const playConsent = () => {
@@ -970,7 +983,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   </button>
                 )}
                 {(recording.phase === "recording" || recording.phase === "paused") && (
-                  <button type="button" className="button danger meeting-stop" onClick={() => void stop()}>
+                  <button type="button" className="button meeting-stop" onClick={() => void stop()}>
                     <Stop size={14} /> {t("Beenden", "Stop")}
                   </button>
                 )}
@@ -1210,7 +1223,18 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         </div>
       )}
       <audio ref={audio} className="meeting-audio" controls hidden={!status?.audio.length} preload="none" />
-      <input ref={files} type="file" hidden multiple accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg" onChange={(e) => void uploadFiles(e.target.files)} />
+      <input
+        ref={files}
+        type="file"
+        hidden
+        multiple
+        accept="audio/*,.m4a,.mp3,.wav,.aac,.webm,.ogg"
+        onChange={(e) => {
+          const picked = [...(e.target.files || [])].slice(0, 2);
+          e.target.value = "";
+          void uploadFiles(picked);
+        }}
+      />
       {menu &&
         createPortal(
           <BlockMenu anchor={menu} owner={gear.current} placement="below" views={views} label={t("Einstellungen der Besprechung", "Meeting settings")} className="meeting-menu" onClose={closeMenu} />,
@@ -1265,8 +1289,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             <button type="button" className="button" onClick={playConsent}>
               <SpeakerHigh size={14} /> {t("Einwilligungshinweis abspielen", "Play consent notice")}
             </button>
-            <button type="button" className="button primary" disabled={!consent} onClick={() => void begin()}>
-              <Microphone size={14} /> {t("Aufnahme starten", "Start recording")}
+            <button type="button" className="button primary" disabled={!consent} onClick={() => void (waiting.length ? uploadFiles(waiting) : begin())}>
+              {waiting.length ? <UploadSimple size={14} /> : <Microphone size={14} />} {waiting.length ? t("Hochladen", "Upload") : t("Aufnahme starten", "Start recording")}
             </button>
           </>
         }
@@ -1530,13 +1554,33 @@ export const MeetingTranscriptView = MeetingTranscript.extend({
 // from the meeting's transcript (so chips stored with a number ①② show it
 // too), named for screen readers ("Quelle 08:17: …"). Drawn again when the
 // document changes; the transcript's index is shared by all chips of a
-// meeting while the transcript stays the same.
+// meeting while the transcript stays the same. A button: Enter and Space
+// open the passage, also with the chip selected in the text, where Tab does
+// not lead to it.
 const citedSegments = new WeakMap<PMNode, Map<string, CitedSegment>>();
 export const MeetingCiteView = MeetingCite.extend({
+  selectable: true,
+  addKeyboardShortcuts() {
+    const open = () => {
+      const { selection } = this.editor.state;
+      if (!(selection instanceof NodeSelection) || selection.node.type !== this.type) return false;
+      const dom = this.editor.view.nodeDOM(selection.from);
+      if (dom instanceof HTMLElement) dom.click();
+      return true;
+    };
+    return { Enter: open, Space: open };
+  },
   addNodeView() {
     return ({ node, getPos, editor }) => {
       const dom = document.createElement("sup");
       dom.className = "meeting-cite";
+      dom.setAttribute("role", "button");
+      dom.tabIndex = 0;
+      dom.addEventListener("keydown", (event) => {
+        if ((event.key !== "Enter" && event.key !== " ") || event.isComposing) return;
+        event.preventDefault();
+        dom.click();
+      });
       let current = node;
       const segment = () => {
         try {
@@ -1577,6 +1621,8 @@ export const MeetingCiteView = MeetingCite.extend({
           return true;
         },
         ignoreMutation: () => true,
+        // The keys while the chip itself has the focus.
+        stopEvent: (event) => event.type.startsWith("key") && event.target === dom,
         destroy: () => {
           editor.off("update", draw);
         },

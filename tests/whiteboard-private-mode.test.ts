@@ -92,6 +92,19 @@ test("new items in the private area and every change to them go under the privat
   assert.equal(revealed.messages[0].text, "Privater Kommentar");
 });
 
+test("a note written in private keeps no author, also after it is revealed", () => {
+  const a = board();
+  const before = a.add({ type: "sticky", x: 600, y: 0, w: 100, h: 100, text: "Vorher", author: "u1" });
+  setPrivateRouting(a.doc, { client: newClientId(a.doc), area: () => ({ x: 500, y: 0, w: 1000, h: 1000 }) });
+  const inside = a.add({ type: "sticky", x: 600, y: 100, w: 100, h: 100, text: "Geheim", author: "u1" });
+  const outside = a.add({ type: "sticky", x: -400, y: 0, w: 100, h: 100, text: "Offen", author: "u1" });
+  setPrivateRouting(a.doc, { client: null });
+  const author = (id: string) => a.items.get(id)!.get("author");
+  assert.equal(author(inside), undefined);
+  assert.equal(a.items.get(inside)!.get("text"), "Geheim");
+  assert.deepEqual([author(before), author(outside)], ["u1", "u1"]);
+});
+
 test("undo of private changes stays private; a shared key last written privately stays private", () => {
   const a = board();
   const shared = a.add({ type: "sticky", x: 0, y: 0, w: 100, h: 100, text: "Geteilt" });

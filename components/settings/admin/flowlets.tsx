@@ -86,7 +86,7 @@ export function FlowletAdminSettings() {
                 <span className="flowlet-version-actions">
                   <button
                     type="button"
-                    className={row.blocked ? "button" : "button danger"}
+                    className="button"
                     onClick={() => void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message))}
                   >
                     {row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block||account")}

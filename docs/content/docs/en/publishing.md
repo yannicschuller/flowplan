@@ -32,7 +32,7 @@ When a publication has more than one page, visitors see it like a website: on th
 
 ## Publish a whole space {since=0.16.0}
 
-`⋯` next to a space in the sidebar → **Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
+`⋯` next to a space in the sidebar → **More → Publish on the web …** turns the whole space into one website. The **Publish on the web** switch publishes every page of the space; pages that are later created there, moved in or restored join by themselves – as with **Publish new sub-pages automatically**.
 
 - **Start page:** the page the link opens (preset: the first page at the top of the space). Another start page keeps the link, the look and the custom domain. A page that is already published on its own can't become the start page; the start page's **Web** tab is changed here, not there.
 - The same options as for a page: side bar, copying, arrow after links, look, password, expiry and [custom domain](#custom-domain). The domain's sitemap lists every page of the space.
@@ -78,7 +78,7 @@ Shared and published pages – [single shared records](/sharing#share-a-single-r
 A [flashcard deck](/flashcards) shows its **Study** view through a link with its own permissions or as a publication:
 
 - **Browse**: every card as a grid, 100 per page; a click or **Turn over** shows the back. Without JavaScript, **Turn over** folds the back open below the card. {since=0.11.0}
-- **Practise**: the focus mode with ratings, without an account. The learning state lives in the visitor's browser only (in local storage under `flowplan-study:` and the link) – no cookie, nothing goes to the server. A note says so once; **Delete progress** removes it. If the browser allows no storage, the practice lasts for that session only.
+- **Practise**: the focus mode with ratings, without an account. The learning state lives in the visitor's browser only (in local storage under `flowplan-study:` and the link) – no cookie, nothing goes to the server. A note says so once; **Delete progress** on the page removes it after a confirmation. If the browser allows no storage, the practice lasts for that session only.
 - A study view is public only when every property of the card mapping is public; private records never become cards. Pictures come through the link, password and end date apply as to everything else.
 - Someone signed in to the workspace who may read the deck gets **Study in Flowplan** with their own learning state. A copy of the publication keeps the card mapping.
 - **Study in Flowplan** opens the deck in the app on the same study view and starts the focus mode right away – in the phone app too. If the view no longer exists, the deck's first study view opens with a note. On a custom domain there is no such button. {since=0.11.0}

@@ -40,6 +40,7 @@ import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormTextInput } from "./form-text-input";
 import { FormSpamSettings, type BlockedAnswers } from "./form-spam-settings";
+import { useChanged } from "./use-changed";
 import { plainRichAnswers, type RichTarget } from "@/lib/form-rich-text";
 type Form = {
   token: string;
@@ -81,7 +82,9 @@ export default function DatabaseForm({
     [design, setDesign] = useState(false),
     [qr, setQr] = useState(false),
     [builder, setBuilder] = useState(false),
+    [unfinished, setUnfinished] = useState(false),
     [draft, setDraft] = useState(config),
+    designed = useChanged(draft, design),
     [busy, setBusy] = useState(false);
   const [sharingPending, setSharingPending] = useState<Partial<
     Record<"enabled" | "internal" | "anonymous", boolean>
@@ -182,8 +185,8 @@ export default function DatabaseForm({
     [form?.enabled, form?.token, suggestionsAllowed, config.suggestions],
   );
   const builderModal = (
-    <Modal key="builder" sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
-      {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} />}
+    <Modal key="builder" sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal" dirty={unfinished} discardText={t("Umfrage schließen? Was noch nicht fertig ist, geht verloren; der Rest ist gespeichert.", "Close the survey? What is not finished yet will be lost; the rest is saved.")}>
+      {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} onForm={() => setBuilder(false)} onDirty={setUnfinished} />}
     </Modal>
   );
   if (survey)
@@ -247,7 +250,7 @@ export default function DatabaseForm({
         )}
       </div>
       {sent ? (
-        <FormThanks heading="h3" title={texts.successTitle} message={texts.successMessage} fields={fields} values={sent} redirect={formRedirect(config)} preview>
+        <FormThanks heading="h3" title={texts.successTitle} message={texts.successMessage} fields={fields} values={sent} redirect={formRedirect(config)} stay={config.portal} preview>
           <button className="button" onClick={() => setSent(null)}>
             {t("Weitere Antwort", "Another answer")}
           </button>
@@ -373,6 +376,7 @@ export default function DatabaseForm({
       <Modal sheet
         open={design}
         onClose={() => setDesign(false)}
+        dirty={designed && !busy}
         title={t("Formular gestalten", "Design form")}
       >
         <form
@@ -653,6 +657,7 @@ export default function DatabaseForm({
             value={draft}
             members={members}
             anonymous={!!form?.anonymous}
+            portal={config.portal}
             onChange={(patch) => setDraft({ ...draft, ...patch })}
           />
           <button className="button primary" disabled={busy || listsInvalid || !validRedirect(draft.redirectUrl)}>

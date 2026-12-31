@@ -49,6 +49,7 @@ import { isMailRelayRequest } from "./mail-relay-install";
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 export const MAX_FRAME_BYTES = 1024 * 1024;
 const MAX_HELLO_BYTES = 1024;
+const MAX_HELLO_PIECES = 64;
 export const RELAY_TIMEOUTS = { hello: 15_000, connect: 15_000, idle: 30 * 60_000, recheck: 5 * 60_000 };
 
 export type RelayErrorCode =
@@ -236,36 +237,42 @@ export function encodeFrame(opcode: number, payload: Buffer) {
   }
   return [header, payload] as const;
 }
+const NOTHING = Buffer.alloc(0);
 type Frame = { fin: boolean; opcode: number; payload: Buffer };
-// Reads masked client frames from a stream of chunks.
+// Reads masked client frames from a stream of chunks. What has arrived of a
+// frame lies in one buffer of its own: a chunk kept as it came holds on to
+// the memory of its whole read, however few bytes it brought.
 export class FrameReader {
-  private chunks: Buffer[] = [];
-  private length = 0;
-  constructor(private readonly max = MAX_FRAME_BYTES) {}
+  private buffer: Buffer = NOTHING;
+  private start = 0;
+  private end = 0;
+  // Whether `buffer` is the reader's own; a caller's chunk is only read.
+  private own = false;
+  constructor(public max = MAX_FRAME_BYTES) {}
   push(chunk: Buffer) {
-    this.chunks.push(chunk);
-    this.length += chunk.length;
-  }
-  private peek(n: number) {
-    if (this.chunks[0].length < n) {
-      const all = Buffer.concat(this.chunks, this.length);
-      this.chunks = [all];
+    const held = this.end - this.start;
+    if (!held) return this.hold(chunk, chunk.length, false);
+    if (!this.own || this.end + chunk.length > this.buffer.length) {
+      // Twice the room needed, so each byte is moved about once.
+      const needed = held + chunk.length;
+      const to = this.own && needed * 2 <= this.buffer.length ? this.buffer : Buffer.allocUnsafeSlow(needed * 2);
+      this.buffer.copy(to, 0, this.start, this.end);
+      this.hold(to, held, true);
     }
-    return this.chunks[0];
+    chunk.copy(this.buffer, this.end);
+    this.end += chunk.length;
   }
-  private take(n: number) {
-    const all = this.chunks.length === 1 ? this.chunks[0] : Buffer.concat(this.chunks, this.length);
-    const out = all.subarray(0, n);
-    const rest = all.subarray(n);
-    this.chunks = rest.length ? [rest] : [];
-    this.length -= n;
-    return out;
+  private hold(buffer: Buffer, length: number, own: boolean) {
+    this.buffer = buffer;
+    this.start = 0;
+    this.end = length;
+    this.own = own;
   }
   // The next whole frame, null when more bytes are needed; throws a close
   // code (1002 protocol error, 1009 too big) for a frame the relay refuses.
   next(): Frame | null {
-    if (this.length < 2) return null;
-    const b = this.peek(Math.min(this.length, 14));
+    const b = this.buffer.subarray(this.start, this.end);
+    if (b.length < 2) return null;
     const fin = (b[0] & 0x80) !== 0;
     if (b[0] & 0x70) throw 1002;
     const opcode = b[0] & 0x0f;
@@ -273,11 +280,11 @@ export class FrameReader {
     let len = b[1] & 0x7f;
     let offset = 2;
     if (len === 126) {
-      if (this.length < 4) return null;
+      if (b.length < 4) return null;
       len = b.readUInt16BE(2);
       offset = 4;
     } else if (len === 127) {
-      if (this.length < 10) return null;
+      if (b.length < 10) return null;
       const big = b.readBigUInt64BE(2);
       if (big > BigInt(this.max)) throw 1009;
       len = Number(big);
@@ -285,11 +292,13 @@ export class FrameReader {
     }
     if (len > this.max) throw 1009;
     if (opcode >= 8 && (len > 125 || !fin)) throw 1002;
-    if (this.length < offset + 4 + len) return null;
-    const frame = this.take(offset + 4 + len);
-    const mask = frame.subarray(offset, offset + 4);
-    const payload = Buffer.from(frame.subarray(offset + 4));
+    const size = offset + 4 + len;
+    if (b.length < size) return null;
+    const mask = b.subarray(offset, offset + 4);
+    const payload = Buffer.from(b.subarray(offset + 4, size));
     for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
+    this.start += size;
+    if (this.start === this.end) this.hold(NOTHING, 0, false);
     return { fin, opcode, payload };
   }
 }
@@ -297,13 +306,16 @@ export class FrameReader {
 // ---- One relayed connection ----
 
 class Relay {
-  private reader = new FrameReader();
+  // Until it is connected, no frame is longer than the first message.
+  private reader = new FrameReader(MAX_HELLO_BYTES);
   private state: "hello" | "connecting" | "open" | "closed" = "hello";
   private tcp: Socket | null = null;
   private message: { opcode: number; parts: Buffer[]; size: number } | null = null;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private idle: ReturnType<typeof setTimeout> | null = null;
   private counted = false;
+  // Reading waits until the client has fetched the answers to its pings.
+  private pongsWaiting = false;
 
   constructor(
     private readonly ws: Duplex,
@@ -317,7 +329,12 @@ class Relay {
     this.ws.on("close", () => this.shutdown());
     this.ws.on("end", () => this.shutdown());
     this.ws.on("error", () => this.shutdown());
-    this.ws.on("drain", () => this.tcp?.resume());
+    this.ws.on("drain", () => {
+      this.tcp?.resume();
+      if (!this.pongsWaiting) return;
+      this.pongsWaiting = false;
+      if (!this.tcp?.writableNeedDrain) this.ws.resume();
+    });
     this.timers.push(setTimeout(() => this.state === "hello" && this.fail("bad_request"), timeout("hello")));
     const check = setInterval(() => {
       void this.recheck().then((code) => {
@@ -355,6 +372,7 @@ class Relay {
     try {
       for (let frame = this.reader.next(); frame; frame = this.isClosed() ? null : this.reader.next()) this.onFrame(frame);
     } catch (code) {
+      if (code === 1009 && this.state === "hello") return this.fail("bad_request");
       this.close(typeof code === "number" ? code : 1002);
     }
   }
@@ -366,7 +384,14 @@ class Relay {
       // Echoed when it is a code one may send (RFC 6455 7.4), else 1000.
       return this.close((code >= 3000 && code < 5000) || [1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011].includes(code) ? code : 1000);
     }
-    if (opcode === 0x9) return void this.send(0xa, payload);
+    if (opcode === 0x9) {
+      this.send(0xa, payload);
+      if (this.ws.writableNeedDrain) {
+        this.pongsWaiting = true;
+        this.ws.pause();
+      }
+      return;
+    }
     if (opcode === 0xa) return;
     if (opcode !== 0x0 && opcode !== 0x1 && opcode !== 0x2) throw 1002;
     if (opcode === 0x0 && !this.message) throw 1002;
@@ -381,7 +406,7 @@ class Relay {
     const message = this.message ?? { opcode: type, parts: [], size: 0 };
     message.parts.push(payload);
     message.size += payload.length;
-    if (message.size > MAX_HELLO_BYTES) return this.fail("bad_request");
+    if (message.size > MAX_HELLO_BYTES || message.parts.length > MAX_HELLO_PIECES) return this.fail("bad_request");
     if (!fin) {
       this.message = message;
       return;
@@ -445,6 +470,7 @@ class Relay {
     if (typeof tcp === "string") return this.fail(tcp);
     this.tcp = tcp;
     this.state = "open";
+    this.reader.max = MAX_FRAME_BYTES;
     stats.opened++;
     tcp.setNoDelay(true);
     tcp.on("data", (chunk: Buffer) => {
@@ -453,7 +479,9 @@ class Relay {
       if (!this.count(chunk.length)) return;
       if (!this.send(0x2, chunk)) tcp.pause();
     });
-    tcp.on("drain", () => this.ws.resume());
+    tcp.on("drain", () => {
+      if (!this.pongsWaiting) this.ws.resume();
+    });
     tcp.on("end", () => this.close(1000));
     tcp.on("close", () => this.close(1000));
     tcp.on("error", () => this.close(1011));

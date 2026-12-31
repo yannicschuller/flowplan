@@ -142,7 +142,16 @@ test("serial mail: preview per recipient, one mail each from the browser, noted 
     await expect(dialog.getByRole("button", { name: "An 2 Personen senden" })).toBeDisabled();
     await dialog.getByTestId("serial-mail-text").fill("Hallo {Vorname},\n\nunsere neuen Maschinen sind da.");
 
+    // Not sent yet: closing asks, and the text stays.
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(dialog.getByTestId("serial-mail-text")).toHaveValue(/^Hallo \{Vorname\},/);
+
     await dialog.getByRole("button", { name: "An 2 Personen senden" }).click();
+    // While it sends (two seconds between the mails), closing asks whether to stop.
+    await expect(dialog.getByRole("button", { name: "Anhalten" })).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog", { name: /^Senden anhalten\?/ }).getByRole("button", { name: "Weiter senden" }).click();
     await expect(dialog.getByTestId("serial-mail-progress")).toHaveText("2 von 2 gesendet", { timeout: 60_000 });
     await expect(dialog.getByText("Fertig.")).toBeVisible();
 

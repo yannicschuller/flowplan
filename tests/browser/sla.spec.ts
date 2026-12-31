@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // SLA tracking (#1264): switched on in the database's "…" menu, a new
 // record shows its traffic light in the table and in the record; a status
@@ -31,6 +32,7 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   });
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+  await menuLevel(page, "Regeln");
   await page.getByRole("menuitem", { name: /SLA \(Fristen\)/ }).click();
   const dialog = page.getByRole("dialog", { name: /^SLA ·/ });
   await dialog.getByLabel("SLA für neue Einträge verfolgen").check();
@@ -39,6 +41,15 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   await dialog.getByLabel("Bis", { exact: true }).fill("08:00");
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Die Arbeitszeit endet vor ihrem Beginn.");
+  // Somebody else renames a property meanwhile: what was entered stays.
+  const { database } = await read();
+  await command({ action: "database.update", pageId: db.id, version: database.version, fields: database.fields.map((f: { id: string }) => (f.id === "title" ? { ...f, name: "Titel" } : f)), views: database.views });
+  await expect(page.locator('th[data-field-id="title"]')).toContainText("Titel", { timeout: 30_000 });
+  await expect(dialog.getByLabel("Von", { exact: true })).toHaveValue("23:00");
+  // Closing asks as long as nothing is saved.
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(dialog.getByLabel("SLA für neue Einträge verfolgen")).toBeChecked();
   // Around the clock, so the light does not depend on when the test runs.
   for (const day of ["Sa", "So"]) await dialog.getByRole("group", { name: "Arbeitstage" }).getByText(day, { exact: true }).click();
   await dialog.getByLabel("Von", { exact: true }).fill("00:00");

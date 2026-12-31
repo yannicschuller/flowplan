@@ -41,6 +41,7 @@ import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/lib/ai/list-tu
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useBackLayer } from "./use-back-layer";
+import { escapeForLayer, takeEscape } from "./layer-host";
 
 export type AiWriterRequest =
   // Actions on selected text (or the current line).
@@ -300,6 +301,16 @@ export function AiWriter({
     wantsFocus.current = false;
     input.current?.focus();
   }, [phase, place]);
+  // Each step takes away the button that led to it: the focus stays in the
+  // panel, on what the answer offers first once it is there. Not out of the
+  // text, where someone went on meanwhile.
+  const placed = !!place;
+  useEffect(() => {
+    const el = box.current,
+      now = document.activeElement;
+    if (phase === "choose" || !placed || !el || (now && now !== document.body && !el.contains(now))) return;
+    ((phase === "running" ? null : el.querySelector<HTMLElement>(".ai-writer-buttons button")) ?? el).focus({ preventScroll: true });
+  }, [phase, placed]);
 
   const close = useCallback(() => {
     controller.current?.abort();
@@ -309,15 +320,26 @@ export function AiWriter({
   // As Escape: the first one only stops a running answer.
   useBackLayer(!actions, () => (phase === "running" ? controller.current?.abort() : close()));
   useEffect(() => {
+    if (actions) return;
+    const escape = () => (phase === "running" ? controller.current?.abort() : close());
+    // In the panel its open list closes first; a dialog around the text (a
+    // record) leaves Escape to it (data-layer).
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || actions) return;
+      if (event.key !== "Escape" || (event.defaultPrevented && !escapeForLayer(event))) return;
       event.preventDefault();
-      if (phase === "running") controller.current?.abort();
-      else close();
+      escape();
     };
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, [close, phase, actions]);
+    // With the focus in the text: before that dialog hears it.
+    const untake = takeEscape((event) => {
+      if (event.target !== document.body && (editor.isDestroyed || !editor.view.dom.contains(event.target as Node))) return false;
+      escape();
+    });
+    return () => {
+      document.removeEventListener("keydown", key);
+      untake();
+    };
+  }, [close, phase, actions, editor]);
 
   function insert(mode: AiInsertMode) {
     if (editor.isDestroyed) return;
@@ -370,6 +392,8 @@ export function AiWriter({
       aria-hidden={actions ? true : undefined}
       style={style}
       role="dialog"
+      data-layer=""
+      tabIndex={-1}
       aria-label={t("KI-Schreibassistent", "AI writing assistant")}
       onMouseDown={(event) => {
         // Buttons keep the editor's state; fields take the focus.
@@ -424,11 +448,11 @@ export function AiWriter({
             </>
           ) : (
             <>
-            <div className="ai-writer-actions" role="menu" aria-label={t("KI-Aktionen", "AI actions")}>
+            <div className="ai-writer-actions" role="group" aria-label={t("KI-Aktionen", "AI actions")}>
               {WRITE_ACTIONS.map(([id, de, en, hintDe, hintEn]) =>
                 id === "tone" ? (
                   <div key={id} className="ai-writer-sub">
-                    <button type="button" role="menuitem" aria-expanded={toneOpen} onClick={() => setToneOpen((v) => !v)}>
+                    <button type="button" className="ai-writer-action" aria-expanded={toneOpen} onClick={() => setToneOpen((v) => !v)}>
                       <strong>{t(de, en)}</strong>
                       <small>{t(hintDe, hintEn)}</small>
                     </button>
@@ -444,7 +468,7 @@ export function AiWriter({
                   </div>
                 ) : id === "translate" ? (
                   <div key={id} className="ai-writer-sub ai-writer-translate">
-                    <button type="button" role="menuitem" onClick={() => write("translate", { language }, `${t(de, en)}`)}>
+                    <button type="button" className="ai-writer-action" onClick={() => write("translate", { language }, `${t(de, en)}`)}>
                       <strong>{t(de, en)}</strong>
                       <small>{t(hintDe, hintEn)}</small>
                     </button>
@@ -457,14 +481,14 @@ export function AiWriter({
                     </Select>
                   </div>
                 ) : (
-                  <button key={id} type="button" role="menuitem" onClick={() => write(id, {}, t(de, en))}>
+                  <button key={id} type="button" className="ai-writer-action" onClick={() => write(id, {}, t(de, en))}>
                     <strong>{t(de, en)}</strong>
                     <small>{t(hintDe, hintEn)}</small>
                   </button>
                 ),
               )}
               <div className="ai-writer-sub">
-                <button type="button" role="menuitem" aria-expanded={turnOpen} onClick={() => setTurnOpen((v) => !v)}>
+                <button type="button" className="ai-writer-action" aria-expanded={turnOpen} onClick={() => setTurnOpen((v) => !v)}>
                   <strong>{t("Umwandeln in", "Turn into")}</strong>
                   <small>{t("Aufgaben oder Liste – ohne KI", "Tasks or a list – without AI")}</small>
                 </button>

@@ -95,7 +95,7 @@ test("the library: shelves side by side, continue reading, who can see a shelf",
   await expect(menu).toContainText("Alle Mitglieder des Arbeitsbereichs sehen dieses Regal.");
   await expect(menu.getByRole("menuitem", { name: "Zugriff für Gruppen …" })).toBeVisible();
   await menu.getByRole("menuitem", { name: "Sichtbarkeit des Bereichs …" }).click();
-  const manager = page.getByRole("dialog", { name: "Bereich verwalten" });
+  const manager = page.getByRole("dialog", { name: "Bereichseinstellungen" });
   await expect(manager).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(manager).toHaveCount(0);

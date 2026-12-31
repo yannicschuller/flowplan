@@ -26,6 +26,7 @@ import { NumberInput } from "./number-field";
 import { LoadState } from "./load-state";
 import { useMasonry } from "./use-masonry";
 import { ApiError, Modal, PageIcon, api } from "./ui";
+import { showUndo } from "./toast";
 import { useWorkspaceChanges } from "./use-workspace-changes";
 import { Select } from "./select";
 import { TagSymbol } from "./tag-symbol";
@@ -147,19 +148,37 @@ export default function DashboardView({
     large: t("Groß", "Large"),
     full: t("Volle Breite", "Full width"),
   };
+  // What is there by now, for the undo of an earlier change.
+  const latest = useRef(tiles);
+  useEffect(() => {
+    latest.current = tiles;
+  }, [tiles]);
   async function save(next: Tile[]) {
-    const previous = tiles;
+    const previous = latest.current;
     setTiles(next);
     setSaving(true);
     try {
       await api("/api/command", { action: "dashboard.save", pageId, tiles: next });
       await onRefresh();
+      return true;
     } catch (error) {
       setTiles(previous);
       onError((error as Error).message);
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+  // Tiles that go, with everything set up in them, are offered back: a
+  // removed one among those there by then.
+  async function removeTile(tile: Tile) {
+    const at = tiles.indexOf(tile);
+    const name = tile.title || defaultTitle(tile, dashboard.data[tile.id], typeNames);
+    if (await save(tiles.filter((x) => x.id !== tile.id))) showUndo(t(`Kachel „${name}“ entfernt.`, `Tile “${name}” removed.`), () => save([...latest.current.slice(0, at), tile, ...latest.current.slice(at)]));
+  }
+  async function replaceTiles(next: Tile[]) {
+    const previous = tiles;
+    if ((await save(next)) && previous.length) showUndo(t("Kacheln ersetzt.", "Tiles replaced."), () => save(previous));
   }
   const move = (from: number, to: number) => {
     if (to < 0 || to >= tiles.length || from === to) return;
@@ -312,16 +331,16 @@ export default function DashboardView({
             ...tileSizes.map(
               (size): ContextMenuItem => ({
                 icon: <ArrowsOutLineHorizontal size={16} />,
-                label: (menuTile.size === size ? "✓ " : "") + sizeNames[size],
-                disabled: menuTile.size === size,
-                run: () => void save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))),
+                label: sizeNames[size],
+                checked: menuTile.size === size,
+                run: () => menuTile.size !== size && void save(tiles.map((x) => (x.id === menuTile.id ? { ...x, size } : x))),
               }),
             ),
             "separator",
             { icon: <ArrowUp size={16} />, label: t("Nach vorne", "Move earlier"), disabled: menuIndex <= 0, run: () => move(menuIndex, menuIndex - 1) },
             { icon: <ArrowDown size={16} />, label: t("Nach hinten", "Move later"), disabled: menuIndex >= tiles.length - 1, run: () => move(menuIndex, menuIndex + 1) },
             "separator",
-            { icon: <Trash size={16} />, label: t("Entfernen", "Remove"), danger: true, run: () => void save(tiles.filter((x) => x.id !== menuTile.id)) },
+            { icon: <Trash size={16} />, label: t("Entfernen", "Remove"), danger: true, run: () => void removeTile(menuTile) },
           ]}
         />
       )}
@@ -336,7 +355,7 @@ export default function DashboardView({
           onError={onError}
           onApply={(next) => {
             setAiOpen(false);
-            void save(next);
+            void replaceTiles(next);
           }}
         />
       )}

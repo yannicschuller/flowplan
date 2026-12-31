@@ -95,6 +95,7 @@ function RequiredWhen({
 }: Omit<Parameters<typeof FieldRequiredEditor>[0], "onChange">) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const offered = conditionFields(draft, fields);
   const group: FilterGroup = draft.requiredWhen ?? { kind: "group", join: "and", rules: [] };
   const conditional = isConditional(draft);
@@ -129,7 +130,7 @@ function RequiredWhen({
           </button>
         </SettingsBlock>
       )}
-      <Modal sheet open={open} onClose={() => setOpen(false)} title={t(`„${name}“ ist Pflicht, wenn …`, `“${name}” is required if …`)} wide>
+      <Modal sheet open={open} onClose={() => setOpen(false)} title={t(`„${name}“ ist Pflicht, wenn …`, `“${name}” is required if …`)} wide dirty={unsaved}>
         {open && (
           // "This record" belongs to a view's filters, not here.
           <ThisRecordContext.Provider value={null}>
@@ -145,6 +146,7 @@ function RequiredWhen({
               editable={!disabled}
               start={start}
               onClose={() => setOpen(false)}
+              onDirty={setUnsaved}
               onSave={async (next) => {
                 onConditions(filterCount(next) ? next : null);
                 return true;

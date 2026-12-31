@@ -19,7 +19,7 @@ A date's **Time format** **Automatic** follows the reader's [time format](/langu
 
 You add a new property in any view with **⋯ → Add property …**, in tables also with **+** at the end of the column headers. {since=0.13.0}
 
-In an open record: **Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.17.2}
+In an open record: **⋯ → More → Adjust layout → + Property**; to change one, click its handle (`⋮⋮`), then **Edit property …**. {since=0.17.2}
 
 A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
 
@@ -55,7 +55,7 @@ Renaming needs edit access to the property. For the [workspace tags](/database-p
 
 If a database has many properties, group them into named sections in the open record, such as “Contact”. It takes the same rights as the [order of properties](/databases#records) and applies to all records of the database, in the side panel, the dialog, as a full page and on phones:
 
-- **Add:** open **Adjust layout** at the top of the record; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
+- **Add:** open **Adjust layout**; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
 - **Put properties in:** drag one by its handle (`⋮⋮`) onto the heading or into the section, tap or click the handle and pick **Move to section**, or use ++⌥ ↑/↓++ on the handle, which also crosses the edge of a section.
 - Properties in no section stay at the top without a heading.
 - **Fold and unfold** a section for yourself by its heading; your device remembers it per database.

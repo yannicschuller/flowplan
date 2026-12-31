@@ -364,16 +364,7 @@ export function NotebookOverview({
 
   // ---- Menus ----
   const [menu, setMenu] = useState<string | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-menu-anchor")) setMenu(null);
-    };
-    document.addEventListener("pointerdown", close, true);
-    return () => document.removeEventListener("pointerdown", close, true);
-  }, [menu]);
   useBackLayer(true, onClose);
-  useBackLayer(!!menu, () => setMenu(null));
   // Escape: the menu, then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {

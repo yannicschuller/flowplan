@@ -26,7 +26,8 @@ import { FlowletConfig } from "./flowlet-config";
 import { NotifyMessageInput } from "./notify-message-input";
 import { MovingDate } from "../moving-date";
 import { TemplateInput, type PickerContext } from "./template-input";
-import { isUuid, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, useStableT } from "./model";
+import { isUuid, orderedNodes, recipientName, displayContext, type Credential, type Resources, type T, type Workspace, useStableT } from "./model";
+import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import type { DatabaseInfo } from "./use-databases";
 import { useLocale } from "../i18n";
@@ -1160,6 +1161,7 @@ function CredentialSelect({ id, label, value, url, ctx, onChange, t }: { id: str
         <CredentialDialog
           pageId={ctx.pageId!}
           credential={editing === "new" ? null : editing}
+          usedBy={editing === "new" ? [] : orderedNodes(ctx.picker.graph).filter((n) => n.config.credential === editing.id).map((n) => n.label)}
           host={host}
           onClose={() => setEditing(null)}
           onSaved={async (cid) => {
@@ -1174,7 +1176,7 @@ function CredentialSelect({ id, label, value, url, ctx, onChange, t }: { id: str
     </Labeled>
   );
 }
-function CredentialDialog({ pageId, credential, host: suggested, onClose, onSaved, t }: { pageId: string; credential: Credential | null; host: string; onClose: () => void; onSaved: (id: string | null) => void; t: T }) {
+function CredentialDialog({ pageId, credential, usedBy, host: suggested, onClose, onSaved, t }: { pageId: string; credential: Credential | null; usedBy: string[]; host: string; onClose: () => void; onSaved: (id: string | null) => void; t: T }) {
   const ids = { name: useId(), kind: useId(), host: useId(), a: useId(), b: useId() };
   const [name, setName] = useState(credential?.name || "");
   const [kind, setKind] = useState(credential?.kind || "bearer");
@@ -1232,6 +1234,14 @@ function CredentialDialog({ pageId, credential, host: suggested, onClose, onSave
               type="button"
               className="button danger"
               onClick={async () => {
+                const names = usedBy.join(", ");
+                const question = usedBy.length
+                  ? t(
+                      `Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht. Verwendet in: ${names}.`,
+                      `Remove the credential “${credential.name}”? The secret is deleted permanently. Used in: ${names}.`,
+                    )
+                  : t(`Zugangsdaten „${credential.name}“ entfernen? Das Geheimnis wird endgültig gelöscht.`, `Remove the credential “${credential.name}”? The secret is deleted permanently.`);
+                if (!(await confirmDanger(question, t("Entfernen", "Remove")))) return;
                 try {
                   await api("/api/command", { action: "workflow.credential.remove", pageId, id: credential.id });
                   onSaved(null);

@@ -11,6 +11,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
+import { ViewerLayer } from "./viewer-layer";
 import { isHtmlName } from "@/lib/html-files";
 import { fileLink } from "./pdf-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
@@ -53,8 +54,10 @@ export function HtmlViewerHost() {
   }, [setOpen]);
   if (!open) return null;
   return (
-    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-      <HtmlViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
-    </Suspense>
+    <ViewerLayer>
+      <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
+        <HtmlViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
+      </Suspense>
+    </ViewerLayer>
   );
 }

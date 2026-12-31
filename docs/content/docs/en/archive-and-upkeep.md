@@ -8,7 +8,7 @@ Pages nobody needs any more go to the archive instead of the trash; content upke
 
 ## Archiving pages {since=0.13.0}
 
-A page that is no longer current but should stay on record – a finished project, an old policy – is archived with **… → Archive** (in the page menu at the top or by right-clicking it in the sidebar). Its sub-pages go along. For a [read-only](/workspaces-and-permissions#locking-and-protecting-pages) page, switch that off first. Several pages at once: select them in the sidebar and choose **Archive** under **⋯** in the selection bar.
+A page that is no longer current but should stay on record – a finished project, an old policy – is archived with **… → Archive** (in the page menu at the top or by right-clicking it in the sidebar). Its sub-pages go along; **Undo** in the notice afterwards brings everything back {since=0.17.2}. For a [read-only](/workspaces-and-permissions#locking-and-protecting-pages) page, switch that off first. Several pages at once: select them in the sidebar and choose **Archive** under **⋯** in the selection bar.
 
 Archived pages
 
@@ -21,7 +21,7 @@ Unlike the [trash](/pages-and-spaces#trash), the archive deletes nothing after a
 
 ## A space's archive
 
-Every space has an archive: **⋯** next to the space name → **Archive**. It lists each archived page once – with the day, who archived it and how many sub-pages went with it. **Restore** brings the page back with those sub-pages to where it was; if its parent page is in the trash or archived itself meanwhile, it lands at the top of the space. Sub-pages archived on their own before stay in the archive.
+Every space has an archive: **⋯** next to the space name → **More → Archive**. It lists each archived page once – with the day, who archived it and how many sub-pages went with it. **Restore** brings the page back with those sub-pages to where it was; if its parent page is in the trash or archived itself meanwhile, it lands at the top of the space. Sub-pages archived on their own before stay in the archive.
 
 > [!NOTE]
 > The search finds archived pages only when asked: through the API with `archived=1` on `GET /api/search`. The commands `page.archive` and `page.unarchive` archive a page and bring it back. A space's Markdown export includes archived pages and marks them in the frontmatter (`flowplan: archived:` with the day); a restore archive keeps them in the archive.
@@ -39,7 +39,7 @@ Content upkeep shows the pages someone should look after – one filter at a tim
 
 Selected pages can be **archived** together (in the archive: **restored**), or given an owner with **Set owner** or a review date with **Set review date**. Pages you may not edit are skipped and counted. The list shows 50 pages, **Load more** the next ones.
 
-- **For a space**: **⋯** next to the space name → **Content upkeep …**, or **Edit space … → Content upkeep …** – for owners of the workspace and the space's owner.
+- **For a space**: **⋯** next to the space name → **More → Content upkeep …**, or **Space settings … → Content upkeep …** – for owners of the workspace and the space's owner.
 - **For the whole workspace**: **Settings → General → Content upkeep** – for owners of the workspace, with **Overdue reviews** as a shortcut to the list of every review that is due.
 
 Only pages you may read appear.

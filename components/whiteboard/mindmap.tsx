@@ -1263,9 +1263,12 @@ export function useMindMap(api: MindMapApi) {
         >
           <PaintBrush size={16} />
         </button>
-        <button aria-label={remove} title={tip(remove, "Delete")} onClick={() => (one ? act.remove(one.id) : ref.current.removeSelection())}>
-          <Trash size={16} />
-        </button>
+        {/* Phones have it at the end of the bar, outside what scrolls. */}
+        {!api.phone && (
+          <button aria-label={remove} title={tip(remove, "Delete")} onClick={() => (one ? act.remove(one.id) : ref.current.removeSelection())}>
+            <Trash size={16} />
+          </button>
+        )}
         {formatOpen && <span className="wb-mind-break" />}
       </>
     );

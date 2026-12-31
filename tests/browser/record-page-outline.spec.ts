@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { recordMenuItem } from "./phone-record";
 
 // Issue #245: a record opened as a page of its own (#231) with the table of
 // contents open. The list is fixed at the window's right edge; the record
@@ -63,7 +64,7 @@ test("the open table of contents never covers a record page", async ({ page }, i
   };
 
   for (const wide of [false, true]) {
-    if (wide) await record.getByRole("button", { name: "Volle Breite" }).click();
+    if (wide) await recordMenuItem(page, record, "Volle Breite");
     await expect(record).toHaveClass(wide ? /record-page-wide/ : /^(?!.*record-page-wide)/);
     for (const width of [1280, 1440, 1600, 1920]) {
       await page.setViewportSize({ width, height: 900 });

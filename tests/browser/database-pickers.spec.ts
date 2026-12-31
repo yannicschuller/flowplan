@@ -50,7 +50,9 @@ test("same-named databases in two spaces are told apart in the pickers", async (
   await expect(linked).toHaveValue(theirs.id);
   expect((await groupOf(theirs.id)).text).toBe(`Notes ${stamp} · ${family}`);
   await expect(linked.locator("xpath=..").locator(".fp-select-value")).toHaveText(`Notes ${stamp} · ${family}`);
+  // What was entered goes only after the question.
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen", exact: true }).click();
   await expect(property).not.toBeVisible();
 
   // "Verschieben nach …": the space below each title, sorted by space.

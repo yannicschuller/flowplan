@@ -134,6 +134,31 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   expect(errors).toEqual([]);
 });
 
+test("the notebook's menus by keyboard: arrows, Escape, and the ink tools keep still", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keys on the desktop layout.");
+  const { create } = await setup(page);
+  const tools = await openNotebook(page, await create(`Heft Tasten ${Date.now()}`, "notebook"));
+  const controls = page.getByRole("toolbar", { name: "Notizbuch" });
+  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  for (const button of [controls.getByRole("button", { name: "Weitere Aktionen" }), thumbs.getByRole("button", { name: "Aktionen für Blatt 1" })]) {
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const items = page.getByRole("menu").locator("[role^='menuitem']:not(:disabled)");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    // A letter that would choose the eraser on the sheet.
+    await page.keyboard.press("e");
+    await expect(tools.getByRole("radio", { name: "Stift", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+});
+
 test("a PDF becomes a notebook: one sheet per page, ink on top, exported again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run is enough.");
   const { create } = await setup(page);
@@ -362,6 +387,49 @@ test("lasso: tap selects one stroke, turn with the handle, cut and paste onto an
   await tools.getByRole("button", { name: "Einfügen" }).click();
   await expect(strokes(sheet(page, 1))).toHaveCount(1);
   await expect(controls.getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
+});
+
+test("the selection bar stays at the selection when the notebook is zoomed", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Pen input runs on the desktop project.");
+  const { create } = await setup(page);
+  const id = await create(`Zoom ${Date.now()}`, "notebook");
+  const tools = await openNotebook(page, id);
+  const box = (await sheet(page, 0).boundingBox())!;
+  await penStroke(page, path({ x: box.x + 200, y: box.y + 300 }, { x: box.x + 400, y: box.y + 310 }));
+  await expect(strokes(sheet(page, 0))).toHaveCount(1);
+  await tools.getByRole("radio", { name: "Lasso", exact: true }).click();
+  await page.mouse.click(box.x + 300, box.y + 305 + Math.sin(7) * 5);
+  const bar = page.getByRole("toolbar", { name: "Auswahl" });
+  await expect(bar).toBeVisible();
+  // From the bar down to the stroke, in pixels.
+  const gap = async () => (await strokes(sheet(page, 0)).first().boundingBox())!.y - (await bar.boundingBox())!.y;
+  const before = await gap(),
+    width = box.width;
+  const larger = page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Vergrößern" });
+  await larger.click();
+  await larger.click();
+  await expect.poll(async () => (await sheet(page, 0).boundingBox())!.width).toBeGreaterThan(width * 1.4);
+  await expect.poll(async () => Math.abs((await gap()) - before)).toBeLessThan(20);
+});
+
+test("a sheet added and one deleted elsewhere show in the open notebook; writing on the new one is saved", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Pen input runs on the desktop project.");
+  const { command, create } = await setup(page);
+  const id = await create(`Zwei Geräte ${Date.now()}`, "notebook");
+  await openNotebook(page, id);
+  const first = await sheet(page, 0).getAttribute("data-sheet");
+  const { created } = await command({ action: "notebook.sheet.add", pageId: id, after: null });
+  await expect(page.locator(".notebook-sheet")).toHaveCount(2, { timeout: 30_000 });
+  await command({ action: "notebook.sheet.delete", pageId: id, sheetId: first });
+  await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
+  await expect(sheet(page, 0)).toHaveAttribute("data-sheet", created[0]);
+  await sheet(page, 0).scrollIntoViewIfNeeded();
+  const box = (await sheet(page, 0).boundingBox())!;
+  await penStroke(page, path({ x: box.x + 100, y: box.y + 150 }, { x: box.x + 300, y: box.y + 160 }));
+  await expect(strokes(sheet(page, 0))).toHaveCount(1);
+  await expect(page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("status")).toHaveText("Gespeichert", { timeout: 10_000 });
+  await page.reload();
+  await expect(strokes(sheet(page, 0))).toHaveCount(1, { timeout: 30_000 });
 });
 
 test("notebooks on the phone: sheets fit the width, the overview opens over them", async ({ page }, info) => {

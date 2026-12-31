@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { copyItems, itemBounds, recolorItems, unionBox } from "@/lib/ink/geometry";
 import { emptyHistory, record, redo as redoStep, undo as undoStep, type History } from "@/lib/ink/history";
+import { remoteChange } from "@/lib/ink/merge";
 import { cleanTextLook, withPage, type InkDoc, type InkItem, type InkRec } from "@/lib/ink/model";
 import { stampNewItems } from "@/lib/ink/audio-sync";
 import { inkClipboard, setInkClipboard, subscribeInkClipboard } from "@/lib/ink/clipboard";
@@ -158,13 +159,21 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     [commit],
   );
   // Ink of others merged in (saves, changes followed from the server): no
-  // undo step, the person's own steps stay.
+  // undo step, the person's own steps stay. They keep whole states: the
+  // change goes into each, or undoing one would take the others' ink along.
   const applyRemote = useCallback((page: string, items: InkItem[]) => {
-    const now = docRef.current;
-    if ((now.pages[page] || []) === items) return;
+    const now = docRef.current,
+      before = now.pages[page];
+    if ((before || []) === items) return;
     const next = withPage(now, page, items);
     docRef.current = next;
     setDocState(next);
+    const { past, future } = historyRef.current;
+    if (!past.length && !future.length) return;
+    const theirs = remoteChange(before || [], items);
+    const take = (state: InkDoc) => withPage(state, page, state.pages[page] === before ? items : theirs(state.pages[page] || []));
+    setHistory({ past: past.map(take), future: future.map(take) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const step = (direction: "undo" | "redo") => {
     const result = (direction === "undo" ? undoStep : redoStep)(historyRef.current, docRef.current);
@@ -514,7 +523,7 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
       const ed = ref.current;
       if (!ed || panelInk !== panel) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog]")) return;
+      if (target?.closest?.("input, textarea, [contenteditable=true], [role=dialog], [role=menu]")) return;
       const mod = event.metaKey || event.ctrlKey;
       const k = shortcutLetter(event);
       if (mod && k === "z") {

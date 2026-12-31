@@ -11,6 +11,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
+import { ViewerLayer } from "./viewer-layer";
 import { isDrawingFormat, modelFormatOf, type ModelFormat } from "@/lib/model-formats";
 import { fileLink } from "./pdf-viewer";
 import { useViewerEntry } from "./use-viewer-entry";
@@ -55,15 +56,15 @@ export function ModelViewerHost() {
   }, [setOpen]);
   if (!open) return null;
   const format = open.format;
-  if (isDrawingFormat(format))
-    return (
-      <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-        <DrawingViewerDialog key={open.n} src={open.src} title={open.title} format={format} onClose={() => setOpen(null)} />
-      </Suspense>
-    );
   return (
-    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-      <ModelViewerDialog key={open.n} src={open.src} title={open.title} format={open.format} onClose={() => setOpen(null)} />
-    </Suspense>
+    <ViewerLayer>
+      <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
+        {isDrawingFormat(format) ? (
+          <DrawingViewerDialog key={open.n} src={open.src} title={open.title} format={format} onClose={() => setOpen(null)} />
+        ) : (
+          <ModelViewerDialog key={open.n} src={open.src} title={open.title} format={format} onClose={() => setOpen(null)} />
+        )}
+      </Suspense>
+    </ViewerLayer>
   );
 }

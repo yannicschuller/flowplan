@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
+import { confirmDanger } from "./confirm-dialog";
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
@@ -93,6 +94,11 @@ export function RecordTime({
   const total = data.entries.filter((e) => e.end !== null).reduce((s, e) => s + e.seconds, 0) + running;
   const over = estimate !== null && total > estimate * 3600;
   const day = (ms: number) => new Date(ms).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
+  const remove = async (e: Data["entries"][number]) => {
+    const time = formatDuration(e.seconds);
+    const question = t(`Zeiteintrag von ${e.name} vom ${day(e.start)} (${time}) löschen? Das lässt sich nicht rückgängig machen.`, `Delete the time entry of ${e.name} from ${day(e.start)} (${time})? This cannot be undone.`);
+    if (await confirmDanger(question, t("Löschen", "Delete"))) await send({ action: "time.delete", entryId: e.id });
+  };
   return (
     <section className="settings-section record-time" aria-label={field.name}>
       <h3>
@@ -143,7 +149,7 @@ export function RecordTime({
             aria-label={t("Dauer (Minuten, h:mm oder 1,5h)", "Duration (minutes, h:mm or 1.5h)")}
             placeholder={t("z. B. 45 oder 1:30", "e.g. 45 or 1:30")}
             value={manual.minutes}
-            inputMode="numeric"
+            inputMode="text"
             aria-invalid={wrong ? true : undefined}
             aria-describedby={wrong ? wrongId : undefined}
             onChange={(e) => {
@@ -182,7 +188,7 @@ export function RecordTime({
               <span className="muted">{[e.note, e.addedBy && t(`nachgetragen von ${e.addedBy}`, `added by ${e.addedBy}`)].filter(Boolean).join(" · ")}</span>
               <strong>{e.end === null ? t("läuft", "running") : formatDuration(e.seconds)}</strong>
               {editable && e.deletable && e.end !== null && (
-                <button className="icon-button" aria-label={t("Zeiteintrag löschen", "Delete time entry")} disabled={busy} onClick={() => void send({ action: "time.delete", entryId: e.id })}>
+                <button className="icon-button" aria-label={t(`Zeiteintrag löschen: ${e.name}, ${day(e.start)}, ${formatDuration(e.seconds)}`, `Delete time entry: ${e.name}, ${day(e.start)}, ${formatDuration(e.seconds)}`)} disabled={busy} onClick={() => void remove(e)}>
                   <Trash />
                 </button>
               )}

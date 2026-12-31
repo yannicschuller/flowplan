@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -181,6 +182,7 @@ test("nested splits: the right frame top and bottom, dividers, close, reload, at
 
   // Closing the nested frame C: B takes the whole right column again.
   await tabsOf(page, 2).nth(0).click({ button: "right" });
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Diese Ansicht schließen" }).click();
   await expect(page.locator(".split-row [data-split-frame]")).toHaveCount(3);
   await expect(async () => {

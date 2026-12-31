@@ -47,7 +47,9 @@ test("sidebar focuses a branch of the page tree, goes up, keeps it over a reload
     } else {
       await openNav();
       await nav.locator(`.page-nav[data-page-id="${id}"]`).click({ button: "right" });
-      await page.getByRole("menu", { name: `Aktionen für ${pageTitle}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+      await expect(page.getByRole("menu", { name: `Aktionen für ${pageTitle}` })).toBeVisible();
+      await menuLevel(page);
+      await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
     }
   };
   const focusedTree = (title: string) => nav.getByRole("tree", { name: `Seiten unter ${title}` });
@@ -130,4 +132,77 @@ test("sidebar focuses a branch of the page tree, goes up, keeps it over a reload
   await openNav();
   await expect(nav.locator(".tree-branch")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+// Two workspaces with a focused branch each. The workspace menu switches
+// without a reload, and a page's link leads into the other workspace: neither
+// takes the focus of the workspace left or entered.
+test("each workspace keeps its own focused branch when one switches between them", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "The same state in the phone's drawer.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const stamp = Date.now();
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const otherName = `Zweiter Baum ${stamp}`;
+  const other = await command({ action: "workspace.create", name: otherName });
+  try {
+    const otherBoot = await (await page.request.get(`/api/bootstrap?workspace=${other.id}`)).json();
+    const create = async (where: { workspace: { id: string }; spaces: { id: string }[] }, title: string, parentId?: string) =>
+      (await command({ action: "page.create", workspaceId: where.workspace.id, spaceId: where.spaces[0].id, title, ...(parentId ? { parentId } : {}) })).id as string;
+    const here = await create(boot, `Hier ${stamp}`);
+    await create(boot, `Hier darunter ${stamp}`, here);
+    const outside = await create(boot, `Hier daneben ${stamp}`);
+    const there = await create(otherBoot, `Dort ${stamp}`);
+    const below = await create(otherBoot, `Dort darunter ${stamp}`, there);
+
+    const nav = page.locator(".sidebar");
+    const focusHere = async (title: string, id: string) => {
+      await nav.locator(`.page-nav[data-page-id="${id}"]`).click({ button: "right" });
+      await page.getByRole("menu", { name: `Aktionen für ${title}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+    };
+    const focusedTree = (title: string) => nav.getByRole("tree", { name: `Seiten unter ${title}` });
+    const switchTo = async (name: string) => {
+      await page.locator(".workspace-switch").click();
+      await page.getByRole("menuitem").filter({ hasText: name }).click();
+      await expect(page.locator(".workspace-switch")).toContainText(name);
+    };
+    const stored = (id: string) => page.evaluate((key) => localStorage.getItem(key), `flowplan-sidebar-branch:${id}`);
+
+    await page.goto(`/#page=${below}`);
+    await expect(page.locator(".workspace-switch")).toContainText(otherName, { timeout: 30_000 });
+    await focusHere(`Dort ${stamp}`, there);
+    await expect(focusedTree(`Dort ${stamp}`)).toBeVisible();
+    await switchTo(boot.workspace.name);
+    await focusHere(`Hier ${stamp}`, here);
+    await expect(focusedTree(`Hier ${stamp}`)).toBeVisible();
+
+    // Back in the menu: the branch focused there, not the whole tree.
+    await switchTo(otherName);
+    await expect(focusedTree(`Dort ${stamp}`)).toBeVisible();
+    expect(await stored(other.id)).toBe(there);
+    expect(await stored(boot.workspace.id)).toBe(here);
+
+    // A link to a page of the first workspace, outside its branch: the whole
+    // tree with that page in it. It is no page outside the branch one leaves.
+    await page.evaluate((id) => (location.hash = `page=${id}`), outside);
+    await expect(page.locator(".workspace-switch")).toContainText(boot.workspace.name);
+    await expect(nav.locator(`.page-nav.selected[data-page-id="${outside}"]`)).toBeVisible();
+    await expect(nav.locator(".tree-branch")).toHaveCount(0);
+    await expect(page.locator(".toast").filter({ hasText: "liegt nicht unter" })).toHaveCount(0);
+    expect(await stored(other.id)).toBe(there);
+    await switchTo(otherName);
+    await expect(focusedTree(`Dort ${stamp}`)).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await command({ action: "workspace.delete", workspaceId: other.id, confirmName: otherName });
+  }
 });

@@ -166,7 +166,7 @@ export default function CollectionEditor({
           ? t("1 Seite oder Eintrag passt", "1 page or record matches")
           : t(`${preview.total} Seiten und Einträge passen`, `${preview.total} pages and records match`);
   return (
-    <Modal open onClose={onClose} title={draft.id ? t("Sammlung bearbeiten", "Edit collection") : t("Neue Sammlung", "New collection")} wide sheet className="collection-editor">
+    <Modal open onClose={onClose} dirty={!busy && (name !== draft.name || icon !== draft.icon || shared !== draft.shared || text !== start.text)} title={draft.id ? t("Sammlung bearbeiten", "Edit collection") : t("Neue Sammlung", "New collection")} wide sheet className="collection-editor">
       <form
         className="collection-editor-form"
         onSubmit={(e) => {

@@ -37,6 +37,7 @@ export function SurveyRunner({
   preview = false,
   titled = false,
   redirect,
+  stay = !!after,
   initial = null,
   draft,
 }: {
@@ -53,6 +54,8 @@ export function SurveyRunner({
   titled?: boolean;
   // Where the thank-you screen leads (https only, {Question} placeholders).
   redirect?: { url: string; delay: number };
+  // Not by itself: the link of the customer portal is on that screen.
+  stay?: boolean;
   // Save and continue later.
   initial?: Draft;
   draft?: { status: string; save: (values: Record<string, unknown>, page: number) => Promise<void> };
@@ -144,7 +147,7 @@ export function SurveyRunner({
           </button>
         </div>
       ) : done ? (
-        <FormThanks survey title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect} preview={preview}>
+        <FormThanks survey title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect} stay={stay} preview={preview}>
           {after}
         </FormThanks>
       ) : (
@@ -409,7 +412,7 @@ function Answer({
       const numbers = Array.from({ length: r.max! - r.min! + 1 }, (_, i) => r.min! + i);
       return (
         <div className="survey-scale-wrap">
-          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${numbers.length}, minmax(0, 1fr))` }}>
+          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties}>
             {numbers.map((n) => (
               <button
                 key={n}

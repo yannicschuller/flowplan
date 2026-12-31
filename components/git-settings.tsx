@@ -5,6 +5,7 @@ import { ChatCircleText, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { CopyButton } from "./confirm-button";
+import { confirmDanger } from "./confirm-dialog";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -132,6 +133,11 @@ export function GitSettings({
                 className="button"
                 disabled={busy}
                 onClick={async () => {
+                  const ask = t(
+                    "Neue Adresse und neues Secret erstellen? Die bisherigen gelten danach nicht mehr; trage die neuen in jedem Repository ein.",
+                    "Create a new address and secret? The current ones stop working; enter the new ones in every repository.",
+                  );
+                  if (!(await confirmDanger(ask, t("Neu erstellen", "Create new")))) return;
                   setBusy(true);
                   try {
                     if (await act({ action: "git.setup" })) await load();
@@ -146,6 +152,11 @@ export function GitSettings({
                 className="button danger"
                 disabled={busy}
                 onClick={async () => {
+                  const ask = t(
+                    "Git-Anbindung ausschalten? Adresse, Secret und Zugangstoken werden gelöscht. Was schon an den Einträgen steht, bleibt.",
+                    "Switch off the Git connection? The address, secret and access token are deleted. What is already on the records stays.",
+                  );
+                  if (!(await confirmDanger(ask, t("Ausschalten", "Switch off")))) return;
                   setBusy(true);
                   try {
                     if (await act({ action: "git.disable" })) setConfig(null);
@@ -235,7 +246,9 @@ function BackLinkSettings({
             {access ? t("Token ersetzen", "Replace token") : t("Zugangstoken hinterlegen", "Add access token")}
           </button>
           {access && (
-            <button type="button" className="button danger" disabled={busy} onClick={() => void run({ remove: true })}>
+            <button type="button" className="button danger" disabled={busy} onClick={async () => {
+                if (await confirmDanger(t("Zugangstoken entfernen? Flowplan schreibt dann keine Rückverweise mehr in Pull Requests.", "Remove the access token? Flowplan then no longer writes back-links on pull requests."), t("Entfernen", "Remove"))) await run({ remove: true });
+              }}>
               {t("Token entfernen", "Remove token")}
             </button>
           )}

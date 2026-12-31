@@ -17,11 +17,12 @@ import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
-import { ALL_DAY_REMIND_CHOICES, DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, minutesOf } from "@/lib/meeting-wizard";
-import { formatWhen, localOf, remindText, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
+import { ALL_DAY_REMIND_CHOICES, DEFAULT_DURATION, DEFAULT_REMIND, MEETING_LIMITS, REMIND_CHOICES, clock, dayStart, durationTo, meetingProblems, minutesOf } from "@/lib/meeting-wizard";
+import { formatWhen, localOf, meetingProblemText, remindText, timeZones, zonedMs, type MeetingDetail } from "./meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
 import { useRooms, type RoomPick } from "../rooms/room-data";
 import { RoomPicker } from "../rooms/room-picker";
+import { useChanged } from "../use-changed";
 import "@/app/scheduling.css";
 
 export type MeetingDialogContext = {
@@ -152,15 +153,21 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
       setBusy(false);
     }
   }
-  const valid = title.trim() && !!start && duration >= 5;
+  // What the picker finds out about the room by itself is no change.
+  const dirty = useChanged([zone, title, start, duration, allDay, agenda, freq, interval, until, count, members, emails, remind, dayRemind, room && [room.id, room.show, room.notes]]);
+  // Checked as when planning one (a poll's times are not edited here); said
+  // once saving was tried.
+  const [tried, setTried] = useState(false);
+  const problems = meetingProblems({ kind: "time", title, start, duration, allDay, freq, until, slots: [] });
 
   return (
-    <Modal open onClose={onClose} title={t("Meeting bearbeiten", "Edit meeting")} sheet className="meeting-dialog">
+    <Modal open onClose={onClose} dirty={dirty} title={t("Meeting bearbeiten", "Edit meeting")} sheet className="meeting-dialog">
       <form
         className="mp-plan"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void save();
+          setTried(true);
+          if (!problems.length) void save();
         }}
       >
         <input
@@ -359,11 +366,16 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
           </div>
         </details>
 
+        {tried && problems.length > 0 && (
+          <p className="error" role="alert">
+            {problems.map((p) => meetingProblemText(t, p.problem)).join(" ")}
+          </p>
+        )}
         <div className="modal-actions mp-plan-actions">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="submit" className="button primary" disabled={busy || !valid}>
+          <button type="submit" className="button primary" disabled={busy}>
             {t("Speichern", "Save")}
           </button>
         </div>

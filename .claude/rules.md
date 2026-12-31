@@ -65,6 +65,8 @@ The misses that came back in review and CI again and again:
   margin-bottom: 18px }`: override it where the label is a row or sits in a toolbar.
 - Changed UI files are in a gallery scene's `covers` (scripts/gallery/scenes.ts), so the PR's
   screenshots show them.
+- No new warning of React's rules for hooks (`npm run lint`, Yannic's decision of 2026-12-31): name the
+  value in the list of dependencies, or say above it why not. `scripts/lint-hooks-known.json` may only shrink.
 - Browser specs never depend on today's date (weekday, month end, "today" in a calendar).
 - A change to phone-only behaviour: review the `mobile` project's specs too. Specs can run
   without a local build: `browser-spec.yml` (workflow_dispatch, CONTRIBUTING.md).
@@ -109,6 +111,8 @@ follows them; existing interface is changed only where he picked it.
   0.17.1, desktop 1.6.3 and app 1.6.3 came out that day): new sections carry `{since=0.17.2}`, the release
   runs `release.yml` with `bump: patch`. Its contents are listed in #2000, among them the features he approved that
   day (#1972, #1980, #1981, #1985, #1992 to #1997, #2001, #2003, #2004, #2006); no further features without his yes.
+  The interface audit of the same day is part of it too: every topic (#2019, #2021 to #2030) that is green and
+  looked at before the release, and the improvements he picked from its list.
   `scripts/bring-main.mjs` reads the first sentence.
 - flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
   straight to their `main` (Yannic's OK of 2026-12-21).

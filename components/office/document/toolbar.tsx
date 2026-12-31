@@ -225,7 +225,7 @@ function Colors({ id, label, none, colors, icon, value, disabled, run }: { id: "
         </Item>
         <div className="office-doc-swatches">
           {colors.map((c) => (
-            <Dropdown.Item key={c.color} asChild onSelect={() => run((v) => execute(v, id, c.color))}>
+            <Dropdown.Item key={c.color} asChild role="menuitemradio" aria-checked={current === c.color} onSelect={() => run((v) => execute(v, id, c.color))}>
               <button type="button" className="office-doc-swatch" aria-label={t(c.de, c.en)} title={t(c.de, c.en)} data-active={current === c.color || undefined} ref={(el) => el?.style.setProperty("--swatch", c.color)} />
             </Dropdown.Item>
           ))}

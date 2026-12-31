@@ -30,13 +30,13 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **Dates in the table** open in a popover beside the cell. <kbd>Enter</kbd> or a click elsewhere saves, <kbd>Esc</kbd> discards, <kbd>Tab</kbd> saves and moves on. {since=0.12.1}
 - A click on the title opens the record: the title to edit, the properties, then a full document with the page editor – comments, version history and editing together included.
 - **Content mark** {since=0.14.3}: records with content show a mark by their title in the table, the text's start as its tooltip (per view: **Show content mark**).
-- **Open records as** (sliders at the top → layout, for all records; a view can differ under **Configure view**): **Side peek** right of the view, **Centred** as a dialog (the default) or **Full page** – filling the content area like any page, with no database behind it.
+- **Open records as** (**⋯ → More → Adjust layout** in the record, for all records; a view can differ under **Configure view**): **Side peek** right of the view, **Centred** as a dialog (the default) or **Full page** – filling the content area, with no database behind it.
 - **Position of properties** {since=0.14.2}: **Right of the text** shows them in a sticky, collapsible column beside the document; narrow windows, phones, the side peek and print keep them above.
 - **Side peek beside the view** {since=0.11.0}: in a timeline it docks beside the clickable view; <kbd>↑</kbd>/<kbd>↓</kbd> step through the view, <kbd>Esc</kbd> closes, the left edge sets its width. Tables, boards and lists choose **Beside** or **Over** under **Configure view → Side peek**. Below 1000 pixels the record opens as a page.
 - **Order of properties** {since=0.9.8}: whoever may change the structure reorders the properties in an open record – drag the handle (`⋮⋮`), or tap or click it for **To the top**, **Move up**, **Move down** and **To the end** (with the keyboard also ++⌥ ↑/↓++ on the handle). It applies to all records, also shared, printed or exported; views keep their column order.
 - **Previous/next record** {since=0.15.0}: the arrows at the top of the record, ++⌥ ↑/↓++ or <kbd>K</kbd>/<kbd>J</kbd> follow the view's order; **Back to …** returns to where you opened it.
 - **Open as page** (arrows at the top of the record) shows a record once as a full page, in a new tab with ++⌘/Ctrl++-click or the middle mouse button. Path, back button or arrows lead back.
-- Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), the lock for its permissions and the sliders for the layout of all records. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
+- Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), and **⋯**, with permissions, layout and **Full width** under **More** {since=0.17.2}. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
 - **Reading mode** (book icon or ++⌘ ⌥ E++) opens the text for reading only, remembered per record. As a full page, **Full width** gives the text the whole screen.
 - An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared, bookmarked or linked with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
 - **Record templates** give new records properties and content. One template can be the default for new records.
@@ -80,7 +80,7 @@ Drag files from your computer onto the empty area of a database view – or choo
 
 ### Turn a record into a page
 
-**Turn into page …** (in the record's **…** menu or with a right-click) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:
+**Turn into page …** (record menu, **More**) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:
 
 - Title, icon and cover come along, the record's document becomes the page's content; files and images stay the same (they then belong to the page).
 - The properties stay as a "Property: value" list at the top of the page (also in Markdown exports); the dialog can drop them.
@@ -94,7 +94,7 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Copy to …**, **Move to …**, **Turn into page …** and **Delete**. With several records selected, it applies to all; the selection's bar stays above the table while you scroll.
+A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.17.2}. With several selected, it applies to all; the selection's bar stays while you scroll.
 
 **Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
 
@@ -150,7 +150,7 @@ In a record, everyone can set a personal reminder for each filled date field –
 
 ## Permissions per record
 
-The permissions icon at the top of a record restricts a record beyond the permissions of the database:
+**⋯ → More → Record permissions** restricts a record beyond the database's permissions:
 
 - **Same as database**: the default.
 - **Read-only record**: only its managers (page owners and the person who created the record) and people it is explicitly shared with may change it.
@@ -160,4 +160,4 @@ Shares with people or groups never go beyond their role on the database page.
 
 ## Automations and workflows
 
-Recurring steps of a database – set a date, notify, apply a template – are done by [automations](/projects-and-tickets#automations) under **… → Automations**. For longer flows with branches, waits, approvals, AI, e-mails or other services there are [workflows](/workflows); every rule can be extended into one with **Open in canvas**.
+Recurring steps of a database – set a date, notify, apply a template – are done by [automations](/projects-and-tickets#automations) under **… → Rules → Automations**. For longer flows with branches, waits, approvals, AI, e-mails or other services there are [workflows](/workflows); every rule can become one with **Open in canvas**.

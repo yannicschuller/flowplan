@@ -13,7 +13,8 @@ import { serverMessage } from "@/lib/server-message";
 import { reveal } from "@/lib/motion";
 import { nativeScan, nativeScanAvailable } from "@/lib/native-app";
 import { useLocale, useT } from "./i18n";
-import { layerHost } from "./layer-host";
+import { layerHost, takeTextEscape } from "./layer-host";
+import { useToolbarKeys } from "./toolbar-keys";
 import { MentionPicker, linkJournalDay, type MentionChoice, type ReferenceOptionProps } from "./mention-picker";
 import { DateChipDialog } from "./date-chip-dialog";
 import { DATE_CHIP, DateChip, chipValue } from "@/lib/date-chip-node";
@@ -104,14 +105,11 @@ import { queueDrawingStart } from "./ink/drawing-start";
 import { newDrawBlockId } from "@/lib/draw-block-node";
 import { Select } from "./select";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { MenuContent } from "./menu-sheet";
 import {
   FlowCode,
-  highlightColors,
   Subscript,
   Superscript,
   TextColor,
-  textColors,
 } from "@/lib/text-marks";
 import { embedFromUrl } from "@/lib/embed-providers";
 import { nextcloudShareOf } from "@/lib/nextcloud-links";
@@ -210,7 +208,7 @@ import { RECORD_VALUE, recordValueHref, suitableProperty } from "@/lib/record-va
 import { RecordValueInput, type OwnRecord } from "@/lib/record-value-input";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
-import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
+import { AlignMenu, ColourItems, FormatMenuContent, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
 import { slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
 import { Fragment, memo, type FocusEvent as ReactFocusEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -346,7 +344,7 @@ import { beginUndoStep } from "@/lib/node-target";
 import { applyLinkEdit, linkTarget, removeLink, targetFits, typedAddress, type LinkTarget } from "@/lib/link-edit";
 import { BlockDirectionExtension } from "@/lib/text-direction";
 import { HeadingLevels } from "@/lib/heading-levels";
-import { BlockColorAttribute, blockColorLabels } from "@/lib/block-colors";
+import { BlockColorAttribute } from "@/lib/block-colors";
 import { blockForInsert, blockRange, emptyBlockNear } from "@/lib/document-blocks";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
@@ -484,8 +482,6 @@ function DocumentEditor({
   const homeRef = useRef(home);
   homeRef.current = home;
   const workspaceId = home.workspace_id;
-  // The swatches' names, translated (#1294).
-  const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const readOnlyHintRef = useRef(readOnlyHint);
@@ -503,6 +499,7 @@ function DocumentEditor({
   // click or focus in the text. Not on a touch phone: there it is the
   // keyboard's row (with "hide keyboard").
   const [toolbarResting, setToolbarResting] = useState(false);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const lastPointer = useRef(0);
   const noteInteraction = (event: SyntheticEvent) => {
     const target = event.target;
@@ -1706,6 +1703,15 @@ function DocumentEditor({
   useEffect(() => {
     if (editor && !editor.isDestroyed) refreshCaptions(editor.view);
   }, [editor, numberCaptions]);
+  // Escape for the "/" menu beside the caret and a calculation hint: ahead
+  // of the dialog of a record, which would close.
+  useEffect(() => {
+    if (!editor || !editable) return;
+    return takeTextEscape(
+      () => (editor.isDestroyed ? null : editor.view),
+      () => slashState.current?.mode === "inline" || calcHintShown(editor.state),
+    );
+  }, [editor, editable]);
   // The caret follows the keyboard as it comes up and moves (#181).
   useEffect(() => {
     if (!editor || editor.isDestroyed || !editable || !keyboardOpen) return;
@@ -4018,6 +4024,7 @@ function DocumentEditor({
             // phone like a document's (app/globals.css, #648).
             className={`editor-toolbar${rowId && !toolbarInPlace ? " record-toolbar" : ""}${toolbarResting && !touchPhone ? " editor-toolbar-resting" : ""}`}
             role="toolbar"
+            ref={toolbarKeys}
             aria-label={t("Textformatierung", "Text formatting")}
             // Buttons keep the caret and selection in the text; fields and
             // pickers still take focus.
@@ -4095,48 +4102,12 @@ function DocumentEditor({
                 colorSelection.current = holdRange(editor.state);
               };
               const colourItems = () => (
-                <>
-                  <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
-                  <div className="color-swatches">
-                    {textColors.map(([id, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
-                        title={colorNames[id]}
-                        style={{ color }}
-                        onSelect={() => colorChain()?.setTextColor(color).run()}
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
-                  <div className="color-swatches">
-                    {highlightColors.map(([id, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
-                        title={colorNames[id]}
-                        style={{ background: color }}
-                        onSelect={() =>
-                          colorChain()?.setHighlight({ color }).run()
-                        }
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() =>
-                      colorChain()?.unsetTextColor().unsetHighlight().run()
-                    }
-                  >
-                    {t("Farben entfernen", "Remove colours")}
-                  </Dropdown.Item>
-                </>
+                <ColourItems
+                  editor={editor}
+                  onText={(color) => colorChain()?.setTextColor(color).run()}
+                  onHighlight={(color) => colorChain()?.setHighlight({ color }).run()}
+                  onClear={() => colorChain()?.unsetTextColor().unsetHighlight().run()}
+                />
               );
               const stepBack = (step: "undo" | "redo") => {
                 if (editor && !undoInTitle(editor.view, step)) editor.chain().focus()[step]().run();
@@ -4179,6 +4150,7 @@ function DocumentEditor({
                 bold: () => (
                   <button
                     title={t("Fett", "Bold")}
+                    aria-pressed={!!editor?.isActive("bold")}
                     className={editor?.isActive("bold") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleBold().run()}
                   >
@@ -4188,6 +4160,8 @@ function DocumentEditor({
                 italic: () => (
                   <button
                     title={t("Kursiv", "Italic")}
+                    aria-pressed={!!editor?.isActive("italic")}
+                    className={editor?.isActive("italic") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleItalic().run()}
                   >
                     <TextItalic />
@@ -4196,6 +4170,8 @@ function DocumentEditor({
                 underline: () => (
                   <button
                     title={t("Unterstrichen", "Underline")}
+                    aria-pressed={!!editor?.isActive("underline")}
+                    className={editor?.isActive("underline") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleUnderline().run()}
                   >
                     <TextUnderline />
@@ -4204,6 +4180,8 @@ function DocumentEditor({
                 strike: () => (
                   <button
                     title={t("Durchgestrichen", "Strikethrough")}
+                    aria-pressed={!!editor?.isActive("strike")}
+                    className={editor?.isActive("strike") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleStrike().run()}
                   >
                     <TextStrikethrough />
@@ -4227,6 +4205,8 @@ function DocumentEditor({
                 highlight: () => (
                   <button
                     title={t("Markieren", "Highlight")}
+                    aria-pressed={!!editor?.isActive("highlight")}
+                    className={editor?.isActive("highlight") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleHighlight().run()}
                   >
                     <Highlighter />
@@ -4256,13 +4236,9 @@ function DocumentEditor({
                     }
                   >
                     <Dropdown.Portal>
-                      <MenuContent collisionPadding={safeCollisionPadding()}
-                        className="dropdown color-menu"
-                        sideOffset={6}
-                        onCloseAutoFocus={(event) => event.preventDefault()}
-                      >
+                      <FormatMenuContent collisionPadding={safeCollisionPadding()} className="dropdown color-menu" sideOffset={6}>
                         {colourItems()}
-                      </MenuContent>
+                      </FormatMenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
                 ),
@@ -4283,6 +4259,7 @@ function DocumentEditor({
                 superscript: () => (
                   <button
                     title={t("Hochgestellt", "Superscript")}
+                    aria-pressed={!!editor?.isActive("superscript")}
                     className={editor?.isActive("superscript") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleSuperscript().run()}
                   >
@@ -4292,6 +4269,7 @@ function DocumentEditor({
                 subscript: () => (
                   <button
                     title={t("Tiefgestellt", "Subscript")}
+                    aria-pressed={!!editor?.isActive("subscript")}
                     className={editor?.isActive("subscript") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleSubscript().run()}
                   >
@@ -4360,6 +4338,7 @@ function DocumentEditor({
                 bulletList: () => (
                   <button
                     title={t("Aufzählung", "Bulleted list")}
+                    aria-pressed={!!editor?.isActive("bulletList")}
                     className={editor?.isActive("bulletList") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleBulletList().run()}
                   >
@@ -4369,6 +4348,7 @@ function DocumentEditor({
                 orderedList: () => (
                   <button
                     title={t("Nummerierte Liste", "Numbered list")}
+                    aria-pressed={!!editor?.isActive("orderedList")}
                     className={editor?.isActive("orderedList") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleOrderedList().run()}
                   >
@@ -4378,6 +4358,8 @@ function DocumentEditor({
                 taskList: () => (
                   <button
                     title={t("Aufgabenliste", "Task list")}
+                    aria-pressed={!!editor?.isActive("taskList")}
+                    className={editor?.isActive("taskList") ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleTaskList().run()}
                   >
                     <CheckSquare />
@@ -4919,12 +4901,14 @@ function DocumentEditor({
       {clipping && (
         <ClipRecorder
           open
+          aside
           useLabel={t("Einfügen", "Insert")}
           onClose={() => setClipping(false)}
           onUse={async (clip) => {
-            setClipping(false);
             const url = await upload(clip.file, undefined, "clip");
-            const fileId = url && /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
+            if (!url) return; // The recorder still has the clip.
+            setClipping(false);
+            const fileId = /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
             if (fileId) void import("./clip-client").then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source));
           }}
         />

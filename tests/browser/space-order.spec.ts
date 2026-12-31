@@ -112,7 +112,7 @@ test("owners reorder spaces with the menu; the order holds in settings and for o
     expect(storedOrder(f.wid).filter((n) => n !== "Hidden")).toEqual(["Beta", "Gamma", "Alpha"]);
     // The editor has no move items.
     await second.getByRole("button", { name: "Bereich Hidden verwalten", exact: true }).click();
-    await expect(second.getByRole("menuitem", { name: "Bereich bearbeiten …" })).toBeVisible();
+    await expect(second.getByRole("menuitem", { name: "Bereichseinstellungen …" })).toBeVisible();
     await expect(second.getByRole("menuitem", { name: "Nach oben" })).toHaveCount(0);
     await second.keyboard.press("Escape");
     await page.getByRole("button", { name: "Bereich Gamma verwalten", exact: true }).click();

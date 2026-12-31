@@ -44,6 +44,10 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
 
   await page.getByRole("button", { name: "Leer beginnen" }).click();
   const add = page.getByRole("dialog", { name: "Knoten hinzufügen" });
+  // The arrows take the list along: the chosen node stays in sight.
+  for (let i = 0; i < 15; i++) await add.getByRole("combobox", { name: "Knoten suchen" }).press("ArrowDown");
+  await expect(add.getByRole("option").nth(15)).toHaveAttribute("aria-selected", "true");
+  await expect(add.getByRole("option").nth(15)).toBeInViewport({ ratio: 0.9 });
   await add.getByRole("combobox", { name: "Knoten suchen" }).fill("Neue Seite");
   await add.getByRole("combobox", { name: "Knoten suchen" }).press("Enter");
   await page.locator(".wf-side").getByRole("option", { name: "KI: Eigene Anweisung" }).click();
@@ -63,5 +67,17 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
     .poll(() => panel.locator(".wf-template textarea, .wf-template input").evaluateAll((fields) => fields.map((f) => (f as HTMLInputElement).value).join("\n")))
     .toContain("{{Neue Seite.");
   await expect(panel.getByRole("alert")).toHaveCount(0);
+
+  // Enter on a node leads into its settings, Escape back to it, once more closes them.
+  const node = page.locator(".react-flow__node", { hasText: "Neue Seite" });
+  await node.focus();
+  await page.keyboard.press("Enter");
+  const heading = panel.getByRole("heading", { name: "Neue Seite" });
+  await expect(heading).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(node).toBeFocused();
+  await expect(heading).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
   expect(errors).toEqual([]);
 });

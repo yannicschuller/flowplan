@@ -17,6 +17,7 @@ import { PasswordInput } from "../password-input";
 import { Select } from "../select";
 import { Modal } from "../ui";
 import { confirmDanger } from "../confirm-dialog";
+import { showUndo } from "../toast";
 import { Button } from "../ui-kit";
 import { mailErrorText, useMail, useMailContext } from "./use-mail";
 import { RecoveryKeyBox, StrengthMeter } from "./vault-screens";
@@ -69,6 +70,30 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
     setPending((p) => ({ ...p, ...patch }));
     await run(name, () => runtime.updateSettings(patch));
     setPending((p) => Object.fromEntries(Object.entries(p).filter(([key, value]) => !(key in patch) || patch[key as keyof MailSettings] !== value)));
+  };
+  const clearSenders = () =>
+    run("senders", async () => {
+      const before = settings.remoteSenders;
+      await runtime.updateSettings({ remoteSenders: [] });
+      // Joined with those allowed since.
+      showUndo(t("Liste geleert.", "List cleared."), () => runtime.updateSettings({ remoteSenders: [...new Set([...before, ...runtime.getSnapshot().settings.remoteSenders])] }).catch((e) => ctx.notifyError(mailErrorText(e, t))));
+    });
+  const removePasskeys = async () => {
+    const n = snapshot.passkeys.length;
+    const ask = n === 1 ? t("1 Passkey entfernen? Er entsperrt Mail danach nicht mehr.", "Remove 1 passkey? It will no longer unlock Mail.") : t(`${n} Passkeys entfernen? Sie entsperren Mail danach nicht mehr.`, `Remove ${n} passkeys? They will no longer unlock Mail.`);
+    if (await confirmDanger(ask, t("Entfernen", "Remove"))) await run("passkeys", () => runtime.removePasskeys());
+  };
+  const removeDevice = async (d: { id: string; label: string }) => {
+    const name = d.label || t("App", "App");
+    if (!(await confirmDanger(t(`„${name}“ entfernen? Die App entsperrt Mail danach nicht mehr mit Biometrie.`, `Remove “${name}”? The app will no longer unlock Mail with biometrics.`), t("Entfernen", "Remove")))) return;
+    await run(`app-${d.id}`, async () => {
+      await runtime.removeAppDevice(d.id);
+      setDeviceVersion((v) => v + 1);
+    });
+  };
+  const renewRecovery = async () => {
+    const ask = t("Neuen Wiederherstellungsschlüssel erstellen? Der bisherige gilt danach nicht mehr.", "Create a new recovery key? The previous one will no longer work.");
+    if (await confirmDanger(ask, t("Neu erstellen", "Create new"))) await run("recovery", async () => setRecoveryKey(await runtime.renewRecovery()));
   };
   const changePrefs = (patch: Partial<DevicePrefs>) => {
     const next = { ...prefs, ...patch };
@@ -143,7 +168,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
         {settings.remoteSenders.length > 0 && (
           <p>
             {t(`Bilder werden immer geladen für ${settings.remoteSenders.length} Absender.`, `Images always load for ${settings.remoteSenders.length} sender(s).`)}{" "}
-            <button type="button" className="text-button" onClick={() => void run("senders", () => runtime.updateSettings({ remoteSenders: [] }))}>
+            <button type="button" className="text-button" onClick={() => void clearSenders()}>
               {t("Liste leeren", "Clear the list")}
             </button>
           </p>
@@ -194,7 +219,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             </Button>
           )}
           {snapshot.passkeys.length > 0 && (
-            <Button variant="ghost" loading={busy === "passkeys"} onClick={() => void run("passkeys", () => runtime.removePasskeys())}>
+            <Button variant="ghost" loading={busy === "passkeys"} onClick={() => void removePasskeys()}>
               {t(`Passkeys entfernen (${snapshot.passkeys.length})`, `Remove passkeys (${snapshot.passkeys.length})`)}
             </Button>
           )}
@@ -221,16 +246,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
                   {d.label || t("App", "App")}
                   {d.id === thisApp && device ? ` · ${t("dieses Gerät", "this device")}` : ""}
                 </span>
-                <Button
-                  variant="ghost"
-                  loading={busy === `app-${d.id}`}
-                  onClick={() =>
-                    void run(`app-${d.id}`, async () => {
-                      await runtime.removeAppDevice(d.id);
-                      setDeviceVersion((v) => v + 1);
-                    })
-                  }
-                >
+                <Button variant="ghost" loading={busy === `app-${d.id}`} onClick={() => void removeDevice(d)}>
                   {t("Entfernen", "Remove")}
                 </Button>
               </li>
@@ -242,7 +258,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             <Button icon={<Key size={16} />} onClick={() => setPassphrase({ open: true, value: "", repeat: "" })}>
               {t("Passphrase ändern", "Change passphrase")}
             </Button>
-            <Button loading={busy === "recovery"} onClick={() => void run("recovery", async () => setRecoveryKey(await runtime.renewRecovery()))}>
+            <Button loading={busy === "recovery"} onClick={() => void renewRecovery()}>
               {t("Neuer Wiederherstellungsschlüssel", "New recovery key")}
             </Button>
           </div>

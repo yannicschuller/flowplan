@@ -31,6 +31,18 @@ test("tokens, calendar subscriptions, e-mail channel and admin backup work from 
   });
   expect(readOnly.status()).toBe(403);
   expect((await bare.get("/api/bootstrap", { headers: { Authorization: "Bearer fp_wrongwrongwrongwrongwrong" } })).status()).toBe(401);
+  // Revoking asks and names the token; it works until the answer.
+  const works = async () => (await bare.get("/api/bootstrap", { headers: { Authorization: `Bearer ${token}` } })).status();
+  const revoke = page.getByRole("button", { name: `Token ${name} widerrufen` });
+  await revoke.click();
+  const ask = page.getByRole("alertdialog", { name: new RegExp(`^API-Token „${name}“ widerrufen\\?`) });
+  await ask.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(await works()).toBe(200);
+  await revoke.click();
+  await ask.getByRole("button", { name: "Widerrufen" }).click();
+  await expect(revoke).toHaveCount(0);
+  expect(await works()).toBe(401);
 
   // E-mail channel per notification kind.
   await page.goto("/#settings/notifications");

@@ -24,6 +24,7 @@ import {
   CaretDown,
   CaretRight,
   Copy,
+  DotsThreeOutline,
   PencilSimple,
   Palette,
   Plus,
@@ -92,6 +93,7 @@ import {
   tabsStoreKey,
 } from "@/lib/frame-tabs";
 import { browserGo, browserPlaceAt, LIST_SIZE, refreshSteps, setStepSource, stepOf, type Steps } from "@/lib/history-nav";
+import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { OPEN_PLACE_EVENT, type OpenRequest } from "@/lib/open-place";
 import { inAppPageHash, parsePageLocation } from "@/lib/page-location";
 import { activeKeymap, eventKey, isMacPlatform } from "@/lib/keymap";
@@ -265,13 +267,15 @@ export function useFrameTabs({
 
   // A new layout: kept, shown, and the address follows the main frame.
   const commit = useCallback(
-    (next: Layout, options: { address?: boolean; save?: boolean } = {}) => {
+    function commit(next: Layout, options: { address?: boolean; save?: boolean } = {}) {
+      const place = activePlace(next, 0);
+      const moves = options.address !== false && !!place && hashPlace() !== place;
+      if (moves && leavesUnsaved(place)) return void mayLeave(place).then((leave) => leave && commit(next, options));
       const before = ref.current;
       ref.current = next;
       setLayout(next);
       if (options.save !== false) persist(next, true);
-      const place = activePlace(next, 0);
-      if (options.address !== false && place && hashPlace() !== place) location.replace(`#${place}`);
+      if (moves) location.replace(`#${place}`);
       if (before !== next) refreshSteps();
     },
     [persist],
@@ -563,7 +567,7 @@ export function useFrameTabs({
         const step = (s: { place: string; delta: number }) => ({ key: `tab:${frame}:${tab.id}:${tab.index + s.delta}`, hash: s.place, delta: s.delta });
         return { current: placeOf(tab), back: back.slice(0, LIST_SIZE).map(step), forward: forward.slice(0, LIST_SIZE).map(step) };
       },
-      go: (step) => {
+      go: function go(step) {
         const l = ref.current;
         if (!l) return;
         const [, frameText, tabId] = step.key.split(":");
@@ -571,6 +575,8 @@ export function useFrameTabs({
         if (!l.frames[frame] || tabOf(l.frames[frame]).id !== tabId) return;
         const next = stepTab(l, frame, step.delta);
         if (next === l) return;
+        const place = frame === 0 && activePlace(next, 0);
+        if (place && leavesUnsaved(place)) return void mayLeave(place).then((leave) => leave && go(step));
         // From a pinned tab: a new tab beside it (#466).
         if (tabOf(next.frames[frame]).id !== tabId) {
           commit(next, { address: frame === 0 });
@@ -1159,19 +1165,6 @@ export function TabBar({
                     </Dropdown.Sub>
                   </>
                 )}
-                {/* Splitting this frame from the keyboard too (#993). */}
-                {wide && frames > 1 && frames < MAX_FRAMES && frame.tabs.length > 1 && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "right")}>
-                    <SquareSplitHorizontal />
-                    {t("In neue Ansicht rechts daneben verschieben", "Move to a new view on the right")}
-                  </Dropdown.Item>
-                )}
-                {wide && frames > 1 && frames < MAX_FRAMES && frame.tabs.length > 1 && tabs.canStack && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "bottom")}>
-                    <SquareSplitVertical />
-                    {t("In neue Ansicht darunter verschieben", "Move to a new view below")}
-                  </Dropdown.Item>
-                )}
                 <Dropdown.Item className="dropdown-item" onSelect={() => tabs.pin(index, tab.id, !tab.pinned)}>
                   {tab.pinned ? <PushPinSlash /> : <PushPin />}
                   {tab.pinned ? t("Lösen", "Unpin tab") : t("Anheften", "Pin tab")}
@@ -1222,18 +1215,43 @@ export function TabBar({
                     {t("Andere Tabs schließen", "Close other tabs")}
                   </Dropdown.Item>
                 )}
-                {/* The split's direction (#910): stacked only in a high enough window. */}
-                {frames > 1 && tabs.canStack && direction && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.flip(index)}>
-                    {direction === "column" ? <SquareSplitHorizontal /> : <SquareSplitVertical />}
-                    {direction === "column" ? t("Nebeneinander anzeigen", "Show side by side") : t("Untereinander anzeigen", "Stack top and bottom")}
-                  </Dropdown.Item>
-                )}
+                {/* The views themselves are rarer than the tab. */}
                 {frames > 1 && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.closeFrame(index)}>
-                    <SquareSplitHorizontal />
-                    {t("Diese Ansicht schließen", "Close this view")}
-                  </Dropdown.Item>
+                  <Dropdown.Sub>
+                    <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                      <DotsThreeOutline />
+                      {t("Mehr", "More")}
+                      <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                    </Dropdown.SubTrigger>
+                    <Dropdown.Portal>
+                      <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                        {/* Splitting this frame from the keyboard too (#993). */}
+                        {wide && frames < MAX_FRAMES && frame.tabs.length > 1 && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "right")}>
+                            <SquareSplitHorizontal />
+                            {t("In neue Ansicht rechts daneben verschieben", "Move to a new view on the right")}
+                          </Dropdown.Item>
+                        )}
+                        {wide && frames < MAX_FRAMES && frame.tabs.length > 1 && tabs.canStack && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "bottom")}>
+                            <SquareSplitVertical />
+                            {t("In neue Ansicht darunter verschieben", "Move to a new view below")}
+                          </Dropdown.Item>
+                        )}
+                        {/* The split's direction (#910): stacked only in a high enough window. */}
+                        {tabs.canStack && direction && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => tabs.flip(index)}>
+                            {direction === "column" ? <SquareSplitHorizontal /> : <SquareSplitVertical />}
+                            {direction === "column" ? t("Nebeneinander anzeigen", "Show side by side") : t("Untereinander anzeigen", "Stack top and bottom")}
+                          </Dropdown.Item>
+                        )}
+                        <Dropdown.Item className="dropdown-item" onSelect={() => tabs.closeFrame(index)}>
+                          <SquareSplitHorizontal />
+                          {t("Diese Ansicht schließen", "Close this view")}
+                        </Dropdown.Item>
+                      </MenuSubContent>
+                    </Dropdown.Portal>
+                  </Dropdown.Sub>
                 )}
               </MenuContent>
             </Dropdown.Portal>

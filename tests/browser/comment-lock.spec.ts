@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090): switched on
 // in the database's "…" menu; a record's comment then shows a lock with its
@@ -31,6 +32,7 @@ test("locked record comments: switched on in the menu, no edit or delete, remove
   // The switch in the database's "…" menu.
   await page.goto(`/#page=${db.id}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).first().click({ timeout: LOAD });
+  await menuLevel(page, "Regeln");
   const item = page.getByRole("menuitemcheckbox", { name: "Kommentare nach dem Absenden nicht mehr änderbar" });
   await expect(item).toHaveAttribute("aria-checked", "false");
   await item.click();
@@ -46,7 +48,7 @@ test("locked record comments: switched on in the menu, no edit or delete, remove
   await expect(comment.getByRole("img", { name: /Nicht mehr änderbar/ })).toBeVisible();
   await page.screenshot({ path: `test-results/comment-lock/${testInfo.project.name}-locked.png` });
   await comment.getByRole("button", { name: "Kommentar entfernen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Kommentar entfernen" });
+  const dialog = page.getByRole("alertdialog", { name: /^Kommentar entfernen\?/ });
   await expect(dialog).toContainText("Protokoll");
   await dialog.getByRole("button", { name: "Kommentar entfernen" }).click();
   await expect(dialog).toHaveCount(0);

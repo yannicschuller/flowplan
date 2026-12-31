@@ -88,8 +88,8 @@ test("the space dialog lists who has access and adds, changes and removes groups
     if (info.project.name === "mobile" && !(await page.locator(".app-shell").getAttribute("class"))?.includes("nav-open"))
       await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen", exact: true }).click();
     await page.getByRole("button", { name: `Bereich ${spaceName} verwalten`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Bereich bearbeiten …" }).click();
-    const dialog = page.getByRole("dialog", { name: "Bereich verwalten", exact: true });
+    await page.getByRole("menuitem", { name: "Bereichseinstellungen …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Bereichseinstellungen", exact: true });
     await dialog.getByRole("tab", { name: "Zugriff" }).click();
     const access = dialog.getByRole("region", { name: "Wer hat Zugriff" });
     await expect(access).toBeVisible();

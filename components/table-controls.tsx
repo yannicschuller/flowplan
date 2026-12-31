@@ -12,6 +12,8 @@
 // - "+" bars along the bottom and the right edge add a row or a column.
 // - A selection of several cells gets a small button at its corner with
 //   colour, clear, merge and split.
+// - Without a mouse: the table's block menu opens those of the row, the
+//   column and the cells with the caret, Alt + F10 that of selected cells.
 // On touch screens there is no pointing: the handles and bars belong to the
 // cell with the cursor (a tap into a cell), the menu opens as a sheet.
 // Everything sits on a layer over the editor's content (positioned from the
@@ -46,10 +48,12 @@ import {
   appendLine,
   cellColor,
   clearCells,
+  currentCell,
   deleteLine,
   duplicateLine,
   insertLine,
   lineRect,
+  menuOfCells,
   moveLine,
   selectLine,
   setCellColor,
@@ -57,7 +61,9 @@ import {
   tableAt,
   tableHeaders,
   toggleHeaderLine,
+  TABLE_MENU_EVENT,
   type TableLine,
+  type TableMenuKind,
 } from "@/lib/table-commands";
 import type { Rect } from "@tiptap/pm/tables";
 import type { Command } from "@tiptap/pm/state";
@@ -155,25 +161,7 @@ export function TableControls({
   }, []);
 
   // The cell with the cursor (or the selection's corner).
-  const selectionCell = (): Target | null => {
-    const { selection } = editor.state;
-    const pos = selection instanceof CellSelection ? selection.$headCell.pos : selection.from;
-    const table = tableAround(editor.state.doc, pos);
-    if (!table) return null;
-    const $pos = editor.state.doc.resolve(pos);
-    for (let depth = $pos.depth; depth > 0; depth--) {
-      const role = $pos.node(depth).type.spec.tableRole;
-      if (role === "cell" || role === "header_cell") {
-        const rect = table.map.findCell($pos.before(depth) - table.start);
-        return { tablePos: table.pos, row: rect.top, column: rect.left };
-      }
-    }
-    if (selection instanceof CellSelection) {
-      const rect = table.map.findCell(selection.$headCell.pos - table.start);
-      return { tablePos: table.pos, row: rect.top, column: rect.left };
-    }
-    return null;
-  };
+  const selectionCell = (): Target | null => currentCell(editor.state);
   // Pointing at a cell (not on touch screens): its row and column.
   useEffect(() => {
     if (coarse) return;
@@ -288,6 +276,50 @@ export function TableControls({
     run(selectLine(tablePos, kind, index), false);
     setMenu({ kind, tablePos, index, anchor: handle.getBoundingClientRect(), handle });
   };
+  // The same menus for the cell with the caret or the selected cells, where
+  // their handle is or would be.
+  const openAt = (kind: TableMenuKind) => {
+    const cell = currentCell(editor.state),
+      origin = layer.current?.getBoundingClientRect();
+    const own = cell && origin ? measure(editor, cell.tablePos, origin) : null;
+    if (!cell || !origin || !own || !editor.isEditable) return;
+    const { box, clip, rows, columns, table } = own;
+    const at = (x: number, y: number, width: number, height: number) => new DOMRect(origin.left + x, origin.top + y, width, height);
+    const inside = (x: number) => Math.min(Math.max(x, clip.left + 12), clip.right - 12);
+    const { selection } = editor.state;
+    if (kind === "cells") {
+      if (!(selection instanceof CellSelection)) return;
+      const rect = table.map.rectBetween(selection.$anchorCell.pos - table.start, selection.$headCell.pos - table.start);
+      const anchor = at(inside(columns[rect.right - 1]?.right ?? 0) - 12, (rows[rect.top]?.top ?? 0) - 12, 24, 24);
+      return setMenu({ kind, tablePos: table.pos, rect, anchor, handle: null });
+    }
+    const index = cell[kind];
+    const anchor =
+      kind === "row"
+        ? at(Math.max(box.left, clip.left) - 8, ((rows[index]?.top ?? 0) + (rows[index]?.bottom ?? 0)) / 2 - 12, 16, 24)
+        : at(inside(((columns[index]?.left ?? 0) + (columns[index]?.right ?? 0)) / 2) - 12, box.top - 8, 24, 16);
+    run(selectLine(table.pos, kind, index), false);
+    setMenu({ kind, tablePos: table.pos, index, anchor, handle: null });
+  };
+  const openAtLive = useRef(openAt);
+  openAtLive.current = openAt;
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const asked = (event: Event) => openAtLive.current((event as CustomEvent<TableMenuKind>).detail);
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const kind = menuOfCells(editor.state);
+      if (!kind) return;
+      event.preventDefault();
+      openAtLive.current(kind);
+    };
+    dom.addEventListener(TABLE_MENU_EVENT, asked);
+    dom.addEventListener("keydown", key);
+    return () => {
+      dom.removeEventListener(TABLE_MENU_EVENT, asked);
+      dom.removeEventListener("keydown", key);
+    };
+  }, [editor]);
 
   // Dragging a handle: a press that moves a few pixels drags; one that
   // does not is a click.
@@ -434,6 +466,13 @@ export function TableControls({
         run: () => run(duplicateLine(tablePos, kind, index)),
       },
       { icon: <Eraser />, label: t("Inhalt löschen", "Clear contents"), keywords: "clear empty leeren", run: () => run(clearCells(tablePos, rect)) },
+      "separator",
+      row
+        ? { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: () => run(toggleHeaderLine(tablePos, "row"), false) }
+        : { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: () => run(toggleHeaderLine(tablePos, "column"), false) },
+      "separator",
+      ...tableItems(tablePos),
+      "separator",
       {
         icon: <Trash />,
         label: row ? t("Zeile löschen", "Delete row") : t("Spalte löschen", "Delete column"),
@@ -442,12 +481,6 @@ export function TableControls({
         disabled: total <= 1,
         run: () => run(deleteLine(tablePos, kind, index)),
       },
-      "separator",
-      row
-        ? { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: () => run(toggleHeaderLine(tablePos, "row"), false) }
-        : { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: () => run(toggleHeaderLine(tablePos, "column"), false) },
-      "separator",
-      ...tableItems(tablePos),
     ];
     return {
       main: { title: row ? t("Zeile", "Row") : t("Spalte", "Column"), items },
@@ -475,7 +508,7 @@ export function TableControls({
         <button
           key={`row-${table.pos}-${index}`}
           type="button"
-          className={`table-handle row${selectedLine("row", index) ? " selected" : ""}`}
+          className={`table-handle row${index ? "" : " first"}${selectedLine("row", index) ? " selected" : ""}`}
           style={{ left: left - 8, top: (row.top + row.bottom) / 2 - 12 }}
           aria-label={t(`Zeile ${index + 1}`, `Row ${index + 1}`)}
           aria-haspopup="menu"

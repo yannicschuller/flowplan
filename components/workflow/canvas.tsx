@@ -3,9 +3,10 @@
 // @xyflow/react: nodes from the draft, dragged (snapped to a 20 px grid)
 // and connected by their outputs; Tab goes from node to node in graph
 // order, Enter opens the panel, arrows move the selected node (Shift:
-// further), Delete removes it, A appends, C connects, Ctrl/Cmd+Z/Y undo and
-// redo, Ctrl/Cmd+D duplicates, L shows the list, F fits the view. Loaded
-// with the workflow page only (dynamic import), never on phones.
+// further), Delete removes it, A appends, C connects, Ctrl/Cmd+D duplicates,
+// L shows the list, F fits the view; Ctrl/Cmd+Z/Y are the editor's
+// (workflow-view.tsx). Loaded with the workflow page only (dynamic import),
+// never on phones.
 import "@xyflow/react/dist/base.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -25,7 +26,7 @@ import {
   type NodeChange,
   type NodeSelectionChange,
 } from "@xyflow/react";
-import { Plus } from "@phosphor-icons/react";
+import { Plus, Trash } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { isTrigger } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
@@ -46,6 +47,8 @@ export type CanvasProps = {
   selected: string | null;
   statuses: Map<string, NodeStatus>;
   onSelect: (id: string | null) => void;
+  // Enter on a node (which selects it): on to its settings.
+  onOpen?: () => void;
   onMove: (moves: { id: string; x: number; y: number }[]) => void;
   onConnect: (from: { node: string; port: string }, to: string) => void;
   onDeleteNode: (id: string) => void;
@@ -55,15 +58,14 @@ export type CanvasProps = {
   onInsert: (edgeId: string) => void;
   onConnectDialog: (id: string) => void;
   onDuplicate: (id: string) => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onList: () => void;
 };
 
 const nodeTypes = { wf: NodeCard };
 
-// A connection with "+" to insert a node in between.
-function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; label: string }>>) {
+// A connection with "+" to insert a node in between; while it is selected
+// also with a button that removes it (without a keyboard there is no Delete).
+function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; onRemove?: (id: string) => void; label: string; removeLabel: string }>>) {
   const [path, x, y] = getBezierPath(props);
   return (
     <>
@@ -80,6 +82,18 @@ function InsertEdge(props: EdgeProps<Edge<{ onInsert?: (id: string) => void; lab
           >
             <Plus weight="bold" aria-hidden />
           </button>
+          {props.selected && (
+            <button
+              type="button"
+              className="wf-edge-add wf-edge-remove nodrag nopan"
+              style={{ transform: `translate(-50%, -50%) translate(${x}px,${y}px)` }}
+              aria-label={props.data.removeLabel}
+              title={props.data.removeLabel}
+              onClick={(e) => (e.stopPropagation(), props.data?.onRemove?.(props.id))}
+            >
+              <Trash weight="bold" aria-hidden />
+            </button>
+          )}
         </EdgeLabelRenderer>
       )}
     </>
@@ -161,6 +175,14 @@ function Flow(props: CanvasProps) {
     [derived],
   );
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
+  const { onDeleteEdge } = props;
+  const removeEdge = useCallback(
+    (id: string) => {
+      onDeleteEdge(id);
+      setSelectedEdge(null);
+    },
+    [onDeleteEdge],
+  );
   const edges = useMemo<Edge[]>(() => {
     const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
     return graph.edges.map((e) => ({
@@ -173,9 +195,14 @@ function Flow(props: CanvasProps) {
       ariaLabel: t(`Verbindung von „${labels.get(e.from.node)}“ (${portLabel(e.from.port, t)}) nach „${labels.get(e.to.node)}“`, `Connection from “${labels.get(e.from.node)}” (${portLabel(e.from.port, t)}) to “${labels.get(e.to.node)}”`),
       className: `port-${e.from.port}`,
       selected: e.id === selectedEdge,
-      data: { onInsert: editable ? props.onInsert : undefined, label: t("Knoten dazwischen einfügen", "Insert a node in between") },
+      data: {
+        onInsert: editable ? props.onInsert : undefined,
+        onRemove: removeEdge,
+        label: t("Knoten dazwischen einfügen", "Insert a node in between"),
+        removeLabel: t("Trennen", "Disconnect"),
+      },
     }));
-  }, [graph, editable, props.onInsert, t, selectedEdge]);
+  }, [graph, editable, props.onInsert, removeEdge, t, selectedEdge]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange<CardNode>[]) => {
@@ -200,25 +227,25 @@ function Flow(props: CanvasProps) {
     const mod = e.metaKey || e.ctrlKey;
     const id = focusedNode();
     const k = shortcutLetter(e);
-    if (mod && k === "z" && !e.shiftKey) props.onUndo();
-    else if (mod && (k === "y" || (k === "z" && e.shiftKey))) props.onRedo();
-    else if (mod && k === "d" && id && editable) props.onDuplicate(id);
+    if (mod && k === "d" && id && editable) props.onDuplicate(id);
     else if (mod || e.altKey) return;
     else if ((e.key === "Delete" || e.key === "Backspace") && editable) {
       const edge = document.activeElement?.closest?.(".react-flow__edge") as HTMLElement | null;
       const edgeId = edge?.dataset.id || selectedEdge;
-      if (edgeId && (edge || !id)) {
-        props.onDeleteEdge(edgeId);
-        setSelectedEdge(null);
-      }
+      if (edgeId && (edge || !id)) removeEdge(edgeId);
       else if (id) props.onDeleteNode(id);
       else return;
     } else if (k === "a" && editable) props.onAppend(id || null);
     else if (k === "c" && id && editable) props.onConnectDialog(id);
     else if (k === "l") props.onList();
     else if (k === "f") void flow.fitView({ padding: 0.2, duration: 0 });
-    else if (e.key === "Escape" && selected) props.onSelect(null);
-    else return;
+    else if (e.key === "Enter" && props.onOpen && target.classList.contains("react-flow__node")) props.onOpen();
+    else if (e.key === "Escape" && selected) {
+      props.onSelect(null);
+      // React Flow blurs the node a frame later: it keeps the focus and so the keys.
+      const el = document.activeElement as HTMLElement | null;
+      requestAnimationFrame(() => document.activeElement === document.body && el?.focus());
+    } else return;
     e.preventDefault();
     e.stopPropagation();
   };
