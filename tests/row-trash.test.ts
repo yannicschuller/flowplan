@@ -14,6 +14,9 @@ const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, rows, database } = await import("../lib/api");
 const { listRowTrash, expireRowTrash } = await import("../lib/row-trash");
 const { replaceRowDocument } = await import("../lib/row-documents");
+const { trashCounts } = await import("../lib/trash");
+const { keepMissingTrashHeads } = await import("../lib/row-trash-head");
+const { statementsOf } = await import("./helpers/statements");
 
 async function account(name: string) {
   const uid = id();
@@ -244,4 +247,75 @@ test("a favourite record carries its own icon to the sidebar (#198)", async () =
   const favourites = (await bootstrap(owner, wid)).favoriteRows || [];
   assert.equal(favourites.find((f) => f.rowId === withIcon)?.icon, "🚀");
   assert.equal(favourites.find((f) => f.rowId === plain)?.icon, "");
+});
+
+// A trashed record's payload holds its text and every kept version: the
+// lists, the counts and emptying never read it.
+const readsPayload = (sql: string) => /^\s*SELECT\b.*\bpayload\b.*\bFROM row_trash\b/s.test(sql);
+
+test("the list of deleted records, its counts and emptying go without the records' contents", async () => {
+  await act({ action: "trash.empty", workspaceId: wid } as never);
+  const page = await db("Vertraulich");
+  const editor = await account("trash-editor"),
+    guest = await account("trash-guest"),
+    group = id();
+  await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "editor");
+  await run("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)", group, wid, "Team");
+  await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, guest.id);
+  const make = async (title: string, access: string, grants: Record<string, string>[] = []) => {
+    const rid = (await act({ action: "row.create", pageId: page, cells: { title } })).id;
+    await replaceRowDocument(rid, `<p>${title}</p>`, owner.id);
+    if (access !== "inherit") await act({ action: "row.access", pageId: page, rowId: rid, access, grants } as never);
+    await act({ action: "row.delete", pageId: page, rowId: rid });
+    return rid;
+  };
+  await make("Offen", "inherit");
+  await make("Privat", "private", [{ groupId: group, role: "editor" }]);
+  await make("Nur lesen", "readonly");
+  let heads = true;
+  const titles = async (user: Identity) => {
+    const { result, statements } = await statementsOf(() => listRowTrash(user, wid));
+    // Without a head, one payload at a time.
+    assert.deepEqual(statements.filter(readsPayload), heads ? [] : Array(3).fill("SELECT payload FROM row_trash WHERE id=?"));
+    return result.map((r) => r.title).sort();
+  };
+  const seen = async () => {
+    assert.deepEqual(await titles(owner), ["Nur lesen", "Offen", "Privat"]);
+    assert.deepEqual(await titles(editor), ["Nur lesen", "Offen"]);
+    assert.deepEqual(await titles(guest), ["Nur lesen", "Offen", "Privat"]);
+    // What "Empty trash" would delete: not the record that is read-only here.
+    assert.equal((await trashCounts(owner, wid)).records, 3);
+    assert.equal((await trashCounts(editor, wid)).records, 1);
+    assert.equal((await trashCounts(guest, wid)).records, 2);
+    assert.equal((await trashCounts(viewer, wid)).records, 0);
+  };
+  await seen();
+  // Trashed by a version that kept no head; the retention worker adds it.
+  await run("DELETE FROM row_trash_heads");
+  heads = false;
+  await seen();
+  await keepMissingTrashHeads();
+  heads = true;
+  await seen();
+  const emptied = await statementsOf(() => command(editor, { action: "trash.empty", workspaceId: wid }));
+  assert.equal((emptied.result as { records: number }).records, 1);
+  assert.deepEqual(emptied.statements.filter(readsPayload), []);
+  assert.deepEqual(await titles(owner), ["Nur lesen", "Privat"]);
+  await act({ action: "trash.empty", workspaceId: wid } as never);
+  assert.deepEqual(await titles(owner), []);
+});
+
+test("emptying the trash deletes all of its records, not the newest 500", async () => {
+  const page = await db("Viele");
+  const row = (await act({ action: "row.create", pageId: page, cells: { title: "Muster" } })).id;
+  await act({ action: "row.delete", pageId: page, rowId: row });
+  for (let i = 0; i < 700; i++)
+    await run("INSERT INTO row_trash(id,page_id,workspace_id,title,payload,deleted_by) SELECT ?,page_id,workspace_id,title,payload,deleted_by FROM row_trash WHERE id=?", id(), row);
+  assert.equal((await listRowTrash(owner, wid)).length, 500);
+  assert.equal((await trashCounts(owner, wid)).records, 701);
+  const { result, statements } = await statementsOf(() => command(owner, { action: "trash.empty", workspaceId: wid }));
+  assert.equal((result as { records: number }).records, 701);
+  assert.equal(statements.filter((s) => s.startsWith("DELETE FROM page_ink ")).length, 1);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM row_trash WHERE workspace_id=?", wid))!.n), 0);
 });

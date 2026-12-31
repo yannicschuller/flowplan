@@ -2352,6 +2352,11 @@ function migrate(d: DatabaseSync) {
   // relation_schema_changes. An older version ignores the table and checks
   // every pair before each commit, so no new number.
   migrateRelationSchemaChanges(d);
+  // What the trash's lists need of a deleted record (lib/row-trash-head.ts):
+  // row_trash_heads. An older version ignores the table; a record it trashes
+  // gets its row from the retention worker, as those from before. No new
+  // number.
+  d.exec("CREATE TABLE IF NOT EXISTS row_trash_heads(id TEXT PRIMARY KEY REFERENCES row_trash(id) ON DELETE CASCADE,head TEXT NOT NULL)");
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);

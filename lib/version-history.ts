@@ -258,6 +258,7 @@ export async function startRetentionWorker() {
       await requesters.pruneInboundReview();
       // Pages, spaces, records and templates after the trash period (#123).
       await expireTrash();
+      await (await import("./row-trash-head")).keepMissingTrashHeads();
       // Earlier versions of files, too many or too old (#1659).
       await (await import("./file-versions")).pruneFileVersions();
       // Drafts of template contents left alone (#461, lib/template-drafts.ts).

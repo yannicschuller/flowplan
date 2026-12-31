@@ -5,6 +5,7 @@ import { pageRole, requirePage } from "./permissions";
 import { memoized } from "./read-memo";
 import { rowAccessModes, type RowAccessMode } from "./row-access-modes";
 import { hiddenFieldsFor, stripCells } from "./field-access";
+import { readTrashHead, TRASH_WITH_HEADS } from "./row-trash-head";
 import type { Identity, Page, Role } from "./types";
 
 // Record permissions on top of the database page role. "readonly" records
@@ -70,28 +71,25 @@ export function combine(
     return granted === "editor" ? lower("editor", role) : "viewer";
   return granted ? lower(granted, role) : null;
 }
-// Role for a record outside the rows table (e.g. in the trash) with its
-// stored grants.
-export async function roleWithGrants(
-  user: Identity,
-  page: Page,
-  row: AccessRow,
-  grants: RowGrant[],
-) {
+// Roles for records outside the rows table (in the trash) with their stored
+// grants.
+export async function storedRoleResolver(user: Identity, page: Page) {
+  const role = await pageRole(user, page);
   const groups = new Set(
     (await all<{ group_id: string }>(
       "SELECT group_id FROM group_members WHERE user_id=?",
       user.id,
     )).map((g) => g.group_id),
   );
-  return combine(
-    user,
-    await pageRole(user, page),
-    row,
-    grants.filter(
-      (g) => g.user_id === user.id || (!!g.group_id && groups.has(g.group_id)),
-    ),
-  );
+  return (row: AccessRow, grants: RowGrant[]) =>
+    combine(
+      user,
+      role,
+      row,
+      grants.filter(
+        (g) => g.user_id === user.id || (!!g.group_id && groups.has(g.group_id)),
+      ),
+    );
 }
 // The role on a page below a record (#231, pages.parent_row_id): the
 // record's role. A record in the trash counts with the access it had
@@ -101,16 +99,9 @@ export async function subPageRecordRole(user: Identity, database: Page, rowId: s
   return await memoized(`record-role:${database.id}:${rowId}:${user.id}`, async () => {
     const row = await one<AccessRow & { page_id: string }>("SELECT id,page_id,access,created_by FROM rows WHERE id=?", rowId);
     if (row?.page_id === database.id) return await rowRole(user, database, row);
-    const trashed = await one<{ payload: string }>("SELECT payload FROM row_trash WHERE id=? AND page_id=?", rowId, database.id);
-    if (trashed) {
-      const payload = JSON.parse(trashed.payload) as { row: Record<string, unknown>; grants?: RowGrant[] };
-      return await roleWithGrants(
-        user,
-        database,
-        { id: rowId, access: String(payload.row.access || "inherit"), created_by: (payload.row.created_by as string | null) ?? null },
-        payload.grants || [],
-      );
-    }
+    const trashed = await one<{ id: string; head: string | null }>(`SELECT t.id,h.head FROM ${TRASH_WITH_HEADS} WHERE t.id=? AND t.page_id=?`, rowId, database.id);
+    const head = trashed && (await readTrashHead(trashed));
+    if (head) return (await storedRoleResolver(user, database))(head.row, head.grants);
     return await pageRole(user, database);
   });
 }
