@@ -15558,7 +15558,7 @@
    "anchor": "ohne-verbindung-arbeiten",
    "paragraphs": [
     "Dokumente speichert Flowplan immer zuerst lokal im Browser (IndexedDB) und gleicht sie mit dem Server ab, sobald er erreichbar ist. Bricht die Verbindung ab, schreibst du einfach weiter; Änderungen anderer werden beim Wiederverbinden zusammengeführt.",
-    "Ohne Verbindung steht rechts in der oberen Leiste ein kleines gelbes Symbol. Ein Tipp darauf erklärt, dass du den zuletzt gespeicherten Stand siehst; Esc oder ein Tipp daneben schließt die Erklärung. Screenreader sagen den Wechsel an. {since=0.9.7} Ein Abbruch von wenigen Sekunden (ein Tunnel) zeigt nichts an. {since=0.16.0}",
+    "Ohne Verbindung steht rechts in der oberen Leiste ein kleines gelbes Symbol. Ein Tipp darauf erklärt, dass du den zuletzt gespeicherten Stand siehst; Esc oder ein Tipp daneben schließt die Erklärung. Screenreader sagen den Wechsel an {since=0.9.7} und ob die letzte Änderung gespeichert ist. {since=0.17.2} Ein Abbruch von wenigen Sekunden (ein Tunnel) zeigt nichts an. {since=0.16.0}",
     "Während der Server neu startet (Update, Wartung), antwortet der Reverse Proxy statt Flowplan – Traefik etwa mit „404 page not found“. Flowplan bleibt auf der Seite, auf der du bist, und behält, was du tippst; es geht an den Server, sobald er wieder da ist. Lädst du die Seite in der Zeit neu, öffnet sich die gespeicherte Kopie, wenn auf diesem Gerät die Offline-Nutzung an ist. {since=0.9.7}"
    ]
   },
@@ -38384,7 +38384,7 @@
    "anchor": "work-without-a-connection",
    "paragraphs": [
     "Flowplan saves documents in the browser first (IndexedDB) and syncs them with the server once it can be reached. If the connection drops, keep writing; other people's changes are merged when you reconnect.",
-    "Without a connection, a small yellow icon sits at the right of the top bar. A tap explains that you see the last saved state; Esc or a tap outside closes it. Screen readers hear the change. {since=0.9.7} A drop of a few seconds (a tunnel) shows nothing. {since=0.16.0}",
+    "Without a connection, a small yellow icon sits at the right of the top bar. A tap explains that you see the last saved state; Esc or a tap outside closes it. Screen readers hear the change {since=0.9.7} and whether the last change is saved. {since=0.17.2} A drop of a few seconds (a tunnel) shows nothing. {since=0.16.0}",
     "While the server restarts (an update, maintenance) the reverse proxy answers instead of Flowplan – Traefik for example with “404 page not found”. Flowplan stays on the page you are on and keeps what you type; it is sent as soon as the server is back. Reloading the page in that time opens the stored copy if offline use is on on this device. {since=0.9.7}"
    ]
   },

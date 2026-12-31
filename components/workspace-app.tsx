@@ -8468,7 +8468,12 @@ export default function WorkspaceApp({
           </div>
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
-          <OfflineStatus online={online} onBack={() => returned.back()} />
+          <OfflineStatus
+            online={online}
+            onBack={() => returned.back()}
+            saving={screen === "page" && data?.page.kind === "document" && !data.offlineNew && !data.draft && !recordView && ["editor", "owner"].includes(data.role) ? saveStatus : null}
+            waiting={unsent.length}
+          />
           {/* What is only on this device (#1561), on every screen. */}
           <UnsentNote
             userId={boot.user.id}

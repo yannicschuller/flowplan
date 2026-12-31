@@ -89,7 +89,7 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
   );
   expect(visibleIcons).toBe(1);
   await expect(offlineIcon).toBeVisible();
-  await expect(topbar.getByRole("status").filter({ hasText: /^Offline$/ })).toHaveCount(1);
+  await expect(topbar.getByRole("status").filter({ hasText: /^Offline/ })).toHaveText(["Offline – Änderungen bleiben auf diesem Gerät"]);
   await expect(editor).toContainText("Offline weitergeschrieben. Noch mehr.");
   expect(await alerts()).toEqual([]);
   await expect(page.locator(".toast-error")).toHaveCount(0);
