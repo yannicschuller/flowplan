@@ -68,6 +68,8 @@
     position: sticky;
     top: 0;
     z-index: 3;
+    /* A sheet that is a flex column (.ux-drawer) squeezed it to nothing. */
+    flex: none;
     height: var(--sheet-handle-height);
     margin: 0 calc(-20px - var(--safe-right)) 0 calc(-20px - var(--safe-left));
     background: var(--bg);

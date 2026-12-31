@@ -4198,6 +4198,18 @@ const pages: Scene[] = [
       await waitDialog(page, "Create account");
     },
   },
+  // One account in the side panel, a bottom sheet on phones.
+  {
+    id: "admin-user-panel",
+    group: "Admin",
+    title: "One account: facts, limits, blocking",
+    covers: ["components/settings/admin/users.tsx", "app/admin-users.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/users");
+      await page.locator(".admin-user-table .ux-name").first().click();
+      await page.locator(".ux-drawer .ux-rows").waitFor();
+    },
+  },
   // Errors in detail: "Open GitHub issue" shows exactly what goes to
   // GitHub (the example error of errors-seed.ts; real time, the server
   // keeps 14 days).

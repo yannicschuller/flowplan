@@ -52,6 +52,12 @@ Links auf ein Buch oder Kapitel (`#page=…`), Treffer der Suche und der Pfad ü
 
 Das Fenster für neue Seiten behält beim Tippen seinen Platz: Es hängt am oberen Rand, statt mittig mitzuwandern, wenn ein Hinweis wie „Ähnliche Einträge gibt es schon“ erscheint oder verschwindet.
 
+### In ein Buch erfassen {since=0.18.0}
+
+Wählst du in der [Schnellerfassung](/desktop-capture), beim Teilen oder in einem Widget ein **Kapitel** als Ziel, wird jede Erfassung dort eine **eigene Seite**: Die erste Zeile ist der Titel. Bei einem **Buch** landet sie im Kapitel **Eingang**, das Flowplan beim ersten Mal anlegt; von dort verschiebst du sie. In der Liste der Ziele steht bei einem Kapitel sein Buch.
+
+Darfst du das Buch bearbeiten, aber im Bereich keine Seiten anlegen, kommt der Text wie bisher an die Beschreibung.
+
 ## Alle Regale auf einen Blick {since=0.11.0}
 
 Sobald du mindestens einen Bereich als Bibliothek siehst, steht **Bibliothek** in der Navigation unter **Startseite** – am Handy unter **Navigation**. Sie zeigt alle Regale nebeneinander in zwei Gruppen:

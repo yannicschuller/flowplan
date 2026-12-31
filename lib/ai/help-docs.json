@@ -5526,13 +5526,14 @@
     "eine Datenbank ein neuer Eintrag; ihre Standardvorlage gilt, Kürzel füllen ihre Eigenschaften",
     "ein Journal angehängt an den heutigen Eintrag – fehlt der Tag noch, legt Flowplan ihn an",
     "eine Seite unten an die Seite angehängt, als neuer Absatz oder als Aufgabe – in die Aufgabenliste, mit der sie endet {since=0.14.3}",
+    "ein Buch oder Kapitel eine neue Seite {since=0.18.0}",
     "ein vorhandener Eintrag dasselbe im Text des Eintrags, gefunden am Titel (Server 0.17.1, nächste Desktop-Version)",
-    "Die Liste zeigt nur, wo du schreiben darfst. Zuletzt benutzte Ziele stehen oben; die App startet je Profil mit dem zuletzt gewählten.",
-    "> Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste. Der Server kann nicht in sie schreiben, das Erfassen-Fenster hat keine Schlüssel. Die Liste sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.",
+    "Die Liste zeigt nur, wo du schreiben darfst, zuletzt benutzte Ziele oben; die App startet je Profil mit dem letzten.",
+    "> Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste, denn der Server kann nicht in sie schreiben. Sie sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.",
     "Als Aufgabe macht aus der ersten Zeile eine offene Aufgabe, zugewiesen dir oder der Person aus dem Text. Sie erscheint sofort unter Meine Aufgaben.",
-    "Sie bekommt kein Datum von selbst – fällig wird sie nur durch ein Datum im Text (heute, morgen 15 Uhr), angezeigt als Chip 📅 Fällig. Wo du es angehakt hattest, entstehen weiter Aufgaben, nur nicht mehr fällig heute. {since=0.14.2}",
+    "Sie bekommt kein Datum von selbst – fällig wird sie nur durch ein Datum im Text (heute, morgen 15 Uhr), angezeigt als Chip 📅 Fällig. {since=0.14.2}",
     "Die App merkt sich Als Aufgabe je Ziel, zu sehen an (gemerkt): Einmal fürs Journal angehakt, wird dort jede Erfassung eine Aufgabe, bis du es abwählst.",
-    "Was du in deine eigene Seite Aufgaben von Meine Aufgaben erfasst, wird immer eine Aufgabe – angehakt oder nicht. Dort ist das Kästchen angehakt und ausgegraut, mit (hier immer). {since=0.12.5}"
+    "Was du in deine eigene Seite Aufgaben von Meine Aufgaben erfasst, wird immer eine Aufgabe – das Kästchen ist dort angehakt und ausgegraut, mit (hier immer). {since=0.12.5}"
    ]
   },
   {
@@ -10920,6 +10921,16 @@
     "Hat ein Buch oder Kapitel eigenen Text – früher geschrieben oder beim Import aus BookStack als Beschreibung übernommen –, steht er schreibgeschützt über dem Inhaltsverzeichnis. Beschreibung bearbeiten öffnet ihn im Editor, ohne Text heißt die Aktion Beschreibung hinzufügen. Es geht nichts verloren.",
     "Links auf ein Buch oder Kapitel (#page=…), Treffer der Suche und der Pfad über einer Seite führen zur Übersicht; ein Link mit &edit=1 öffnet den Text des Buchs im Editor. Lesen beginnen, die Pfeile und Weiter gehen von Seite zu Seite und lassen die Übersichten aus; „Seite 3 von 12“ zählt nur die Seiten. Bücher und Kapitel, die keine Dokumente sind – etwa eine Datenbank –, öffnen sich weiter selbst. Bereiche, die nicht als Bibliothek angezeigt werden, bleiben unverändert.",
     "Das Fenster für neue Seiten behält beim Tippen seinen Platz: Es hängt am oberen Rand, statt mittig mitzuwandern, wenn ein Hinweis wie „Ähnliche Einträge gibt es schon“ erscheint oder verschwindet."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Bibliothek",
+   "heading": "In ein Buch erfassen",
+   "anchor": "in-ein-buch-erfassen",
+   "paragraphs": [
+    "Wählst du in der Schnellerfassung, beim Teilen oder in einem Widget ein Kapitel als Ziel, wird jede Erfassung dort eine eigene Seite: Die erste Zeile ist der Titel. Bei einem Buch landet sie im Kapitel Eingang, das Flowplan beim ersten Mal anlegt; von dort verschiebst du sie. In der Liste der Ziele steht bei einem Kapitel sein Buch.",
+    "Darfst du das Buch bearbeiten, aber im Bereich keine Seiten anlegen, kommt der Text wie bisher an die Beschreibung."
    ]
   },
   {
@@ -28491,13 +28502,14 @@
     "a database a new record; its default template applies, shorthand fills its properties",
     "a journal appended to today's entry – if the day does not exist yet, Flowplan creates it",
     "a page appended at its end, as a paragraph or a task – into the task list it ends with {since=0.14.3}",
+    "a book or chapter a new page {since=0.18.0}",
     "an existing record the same in its text, found by title (server 0.17.1, next app)",
-    "The list only shows where you may write. Recently used targets come first; per profile the app starts with the last one.",
+    "The list only shows where you may write, recent targets first; per profile the app starts with the last one.",
     "> End-to-end encrypted spaces are not in the list. The server cannot write into them, and the capture window has no keys. The list says how many pages are missing for that reason. For those, capture in the Flowplan window. Journals behind a PIN are left out too.",
     "As a task turns the first line into an open task, assigned to you or to the person from the text. It shows up at once under My tasks.",
-    "It gets no due date of its own – only a date in the text (today, tomorrow 3pm) makes it due, shown as a 📅 Due chip. Targets ticked before keep making tasks, no longer due today. {since=0.14.2}",
+    "It gets no due date of its own – only a date in the text (today, tomorrow 3pm) makes it due, shown as a 📅 Due chip. {since=0.14.2}",
     "The app remembers As a task per target, shown by (remembered): tick it once for the journal and every capture there is a task until you untick it.",
-    "Everything you capture into your own page Tasks of My tasks is a task, with the box ticked or not. There the box is ticked and greyed out, with (always here). {since=0.12.5}"
+    "Everything you capture into your own page Tasks of My tasks is a task: the box there is ticked and greyed out, with (always here). {since=0.12.5}"
    ]
   },
   {
@@ -33882,6 +33894,16 @@
     "If a book or chapter has text of its own – written before, or taken over as the description when importing from BookStack – it shows read-only above the table of contents. Edit description opens it in the editor; without text the action is Add a description. Nothing is lost.",
     "Links to a book or chapter (#page=…), search hits and the path above a page lead to the overview; a link with &edit=1 opens the book's text in the editor. Start reading, the arrows and Next go from page to page and skip the overviews; \"Page 3 of 12\" counts only the pages. Books and chapters that are not documents – a database, for example – still open as themselves. Spaces not shown as a library stay unchanged.",
     "The window for new pages keeps its place while you type: it stays anchored at the top instead of moving with the centre when a hint such as \"Similar entries already exist\" appears or goes."
+   ]
+  },
+  {
+   "slug": "library",
+   "page": "Library",
+   "heading": "Capture into a book",
+   "anchor": "capture-into-a-book",
+   "paragraphs": [
+    "Choose a chapter as the target in quick capture, when sharing or in a widget, and every capture becomes a page of its own there: the first line is its title. For a book it goes into the chapter Inbox, which Flowplan creates the first time; move it on from there. The list of targets names a chapter's book.",
+    "If you may edit the book but create no pages in the space, the text is added to the description as before."
    ]
   },
   {

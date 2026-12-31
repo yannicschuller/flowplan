@@ -35,20 +35,21 @@ Oben rechts steht, wohin gespeichert wird. Zur Wahl stehen:
 | eine **Datenbank** | ein neuer Eintrag; ihre Standardvorlage gilt, Kürzel füllen ihre Eigenschaften |
 | ein **Journal** | angehängt an den **heutigen Eintrag** – fehlt der Tag noch, legt Flowplan ihn an |
 | eine **Seite** | unten an die Seite angehängt, als neuer Absatz oder als Aufgabe – in die Aufgabenliste, mit der sie endet {since=0.14.3} |
+| ein **Buch** oder **Kapitel** | eine [neue Seite](/library#in-ein-buch-erfassen) {since=0.18.0} |
 | ein vorhandener **Eintrag** | dasselbe im Text des Eintrags, gefunden am Titel (Server 0.17.1, nächste Desktop-Version) |
 
-Die Liste zeigt nur, wo du schreiben darfst. Zuletzt benutzte Ziele stehen oben; die App startet je Profil mit dem zuletzt gewählten.
+Die Liste zeigt nur, wo du schreiben darfst, zuletzt benutzte Ziele oben; die App startet je Profil mit dem letzten.
 
 > [!NOTE]
-> **Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste.** Der Server kann nicht in sie schreiben, das Erfassen-Fenster hat keine Schlüssel. Die Liste sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.
+> **Ende-zu-Ende-verschlüsselte Bereiche fehlen in der Liste**, denn der Server kann nicht in sie schreiben. Sie sagt, wie viele Seiten deshalb fehlen. Für verschlüsselte Bereiche erfasse direkt im Flowplan-Fenster. Journale hinter einer PIN fehlen ebenfalls.
 
 **Als Aufgabe** macht aus der ersten Zeile eine offene Aufgabe, zugewiesen dir oder der Person aus dem Text. Sie erscheint sofort unter **Meine Aufgaben**.
 
-Sie bekommt **kein Datum von selbst** – fällig wird sie nur durch ein Datum im Text (`heute`, `morgen 15 Uhr`), angezeigt als Chip **📅 Fällig**. Wo du es angehakt hattest, entstehen weiter Aufgaben, nur nicht mehr fällig heute. {since=0.14.2}
+Sie bekommt **kein Datum von selbst** – fällig wird sie nur durch ein Datum im Text (`heute`, `morgen 15 Uhr`), angezeigt als Chip **📅 Fällig**. {since=0.14.2}
 
 Die App merkt sich **Als Aufgabe** je Ziel, zu sehen an *(gemerkt)*: Einmal fürs Journal angehakt, wird dort jede Erfassung eine Aufgabe, bis du es abwählst.
 
-Was du in deine eigene Seite **Aufgaben** von Meine Aufgaben erfasst, wird immer eine Aufgabe – angehakt oder nicht. Dort ist das Kästchen angehakt und ausgegraut, mit *(hier immer)*. {since=0.12.5}
+Was du in deine eigene Seite **Aufgaben** von Meine Aufgaben erfasst, wird immer eine Aufgabe – das Kästchen ist dort angehakt und ausgegraut, mit *(hier immer)*. {since=0.12.5}
 
 ## Kürzel im Text
 

@@ -52,6 +52,12 @@ Links to a book or chapter (`#page=…`), search hits and the path above a page 
 
 The window for new pages keeps its place while you type: it stays anchored at the top instead of moving with the centre when a hint such as "Similar entries already exist" appears or goes.
 
+### Capture into a book {since=0.18.0}
+
+Choose a **chapter** as the target in [quick capture](/desktop-capture), when sharing or in a widget, and every capture becomes a **page of its own** there: the first line is its title. For a **book** it goes into the chapter **Inbox**, which Flowplan creates the first time; move it on from there. The list of targets names a chapter's book.
+
+If you may edit the book but create no pages in the space, the text is added to the description as before.
+
 ## All shelves at a glance {since=0.11.0}
 
 As soon as you see at least one space shown as a library, **Library** appears in the navigation below **Home** – on a phone under **Navigation**. It shows all shelves side by side in two groups:
