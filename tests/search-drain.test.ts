@@ -10,7 +10,8 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-drai
 const { all, one, run, id, db: sqlite, refreshPlannerStatistics } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, database } = await import("../lib/api");
-const { searchWorkspace, refreshSearchIndex, drainSearchIndex } = await import("../lib/search-index");
+const { searchWorkspace, refreshSearchIndex, drainSearchIndex, processSearchIndex } = await import("../lib/search-index");
+const { dbContext } = await import("../lib/db-driver/context");
 
 // A large backlog (an import) is indexed in batches between other work;
 // a search refreshes only part of it itself (lib/search-index.ts).
@@ -128,6 +129,37 @@ test("when the index cannot be written the search answers from what it has and k
   assert.equal((await searchWorkspace(owner, wid, "Wartender"))[0]?.rowId, row);
   await drainSearchIndex();
   assert.equal(await backlog(), 0);
+});
+
+test("a database that gives no connection for a moment takes no entry out of the index", async () => {
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Beständiger" } })) as { id: string }).id;
+  await refreshSearchIndex();
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ title: "Beständiger", note: "Nachtrag" }), row);
+  // The batch and the entry by itself find none, what follows does.
+  const { beforeCommit } = dbContext.hooks;
+  let refused = 0;
+  dbContext.hooks.beforeCommit = async (...args) => {
+    if (refused++ < 2) throw new Error("timeout exceeded when trying to connect");
+    await beforeCommit?.(...args);
+  };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    assert.equal((await searchWorkspace(owner, wid, "Beständiger"))[0]?.rowId, row);
+  } finally {
+    console.error = log;
+    dbContext.hooks.beforeCommit = beforeCommit;
+  }
+  assert.ok(refused >= 2);
+  assert.equal((await searchWorkspace(owner, wid, "Nachtrag"))[0]?.rowId, row);
+});
+
+test("two who index the same entries at the same time leave one of each", async () => {
+  await drainSearchIndex();
+  await command(owner, { action: "rows.import", pageId: db, rows: Array.from({ length: 20 }, (_, i) => ({ title: `Doppelgänger ${i}` })) });
+  await Promise.all([processSearchIndex(), processSearchIndex(), processSearchIndex()]);
+  assert.equal(await backlog(), 0);
+  assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE title LIKE 'Doppelgänger %'"))?.n), 20);
 });
 
 test("drains running at the same time share one pass", async () => {

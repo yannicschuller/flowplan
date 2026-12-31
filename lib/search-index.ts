@@ -6,7 +6,6 @@ import { publicHiddenFieldIds } from "./field-access";
 import { hiddenFileIds } from "./row-files";
 import { all, inTransaction, one, run, sql, transaction } from "./db";
 import { afterTransaction, readerThread } from "./db-driver/context";
-import { isConnectionError } from "./db-driver/postgres";
 import { addEntry, clearIndex, entryId, entryIdIn, entryOrder, foldText, refreshSearchStats, removeEntry, snippet, textMatch, wordsMatch } from "./search-store";
 import { personalBoost, personalSignals, PHRASE_IN_TEXT, TITLE_WORDS, titleScore } from "./search-visits";
 import { searchWords, type SearchWords } from "./search-words";
@@ -276,9 +275,12 @@ export async function ensureSearchIndex() {
   }
 }
 type DirtyEntry = { page_id: string; row_id: string };
-// Indexes a marked entry and takes its mark. `fields`: the properties of the
+// Takes the mark of an entry and indexes it. `fields`: the properties of the
 // databases seen in this batch.
 async function indexEntry(entry: DirtyEntry, fields: Map<string, Field[]>) {
+  // Somebody else (PostgreSQL: another process, a search beside the
+  // background) had it meanwhile: not a second entry for the same record.
+  if (!(await unmark(entry))) return;
   if (!entry.row_id) await indexPage(entry.page_id);
   else if (/^[cmf]:/.test(entry.row_id))
     await indexExtra(entry.page_id, entry.row_id);
@@ -297,18 +299,18 @@ async function indexEntry(entry: DirtyEntry, fields: Map<string, Field[]>) {
   // page again (unchanged chunks keep their vectors).
   if (!entry.row_id || entry.row_id.startsWith("f:"))
     await run("INSERT INTO ai_embed_dirty(page_id,row_id) VALUES(?,'') ON CONFLICT DO NOTHING", entry.page_id);
-  await unmark(entry);
 }
-const unmark = (entry: DirtyEntry) => run("DELETE FROM search_dirty WHERE page_id=? AND row_id=?", entry.page_id, entry.row_id);
-// Whether the entry itself cannot be indexed (damaged JSON, a text the
-// database refuses) – not the database failing, which would end every entry.
+const unmark = async (entry: DirtyEntry) => (await run("DELETE FROM search_dirty WHERE page_id=? AND row_id=?", entry.page_id, entry.row_id)).changes > 0;
+// Whether the entry itself cannot be indexed: damaged JSON or a text the
+// database refuses. Anything else (a full disk, no connection in time, a
+// server going down) would end every entry, and their marks stay.
 function entryAtFault(error: unknown) {
   const { code, errcode } = (error ?? {}) as { code?: unknown; errcode?: unknown };
   // SQLITE_TOOBIG and SQLITE_MISMATCH; PostgreSQL's classes "data exception"
   // and "program limit exceeded".
   if (typeof errcode === "number") return [18, 20].includes(errcode & 0xff);
   if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return /^(22|54)/.test(code);
-  return !isConnectionError(error);
+  return [SyntaxError, TypeError, RangeError, URIError].some((kind) => error instanceof kind);
 }
 // One entry in a transaction of its own. One that cannot be indexed is left
 // out until it changes again (a page is found by its title), so that it does
@@ -320,10 +322,10 @@ async function indexAlone(entry: DirtyEntry) {
     if (!entryAtFault(error)) throw error;
     console.error(`Search: page ${entry.page_id}${entry.row_id ? `, entry ${entry.row_id}` : ""} cannot be indexed and is left out until it changes:`, error);
     await transaction(async () => {
+      if (!(await unmark(entry))) return;
       await removeEntry(entry.page_id, entry.row_id);
       const page = entry.row_id ? undefined : await one<{ title: string; space_id: string }>("SELECT title,space_id FROM pages WHERE id=? AND deleted_at IS NULL", entry.page_id);
       if (page && !(await isEncryptedPage(page))) await addEntry(entry.page_id, "", page.title, "");
-      await unmark(entry);
     });
   }
 }
