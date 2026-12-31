@@ -171,8 +171,6 @@ test("full width for a folder and its subfolders, also a new one (#1899)", async
   const openAppearance = async () => {
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
     await menuLevel(page, "Darstellung");
-    const appearance = page.getByRole("menuitem", { name: "Darstellung", exact: true });
-    if (await appearance.count()) await appearance.click();
   };
   const width = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
   const below = page.getByRole("menuitemcheckbox", { name: /Auch in Unterordnern/ });

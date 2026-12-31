@@ -8,7 +8,7 @@ Connect databases to GitHub, GitLab and Forgejo: branches, commits and pull requ
 
 ## Git connection
 
-**… → Git connection** connects the database to GitHub, GitLab or Gitea/Forgejo:
+**… → Connections → Git connection** {since=0.17.2} connects the database to GitHub, GitLab or Gitea/Forgejo:
 
 ::: steps
 
@@ -59,7 +59,7 @@ A database can keep itself in step with the issues of a GitHub, GitLab or Forgej
 
 The sync acts as the person who set up the connection: they need edit rights on the database, and records they may not read are skipped. If they are no longer an owner of the workspace, the connection pauses until someone saves the token again.
 
-**Mapping a database**: **… → Sync issues** in the database. Like the settings, the dialog is split into cards: **Connection** (connection and repositories), **Mapping**, **Sync** (direction *both ways*, *only issues → database* or *only database → issues*, comments) and, once connected, **Status**. {since=0.15.0}
+**Mapping a database**: **… → Connections → Sync issues** in the database {since=0.17.2}. Like the settings, the dialog is split into cards: **Connection** (connection and repositories), **Mapping**, **Sync** (direction *both ways*, *only issues → database* or *only database → issues*, comments) and, once connected, **Status**. {since=0.15.0}
 
 Under **Mapping** you map properties:
 

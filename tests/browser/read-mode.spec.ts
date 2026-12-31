@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { recordMenuItem } from "./phone-record";
 import { toggleReadingMode } from "./page-top-bar";
 
 // A document can be opened for reading: no editing until switched back,
@@ -55,8 +56,8 @@ test("records switch to reading and open across the full width", async ({ page }
   const recordPage = page.locator(".record-page");
   await expect(recordPage).toBeVisible();
   const narrow = (await recordPage.boundingBox())!.width;
-  await recordPage.getByRole("button", { name: "Volle Breite" }).click();
+  await recordMenuItem(page, recordPage, "Volle Breite");
   await expect.poll(async () => (await recordPage.boundingBox())!.width).toBeGreaterThan(narrow + 100);
-  await recordPage.getByRole("button", { name: "Volle Breite" }).click();
+  await recordMenuItem(page, recordPage, "Volle Breite");
   await command({ action: "page.delete", pageId: db });
 });

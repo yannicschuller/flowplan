@@ -50,7 +50,7 @@ Hinweise gibt es in fünf Arten, wie bei GitHub, Forgejo und Obsidian: **Hinweis
 
 Damit ein Hinweis auch für anderes taugt – eine Idee 💡, ein Termin 📅, ein Merksatz ★ –, bekommt er im Blockmenü ein eigenes Symbol und eine eigene Farbe:
 
-- **Symbol** → **Emoji oder Zeichen wählen …** öffnet die Emoji-Auswahl (dieselbe wie für Seitensymbole, mit Suche, Kategorien und Hautton). Unter **Oder ein eigenes Zeichen** tippst du auch ein Zeichen wie ★, → oder ✓ ein – erlaubt ist genau ein Emoji oder Symbolzeichen, keine Buchstaben, Ziffern, Satzzeichen oder Leerzeichen. **Symbol entfernen** stellt das Symbol der Art wieder her.
+- **Mehr** {since=0.17.2} → **Symbol** → **Emoji oder Zeichen wählen …** öffnet die Emoji-Auswahl (dieselbe wie für Seitensymbole, mit Suche, Kategorien und Hautton). Unter **Oder ein eigenes Zeichen** tippst du auch ein Zeichen wie ★, → oder ✓ ein – erlaubt ist genau ein Emoji oder Symbolzeichen, keine Buchstaben, Ziffern, Satzzeichen oder Leerzeichen. **Symbol entfernen** stellt das Symbol der Art wieder her.
 - **Farbe** bietet die neun Textfarben (Grau, Braun, Orange, Gelb, Grün, Blau, Lila, Pink, Rot); **Standard** nimmt wieder die Farbe der Art. Die Farben sind im hellen und im dunklen Design gut lesbar.
 
 Die Art bleibt dabei erhalten: Sie gibt den Titel („Tipp“, „Warnung“ …) und gilt beim Markdown-Export. Symbol und Farbe bleiben beim Kopieren, Duplizieren, in Vorlagen, Versionen, veröffentlichten Seiten, beim Drucken sowie im PDF-, EPUB- und Word-Export erhalten. In [verschlüsselten Bereichen](/encrypted-spaces) gibt es keine Hinweise.
@@ -73,10 +73,10 @@ Beim Import (Markdown, ZIP, Notion) werden `> [!NOTE]` bis `> [!CAUTION]` wieder
 
 Bilder, Tabellen und Codeblöcke können eine kurze **Beschriftung** bekommen – eine Zeile, die beschreibt, was der Block zeigt. Sie steht klein und gedämpft unter dem Block.
 
-- **Hinzufügen**: bei Bildern über **Beschriftung** in der [Bildleiste](/media-and-files#bilder-dateien-und-einbettungen) oben rechts, bei Tabellen über **Beschriftung** im Menü eines Zeilen- oder Spaltengriffs, bei Codeblöcken über **Beschriftung hinzufügen** unten in der Ecke des Blocks (beim Zeigen oder mit dem Cursor darin). Alternativ im Blockmenü (Griff `⋮⋮`) → **Beschriftung hinzufügen**.
+- **Hinzufügen**: bei Bildern über **Beschriftung** in der [Bildleiste](/media-and-files#bilder-dateien-und-einbettungen) oben rechts, bei Tabellen über **Beschriftung** im Menü eines Zeilen- oder Spaltengriffs, bei Codeblöcken über **Beschriftung hinzufügen** unten in der Ecke des Blocks (beim Zeigen oder mit dem Cursor darin). Alternativ im Blockmenü (Griff `⋮⋮`) → **Mehr** → **Beschriftung hinzufügen**. {since=0.17.2}
 - **Tippen**: Die Beschriftung ist reiner Text in einer Zeile (bis 500 Zeichen). <kbd>Enter</kbd> oder <kbd>↓</kbd> gehen unter dem Block weiter, <kbd>Esc</kbd> oder <kbd>↑</kbd> zurück in den Block. Andere sehen die Beschriftung beim gemeinsamen Bearbeiten sofort; ++⌘ Z++ im Dokument macht Änderungen rückgängig.
-- **Entfernen**: Text löschen und das Feld verlassen (oder <kbd>⌫</kbd> im leeren Feld), oder Blockmenü → **Beschriftung entfernen**.
-- **Bilder**: Die Beschriftung ersetzt nicht den Alternativtext für Screenreader. Hat ein Bild eine Beschriftung, bietet das Blockmenü **Beschriftung als Alternativtext** an.
+- **Entfernen**: Text löschen und das Feld verlassen (oder <kbd>⌫</kbd> im leeren Feld), oder Blockmenü → **Mehr** → **Beschriftung entfernen**. {since=0.17.2}
+- **Bilder**: Die Beschriftung ersetzt nicht den Alternativtext für Screenreader. Hat ein Bild eine Beschriftung, bietet das Blockmenü unter **Mehr** **Beschriftung als Alternativtext** an. {since=0.17.2}
 - Beschriftungen bleiben beim Kopieren und Einfügen, Verschieben, Duplizieren, in Vorlagen, Versionen, auf veröffentlichten Seiten, beim Drucken und in allen Exporten erhalten, und die Suche findet sie. Aus HTML (etwa beim Einfügen von Webseiten oder dem Notion-HTML-Export) werden `<figure>` mit `<figcaption>` und Tabellen mit `<caption>` zu Beschriftungen.
 
 ### Beschriftungen nummerieren

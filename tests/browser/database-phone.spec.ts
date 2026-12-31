@@ -314,11 +314,19 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
   const menu = page.getByRole("dialog", { name: "Rechnung prüfen", exact: true });
   await expect(menu).toBeVisible();
-  for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "In den Papierkorb"])
-    await expect(menu.getByRole("button", { name })).toBeVisible();
+  for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Duplizieren", "Verschieben nach …", "In den Papierkorb"])
+    await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  // What is rarer is a level of the same sheet, "Zurück" leaves it.
+  await menu.getByRole("button", { name: "Mehr …", exact: true }).tap();
+  const more = page.getByRole("dialog", { name: "Mehr", exact: true });
+  for (const name of ["Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)"])
+    await expect(more.getByRole("button", { name })).toBeVisible();
+  await more.getByRole("button", { name: "Zurück", exact: true }).tap();
+  await expect(menu.getByRole("button", { name: "Duplizieren", exact: true })).toBeVisible();
+  await menu.getByRole("button", { name: "Mehr …", exact: true }).tap();
   // Arranging the properties shows their handles, until "Fertig".
-  await menu.getByRole("button", { name: "Eigenschaften anordnen" }).tap();
-  await expect(menu).toHaveCount(0);
+  await more.getByRole("button", { name: "Eigenschaften anordnen" }).tap();
+  await expect(more).toHaveCount(0);
   await expect(dialog.locator(".record-property-handle").first()).toBeVisible();
   await dialog.locator(".phone-arrange-bar").getByRole("button", { name: "Fertig" }).tap();
   await expect(dialog.locator(".record-property-handle")).toHaveCount(0);

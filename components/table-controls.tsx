@@ -466,6 +466,13 @@ export function TableControls({
         run: () => run(duplicateLine(tablePos, kind, index)),
       },
       { icon: <Eraser />, label: t("Inhalt löschen", "Clear contents"), keywords: "clear empty leeren", run: () => run(clearCells(tablePos, rect)) },
+      "separator",
+      row
+        ? { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: () => run(toggleHeaderLine(tablePos, "row"), false) }
+        : { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: () => run(toggleHeaderLine(tablePos, "column"), false) },
+      "separator",
+      ...tableItems(tablePos),
+      "separator",
       {
         icon: <Trash />,
         label: row ? t("Zeile löschen", "Delete row") : t("Spalte löschen", "Delete column"),
@@ -474,12 +481,6 @@ export function TableControls({
         disabled: total <= 1,
         run: () => run(deleteLine(tablePos, kind, index)),
       },
-      "separator",
-      row
-        ? { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: () => run(toggleHeaderLine(tablePos, "row"), false) }
-        : { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: () => run(toggleHeaderLine(tablePos, "column"), false) },
-      "separator",
-      ...tableItems(tablePos),
     ];
     return {
       main: { title: row ? t("Zeile", "Row") : t("Spalte", "Column"), items },

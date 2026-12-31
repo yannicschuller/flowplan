@@ -151,10 +151,10 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     dialog = page.getByRole("dialog", {
-      name: "Bereich verwalten",
+      name: "Bereichseinstellungen",
       exact: true,
     });
     await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
@@ -203,10 +203,10 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     dialog = page.getByRole("dialog", {
-      name: "Bereich verwalten",
+      name: "Bereichseinstellungen",
       exact: true,
     });
     await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
@@ -289,10 +289,10 @@ test("space copy conflicts retain the chosen name and visibility; cancel creates
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     await page
-      .getByRole("dialog", { name: "Bereich verwalten", exact: true })
+      .getByRole("dialog", { name: "Bereichseinstellungen", exact: true })
       .getByRole("button", { name: "Bereich duplizieren", exact: true })
       .click();
     const dialog = page.getByRole("dialog", {

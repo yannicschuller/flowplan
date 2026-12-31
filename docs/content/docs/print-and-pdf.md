@@ -47,7 +47,7 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 
 **Seitenaktionen → PDF herunterladen** erstellt eine echte PDF-Datei auf dem Server und lädt sie herunter – ohne den Druckdialog des Browsers, in jedem Browser, in der Desktop-App und in den Apps gleich. Vorher fragt dasselbe Fenster nach den [Druckoptionen](#drucken-und-pdf) und Druckvorlagen; **Drucken / PDF** über den Browser bleibt daneben.
 
-- **Eine Seite oder ein Eintrag:** in den Seitenaktionen bzw. bei einem Eintrag unter **⋯ → PDF herunterladen**.
+- **Eine Seite oder ein Eintrag:** in den Seitenaktionen unter **Mehr** bzw. bei einem Eintrag unter **⋯ → PDF herunterladen**.
 - **Einträge einer Datenbank:** **Exportieren → PDF (aktuelle Ansicht)** nimmt die Einträge der Ansicht mit ihren Filtern, ihrer Sortierung und der Suche; sind Einträge ausgewählt, heißt der Punkt **PDF der … ausgewählten Einträge**. Jeder Eintrag wird ein Kapitel mit seinen Eigenschaften und seinem Inhalt.
 - **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren → Als PDF-Datei (.pdf)** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei (.pdf)**.
 
@@ -104,7 +104,7 @@ Ein **Seitenumbruch** (`/seitenumbruch`, auch `/umbruch` oder `/pagebreak`) legt
 
 ## QR-Codes und Etiketten {since=0.11.4}
 
-**Seitenaktionen → QR-Code** zeigt den Link der Seite als QR-Code, bei einem Eintrag **⋯ → QR-Code** oben im Eintrag (oder Rechtsklick auf den Eintrag). Gescannt öffnet der Code die Seite oder den Eintrag für alle, die angemeldet sind und ihn sehen dürfen – etwa als Etikett auf einer Kiste mit Inventar. Wie beim [Formular](/forms) gibt es den Code als SVG oder PNG zum Herunterladen oder mit **Drucken** auf einem Blatt mit Titel und Link.
+**Seitenaktionen → Mehr → QR-Code** zeigt den Link der Seite als QR-Code, bei einem Eintrag **⋯ → Mehr → QR-Code** oben im Eintrag (oder per Rechtsklick) {since=0.17.2}. Gescannt öffnet der Code die Seite oder den Eintrag für alle, die angemeldet sind und ihn sehen dürfen – etwa als Etikett auf einer Kiste mit Inventar. Wie beim [Formular](/forms) gibt es den Code als SVG oder PNG zum Herunterladen oder mit **Drucken** auf einem Blatt mit Titel und Link.
 
 **QR-Etiketten drucken**: In einer Datenbank unter **Exportieren → QR-Etiketten drucken …**, in der Auswahlleiste oder per Rechtsklick auf mehrere ausgewählte Einträge. Gedruckt werden die ausgewählten Einträge, sonst die der aktuellen Ansicht – mit ihren Filtern, in ihrer Reihenfolge.
 

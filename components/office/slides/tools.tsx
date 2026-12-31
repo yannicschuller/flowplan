@@ -328,10 +328,10 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
           <Button variant="ghost" icon={slide.hidden ? <Eye /> : <EyeSlash />} onClick={() => slide.setHidden(!slide.hidden)}>
             {slide.hidden ? t("Folie einblenden", "Show slide") : t("Folie ausblenden", "Hide slide")}
           </Button>
-          <Button variant="ghost" icon={<Trash />} onClick={() => slide.remove?.()} disabled={!slide.remove}>
-            {t("Folie löschen", "Delete slide")}
-          </Button>
         </div>
+        <Button variant="ghost" className="os-bar-delete" title={t("Folie löschen", "Delete slide")} aria-label={t("Folie löschen", "Delete slide")} icon={<Trash />} onClick={() => slide.remove?.()} disabled={!slide.remove}>
+          {t("Folie löschen", "Delete slide")}
+        </Button>
       </div>
     );
   const { text, fill, line, back } = format,
@@ -452,8 +452,8 @@ export function FormatBar({ format, slide, theme, fonts }: { format: Format | nu
           </Menu>
         )}
         <IconButton label={t("Duplizieren", "Duplicate")} icon={<Copy />} onClick={format.duplicate} />
-        <IconButton label={t("Löschen", "Delete")} icon={<Trash />} onClick={format.remove} />
       </div>
+      <IconButton className="os-bar-delete" label={t("Löschen", "Delete")} icon={<Trash />} onClick={format.remove} />
     </div>
   );
 }

@@ -18,7 +18,6 @@ const REGISTERS = /\b(useBackLayer|useMenuKeys|useBarPopover|addBackCloser)(<[^>
 const EXEMPT: Record<string, string> = {
   "components/chat/chat-call.tsx": "the notice of a call that begins: it lies beside the page and waits for no answer",
   "components/confirm-dialog.tsx": "Radix' dialog (data-state) with its role set",
-  "components/context-menu-sheet.tsx": "the list inside a Modal",
   "components/link-preview.tsx": "a contact's card at its link: leaving the link closes it",
   "components/menu-sheet.tsx": "the menu inside Radix' sheet, which carries the data-state back looks for",
   "components/public-calendar-grid.tsx": "a page for visitors, without the app's back",

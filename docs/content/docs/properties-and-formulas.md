@@ -19,7 +19,7 @@ Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten 
 
 Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an, in Tabellen auch mit **+** am Ende der Spaltenköpfe. {since=0.13.0}
 
-Im offenen Eintrag: **Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.17.2}
+Im Eintrag: **⋯ → Mehr → Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.17.2}
 
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 
@@ -55,7 +55,7 @@ Umbenennen darf, wer die Eigenschaft bearbeiten darf. Für die [Tags des Arbeits
 
 Hat eine Datenbank viele Eigenschaften, gliederst du sie im geöffneten Eintrag in benannte Abschnitte – etwa „Kontakt“, „Vertrag“ und „Intern“. Das geht mit denselben Rechten wie die [Reihenfolge der Eigenschaften](/databases#eintraege) und gilt für alle Einträge der Datenbank, in der Seitenleiste, im Dialog, als ganze Seite und auf dem Handy:
 
-- **Anlegen:** Öffne oben im Eintrag **Layout anpassen**; unter den Eigenschaften legt **+ Abschnitt** einen neuen an. Solange die Einstellungen offen sind, kannst du ihn neben seiner Überschrift umbenennen, nach oben oder unten verschieben oder löschen.
+- **Anlegen:** Öffne **Layout anpassen**; unter den Eigenschaften legt **+ Abschnitt** einen neuen an. Solange die Einstellungen offen sind, kannst du ihn neben seiner Überschrift umbenennen, nach oben oder unten verschieben oder löschen.
 - **Eigenschaften einordnen:** am Griff (`⋮⋮`) auf die Überschrift oder in den Abschnitt ziehen, den Griff antippen bzw. anklicken und **In Abschnitt verschieben** wählen, oder mit ++⌥ ↑/↓++ auf dem Griff über den Rand eines Abschnitts hinweg verschieben.
 - Eigenschaften in keinem Abschnitt stehen wie bisher oben, ohne Überschrift – solange niemand einen Abschnitt anlegt, sieht alles aus wie vorher.
 - **Auf- und zuklappen** kann jeder einen Abschnitt für sich, über seine Überschrift; dein Gerät merkt es sich pro Datenbank.

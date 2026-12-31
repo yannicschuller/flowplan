@@ -28,10 +28,14 @@ export async function toggleReadingMode(page: Page, name: "Lesemodus" | "Bearbei
   else await page.getByRole("button", { name, exact: true }).click();
 }
 
-// The page's menus are sheets with levels on phones (components/page-menu.tsx):
-// what is rarer lies behind "Mehr …" or "Darstellung …". On wider screens
-// all of it is in the list ("Darstellung" a submenu), so nothing happens.
+// The page's menus have levels (components/page-menu.tsx): what is rarer lies
+// behind "Mehr" or "Darstellung", on phones ("Mehr …") a level of the same
+// sheet, on wider screens a submenu. A space's and a tab's menu open their
+// "Mehr" the same way.
 export async function menuLevel(page: Page, level = "Mehr") {
-  if ((page.viewportSize()?.width ?? 1440) > 600) return;
-  await page.getByRole("menuitem", { name: `${level} …`, exact: true }).click();
+  if ((page.viewportSize()?.width ?? 1440) <= 600) return page.getByRole("menuitem", { name: `${level} …`, exact: true }).click();
+  // With the keys: after a click the pointer's jump to an entry may leave
+  // the area that keeps a submenu open.
+  await page.getByRole("menuitem", { name: level, exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
 }

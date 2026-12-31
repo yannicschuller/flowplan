@@ -69,6 +69,8 @@ test("table rows and columns: handles, menus, colours, dragging, + bars", async 
   await expect(page.locator(".table-selection-outline")).toBeVisible();
   for (const name of ["Farbe", "Zeile darüber einfügen", "Zeile darunter einfügen", "Duplizieren", "Inhalt löschen", "Zeile löschen", "Kopfzeile", "Beschriftung", "In Datenbank umwandeln"])
     await expect(menu.getByRole("menuitem", { name }).or(menu.getByRole("menuitemcheckbox", { name })), name).toHaveCount(1);
+  // Deleting comes last, as in every menu.
+  await expect(menu.locator("[role^=menuitem]").last()).toHaveText(/^Zeile löschen/);
   await expect(page.getByRole("dialog", { name: "Zeile" }).getByRole("searchbox")).toBeVisible();
   await page.screenshot({ path: `test-results/table-handles-menu-${info.project.name}.png` });
 
@@ -181,6 +183,7 @@ test("on a phone a tap into a cell shows the handles and the + bars", async ({ p
   await rowHandle.tap();
   const sheet = page.locator(".block-menu-sheet");
   await expect(sheet).toBeVisible();
+  await expect(sheet.locator("[role^=menuitem]").last()).toHaveText(/^Zeile löschen/);
   await sheet.getByRole("menuitem", { name: "Zeile darunter einfügen" }).tap();
   await expect(editor.locator("table tr")).toHaveCount(5);
 });

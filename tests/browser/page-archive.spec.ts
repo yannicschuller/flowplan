@@ -63,6 +63,7 @@ test("archive a page from its menu, find it in the space's archive, restore it",
   // The space's archive lists it once, with its sub-page.
   await openNav();
   await page.getByRole("button", { name: `Bereich ${boot.spaces[0].name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Archiv", exact: true }).click();
   const archive = page.getByRole("dialog", { name: "Archiv" });
   const row = archive.locator(".content-manager-item", { hasText: `Leitfaden ${tag}` });
@@ -94,6 +95,7 @@ test("the content manager archives several overdue pages at once", async ({ page
   await expect(page.locator(".tiptap")).toBeVisible({ timeout: 30_000 });
   if (mobile) await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await page.getByRole("button", { name: `Bereich ${boot.spaces[0].name} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Inhaltspflege …" }).click();
   const manager = page.getByRole("dialog", { name: "Inhaltspflege" });
   await manager.getByRole("tab", { name: "Prüfung überfällig" }).click();

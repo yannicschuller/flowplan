@@ -32,7 +32,7 @@ Hat eine Veröffentlichung mehr als eine Seite, sehen Besucher sie wie eine Webs
 
 ## Einen ganzen Bereich veröffentlichen {since=0.16.0}
 
-`⋯` neben einem Bereich in der Seitenleiste → **Im Web veröffentlichen …** macht den ganzen Bereich zu einer Website. Der Schalter **Im Web veröffentlichen** veröffentlicht alle Seiten des Bereichs; Seiten, die später dort entstehen, hineinverschoben oder wiederhergestellt werden, kommen von selbst dazu – wie bei **Neue Unterseiten automatisch veröffentlichen**.
+`⋯` neben einem Bereich in der Seitenleiste → **Mehr → Im Web veröffentlichen …** macht den ganzen Bereich zu einer Website. Der Schalter **Im Web veröffentlichen** veröffentlicht alle Seiten des Bereichs; Seiten, die später dort entstehen, hineinverschoben oder wiederhergestellt werden, kommen von selbst dazu – wie bei **Neue Unterseiten automatisch veröffentlichen**.
 
 - **Startseite:** die Seite, die der Link öffnet (voreingestellt die erste Seite oben im Bereich). Eine andere Startseite behält Link, Aussehen und eigene Domain. Eine Seite, die schon einzeln veröffentlicht ist, kann nicht Startseite werden; den Reiter **Web** der Startseite ändert man hier, nicht dort.
 - Dieselben Optionen wie bei einer Seite: Seitenleiste, Kopieren, Pfeil hinter Links, Aussehen, Passwort, Ablaufdatum und [eigene Domain](#eigene-domain). Die Sitemap der Domain nennt alle Seiten des Bereichs.

@@ -59,7 +59,7 @@ You can edit or delete your own page and record comments afterwards {since=0.11.
 
 ### Comments can't be changed after sending {since=0.14.3}
 
-For tickets, approvals or minutes, a database can be set so that comments on its records stay as they were sent: in the database's `⋯` menu, **Comments can't be changed after sending** switches this on or off. Everyone who may change the database's settings can do so; it is off by default.
+For tickets, approvals or minutes, a database can keep comments on its records as they were sent: in its `⋯` menu under **Rules** {since=0.17.2}, **Comments can't be changed after sending** switches this on or off. Everyone who may change its settings can do so; off by default.
 
 - Nobody edits or deletes these comments, not even their authors. A lock takes the place of the pencil and bin; its hint explains that a correction is a new comment. New comments, reactions and **Mark as resolved** still work.
 - The API, the app and a change started offline that only arrives after the switch is on are refused with the same message.

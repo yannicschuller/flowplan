@@ -2,17 +2,18 @@
 // The bar at the bottom of the message list while mails are selected on a
 // phone (#1902): a long press on a row started it (components/mail/mail-
 // view.tsx), like the cards of a database (components/database-phone.tsx).
-// Move opens the folders as a sheet; More is the row's whole menu while one
-// row is selected, for several what applies to all of them.
+// Move opens the folders as a sheet; More is the row's whole menu, for
+// several what applies to all of them (components/mail/mail-row-menu.tsx).
 import { useLayoutEffect, useState } from "react";
-import { ArrowRight, DotsThree, EnvelopeOpen, EnvelopeSimple, Trash, X } from "@phosphor-icons/react";
-import { isUnread, type ThreadRow } from "@/lib/mail-app/inbox";
-import { mailGroups, moveChoice } from "@/lib/mail-app/selection";
+import { ArrowRight, DotsThree, Trash, X } from "@phosphor-icons/react";
+import type { ThreadRow } from "@/lib/mail-app/inbox";
+import { moveChoice } from "@/lib/mail-app/selection";
 import { useT } from "../i18n";
-import { ContextMenu, type ContextMenuItem } from "../context-menu";
+import { ContextMenu } from "../context-menu";
 import { showToast } from "../toast";
 import { FolderIcon, folderName } from "./folder-icon";
-import { mailErrorText, useMail, useMailContext } from "./use-mail";
+import { removeText } from "./mail-menu";
+import { useMail } from "./use-mail";
 
 type At = { x: number; y: number; from: HTMLElement };
 
@@ -33,9 +34,8 @@ export function MailSelectBar({
   onRowMenu: (row: ThreadRow, at: At) => void;
 }) {
   const t = useT();
-  const ctx = useMailContext();
-  const { runtime, snapshot } = useMail();
-  const [menu, setMenu] = useState<(At & { kind: "move" | "more" }) | null>(null);
+  const { snapshot } = useMail();
+  const [menu, setMenu] = useState<At | null>(null);
   // A toast that is already there measures again and moves above the bar.
   useLayoutEffect(() => void window.dispatchEvent(new Event("resize")), []);
   const messages = rows.flatMap((r) => r.messages);
@@ -44,15 +44,6 @@ export function MailSelectBar({
     const box = from.getBoundingClientRect();
     return { x: box.left, y: box.top, from };
   };
-  const flag = (of: typeof messages, seen: boolean) => {
-    onClear();
-    void Promise.all(mailGroups(of).map((g) => runtime.setFlag(g.account, g.folder, g.uids, "\\Seen", seen))).catch((err) => ctx.notifyError(mailErrorText(err, t, ctx.boot)));
-  };
-  // As in a row's menu: read applies to every mail, unread to the newest one.
-  const more: ContextMenuItem[] = [
-    { icon: <EnvelopeOpen />, label: t("Als gelesen markieren", "Mark as read"), disabled: !messages.some(isUnread), run: () => flag(messages, true) },
-    { icon: <EnvelopeSimple />, label: t("Als ungelesen markieren", "Mark as unread"), disabled: rows.every((r) => isUnread(r.latest)), run: () => flag(rows.map((r) => r.latest), false) },
-  ];
   return (
     <>
       <div className="mail-select-bar" data-toast-above role="toolbar" aria-label={t("Ausgewählte Mails", "Selected mail")}>
@@ -68,41 +59,33 @@ export function MailSelectBar({
             aria-haspopup="menu"
             disabled={target?.folders.length === 0}
             onClick={(event) => {
-              if (target) setMenu({ kind: "move", ...at(event.currentTarget) });
+              if (target) setMenu(at(event.currentTarget));
               else showToast({ text: t("Die Auswahl enthält Mails aus mehreren Konten. Verschieben geht nur innerhalb eines Kontos.", "The selection has mail from several accounts. Moving works only within one account.") });
             }}
           >
             <ArrowRight size={18} />
             <span>{t("Verschieben", "Move")}</span>
           </button>
-          <button
-            type="button"
-            aria-haspopup="menu"
-            onClick={(event) => {
-              if (rows.length === 1) onRowMenu(rows[0], at(event.currentTarget));
-              else setMenu({ kind: "more", ...at(event.currentTarget) });
-            }}
-          >
+          <button type="button" aria-haspopup="menu" onClick={(event) => onRowMenu(rows[0], at(event.currentTarget))}>
             <DotsThree size={18} weight="bold" />
             <span>{t("Mehr", "More")}</span>
           </button>
-          <button type="button" className="danger" aria-label={final ? t("Endgültig löschen", "Delete permanently") : undefined} onClick={onRemove}>
+          <button type="button" className="danger" onClick={onRemove}>
             <Trash size={18} />
-            <span>{t("Löschen", "Delete")}</span>
+            <span>{removeText(t, final)}</span>
           </button>
         </div>
       </div>
       {menu && (
         <ContextMenu
-          key={menu.kind}
           x={menu.x}
           y={menu.y}
-          label={menu.kind === "move" ? t("Verschieben nach …", "Move to …") : t(`${rows.length} ausgewählt`, `${rows.length} selected`)}
+          label={t("Verschieben nach …", "Move to …")}
           onClose={() => {
             setMenu(null);
             if (menu.from.isConnected) menu.from.focus({ preventScroll: true });
           }}
-          items={menu.kind === "more" ? more : (target?.folders ?? []).map((f) => ({ icon: <FolderIcon use={f.use} />, label: folderName(f, t), run: () => onMove(f.path) }))}
+          items={(target?.folders ?? []).map((f) => ({ icon: <FolderIcon use={f.use} />, label: folderName(f, t), run: () => onMove(f.path) }))}
         />
       )}
     </>

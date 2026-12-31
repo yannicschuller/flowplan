@@ -22,14 +22,35 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 2px;
-  padding: var(--space-1) var(--space-3);
-  overflow: auto hidden;
   border-bottom: 1px solid var(--border);
   background: var(--bg);
+}
+.sheet-tools-scroll,
+.sheet-tools-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1) var(--space-3);
+}
+.sheet-tools-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
   scrollbar-width: none;
 }
-.sheet-toolbar::-webkit-scrollbar,
+/* "Daten" and the search, by touch: beside what scrolls (toolbar.tsx). */
+.sheet-tools-end {
+  flex-shrink: 0;
+  padding-inline: var(--space-2);
+  border-inline-start: 1px solid var(--border);
+}
+@media (pointer: coarse) {
+  .sheet-toolbar .sheet-tools-end :is(.sheet-opener, .ui-icon-button) {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
+.sheet-tools-scroll::-webkit-scrollbar,
 .sheet-tabs::-webkit-scrollbar {
   display: none;
 }
@@ -958,7 +979,7 @@
 }
 
 @media (max-width: 767.98px) {
-  .sheet-toolbar {
+  .sheet-tools-scroll {
     padding: var(--space-1) var(--space-2);
   }
   .sheet-toolbar .ui-icon-button,

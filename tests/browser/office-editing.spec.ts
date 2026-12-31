@@ -147,6 +147,7 @@ test("a file is edited in a tab of its own, by two people, and becomes one versi
     await (await editorFrame(tab)).getByRole("button", { name: "Schließen im Editor" }).click();
     await closed;
     await page.getByRole("button", { name: "Aktionen für Brief.docx" }).click();
+    await page.getByRole("menuitem", { name: /^Mehr( …)?$/ }).click();
     await page.getByRole("menuitem", { name: "Versionen …" }).click();
     const versions = page.getByRole("dialog", { name: "Versionen" }).getByRole("listitem");
     await expect(versions).toHaveCount(2);
