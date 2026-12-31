@@ -761,8 +761,8 @@ export default function Login({
               <p>
                 {t("Wir haben einen Bestätigungslink an", "We sent a confirmation link to")} <strong>{pendingEmail}</strong>{" "}
                 {t(
-                  "geschickt. Öffne ihn, um dein Konto zu bestätigen – danach bist du direkt angemeldet.",
-                  ". Open it to confirm your account – you are signed in right away.",
+                  "geschickt. Öffne ihn, um dein Konto zu bestätigen. Öffnet er sich in einem anderen Browser, zum Beispiel aus der App, wählst du dort zur Sicherheit ein neues Passwort und meldest dich damit hier an.",
+                  ". Open it to confirm your account. If it opens in a different browser, for example from the app, you choose a new password there to be safe and then sign in here with it.",
                 )}
               </p>
               <small className="muted">{t("Nichts angekommen? Schau auch im Spam-Ordner nach.", "Nothing arrived? Also check the spam folder.")}</small>

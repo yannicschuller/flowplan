@@ -123,7 +123,7 @@
   "::query takes space= or page=, not both.": "::query admite space= o page=, no ambos.",
   "::synced needs id= of an existing synced block; :::synced … ::: creates a new one.": "::synced necesita id= de un bloque sincronizado existente; :::synced … ::: crea uno nuevo.",
   "!id:server or #alias:server": "!id:servidor o #alias:servidor",
-  ". Open it to confirm your account – you are signed in right away.": ". Ábrelo para confirmar tu cuenta: iniciarás sesión de inmediato.",
+  ". Open it to confirm your account. If it opens in a different browser, for example from the app, you choose a new password there to be safe and then sign in here with it.": ". Ábrelo para confirmar tu cuenta. Si se abre en otro navegador, por ejemplo desde la app, elige allí una contraseña nueva por seguridad y luego inicia sesión aquí con ella.",
   ". Weeks start on Monday. Dates without a time stay calendar days; timestamps are evaluated in the chosen time zone.": ". Las semanas empiezan el lunes. Las fechas sin hora siguen siendo días naturales; las marcas de tiempo se evalúan en la zona horaria elegida.",
   "… {0} blocks": "… {0} bloques",
   "… 1 block": "… 1 bloque",
