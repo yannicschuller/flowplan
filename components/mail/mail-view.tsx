@@ -17,7 +17,7 @@ import type { OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { accountLabel, type MailAccount } from "@/lib/mail-app/accounts";
 import { envelopeKey, isFlagged, isUnread, threadRows, type ListedEnvelope, type ThreadRow } from "@/lib/mail-app/inbox";
 import { chooseRange, chosenRows, mailGroups, NOTHING, pruneChosen, rowChosen, toggleRow, type Chosen } from "@/lib/mail-app/selection";
-import { isMacPlatform } from "@/lib/keymap";
+import { isMacPlatform, singleKeyOff } from "@/lib/keymap";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -670,7 +670,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   stateRef.current = state;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || singleKeyOff(event)) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       if (target?.closest('[role="dialog"],[role="menu"],[role="listbox"]')) return;

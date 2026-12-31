@@ -3,12 +3,14 @@
 // of inputs), ⌘/Ctrl + /, the command "Tastenkürzel", the "?" in the
 // sidebar tools and the link in Settings → Konto. The global shortcuts can
 // be changed here ("Ändern" records a new combination); they are stored per
-// person (command shortcuts.save) and applied by lib/keymap.ts. Shortcuts of
+// person (command shortcuts.save) and applied by lib/keymap.ts, as is the
+// switch "Kürzel aus einer Taste". Shortcuts of
 // the page tree, the editor, presentations and the split view are fixed and
 // listed for reference.
 import { useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, MagnifyingGlass, PencilSimple, Warning, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { SwitchRow } from "./settings-ui";
 import { Modal, reportError } from "./ui";
 import {
   actionsUsing,
@@ -47,6 +49,7 @@ type T = (de: string, en: string) => string;
 // The German and English names as well, for the search (#204).
 const inGerman: T = (de) => de;
 const inEnglish: T = (_de, en) => en;
+const singleKeysLabel = (t: T) => t("Kürzel aus einer Taste", "Single-key shortcuts");
 
 // i18n-table: 1 – [German, English] pairs
 const editorLabels: Record<string, [string, string]> = {
@@ -118,6 +121,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Zwischen Seiten bewegen", "Move between pages"), keys: ["↑", "↓"] },
         { label: t("Unterseiten öffnen oder schließen", "Expand or collapse sub-pages"), keys: ["→", "←"] },
         { label: t("Seite öffnen", "Open the page"), keys: ["↵"] },
+        { label: t("Seite nach oben oder unten verschieben", "Move the page up or down"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown")] },
         { label: t("In neuem Tab öffnen", "Open in a new tab"), keys: [mac ? t("⌘ + Klick", "⌘ + click") : t("Ctrl + Klick", "Ctrl + click"), t("Mittlere Maustaste", "Middle mouse button")] },
         { label: t("In geteilter Ansicht öffnen", "Open in split view"), keys: [mac ? t("⌘ ⇧ + Klick", "⌘ ⇧ + click") : t("Ctrl + Shift + Klick", "Ctrl + Shift + click")] },
         { label: t("Seiten auswählen", "Select pages"), keys: [mac ? t("⇧ + Klick", "⇧ + click") : t("Shift + Klick", "Shift + click")] },
@@ -168,8 +172,10 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       items: [
         { label: t("Nächste / vorige Mail", "Next / previous mail"), keys: ["J", "K"] },
         { label: t("Antworten / allen antworten / weiterleiten", "Reply / reply all / forward"), keys: ["R", "A", "F"] },
-        { label: t("Archivieren / löschen", "Archive / delete"), keys: ["E", "#"] },
+        { label: t("Archivieren / löschen", "Archive / delete"), keys: ["E", "#", mac ? k("Backspace") : t("Entf", "Delete||key")] },
         { label: t("Markieren / als ungelesen markieren", "Flag / mark as unread"), keys: ["S", "U"] },
+        { label: t("Mails auswählen / einen Bereich auswählen", "Select mails / select a range"), keys: ["X", k("Shift+X")] },
+        { label: t("Offenen Entwurf bearbeiten", "Edit the open draft"), keys: ["↵"] },
         { label: t("Neue Mail / suchen", "New mail / search"), keys: ["C", "/"] },
         { label: t("Mail senden", "Send the mail"), keys: [k("Mod+Enter")] },
         { label: t("Mail schließen", "Close the mail"), keys: ["Esc"] },
@@ -341,6 +347,7 @@ export function KeyboardShortcuts({
   onClose,
   ai,
   overrides = {},
+  singleKeys = true,
   onSave,
 }: {
   open: boolean;
@@ -349,6 +356,7 @@ export function KeyboardShortcuts({
   // The own shortcuts; without onSave the list is read-only. onSave gets
   // what changed (lib/keymap.ts shortcutChange, #945).
   overrides?: KeymapOverrides;
+  singleKeys?: boolean;
   onSave?: (change: ShortcutChange) => Promise<void>;
 }) {
   const t = useT();
@@ -381,11 +389,12 @@ export function KeyboardShortcuts({
   }, [open]);
   const map = resolveKeymap(overrides);
   // `next` null: "Alle zurücksetzen" – the whole set goes back to the defaults.
-  const save = async (next: KeymapOverrides | null, message: string) => {
+  const save = (next: KeymapOverrides | null, message: string) => send(next === null ? { bindings: {} } : shortcutChange(overrides, cleanOverrides(next)), message);
+  const send = async (change: ShortcutChange, message = "") => {
     if (!onSave) return;
     setSaving(true);
     try {
-      await onSave(next === null ? { bindings: {} } : shortcutChange(overrides, cleanOverrides(next)));
+      await onSave(change);
       setAnnounce(message);
     } catch (e) {
       reportError(e);
@@ -508,7 +517,8 @@ export function KeyboardShortcuts({
       ),
     }))
     .filter((group) => group.items.length > 0);
-  const nothing = searching && actions.length === 0 && groups.length === 0;
+  const showSingle = editable && (!searching || shortcutMatches(query, { labels: [t, inGerman, inEnglish].map(singleKeysLabel), keys: [] }));
+  const nothing = searching && actions.length === 0 && groups.length === 0 && !showSingle;
   return (
     <Modal sheet
       open={open}
@@ -552,13 +562,21 @@ export function KeyboardShortcuts({
         </p>
       )}
       <div className="shortcut-groups">
-        {(actions.length > 0 || !searching) && (
+        {(actions.length > 0 || showSingle || !searching) && (
         <section className="shortcut-group shortcut-group-editable">
           <h3>{t("Überall", "Everywhere")}</h3>
           {editable && !searching && (
             <p className="muted small shortcut-intro">
               {t("Mit „Ändern“ legst du eine eigene Kombination fest – sie gilt für dein Konto auf allen Geräten. Zwei Tasten nacheinander (G, dann T) werden zur Tastenfolge. Bei „… 1–9“ änderst du die Tasten, die du zu den Ziffern hältst.", "With “Change” you set a combination of your own – it applies to your account on all devices. Two keys one after the other (G, then T) make a key sequence. For “… 1–9” you change the keys held with the digits.")}
             </p>
+          )}
+          {showSingle && (
+            <SwitchRow
+              label={singleKeysLabel(t)}
+              description={t("Ausgeschaltet lösen Buchstaben, Ziffern und Satzzeichen allein nichts mehr aus, etwa E in der Mail oder G, dann T. Hilfreich bei Spracheingabe.", "When off, letters, digits and punctuation on their own no longer trigger anything, such as E in Mail or G, then T. Helpful with speech input.")}
+              checked={singleKeys}
+              onChange={(on) => void (saving || send({ singleKeys: on }))}
+            />
           )}
           <dl>
             {actions.map((action) => {

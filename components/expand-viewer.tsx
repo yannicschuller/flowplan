@@ -45,6 +45,7 @@ import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
+import { singleKeyOff } from "@/lib/keymap";
 import {
   DIAGRAM_FIT_MAX,
   actualView,
@@ -257,7 +258,7 @@ export default function ExpandViewer({
       }
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || singleKeyOff(event)) return;
     const zoomedIn = !!(view && content && box && overflows(view, content, box));
     const handled = (() => {
       switch (event.key) {

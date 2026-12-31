@@ -23,6 +23,7 @@ import {
 import { useT } from "../i18n";
 import { useMenuKeys } from "../menu-keys";
 import { useViewerDialog } from "../use-viewer-dialog";
+import { singleKeyOff } from "@/lib/keymap";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS, isCadFormat, type LengthUnit, type ModelFormat } from "@/lib/model-formats";
 import { cubeViewName, formatBox, formatLength, type CubeKey, type DimensionAxis, type FaceView, type StandardView, type Vec3 } from "@/lib/model-geometry";
@@ -152,7 +153,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || singleKeyOff(event)) return;
     if (event.key === "Escape") return onClose();
     const scene = sceneRef.current;
     if (!scene || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;

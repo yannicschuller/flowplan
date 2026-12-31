@@ -6662,6 +6662,21 @@ label.corner-tile {
 .workspace-menu-list.arranging .workspace-menu-item {
   cursor: default;
 }
+/* Beside the entry: up and down, for a finger ("Anordnen" is touch only). */
+.workspace-menu-list.arranging .workspace-menu-row {
+  display: flex;
+}
+.workspace-menu-list.arranging .workspace-menu-item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.dropdown .dropdown-item.workspace-menu-step {
+  flex: none;
+  justify-content: center;
+  width: var(--control-touch);
+  min-height: var(--control-touch);
+  padding: 0;
+}
 /* The number of Ctrl/⌘ + Shift + 1 … 9 (or, in the desktop app, ⌘/Ctrl +
    1 … 9 on the tabs) while the keys are held (components/held-keys.tsx). */
 kbd.shortcut-badge {
@@ -42685,6 +42700,12 @@ html.split-resizing.split-resizing-stacked * {
 /* Editable keyboard shortcuts. */
 .shortcut-intro {
   margin: 0 0 6px;
+}
+.shortcut-group-editable > .setting-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--space-2) 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
 }
 .shortcut-group-editable .shortcut-row {
   display: grid;

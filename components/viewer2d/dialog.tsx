@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { useViewerDialog } from "../use-viewer-dialog";
+import { singleKeyOff } from "@/lib/keymap";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS } from "@/lib/model-formats";
 import { formatLength, roundLength } from "@/lib/model-geometry";
@@ -86,7 +87,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || singleKeyOff(event)) return;
     if (event.key === "Escape") return onClose();
     const view = viewRef.current;
     if (!view || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;

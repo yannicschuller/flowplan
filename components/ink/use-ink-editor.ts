@@ -52,7 +52,7 @@ import {
   type InkFavorite,
 } from "@/lib/ink/favorites";
 import { forgetPen, onPencilAction, penOnlySetting, setPenOnly as storePenOnly } from "@/lib/stylus";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 
 export type InkSelection = { page: string; ids: string[] };
 // The picture or sticker in its frame (components/ink/ink-picture.tsx).
@@ -554,7 +554,7 @@ export function useInkShortcuts(editor: InkEditor | null, enabled: boolean, { to
       } else if (event.key === "Escape" && ed.selection) {
         event.stopPropagation();
         ed.setSelection(null);
-      } else if (toolsRef.current && !mod && !event.altKey && !event.shiftKey && INK_TOOL_KEYS[k] && event.key.length === 1) {
+      } else if (toolsRef.current && !mod && !event.altKey && !event.shiftKey && INK_TOOL_KEYS[k] && event.key.length === 1 && !singleKeyOff(event)) {
         event.preventDefault();
         ed.setTool(INK_TOOL_KEYS[k]);
       }

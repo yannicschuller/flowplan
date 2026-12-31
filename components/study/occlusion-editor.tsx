@@ -28,7 +28,7 @@ import { choiceKeys, tabStop } from "../choice-keys";
 import { Modal } from "../ui";
 import { MaskShape, OcclusionImage, OcclusionTextShape } from "./occlusion-image";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import {
   MAX_MASKS,
   MAX_POINTS,
@@ -322,7 +322,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     } else if (event.key === "Enter" && polygon) {
       event.preventDefault();
       finishPolygon();
-    } else if (shortcutLetter(event.nativeEvent) === "g" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    } else if (!singleKeyOff(event) && shortcutLetter(event.nativeEvent) === "g" && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       if (canGroup) group();
       else ungroup();

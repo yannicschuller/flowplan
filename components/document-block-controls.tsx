@@ -139,7 +139,7 @@ import { layerHost } from "./layer-host";
 import { CAPTION_KINDS, captionText } from "@/lib/block-captions";
 import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { serverMessage } from "@/lib/server-message";
 import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
@@ -1689,7 +1689,7 @@ export function DocumentBlockControls({
       done();
       return indent(event.shiftKey);
     }
-    if ((key === "/" && !mod) || (mod && key === "/")) {
+    if ((key === "/" && !mod && !singleKeyOff(event)) || (mod && key === "/")) {
       done();
       const handle = surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${Math.min(...selected.current)}"]`);
       if (handle) setMenu({ anchor: handle.getBoundingClientRect(), handle, view: "main" });

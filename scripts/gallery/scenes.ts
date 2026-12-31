@@ -3079,6 +3079,41 @@ const pages: Scene[] = [
       await dialog.locator(".call-settings-preview").waitFor();
     },
   },
+  // One's own shared screen, enlarged with the buttons of its tile (#2033);
+  // a drawn picture stands in for the screen.
+  {
+    id: "call-screen-zoom",
+    group: "Pages",
+    title: "Call – a shared screen, enlarged",
+    devices: ["desktop"],
+    covers: ["components/calls/call-stage.tsx", "lib/calls/screen-zoom.ts", "app/call-view.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      // As text, not a function (see fakeBiometricApp).
+      await page.addInitScript(`if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1280;
+        canvas.height = 720;
+        const c = canvas.getContext("2d");
+        const draw = () => {
+          c.fillStyle = "white";
+          c.fillRect(0, 0, 1280, 720);
+          c.fillStyle = "black";
+          c.font = "48px sans-serif";
+          for (let i = 0; i < 9; i++) c.fillText("Budget 2027, line " + (i + 1), 80, 90 + i * 72);
+        };
+        draw();
+        setInterval(draw, 100);
+        return canvas.captureStream(10);
+      };`);
+      await openSentCall(page, ctx);
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Share screen|Bildschirm teilen)$/ }).click();
+      await panel.locator(".call-view-stage .call-screen").waitFor();
+      await panel.getByRole("button", { name: /^(Zoom in|Vergrößern)$/ }).click();
+      await panel.locator(".call-screen.zoomed").waitFor();
+    },
+  },
   // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
   {
     id: "call-send-display",
@@ -9236,6 +9271,25 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.getByRole("button", { name: /My workspace/ }).first().click();
       await menu(page).waitFor();
+    },
+  },
+  // "Arrange" of the workspaces, for a finger: handles and, beside them, up
+  // and down (#2033). Two more workspaces, in this page only.
+  {
+    id: "workspace-arrange",
+    group: "Mobile-only",
+    title: "Workspace menu: arrange the workspaces",
+    devices: ["phone"],
+    covers: ["components/workspace-menu-list.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => {
+        const [own] = boot.workspaces as { id: string }[];
+        const more = ["Allotment garden association", "Family"].map((name, i) => ({ ...own, id: `00000000-0000-4000-8000-0000000000d${i}`, name, icon: "" }));
+        return { workspaces: [own, ...more] };
+      });
+      await accountMenu(page, ctx);
+      await page.getByRole("menuitem", { name: "Arrange", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Move down: Family", exact: true }).waitFor();
     },
   },
   {

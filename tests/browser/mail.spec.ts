@@ -172,6 +172,27 @@ test("mail: set up, add an account, read safely, reply with undo, archive, searc
     await expect.poll(() => fake.mailboxes.get("Sent")!.messages.some((m) => m.raw.toString().includes("Mache ich, bis morgen."))).toBe(true);
     await expect.poll(() => fake.mailboxes.get("INBOX")!.messages.find((m) => m.raw.toString().includes("retro-1"))?.flags).toContain("\\Answered");
 
+    // Single-key shortcuts switched off (#2033): E does nothing; on again
+    // for the rest. The overview lists choosing and editing a draft too.
+    const shortcuts = page.getByRole("dialog", { name: "Tastenkürzel" });
+    for (const on of [false, true]) {
+      await page.keyboard.press("ControlOrMeta+/");
+      const single = shortcuts.getByRole("switch", { name: "Kürzel aus einer Taste" });
+      await single.click();
+      await expect(single).toHaveAttribute("aria-checked", String(on));
+      const keys = shortcuts.getByRole("region", { name: "Mail", exact: true });
+      await expect(keys).toContainText("Mails auswählen / einen Bereich auswählen");
+      await expect(keys).toContainText("Offenen Entwurf bearbeiten");
+      await page.keyboard.press("Escape");
+      await expect(shortcuts).toBeHidden();
+      if (on) break;
+      await page.locator("#mail-reader-subject").focus();
+      await page.keyboard.press("e");
+      await page.keyboard.press("r");
+      await expect(compose).toBeHidden();
+      await expect(page.locator("#mail-reader-subject")).toHaveText("Retro am Donnerstag");
+    }
+
     // Archive with E: gone from the inbox, in "Archiv" on the server.
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("e");

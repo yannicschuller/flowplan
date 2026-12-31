@@ -56,7 +56,7 @@ export function RecordPager({
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, []);
-  const hint = (combo: string, letter: string) => (keyHints.visible ? ` (${keyHints.keys(combo)}, ${letter})` : "");
+  const hint = (combo: string, letter: string) => (keyHints.visible ? ` (${[combo, letter].map(keyHints.keys).filter(Boolean).join(", ")})` : "");
   const previous = t("Vorheriger Eintrag", "Previous record");
   const next = t("Nächster Eintrag", "Next record");
   return (

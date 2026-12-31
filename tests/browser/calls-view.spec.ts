@@ -185,9 +185,31 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     await expect(otherPanel.locator(".call-view-stage .call-stage")).toBeVisible({ timeout: 30_000 });
     await expect(otherPanel.locator(".call-view-stage figcaption")).toHaveText(/teilt den Bildschirm\.$/);
     await expect(otherPanel.locator(".call-screen.can-mark")).toHaveCount(0);
+    // Enlarged with the tile's buttons (#2033), moved with the arrow keys and
+    // by dragging, reset with the keyboard.
+    const shared = otherPanel.locator(".call-view-stage .call-screen");
+    const zoomed = () => shared.locator(".call-screen-inner").evaluate((el) => ["--call-zoom", "--call-pan-x"].map((name) => parseFloat((el as HTMLElement).style.getPropertyValue(name))));
+    const zoomIn = otherPanel.getByRole("button", { name: "Vergrößern" });
+    await expect(shared.getByRole("img", { name: /^Bildschirm von / })).toBeVisible();
+    await expect(otherPanel.getByRole("button", { name: "Verkleinern" })).toHaveAttribute("aria-disabled", "true");
+    await zoomIn.focus();
+    await other.keyboard.press("Enter");
+    await other.keyboard.press("ArrowRight");
+    await expect.poll(zoomed).toEqual([1.5, -60]);
+    const area = (await shared.boundingBox())!;
+    await other.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+    await other.mouse.down();
+    await other.mouse.move(area.x + area.width / 2 + 40, area.y + area.height / 2, { steps: 4 });
+    await other.mouse.up();
+    await expect.poll(zoomed).toEqual([1.5, -20]);
+    await otherPanel.getByRole("button", { name: "Zoom zurücksetzen" }).press("Enter");
+    await expect.poll(zoomed).toEqual([1, 0]);
+    await expect(zoomIn).toBeFocused();
     await panel.getByRole("checkbox", { name: "Andere dürfen zeigen" }).check();
     await expect(otherPanel.locator(".call-screen.can-mark")).toHaveCount(1, { timeout: 15_000 });
-    // She draws; the presenter sees the stroke in the own preview.
+    // She draws, also on the enlarged picture, which stays where it is; the
+    // presenter sees the stroke in the own preview.
+    await zoomIn.click();
     const screen = otherPanel.locator(".call-screen.can-mark");
     const box = (await screen.boundingBox())!;
     await other.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.4);
@@ -197,9 +219,12 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
       await other.waitForTimeout(60);
     }
     await other.mouse.up();
+    expect(await zoomed()).toEqual([1.5, 0]);
     await expect(panel.locator(".call-view-stage .call-strokes line").first()).toBeAttached({ timeout: 10_000 });
     // Strokes fade: gone after a few seconds.
     await expect(panel.locator(".call-strokes line")).toHaveCount(0, { timeout: 10_000 });
+    await otherPanel.getByRole("button", { name: "Zoom zurücksetzen" }).click();
+    await expect.poll(zoomed).toEqual([1, 0]);
     // Switched off again: refused.
     await panel.getByRole("checkbox", { name: "Andere dürfen zeigen" }).uncheck();
     await expect(otherPanel.locator(".call-screen.can-mark")).toHaveCount(0, { timeout: 15_000 });

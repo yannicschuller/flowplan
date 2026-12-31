@@ -2386,7 +2386,7 @@
     "– Sprecher oder Galerie: In der Sprecheransicht ist groß, wer gerade spricht, alle anderen stehen darunter so breit, wie die Spalte es zulässt. Einen grünen Rahmen hat nur, wer gerade spricht; der Name bleibt auf einer Zeile, Stummschalten und Verbindung stehen als kleine Symbole daneben. {since=0.14.1} Die Galerieansicht zeigt alle gleich groß im Raster. Umschalten kannst du oben im Anruf; die Wahl merkt sich der Browser.",
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
-    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
+    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.17.2} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
     "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
@@ -10174,7 +10174,7 @@
    "anchor": "",
    "paragraphs": [
     "Alle Kürzel auf einen Blick. Auf Windows und Linux steht Strg für ⌘ und Alt für ⌥.",
-    "Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste, auf der der lateinische Buchstabe liegt – ⌘ Z ist mit russischer Belegung die Taste mit „Я“. {since=0.9.8}"
+    "Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegungen (Kyrillisch, Griechisch …): Es zählt die Taste, auf der der lateinische Buchstabe liegt; ⌘ Z ist mit russischer Belegung die Taste mit „Я“. {since=0.9.8}"
    ]
   },
   {
@@ -10201,7 +10201,7 @@
     "⌘ ⌥ Y Journal: heutigen Tag öffnen (des zuletzt benutzten Journals)",
     "⌘ ⌥ X Alle Abschnitte einklappen (im offenen Dokument oder Eintrag)",
     "⌘ ⌥ O Alle Abschnitte ausklappen",
-    "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben – dort springt es wortweise)",
+    "⌘ oder ⌥ ← [Zurück zur zuvor geöffneten Seite (⌥ ← nicht beim Schreiben, dort springt es wortweise)",
     "⌘ ] oder ⌥ → Vorwärts zur nächsten Seite",
     "– Helles oder dunkles Design (ohne Vorgabe, eigenes Kürzel möglich)",
     "Esc Dialog, Menü oder Suche schließen",
@@ -10217,7 +10217,7 @@
    "heading": "Gehe zu: Tastenfolgen",
    "anchor": "gehe-zu-tastenfolgen",
    "paragraphs": [
-    "Zwei Buchstaben nacheinander – erst G, dann den zweiten – bringen dich zu einem Ort. Nach dem G zeigt ein kleiner Hinweis „G …“; die zweite Taste muss innerhalb gut einer Sekunde folgen. Wie alle Kürzel ohne ⌘, Strg oder ⌥ (etwa ?) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.",
+    "Zwei Buchstaben nacheinander, erst G, dann den zweiten, bringen dich zu einem Ort. Danach zeigt ein Hinweis „G …“; die zweite Taste folgt innerhalb gut einer Sekunde. Wie alle Kürzel ohne ⌘, Strg oder ⌥ (etwa ?) wirken sie nur außerhalb von Textfeldern, dem Editor und offenen Menüs.",
     "Kürzel Wirkung",
     "G T Meine Aufgaben öffnen",
     "G H Zur Startseite",
@@ -10231,7 +10231,7 @@
    "anchor": "arbeitsbereiche-wechseln",
    "paragraphs": [
     "⌘ ⇧ 1 … ⌘ ⇧ 9 öffnet den 1. … 9. Arbeitsbereich in deiner Reihenfolge; hältst du ⌘ ⇧, siehst du die Nummern. Das klappt mit jeder Tastaturbelegung. Auf dem Mac geht auch ⌃ ⇧ (macOS nimmt ⌘ ⇧ 3 bis 5 für Bildschirmfotos).",
-    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste – in der gezeigten Reihenfolge, auch wenn die Liste eingeklappt ist; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
+    "Ebenso öffnet ⌘ ⌥ 1 … ⌘ ⌥ 9 den 1. … 9. Eintrag deiner Favoriten in der Seitenleiste, in der gezeigten Reihenfolge, auch wenn die Liste eingeklappt ist; hältst du ⌘ ⌥, stehen die Nummern daneben. Im Editor bleiben ⌘ ⌥ 1 bis 6 die Überschriften. Unter Windows ist Strg Alt zugleich AltGr: Schreibt eine Ziffer damit ein Zeichen (etwa { auf deutschen Tastaturen), bleibt es beim Zeichen. {since=0.14.1}"
    ]
   },
   {
@@ -10241,14 +10241,15 @@
    "anchor": "eigene-tastenkuerzel",
    "paragraphs": [
     "? (außerhalb von Textfeldern), ⌘ /, Tastenkürzel im Hilfe-Menü des ? unten in der Seitenleiste {since=0.13.0} oder Tastenkürzel anzeigen unter Einstellungen → Darstellung & Sprache → Editor {since=0.14.1} öffnen die Übersicht. Unter Überall hat jede Aktion den Knopf Ändern: Dann die neue Kombination drücken, Esc bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.",
-    "Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – Strg, Ctrl, Cmd und ⌘ gelten dabei als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
+    "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
-    "– Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
+    "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.17.2}",
+    "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
-    "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥ – auch deine eigenen –, wenn du ⌘ hältst.",
-    "Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Über die API speichert der Befehl shortcuts.save dieselben Einstellungen (siehe API und Webhooks)."
+    "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥, auch deine eigenen, wenn du ⌘ hältst.",
+    "Die Übersicht nennt die Tasten wie dein Gerät: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Der API-Befehl shortcuts.save speichert dieselben Einstellungen (API und Webhooks)."
    ]
   },
   {
@@ -10285,7 +10286,7 @@
     "⌘ D Block duplizieren, auch ausgewählte Blöcke oder eine ausgewählte Tabellenzeile oder -spalte",
     "Esc Block mit dem Cursor auswählen (mehrere Blöcke auswählen); bei offenem Blockmenü: Menü schließen, der Block bleibt ausgewählt; bei ausgewählten Blöcken: Auswahl beenden {since=0.9.6}",
     "⌘ A Im Text: zuerst den Text des Blocks, beim zweiten Mal alle Blöcke auswählen; bei ausgewählten Blöcken: gleich alle Blöcke {since=0.9.6}",
-    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden – ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
+    "⌘ C / ⌘ X Bei ausgewählten Blöcken: Blöcke kopieren / ausschneiden; ⌘ V fügt sie wieder als Blöcke ein, auch in einer anderen Seite {since=0.9.6}",
     "⌘ ⌥ Enter In einer Überschrift: ihren Abschnitt ein- oder ausklappen; in einem aufklappbaren Block: ihn ein- oder ausklappen",
     "⇧ Enter Zeilenumbruch im selben Block",
     "⌘ Z / ⌘ ⇧ Z Rückgängig / Wiederholen",
@@ -10303,8 +10304,9 @@
    "paragraphs": [
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen Seiten bewegen",
-    "→ / ← Unterseiten öffnen oder schließen – auch die Jahres- und Monatsordner eines Journals",
+    "→ / ← Unterseiten öffnen oder schließen, auch die Jahres- und Monatsordner eines Journals",
     "Enter Seite öffnen",
+    "⌥ ↑ / ↓ Seite nach oben oder unten verschieben {since=0.17.2}",
     "⇧-Klick Mehrere Seiten auswählen",
     "⌘-Klick / mittlere Maustaste In neuem Tab öffnen {since=0.9.6}",
     "⌘ ⇧-Klick In der geteilten Ansicht öffnen {since=0.9.6}"
@@ -10319,7 +10321,7 @@
     "Im Dialog Seite verschieben (Menü … einer Seite) durchsucht das Feld oben alle Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad: Jedes Wort muss vorkommen, Groß- und Kleinschreibung und Akzente zählen nicht („uber“ findet „Übergabe“). Jeder Treffer zeigt seinen Pfad. {since=0.17.1} Angeboten wird nur, was erlaubt ist. Ohne Suche stehen oben unter Zuletzt benutzt die bis zu fünf Ziele, in die du zuletzt verschoben hast (nur dieser Browser, je Arbeitsbereich).",
     "Kürzel Wirkung",
     "↑ / ↓ Zwischen den Zielen bewegen",
-    "Enter Die Seite dorthin verschieben – bei einer Datenbank erst den Eintrag wählen (oder keinen)",
+    "Enter Die Seite dorthin verschieben; bei einer Datenbank erst den Eintrag wählen (oder keinen)",
     "Esc Die Suche leeren, ein zweites Mal den Dialog schließen"
    ]
   },
@@ -10368,7 +10370,7 @@
     "⌘ 1 … ⌘ 9 (nur Desktop-App) Tab 1–8 / letzter Tab",
     "⌘ halten (nur Desktop-App) Nummern der Tabs zeigen {since=0.14.0}",
     "← → Pos1 Ende (Tab fokussiert) Zwischen Tabs bewegen; Enter öffnet, Entf schließt, ⌥ ⇧ ←/⌥ ⇧ → verschiebt",
-    "Im Browser gehören ⌘ W, ⌃ Tab und ⌘ 1 … ⌘ 9 den Tabs des Browsers – Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs."
+    "Im Browser gehören ⌘ W, ⌃ Tab und ⌘ 1 … ⌘ 9 den Tabs des Browsers; Flowplan nutzt sie nur in der Desktop-App. Die Tab-Kürzel wirken erst ab zwei Tabs."
    ]
   },
   {
@@ -11219,7 +11221,7 @@
    "paragraphs": [
     "Strg-Klick (Mac: ⌘) wählt eine Zeile aus, Umschalt-Klick einen Bereich; mit der Tastatur X und Umschalt+X. Entf oder # löscht die Auswahl, E archiviert sie, sonst die offene Mail. Esc hebt sie auf. Endgültig löscht Flowplan nur nach Rückfrage.",
     "Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: Verschieben, Mehr und Löschen. Zurück beendet die Auswahl.",
-    "Siehe auch: Neue Mails trotz Sperre, Website-Symbole."
+    "Siehe auch: Neue Mails trotz Sperre, Website-Symbole, Kürzel aus einer Taste ausschalten."
    ]
   },
   {
@@ -16471,7 +16473,7 @@
     "Das Menü … oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Darunter stehen Darstellung (ein Untermenü), Bearbeiten, Teilen & Export, Ansicht und Verwaltung, {since=0.11.3} am Handy hinter Darstellung … und Mehr … {since=0.17.0}:",
     "Aktion Wirkung",
     "Icon ändern, Cover ändern Emoji, Symbole (Symbolbibliothek in zehn Farben), Bild oder Symbol entfernen {since=0.12.4}; Titelbild hochladen, wählen oder Zeichnen (Zeichnung bearbeiten öffnet es wieder {since=0.11.3}), Position, zuschneiden oder drehen {since=0.13.0}.",
-    "Volle Breite Inhalt nutzt die ganze Fensterbreite – für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
+    "Volle Breite Inhalt nutzt die ganze Fensterbreite, für alle. Mit Seiten in voller Breite anzeigen unter Einstellungen → Darstellung & Sprache → Editor siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6}",
     "Schrift wechseln Standard, Serif oder Mono für diese Seite.",
     "Schreibgeschützt Schützt vor versehentlichen Änderungen, bis es jemand ausschaltet (Details).",
     "Duplizieren Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien.",
@@ -16485,7 +16487,7 @@
     "Archivieren Siehe Archiv.",
     "In den Papierkorb Seite samt Unterseiten entfernen, wiederherstellbar.",
     "Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder eigenes Bild; Cover hinzufügen erscheint, wenn der Mauszeiger über dem Titel steht (auf dem Handy immer). Unter Einstellungen → Darstellung & Sprache → Seitensymbol setzt Neben dem Titel das Symbol klein neben den Titel statt groß darüber, Cover hinzufügen dann in eine schmale Zeile darüber. Die Größe (klein, mittel, groß) gilt über dem Titel; daneben ist das Symbol zeilenhoch. Gedruckt wird, was du siehst.",
-    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf Entfernen: Nach einer Rückfrage landet das Bild im Papierkorb unter Gelöschte Dateien – wie in den Medien, für alle, die die Seite bearbeiten dürfen. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
+    "Alte Coverbilder entfernen: Ein ersetztes oder entferntes Cover bleibt unter Cover ändern → Vorhandenes Bild wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort Nicht verwendet und den Knopf Entfernen: Nach einer Rückfrage landet das Bild im Papierkorb unter Gelöschte Dateien, wie in den Medien, für alle, die die Seite bearbeiten dürfen. In verschlüsselten Bereichen gibt es keine Cover. {since=0.11.0}",
     "Bilder aus der Bildbibliothek: Ist die Bildbibliothek eingerichtet, sucht Cover ändern im Reiter Bildbibliothek Bilder (oder Zufällig passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}",
     "Auf dem Telefon hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel (lange brechen um) und ⋯. Folgen (Glocke), Favorit (Stern) und Teilen stehen oben im Menü ⋯ mit ihrem Zustand, darunter Lesemodus. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist Kommentare im Menü. Die Wolke des Speicherstands zeigt sich nur offline, bei laufenden Änderungen oder einem Fehler."
    ]
@@ -16496,7 +16498,7 @@
    "heading": "Rechtsklick in der Seitenleiste",
    "anchor": "rechtsklick-in-der-seitenleiste",
    "paragraphs": [
-    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten – auf dem Smartphone langes Drücken – öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Exportieren, Schreibgeschützt und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Gehört die Seite zu einer Auswahl mehrerer Seiten, gelten die Aktionen für alle ausgewählten Seiten. {since=0.9.6}"
+    "Ein Rechtsklick auf eine Seite im Seitenbaum oder unter Favoriten (auf dem Smartphone langes Drücken) öffnet ihre Aktionen direkt: In neuem Tab öffnen, In geteilter Ansicht öffnen, Link kopieren, Zu Favoriten, Teilen, Unterseite hinzufügen, Icon ändern, Duplizieren, Verschieben, Nach oben, Nach unten (Seitenbaum), Exportieren, Schreibgeschützt und In den Papierkorb. Aktionen mit Dialog öffnen die Seite vorher. Bei mehreren ausgewählten Seiten gelten die Aktionen für alle. {since=0.9.6}"
    ]
   },
   {
@@ -16514,11 +16516,12 @@
    "heading": "Ordnen und verschieben",
    "anchor": "ordnen-und-verschieben",
    "paragraphs": [
-    "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an – auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am oberen oder unteren Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
+    "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an, auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
+    "– Ohne Ziehen: Nach oben und Nach unten im Menü der Seite oder Alt+↑/↓ im Seitenbaum. {since=0.17.2}",
     "– Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}",
-    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ – oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite – findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
+    "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
     "– Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie Einträge, nach einer Zusammenfassung der Änderungen. Verschieben in eine Datenbank fragt: Als Einträge (Voreinstellung) oder Als Unterseiten. {since=0.13.3}",
-    "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal – ganz oder gar nicht. Ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
+    "– Eine Aktion für die Auswahl gilt für bis zu 1000 Seiten auf einmal, ganz oder gar nicht; ausgewählte Unterseiten zählen mit. Darüber sind die Aktionen gesperrt. Links kopieren geht für beliebig viele. {since=0.12.3}",
     "– Verschieben durchsucht die Ziele und zeigt die fünf zuletzt benutzten (Tasten). {since=0.13.3}",
     "– Verschieben in einen anderen Arbeitsbereich nimmt Unterseiten, Datenbankeinträge und Dateien mit. Freigaben für Gruppen oder Personen, die dort nicht Mitglied sind, entfallen. Datenbanken mit Relationen zu zurückbleibenden Datenbanken müssen vorher gelöst werden.",
     "– In einen anderen Bereich (oder Arbeitsbereich) verschoben, behalten Seiten die Tags und Eigenschaften des ganzen Arbeitsbereichs. Tragen sie (oder ihre Unterseiten und die Einträge ihrer Datenbanken) Tags oder Eigenschaften, die nur im bisherigen Bereich gelten, fragt ein Zwischenschritt Tags und Eigenschaften mitnehmen für jeden davon:",
@@ -16565,7 +16568,7 @@
     "– Ziehen: einen Bereich an seiner Kopfzeile (Name und Symbol) fassen und über oder unter einem anderen Bereich ablegen. Eine blaue Linie zeigt, wo er landet.",
     "– Tastatur und Smartphone: … neben dem Bereich → Nach oben oder Nach unten. Ein Bildschirmleser sagt die neue Position an.",
     "– Einstellungen → Bereiche zeigt die Bereiche in derselben Reihenfolge, mit Pfeilen zum Verschieben.",
-    "Andere Mitglieder sehen die neue Reihenfolge nach wenigen Sekunden, ohne neu zu laden. Wo Bereiche zur Auswahl stehen – Verschieben, Teilen, die Browser-Erweiterung, Eintrag als Seite – gilt dieselbe Reihenfolge.",
+    "Andere Mitglieder sehen die neue Reihenfolge nach wenigen Sekunden, ohne neu zu laden. Wo Bereiche zur Auswahl stehen (Verschieben, Teilen, die Browser-Erweiterung, Eintrag als Seite), gilt dieselbe Reihenfolge.",
     "– Neue Bereiche kommen ans Ende, ein duplizierter Bereich direkt hinter sein Original.",
     "– Ein Bereich aus dem Papierkorb kehrt an seinen alten Platz zurück.",
     "– Ein Restore-Archiv nimmt die Reihenfolge seiner Bereiche mit; sie kommen beim Import ans Ende. Ältere Archive ohne Reihenfolge behalten ihre bisherige.",
@@ -16622,7 +16625,7 @@
     "– Papierkorb leeren löscht alles im Papierkorb, was du löschen darfst: Seiten, die du bearbeiten darfst, Bereiche, die du verwaltest, und gelöschte Einträge, die du bearbeiten darfst. Der Dialog zeigt vorher die Anzahl. Seiten aus privaten Bereichen anderer und Seiten, die du nur lesen kannst, bleiben unberührt.",
     "– Endgültig gelöscht werden die Seite mit Inhalt, Versionen, Kommentaren und Randkommentaren, bei Datenbanken Eigenschaften, Ansichten und Einträge, dazu hochgeladene Dateien, Favoriten, Veröffentlichungen, Freigabelinks, Benachrichtigungen und Suchtreffer. Links aus anderen Seiten zeigen danach auf eine gelöschte Seite. Zurück führt nur eine Sicherung. Dateinamen bleiben im Aktivitätsprotokoll.",
     "– Nach 30 Tagen im Papierkorb wird alles automatisch endgültig gelöscht – Seiten, Bereiche, Einträge, Dateien und Vorlagen. Die Zeile oben nennt die Frist, jede Seite zeigt, wie viele Tage ihr noch bleiben. Admins ändern die Frist unter Grenzen & Aufbewahrung (0 = nie automatisch).",
-    "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig – etwa sechs Sekunden lang, solange der Mauszeiger oder der Fokus darauf liegt auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
+    "Direkt nach dem Löschen zeigt Flowplan unten einen Hinweis wie „„Notizen“ in den Papierkorb gelegt“ mit Rückgängig, etwa sechs Sekunden lang, mit Mauszeiger oder Fokus darauf auch länger. Rückgängig oder ⌘ Z (außerhalb von Textfeldern) holt die Seite samt Unterseiten zurück und öffnet sie wieder. Dasselbe gilt fürs Verschieben von Seiten im Seitenbaum und für mehrere Seiten auf einmal."
    ]
   },
   {
@@ -18921,6 +18924,15 @@
     "Welche Symbole unten stehen, wählst du selbst: unter Einstellungen → Darstellung & Sprache → Seitenleiste & Öffnen → Seitenleiste {since=0.14.1} mit einem Häkchen je Symbol, oder per Rechtsklick auf ein Symbol – auf Touchscreens langes Drücken – mit Aus Leiste ausblenden. Leiste anpassen … im selben Menü führt zur Einstellung, Alle anzeigen holt alles zurück. Die Wahl gilt für dich auf allen Geräten.",
     "Ausgeblendetes bleibt über die Schnellsuche erreichbar. Auf dem Telefon fehlt es auch unter Mehr, nur Einstellungen bleibt dort immer. Blendest du Einstellungen aus, steht der Eintrag im Menü des Arbeitsbereichs oben links. Was der Arbeitsbereich für alle ausblendet (Lernen, Graph), bleibt ausgeblendet.",
     "App installieren: Im Browser führt eine kleine Karte unten in der Seitenleiste zu Einstellungen → Offline & Geräte → Apps. Das × schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit Hinweis „App installieren“ in der Seitenleiste aus, bleibt sie weg. Nicht in den Apps. {since=0.16.0}"
+   ]
+  },
+  {
+   "slug": "settings",
+   "page": "Einführung und Einstellungen",
+   "heading": "Kürzel aus einer Taste",
+   "anchor": "kuerzel-aus-einer-taste",
+   "paragraphs": [
+    "Bei Spracheingabe oder nach einem Vertipper kann ein einzelner Buchstabe etwas auslösen, etwa E in der Mail. Schalte dann in der Übersicht der Tastenkürzel unter Überall den Schalter Kürzel aus einer Taste aus: Buchstaben, Ziffern und Satzzeichen allein lösen außerhalb von Textfeldern nichts mehr aus, auch nicht G, dann T. Kombinationen mit Strg, ⌘ oder Alt, die Leertaste, Enter, Esc, die Pfeiltasten und Entf wirken weiter. Das gilt für dich auf allen Geräten."
    ]
   },
   {
@@ -22748,7 +22760,7 @@
    "paragraphs": [
     "Das Arbeitsbereich-Menü zeigt deine Arbeitsbereiche in der Reihenfolge, die du wählst – auf all deinen Geräten und in den Apps gleich; die Reihenfolge der anderen ändert sich nicht. Neue Arbeitsbereiche kommen ans Ende.",
     "– Ziehen: Zieh einen Arbeitsbereich im Menü an seinen Platz oder verschieb den fokussierten Eintrag mit ⌥ ↑ / ⌥ ↓ (Alt unter Windows und Linux).",
-    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es.",
+    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es. Mit den Pfeilen daneben geht es ohne Ziehen nach oben oder unten. {since=0.17.2}",
     "– Tastatur: ⌘ ⇧ 1 … 9 (Strg Umschalt unter Windows und Linux) öffnet den 1. … 9. Arbeitsbereich dieser Reihenfolge. Hältst du ⌘ ⇧ kurz gedrückt, stehen die Nummern neben dem aktuellen Arbeitsbereich und im offenen Menü (Tastenkürzel)."
    ]
   },
@@ -25288,7 +25300,7 @@
     "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
-    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
+    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.17.2} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
     "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
     "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
@@ -33073,7 +33085,7 @@
    "anchor": "",
    "paragraphs": [
     "All shortcuts at a glance. On Windows and Linux, Ctrl stands for ⌘ and Alt for ⌥.",
-    "Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts – with a Russian layout, ⌘ Z is the key with “Я”. {since=0.9.8}"
+    "Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …): the key that carries the Latin letter counts; with a Russian layout, ⌘ Z is the key with “Я”. {since=0.9.8}"
    ]
   },
   {
@@ -33100,7 +33112,7 @@
     "⌘ ⌥ Y Journal: open today (of the journal used last)",
     "⌘ ⌥ X Collapse all sections (of the open document or record)",
     "⌘ ⌥ O Expand all sections",
-    "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing – there it moves by words)",
+    "⌘ or ⌥ ← [Back to the page opened before (⌥ ← not while typing, there it moves by words)",
     "⌘ ] or ⌥ → Forward to the next page",
     "– Light or dark theme (no default, your own shortcut possible)",
     "Esc Close a dialog, menu or the search",
@@ -33116,7 +33128,7 @@
    "heading": "Go to: key sequences",
    "anchor": "go-to-key-sequences",
    "paragraphs": [
-    "Two letters one after the other – first G, then the second – take you to a place. After the G a small hint shows “G …”; the second key has to follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
+    "Two letters one after the other, first G, then the second, take you to a place. A hint then shows “G …”; the second key must follow within about a second. Like all shortcuts without ⌘, Ctrl or ⌥ (such as ?), they only work outside text fields, the editor and open menus.",
     "Shortcut Effect",
     "G T Open My tasks",
     "G H Go to the home page",
@@ -33139,12 +33151,13 @@
    "heading": "Your own shortcuts",
    "anchor": "your-own-shortcuts",
    "paragraphs": [
-    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
-    "The search field at the top filters by action name or keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
-    "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
+    "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: then press the new combination; Esc cancels. It applies at once, for your account on all devices and browsers.",
+    "The search field filters by action or keys; Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
+    "– The arrow resets an action to its default, × removes its shortcut, Reset all restores every default. Your own are marked Custom.",
+    "– Single-key shortcuts can be switched off. {since=0.17.2}",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed.",
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
-    "When changing a shortcut, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts on its own. {since=0.14.0}",
+    "While changing, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts alone. {since=0.14.0}",
     "In the iPad app with a hardware keyboard, holding ⌘ lists the shortcuts with ⌘, ⌃ or ⌥, your own included.",
     "The overview names the keys as your device does (⌘ ⌥ on a Mac, Ctrl Alt elsewhere); the API command shortcuts.save stores the same settings (API and webhooks)."
    ]
@@ -33183,7 +33196,7 @@
     "⌘ D Duplicate the block, also selected blocks or a selected table row or column",
     "Esc Select the block with the cursor (selecting several blocks); with the block menu open: close the menu, the block stays selected; with blocks selected: end the selection {since=0.9.6}",
     "⌘ A In text: first the block's text, the second time all blocks; with blocks selected: all blocks at once {since=0.9.6}",
-    "⌘ C / ⌘ X With blocks selected: copy / cut the blocks – ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
+    "⌘ C / ⌘ X With blocks selected: copy / cut them; ⌘ V pastes them back as blocks, also in another page {since=0.9.6}",
     "⌘ ⌥ Enter In a heading: collapse or expand its section; in a toggle: collapse or expand it",
     "⇧ Enter Line break within the same block",
     "⌘ Z / ⌘ ⇧ Z Undo / redo",
@@ -33201,8 +33214,9 @@
    "paragraphs": [
     "Shortcut Effect",
     "↑ / ↓ Move between pages",
-    "→ / ← Expand or collapse sub-pages – also the year and month folders of a journal",
+    "→ / ← Expand or collapse sub-pages, also the year and month folders of a journal",
     "Enter Open the page",
+    "⌥ ↑ / ↓ Move the page up or down {since=0.17.2}",
     "⇧-click Select several pages",
     "⌘-click / middle mouse button Open in a new tab {since=0.9.6}",
     "⌘ ⇧-click Open in the split view {since=0.9.6}"
@@ -33217,7 +33231,7 @@
     "The Move page dialog (the … menu of a page) searches spaces, sub-spaces, pages and databases by name and path, every word, case and accents aside (\"uber\" finds \"Über\"), with its path. {since=0.17.1} Only allowed places appear. Without a search, Recently used lists your last five destinations (this browser).",
     "Shortcut Effect",
     "↑ / ↓ Move between the destinations",
-    "Enter Move the page there – for a database, choose the record (or none) first",
+    "Enter Move the page there; for a database, choose the record (or none) first",
     "Esc Clear the search, a second time close the dialog"
    ]
   },
@@ -33240,7 +33254,7 @@
    "heading": "Flashcards",
    "anchor": "flashcards",
    "paragraphs": [
-    "In the focus mode of a study session. A shortcut of your own for Study: open the due cards is set under Your own shortcuts.",
+    "In the focus mode of a study session. Set your own shortcut for Study: open the due cards under Your own shortcuts.",
     "Shortcut Action",
     "Space / Enter Show the answer; revealed: Good or the suggestion (typed, multiple choice)",
     "1 2 3 4 Again / Hard / Good / Easy",
@@ -33266,7 +33280,7 @@
     "⌘ 1 … ⌘ 9 (desktop app only) Tab 1–8 / last tab",
     "Hold ⌘ (desktop app) Show the tabs' numbers {since=0.14.0}",
     "← → Home End (tab focused) Move between tabs; Enter opens, Delete closes, ⌥ ⇧ ←/⌥ ⇧ → moves",
-    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs – Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
+    "In a browser, ⌘ W, ⌃ Tab and ⌘ 1 … ⌘ 9 belong to the browser's own tabs; Flowplan uses them only in the desktop app. The tab shortcuts only act from two tabs on."
    ]
   },
   {
@@ -34117,7 +34131,7 @@
    "paragraphs": [
     "Ctrl-click (Mac: ⌘) selects a row, Shift-click a range; keyboard: X, Shift+X. Delete or # deletes the selection, E archives it, else the open mail; Esc clears it. Deleting for good asks first.",
     "On phones, long-press a mail, tap others. Below: Move, More, Delete. Back ends the selection.",
-    "See also: new mail while locked, Website icons."
+    "See also: new mail while locked, Website icons, switching off single-key shortcuts."
    ]
   },
   {
@@ -34199,7 +34213,7 @@
     "– As a page … creates a page with the sender, date and the mail's text as a quote.",
     "– To a record … makes it a record of a database you choose.",
     "– Insert into a page … puts a mail card into a document (see below).",
-    "What you save in Flowplan this way is an ordinary page or task: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog says so every time.",
+    "What you save in Flowplan this way is an ordinary page or task: it is stored unencrypted on the server and visible to everyone with access to the place. The dialog always says so.",
     "A contact's record shows the mails with them; attach single ones on purpose (CRM with Flowplan)."
    ]
   },
@@ -34209,8 +34223,8 @@
    "heading": "Mail cards in pages",
    "anchor": "mail-cards-in-pages",
    "paragraphs": [
-    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert – the card lands at the end of the page. Copy puts it on the clipboard for any page with blocks.",
-    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox – their own or a shared one – open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
+    "Insert into a page … shows a preview of the card: subject, sender and date. It shows a short excerpt of the text only when you tick it (default: off). Choose a document and Insert; the card lands at the end of the page. Copy puts it on the clipboard for any page with blocks.",
+    "What the card shows is stored like ordinary page content and visible to everyone with access to the page. Flowplan stores the folder and the Message-ID only as a checksum. People who have the mailbox (their own or a shared one) open the whole mail with Open mail (if mail is locked, after unlocking). Everyone else sees only the card and that the mail is in someone's mailbox. In the Markdown export the card becomes a quote with subject, sender and date."
    ]
   },
   {
@@ -39370,7 +39384,7 @@
     "The … menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. Below come Appearance (a submenu), Edit, Share & export, View and Manage, {since=0.11.3} on a phone behind Appearance … and More … {since=0.17.0}:",
     "Action Effect",
     "Change icon, change cover Emoji, Icons (in ten colours), Image or Remove icon {since=0.12.4}; upload, choose or Draw a cover (Edit drawing reopens it {since=0.11.3}), position, crop or rotate it {since=0.13.0}.",
-    "Full width The content uses the whole window width – for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
+    "Full width The content uses the whole window width, for everyone. With Show pages at full width under Settings → Appearance & language → Editor you see every page this way; it then says \"Your setting\". {since=0.9.6}",
     "Change font Default, serif or mono for this page.",
     "Read-only No accidental changes until someone switches it off (details).",
     "Duplicate A copy with sub-pages, databases and files; internal links point to the copies.",
@@ -39384,7 +39398,7 @@
     "Archive See Archive.",
     "Move to trash Removes the page with its sub-pages; restorable.",
     "Clicking a page's icon opens the picker for an emoji, an icon or your own picture; Add cover appears when the pointer is over the title (always on a phone). Next to the title under Settings → Appearance & language → Page icon puts the icon small beside the title instead of large above it, and Add cover in a narrow row above. The icon size (small, medium, large) applies above the title; beside it, it matches a title line.",
-    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Remove button: after a confirmation the image goes to the trash under Deleted files – as in Media, for whoever may edit the page. Encrypted spaces have no covers. {since=0.11.0}",
+    "Removing old cover images: a replaced or removed cover stays selectable under Change cover → Existing image. Images nothing in the workspace uses any more carry Not used and a Remove button: after a confirmation the image goes to the trash under Deleted files, as in Media, for whoever may edit the page. Encrypted spaces have no covers. {since=0.11.0}",
     "Pictures from the image library: when the image library is set up, Change cover has an Image library tab for pictures (or Random to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}",
     "On a phone a page's top bar holds only ☰ (sidebar), the title (long ones wrap) and ⋯. Follow, Favourite and Share head the ⋯ menu with their state, Reading mode below. The comments button shows in the bar only with open comments, with their count; otherwise Comments is in the menu. The saving cloud appears only offline, with pending changes or after an error."
    ]
@@ -39395,7 +39409,7 @@
    "heading": "Right-click in the sidebar",
    "anchor": "right-click-in-the-sidebar",
    "paragraphs": [
-    "Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Export, Read-only and Move to trash. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}"
+    "Right-clicking a page in the page tree or under favourites (a long press on a phone) opens its actions directly: Open in new tab, Open in split view, Copy link, Add to favourites, Share, Add sub-page, Change icon, Duplicate, Move, Move up, Move down (page tree), Export, Read-only and Move to trash. Actions with a dialog open the page first. With several pages selected, the actions apply to all of them. {since=0.9.6}"
    ]
   },
   {
@@ -39413,7 +39427,8 @@
    "heading": "Arrange and move",
    "anchor": "arrange-and-move",
    "paragraphs": [
-    "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds) – also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
+    "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds), also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
+    "– Without dragging: Move up and Move down in the page's menu or Alt+↑/↓ in the page tree. {since=0.17.2}",
     "– Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}",
     "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Make read-only and Allow editing, Add to favourites or Remove from favourites, and Copy links. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
     "– Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as records, after a summary of the changes. Into a database, Move asks: As records (the default) or As sub-pages. {since=0.13.3}",
@@ -39424,7 +39439,7 @@
     "– Map to a tag or a property of the same type at the destination – the one with the same name is suggested if there is one,",
     "– Copy to “destination” – a tag or property of its own in the destination space, with all values (the default when there is nothing of the same name there; if the name is taken there, the copy gets the old space's name added, e.g. “Phase (Sales)”),",
     "– Remove – the values are lost then.",
-    "Without this choice nothing moves – not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. Undo brings the pages back with their tags. The originals in the old space stay.",
+    "Without this choice nothing moves, not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. Undo brings the pages back with their tags. The originals in the old space stay.",
     "> Moved pages keep their address: links work as long as the reader has access in the new workspace."
    ]
   },
@@ -39459,15 +39474,15 @@
    "heading": "Order of spaces",
    "anchor": "order-of-spaces",
    "paragraphs": [
-    "Workspace owners decide in which order the spaces appear in the sidebar – the same for every member:",
+    "Workspace owners decide in which order the spaces appear in the sidebar, the same for every member:",
     "– Drag: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.",
     "– Keyboard and phone: … next to the space → Move up or Move down. Screen readers announce the new position.",
     "– Settings → Spaces lists the spaces in the same order, with arrows to move them.",
-    "Other members see it within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.",
+    "Other members see it within a few seconds, without reloading. Wherever you choose a space (moving, sharing, the browser extension, record to page), the same order applies.",
     "– New spaces go to the end, a duplicated space right after its original.",
     "– A space restored from the trash returns to its old place.",
     "– A restore archive keeps the order of its spaces; on import they go to the end. Older archives without an order keep their previous one.",
-    "– Spaces you cannot see – private spaces of others, encrypted spaces without the key – keep their place. Their names appear nowhere; reordering changes nothing about visibility."
+    "– Spaces you cannot see (private spaces of others, encrypted spaces without the key) keep their place. Their names appear nowhere; reordering changes nothing about visibility."
    ]
   },
   {
@@ -39477,7 +39492,7 @@
    "anchor": "collapse-and-expand-the-sidebar",
    "paragraphs": [
     "A click on a space's name collapses its pages or expands them again, and the same works for Favourites and Collections; the arrow in front of a page shows or hides its sub-pages. Pages with sub-pages start collapsed. On a phone Favourites and Collections start collapsed too. {since=0.12.1} The small arrow to the right of the navigation at the top (Search, Home, Inbox, My tasks …) folds it into one row of icons; their names show as tooltips. {since=0.11.4}",
-    "Flowplan remembers what you expanded and collapsed – in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
+    "Flowplan remembers what you expanded and collapsed, in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.",
     "– Open page: opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This only lasts for the visit – after a reload, only what you expanded yourself stays open (plus the way to the page that is open).",
     "– Expand all / Collapse all: in a space's … menu, for all pages of the space.",
     "– While filtering the page tree, everything with matches is open.",
@@ -39503,7 +39518,7 @@
    "paragraphs": [
     "With many nested pages the tree gets long. Right-click a page with sub-pages (a long press on a phone) → Focus in sidebar, or ⋯ on the open page → Focus in sidebar: the page tree then shows only this page and its sub-pages, the page itself at the top and always expanded.",
     "– Above the tree, ← goes up one level, and the path shows where you are: a click on a page above focuses it, a click on the space shows the whole tree. × (or Esc in the tree) ends the focus.",
-    "– Opening a page outside the branch – via search, a link or back/forward – shows the whole tree again, with a short note and Focus again.",
+    "– Opening a page outside the branch (via search, a link or back/forward) shows the whole tree again, with a short note and Focus again.",
     "– Flowplan remembers the focus per workspace on this device, also after reloading. Drag and drop works within the branch.",
     "– Browsing one place: the document list. {since=0.14.1}"
    ]
@@ -39520,7 +39535,7 @@
     "– Empty trash deletes everything in the trash you may delete: pages you may edit, spaces you manage and deleted records you may edit. The dialog shows the counts first. Pages from other people's private spaces and pages you can only read are left untouched.",
     "– Deleted permanently are the page with its content, versions, comments and inline comments, for databases the properties, views and records, plus uploaded files, favorites, publications, share links, notifications and search results. Links then point to a deleted page. Only a backup restores it. File names stay in the activity log.",
     "– After 30 days in the trash everything is deleted permanently by itself – pages, spaces, records, files and templates. The line at the top names the period, and every page shows how many days it has left. Admins change the period under Limits & retention (0 = never automatically).",
-    "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo – for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
+    "Right after deleting, Flowplan shows a notice at the bottom such as “‘Notes’ moved to the trash” with Undo, for about six seconds, longer while the pointer or the focus rests on it. Undo or ⌘ Z (outside text fields) brings the page back with its sub-pages and opens it again. The same goes for moving pages in the page tree and for several pages at once."
    ]
   },
   {
@@ -41819,6 +41834,15 @@
     "You choose which symbols sit at the bottom: under Settings → Appearance & language → Sidebar & opening → Sidebar {since=0.14.1} with a checkbox per symbol, or right-click a symbol – a long press on touch screens – and pick Hide from toolbar. Customise toolbar… in the same menu leads to the setting, Show all brings everything back. Applies on all devices.",
     "Hidden places stay reachable through the quick search. On a phone they are left out under More as well; only Settings always stays there. If you hide Settings, it shows in the workspace menu at the top left. What the workspace hides for everyone (Study, Graph) stays hidden.",
     "Install the app: in the browser, a small card at the bottom of the sidebar leads to Settings → Offline & devices → Apps. × closes it until your next visit; after three closes, or with “Install the app” hint in the sidebar off, it stays away. Not in the apps. {since=0.16.0}"
+   ]
+  },
+  {
+   "slug": "settings",
+   "page": "Introduction and settings",
+   "heading": "Single-key shortcuts",
+   "anchor": "single-key-shortcuts",
+   "paragraphs": [
+    "With speech input, or after a slip of the hand, a single letter can trigger something, such as E in Mail. Then switch off Single-key shortcuts in the shortcut overview under Everywhere: letters, digits and punctuation on their own no longer trigger anything outside text fields, nor does G, then T. Combinations with Ctrl, ⌘ or Alt, the space bar, Enter, Esc, the arrow keys and Delete keep working. Applies on all devices."
    ]
   },
   {
@@ -45635,7 +45659,7 @@
    "paragraphs": [
     "The workspace menu lists your workspaces in the order you choose – the same on all your devices and in the apps; nobody else's order changes. New workspaces go to the end.",
     "– Drag a workspace in the menu to its place, or move the focused entry with ⌥ ↑ / ⌥ ↓ (Alt on Windows and Linux).",
-    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag it by; Done ends it.",
+    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag; Done ends it. The arrows beside it move it up or down. {since=0.17.2}",
     "– Keyboard: ⌘ ⇧ 1 … 9 (Ctrl Shift on Windows and Linux) open the 1st … 9th workspace of this order. Hold ⌘ ⇧ for a moment to see the numbers next to the current workspace and in the open menu (Keyboard shortcuts)."
    ]
   },

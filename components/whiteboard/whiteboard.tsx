@@ -240,7 +240,7 @@ import { TableTools } from "./table-tools";
 import { exportWholeBoard } from "./board-export";
 import { trimFills } from "@/lib/whiteboard-tables";
 import { RACK_DRAG_TYPE, RackInspector, RackStyleControls, RackWorld, dropRackItem, rackItemClass, rackKey, setRackFocus } from "./rack-panels";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { placeDockBar, placeStyleBar, type ScreenRect } from "@/lib/whiteboard-style-bar";
 import { alongElement, drawnBounds, keepOpposite, rotationOf, turnedHandle } from "@/lib/whiteboard-turned";
 import { BoardColors, DARK_CANVAS_CLASS } from "./board-colors";
@@ -3180,7 +3180,7 @@ export default function Whiteboard({
       deviceCard.dismiss();
       return;
     }
-    if (shortcutLetter(e) === "i" && !mod && !e.altKey && selection.size === 1 && byId.get([...selection][0])?.type === "device") {
+    if (!singleKeyOff(e) && shortcutLetter(e) === "i" && !mod && !e.altKey && selection.size === 1 && byId.get([...selection][0])?.type === "device") {
       e.preventDefault();
       const id = [...selection][0];
       if (deviceCard.card?.id === id) deviceCard.dismiss();
@@ -3322,6 +3322,7 @@ export default function Whiteboard({
       zoomAt(1 / 1.2);
       return;
     }
+    if (singleKeyOff(e)) return;
     if (e.shiftKey && e.key === "!") return fitToContent();
     if (e.shiftKey && e.code === "Digit2" && selection.size) {
       e.preventDefault();

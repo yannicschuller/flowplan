@@ -53,7 +53,7 @@ import { AiBuilderDialog, StartScreen } from "./start";
 import { useAiAvailability } from "../ai-context";
 import { localizedMessage } from "@/lib/i18n-errors";
 import type { CanvasProps, NodeStatus } from "./canvas";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff } from "@/lib/keymap";
 import { useMedia } from "../use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 
@@ -461,7 +461,7 @@ function Editor(props: EditorProps) {
   };
 
   const key = (e: KeyboardEvent) => {
-    if (inField(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (inField(e.target) || e.metaKey || e.ctrlKey || e.altKey || singleKeyOff(e)) return;
     if (shortcutLetter(e) === "l") {
       setView((v) => (v === "canvas" ? "list" : "canvas"));
       e.preventDefault();

@@ -32,7 +32,7 @@ What the administrators switched off stays off. Everything is created in one go:
 The workspace menu lists your workspaces in the order you choose – the same on all your devices and in the apps; nobody else's order changes. New workspaces go to the end.
 
 - **Drag** a workspace in the menu to its place, or move the focused entry with <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>⌥</kbd> <kbd>↓</kbd> (<kbd>Alt</kbd> on Windows and Linux).
-- **On phones and tablets**, tap **Arrange** in the menu: each workspace gets a handle to drag it by; **Done** ends it.
+- **On phones and tablets**, tap **Arrange** in the menu: each workspace gets a handle to drag; **Done** ends it. The arrows beside it move it up or down. {since=0.17.2}
 - **Keyboard**: <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>1</kbd> … <kbd>9</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> on Windows and Linux) open the 1st … 9th workspace of this order. Hold <kbd>⌘</kbd> <kbd>⇧</kbd> for a moment to see the numbers next to the current workspace and in the open menu ([Keyboard shortcuts](/keyboard-shortcuts#switch-workspaces)).
 
 ## Workspace, space or sub-page?
