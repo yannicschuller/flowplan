@@ -132,7 +132,9 @@ A [Flowlet](/flowlets) is code that runs in your pages, so the rules are stricte
 
 **Installing:** choose **Open in Flowplan** on the Flowlet's page. Flowplan checks the file itself and shows who published it, what the Flowlet asks for and what happens in the chosen workspace. Owners and groups with the permission **Create Flowlets** may **Install** it. The Flowlet loads only once someone [approves its permissions when inserting it](/flowlets#insert-approve-and-bind); network origins also need the administrators' permission.
 
-**Updating:** new versions never come by themselves. **Look for updates** on the Flowlet's card opens its page in the marketplace, and **Open in Flowplan** there gets the new version. It is then in the list, marked **Update**, and loads once you activate it. If it asks for more than before, it needs a new approval.
+**Updating:** new versions never come by themselves. **Look for updates** {since=0.17.2} above the list asks the marketplace about all Flowlets at once; when there is something, the card shows **New version available**, and **Get the new version** opens the preview. **Open in Flowplan** on its page in the marketplace gets it too. It is then in the list, marked **Update**, and loads once you activate it. If it asks for more than before, it needs a new approval.
+
+**Check every day** {since=0.17.2} is off until an owner switches it on. The server then asks once a day and tells the workspace's owners about each new version once, in their inbox. It only fetches the public list of all Flowlets: the marketplace does not learn which ones you use. When you get a version, your browser downloads the file.
 
 Flowplan refuses:
 
@@ -144,7 +146,7 @@ Flowplan refuses:
 > [!ADMIN]
 > `FLOWPLAN_MARKETPLACE_KEYS` sets which keys the instance trusts (see [configuration](/configuration)). When the marketplace changes its key, list both for the transition. A marketplace of your own needs its own key.
 >
-> When the marketplace withdraws a Flowlet, it no longer hands it out; installed copies stay, because Flowplan never asks there. **Block** under **Settings → Instance → Extensions & domains → Flowlets** switches it off in every workspace and keeps it from being installed again.
+> When the marketplace withdraws a Flowlet, it no longer hands it out; installed copies stay, because Flowplan only looks for newer versions there. **Block** under **Settings → Instance → Extensions & domains → Flowlets** switches it off in every workspace and keeps it from being installed again.
 
 ### Official Flowlets
 

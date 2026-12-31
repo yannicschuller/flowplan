@@ -14,8 +14,9 @@
 //     shows what an import would create; also for `.flowplan-template`
 //     files (openTemplateFile).
 //
-// The instance never contacts the marketplace: everything goes through
-// this browser.
+// Templates never go through the instance: everything between it and the
+// marketplace is this browser (the server only looks for newer versions of
+// Flowlets when asked, lib/flowlet-updates.ts).
 import "@/app/marketplace.css";
 import dynamic from "next/dynamic";
 import { loadView } from "./load-view";
@@ -25,6 +26,7 @@ import { useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
 import { showToast } from "./toast";
+import { flowletsChanged } from "./flowlet-editor-open";
 import { serverMessage } from "@/lib/server-message";
 import { templateCategoryLabels, templateCategoryIds } from "@/lib/template-categories";
 import {
@@ -695,6 +697,13 @@ const FILE_EVENT = "flowplan:marketplace-file";
 export function openTemplateFile(file: File) {
   window.dispatchEvent(new CustomEvent(FILE_EVENT, { detail: file }));
 }
+// Gets the newest version of a template from the marketplace and opens its
+// preview, as "In Flowplan öffnen" there does.
+export async function openFromMarketplace(config: MarketplaceClientConfig, slug: string) {
+  const response = await fetch(`${config.origin}/api/templates/${encodeURIComponent(slug)}/download?via=open`, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+  if (!response.ok) throw new Error(`Marketplace: ${response.status}`);
+  openTemplateFile(new File([await response.blob()], `${slug}.flowplan-template`, { type: "application/zip" }));
+}
 export function TemplateFileButton({ config, className = "button compact" }: { config?: MarketplaceClientConfig | null; className?: string }) {
   const t = useT();
   if (!config) return null;
@@ -984,6 +993,7 @@ function ImportDialog({
                 : t("Vorlage übernommen.", "Template taken over."),
         tone: "info",
       });
+      if (result.kind === "flowlet") flowletsChanged();
       await onClose({ kind: result.kind, pageId: result.pageId });
     } catch (e) {
       setError((e as Error).message);

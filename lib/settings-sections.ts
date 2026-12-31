@@ -818,7 +818,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Block-Erweiterungen", en: "Block extensions" },
     description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and own block types from allowed web addresses." },
     keywords: { de: "erweiterungen plugins blöcke flowlets eigene blöcke zip", en: "extensions plugins blocks flowlets custom blocks zip" },
-    entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }],
+    entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }, { title: { de: "Nach Updates für Flowlets suchen", en: "Look for Flowlet updates" }, keywords: { de: "aktualisieren neue version täglich marketplace", en: "update new version daily marketplace" }, anchor: "flowlet-updates" }],
   },
   {
     id: "data",

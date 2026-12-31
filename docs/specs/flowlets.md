@@ -316,6 +316,7 @@ version, not load it: only `plugins.active_version` loads.**
 - Blocking a marketplace Flowlet blocks its slug on the whole instance and
   refuses later installs, also after it was removed. A package withdrawn in the
   marketplace is no longer handed out; what is installed stays (the server
-  never asks the marketplace), so the block is what stops it.
+  only looks for newer versions, lib/flowlet-updates.ts), so the block is what
+  stops it.
 - Without a key configured, nothing can be signed or installed from there:
   closed, not open.
