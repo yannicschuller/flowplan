@@ -271,14 +271,14 @@ test("+ Eigenschaft: searching the types for a formula shows the note, its butto
   await expect(types.getByRole("radio", { name: "Text", exact: true })).toHaveAttribute("aria-checked", "true");
   // The note is always at the end of the list.
   const note = dialog.locator(".property-type-note");
-  await expect(note).toContainText("Formeln, Relationen und Rollups sind Eigenschaften von Datenbanken.");
+  await expect(note).toContainText("Formeln sind Eigenschaften von Datenbanken.");
   await expect(note.getByRole("link", { name: "Mehr dazu" })).toHaveAttribute("href", "https://docs.flowplan.org/de/properties-and-formulas");
   const search = dialog.getByRole("searchbox", { name: "Typ suchen", exact: true });
   await search.fill("Zahl");
   await expect(types.getByRole("radio")).toHaveCount(1);
   await types.getByRole("radio", { name: "Zahl", exact: true }).click();
   await expect(types.getByRole("radio", { name: "Zahl", exact: true })).toHaveAttribute("aria-checked", "true");
-  for (const query of ["formula", "Formel", "rollup", "relation"]) {
+  for (const query of ["formula", "Formel"]) {
     await search.fill(query);
     await expect(types).toBeHidden();
     await expect(note).toHaveClass(/found/);

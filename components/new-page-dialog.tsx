@@ -5,6 +5,7 @@
 // bottom edge of the dialog – on phones above the on-screen keyboard, the
 // sheet ends at it, as high as its content, and its middle scrolls when the
 // content does not fit (app/new-page-dialog.css).
+import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from "react";
 import {
   FileDoc,
@@ -38,7 +39,11 @@ import type { OfficeKind, OfficeStart } from "@/lib/office-edit";
 import type { TemplatePropertyField } from "@/lib/page-properties";
 import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
 import { CellInput } from "./cell-input";
+import { loadView } from "./load-view";
 import { TYPE_ICONS } from "./page-properties";
+
+// The picker for a relation of the template (#1972).
+const RecordChoice = dynamic(() => loadView(() => import("./page-property-links").then((m) => m.RecordChoice)), { ssr: false });
 
 type Choice = PageKind | "template";
 
@@ -436,6 +441,7 @@ export type TemplateValues = {
   fields: TemplatePropertyField[];
   values: Record<string, unknown>;
   members: User[];
+  workspaceId: string;
   onChange: (key: string, value: unknown) => void;
 };
 // "Eigenschaftswerte" (#653): the template's page properties in its order,
@@ -444,7 +450,7 @@ export type TemplateValues = {
 // What is typed becomes the new page's value, and so what {{Name}} in the
 // template's text turns into. More than about eight scroll inside the
 // section (app/new-page-dialog.css).
-function TemplatePropertyValues({ fields, values, members, onChange }: TemplateValues) {
+function TemplatePropertyValues({ fields, values, members, workspaceId, onChange }: TemplateValues) {
   const t = useT();
   const titleId = useId();
   return (
@@ -457,7 +463,9 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
           const field: Field = { id: property.key, name: property.name, type: property.type, options: property.options };
           const TypeIcon = TYPE_ICONS[property.type];
           const value = Object.hasOwn(values, property.key) ? values[property.key] : property.value;
-          const input = (
+          const input = property.type === "relation" ? (
+            <RecordChoice workspaceId={workspaceId} name={property.name} databaseId={property.relationPage ?? ""} value={value} draft onChange={(next) => onChange(property.key, next)} />
+          ) : (
             <CellInput
               field={field}
               value={value ?? (property.type === "multiselect" ? [] : property.type === "checkbox" ? false : "")}
@@ -477,7 +485,7 @@ function TemplatePropertyValues({ fields, values, members, onChange }: TemplateV
           // Several controls (a date with its buttons, the options of a
           // multi-select) are a group: a <label> would pass a tap on its
           // name to the first of them.
-          return property.type === "date" || property.type === "multiselect" ? (
+          return property.type === "date" || property.type === "multiselect" || property.type === "relation" ? (
             <div key={property.key} className="np-prop" data-type={property.type} role="group" aria-label={property.name}>
               {name}
               {input}

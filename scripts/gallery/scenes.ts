@@ -512,7 +512,26 @@ async function relationFilterExample(ctx: SceneContext) {
     { id: "customer", name: "Customer", type: "relation", relationPage: customers },
   ]);
   const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
-  return { orders, order: order as string };
+  return { orders, order: order as string, customers, records: ids };
+}
+// A page with the relation "Customers" and a rollup over it (#1972). The
+// properties belong to the workspace: whichever variant comes first makes
+// them and the database, the others use those.
+async function pageWithRecords(ctx: SceneContext) {
+  const property = async (body: Record<string, unknown>) => (await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, ...body })).id as string;
+  const made = await relationFilterExample(ctx);
+  try {
+    const relation = await property({ name: "Customers", type: "relation", relationPage: made.customers });
+    await property({ name: "Countries", type: "rollup", relationField: relation, rollupField: "country", aggregate: "show_unique" });
+  } catch {
+    // Another variant was first.
+  }
+  const { taxonomy } = await (await ctx.api.get("/api/bootstrap")).json();
+  const def = taxonomy.properties.find((p: { name: string }) => p.name === "Customers");
+  const { rows } = await ctx.command({ action: "property.target", workspaceId: ctx.ids.workspaceId, databaseId: def.relationPage });
+  const page = await ctx.fixture({ title: "Kick-off notes", html: "<p>Everyone we meet this week.</p>" });
+  await ctx.command({ action: "page.properties", pageId: page, values: { [def.id]: rows.slice(0, 2).map((r: { id: string }) => r.id) } });
+  return page;
 }
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
@@ -5504,6 +5523,42 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
+    },
+  },
+  // Records of a database as a page's property, and a rollup over them (#1972).
+  {
+    id: "properties-relation",
+    group: "Documents & editor",
+    title: "Page properties: linked records and a rollup",
+    covers: ["components/page-properties.tsx", "components/page-property-links.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await page.locator(".page-property-links > a.relation-chip").nth(1).waitFor();
+    },
+  },
+  {
+    id: "properties-relation-picker",
+    group: "Documents & editor",
+    title: "Page properties: choosing the linked records",
+    covers: ["components/page-property-links.tsx", "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await page.getByRole("button", { name: "Customers: choose records", exact: true }).click();
+      await dialog(page, "Customers").getByRole("checkbox").first().waitFor();
+    },
+  },
+  {
+    id: "property-new-rollup",
+    group: "Documents & editor",
+    title: "New property: a rollup",
+    covers: ["components/page-properties.tsx", "components/page-property-links.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await pageWithRecords(ctx)}`);
+      await button(page, "Property").first().click();
+      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
+      const form = page.getByRole("dialog", { name: "New property", exact: true });
+      await form.getByRole("radio", { name: "Rollup", exact: true }).click();
+      await form.getByLabel("Rollup calculation").scrollIntoViewIfNeeded();
     },
   },
   // The radio buttons stand beside their labels, not above them.

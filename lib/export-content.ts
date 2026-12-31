@@ -427,7 +427,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   // Tags and properties of a document page (#1205), as text.
   const pageMeta = async (page: Page) => {
     if (!options.meta) return {};
-    const front = await metaFrontmatter(page.id, (uid) => members.get(uid));
+    const front = await metaFrontmatter(page.id, (uid) => members.get(uid), user);
     const tags = Array.isArray(front.tags) ? front.tags.map(String) : [];
     const properties = Object.entries(front)
       .filter(([key]) => key !== "tags")

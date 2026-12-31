@@ -420,6 +420,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       for (const [key, raw] of Object.entries(step.values).slice(0, PLAN_LIMITS.values)) {
         const def = defs.find((d) => d.id === key) ?? defs.find((d) => foldName(d.name) === foldName(key));
         if (!def) bad(`Eigenschaft „${key}“ wurde nicht gefunden.`);
+        if (def!.type === "relation") bad(`${def!.name}: Verknüpfte Einträge einer Seite setzt die KI nicht.`);
         // People by name, like in records.
         const input = def!.type === "person" && typeof raw === "string" ? memberBy(people, raw)?.id ?? raw : raw;
         values[def!.id] = await parsePropertyValue(def!, input, workspaceId);

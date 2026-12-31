@@ -43,7 +43,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 226;
+export const SCHEMA_VERSION = 227;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2332,6 +2332,12 @@ function migrate(d: DatabaseSync) {
   // version ignores the table; its rows go with the account and the
   // workspace. No new number.
   migrateTabSets(d);
+  // Schema 227 – relations and rollups as page properties (#1972,
+  // lib/page-property-links.ts): page_property_defs.config, the database a
+  // relation points to or what a rollup reads. An older version would store
+  // a list of records as text, hence the number.
+  if (!(d.prepare("PRAGMA table_info(page_property_defs)").all() as { name: string }[]).some((c) => c.name === "config"))
+    d.exec("ALTER TABLE page_property_defs ADD COLUMN config TEXT");
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);

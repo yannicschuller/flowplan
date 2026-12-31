@@ -16,7 +16,7 @@ export type DatabaseRef = {
   // the known ones.
   space?: string;
 };
-export type PageRef = { id: string; title: string; space_id?: string | null; parent_id?: string | null };
+export type PageRef = { id: string; title: string; kind?: string; space_id?: string | null; parent_id?: string | null };
 // `parent_id`, `encrypted`: for choosing spaces (components/database-vocabulary.tsx).
 export type SpaceRef = { id: string; name: string; parent_id?: string | null; encrypted?: boolean };
 

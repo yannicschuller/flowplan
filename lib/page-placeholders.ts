@@ -6,6 +6,7 @@
 // built-in wins), the built-ins {{Titel}}, {{Heute}}, {{Jetzt}},
 // {{Ersteller}}, {{Ich}} and {{Bereich}}; values only ever as plain text,
 // unknown placeholders stay as written, empty properties become empty.
+import { pageLinks } from "./page-property-links";
 import { withLookups } from "./resolve-ahead";
 import { one, run, id } from "./db";
 import { storedDocument } from "./document-server";
@@ -29,7 +30,7 @@ const INFO: Partial<Record<PagePropertyDef["type"], keyof PageInfo>> = {
 // values. Every definition of the page's context counts: one without a
 // value on this page becomes empty text.
 export function pagePlaceholderFields(defs: PagePropertyDef[], values: Record<string, unknown>, info: PageInfo) {
-  const fields: Field[] = defs.map((def) => ({ id: def.id, name: def.name, type: def.type, options: def.options }));
+  const fields: Field[] = defs.map((def) => ({ id: def.id, name: def.name, type: def.type, options: def.options, ...(def.relationPage ? { relationPage: def.relationPage } : {}) }));
   const cells: Record<string, unknown> = {};
   for (const def of defs) {
     const from = INFO[def.type];
@@ -67,7 +68,10 @@ export async function fillPagePlaceholders(actor: Identity, pageId: string, zone
   const defs = await contextProperties(page.workspace_id, page.space_id);
   const texts = defs.filter((d) => d.type === "text" && typeof meta.values[d.id] === "string" && (meta.values[d.id] as string).includes("{{"));
   if (!page.title.includes("{{") && !doc?.html.includes("{{") && !texts.length) return;
-  const { fields, cells } = pagePlaceholderFields(defs, meta.values, meta.info);
+  // Rollups as text, as the person making the page reads them (#1972).
+  const links = await pageLinks(actor, page.workspace_id, defs, [{ id: pageId, values: meta.values }]);
+  const rollups = Object.fromEntries(defs.flatMap((d) => (links && d.type === "rollup" ? [[d.id, links.text(d, pageId)]] : [])));
+  const { fields, cells } = pagePlaceholderFields(defs, { ...meta.values, ...rollups }, meta.info);
   const tz = placeholderZone(zone);
   const builtins: BuiltinValues = {
     title: () => undefined,

@@ -329,12 +329,14 @@ export function PageMetaBar(props: {
   spaces?: { id: string; name: string }[];
   // The reader: the owner may mark the review as done ("Als geprüft markieren").
   userId?: string;
+  // For opening the records of a relation (#1972).
+  records?: Parameters<typeof PagePropertyBar>[0]["records"];
 }) {
   const { page, members, editable, act } = props;
   return (
     <>
       <PageReview page={page} members={members} editable={editable} act={act} userId={props.userId} />
-      <PagePropertyBar page={page} taxonomy={props.taxonomy} meta={props.meta} collapsedChoice={props.collapsedChoice} members={members} editable={editable} act={act} spaces={props.spaces} />
+      <PagePropertyBar page={page} taxonomy={props.taxonomy} meta={props.meta} collapsedChoice={props.collapsedChoice} members={members} editable={editable} act={act} spaces={props.spaces} records={props.records} />
     </>
   );
 }

@@ -24,7 +24,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { imageFileId } from "@/lib/page-appearance";
 import { browserZone } from "@/lib/date-values";
 import { formatDateValueHere } from "@/lib/clock-date";
-import { contextOf, isComputedProperty, isEmptyValue, propertyText, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
+import { contextOf, isEmptyValue, isInfoProperty, isLinkProperty, propertyText, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
 import {
   cardDate,
   cardFieldsOf,
@@ -323,7 +323,7 @@ function Cards({
   // What the cards show (#858): the sub-space's choice, at once while it saves.
   const [chosen, setChosen] = useState<CardFields | null>(null);
   const fields = chosen ?? cardFieldsOf(space.card_fields);
-  const defs = useMemo(() => contextOf(taxonomy?.properties ?? [], space.id).filter((d) => !isComputedProperty(d.type)), [taxonomy, space.id]);
+  const defs = useMemo(() => contextOf(taxonomy?.properties ?? [], space.id).filter((d) => !isInfoProperty(d.type)), [taxonomy, space.id]);
   const shownDefs = fields.properties.flatMap((id) => defs.filter((d) => d.id === id));
   const tagsById = useMemo(() => new Map((taxonomy?.tags ?? []).map((tag) => [tag.id, tag])), [taxonomy]);
   const [values, setValues] = useState<Values>({});
@@ -348,7 +348,8 @@ function Cards({
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
   const shownFolders = filter === "all" || filter === "folders" ? children : [];
   const valueOf = (def: PagePropertyDef, value: unknown) =>
-    def.type === "date" ? formatDateValueHere(String(value ?? ""), browserZone()) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
+    // Relations and rollups come as text (lib/subspaces.ts).
+    isLinkProperty(def.type) ? String(value ?? "") : def.type === "date" ? formatDateValueHere(String(value ?? ""), browserZone()) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
   return (
     <>
       <div className="subspace-cards-bar">

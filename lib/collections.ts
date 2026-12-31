@@ -51,7 +51,8 @@ import {
   type ItemType,
   type QueryNode,
 } from "./collection-query";
-import { foldName, isComputedProperty, isTagField, matchesPropertyFilter, propertyFilter, type PagePropertyDef, type PagePropertyType } from "./page-properties";
+import { asFields, pageLinks } from "./page-property-links";
+import { foldName, isInfoProperty, isLinkProperty, isTagField, matchesPropertyFilter, propertyFilter, type PagePropertyDef, type PagePropertyType } from "./page-properties";
 import { workspaceProperties, workspaceTags } from "./page-properties-server";
 import { inScope } from "./page-properties";
 import type { Field, Identity, Page, Row as RecordRow, Space } from "./types";
@@ -518,6 +519,16 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
       );
     return values.get(def.id)!;
   };
+  // Relations and rollups of the pages, as this person reads them (#1972);
+  // worked out only when a query or column names one.
+  let links: Promise<NonNullable<Awaited<ReturnType<typeof pageLinks>>>> | undefined;
+  const linked = () =>
+    (links ??= (async () => {
+      const relations = new Map<string, Record<string, unknown>>();
+      for (const def of defs)
+        if (def.type === "relation") for (const [pid, value] of await valuesOf(def)) relations.set(pid, { ...relations.get(pid), [def.id]: value });
+      return (await pageLinks(user, workspaceId, defs, readable.map((p) => ({ id: p.id, values: relations.get(p.id) ?? {} })), [...members].map(([id, name]) => ({ id, name }))))!;
+    })());
   const isMe = (value: string) => /^(me|ich|moi)$/i.test(value.trim());
   const personMatches = (uid: string | null, value: string) => {
     if (!uid) return false;
@@ -543,7 +554,12 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     const def = defIn((item.page as Page).space_id, name);
     if (!def) return defByName.has(name) ? false : null;
     let value: unknown;
-    if (isComputedProperty(def.type)) {
+    if (def.type === "rollup") return valueMatches(def, (await linked()).filterValue(def, item.pageId), c);
+    if (def.type === "relation") {
+      const found = await linked();
+      return valueMatches(def, (await valuesOf(def)).get(item.pageId), c, (id) => found.title(def, id));
+    }
+    if (isInfoProperty(def.type)) {
       // A record has its database's (as before #86).
       const page = item.page as Page & { created?: string | null };
       const of = item.rowId
@@ -553,18 +569,18 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     } else value = (await valuesOf(def)).get(item.pageId);
     return valueMatches(def, value, c);
   };
-  const valueMatches = (def: Pick<PagePropertyDef, "type">, value: unknown, c: Cond) => {
-    const dateLike = def.type === "date" || def.type === "created_at" || def.type === "updated_at";
+  const valueMatches = (def: Pick<PagePropertyDef, "type">, value: unknown, c: Cond, names?: (id: string) => string | undefined) => {
+    const dateLike = def.type === "date" || def.type === "rollup" || def.type === "created_at" || def.type === "updated_at";
     if (dateLike && isRelativeDate(c.value) && !["*", "-", ""].includes(c.value)) {
       const range = rangeOf(c.value);
       return !!range && typeof value === "string" && inDateRange(value, range, timeZone);
     }
-    const known = (["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone", "created_at", "updated_at", "created_by", "updated_by"] as string[]).includes(def.type);
+    const known = names || (def.type === "rollup" && !Array.isArray(value)) || (["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone", "created_at", "updated_at", "created_by", "updated_by"] as string[]).includes(def.type);
     const type = (known ? def.type : "text") as PagePropertyType;
     const filter = propertyFilter("", type, c.value.trim(), !!c.quoted);
     if (!filter) return false;
     const plain = type === "text" && value !== null && typeof value === "object" && !Array.isArray(value) ? cellText(value) : value;
-    return matchesPropertyFilter({ type }, plain, filter, people, user.id);
+    return matchesPropertyFilter({ type }, plain, filter, names ?? people, user.id);
   };
   const test = async (item: Item, n: QueryNode): Promise<boolean> => {
     let result: boolean;
@@ -691,7 +707,16 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
         }
         const def = defIn(item.spaceId, name);
         if (!def) continue;
-        if (isComputedProperty(def.type)) {
+        if (isLinkProperty(def.type)) {
+          if (item.rowId) continue;
+          const found = await linked();
+          const value = def.type === "rollup" ? found.rollups(item.pageId)[def.id] : (await valuesOf(def)).get(item.pageId);
+          const fields = asFields(defs);
+          const field = fields.find((f) => f.id === def.id)!;
+          read[wanted] = shownText(field, value, { fields, related: found.related, schemas: found.relatedSchemas });
+          // Names sort by themselves, numbers and dates by their value.
+          out[wanted] = def.type === "relation" || Array.isArray(value) ? read[wanted] : text(def.type, value);
+        } else if (isInfoProperty(def.type)) {
           const of = { created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy };
           out[wanted] = text(def.type, of[def.type as keyof typeof of]);
           read[wanted] = shownText(def as unknown as Field, of[def.type as keyof typeof of]);

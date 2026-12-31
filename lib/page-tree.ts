@@ -410,6 +410,11 @@ export async function duplicatePages(
           );
       }
     }
+    // Relations of the pages to databases copied along (#1972): in this
+    // workspace the property and its database stay the same.
+    for (const p of tree)
+      if (p.workspace_id !== workspaceId)
+        await copyPageMeta(owner, p.id, { id: pageIds.get(p.id)!, workspace_id: workspaceId, space_id: spaceId }, { pages: pageIds, rows: rowIds });
     for (const link of links) await linkFile(fileIds.get(link.file)!, pageIds.get(link.page)!, owner.id);
     for (const pair of await relationPairs())
       if (pageIds.has(pair.left_page) && pageIds.has(pair.right_page)) {

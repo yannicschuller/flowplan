@@ -906,7 +906,7 @@ export async function pageData(user: Identity, pid: string, options: { presence?
           lastView: await lastView(user, data.page.id),
         }
       : {};
-  const properties = await pageMetaFor(data.page);
+  const properties = await pageMetaFor(user, data.page);
   // A draft of a saved page template (#461): which one, for its bar.
   const draft = data.page.template_draft ? { templateDraft: await templateDraftInfo(user, data.page) } : {};
   // Whether this person collapsed the bar (#83; null: the default applies),
@@ -2086,7 +2086,7 @@ async function runCommand(
         // frontmatter with nothing else is not repeated in the text.
         const front = b.format === "markdown" ? splitFrontmatter(content) : null;
         const frontMeta = front
-          ? (await frontmatterMeta(front.data, wid(), await memberByName(wid()), { createDefinitions: await canManageScope(user, wid(), sid), spaceId: sid }))
+          ? (await frontmatterMeta(front.data, wid(), await memberByName(wid()), { createDefinitions: await canManageScope(user, wid(), sid), spaceId: sid, reader: user }))
           : null;
         const frontTaken =
           !!front &&
@@ -2520,7 +2520,7 @@ async function runCommand(
         if (initialValues && Object.keys(initialValues).length) {
           const page = await requirePage(user, created, true);
           if (await isEncryptedPage(page)) throw new HttpError(409, "Seiten verschlüsselter Bereiche haben keine Tags und Eigenschaften.");
-          await setPageValues(page, initialValues);
+          await setPageValues(user, page, initialValues);
         }
         // Placeholders of a document template, filled once from the new
         // page's title and properties (#653), in the creator's time zone.
@@ -5130,6 +5130,7 @@ async function runCommand(
       case "tag.merge":
       case "tag.reorder":
       case "property.save":
+      case "property.target":
       case "property.delete":
       case "property.reorder":
         result = await pagePropertiesCommand(user, action, b, write);
@@ -6337,6 +6338,8 @@ async function runCommand(
         "folder.checkTree",
         // Only reads what a template would bring (#653).
         "template.properties",
+        // Only reads the records a page's relation can point to (#1972).
+        "property.target",
         // Only reads what moving pages into a database would change (#926).
         "pages.toRecordsPlan",
         // Written once per import (lib/settings-file.ts); a dry run changes nothing.

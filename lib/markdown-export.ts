@@ -863,7 +863,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const front: Frontmatter = {
       ...(aliases.length ? { aliases } : {}),
       // Tags and property values (#70), read back by the import.
-      ...(await metaFrontmatter(page.id, (uid) => members.get(uid))),
+      // Linked records only for the person themselves (#1972).
+      ...(await metaFrontmatter(page.id, (uid) => members.get(uid), options.forAi || options.emergency ? undefined : user)),
       // A day's page and date; numbered captions (#84); archived pages
       // (#806) are exported like the others, marked with the day.
       ...(day || page.caption_numbers || page.archived_at
