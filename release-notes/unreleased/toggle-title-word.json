@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Titel eines Aufklappblocks auf Android: Das letzte Wort ist sofort gespeichert, auch wenn es noch unterstrichen ist, und die Eingabetaste führt immer in den Inhalt. „Wiederholen“ im Menü lässt den Cursor im Titel.",
+  "en": "Title of a toggle on Android: the last word is saved at once, even while it is still underlined, and Enter always leads into the content. “Redo” in the menu leaves the caret in the title.",
+  "fr": "Titre d’un bloc repliable sur Android : le dernier mot est enregistré immédiatement, même s’il est encore souligné, et Entrée mène toujours au contenu. « Rétablir » dans le menu laisse le curseur dans le titre.",
+  "zh": "Android 上的折叠块标题：最后一个词即使仍带下划线也会立即保存，回车键总会进入内容。菜单中的“重做”会让光标留在标题中。",
+  "issues": []
+}
