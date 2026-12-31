@@ -1825,6 +1825,21 @@
    ]
   },
   {
+   "slug": "ask-ai",
+   "page": "Fragen an den Arbeitsbereich",
+   "heading": "Rückverweise filtern und ordnen",
+   "anchor": "rueckverweise-filtern-und-ordnen",
+   "paragraphs": [
+    "Unter Einstellungen → Darstellung & Sprache → Verwandte Seiten und Rückverweise legst du fest, was Verwandte Seiten, Verlinkt von (bei Einträgen Verknüpft von) und Nicht verlinkte Erwähnungen zeigen. Die Wahl gilt für dein Konto auf allen Geräten; ohne Änderung bleibt alles wie bisher.",
+    "– Schon in Eigenschaften Verknüpftes weglassen: Einträge, die in einer Relation derselben Seite oder desselben Eintrags stehen, erscheinen nicht noch einmal – auch wenn ihr Text den Titel zusätzlich nennt. Verknüpft nur der andere Eintrag hierher und gibt es hier keine Eigenschaft dafür, bleibt er in der Liste.",
+    "– Bereiche in diesen Listen: Seiten und Einträge aus ausgeschalteten Bereichen fehlen in allen drei Listen.",
+    "– Listen gruppieren: nach Bereich oder nach Datenbank. Jede Gruppe zeigt ihre Anzahl und lässt sich einklappen; das Einklappen gilt bis zum Neuladen.",
+    "– Darstellung der Erwähnungen: als Karte mit dem Satz oder nur als Link.",
+    "– Platz in Einträgen: unter den Eigenschaften oder unter dem Inhalt.",
+    "Als Block im Text: /verlinkt fügt Verlinkt von ein, /erwähnungen Nicht verlinkte Erwähnungen. Der Block zeigt die Liste dieser Seite oder dieses Eintrags mit deinen Einstellungen, auch wenn der Abschnitt darunter ausgeschaltet ist; steht er im Text, wiederholt sich die Liste unten nicht. Jede Person sieht nur, was sie lesen darf, und auf veröffentlichten Seiten steht dort nichts."
+   ]
+  },
+  {
    "slug": "blocks",
    "page": "Blöcke bearbeiten",
    "heading": "",
@@ -10974,7 +10989,7 @@
     "@ sucht Seiten, Einträge aus Datenbanken und Personen – einfach weitertippen, um die Liste zu filtern. Die Pfeiltasten wandern durch die Treffer, Enter fügt den markierten ein. @ öffnet die Liste am Zeilenanfang, nach einem Leerzeichen oder nach einer öffnenden Klammer oder einem Anführungszeichen; mitten im Wort – etwa in einer E-Mail-Adresse wie ada@example.org – wird @ einfach geschrieben. Esc (oder Enter ohne Treffer) schließt die Liste und schreibt @ und den gesuchten Text in den Text. Personen dieses Namens stehen zuerst, Textstellen zuletzt. {since=0.17.1} Journaltage stehen hinter den übrigen Seiten. @heute, @gestern oder ein Datum wie @2026-10-27 bieten unter Link zum Journal-Tag einen Link auf diesen Tag des Journals an. Den Tag als Datum zum Einfügen gibt es dazu – bei @heute direkt unter dem Journal-Link, bei anderen Tagen darüber (siehe Datum und Uhrzeit). {since=0.14.0} Einträge erscheinen mit ihrer Datenbank, etwa „Heizung – Wartung · Notizen“; angeboten werden nur Einträge, die du lesen darfst. Eine Erwähnung einer Person benachrichtigt sie im Posteingang.",
     "Ein Link auf eine Seite, einen Eintrag oder einen Block (aus /Seite, @ oder eingefügt) ist ein Baustein im Text {since=0.11.5}: Die Pfeiltasten springen mit einem Druck darüber, ⇧ ←/⇧ → markiert ihn ganz, ⌫ direkt dahinter löscht ihn ganz, und du kannst ihn mit der Maus an eine andere Stelle ziehen. Ein Klick öffnet die Seite, beim Darüberfahren erscheint die Vorschau. Links mit eigener Formatierung mitten im Text bleiben normale Links. Im Markdown-Export steht er weiterhin als Titel.",
     "Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter Verlinkt von (Seiten) bzw. Verknüpft von (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.",
-    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste zu und wieder auf, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Deine Wahl gilt für alle Seiten und auf allen Geräten. {since=0.15.0}",
+    "Der Pfeil vor Verlinkt von · 4 unter einer Seite klappt die Liste ein und aus, wie bei Verwandte Seiten und Nicht verlinkte Erwähnungen. Das gilt für alle Seiten und Geräte. {since=0.15.0} Filtern, gruppieren, als Block {since=0.17.2}",
     "Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.",
     "Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen kleinen Pfeil nach außen. Wer den Pfeil nicht sehen möchte, schaltet unter Einstellungen → Darstellung & Sprache → Symbol bei externen Links aus – die Links bleiben dann farbig und unterstrichen, nur der Pfeil fehlt, in Dokumenten, Einträgen, Kommentaren und im Lesemodus. Die Einstellung gilt auf allen Geräten und für Seiten, die du veröffentlichst; im Dialog Teilen lässt sie sich im Reiter Web mit Pfeil ↗ hinter Links zeigen für jede Veröffentlichung ändern (Im Web veröffentlichen). {since=0.9.7} Gedruckt wird der Pfeil nie; beim Drucken steht hinter einem Link seine Adresse."
    ]
@@ -11953,6 +11968,7 @@
     "::toc{depth=3} Inhaltsverzeichnis bis Überschriftenebene 1–4",
     "::subpages{depth=1 sort=tree} Die Unterseiten-Liste (depth 1–3, sort tree, title oder updated)",
     "::recent{scope=space limit=10} Zuletzt geänderte Seiten (scope space oder workspace)",
+    "::backlinks, ::mentions Verlinkt von und Nicht verlinkte Erwähnungen dieser Seite {since=0.17.2}",
     "::library{book=} Ein Buch der Bibliothek zum Navigieren, mit shelf= ein Regal, ohne beides das Buch der Seite; view=covers zeigt Karten {since=0.17.2}",
     "Spalten sind ein Behälter: zwei bis vier :::column-Blöcke in ::::columns, jeder mit einer Zeile aus seinen Doppelpunkten geschlossen. width ist der Anteil in Prozent (20–80):",
     "## Links",
@@ -24718,6 +24734,21 @@
    ]
   },
   {
+   "slug": "ask-ai",
+   "page": "Ask your workspace",
+   "heading": "Filter and arrange backlinks",
+   "anchor": "filter-and-arrange-backlinks",
+   "paragraphs": [
+    "Settings → Appearance & language → Related pages and backlinks decides what Related pages, Linked from and Unlinked mentions show. The choice applies to your account on all devices; until you change something, all stays as it was.",
+    "– Leave out what properties already link: records named in a relation of the same page or record do not appear again, even when their text also mentions the title. If only the other record links here and there is no property for it here, it stays in the list.",
+    "– Spaces in these lists: pages and records from spaces turned off are missing from all three lists.",
+    "– Group the lists: by space or by database. Each group shows its count and can be folded; folding lasts until you reload.",
+    "– Look of mentions: as a card with the sentence or just as a link.",
+    "– Place in records: below the properties or below the content.",
+    "As a block in the text: /linked inserts Linked from, /mentions Unlinked mentions. The block shows the list of this page or record with your settings, even when the section below is turned off; with the block in the text, the list is not repeated below. Everyone sees only what they may read, and on published pages nothing appears there."
+   ]
+  },
+  {
    "slug": "blocks",
    "page": "Working with blocks",
    "heading": "",
@@ -33864,8 +33895,8 @@
     "@ searches pages, database records and people – keep typing to narrow the list. The arrow keys move through the hits, Enter inserts the highlighted one. @ opens the list at the start of a line, after a space, an opening bracket or quote; inside a word (ada@example.org) it is simply typed. Esc (or Enter without a hit) closes the list and types the @ and what you searched for into the text. People of that name come first, passages last. {since=0.17.1} Journal days come after the other pages. @today, @yesterday (also @heute, @gestern) or a date such as @2026-10-27 offer a link to that day of the journal under Link to journal day. The day is also offered as a date to insert – right below the journal link for @today, above it for other days (see Dates and times). {since=0.14.0} Records appear with their database, such as \"Heating – maintenance · Notes\"; only records you may read are offered. Mentioning a person notifies them in the inbox.",
     "A link to a page, record or block (from /page, @ or pasted) is one piece of the text {since=0.11.5}: the arrow keys jump over it in one press, ⇧ ←/⇧ → selects it whole, ⌫ right after it deletes it whole, and you can drag it somewhere else with the mouse. A click opens the page; pointing at it shows the preview. Links with their own formatting in the middle stay normal links. The Markdown export still writes it as Title.",
     "Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under Linked from – including records whose text contains the link. Records and pages you may not read do not appear there.",
-    "Below a page, the arrow before Linked from · 4 folds the list, as for Related pages and Unlinked mentions, on all pages and devices. {since=0.15.0}",
-    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows. This applies everywhere. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports only the link text.",
+    "Below a page, the arrow before Linked from · 4 folds the list, on all pages and devices. {since=0.15.0} Filter and group {since=0.17.2}",
+    "A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When the icon changes, every link follows. A link to a block keeps its paragraph mark unless the page has its own icon. Pages and records you may not read show only the general link sign. Printing includes the icons; Markdown exports only the link text.",
     "Links have a thin underline; web links carry a small outward arrow after their text. Settings → Appearance & language → Icon on external links switches the arrow off on all devices and for pages you publish; in the Share dialog's Web tab, Show ↗ arrow after links changes it per publication (Publish on the web). {since=0.9.7} The arrow is never printed; a printout shows the link's address after it instead."
    ]
   },
@@ -34843,6 +34874,7 @@
     "::toc{depth=3} Table of contents down to heading level 1–4",
     "::subpages{depth=1 sort=tree} The sub-page list (depth 1–3, sort tree, title or updated)",
     "::recent{scope=space limit=10} Recently updated pages (scope space or workspace)",
+    "::backlinks, ::mentions Linked from and Unlinked mentions of this page {since=0.17.2}",
     "::library{book=} A book of the library to navigate, with shelf= a shelf, without either the page's book; view=covers shows cards {since=0.17.2}",
     "Columns are a container: two to four :::column blocks inside ::::columns, each closed by a line of its own colons. width is the share in percent (20–80):",
     "## Left",

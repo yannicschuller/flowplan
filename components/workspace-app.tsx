@@ -446,6 +446,7 @@ import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
+import { primeDiscoveryLists, setDiscoveryListsFromServer } from "@/lib/discovery-lists-client";
 import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
@@ -1220,6 +1221,9 @@ export default function WorkspaceApp({
   // lib/discovery-folds.ts): folded from the first render.
   primeDiscoveryFolds(boot.discoveryFolds);
   useEffect(() => setDiscoveryFoldsFromServer(boot.discoveryFolds), [boot.discoveryFolds]);
+  // How they list their entries (#2011, lib/discovery-lists.ts).
+  primeDiscoveryLists(boot.discoveryLists);
+  useEffect(() => setDiscoveryListsFromServer(boot.discoveryLists), [boot.discoveryLists]);
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts): the editor's "> " rule.
   useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
   // Google embeds (#1095, lib/embed-consent.ts): allowed, and "always load".

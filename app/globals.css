@@ -26441,6 +26441,30 @@ h3 .block-reactions {
   grid-row: 1 / span 2;
 }
 
+/* As links (#2011): one line each, the sentence as the link's title. */
+.unlinked-mentions .unlinked-links {
+  gap: 2px;
+}
+.unlinked-mentions .unlinked-links li {
+  padding: 2px 0;
+  border: 0;
+}
+.unlinked-mentions .unlinked-links li .button {
+  grid-row: 1;
+}
+/* In the text as a block (#2011): printed with it, without "Verlinken". */
+.page-list-view .unlinked-mentions {
+  margin: 0;
+}
+@media print {
+  .page-list-view .unlinked-mentions {
+    display: block !important;
+  }
+  .page-list-view .unlinked-mentions .button {
+    display: none;
+  }
+}
+
 /* Web clipper. */
 .share-target-mode {
   display: flex;
@@ -38076,14 +38100,39 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     min-height: 44px;
   }
 }
-.related-pages.foldable ul[hidden] {
+:is(.related-pages-body, .discovery-group-body)[hidden] {
   display: none;
 }
 /* Printed: the list in full. */
 @media print {
-  .related-pages.foldable ul[hidden] {
-    display: grid;
+  :is(.related-pages-body, .discovery-group-body)[hidden] {
+    display: block;
   }
+}
+/* The entries in groups by space or database (#2011,
+   components/discovery-groups.tsx): each folds like the list around it,
+   its entries set in below its name. */
+.discovery-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.discovery-group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.discovery-group-body {
+  padding-inline-start: 19px;
+}
+/* A record's lists below its content instead of its properties (#2011). */
+.record-lists-bottom {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--border);
+}
+.record-lists-bottom:empty {
+  display: none;
 }
 /* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
    with the same chevron, in the look of "Nicht verlinkte Erwähnungen"

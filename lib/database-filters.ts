@@ -68,7 +68,7 @@ export const filterSchema = z
     value: z
       .string()
       .max(500)
-      .describe("Date comparisons also take a moving date, worked out anew every day in `timeZone`: @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @week_end, @month_start, @month_end, @year_start, @year_end"),
+      .describe("Moving dates (daily, in `timeZone`): @today, @yesterday, @tomorrow, @today+7, @today-30, @week_start, @month_start, @year_start, …_end"),
     timeZone: z
       .string()
       .min(1)

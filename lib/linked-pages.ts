@@ -15,13 +15,18 @@
 //   database (data-linked-source="<id>");
 // - the "Unterseiten" block without a tag filter (data-sub-pages): it lists
 //   every sub-page in the text already (`all`).
-export type LinkedPages = { ids: ReadonlySet<string>; all: boolean };
-export const NOTHING_LINKED: LinkedPages = { ids: new Set(), all: false };
+// `lists`: "Verlinkt von" ("backlinks") and "Nicht verlinkte Erwähnungen"
+// ("mentions") as blocks in the text (#2011, lib/page-blocks.ts); the panel
+// below the page or record does not repeat them.
+export type LinkedPages = { ids: ReadonlySet<string>; all: boolean; lists: ReadonlySet<string> };
+export const NOTHING_LINKED: LinkedPages = { ids: new Set(), all: false, lists: new Set() };
 
 const PAGE_REF = /#page=([A-Za-z0-9_-]+)((?:&amp;|&)[^"'\s<>]*)?/g;
 const BOARD = /data-whiteboard="([A-Za-z0-9_-]+)"/g;
 const LINKED_VIEW = /data-linked-source="([A-Za-z0-9_-]+)"/g;
 const SUB_PAGES_BLOCK = /data-sub-pages=("([^"]*)"|'([^']*)')/g;
+
+const LIST_BLOCK = /data-recent-pages=["'][^"'>]*?(?:&quot;|")list(?:&quot;|"):(?:&quot;|")(backlinks|mentions)(?:&quot;|")/g;
 
 const unescape = (value: string) => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
@@ -47,18 +52,20 @@ export function linkedPages(html: string | null | undefined): LinkedPages {
         all = true;
       }
     }
-  return { ids, all };
+  const lists = new Set<string>();
+  if (text.includes("data-recent-pages=")) for (const m of text.matchAll(LIST_BLOCK)) lists.add(m[1]);
+  return { ids, all, lists };
 }
 
 export const sameLinked = (a: LinkedPages, b: LinkedPages) =>
-  a.all === b.all && a.ids.size === b.ids.size && [...a.ids].every((id) => b.ids.has(id));
+  a.all === b.all && a.ids.size === b.ids.size && a.lists.size === b.lists.size && [...a.ids].every((id) => b.ids.has(id)) && [...a.lists].every((list) => b.lists.has(list));
 
 // The sub-pages the automatic list shows for a choice: all of them, those
 // the text does not point to, or none.
 export function listedSubPages<T extends { id: string }>(
   children: readonly T[],
   pref: "all" | "unlinked" | "hide",
-  linked: LinkedPages,
+  linked: Pick<LinkedPages, "ids" | "all">,
 ): T[] {
   if (pref === "hide") return [];
   if (pref === "all") return [...children];
