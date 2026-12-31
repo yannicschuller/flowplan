@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 // page shows the phone tools (#1013, #1605, components/database-phone.tsx):
 // view chips instead of the tabs, one row of tools (Suchen, Filter,
 // Sortieren, Gruppieren) whose sheets replace the toolbar's chips, and the
-// bottom bar's "+" instead of "Neu" (#1606) – the table's own "Neue Zeile"
+// bottom bar's "+" instead of "Neu" (#1606) – the table's own "Neuer Eintrag"
 // stays. The specs run with the real table on phones (playwright.config.ts).
 
 // The views' tabs, or on a phone its view chips: find a view
@@ -21,11 +21,11 @@ export async function showsPhoneTools(page: Page) {
   return (await page.locator(".phone-tool-row").count()) > 0;
 }
 
-// "Neu" in the toolbar; with the phone tools the table's "Neue Zeile" –
+// "Neu" in the toolbar; with the phone tools the table's "Neuer Eintrag" –
 // both create a record and open it.
 export async function newRecordButton(page: Page) {
   return (await showsPhoneTools(page))
-    ? page.locator(".data-table").getByRole("button", { name: "Neue Zeile", exact: true })
+    ? page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true })
     : page.getByRole("button", { name: "Neu", exact: true }).first();
 }
 

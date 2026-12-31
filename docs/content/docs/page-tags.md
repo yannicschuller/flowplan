@@ -116,9 +116,9 @@ Nichts davon lässt sich rückgängig machen. Ein Assistent kann dasselbe [über
 
 ### Farbe und Symbol eines Tags {since=0.13.4}
 
-Jeder Tag hat eine der neun Farben, die auch Auswahl-Optionen haben. Dazu kann er ein **Symbol** bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seiten-Icons. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche.
+Jeder Tag hat eine der neun Farben, die auch Auswahl-Optionen haben. Dazu kann er ein **Symbol** bekommen: ein Emoji oder ein Symbol aus derselben Auswahl wie bei Seitensymbolen. Symbole erscheinen im Tag in seiner Farbe, überall, wo Tags stehen: unter dem Seitentitel, in Datenbanken, in der Tag-Ansicht, in der Suche.
 
-- **Beim Anlegen:** Unter **+ Tag** wählst du unter der Liste die Farbe des neuen Tags, in **Einstellungen → Tags & Eigenschaften** neben dem Namen. **Automatisch** ist die Voreinstellung.
+- **Beim Erstellen:** Unter **+ Tag** wählst du unter der Liste die Farbe des neuen Tags, in **Einstellungen → Tags & Eigenschaften** neben dem Namen. **Automatisch** ist die Voreinstellung.
 - **Später:** **Farbe und Symbol** in der Tag-Ansicht (neben dem Namen) oder das Smiley-Symbol in der Zeile des Tags in den Einstellungen. Jede Wahl gilt sofort; **Symbol entfernen** nimmt das Symbol wieder weg. Das dürfen dieselben wie beim Umbenennen.
 - **Automatische Farbe:** Heißt ein Tag wie eine Farbe – „Blau“, „blue“, „Rot“, „grün“, „Lila“, „grau“ und dieselben Wörter in den anderen Sprachen der Oberfläche –, bekommt er diese Farbe, auch beim Import (z. B. aus Obsidian oder Notion). „Braun“ wird Orange. Andere Tags bekommen die Farben reihum.
 - **Gewählte Farben bleiben:** Eine Farbe, die jemand gewählt hat, ändert Flowplan nie – auch nicht beim Umbenennen. Bestehende Tags mit automatischer Farbe und einem Farbnamen bekamen ihre Farbe einmalig beim Update.
@@ -140,7 +140,7 @@ Text, der schon `#Wort` enthält, wird nicht nachträglich zum Chip.
 
 Ein Tag kann ein Pfad mit `/` sein, etwa `Gesundheit/Haut/Ekzem`. Er zählt dann auch als jeder Tag darüber (`Gesundheit/Haut`, `Gesundheit`) – die musst du nicht zusätzlich setzen.
 
-- **Anlegen:** Tipp den Pfad wie jeden Tag. Fehlende Tags darüber legt Flowplan mit an, Leerzeichen um `/` fallen weg. `Gesundheit/` schlägt zuerst die Tags direkt darunter vor.
+- **Erstellen:** Tipp den Pfad wie jeden Tag. Fehlende Tags darüber legt Flowplan mit an, Leerzeichen um `/` fallen weg. `Gesundheit/` schlägt zuerst die Tags direkt darunter vor.
 - **Finden:** `#Gesundheit` in Suche und Sammlungen findet auch `Gesundheit/Haut/Ekzem`, `-#Gesundheit` lässt es weg. Die [Tag-Ansicht](#tag-ansicht) zeigt einen Baum; Zahl und Liste eines Tags enthalten die Tags darunter.
 - **Filtern:** In Datenbanken finden **ist eines von**, **enthält alle** und **ist keines von** auch die Tags darunter; **ist** vergleicht genau.
 - **Anzeigen:** Ab drei Ebenen zeigt ein Chip die letzten zwei (`…/Haut/Ekzem`), den ganzen Pfad im Tooltip.

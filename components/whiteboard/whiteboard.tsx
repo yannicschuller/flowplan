@@ -53,6 +53,7 @@ import {
   Shapes,
   Smiley,
   StackSimple,
+  TextB,
   TextT,
   Trash,
   CopySimple,
@@ -3982,7 +3983,7 @@ export default function Whiteboard({
                 aria-label={t("Fett", "Bold")}
                 onClick={() => set({ bold: !first.bold })}
               >
-                <strong>F</strong>
+                <TextB size={16} />
               </button>
               <Select
                 aria-label={t("Ausrichtung", "Alignment")}
@@ -4182,7 +4183,7 @@ export default function Whiteboard({
             treeEdges().some((e) => e.from === first.id || e.to === first.id) && (
               <>
                 <span className="wb-sep" />
-                <button aria-label={t("Mindmap anordnen", "Arrange mind map")} title={t("Mindmap anordnen (Tab: neuer Zweig, ⌥Enter: Geschwister)", "Arrange mind map (Tab: new branch, ⌥Enter: sibling)")} onClick={() => layoutMindmap(first.id)}>
+                <button aria-label={t("Mindmap anordnen", "Arrange mind map")} title={keyHints.visible ? t(`Mindmap anordnen (Tab: neuer Zweig, ${keyHints.keys("Alt+Enter")}: Geschwister)`, `Arrange mind map (Tab: new branch, ${keyHints.keys("Alt+Enter")}: sibling)`) : t("Mindmap anordnen", "Arrange mind map")} onClick={() => layoutMindmap(first.id)}>
                   <TreeStructure size={16} />
                 </button>
               </>
@@ -4370,6 +4371,11 @@ export default function Whiteboard({
         />
       );
     })();
+  // What a vote button is for: the element's own words, else what it is.
+  const votedName = (item: WhiteboardItem) => {
+    const kinds: Record<string, string> = { sticky: t("Notizzettel", "Sticky note"), shape: t("Form", "Shape"), card: t("Karte", "Card"), text: t("Text", "Text"), image: t("Bild", "Image"), table: t("Tabelle", "Table"), emoji: t("Emoji", "Emoji") };
+    return item.text?.trim() || item.emoji || rowCards.get(item.rowId || "")?.title || kinds[item.type] || item.type;
+  };
   type ToolDef = [Tool, string, React.ReactNode, string];
   const tools: ToolDef[] = [
     ["select", t("Auswählen", "Select"), <Cursor key="s" size={18} />, "V"],
@@ -4439,7 +4445,7 @@ export default function Whiteboard({
           aria-pressed={active}
           aria-expanded={active && toolMenu}
           aria-label={t("Zeichnen", "Draw")}
-          title={t("Zeichnen: Stift (P), Radierer (X), Laserpointer (K)", "Draw: pen (P), eraser (X), laser pointer (K)")}
+          title={t(`Zeichnen: Stift${keyHints.suffix("P")}, Radierer${keyHints.suffix("X")}, Laserpointer${keyHints.suffix("K")}`, `Draw: pen${keyHints.suffix("P")}, eraser${keyHints.suffix("X")}, laser pointer${keyHints.suffix("K")}`)}
           onClick={() => pickTool(shownDraw)}
         >
           {toolBy(shownDraw)[2]}
@@ -4456,7 +4462,7 @@ export default function Whiteboard({
         aria-haspopup={key === "shape" && editable ? "menu" : undefined}
         aria-expanded={TOOL_MENUS.has(key) ? tool === key && toolMenu : undefined}
         aria-label={label}
-        title={`${label} (${shortcut})`}
+        title={label + keyHints.suffix(shortcut)}
         onClick={() => {
           if (key === "shape") shapeFocus.current = true;
           pickTool(key);
@@ -4481,7 +4487,7 @@ export default function Whiteboard({
   // them the menu grew half as wide again over the board.
   const drawChoices: { key: string; label: string; title: string; icon: React.ReactNode; pressed: boolean; run: () => void }[] = drawKeys.flatMap((key) => {
     const [, label, icon, shortcut] = toolBy(key);
-    const choice = { key, label, title: `${label} (${shortcut})`, icon, pressed: tool === key, run: () => chooseTool(key) };
+    const choice = { key, label, title: label + keyHints.suffix(shortcut), icon, pressed: tool === key, run: () => chooseTool(key) };
     if (key !== "pen") return [choice];
     const highlighter = penSettings.mode === "highlighter";
     const marker = t("Textmarker", "Highlighter");
@@ -4513,7 +4519,7 @@ export default function Whiteboard({
   type PanelItem = BoardAction & { shortcut?: string; tool?: Tool };
   const toolItem = (key: Tool): PanelItem => {
     const [, label, icon, shortcut] = toolBy(key);
-    return { key: `tool-${key}`, tool: key, label, title: `${label} (${shortcut})`, icon, shortcut, active: tool === key, pressed: tool === key, run: () => pickTool(key) };
+    return { key: `tool-${key}`, tool: key, label, title: label + keyHints.suffix(shortcut), icon, shortcut, active: tool === key, pressed: tool === key, run: () => pickTool(key) };
   };
   const action = (key: string, label: string, title: string, icon: React.ReactNode, run: () => void, active?: boolean): PanelItem => ({ key, label, title, icon, run, active });
   // One definition for the "+" panel next to the rail and the sheet behind
@@ -4601,14 +4607,14 @@ export default function Whiteboard({
       ]
     : [];
   const moderationActive = meetingActions.some((a) => a.active);
+  const altKey = keyHints.mac ? "⌥" : "Alt";
+  const offWhileHeld = keyHints.visible ? t(` (${altKey} beim Ziehen schaltet es kurz ab)`, ` (${altKey} while dragging turns it off for a moment)`) : "";
   const viewActions: BoardAction[] = [
     {
       key: "snapping",
       label: t("Einrasten", "Snapping"),
-      title: t(
-        "Einrasten: Kanten und Mitten rasten beim Verschieben und beim Ändern der Größe an anderen Elementen ein (⌥ gedrückt halten schaltet es kurz ab)",
-        "Snapping: edges and centres snap to other elements while moving and resizing (hold ⌥ to turn it off for a moment)",
-      ),
+      title:
+        t("Einrasten: Kanten und Mitten rasten beim Verschieben und beim Ändern der Größe an anderen Elementen ein", "Snapping: edges and centres snap to other elements while moving and resizing") + offWhileHeld,
       icon: <Magnet size={16} />,
       active: snapping,
       pressed: snapping,
@@ -4621,7 +4627,7 @@ export default function Whiteboard({
     {
       key: "snap",
       label: t("Am Raster ausrichten", "Snap to grid"),
-      title: t("Am Raster ausrichten (⌥ beim Ziehen schaltet es kurz ab)", "Snap to grid (⌥ while dragging turns it off for a moment)"),
+      title: t("Am Raster ausrichten", "Snap to grid") + offWhileHeld,
       icon: <GridFour size={16} />,
       active: snapGrid,
       pressed: snapGrid,
@@ -5507,7 +5513,7 @@ export default function Whiteboard({
                 key={`vote-${item.id}`}
                 className={`wb-vote${mine ? " mine" : ""}`}
                 style={{ left: s.x - 18, top: s.y - 14 }}
-                aria-label={t(`Stimme für ${item.text || item.type}: ${count}`, `Votes for ${item.text || item.type}: ${count}`)}
+                aria-label={t(`Stimme für ${votedName(item)}: ${count}`, `Votes for ${votedName(item)}: ${count}`)}
                 aria-pressed={mine}
                 disabled={!meta.voting?.active || !editable}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -5637,7 +5643,7 @@ export default function Whiteboard({
                     )
                   }
                 >
-                  +1 Min
+                  {t("+1 Min", "+1 min")}
                 </button>
                 <button
                   aria-label={t("Timer beenden", "Stop timer")}

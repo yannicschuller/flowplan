@@ -1,5 +1,5 @@
 // A new database for a calendar synced both ways (#1752): "Neue Datenbank
-// anlegen" in "Kalender verbinden" (components/calendar-wizard.tsx) sends
+// erstellen" in "Kalender verbinden" (components/calendar-wizard.tsx) sends
 // calendarSync.map with `newDatabase` instead of a database and its view
 // (lib/calendar-sync.ts). Made in that command's transaction: when the sync
 // is refused, there is no database either.

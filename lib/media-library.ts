@@ -228,7 +228,7 @@ export async function mediaLibrary(
     total: shown.length,
     bytes: shown.reduce((sum, i) => sum + i.size, 0),
     // Unused files under the same type and name filter, and those of them
-    // this person may delete ("Delete all unused").
+    // this person may delete ("Move all unused to the trash").
     unused: unused.length,
     unusedDeletable: unused.filter((e) => e.canDelete).length,
     // Files that look like duplicates under the same filter (#947): the

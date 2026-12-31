@@ -38,7 +38,7 @@ Admins also set which features **new accounts** start with ([Features for new ac
 
 ## Where the assistant shows {since=0.13.0}
 
-- **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.16.0}
+- **Any time** under **Settings → Features → Feature assistant → Open assistant …** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.16.0}
 - **For admins** as **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
 
 **Cancel** changes nothing. A new account's introduction only asks one question: what you mainly use Flowplan for ([The introduction](/settings#the-introduction)). {since=0.17.0}
@@ -82,7 +82,7 @@ Admins switch the feature off under **Settings → Instance → AI**, you yourse
 
 ## For the whole instance {since=0.13.0}
 
-Admins open **What does your instance need?** under **Settings → Instance → Name & version → Features → Features of this instance → Open assistant** {since=0.14.1} or from the overview [Set up the instance](/administration#set-up-the-instance) {since=0.17.0}. Two questions join them:
+Admins open **What does your instance need?** under **Settings → Instance → Name & version → Features → Features of this instance → Open assistant …** {since=0.14.1} or from the overview [Set up the instance](/administration#set-up-the-instance) {since=0.17.0}. Two questions join them:
 
 - **Who can sign up on your instance?** Invited people only, or anyone.
 - **Roughly how many people will use it?** Up to 10, up to 100 or more than 100.

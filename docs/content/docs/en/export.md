@@ -6,7 +6,7 @@ keywords: export, markdown, html, word, docx, e-book, epub, jira, confluence
 
 Export pages, databases and whole spaces as Markdown, HTML, Word, PDF or e-book – and as text for Jira and Confluence.
 
-**Page actions → Export**:
+**Page actions → Export …**:
 
 | Format | Content |
 | --- | --- |
@@ -56,7 +56,7 @@ Limits per export: 500 pages, 200,000 records, 250 MB of content (at most 200 MB
 
 Three more formats for handbooks, reports and everything that is read or edited outside Flowplan. All three start from the same cleaned page content as the Markdown export and respect read permissions in the same way: they contain only what you may read – other people's private records, PIN-locked journals and pictures from pages you may not open stay out (a note stands in for such a picture, and a link to an inaccessible page becomes plain text).
 
-**As Word (.docx)** – **Page actions → Export → As Word (.docx)**, for a database also via **Export** in the toolbar, for a single record via **⋯ → More → Export as Word (.docx)** in the record's header {since=0.18.0}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
+**As Word (.docx)** – **Page actions → Export … → As Word (.docx)**, for a database also via **Export** in the toolbar, for a single record via **⋯ → More → Export as Word (.docx)** in the record's header {since=0.18.0}. The file is written by Flowplan itself, without a Word library, and opens in Word, LibreOffice and Pages:
 
 - Headings (as Word heading styles, so the navigation pane works), paragraphs with alignment, **bold**, *italic*, underline, strikethrough, code, highlights, text colour, superscript and subscript, links.
 - Bulleted and numbered lists, also nested, tasks with ☐/☑ and their due date.
@@ -68,9 +68,9 @@ Three more formats for handbooks, reports and everything that is read or edited 
 - A database becomes a table of all records followed by every record's document; a single record starts with its properties as a table.
 - Not included: whiteboards, embedded videos, audio, PDFs, link cards and linked databases (they stay links to Flowplan), function plots and metrics (a note), comments and versions.
 
-**As PDF (with sub-pages)** – **Page actions → Export → As PDF (with sub-pages)**: the page with all accessible sub-pages (can be turned off) becomes a print view with a cover, a table of contents and every page as a numbered chapter on a new page; links between the pages jump within the document. As with **Print / PDF**, the browser's print dialog opens – **save as PDF** there. Home screen apps on iPhone and iPad open the view in Safari as usual. Whiteboards come along as pictures, databases as a table with the records' documents. Before the print dialog you can choose the title page, table of contents, cover images, page numbers, paper size, fonts and links ([print options](/print-and-pdf#print-and-pdf)). Chrome and Edge put page numbers in the footer; page numbers in the table of contents appear only in renderers that know `target-counter` (Prince, Paged.js). For scripts: `GET /api/export/pdf?page=<id>&children=1` returns the HTML of the print view.
+**As PDF (with sub-pages)** – **Page actions → Export … → As PDF (with sub-pages)**: the page with all accessible sub-pages (can be turned off) becomes a print view with a cover, a table of contents and every page as a numbered chapter on a new page; links between the pages jump within the document. As with **Print / PDF**, the browser's print dialog opens – **save as PDF** there. Home screen apps on iPhone and iPad open the view in Safari as usual. Whiteboards come along as pictures, databases as a table with the records' documents. Before the print dialog you can choose the title page, table of contents, cover images, page numbers, paper size, fonts and links ([print options](/print-and-pdf#print-and-pdf)). Chrome and Edge put page numbers in the footer; page numbers in the table of contents appear only in renderers that know `target-counter` (Prince, Paged.js). For scripts: `GET /api/export/pdf?page=<id>&children=1` returns the HTML of the print view.
 
-**As e-book (.epub)** – **Page actions → Export → As e-book (.epub)**: the page with its sub-pages as EPUB 3 – every page a chapter, the table of contents nested like the page tree, pictures and whiteboards as resources, links between the pages within the book, footnotes at the end of each chapter. Suitable for Apple Books, Kindle (after conversion), Calibre, Thorium and other readers. For scripts: `GET /api/export/epub?page=<id>&children=1`.
+**As e-book (.epub)** – **Page actions → Export … → As e-book (.epub)**: the page with its sub-pages as EPUB 3 – every page a chapter, the table of contents nested like the page tree, pictures and whiteboards as resources, links between the pages within the book, footnotes at the end of each chapter. Suitable for Apple Books, Kindle (after conversion), Calibre, Thorium and other readers. For scripts: `GET /api/export/epub?page=<id>&children=1`.
 
 Limits: 200 pages per PDF or EPUB export, 5,000 records, 100 MB of attachments (files over 25 MB are left out). Database tables with more than 200 columns cannot be exported to Word.
 

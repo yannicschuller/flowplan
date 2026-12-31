@@ -47,7 +47,7 @@ Ein CRM ist nur so gut wie seine Kontakte. In einer [Kontakte-Datenbank](/contac
 - **Dubletten**: **Kontakte → Dubletten finden** zeigt Einträge mit gleicher E-Mail, gleicher Telefonnummer oder ähnlichem Namen und führt sie zusammen – je Eigenschaft der Wert, den du wählst; Kommentare, Verlauf (auch Anrufe, Notizen und angehängte Mails), Text und Relationen (etwa zu Deals) kommen zum bleibenden Eintrag ([Dubletten finden und zusammenführen](/contacts#dubletten-finden-und-zusammenfuehren)).
 - **Auf dem Telefon**: **Kontakte → Als Adressbuch abonnieren (CardDAV)** bringt die Kontakte nur lesend in Apple Kontakte, Thunderbird oder DAVx⁵, mit eigenem Passwort und nur den Eigenschaften, die du ankreuzt ([CardDAV](/contacts#als-adressbuch-abonnieren-carddav)).
 
-## Mails am Datensatz {since=0.16.0}
+## Mails am Eintrag {since=0.16.0}
 
 Hat ein Eintrag eine Eigenschaft vom Typ **E-Mail** mit einer Adresse – ein Kontakt, eine Firma –, zeigt er unter seinen Inhalten den Abschnitt **Mail**: die Mails von, an und in Kopie an diese Adressen, die neuesten zuerst. Mehrere E-Mail-Eigenschaften (oder mehrere Adressen in einer, durch Komma getrennt) zählen alle.
 
@@ -58,11 +58,11 @@ Hat ein Eintrag eine Eigenschaft vom Typ **E-Mail** mit einer Adresse – ein Ko
 
 Den Abschnitt sehen Personen, für die der [Mail-Client](/mail-client) eingeschaltet ist. Angehängte Mails sehen alle mit Zugriff auf den Eintrag auch im **Verlauf**.
 
-## Verlauf am Datensatz {since=0.16.0}
+## Verlauf am Eintrag {since=0.16.0}
 
 Über den Kommentaren jedes Eintrags wählst du **Kommentare**, **Aktivität** oder **Verlauf**. Der **Verlauf** zeigt alles, was mit dem Eintrag geschah, nach Tagen und in zeitlicher Reihenfolge:
 
-- die **Mails** mit seinen Adressen – live aus deinen entsperrten Postfächern, wie im Abschnitt [Mail](#mails-am-datensatz) – und die angehängten,
+- die **Mails** mit seinen Adressen – live aus deinen entsperrten Postfächern, wie im Abschnitt [Mail](#mails-am-eintrag) – und die angehängten,
 - **Serienmails**, die an den Eintrag gingen, mit Betreff und wer sie geschickt hat,
 - **Anrufe**, **Treffen** und **Notizen**, die jemand festgehalten hat,
 - **Termine** und **Aufgaben** anderer Datenbanken, die den Eintrag verknüpfen: Einträge mit einem Datum und einer [Relation](/properties-and-formulas) zu ihm, etwa Termine aus einem Kalender. Hat ihre Datenbank eine Regel für „erledigt“ (eine Status-Eigenschaft mit „Erledigt“ oder eine Checkbox „Erledigt“), gelten sie als Aufgaben,
@@ -100,36 +100,36 @@ Was dir zugewiesen ist, siehst du, sobald du Mail entsperrst: als Hinweis und im
 
 Eine **Vorlage** ist ein Textbaustein mit Betreff. Du legst sie in den **Mail-Einstellungen → Textbausteine** an: Name, **Betreff (macht daraus eine Vorlage)** und Text. Beim Schreiben fügst du sie wie jeden Textbaustein ein (`/` und der Name oder **Textbaustein einfügen**); ein leerer Betreff wird dabei mit dem der Vorlage gefüllt.
 
-Betreff und Text können **Platzhalter** aus dem Datensatz des Empfängers enthalten:
+Betreff und Text können **Platzhalter** aus dem Eintrag des Empfängers enthalten:
 
 - `{Vorname}`, `{Firma}` oder jede andere Eigenschaft der Datenbank, mit ihrem Namen in geschweiften Klammern. Groß- und Kleinschreibung zählen nicht.
 - `{Vorname|zusammen}` setzt „zusammen“ ein, wenn der Wert leer ist.
 - Auswahl und Mehrfachauswahl werden mit Komma verbunden, Daten in deiner Sprache geschrieben, Personen mit ihrem Namen, Kontrollkästchen als „ja“ oder „nein“. Verknüpfungen, Rollups und Formeln bleiben leer – nimm dafür einen Ersatz.
 
-Beim normalen Schreiben kommen die Werte aus der Datenbank, die unter **Kontakte aus Datenbank** gewählt ist (siehe [Mail-Client](/mail-client#signatur-textbausteine-und-kontakte)): Hat die Mail genau einen Empfänger mit einem Datensatz dort, werden die Platzhalter gefüllt, sonst gelten beim Senden die Ersatztexte.
+Beim normalen Schreiben kommen die Werte aus der Datenbank, die unter **Kontakte aus Datenbank** gewählt ist (siehe [Mail-Client](/mail-client#signatur-textbausteine-und-kontakte)): Hat die Mail genau einen Empfänger mit einem Eintrag dort, werden die Platzhalter gefüllt, sonst gelten beim Senden die Ersatztexte.
 
 ## Serienmail an eine Ansicht {since=0.16.0}
 
-In einer Datenbank mit einer E-Mail-Eigenschaft sendet **An diese Ansicht senden …** (das Briefsymbol in der Leiste der Ansicht) jedem Datensatz der Ansicht eine eigene Mail – gefiltert, sortiert und durchsucht wie sie gerade ist. Niemand steht mit anderen in An oder Cc.
+In einer Datenbank mit einer E-Mail-Eigenschaft sendet **An diese Ansicht senden …** (das Briefsymbol in der Leiste der Ansicht) jedem Eintrag der Ansicht eine eigene Mail – gefiltert, sortiert und durchsucht wie sie gerade ist. Niemand steht mit anderen in An oder Cc.
 
 1. Ist Mail gesperrt, entsperrst du sie im Dialog mit deiner Mail-Passphrase oder einem Passkey.
 2. Wähle das Konto unter **Von**, bei mehreren E-Mail-Eigenschaften die mit der Adresse, und eine **Vorlage** oder schreib Betreff und Text. Die Knöpfe unter dem Text fügen die Eigenschaften als Platzhalter ein.
 3. Die **Vorschau** zeigt die Mail jeder Person, mit den Pfeilen blätterst du durch. Unbekannte Platzhalter halten das Senden auf; der Dialog sagt auch, bei wie vielen Personen ein Platzhalter ohne Ersatz leer bleibt.
 4. **An … Personen senden** startet. Ein Fortschritt zeigt, wie viele draußen sind; **Anhalten** beendet den Lauf, der Rest bekommt keine Mail.
 
-Gesendet wird von **deinem Browser über dein eigenes Mailkonto**, solange der Tab offen ist; eine Kopie landet wie gewohnt in „Gesendet“. Der Server sieht weder Text noch Mails. Nach jeder gesendeten Mail notiert Flowplan beim Datensatz **Betreff, Zeitpunkt und wer sie geschickt hat** – das sehen alle, die den Datensatz lesen dürfen.
+Gesendet wird von **deinem Browser über dein eigenes Mailkonto**, solange der Tab offen ist; eine Kopie landet wie gewohnt in „Gesendet“. Der Server sieht weder Text noch Mails. Nach jeder gesendeten Mail notiert Flowplan beim Eintrag **Betreff, Zeitpunkt und wer sie geschickt hat** – das sehen alle, die den Eintrag lesen dürfen.
 
 ### Grenzen {since=0.16.0}
 
 - **Höchstens 200 Empfänger je Lauf** und wenige Läufe pro Stunde. Zeigt die Ansicht mehr, filtere sie.
 - Zwischen zwei Mails liegt eine **Pause**, 10 Sekunden voreingestellt (2 bis 600). Viele Anbieter begrenzen, wie viele Mails pro Minute oder Tag hinausgehen dürfen.
 - Nach drei Fehlern in Folge hält der Lauf an; fehlgeschlagene Adressen stehen in der Liste.
-- Übersprungen werden Datensätze ohne gültige Adresse, doppelte Adressen und Abgemeldete.
+- Übersprungen werden Einträge ohne gültige Adresse, doppelte Adressen und Abgemeldete.
 - Die Ansicht braucht Bearbeitungsrechte; verschlüsselte Datenbanken senden keine Serienmails.
 
 ## Abmelden {since=0.16.0}
 
-Jede Serienmail endet mit einer **Abmeldezeile** (Pflicht, der Text ist änderbar) und einem persönlichen Link. Die Mail trägt dazu den Kopf `List-Unsubscribe` für das Abmelden mit einem Klick im Mailprogramm. Wer den Link öffnet und **Abmelden** drückt, wird abgemeldet: Flowplan setzt beim Datensatz das Kontrollkästchen, das du im Dialog unter **Abmeldungen ankreuzen in** gewählt hast – ohne eines legt der erste Lauf die Eigenschaft **Abgemeldet** an. Angekreuzte Datensätze und abgemeldete Adressen überspringt jeder weitere Lauf. Das Häkchen entfernst du wie jedes andere, wenn jemand wieder Mails möchte.
+Jede Serienmail endet mit einer **Abmeldezeile** (Pflicht, der Text ist änderbar) und einem persönlichen Link. Die Mail trägt dazu den Kopf `List-Unsubscribe` für das Abmelden mit einem Klick im Mailprogramm. Wer den Link öffnet und **Abmelden** drückt, wird abgemeldet: Flowplan setzt beim Eintrag das Kontrollkästchen, das du im Dialog unter **Abmeldungen ankreuzen in** gewählt hast – ohne eines legt der erste Lauf die Eigenschaft **Abgemeldet** an. Angekreuzte Einträge und abgemeldete Adressen überspringt jeder weitere Lauf. Das Häkchen entfernst du wie jedes andere, wenn jemand wieder Mails möchte.
 
 Es gibt kein Öffnungs-Tracking: Flowplan erfährt nicht, wer eine Mail gelesen hat.
 
@@ -140,9 +140,9 @@ Kommt eine Kalendereinladung (`.ics`) per Mail, übernimmt **In Kalender überne
 Der Dialog listet den Organisator und die Teilnehmer der Einladung, ohne deine eigenen Adressen und ohne Räume:
 
 - Wer mit derselben Mailadresse in der Kontakte-Datenbank steht (in einer Eigenschaft vom Typ E-Mail), ist angehakt und wird mit dem neuen Termin verknüpft. Nimm den Haken weg, wenn jemand nicht dazugehören soll.
-- Wer noch kein Kontakt ist, wird mit **Als Kontakt anlegen** zum neuen Eintrag mit Name und Mailadresse – und ist dann ebenfalls angehakt.
+- Wer noch kein Kontakt ist, wird mit **Als Kontakt hinzufügen** zum neuen Eintrag mit Name und Mailadresse – und ist dann ebenfalls angehakt.
 
-Verknüpft wird über eine Relation der Termin-Datenbank zur Kontakte-Datenbank. Gibt es keine, legt **Eigenschaft „Kontakte“ anlegen** sie an (dafür musst du die Datenbank bearbeiten dürfen); bei mehreren wählst du unter **Verknüpfen über**. Der Termin steht danach bei jedem verknüpften Kontakt unter **Verknüpft von** (siehe [Datenbanken](/databases)) und in seinem Verlauf.
+Verknüpft wird über eine Relation der Termin-Datenbank zur Kontakte-Datenbank. Gibt es keine, kommt sie mit **Eigenschaft „Kontakte“ erstellen** dazu (dafür musst du die Datenbank bearbeiten dürfen); bei mehreren wählst du unter **Verknüpfen über**. Der Termin steht danach bei jedem verknüpften Kontakt unter **Verknüpft von** (siehe [Datenbanken](/databases)) und in seinem Verlauf.
 
 Nur der Eintrag mit Titel, Zeit und den verknüpften Kontakten kommt auf den Server – die Mail und die Einladung selbst nicht. Dem Absender wird nicht geantwortet.
 

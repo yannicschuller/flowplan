@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { Modal, api } from "../ui";
 import { LibraryIcon } from "../library-icons";
-import { iconColors, iconLibrary, libraryIconValue } from "@/lib/icon-library";
+import { iconColors, libraryIconValue } from "@/lib/icon-library";
+import { iconColorLabel, libraryIconNames } from "../icon-names";
 
 type Result = { id: string; title: string; thumbnail: string; url: string; width: number; height: number; credit: string; gif?: boolean };
 // Whether the server offers GIFs (asked once per page load).
@@ -66,10 +67,7 @@ export function MediaSearch({
       setBusy("");
     }
   };
-  const needle = iconQuery.trim().toLocaleLowerCase("de");
-  const icons = Object.entries(iconLibrary).filter(
-    ([name, words]) => !needle || name.toLowerCase().includes(needle) || words.includes(needle),
-  );
+  const icons = libraryIconNames(t, iconQuery);
   return (
     <Modal open={open} onClose={onClose} title={title || t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
       <div className="journal-layout" role="tablist" aria-label={t("Art", "Kind")}>
@@ -157,14 +155,14 @@ export function MediaSearch({
             <input aria-label={t("Symbole suchen", "Search icons")} placeholder={t("Symbol suchen …", "Search icon …")} value={iconQuery} onChange={(e) => setIconQuery(e.target.value)} />
           </div>
           <div className="wb-icon-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>
-            {iconColors.map(([name, value]) => (
+            {iconColors.map(([, value]) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
                 aria-checked={color === value}
-                aria-label={name}
-                title={name}
+                aria-label={iconColorLabel(value, t)}
+                title={iconColorLabel(value, t)}
                 className={color === value ? "active" : ""}
                 style={{ background: value }}
                 onClick={() => setColor(value)}
@@ -172,8 +170,8 @@ export function MediaSearch({
             ))}
           </div>
           <div className="wb-icon-grid">
-            {icons.map(([name]) => (
-              <button key={name} type="button" aria-label={t(`Symbol ${name}`, `Icon ${name}`)} title={name} onClick={() => onIcon?.(libraryIconValue(name, color))}>
+            {icons.map(({ name, label, words }) => (
+              <button key={name} type="button" aria-label={t(`Symbol ${label}`, `Icon ${label}`)} title={words} onClick={() => onIcon?.(libraryIconValue(name, color))}>
                 <LibraryIcon value={libraryIconValue(name, color)} size={26} />
               </button>
             ))}

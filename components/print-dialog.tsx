@@ -101,7 +101,7 @@ export function PrintOptionsForm({ options, onChange, kind, file }: { options: P
     <div className="print-options-form">
       <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
         <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
-        {page && !file && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
+        {page && !file && <Check label={t("Symbol", "Icon")} checked={options.icon} onChange={set("icon")} />}
         {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
         {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
         {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}

@@ -1,10 +1,10 @@
 ---
-keywords: Dokumentvorlage, Seitenvorlage, Datensatzvorlage, Vorlage bearbeiten, Vorlage, Template, Tagesvorlage, Platzhalter
+keywords: Dokumentvorlage, Seitenvorlage, Eintragsvorlage, Datensatzvorlage, Vorlage bearbeiten, Vorlage, Template, Tagesvorlage, Platzhalter
 ---
 
 # Vorlagen
 
-Vorlagen sind gespeicherte Seiten – Dokumente, Datenbanken oder ganze Seitenbäume –, aus denen neue Seiten entstehen. Dazu kommen Datensatzvorlagen innerhalb einer Datenbank.
+Vorlagen sind gespeicherte Seiten – Dokumente, Datenbanken oder ganze Seitenbäume –, aus denen neue Seiten entstehen. Dazu kommen Eintragsvorlagen innerhalb einer Datenbank.
 
 Mehr Vorlagen – aus der Community und offizielle von Flowplan, auch für Workflows, Whiteboards, Erscheinungsbilder und automatische Links – findest du im [Flowplan Marketplace](https://marketplace.flowplan.org).
 
@@ -51,7 +51,7 @@ Ein Stapel als Vorlage – eingebaut, gespeichert, exportiert oder aus dem Marke
 
 ::: steps
 
-1. Auf einer Seite **Seitenaktionen → Als Vorlage speichern**.
+1. Auf einer Seite **Seitenaktionen → Als Vorlage speichern …**.
 2. Name, Kategorie und Sichtbarkeit wählen:
    - **Nur für mich**,
    - **Arbeitsbereich**: alle Mitglieder dieses Arbeitsbereichs,
@@ -69,7 +69,7 @@ Wie [Tags und Eigenschaften](/page-tags#geltungsbereich-arbeitsbereich-oder-bere
 - **Eine Vorlage aus einem anderen Bereich verwenden:** Bringt sie Tags oder Eigenschaften ihres Bereichs mit, fragt ein Zwischenschritt für jede: **zuordnen** (zu einem gleichnamigen oder anderen Tag bzw. einer Eigenschaft gleichen Typs im Zielbereich), **kopieren** (in den Zielbereich, Voreinstellung ohne gleichnamigen) oder **entfernen**.
 - **Kopieren** legt eine Kopie der Vorlage für einen anderen Bereich (oder den Arbeitsbereich) an – mit demselben Zwischenschritt; kopierte Tags und Eigenschaften entstehen dabei gleich im Zielbereich. **Bearbeiten → Gilt** verschiebt die Vorlage selbst dorthin.
 
-Vorlagen speichern eigene Kopien der Dateien und bleiben verwendbar, auch wenn die Quellseite gelöscht wird. Auch die [Tags und Eigenschaftswerte](/page-tags#tags-und-eigenschaften) der Seite kommen mit; neue Seiten aus der Vorlage bekommen sie (fehlende Tags werden angelegt). Datenbank-Vorlagen enthalten Ansichten, Einträge samt Inhalten, Datensatzvorlagen und die Formulargestaltung. Vorlagen lassen sich umbenennen, privat oder geteilt schalten und in den Papierkorb legen. Im **Vorlagen-Papierkorb** holt **Wiederherstellen** eine Vorlage zurück, **Endgültig löschen** löscht sie samt ihren Dateien, und **Vorlagen-Papierkorb leeren** löscht alle, die du verwalten darfst (deine eigenen; als Eigentümer alle des Arbeitsbereichs; Vorlagen für alle Arbeitsbereiche nur Admins). Bereits erstellte Seiten bleiben erhalten. Nach der [Papierkorb-Frist](/pages-and-spaces#papierkorb) (Standard 30 Tage) werden Vorlagen im Papierkorb automatisch gelöscht.
+Vorlagen speichern eigene Kopien der Dateien und bleiben verwendbar, auch wenn die Quellseite gelöscht wird. Auch die [Tags und Eigenschaftswerte](/page-tags#tags-und-eigenschaften) der Seite kommen mit; neue Seiten aus der Vorlage bekommen sie (fehlende Tags werden angelegt). Datenbank-Vorlagen enthalten Ansichten, Einträge samt Inhalten, Eintragsvorlagen und die Formulargestaltung. Vorlagen lassen sich umbenennen, privat oder geteilt schalten und in den Papierkorb legen. Im **Vorlagen-Papierkorb** holt **Wiederherstellen** eine Vorlage zurück, **Endgültig löschen** löscht sie samt ihren Dateien, und **Vorlagen-Papierkorb leeren** löscht alle, die du verwalten darfst (deine eigenen; als Eigentümer alle des Arbeitsbereichs; Vorlagen für alle Arbeitsbereiche nur Admins). Bereits erstellte Seiten bleiben erhalten. Nach der [Papierkorb-Frist](/pages-and-spaces#papierkorb) (Standard 30 Tage) werden Vorlagen im Papierkorb automatisch gelöscht.
 
 Eigene Dokument- und Datenbankvorlagen kannst du im [Marketplace](/marketplace) veröffentlichen (**Im Marketplace veröffentlichen …** in der Zeile der Vorlage). Vorlagen aus dem Marketplace übernimmst du mit **In Flowplan öffnen** dort oder als `.flowplan-template`-Datei über **Vorlage importieren**.
 
@@ -84,13 +84,13 @@ Bereits aus der Vorlage erstellte Seiten ändern sich nicht. Den Inhalt ändern 
 
 ### Platzhalter in Seitenvorlagen {since=0.12.3}
 
-Auch eine eigene Dokumentvorlage kann [Platzhalter](#platzhalter) enthalten – wie eine Datensatzvorlage, nur ohne Datenbank. Erstellst du über **Neue Seite** eine Seite aus der Vorlage, setzt Flowplan einmal die Werte ein: im Titel, in Überschriften, im Text, in Tabellen und Hinweisen sowie in Text-Eigenschaften. Beispiel: eine Vorlage „Kickoff {{Kunde}}“ mit der Eigenschaft *Kunde* = „ACME“ ergibt die Seite „Kickoff ACME“.
+Auch eine eigene Dokumentvorlage kann [Platzhalter](#platzhalter) enthalten – wie eine Eintragsvorlage, nur ohne Datenbank. Erstellst du über **Neue Seite** eine Seite aus der Vorlage, setzt Flowplan einmal die Werte ein: im Titel, in Überschriften, im Text, in Tabellen und Hinweisen sowie in Text-Eigenschaften. Beispiel: eine Vorlage „Kickoff {{Kunde}}“ mit der Eigenschaft *Kunde* = „ACME“ ergibt die Seite „Kickoff ACME“.
 
 - **`{{Eigenschaft}}`** – der Wert einer [Eigenschaft](/page-tags#tags-und-eigenschaften), wie ihn die Vorlage mitbringt. Groß- und Kleinschreibung spielen keine Rolle.
 - **`{{Titel}}`** ist der Titel, den du im Dialog **Neue Seite** vergibst (ohne einen der Name der Vorlage). **`{{Heute}}`** (auch `{{Datum}}`), **`{{Jetzt}}`**, **`{{Ersteller}}`** und **`{{Ich}}`** (wer die Seite erstellt) sowie **`{{Bereich}}`** (der Bereich der neuen Seite) sind eingebaut, ebenso die englischen Namen (`{{Title}}`, `{{Today}}`, `{{Now}}`, `{{Creator}}`, `{{Me}}`, `{{Space}}`). Heißt eine Eigenschaft genauso, gilt die Eigenschaft.
 - Im Entwurf einer Vorlage (**Inhalt bearbeiten**) setzt das Symbol **{ }** in der Leiste oben Platzhalter an der Schreibmarke ein; dort bleiben sie stehen.
 
-Es gelten dieselben Regeln wie bei Datensatzvorlagen: Werte erscheinen als reiner Text, leere Eigenschaften ergeben leeren Text, unbekannte Platzhalter bleiben stehen. Die Werte werden nur beim Erstellen eingesetzt – ändert sich später eine Eigenschaft, bleibt der Text, wie er ist.
+Es gelten dieselben Regeln wie bei Eintragsvorlagen: Werte erscheinen als reiner Text, leere Eigenschaften ergeben leeren Text, unbekannte Platzhalter bleiben stehen. Die Werte werden nur beim Erstellen eingesetzt – ändert sich später eine Eigenschaft, bleibt der Text, wie er ist.
 
 ### Eigenschaftswerte beim Erstellen {since=0.13.2}
 
@@ -104,15 +104,15 @@ Bringt die gewählte Vorlage [Eigenschaften](/page-tags#tags-und-eigenschaften) 
 
 Über die [API](/openapi) nimmt `page.create` die Werte im Feld `properties` (nach Eigenschafts-ID oder Name), `template.properties` nennt die Eigenschaften einer Vorlage. Ohne `properties` bleibt alles wie bisher.
 
-**Seitenvorlagen und Datensatzvorlagen:** Seitenvorlagen (Dokumente, Datenbanken) erstellen ganze Seiten – gespeichert über **Seitenaktionen → Als Vorlage speichern**, verwendet bei **Neue Seite**. Datensatzvorlagen gehören zu einer Datenbank und füllen neue Einträge (siehe unten); geändert werden sie mit **Bearbeiten** in der Datenbank.
+**Seitenvorlagen und Eintragsvorlagen:** Seitenvorlagen (Dokumente, Datenbanken) erstellen ganze Seiten – gespeichert über **Seitenaktionen → Als Vorlage speichern …**, verwendet bei **Neue Seite**. Eintragsvorlagen gehören zu einer Datenbank und füllen neue Einträge (siehe unten); geändert werden sie mit **Bearbeiten** in der Datenbank.
 
-## Datensatzvorlagen
+## Eintragsvorlagen
 
-In einer Datenbank öffnet **Datensatzvorlagen** die Vorlagen für Einträge: Eigenschaftswerte und Inhalt werden bei jedem neuen Eintrag übernommen. Eine Vorlage kann Standard sein, sodass **Neu** sie automatisch nutzt.
+In einer Datenbank öffnet **Eintragsvorlagen** die Vorlagen für Einträge: Eigenschaftswerte und Inhalt werden bei jedem neuen Eintrag übernommen. Eine Vorlage kann Standard sein, sodass **Neu** sie automatisch nutzt.
 
 Der Pfeil neben **Neu** zeigt die Vorlagen, ab acht mit Suchfeld. Die Nadel neben einer Vorlage macht sie zum Standard dieser Ansicht: **Neu** nutzt sie dort statt der Standardvorlage der Datenbank, auch in einer [verknüpften Ansicht](/views). Ein zweiter Klick hebt das auf. Auf dem Handy wählst du sie beim Anlegen unter **Vorlage**. {since=0.18.0}
 
-Eine Vorlage entsteht aus einem Eintrag: Inhalt schreiben, dann **Als Vorlage speichern**. Zum Ändern wählst du in **Datensatzvorlagen** bei der Vorlage **Bearbeiten** – ein Entwurf öffnet sich als Eintrag; speichere ihn mit **Als Vorlage speichern** und unter **Speichern als** mit **„…“ ersetzen**. Die Vorlage behält dabei ihre Rolle als Standardvorlage und in Automationen. Den Entwurfseintrag kannst du danach löschen.
+Eine Vorlage entsteht aus einem Eintrag: Inhalt schreiben, dann **Als Vorlage speichern**. Zum Ändern wählst du in **Eintragsvorlagen** bei der Vorlage **Bearbeiten** – ein Entwurf öffnet sich als Eintrag; speichere ihn mit **Als Vorlage speichern** und unter **Speichern als** mit **„…“ ersetzen**. Die Vorlage behält dabei ihre Rolle als Standardvorlage und in Automationen. Den Entwurfseintrag kannst du danach löschen.
 
 ### Platzhalter
 
@@ -144,7 +144,7 @@ Vorhandener Text wird nie überschrieben, ausgefüllte Eigenschaften bleiben; nu
 
 ## Datenbank duplizieren {since=0.18.0}
 
-**Duplizieren** im `…`-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Datensatz- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.
+**Duplizieren** im `…`-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Eintrags- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.
 
 Nicht übernommen wird, was die Datenbank teilt oder verbindet: Freigabelinks, Veröffentlichungen, Berechtigungen, Webhooks, Git- und Issue-Abgleich, Kalender, E-Mail-Eingang sowie Automationen, die Personen benachrichtigen oder Aufgaben anlegen. Das Formular ist zunächst ausgeschaltet, und KI-Eigenschaften aktualisieren sich nicht mehr von selbst. Einträge und Eigenschaften, die du nicht siehst, fehlen in der Kopie.
 
@@ -156,7 +156,7 @@ Unter `/templates` stehen die eingebauten Vorlagen und alle Vorlagen mit der Sic
 
 Im Whiteboard fügt **Vorlagen** eine Retrospektive, ein Kanban, eine Mindmap, eine SWOT-Analyse oder ein Flussdiagramm an der aktuellen Stelle ein.
 
-Eigene Whiteboard-Vorlagen lassen sich unter **Eigene Vorlagen** über das Marketplace-Symbol im [Marketplace](/marketplace) veröffentlichen; hochgeladene Bilder und Datensatzkarten bleiben dabei im Arbeitsbereich.
+Eigene Whiteboard-Vorlagen lassen sich unter **Eigene Vorlagen** über das Marketplace-Symbol im [Marketplace](/marketplace) veröffentlichen; hochgeladene Bilder und Eintragskarten bleiben dabei im Arbeitsbereich.
 
 ## Workflow-Vorlagen
 

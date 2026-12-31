@@ -309,7 +309,7 @@ export function MediaLibrary({
         {usage === "unused" && unusedDeletable > 0 && (
           <button className="button danger compact" disabled={busy} onClick={() => setConfirmUnused(true)}>
             <Trash />
-            {t("Alle unbenutzten löschen", "Delete all unused")}
+            {t("Alle unbenutzten in den Papierkorb …", "Move all unused to the trash …")}
           </button>
         )}
       </div>
@@ -563,7 +563,7 @@ export function MediaLibrary({
       <Modal sheet
         open={confirmUnused}
         onClose={() => !busy && setConfirmUnused(false)}
-        title={t("Alle unbenutzten löschen", "Delete all unused")}
+        title={t("Alle unbenutzten in den Papierkorb", "Move all unused to the trash")}
       >
         <p>
           {unusedDeletable === 1

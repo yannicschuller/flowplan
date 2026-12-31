@@ -10,7 +10,7 @@ Sub-spaces are folders inside a space: with their own pages, their own sub-space
 
 ## Create a sub-space {since=0.13.0}
 
-**Add sub-space** is in the **⋯** menu of every space in the sidebar, in the menu of every sub-space (right click or **⋯**) and on its overview page. Enter a name and choose who has access:
+**Add sub-space …** is in the **⋯** menu of every space in the sidebar, in the menu of every sub-space (right click or **⋯**) and on its overview page. Enter a name and choose who has access:
 
 - **Like “Space”** (the default): everyone who sees the parent space, with the same permissions. Changes there apply here too.
 - **Own access**: only you and whoever you add in the sub-space's settings.
@@ -31,11 +31,11 @@ The sub-spaces of a space stand in the sidebar in an order everyone sees – on 
 Open the menu by right-clicking the sub-space, with **⋯** on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:
 
 - **Open** and **Settings…** (like the gear on the overview page)
-- **New page** and **Add sub-space** in this sub-space
+- **New page** and **Add sub-space …** in this sub-space
 - **Move up** / **Move down**
 - **Expand all** / **Collapse all**: its pages and the sub-spaces below
 - **Copy link**, [Keep offline](/what-works-offline#keep-offline), **Export as Markdown …** and **Publish on the web …** ([publish a whole space](/publishing#publish-a-whole-space)) {since=0.16.0}
-- **Delete** (for whoever manages it), with the same question as below
+- **Move to trash …** (for whoever manages it), with the same question as below
 
 ## Who sees what {since=0.13.0}
 

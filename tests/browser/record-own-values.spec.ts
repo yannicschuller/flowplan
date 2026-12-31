@@ -100,7 +100,7 @@ test("a dialog opened from a record's text has the focus in its field: what is t
   if (info.project.name !== "desktop") return;
   // Opened with a click, too.
   await page.getByRole("button", { name: "Als Vorlage speichern", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Datensatzvorlage speichern" }).getByLabel("Name")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Eintragsvorlage speichern" }).getByLabel("Name")).toBeFocused();
 });
 
 test("a template: {{…}} stays in the draft, a value picked with @ is each new record's own", async ({ page }, info) => {
@@ -111,8 +111,8 @@ test("a template: {{…}} stays in the draft, a value picked with @ is each new 
   const templateId = (await (await page.request.get(`/api/pages/${db}`)).json()).rowTemplates[0].id as string;
   await page.goto(`/#page=${db}`);
   await page.getByRole("button", { name: "Weitere Werkzeuge", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Datensatzvorlagen" }).click();
-  await page.getByRole("dialog", { name: "Datensatzvorlagen" }).getByRole("button", { name: "Bearbeiten", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Eintragsvorlagen" }).click();
+  await page.getByRole("dialog", { name: "Eintragsvorlagen" }).getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(page.getByText("Entwurf einer Vorlage", { exact: false })).toBeVisible({ timeout: 30_000 });
   await editor.click();
   await page.keyboard.type("Von {{Name}} nach @");

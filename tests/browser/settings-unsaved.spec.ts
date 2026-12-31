@@ -37,7 +37,7 @@ test.describe("unsaved input in the settings", () => {
 
     // A dialog: untouched it closes at once, filled in it asks.
     await page.goto("/#settings/instance/rooms");
-    const add = page.getByRole("button", { name: "Raum hinzufügen" }).first();
+    const add = page.getByRole("button", { name: "Raum hinzufügen …" }).first();
     const room = page.getByRole("dialog", { name: "Raum hinzufügen" });
     await add.click({ timeout: LOAD });
     await expect(room).toBeVisible();

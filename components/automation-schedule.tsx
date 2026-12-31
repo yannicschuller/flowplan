@@ -118,9 +118,9 @@ export function CreateActionFields({
     <div className="automation-create">
       <div className="automation-row">
         {typeSelect}
-        <span className={typeSelect ? "automation-word" : undefined}>{typeSelect ? t("aus", "from") : t("Datensatz erstellen aus", "Create a record from")}</span>
-        <Select aria-label={t("Datensatzvorlage", "Record template")} value={action.template} onChange={(e) => onChange({ ...action, template: e.target.value })}>
-          <option value="">{t("leerem Datensatz", "an empty record")}</option>
+        <span className={typeSelect ? "automation-word" : undefined}>{typeSelect ? t("aus", "from") : t("Eintrag erstellen aus", "Create a record from")}</span>
+        <Select aria-label={t("Eintragsvorlage", "Record template")} value={action.template} onChange={(e) => onChange({ ...action, template: e.target.value })}>
+          <option value="">{t("leerem Eintrag", "an empty record")}</option>
           {templates.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
@@ -134,7 +134,7 @@ export function CreateActionFields({
         )}
       </div>
       {!templates.length && (
-        <p className="muted">{t("Vorlagen erstellst du im Menü „…“ unter „Datensatzvorlagen“.", "Create templates in the “…” menu under “Record templates”.")}</p>
+        <p className="muted">{t("Vorlagen erstellst du im Menü „…“ unter „Eintragsvorlagen“.", "Create templates in the “…” menu under “Record templates”.")}</p>
       )}
       {dates.map((f) => {
         const days = action.dates[f.id];

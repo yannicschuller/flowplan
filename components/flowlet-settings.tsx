@@ -6,11 +6,12 @@
 // where a block is inserted (components/flowlet-block.ts).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PencilSimple, Plus, PuzzlePiece, Storefront, Trash, UploadSimple } from "@phosphor-icons/react";
-import { useLocale, useT } from "./i18n";
+import { useT } from "./i18n";
 import { api } from "./ui";
 import { confirmDanger, promptText } from "./confirm-dialog";
 import { FLOWLETS_CHANGED, flowletsChanged, openFlowletEditor } from "./flowlet-editor-open";
 import { showToast } from "./toast";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, SettingRow, StatusBadge, SwitchRow } from "./settings-ui";
 import { grantLabel } from "./flowlet-block";
@@ -48,7 +49,6 @@ const isUpdate = (v: Version, info?: { active: string | null; versions: Version[
 
 export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { workspaceId: string; owner: boolean; marketplace?: MarketplaceClientConfig | null; onError: (message: string) => void }) {
   const t = useT();
-  const locale = useLocale();
   const [flowlets, setFlowlets] = useState<Flowlet[]>([]),
     [state, setState] = useState<{ on: boolean; canCreate: boolean; drafts: Draft[] }>({ on: true, canCreate: false, drafts: [] }),
     [busy, setBusy] = useState(""),
@@ -109,7 +109,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
     }
   };
   const sources: Record<string, string> = { ai: t("mit KI", "with AI") };
-  const day = (at: number) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
+  const day = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { dateStyle: "medium" });
   const upload = async (picked: File, flowletId: string) => {
     setBusy(flowletId || "new");
     try {

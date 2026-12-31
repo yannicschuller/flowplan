@@ -49,7 +49,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 
 - **A page or a record:** in the page actions under **More**, or for a record under **⋯ → Download PDF**.
 - **Records of a database:** **Export → PDF (current view)** takes the view's records with its filters, sorting and search; with records selected the entry reads **PDF of the … selected records**. Every record becomes a chapter with its properties and content.
-- **With sub-pages or a whole space:** **Page actions → Export → As PDF file (.pdf)** (with **Include accessible sub-pages**), or **Space as PDF file (.pdf)** in a space's export.
+- **With sub-pages or a whole space:** **Page actions → Export … → As PDF file (.pdf)** (with **Include accessible sub-pages**), or **Space as PDF file (.pdf)** in a space's export.
 
 The layout is that of the print view: A4 or US Letter, page numbers at the bottom centre, cover image, tags and properties as the print options say. With several pages or records a title page and a table of contents with real page numbers come first; links between the chapters jump within the PDF, and the PDF has bookmarks. Headings, lists, tasks, tables, code with highlighting, formulas, callouts, columns, footnotes, pictures, draw.io and Sankey diagrams and whiteboards come along.
 

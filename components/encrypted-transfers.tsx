@@ -65,7 +65,7 @@ function Job({ job }: { job: SecretJob }) {
           </Names>
           {job.state !== "running" && (
             <button type="button" className="button compact" onClick={() => retryJob(job.id)}>
-              {t("Erneut versuchen", "Retry")}
+              {t("Erneut versuchen", "Try again")}
             </button>
           )}
         </>

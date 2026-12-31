@@ -41,7 +41,7 @@ test("a file above the upload limit is refused at once, with the limit and where
     const panel = page.getByRole("region", { name: "Dateien als Seiten hochladen" });
     const refusal = panel.getByRole("alert");
     await expect(refusal).toContainText("Die Datei ist zu groß: Du kannst Dateien bis 2 MB hochladen.", { timeout: 20_000 });
-    await expect(refusal).toContainText("„Grenzen & Aufbewahrung“");
+    await expect(refusal).toContainText("Einstellungen → Instanz → Grenzen & Aufbewahrung");
     expect(Date.now() - started).toBeLessThan(20_000);
     const after = await (await page.request.get("/api/bootstrap")).json();
     expect((after.pages as { title: string }[]).some((p) => p.title === "Folien")).toBe(false);

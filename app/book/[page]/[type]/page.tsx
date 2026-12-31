@@ -16,7 +16,7 @@ const offerOf = async (params: Props["params"]) => {
 };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const offer = await offerOf(params);
-  return { title: offer ? `${offer.type.name} · ${offer.page.name}` : "Flowplan", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  return { ...(offer && { title: `${offer.type.name} · ${offer.page.name}` }), robots: { index: false, follow: false }, referrer: "no-referrer" };
 }
 
 export default async function Page({ params, searchParams }: Props) {

@@ -5,6 +5,7 @@
 // through props – the caller translates it.
 import { CaretDown, CircleNotch, X } from "@phosphor-icons/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export type ControlSize = "sm" | "md" | "lg";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -63,15 +64,20 @@ export type IconButtonProps = Omit<NativeButton, "aria-label" | "title"> & {
   pressed?: boolean;
   // Marked without being a toggle (the open menu's "⋯", the current tool).
   active?: boolean;
+  // Its key ("Mod+B", "R"): in the tooltip where there is a keyboard, never
+  // in the name.
+  shortcut?: string;
 };
 
-export function IconButton({ label, icon, size = "md", pressed, active = false, type = "button", className, ...rest }: IconButtonProps) {
+export function IconButton({ label, icon, size = "md", pressed, active = false, shortcut, type = "button", className, ...rest }: IconButtonProps) {
+  const keyHints = useKeyboardHints();
   return (
     <button
+      aria-keyshortcuts={shortcut && keyHints.aria(shortcut)}
       {...rest}
       type={type}
       aria-label={label}
-      title={label}
+      title={shortcut ? label + keyHints.suffix(shortcut) : label}
       aria-pressed={pressed}
       data-active={active || pressed || undefined}
       className={cx("ui-icon-button", `ui-size-${size}`, className)}

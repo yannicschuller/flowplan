@@ -47,7 +47,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   await page.goto(`/#page=${warm.document}`);
   await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate((id) => (location.hash = `page=${id}`), warm.database);
-  await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true })).toBeVisible({ timeout: 30_000 });
   await page.evaluate((id) => (location.hash = `page=${id}`), warm.whiteboard);
   await expect(page.locator(".whiteboard").first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate((id) => (location.hash = `page=${id}`), warm.notebook);
@@ -123,7 +123,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   // A database with two records.
   const dbTitle = `Offline-Datenbank ${stamp}`;
   const db = await create(dbTitle, "Datenbank");
-  const newRow = page.getByRole("button", { name: "Neue Zeile" });
+  const newRow = page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true });
   for (let i = 0; i < 2; i++) {
     await newRow.click();
     const entry = page.getByRole("dialog", { name: /^Eintrag „/ });

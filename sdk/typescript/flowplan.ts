@@ -9266,7 +9266,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/time-reports`, { json: body, idempotent: true }, options);
   }
 
-  /** Banners of the administration for the signed-in person — Banners each person sees until they close them (Administration → Maintenance & notices). Not with API tokens: the answer is empty. Answered with `Cache-Control: no-store`. (GET /api/banners) */
+  /** Banners of the administration for the signed-in person — Banners each person sees until they close them (Settings → Instance → Maintenance & notices). Not with API tokens: the answer is empty. Answered with `Cache-Control: no-store`. (GET /api/banners) */
   async listBanners(options?: RequestOptions): Promise<{
     banners: ({
       id?: string;

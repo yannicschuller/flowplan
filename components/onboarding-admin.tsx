@@ -158,12 +158,12 @@ export function AdminSetup({
       <p className="muted small">
         {short ? (
           t(
-            "Das und welche Funktionen die Instanz anbietet, richtest du nach der Einführung in Ruhe ein: unter Administration oder in der Suche mit „Instanz einrichten“.",
-            "Set this up, and which features the instance offers, after the introduction: under Administration or in the search with “Set up the instance”.",
+            "Das und welche Funktionen die Instanz anbietet, richtest du nach der Einführung in Ruhe ein: unter Einstellungen → Instanz oder in der Suche mit „Instanz einrichten“.",
+            "Set this up, and which features the instance offers, after the introduction: under Settings → Instance or in the search with “Set up the instance”.",
           )
         ) : (
           <>
-            {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Administration → Instanz.", "The assistant under Administration → Instance settles which features the instance offers.")}{" "}
+            {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Einstellungen → Instanz → Name & Version.", "The assistant under Settings → Instance → Name & version settles which features the instance offers.")}{" "}
             <button type="button" className="text-button" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
               {t("Assistent öffnen", "Open assistant")}
             </button>

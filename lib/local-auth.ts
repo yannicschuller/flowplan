@@ -571,7 +571,7 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
   }
   // A dormant account goes on: the sign-in then sends its reactivation link
   // instead of a session (lib/dormant-accounts.ts). A locked one stops here.
-  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   if (awaitsConfirmation(account)) {
     const user = await db.one<User>("SELECT * FROM users WHERE id=?", account.user_id);
     if (user && !(await recentlySent(account.user_id))) await sendVerification(user, locale);
@@ -1028,7 +1028,7 @@ export async function passkeyLogin(token: string | undefined, input: unknown, ad
     await attempt.end();
   }
   const account = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", passkey.user_id);
-  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist gesperrt.", "This account is blocked."));
   // Without user verification the passkey is one factor (lib/two-factor.ts
   // afterPasskey): a code may follow.
   return { userId: passkey.user_id, groups: await localGroups(passkey.user_id), userVerified: passkey.userVerified };

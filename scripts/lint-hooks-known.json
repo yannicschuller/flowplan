@@ -82,9 +82,6 @@
     "components/mail/mail-reader.tsx": {
       "exhaustive-deps": 1
     },
-    "components/mail/mail-view.tsx": {
-      "exhaustive-deps": 1
-    },
     "components/my-tasks.tsx": {
       "exhaustive-deps": 3
     },

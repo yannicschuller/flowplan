@@ -85,7 +85,7 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   // An editor of Firma: open, settings, new page, sub-space, moves, link;
   // folding and export under "Mehr" – but deleting is for who manages the
   // sub-space.
-  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Link kopieren", "Mehr"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen …", "Nach oben", "Nach unten", "Link kopieren", "Mehr"]);
   await menuLevel(page);
   for (const item of ["Alle aufklappen", "Alle zuklappen", "Als Markdown exportieren …"]) await expect(page.getByRole("menuitem", { name: item, exact: true })).toBeVisible();
   await page.keyboard.press("ArrowLeft");
@@ -120,7 +120,7 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   await row(page, "Beta").click({ button: "right" });
   const viewerMenu = page.getByRole("menu", { name: "Aktionen für Beta" });
   await expect(viewerMenu.getByRole("menuitem", { name: "Öffnen", exact: true })).toBeVisible();
-  for (const item of ["Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "In den Papierkorb …"])
+  for (const item of ["Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen …", "Nach oben", "Nach unten", "In den Papierkorb …"])
     await expect(viewerMenu.getByRole("menuitem", { name: item, exact: true })).toHaveCount(0);
   await viewerMenu.getByRole("menuitem", { name: "Öffnen", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#space/${f.spaces.Beta}$`));
@@ -132,7 +132,7 @@ test("a space and a sub-space have the same menu, by right click and by its butt
   await signIn(page, f.owner.token);
   await page.goto("/#home");
   await expect.poll(() => names(page)).toEqual(["Alpha", "Beta", "Gamma"]);
-  const entries = ["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Link kopieren", "Mehr", "In den Papierkorb …"];
+  const entries = ["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen …", "Nach oben", "Nach unten", "Link kopieren", "Mehr", "In den Papierkorb …"];
   await row(page, "Beta").click({ button: "right" });
   await expect(page.getByRole("menu", { name: "Aktionen für Beta" }).getByRole("menuitem")).toHaveText(entries);
   await page.keyboard.press("Escape");

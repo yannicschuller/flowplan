@@ -44,7 +44,7 @@ export const uploadTooLarge = (maxUploadMb: number, user?: Pick<Identity, "isAdm
   new HttpError(
     413,
     user?.isAdmin
-      ? `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen. Erhöhen kannst du die Grenze in der Administration unter „Grenzen & Aufbewahrung“ (Größte Datei beim Hochladen).`
+      ? `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen. Erhöhen kannst du die Grenze unter Einstellungen → Instanz → Grenzen & Aufbewahrung (Größte Datei beim Hochladen).`
       : `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen. Die Administration kann diese Grenze erhöhen.`,
   );
 

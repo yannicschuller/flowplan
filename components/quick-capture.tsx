@@ -307,7 +307,7 @@ export function QuickCapture({
                   )}
                   {improving.phase === "error" && (
                     <button type="button" className="button compact" onClick={() => improve.run(improving.source)}>
-                      <ArrowClockwise size={14} aria-hidden /> {t("Erneut", "Retry")}
+                      <ArrowClockwise size={14} aria-hidden /> {t("Erneut versuchen", "Try again")}
                     </button>
                   )}
                   <button

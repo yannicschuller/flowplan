@@ -1,5 +1,6 @@
 "use client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { fieldWritable, recordWritable, scheduleEdge, scheduleWritable, type ScheduleEdge } from "@/lib/record-rights";
 import { useT } from "./i18n";
 import { Select } from "./select";
@@ -149,6 +150,7 @@ export default function DatabaseTimeline({
   onView: (patch: Partial<View>) => Promise<unknown>;
 }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const [localRange, setLocalRange] = useState<{ value: SavedRange | undefined } | null>(null),
     [localScale, setLocalScale] = useState<TimelineConfig["scale"]>(),
     [localWeekends, setLocalWeekends] = useState<boolean>(),
@@ -239,7 +241,7 @@ export default function DatabaseTimeline({
     canEdit
       ? end
         ? t("Balken verschieben, an den Rändern verlängern oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag; zusätzlich Umschalt ändert das Ende, Strg den Beginn.", "Move bars, stretch them at the edges or plan via the calendar icon. Alt + arrow key moves by one day; adding Shift changes the end, Ctrl the start.")
-        : t("Balken verschieben oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag. Für längere Zeiträume in den Ansichtseinstellungen ein separates Enddatumsfeld auswählen.", "Move bars or plan via the calendar icon. Alt + arrow key moves by one day. For longer periods choose a separate end date field in the view settings.")
+        : t("Balken verschieben oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag. Für längere Zeiträume in den Timeline-Einstellungen ein separates Enddatumsfeld auswählen.", "Move bars or plan via the calendar icon. Alt + arrow key moves by one day. For longer periods choose a separate end date field in the timeline settings.")
       : t("Einträge öffnen oder den angezeigten Zeitraum ändern.", "Open records or change the period shown."),
     canEdit ? t("Auf Touchscreens einen Balken kurz halten, dann ziehen.", "On touch screens, hold a bar briefly, then drag it.") : "",
     canEdit
@@ -254,7 +256,12 @@ export default function DatabaseTimeline({
           "Dragging a bar back into the title column unschedules it; so do the context menu and the period dialog.",
         )
       : "",
-    t("Strg/⌘ + Mausrad oder zwei Finger zoomen; T springt zu heute, F passt ein.", "Ctrl/⌘ + mouse wheel or two fingers zoom; T jumps to today, F fits."),
+    keyHints.visible
+      ? t(
+          `${keyHints.mac ? "⌘" : "Ctrl"} + Mausrad oder zwei Finger zoomen; ${keyHints.keys("T")} springt zu heute, ${keyHints.keys("F")} passt ein.`,
+          `${keyHints.mac ? "⌘" : "Ctrl"} + mouse wheel or two fingers zoom; ${keyHints.keys("T")} jumps to today, ${keyHints.keys("F")} fits.`,
+        )
+      : t("Zwei Finger zoomen.", "Two fingers zoom."),
     t("Vorhandene Uhrzeiten bleiben erhalten.", "Existing times are kept."),
   ]
     .filter(Boolean)
@@ -448,7 +455,7 @@ export default function DatabaseTimeline({
     if (key) setHoverLink(key);
     else linkTimer.current = window.setTimeout(() => setHoverLink(null), 300);
   }
-  const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Unbenannt", "Untitled");
+  const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   const titleOf = (id: string) => {
     const row = rows.find((r) => r.id === id);
     return row ? title(row) : "";
@@ -1743,7 +1750,7 @@ export default function DatabaseTimeline({
       </div>
       {!start || invalidEnd ? (
         <p className="timeline-notice">
-          {t("In den Ansichtseinstellungen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.", "Choose valid, different date fields for start and end in the view settings.")}
+          {t("In den Timeline-Einstellungen gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.", "Choose valid, different date fields for start and end in the timeline settings.")}
         </p>
       ) : (
         <>

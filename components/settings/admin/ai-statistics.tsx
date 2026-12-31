@@ -50,8 +50,8 @@ export function AiStatisticsSection() {
       id="ai-statistics"
       title={t("Statistik", "Statistics")}
       description={t(
-        "KI-Anfragen je Modell, Funktion, Arbeitsbereich und Person – nur Zahlen, nie Texte. Kosten sind geschätzt aus den Preisen oben; Tokens schätzt Flowplan, wo der Anbieter keine Zahl meldet.",
-        "AI requests per model, feature, workspace and person – numbers only, never text. Costs are estimated from the prices above; Flowplan estimates tokens where the provider reports none.",
+        "KI-Anfragen je Modell, Funktion, Arbeitsbereich und Person – nur Zahlen, nie Texte. Kosten sind geschätzt aus den Preisen unter „Kontingente & Preise“; Tokens schätzt Flowplan, wo der Anbieter keine Zahl meldet.",
+        "AI requests per model, feature, workspace and person – numbers only, never text. Costs are estimated from the prices under “Quotas & prices”; Flowplan estimates tokens where the provider reports none.",
       )}
       actions={
         <label className="mon-range">

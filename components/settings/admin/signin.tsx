@@ -129,8 +129,8 @@ export default function SigninSection() {
           field="inactiveDays"
           label={t("Inaktive Konten sperren", "Block inactive accounts")}
           description={t(
-            "Nach so vielen Tagen ohne Anmeldung wird ein Konto deaktiviert (mindestens 30). Leer = nie.",
-            "After this many days without signing in an account is disabled (at least 30). Empty = never.",
+            "Nach so vielen Tagen ohne Anmeldung wird ein Konto gesperrt (mindestens 30). Leer = nie.",
+            "After this many days without signing in an account is blocked (at least 30). Empty = never.",
           )}
           unit={t("Tage", "days")}
           min={30}

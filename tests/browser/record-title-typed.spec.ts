@@ -40,14 +40,14 @@ async function setup(page: Page, name: string, title: Record<string, unknown>) {
   const titleId = data.database.fields[0].id as string;
   const titles = async () => (await read()).rows.map((r: { cells: Record<string, unknown> }) => r.cells[titleId] ?? null);
   await page.goto(`/#page=${db.id}`);
-  await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true })).toBeVisible({ timeout: 30_000 });
   return { titles, errors };
 }
 
 test("#529: a date title takes 23.11.2026 and explains what is no date", async ({ page }) => {
   test.setTimeout(120_000);
   const { titles, errors } = await setup(page, "Termine 529", { name: "Tag", type: "date", format: "eu" });
-  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
   const titleInput = record.getByLabel("Titel des Eintrags");
   // No "Neuer Eintrag" in a date: the new record starts empty, focused.
@@ -89,7 +89,7 @@ test("#529: a date title takes 23.11.2026 and explains what is no date", async (
 test("#529: a number title with a unit takes 1.234,5 kg", async ({ page }) => {
   test.setTimeout(120_000);
   const { titles, errors } = await setup(page, "Gewichte 529", { name: "Gewicht", type: "number", unit: "kg" });
-  await page.getByRole("button", { name: "Neue Zeile" }).click();
+  await page.locator(".data-table tfoot").getByRole("button", { name: "Neuer Eintrag", exact: true }).click();
   const record = page.getByRole("dialog").filter({ has: page.getByLabel("Titel des Eintrags") });
   const titleInput = record.getByLabel("Titel des Eintrags");
   await expect(titleInput).toBeFocused();

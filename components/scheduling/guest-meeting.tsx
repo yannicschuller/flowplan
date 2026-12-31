@@ -17,7 +17,7 @@
 // microphone level, speaker, with or without microphone and camera; kept
 // in memory only) and one button; then a calm waiting state with the
 // place in the line; a clear message when refused or over.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
@@ -47,7 +47,8 @@ async function ask<T>(url: string, body?: unknown): Promise<T> {
   return data;
 }
 
-export function GuestMeeting({ token }: { token: string }) {
+// `footer`: the legal links under the card, away while the call runs.
+export function GuestMeeting({ token, footer }: { token: string; footer?: ReactNode }) {
   const t = useT();
   const [landing, setLanding] = useState<Landing | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -148,6 +149,7 @@ export function GuestMeeting({ token }: { token: string }) {
             </p>
           )}
         </div>
+        {footer}
       </main>
     );
   const shared = callShare ?? landing.share;
@@ -253,6 +255,7 @@ export function GuestMeeting({ token }: { token: string }) {
         </section>
         {sharing && <iframe key={shared!} className="meet-share-frame" src={`/share/${encodeURIComponent(shared!)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
       </div>
+      {!inCall && footer}
     </main>
   );
 }

@@ -71,23 +71,23 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 ## Instance branding {since=0.15.0}
 
-Admins give the whole instance a face of its own under **Administration → Name & version → Branding**. Without your own pictures Flowplan's look stays; permissions and sign-in never change.
+Admins give the whole instance a face of its own under **Settings → Instance → Name & version → Branding**. Without your own pictures Flowplan's look stays; permissions and sign-in never change.
 
-- **Logo**: on the sign-in page, in the sidebar and in the header of shared pages of workspaces without a logo of their own.
+- **Logo**: on the sign-in page, in the sidebar and in the header of shared pages of workspaces without a logo of their own. {since=0.18.0} Forms, customer requests, the template gallery and the "not found" page carry it as well, without one the **instance name**.
 - **App icon and favicon**: from an SVG or a PNG/WebP of at least 512 × 512 pixels the server draws the browser tab's icon (32 px), the Apple touch icon (180 px), the installed app's icons (192 and 512 px) and a maskable icon.
 - **Sign-in page picture**: in the coloured panel of the sign-in on wide screens (PNG, WebP or JPEG up to 5 MB).
-- **Installed app name** and **Short name**: in the web app manifest, so when installing as an app; the app name is the start page's title too.
+- **Installed app name** and **Short name**: in the web app manifest, so when installing as an app; the app name is also the start page's title and ends the tab titles of the pages before signing in.
 - **Sign-in accent colour**: for the pages before signing in, derived readable for light and dark like a workspace's.
 
 The **Instance name** stays in the **Instance** tab. The server cleans uploaded SVGs: scripts, `foreignObject`, event handlers and references to the outside are removed. It tells a file's type by its content, not its name. Every change is in the [activity log](/administration#activity-log).
 
 **Domain profiles:** when the instance is reachable under several addresses, each can get its own branding: name, logo, app icon, app name, sign-in picture and accent, and a workspace members land in first on that address. Possible are the app's address (`APP_URL`), the [address for public pages](/configuration-storage#own-address-for-public-pages) and the further addresses in `APP_ALIASES`; any other address shows the instance branding, whatever the browser sends as host. Each address has its own sign-in (cookies are per address); passkeys and SSO work only on the `APP_URL` address. E-mails always carry the instance name.
 
-Shared pages and publications keep the small note "Made with Flowplan" in the footer, along with the legal notice, privacy policy and licence. Instance-specific icons for the desktop app and the iPhone, iPad and Android apps are not available yet.
+Shared pages and publications keep the small note "Made with Flowplan" in the footer, along with the legal notice, privacy policy and licence. Own icons for the desktop and phone apps are not available yet.
 
 ## Automatic links
 
-Owners set up rules under **Settings → Workspace → Automatic links** that turn text like `ABC-123` into a link while you write – to the ticket in Jira or the issue on GitHub, for example. The rules apply to every member and guest of the workspace. Each rule has an optional name, a **pattern** (a regular expression, at most 200 characters), a **link template** and a switch to turn it off and on; up to 50 rules are possible.
+Owners set up rules under **Settings → Workspace → Automatic links** that turn text like `ABC-123` into a link while you write – to the ticket in Jira or the issue on GitHub, for example. The rules apply to every member and guest of the workspace. Each rule has an optional name, a **pattern** (a regular expression, at most 200 characters), a **link template** and a switch to turn it off and on; at most 50 rules.
 
 In the template, `{match}` stands for the whole match, `$1` to `$9` (or `{1}` to `{9}`) for the groups in parentheses. The values are inserted URL-encoded, and the template must start with `https://`, `http://` or `mailto:`. Examples:
 
@@ -96,9 +96,9 @@ In the template, `{match}` stands for the whole match, `$1` to `$9` (or `{1}` to
 | `\bABC-\d+\b` | `https://jira.example.com/browse/{match}` | ABC-123 | https://jira.example.com/browse/ABC-123 |
 | `#(\d+)` | `https://github.com/acme/app/issues/$1` | #42 | https://github.com/acme/app/issues/42 |
 
-Under **Try it** you enter a sample text and see right away which parts become which link. Invalid patterns, patterns that match empty text, nested repeats like `(a+)+` (they can slow the browser down) and templates without a valid address are marked and not saved.
+**Try it** shows for a sample text which parts become which link. Invalid patterns, patterns that match empty text, nested repeats like `(a+)+` (they can slow the browser down) and templates without a valid address are marked and not saved.
 
-You'll find ready-made link rules for common services in the [Flowplan Marketplace](https://marketplace.flowplan.org).
+Ready-made link rules for common services are in the [Flowplan Marketplace](https://marketplace.flowplan.org).
 
 ## Print presets
 

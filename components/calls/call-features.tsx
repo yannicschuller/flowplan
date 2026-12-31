@@ -306,7 +306,7 @@ function Polls({ view, session }: { view: SessionView; session: CallSession }) {
             <p className="call-poll-question">
               <strong>{p.question}</strong>
               <span className="subtle">
-                {[p.closed ? t("beendet", "ended") : null, p.anonymous ? t("anonym", "anonymous") : null, p.multiple ? t("Mehrfachauswahl", "multiple choice") : null, t(`${p.voters} Stimme(n)`, `${p.voters} vote(s)`)].filter(Boolean).join(" · ")}
+                {[p.closed ? t("beendet", "ended") : null, p.anonymous ? t("anonym", "anonymous") : null, p.multiple ? t("Mehrfachauswahl", "multiple choice") : null, p.voters === 1 ? t("1 Stimme", "1 vote") : t(`${p.voters} Stimmen`, `${p.voters} votes`)].filter(Boolean).join(" · ")}
               </span>
             </p>
             <ul>

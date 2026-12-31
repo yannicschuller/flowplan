@@ -110,7 +110,7 @@ export function DatabaseTools({
           <Menu.Content sheet={sheet} collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
             <Menu.First>
               {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
-              {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
+              {item(<Copy />, t("Eintragsvorlagen", "Record templates"), onTemplates)}
             </Menu.First>
             <Menu.Sub label={t("Regeln", "Rules")} icon={<Scales />}>
               {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}

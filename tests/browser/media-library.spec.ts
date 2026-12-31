@@ -119,8 +119,8 @@ test("files are deleted into the trash, unused ones marked, and restored (#164)"
   await expect(grid).not.toContainText(`weg-${tag}.png`);
   await library.getByRole("radio", { name: /Nicht verwendet/ }).click();
   await expect(grid.locator(".media-item")).toHaveCount(1);
-  await library.getByRole("button", { name: "Alle unbenutzten löschen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Alle unbenutzten löschen" });
+  await library.getByRole("button", { name: "Alle unbenutzten in den Papierkorb …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Alle unbenutzten in den Papierkorb" });
   await expect(dialog).toContainText("Versionsverlauf");
   await page.screenshot({ path: `test-results/media-library-verification/unused-${testInfo.project.name}.png` });
   await dialog.getByRole("button", { name: "Abbrechen" }).click();

@@ -21,6 +21,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useMenuKeys } from "../menu-keys";
 import { useViewerDialog } from "../use-viewer-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -59,6 +60,7 @@ const MENU_VIEWS: [StandardView, string][] = [
 
 export default function ModelViewerDialog({ src, title, format, onClose }: { src: string; title: string; format: ModelFormat; onClose: () => void }) {
   const t = useT();
+  const keyHints = useKeyboardHints();
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ModelScene | null>(null);
@@ -236,16 +238,16 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
         </span>
       </header>
       <div className="viewer3d-tools" role="toolbar" aria-label={t("3D-Ansicht", "3D view")}>
-        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.home()} aria-label={t("Startansicht", "Home view")} title={t("Startansicht (0)", "Home view (0)")}>
+        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.home()} aria-label={t("Startansicht", "Home view")} title={t("Startansicht", "Home view") + keyHints.suffix("0")}>
           <HouseSimple size={18} />
         </button>
         <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.fit()} aria-label={t("Einpassen", "Fit to view")} title={t("Ganzes Modell zeigen", "Show the whole model")}>
           <ArrowsIn size={18} />
         </button>
-        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.zoom(1)} aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern (+)", "Zoom in (+)")}>
+        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.zoom(1)} aria-label={t("Vergrößern", "Zoom in")} title={t("Vergrößern", "Zoom in") + keyHints.suffix("Plus")}>
           <MagnifyingGlassPlus size={18} />
         </button>
-        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.zoom(-1)} aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern (−)", "Zoom out (−)")}>
+        <button type="button" className="viewer3d-tool" disabled={!ready} onClick={() => scene()?.zoom(-1)} aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out") + keyHints.suffix("-")}>
           <MagnifyingGlassMinus size={18} />
         </button>
         <span className="viewer3d-divider" aria-hidden />

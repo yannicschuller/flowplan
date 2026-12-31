@@ -42,7 +42,7 @@ Captured are answers from 500 up, failures of background workers and jobs and fa
 
 ### Reporting errors {since=0.12.1}
 
-Each kind of error has a **signature** (`fp-err-v1-…`), the same in every build. **Open GitHub issue** previews the new issue – message as a pattern without values, paths or hosts, route, status, count, version, stack without compiled names; never error IDs, instance or host names or roles – and opens it on GitHub, where you send it. **Already reported?** searches for the signature. **Mark as reported** and **Mute** take it out of the summary.
+Each kind of error has a **signature** (`fp-err-v1-…`), the same in every build. **Open GitHub issue …** previews the new issue – message as a pattern without values, paths or hosts, route, status, count, version, stack without compiled names; never error IDs, instance or host names or roles – and opens it on GitHub, where you send it. **Already reported?** searches for the signature. **Mark as reported …** and **Mute** take it out of the summary.
 
 **Weekly error summary** (below the list): on Mondays one inbox notification to the administrators with kinds of errors new in the last 7 days or back after four quiet weeks – from 3 occurrences, on 2 days or from background workers, at most 10; only count, route and error name.
 

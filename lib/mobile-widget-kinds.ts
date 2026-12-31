@@ -350,7 +350,7 @@ export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
     const line = clip(toPlain(localizedMessage(n.body || "", locale)), 160);
     const base = { id: n.id, at: msOf(n.created_at), link: notificationUrl(n) };
     if (access && (access.locked || access.encrypted)) {
-      items.push({ ...base, title: headingOf(access) || ct("Geschützte Seite", "Protected page"), text: ct("Neue Mitteilung in einer geschützten Seite", "New notification in a protected page") });
+      items.push({ ...base, title: headingOf(access) || ct("Geschützte Seite", "Protected page"), text: ct("Neue Benachrichtigung in einer geschützten Seite", "New notification in a protected page") });
       continue;
     }
     let title = access ? clip(access.page.title || untitled()) : "";
@@ -361,7 +361,7 @@ export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
       const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[first.id])) : "";
       if (record) title = record;
     }
-    items.push(title ? { ...base, title, ...(line ? { text: line } : {}) } : { ...base, title: line || ct("Mitteilung", "Notification") });
+    items.push(title ? { ...base, title, ...(line ? { text: line } : {}) } : { ...base, title: line || ct("Benachrichtigung", "Notification") });
   }
   return { title: config.filter === "mentions" ? ct("Erwähnungen", "Mentions") : ct("Posteingang", "Inbox"), filter: config.filter, unread, items, url: "/#inbox" };
 }
@@ -533,7 +533,7 @@ export async function kindOptions(user: Identity, kind: Extract<WidgetKind, "eve
       return {
         kind,
         filters: [
-          { id: "all", name: t("Alle Mitteilungen", "All notifications") },
+          { id: "all", name: t("Alle Benachrichtigungen", "All notifications") },
           { id: "mentions", name: t("Nur Erwähnungen", "Mentions only") },
         ],
         max: 10,

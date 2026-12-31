@@ -277,7 +277,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
             <div>
               <span>{t("Gesamt", "Total")}</span>
               <strong>{t(`${decimal(report.total.seconds)} Std.`, `${decimal(report.total.seconds)} h`)}</strong>
-              <small>{t(`${report.total.entries} Zeiteinträge`, `${report.total.entries} time entries`)}</small>
+              <small>{report.total.entries === 1 ? t("1 Zeiteintrag", "1 time entry") : t(`${report.total.entries} Zeiteinträge`, `${report.total.entries} time entries`)}</small>
             </div>
             <div>
               <span>{t("Offen", "Open||status")}</span>

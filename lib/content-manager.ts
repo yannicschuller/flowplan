@@ -72,7 +72,7 @@ async function requireAccess(user: Identity, q: ContentQuery) {
     if (!(await canManageSpace(user, space))) throw new HttpError(403, "Nur wer den Bereich verwaltet, sieht seine Inhaltspflege.");
     return;
   }
-  if (role !== "owner") throw new HttpError(403, "Nur Besitzer des Arbeitsbereichs sehen die Inhaltspflege des ganzen Arbeitsbereichs.");
+  if (role !== "owner") throw new HttpError(403, "Nur Eigentümer des Arbeitsbereichs sehen die Inhaltspflege des ganzen Arbeitsbereichs.");
 }
 
 type Row = Page & { owner_name: string | null; owner_active: number | null; archived_by_name: string | null };

@@ -343,7 +343,7 @@ export function PageGraph({
       <div className="utility-title">
         <Graph size={30} />
         <h1>{t("Graph", "Graph")}</h1>
-        <p>{t("Wie deine Seiten und Datensätze miteinander verlinkt sind. Größere Punkte haben mehr Verbindungen.", "How your pages and records link to each other. Bigger dots have more connections.")}</p>
+        <p>{t("Wie deine Seiten und Einträge miteinander verlinkt sind. Größere Punkte haben mehr Verbindungen.", "How your pages and records link to each other. Bigger dots have more connections.")}</p>
       </div>
       <div className="graph-toolbar">
         <label className="graph-search">

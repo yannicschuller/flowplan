@@ -368,13 +368,13 @@ export function NotebookPresentation({
               <CaretLeft size={20} />
             </button>
             <div role="radiogroup" aria-label={t("Zeiger", "Pointer")} className="notebook-presentation-tools">
-              <button type="button" role="radio" aria-checked={tool === "laser"} className={tool === "laser" ? "active" : ""} title={t("Laserpointer (L)", "Laser pointer (L)")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
+              <button type="button" role="radio" aria-checked={tool === "laser"} className={tool === "laser" ? "active" : ""} title={t("Laserpointer", "Laser pointer") + keyHints.suffix("L")} aria-label={t("Laserpointer", "Laser pointer")} onClick={() => setTool("laser")}>
                 <CursorClick size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "marker"} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker (M)", "Fading marker (M)")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
+              <button type="button" role="radio" aria-checked={tool === "marker"} className={tool === "marker" ? "active" : ""} title={t("Verblassender Marker", "Fading marker") + keyHints.suffix("M")} aria-label={t("Verblassender Marker", "Fading marker")} onClick={() => setTool("marker")}>
                 <HighlighterCircle size={19} />
               </button>
-              <button type="button" role="radio" aria-checked={tool === "hand"} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links (H)", "Swipe and links (H)")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
+              <button type="button" role="radio" aria-checked={tool === "hand"} className={tool === "hand" ? "active" : ""} title={t("Blättern und Links", "Swipe and links") + keyHints.suffix("H")} aria-label={t("Blättern und Links", "Swipe and links")} onClick={() => setTool("hand")}>
                 <Hand size={19} />
               </button>
             </div>

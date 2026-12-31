@@ -52,7 +52,7 @@ Calls with more than twelve people, recordings and webinars need a [media server
 
 ## With the assistant {since=0.13.0}
 
-**Open assistant** above the list asks what the instance is for, who can sign up and how many will use it, and proposes a set – with **Switch off for everyone** it applies here, with **Hide for new accounts only** to the features for new accounts. Protective settings to tick come with it; nothing changes until **Apply** ([Choosing features](/feature-assistant#for-the-whole-instance)).
+**Open assistant …** above the list asks what the instance is for, who can sign up and how many will use it, and proposes a set – with **Switch off for everyone** it applies here, with **Hide for new accounts only** to the features for new accounts. Protective settings to tick come with it; nothing changes until **Apply** ([Choosing features](/feature-assistant#for-the-whole-instance)).
 
 ## Switching comments off {since=0.12.4}
 

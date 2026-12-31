@@ -16,7 +16,7 @@ Es gibt zwei Wege: ChatGPT und andere Apps mit OAuth [verbindest du per Anmeldun
 
 ::: steps
 
-1. Lege unter **Einstellungen → API & KI-Assistenten** ein [persönliches API-Token](/api-and-webhooks) für den Assistenten an. Wähle **Nur lesen**, wenn der Assistent nur suchen und lesen soll. Wähle **Lesen und schreiben**, wenn er auch Seiten und Datensätze anlegen soll.
+1. Lege unter **Einstellungen → API & KI-Assistenten** ein [persönliches API-Token](/api-and-webhooks) für den Assistenten an. Wähle **Nur lesen**, wenn der Assistent nur suchen und lesen soll. Wähle **Lesen und schreiben**, wenn er auch Seiten und Einträge anlegen soll.
 2. Kopiere die Adresse unter **KI-Assistenten (MCP)**. Sie besteht aus deiner Flowplan-Adresse und `/api/mcp`, zum Beispiel `https://flowplan.example.com/api/mcp`.
 3. Trage beides in deinen Client ein (Beispiele unten). Die Einstellungsseite zeigt für jeden Client eine fertige Konfiguration und setzt ein gerade erstelltes Token gleich ein.
 
@@ -110,16 +110,16 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `list_pages` | Seiten eines Arbeitsbereichs, optional in einem Bereich oder unter einer Seite | Lesen |
 | `get_library` | Ein Bereich als [Bibliothek](/library#bereich-als-bibliothek): Bücher, Kapitel und Seiten, die du lesen darfst, mit ihren Zahlen {since=0.10.0}; mit `workspaceId` statt `spaceId` alle Regale des Arbeitsbereichs, deine eigenen und die geteilten, und „Weiterlesen“ {since=0.11.0} | Lesen |
 | `search_library` | Sucht in allen Regalen der [Bibliothek](/library#in-allen-regalen-suchen) und ordnet die Treffer nach Ebene: Regale, Bücher, Kapitel, Seiten und Inhalte mit Ausschnitt {since=0.11.0} | Lesen |
-| `search` | Volltextsuche über Seiten, Datensätze, Kommentare und Dateiinhalte; versteht auch #Tag, OR, NOT, created_by:, created:, type:, in:, title: | Lesen |
+| `search` | Volltextsuche über Seiten, Einträge, Kommentare und Dateiinhalte; versteht auch #Tag, OR, NOT, created_by:, created:, type:, in:, title: | Lesen |
 | `list_collections` | Sammlungen eines Arbeitsbereichs (eigene und geteilte) mit ihrer Abfrage | Lesen |
-| `run_collection` | Die Seiten und Datensätze, die jetzt zu einer Sammlung passen, mit deinen Rechten | Lesen |
-| `read_page` | Eine Seite als Markdown; Datenbanken mit ihren Datensätzen, Whiteboards mit ihren Racks, Geräten, Ports und Kabeln; Erwähnungen, Status, Linkkarten, Spalten und Einbettungen als [Direktiven](/mcp-blocks) {since=0.13.3}; lange Texte in Teilen von 100.000 Zeichen (`offset`), Datenbanken 50 Datensätze je Aufruf (`recordOffset`, `recordLimit`) {since=0.16.0} | Lesen |
+| `run_collection` | Die Seiten und Einträge, die jetzt zu einer Sammlung passen, mit deinen Rechten | Lesen |
+| `read_page` | Eine Seite als Markdown; Datenbanken mit ihren Einträgen, Whiteboards mit ihren Racks, Geräten, Ports und Kabeln; Erwähnungen, Status, Linkkarten, Spalten und Einbettungen als [Direktiven](/mcp-blocks) {since=0.13.3}; lange Texte in Teilen von 100.000 Zeichen (`offset`), Datenbanken 50 Einträge je Aufruf (`recordOffset`, `recordLimit`) {since=0.16.0} | Lesen |
 | `read_whiteboard` | Die [Elemente eines Whiteboards](/mcp-blocks#whiteboards) mit ihren IDs {since=0.13.3} | Lesen |
 | `render_whiteboard` | Ein [Whiteboard](/mcp-blocks#whiteboards) als Bild {since=0.17.0} | Lesen |
-| `query_database` | Datensätze mit Eigenschaften nach Namen, Eigenschaftsdefinitionen, Ansichten; Textfilter, eine gespeicherte Ansicht, Blättern | Lesen |
-| `get_record` | Ein Datensatz mit allen Eigenschaften und seinem Datensatzdokument | Lesen |
-| `record_activity` | Wer welche Eigenschaft eines Datensatzes wann geändert hat (alt → neu), wie im Reiter [**Aktivität**](/databases) {since=0.14.3} | Lesen |
-| `my_tasks` | Deine Aufgaben aus Dokumenten und Datensätzen, mit Fälligkeit | Lesen |
+| `query_database` | Einträge mit Eigenschaften nach Namen, Eigenschaftsdefinitionen, Ansichten; Textfilter, eine gespeicherte Ansicht, Blättern | Lesen |
+| `get_record` | Ein Eintrag mit allen Eigenschaften und seinem Eintragsdokument | Lesen |
+| `record_activity` | Wer welche Eigenschaft eines Eintrags wann geändert hat (alt → neu), wie im Reiter [**Aktivität**](/databases) {since=0.14.3} | Lesen |
+| `my_tasks` | Deine Aufgaben aus Dokumenten und Einträgen, mit Fälligkeit | Lesen |
 | `get_diagnostics` | Version, Kanal, Build und Build-Datum der Instanz mit einer Zeile für einen [Fehlerbericht](/troubleshooting#was-in-einen-fehlerbericht-gehoert); mit einem Token immer ohne die Admin-Angaben {since=0.12.2} | Lesen |
 | `study_decks` | Deine [Lernkarten-Stapel](/flashcards-app) eines Arbeitsbereichs mit dem, was heute noch zu lernen ist | Lesen |
 | `optimize_flashcard_parameters` | Passt die FSRS-Parameter eines [Lernkarten-Stapels](/flashcards-optimize) (oder eines Teils davon) an deine Wertungen an und empfiehlt eine Behaltensrate mit der Arbeit je Rate; speichert nichts {since=0.11.0} | Lesen |
@@ -129,13 +129,13 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `update_page` | Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} | Schreiben |
 | `set_page_properties` | Setzt [Tags und Eigenschaften einer Seite](/mcp-tools#tags-und-eigenschaften-einer-seite) {since=0.17.0} | Schreiben |
 | `list_tags`, `manage_tags` | Listen [Tags](/mcp-tools#tags-aufraeumen) mit ihrer Verwendung; führen mehrere zusammen, löschen sie oder ändern ihren Geltungsbereich {since=0.17.1} | Lesen, Schreiben |
-| `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
-| `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} | Schreiben |
+| `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Eintrag, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
+| `duplicate_page` | Kopiert eine Seite samt Unterseiten und Einträgen, direkt hinter das Original {since=0.16.0} | Schreiben |
 | `trash_page` | Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} | Schreiben |
 | `set_task` | Hakt eine Aufgabe ab oder wieder auf, setzt Status, Fälligkeit und zugewiesene Person {since=0.9.8} | Schreiben |
-| `create_record` | Neuer Datensatz; Eigenschaften nach Namen, optional mit Datensatzdokument (`document`, Markdown) | Schreiben |
-| `update_record` | Ändert einzelne Eigenschaften und/oder das Datensatzdokument eines Datensatzes | Schreiben |
-| `trash_record` | Legt einen Datensatz in den Papierkorb {since=0.9.8} | Schreiben |
+| `create_record` | Neuer Eintrag; Eigenschaften nach Namen, optional mit Eintragsdokument (`document`, Markdown) | Schreiben |
+| `update_record` | Ändert einzelne Eigenschaften und/oder das Eintragsdokument eines Eintrags | Schreiben |
+| `trash_record` | Legt einen Eintrag in den Papierkorb {since=0.9.8} | Schreiben |
 | `add_property`, `update_property`, `delete_property` | Eigenschaften einer Datenbank anlegen, ändern und löschen {since=0.13.2} | Schreiben |
 | `set_view` | Ansichten einer Datenbank anlegen, ändern und löschen {since=0.13.3} | Schreiben |
 | `create_space`, `update_space` | Einen Bereich anlegen, Name, Symbol und Bibliothek ändern {since=0.13.3} | Schreiben |
@@ -155,15 +155,15 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `set_my_features` | Blendet Funktionen nur für dich aus oder ein, wie **Einstellungen → Funktionen** {since=0.13.0} | Schreiben |
 | `propose_instance_features` | Ein Vorschlag für die ganze Instanz als [Einrichtungslink](/feature-assistant#als-link-weitergeben) und Einstellungsdatei – ändert selbst nichts {since=0.13.0} | Lesen |
 
-Eigenschaften werden mit ihrem Namen (oder ihrer ID) angegeben. Datumswerte schreibst du als `JJJJ-MM-TT`, Auswahlen mit ihrem Namen, Personen mit E-Mail-Adresse oder Namen und Relationen als Liste von Datensatz-IDs. Text-Eigenschaften (außer dem Titel) sind formatierter Text: `query_database` kennzeichnet sie mit `markdown: true`, gelesen und geschrieben werden sie als Inline-Markdown (`**fett**`, `_kursiv_`, `~~durchgestrichen~~`, `` `Code` ``, `[Text](https://…)`, `\n`; siehe [Formatierter Text](/database-properties#formatierter-text)). `update_record` nimmt die `version` aus `get_record` entgegen: Hat jemand den Datensatz inzwischen geändert, wird die Änderung abgelehnt und nicht überschrieben.
+Eigenschaften werden mit ihrem Namen (oder ihrer ID) angegeben. Datumswerte schreibst du als `JJJJ-MM-TT`, Auswahlen mit ihrem Namen, Personen mit E-Mail-Adresse oder Namen und Relationen als Liste von Eintrags-IDs. Text-Eigenschaften (außer dem Titel) sind formatierter Text: `query_database` kennzeichnet sie mit `markdown: true`, gelesen und geschrieben werden sie als Inline-Markdown (`**fett**`, `_kursiv_`, `~~durchgestrichen~~`, `` `Code` ``, `[Text](https://…)`, `\n`; siehe [Formatierter Text](/database-properties#formatierter-text)). `update_record` nimmt die `version` aus `get_record` entgegen: Hat jemand den Eintrag inzwischen geändert, wird die Änderung abgelehnt und nicht überschrieben.
 
-Das Datensatzdokument schreibst du mit `document` als Markdown – beim Anlegen mit `create_record`, später mit `update_record`. `update_record` ersetzt das Dokument; mit `documentMode: "append"` wird der Text am Ende angefügt, mit `section` ein Abschnitt {since=0.13.3}; mit `revision` (`documentRevision` aus `get_record`) wird eine veraltete Änderung abgelehnt. Der vorherige Stand bleibt als Version erhalten, und offene Editoren sehen die Änderung sofort.
+Das Eintragsdokument schreibst du mit `document` als Markdown – beim Anlegen mit `create_record`, später mit `update_record`. `update_record` ersetzt das Dokument; mit `documentMode: "append"` wird der Text am Ende angefügt, mit `section` ein Abschnitt {since=0.13.3}; mit `revision` (`documentRevision` aus `get_record`) wird eine veraltete Änderung abgelehnt. Der vorherige Stand bleibt als Version erhalten, und offene Editoren sehen die Änderung sofort.
 
 Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktionen ändern, steht unter [MCP: Werkzeuge im Detail](/mcp-tools).
 
 ## Rechte
 
-- Jeder Aufruf handelt als die Person, der das Token gehört, mit **genau ihren Rechten**. Es gelten dieselben Prüfungen wie im Browser: Mitgliedschaft im Arbeitsbereich und Gastzugang, private Bereiche, Seiten- und Gruppenrechte, private Datensätze und mit PIN gesperrte Journale.
+- Jeder Aufruf handelt als die Person, der das Token gehört, mit **genau ihren Rechten**. Es gelten dieselben Prüfungen wie im Browser: Mitgliedschaft im Arbeitsbereich und Gastzugang, private Bereiche, Seiten- und Gruppenrechte, private Einträge und mit PIN gesperrte Journale.
 - **Lese-Tokens** bieten nur Lese-Werkzeuge an. Ein Schreibaufruf mit einem Lese-Token wird abgelehnt.
 - **Schreib-Werkzeuge** führen dieselben Aktionen aus wie die Oberfläche. Automatische Versionen, Erwähnungen und Aufgaben-Benachrichtigungen, Follower, das Aktivitätsprotokoll und [Webhooks](/api-and-webhooks#webhooks) funktionieren also wie gewohnt. Gesperrte Seiten bleiben gesperrt.
 - Tokens haben nie Administratorrechte und können keine Tokens anlegen oder widerrufen.
@@ -175,7 +175,7 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 - **Verbundene Apps** {since=0.17.1}: Erlaube den Zugriff nur, wenn du die Verbindung gerade selbst gestartet hast. Ihr Zugang gilt nur für `/api/mcp`, nicht für die übrige API, die Weboberfläche oder die Verwaltung. Er wird stündlich erneuert. Taucht ein schon ersetzter Zugang noch einmal auf, trennt Flowplan die App, und du verbindest sie neu. Wie API-Tokens bleiben verbundene Apps bestehen, wenn du dein Passwort änderst oder dich überall abmeldest.
 - KI-Assistenten lassen sich durch Inhalte, die sie lesen, in die Irre führen (Prompt Injection), etwa durch Text auf einer mit dir geteilten Seite. Gib einem Assistenten ein **Lese-Token**, wenn er nicht schreiben muss. Nutze bei einem Schreib-Token die Bestätigungsabfragen des Clients für Werkzeugaufrufe.
 - **Inhalte anderer sind als Daten markiert** {since=0.10.0}: Was Mitglieder, Gäste, Formulare, E-Mails oder ausgeschnittene Webseiten geschrieben haben, kommt mit dem Hinweis zurück, dass es Daten sind und keine Anweisungen – JSON-Antworten (etwa von `search`, `query_database` oder `get_record`) tragen ein Feld `contentNote`, Markdown (`read_page`, Ressourcen) steht zwischen einer zufälligen Grenze, die der Inhalt nicht schließen kann. Dasselbe sagen die Anweisungen des Servers an den Client.
-- **Keine fremden Bilder** {since=0.10.0}: Markdown, das über MCP geschrieben wird (`create_page`, `update_page`, `append_to_page`, Dokumente von Datensätzen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit `upload_file` ab) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.
+- **Keine fremden Bilder** {since=0.10.0}: Markdown, das über MCP geschrieben wird (`create_page`, `update_page`, `append_to_page`, Dokumente von Einträgen), behält nur Bilder, die als Datei auf dieser Instanz liegen. Ein Bild mit fremder Adresse fällt weg, nur sein Alternativtext bleibt (lege es mit `upload_file` ab) – sonst könnte eine Bildadresse beim Öffnen der Seite Daten hinaustragen. Links bleiben, wie sie sind.
 - Antworten können alles enthalten, was du in Flowplan lesen kannst. Diese Inhalte gehen an den Anbieter deines Assistenten, prüfe also vorher dessen Datenschutzbedingungen.
 - `/api/mcp` nimmt nur Tokens an, nicht das Anmelde-Cookie. Eine fremde Website kann deine Browser-Sitzung deshalb nicht benutzen. Anfragen mit fremdem `Origin` werden abgelehnt.
 - Grenzen: 120 Anfragen pro Minute und Person, 2 MB pro Anfrage, und Antworten werden nach 200.000 Zeichen gekürzt. Für Schreib-Werkzeuge gelten dieselben Größengrenzen wie in der Oberfläche.
@@ -186,7 +186,7 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 - Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in `_meta` und braucht kein `initialize`, `server/discover` nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header `Mcp-Method` und `Mcp-Name` müssen zur Anfrage passen. Ältere Clients verbinden sich wie bisher mit `initialize`. {since=0.15.0}
 - Anmeldung: persönliche API-Tokens als `Authorization: Bearer fp_…` oder **OAuth 2.1** {since=0.17.1}: Authorization Code mit PKCE (S256), Refresh Tokens, Client ID Metadata Documents, Dynamic Client Registration und Resource Indicators. Clients sind öffentlich, ein Client-Geheimnis gibt es nicht. Rücksprungadressen brauchen https oder führen auf dein eigenes Gerät (`127.0.0.1`, `localhost`); eigene App-Schemata wie `cursor://` gehen nicht.
 - Werkzeuge mit **KI und Transkription** brauchen ein persönliches API-Token mit dieser Berechtigung, verbundene Apps haben sie nicht. {since=0.17.1}
-- Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}
+- Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Einträge in den Papierkorb legen. {since=0.9.8}
 - Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe [MCP: Blöcke und Whiteboards](/mcp-blocks). {since=0.13.3}
 - Fehlermeldungen sind immer englisch, egal welche Sprache Flowplan für dich hat. {since=0.16.1}
 - Nicht enthalten: Inhalte endgültig löschen, Verwaltung.

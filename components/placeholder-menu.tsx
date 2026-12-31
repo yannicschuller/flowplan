@@ -59,7 +59,7 @@ export function PlaceholderMenu({
           type="button"
           className="icon-button placeholder-menu-button"
           aria-label={t("Platzhalter einfügen", "Insert placeholder")}
-          title={hint ?? t("Platzhalter einfügen – für Datensatzvorlagen", "Insert placeholder – for record templates")}
+          title={hint ?? t("Platzhalter einfügen – für Eintragsvorlagen", "Insert placeholder – for record templates")}
         >
           <BracketsCurly size={18} />
         </button>

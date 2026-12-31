@@ -4059,7 +4059,7 @@ tr:hover .row-open,
   cursor: auto;
 }
 /* Touch screens keep a finger's height per footer line (#1174): the touch
-   areas of "Neue Zeile" and the calculations reach out of them to 44 px
+   areas of "Neuer Eintrag" and the calculations reach out of them to 44 px
    (app/mobile-ux.css), inside the cell that would clip them. */
 @media (pointer: coarse) {
   .data-table tfoot td {
@@ -50104,7 +50104,6 @@ html.native-app body {
 .login-column .button.wide {
   margin: 0;
   min-height: 48px;
-  border-radius: var(--radius-lg);
   font-size: var(--text-base);
   font-weight: 600;
 }
@@ -50448,9 +50447,6 @@ html.native-app body {
 .connect-app-actions {
   display: grid;
   gap: var(--space-2);
-}
-.auth-screen[data-screen="connect-app"] .button.wide {
-  border-radius: var(--radius-sm);
 }
 
 /* ---- Meeting block (#199, components/meeting-block.tsx) ---- */

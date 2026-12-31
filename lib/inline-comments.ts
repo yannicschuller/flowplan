@@ -66,7 +66,7 @@ async function scope(user: Identity, pageId: string, rowId?: string) {
   await requireUnlocked(user, page);
   if (rowId) await requireRow(user, pageId, rowId);
   else if (page.kind !== "document")
-    throw new HttpError(400, "Bitte einen Datensatz auswählen.");
+    throw new HttpError(400, "Bitte einen Eintrag auswählen.");
   return page;
 }
 export async function withCommentDocument<T>(

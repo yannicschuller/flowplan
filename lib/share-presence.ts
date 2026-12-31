@@ -14,15 +14,15 @@ export async function shareAccess(token: string, pageId: string, rowId?: string 
   // A shared record (lib/record-share.ts): only its own record.
   const record = await recordScope(token);
   if (record && record.page.id === pageId) {
-    if (record.row.id !== rowId) throw new HttpError(404, "Datensatz nicht gefunden.");
+    if (record.row.id !== rowId) throw new HttpError(404, "Eintrag nicht gefunden.");
     if (record.role !== "editor") throw new HttpError(403, "Dieser Link erlaubt keine Live-Bearbeitung.");
-    if (record.row.access === "readonly") throw new HttpError(404, "Datensatz nicht gefunden.");
+    if (record.row.access === "readonly") throw new HttpError(404, "Eintrag nicht gefunden.");
     return record.page;
   }
   const { page, role } = await publicPage(token, pageId);
   if (role !== "editor") throw new HttpError(403, "Dieser Link erlaubt keine Live-Bearbeitung.");
   if (rowId && !(await one("SELECT 1 FROM rows WHERE id=? AND page_id=? AND access NOT IN ('private','readonly')", rowId, page.id)))
-    throw new HttpError(404, "Datensatz nicht gefunden.");
+    throw new HttpError(404, "Eintrag nicht gefunden.");
   return page;
 }
 

@@ -13,6 +13,7 @@ import { Select } from "./select";
 import { DraftConflict, useReportDirty, useStoredDraft } from "./settings-draft";
 import { browserZone } from "@/lib/date-values";
 import { formatDuration, parseMinutes } from "@/lib/durations";
+import { formatFieldDate } from "@/lib/field-format";
 import { slaStatusField, type SlaSettings } from "@/lib/sla";
 import type { DatabaseSettings } from "@/lib/database-settings-schema";
 import type { Field } from "@/lib/types";
@@ -183,8 +184,8 @@ export function DatabaseSla({
           <ul className="sla-holiday-list">
             {draft.holidays.map((day) => (
               <li key={day}>
-                <span>{day}</span>
-                <button type="button" className="icon-button" aria-label={t(`${day} entfernen`, `Remove ${day}`)} onClick={() => set({ holidays: draft.holidays.filter((d) => d !== day) })}>
+                <span>{formatFieldDate(day)}</span>
+                <button type="button" className="icon-button" aria-label={t(`${formatFieldDate(day)} entfernen`, `Remove ${formatFieldDate(day)}`)} onClick={() => set({ holidays: draft.holidays.filter((d) => d !== day) })}>
                   <Trash />
                 </button>
               </li>

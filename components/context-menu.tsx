@@ -11,6 +11,7 @@ import { onWindowResize } from "./window-resize";
 import { markFocus, returnFocus } from "./dialog-focus";
 import { menuItems } from "./menu-keys";
 import { nextMenuIndex } from "@/lib/menu-keys";
+import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 // The phone's sheet loads when a menu first opens there: the Modal
 // (components/ui.tsx) stays out of the pages that only import this file
@@ -19,12 +20,13 @@ const loadSheet = phoneChunk(() => import("./context-menu-sheet"), SHEET_MEDIA);
 const ContextMenuSheet = lazy(() => loadView(() => loadSheet().then((m) => ({ default: m.ContextMenuSheet })), { viewer: true }));
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
-// text at the right (where a postpone option moves a task, #1031).
+// text at the right (where a postpone option moves a task, #1031); `shortcut`:
+// its key there ("E", "Mod+D"), where there is a keyboard.
 // `checkbox`: `checked` switches something on or off (a menuitemcheckbox);
 // `keepOpen`: choosing it leaves the menu open (several boxes in a row).
 // `items` instead of `run`: a second level ("Mehr"), beside its entry at the
 // pointer and a level of its own in the phone's sheet. One level deep.
-export type ContextMenuAction = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; items?: undefined };
+export type ContextMenuAction = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; checked?: boolean; checkbox?: boolean; keepOpen?: boolean; hint?: string; shortcut?: string; items?: undefined };
 export type ContextMenuLevel = { icon: ReactNode; label: string; items: ContextMenuItem[]; disabled?: boolean };
 export type ContextMenuItem = ContextMenuAction | ContextMenuLevel | "separator";
 
@@ -32,6 +34,11 @@ export type ContextMenuItem = ContextMenuAction | ContextMenuLevel | "separator"
 // for itself.
 export const moreItems = (t: (de: string, en: string) => string, items: ContextMenuItem[]): ContextMenuItem[] =>
   items.length > 1 ? [{ icon: <DotsThreeOutline />, label: t("Mehr", "More"), items }] : items;
+
+export function MenuShortcut({ combo }: { combo: string }) {
+  const keys = useKeyboardHints().keys(combo);
+  return keys ? <kbd className="block-menu-shortcut" aria-hidden>{keys}</kbd> : null;
+}
 
 type ContextMenuProps = { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void };
 
@@ -59,6 +66,7 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
   const close = useRef(onClose);
   close.current = onClose;
   const [level, setLevel] = useState<{ index: number; entry: HTMLElement; focus: boolean } | null>(null);
+  const keyHints = useKeyboardHints();
   const hover = useRef(0);
   useEffect(() => {
     const shut = () => close.current();
@@ -148,6 +156,7 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
           type="button"
           role={item.checked === undefined ? "menuitem" : item.checkbox ? "menuitemcheckbox" : "menuitemradio"}
           aria-checked={item.checked}
+          aria-keyshortcuts={item.shortcut && keyHints.aria(item.shortcut)}
           disabled={item.disabled}
           className={`dropdown-item${item.danger ? " danger" : ""}`}
           onPointerEnter={first ? (e) => pointAt(e.pointerType, null) : undefined}
@@ -159,6 +168,7 @@ function FloatingContextMenu({ x, y, label, items, onClose }: ContextMenuProps) 
           {item.icon}
           <span>{item.label}</span>
           {item.hint && <span className="dropdown-item-hint">{item.hint}</span>}
+          {item.shortcut && <MenuShortcut combo={item.shortcut} />}
         </button>
       ),
     );

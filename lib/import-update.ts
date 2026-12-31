@@ -130,7 +130,7 @@ async function updateRecords(user: Identity, page: Page, fields: Field[], keyId:
       continue;
     }
     const text = JSON.stringify(after);
-    if (text.length > 200000) throw new HttpError(413, "Datensatz zu groß.");
+    if (text.length > 200000) throw new HttpError(413, "Eintrag zu groß.");
     await withRowActivity({ k: "import" }, () =>
       run("UPDATE rows SET cells=?,updated_at=?,updated_by=?,version=version+1 WHERE id=? AND page_id=?", text, nowText(), user.id, update.id, page.id),
     );

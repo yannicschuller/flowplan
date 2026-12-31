@@ -494,7 +494,7 @@ test("a team's page: asked, agreed, booked with nobody named before, handed over
     await own.goto(`${origin}/#settings/appointments`);
     const teams = own.locator("#appointment-teams");
     await teams.getByLabel("Name des Teams").fill(`Beratung ${tag}`);
-    await teams.getByRole("button", { name: "Teamseite anlegen" }).click();
+    await teams.getByRole("button", { name: "Teamseite erstellen" }).click();
     const members = own.locator("#appointment-members");
     await members.getByLabel("Mitglied des Arbeitsbereichs").selectOption({ label: mateName }, { timeout: 30_000 });
     await members.getByRole("button", { name: "Fragen", exact: true }).click();

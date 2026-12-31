@@ -152,7 +152,9 @@ export function deleteCheckedTasks(state: EditorState, positions: number[]): Tra
 type T = (de: string, en: string) => string;
 
 // The question before (confirmDanger), with the count, and its button.
-export function deleteCheckedQuestion(t: T, { removed, moved }: CheckedRemoval): { text: string; confirm: string } {
+// `undoKeys`: the hint for undo as useKeyboardHints().suffix() writes it, ""
+// where nobody can press it.
+export function deleteCheckedQuestion(t: T, { removed, moved }: CheckedRemoval, undoKeys: string): { text: string; confirm: string } {
   const what =
     removed === 1
       ? t("1 erledigte Aufgabe löschen?", "Delete 1 checked item?")
@@ -160,7 +162,7 @@ export function deleteCheckedQuestion(t: T, { removed, moved }: CheckedRemoval):
   const kept = moved
     ? " " + t("Offene Unteraufgaben bleiben und rücken eine Ebene hoch.", "Open subtasks stay and move up one level.")
     : "";
-  return { text: `${what}${kept} ${t("Rückgängig machen geht mit ⌘Z / Strg+Z.", "Undo with ⌘Z / Ctrl+Z.")}`, confirm: t("Löschen", "Delete") };
+  return { text: `${what}${kept} ${t(`Das lässt sich rückgängig machen${undoKeys}.`, `This can be undone${undoKeys}.`)}`, confirm: t("Löschen", "Delete") };
 }
 
 // Whether these tasks are still the same, at the same places, after the

@@ -29,7 +29,7 @@ test("move dialog: search a destination, Enter moves, then it is recently used",
   const openMove = async (id: string) => {
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
-    await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Verschieben …", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
     await expect(dialog).toBeVisible();
     return dialog;

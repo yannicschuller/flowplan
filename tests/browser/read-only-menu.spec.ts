@@ -35,7 +35,7 @@ test("a read-only page greys out what does not work until it is switched off", a
   await page.getByRole("menuitemcheckbox", { name: "Schreibgeschützt", checked: true }).click();
   await expect(page.locator(".locked-notice")).toHaveCount(0);
   await open();
-  await expect(page.getByRole("menuitem", { name: "Verschieben", exact: true })).toBeEnabled();
+  await expect(page.getByRole("menuitem", { name: "Verschieben …", exact: true })).toBeEnabled();
   await page.getByRole("menuitem", { name: "In den Papierkorb", exact: true }).click();
   await expect.poll(async () => (await page.request.get(`/api/pages/${id}`)).status()).toBe(404);
 });
@@ -56,7 +56,7 @@ test("a page one may only read offers no action that would be refused", async ({
   await command({ action: "grant.set", resourceId: id, userId: boot.user.id, role: "viewer" });
   await page.goto(`/#page=${id}`);
   await expect(page.getByRole("button", { name: "Seitenaktionen", exact: true })).toBeVisible({ timeout: 30_000 });
-  const changes = /^(Umbenennen|Verschieben|Duplizieren|Darstellung|Icon ändern|Unterseite hinzufügen|Archivieren|In den Papierkorb)/;
+  const changes = /^(Umbenennen|Verschieben|Duplizieren|Darstellung|Seitensymbol ändern|Unterseite hinzufügen|Archivieren|In den Papierkorb)/;
   const nothingChanges = async () => {
     const link = page.getByRole("menuitem", { name: "Link kopieren", exact: true });
     const more = page.getByRole("menuitem", { name: /^Mehr( …)?$/ });

@@ -978,7 +978,7 @@ export function CommentComposer({
           button's title has it). */}
       {(!compact || body.length > 4500) && (
         <small className="comment-input-hint">
-          {body.length.toLocaleString(LOCALE_TAG)} / 5.000
+          {body.length.toLocaleString(LOCALE_TAG)} / {(5000).toLocaleString(LOCALE_TAG)}
           {!compact && keyHints.visible && ` · ${t(`${keyHints.keys("Mod+Enter")} zum Senden`, `${keyHints.keys("Mod+Enter")} to send`)}`}
         </small>
       )}

@@ -4,7 +4,7 @@ keywords: Besprechung, Meeting, Protokoll, Transkript, Aufnahme, Zoom, Teams
 
 # Besprechungen
 
-Tippe **/meet** (oder **/besprechung**) in einem Dokument oder im Dokument eines Datensatzes. Der Block nimmt eine Besprechung auf, schreibt das Transkript mit und fasst sie danach automatisch zusammen.
+Tippe **/meet** (oder **/besprechung**) in einem Dokument oder im Dokument eines Eintrags. Der Block nimmt eine Besprechung auf, schreibt das Transkript mit und fasst sie danach automatisch zusammen.
 
 **Kopf des Blocks**
 
@@ -53,7 +53,7 @@ Die Apps für iPhone, iPad und Android nehmen nur das Mikrofon auf.
 
 **Sprachen der Zusammenfassung**: Deutsch, Englisch, Französisch, Polnisch, Portugiesisch, Chinesisch, Russisch und neu Spanisch, Italienisch, Niederländisch, Tschechisch, Türkisch und Japanisch. {since=0.12.4} Dazu Hindi {since=0.15.0} und Koreanisch. {since=0.17.1} Flowplan erkennt die Sprache am Transkript, und die Überschriften (Aufgaben, Entscheidungen, Offene Fragen, Zusammenfassung) stehen in derselben Sprache. Ist sie nicht eindeutig, gilt die Sprache des Blocks. Mit den **Sprachen der Besprechungen** des Arbeitsbereichs (unten) wählt Flowplan nur unter diesen.
 
-**In einer Datenbank**: Liegt der Block im Dokument eines Datensatzes (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).
+**In einer Datenbank**: Liegt der Block im Dokument eines Eintrags (z. B. einer Datenbank „Besprechungen“), füllt Flowplan nach der Verarbeitung vorhandene Eigenschaften: Datum, Teilnehmende (Person), Dauer (Zahl, in Minuten) und Status (eine Auswahl wie „Erledigt“).
 
 **Aus dem Journal**: Die Besprechungsnotiz zu einem Termin eines Journaltags enthält am Ende einen Besprechungsblock mit Titel, Datum und Teilnehmenden des Termins.
 

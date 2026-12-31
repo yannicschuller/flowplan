@@ -65,14 +65,14 @@ export function SidebarToolsSettings() {
       <SettingRow
         anchor="sidebar-tools"
         wide
-        label={t("Symbole unten in der Seitenleiste", "Symbols at the bottom of the sidebar")}
+        label={t("Symbole unten in der Seitenleiste", "Icons at the bottom of the sidebar")}
         description={t(
           "Was du abwählst, verschwindet aus der Leiste – oder du klickst mit der rechten Maustaste auf ein Symbol (auf Touchscreens lange drücken) und wählst „Aus Leiste ausblenden“. Du erreichst es weiter über die Schnellsuche, und „Einstellungen“ steht dann im Menü oben links und auf dem Handy unter „Mehr“. Gilt auf allen Geräten.",
-          "What you untick leaves the toolbar – or right-click a symbol (long-press it on touch screens) and choose “Hide from toolbar”. It stays reachable through the quick search, and “Settings” then shows in the menu at the top left and on phones under “More”. Applies on all devices.",
+          "What you untick leaves the toolbar – or right-click an icon (long-press it on touch screens) and choose “Hide from toolbar”. It stays reachable through the quick search, and “Settings” then shows in the menu at the top left and on phones under “More”. Applies on all devices.",
         )}
       >
         <div className="sidebar-tools-choice">
-          <ul role="group" aria-label={t("Symbole unten in der Seitenleiste", "Symbols at the bottom of the sidebar")}>
+          <ul role="group" aria-label={t("Symbole unten in der Seitenleiste", "Icons at the bottom of the sidebar")}>
             {SIDEBAR_TOOL_IDS.map((id) => {
               const { label, icon: ToolIcon } = names[id];
               return (

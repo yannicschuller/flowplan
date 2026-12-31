@@ -273,7 +273,7 @@ export function ContactsMenu({
       const details = [
         r.updated || r.skipped ? t(`${r.updated} aktualisiert, ${r.skipped} übersprungen (aus LDAP)`, `${r.updated} updated, ${r.skipped} skipped (from LDAP)`) : "",
         // The company as a link (#1444): new company records, or names left unlinked.
-        r.companiesCreated ? r.companiesCreated === 1 ? t("1 Firma neu angelegt", "1 company added") : t(`${r.companiesCreated} Firmen neu angelegt`, `${r.companiesCreated} companies added`) : "",
+        r.companiesCreated ? r.companiesCreated === 1 ? t("1 Firma neu erstellt", "1 company added") : t(`${r.companiesCreated} Firmen neu erstellt`, `${r.companiesCreated} companies added`) : "",
         r.companiesMissing ? r.companiesMissing === 1 ? t("1 Firma nicht verknüpft", "1 company not linked") : t(`${r.companiesMissing} Firmen nicht verknüpft`, `${r.companiesMissing} companies not linked`) : "",
       ].filter(Boolean);
       showToast({

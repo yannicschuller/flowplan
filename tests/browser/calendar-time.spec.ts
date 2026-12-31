@@ -370,7 +370,7 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
       "25 Stunden",
     );
     await expect(
-      f.calendar.getByRole("button", { name: /Termin am 2026-10-25 um 02:00/ }),
+      f.calendar.getByRole("button", { name: /Termin am Sonntag, 25\. Oktober um 02:00 \(UTC\+0[12]:00\)/ }),
     ).toHaveCount(2);
     await f.calendar
       .getByRole("button", {

@@ -7,6 +7,7 @@
 // access set on the record that ends, and relations to it.
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { counted } from "@/lib/counted";
 import { Select } from "./select";
 import { api, Modal } from "./ui";
 
@@ -86,8 +87,8 @@ export function RecordToPage({
         >
           <p>
             {t(
-              `„${title}“ verlässt seine Datenbank und wird eine eigenständige Seite – mit Titel, Symbol, Titelbild, Inhalt, Dateien, ${plan.comments} Kommentar(en) und ${plan.versions} Version(en). Links auf den Eintrag führen danach zur neuen Seite.`,
-              `“${title}” leaves its database and becomes a standalone page – with its title, icon, cover, content, files, ${plan.comments} comment(s) and ${plan.versions} version(s). Links to the record then lead to the new page.`,
+              `„${title}“ verlässt seine Datenbank und wird eine eigenständige Seite – mit Titel, Symbol, Titelbild, Inhalt und Dateien, dazu ${counted(t, "comments", plan.comments)} und ${counted(t, "versions", plan.versions)}. Links auf den Eintrag führen danach zur neuen Seite.`,
+              `“${title}” leaves its database and becomes a standalone page – with its title, icon, cover, content and files, plus ${counted(t, "comments", plan.comments)} and ${counted(t, "versions", plan.versions)}. Links to the record then lead to the new page.`,
             )}
           </p>
           {/* #1086: to show a record elsewhere, it stays in its database. */}
@@ -129,7 +130,7 @@ export function RecordToPage({
               <strong>{t("Das endet:", "This ends:")}</strong>{" "}
               {[
                 plan.restricted ? t("die eigenen Rechte des Eintrags", "the record's own permissions") : "",
-                plan.relations ? t(`Relationen von ${plan.relations} Eintrag/Einträgen auf diesen Eintrag`, `relations from ${plan.relations} record(s) to this record`) : "",
+                plan.relations === 1 ? t("die Relation von 1 Eintrag auf diesen Eintrag", "the relation from 1 record to this record") : plan.relations ? t(`Relationen von ${plan.relations} Einträgen auf diesen Eintrag`, `relations from ${plan.relations} records to this record`) : "",
               ]
                 .filter(Boolean)
                 .join(", ")}

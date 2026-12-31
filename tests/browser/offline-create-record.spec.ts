@@ -44,7 +44,7 @@ async function newRecord(page: Page, entry: ReturnType<Page["getByRole"]>, name:
   await page.keyboard.type(text);
   await expect(content).toContainText(text);
   // Versions are the server's: once the record is there.
-  await expect(entry.getByRole("button", { name: "Datensatz-Versionen" })).toBeDisabled();
+  await expect(entry.getByRole("button", { name: "Versionen des Eintrags" })).toBeDisabled();
   return content;
 }
 const rowOf = async (page: Page, dbId: string, name: string) => {
@@ -80,7 +80,7 @@ test("offline: a new record opens with an empty document; its text and title rea
   expect((await document()).generation).toBe(row.id);
   await page.getByText("Offline-Eintrag", { exact: true }).click();
   await expect(content).toContainText("Unterwegs geschrieben.");
-  await expect(entry.getByRole("button", { name: "Datensatz-Versionen" })).toBeEnabled();
+  await expect(entry.getByRole("button", { name: "Versionen des Eintrags" })).toBeEnabled();
   // The reopened editor merges the device's copy and the server's first
   // (typing into that moment can drop a keystroke on the phone emulation).
   await page.waitForTimeout(1500);

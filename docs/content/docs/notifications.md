@@ -1,5 +1,5 @@
 ---
-keywords: Posteingang, Inbox, Benachrichtigung, Push, E-Mail, Telegram, ntfy, Matrix, Gotify
+keywords: Posteingang, Inbox, Benachrichtigung, Mitteilung, Push, E-Mail, Telegram, ntfy, Matrix, Gotify
 ---
 
 # Posteingang und Benachrichtigungen
@@ -42,17 +42,17 @@ Ein neuer Kommentar – auf einer Seite, an einem Datenbankeintrag oder als neue
 
 Antworten in einem Textkommentar erreichen alle, die in diesem Thread schon geschrieben haben, und die darin Erwähnten. Nie benachrichtigt werden die verfassende Person selbst und wer die Seite oder den Eintrag nicht sehen darf. Wer bei einer Seite mitlesen will, folgt ihr über die Glocke.
 
-**Standardmäßig** kommt, was dich direkt betrifft – Erwähnungen, geteilte Seiten, Kommentare, Erinnerungen –, im Posteingang, als Push, per E-Mail und in verbundenen [Chat-Apps](#chat-apps). Gastkommentare kommen ohne E-Mail und ohne Chat-App. **Fällige Aufgaben** {since=0.14.1}, **Änderungen an Seiten, denen du folgst, und Automationen landen nur im Posteingang**, damit nicht jede kleine Bearbeitung eine Mitteilung oder Mail auslöst. Unter **Einstellungen → Benachrichtigungen** lässt sich das je Art und Kanal ändern; **Auf Standard zurücksetzen** stellt den Ausgangszustand wieder her.
+**Standardmäßig** kommt, was dich direkt betrifft – Erwähnungen, geteilte Seiten, Kommentare, Erinnerungen –, im Posteingang, als Push, per E-Mail und in verbundenen [Chat-Apps](#chat-apps). Gastkommentare kommen ohne E-Mail und ohne Chat-App. **Fällige Aufgaben** {since=0.14.1}, **Änderungen an Seiten, denen du folgst, und Automationen landen nur im Posteingang**, damit nicht jede kleine Bearbeitung eine Benachrichtigung oder Mail auslöst. Unter **Einstellungen → Benachrichtigungen** lässt sich das je Art und Kanal ändern; **Auf Standard zurücksetzen** stellt den Ausgangszustand wieder her.
 
 **Aufbewahrung:** Gelesene Benachrichtigungen werden nach 90 Tagen gelöscht, ungelesene nach einem Jahr; je Person bleiben höchstens die neuesten 1.000. Der Posteingang zeigt zuerst die neuesten 100; **Ältere laden** holt jeweils 50 weitere.
 
-**Für Administratoren: Sicherheitsvorfälle der Instanz.** Admins sehen bei den Benachrichtigungsarten eine eigene Zeile **Sicherheitsvorfälle der Instanz**: was die [Erkennungsregeln](/security-monitoring#sicherheit) auf der ganzen Instanz finden (Passwort-Raten, neue Adminrechte, Abtasten …). Jeder Admin stellt selbst ein, wie die Vorfälle ankommen – Posteingang, Push, E-Mail und Chat-Apps sind standardmäßig an – und welche: **Alle Vorfälle** (Standard) oder **Nur kritische**. Die Auswahl gilt für alle Kanäle dieser Art; unter **Einstellungen → Instanz → Angriffe & Vorfälle** erscheint jeder Vorfall trotzdem. Ein Klick oder Tipp auf die Mitteilung öffnet die Seite des Vorfalls. Die Zeile **Sicherheitshinweise** betrifft nur das eigene Konto (neue Anmeldung, falsche Journal-PIN, abgeschaltete Chat-App); wer dort vor dem Update Kanäle ausgeschaltet hatte, hat sie für Sicherheitsvorfälle ebenfalls aus. Andere Personen sehen die Zeile nicht.
+**Für Administratoren: Sicherheitsvorfälle der Instanz.** Admins sehen bei den Benachrichtigungsarten eine eigene Zeile **Sicherheitsvorfälle der Instanz**: was die [Erkennungsregeln](/security-monitoring#sicherheit) auf der ganzen Instanz finden (Passwort-Raten, neue Adminrechte, Abtasten …). Jeder Admin stellt selbst ein, wie die Vorfälle ankommen – Posteingang, Push, E-Mail und Chat-Apps sind standardmäßig an – und welche: **Alle Vorfälle** (Standard) oder **Nur kritische**. Die Auswahl gilt für alle Kanäle dieser Art; unter **Einstellungen → Instanz → Angriffe & Vorfälle** erscheint jeder Vorfall trotzdem. Ein Klick oder Tipp auf die Benachrichtigung öffnet die Seite des Vorfalls. Die Zeile **Sicherheitshinweise** betrifft nur das eigene Konto (neue Anmeldung, falsche Journal-PIN, abgeschaltete Chat-App); wer dort vor dem Update Kanäle ausgeschaltet hatte, hat sie für Sicherheitsvorfälle ebenfalls aus. Andere Personen sehen die Zeile nicht.
 
 **Für Administratoren: Meldungen zu öffentlichen Inhalten.** {since=0.12.4} Meldet jemand über **Inhalt melden** eine veröffentlichte oder geteilte Seite oder ein öffentliches Formular, bekommen alle Admins eine Benachrichtigung dieser Art – standardmäßig im Posteingang, als Push und per E-Mail, nicht in Chat-Apps. Ein Klick öffnet die Meldung unter **Einstellungen → Instanz → Meldungen** ([Meldungen zu öffentlichen Inhalten](/content-reports)). Andere sehen die Zeile nicht. Wird ein eigener öffentlicher Inhalt nach einer Meldung eingeschränkt, kommt die Begründung als **Sicherheitshinweis** – per E-Mail auch dann, wenn E-Mails dafür ausgeschaltet sind.
 
 **Für Administratoren: Warnungen zum Server.** {since=0.16.1} [Warnungen](/operations#warnungen-zum-server) kommen im Posteingang, als Push und in Chat-Apps, **kritische** (eigene Zeile) auch per E-Mail.
 
-Ungelesenes ist markiert und lässt sich filtern. Ein Klick öffnet die Stelle, bei Textkommentaren direkt den Thread. Mitteilungen ohne Seite führen an ihren Ort in der App: ein Sicherheitsvorfall auf seine Seite unter **Einstellungen → Instanz → Angriffe & Vorfälle**, eine neue Anmeldung zu den angemeldeten Geräten, eine abgeschaltete Chat-App zu ihren Verbindungen – auch beim Tipp auf die Push-Mitteilung und über den Link in E-Mail und Chat-App.
+Ungelesenes ist markiert und lässt sich filtern. Ein Klick öffnet die Stelle, bei Textkommentaren direkt den Thread. Benachrichtigungen ohne Seite führen an ihren Ort in der App: ein Sicherheitsvorfall auf seine Seite unter **Einstellungen → Instanz → Angriffe & Vorfälle**, eine neue Anmeldung zu den angemeldeten Geräten, eine abgeschaltete Chat-App zu ihren Verbindungen – auch beim Tipp auf die Push-Benachrichtigung und über den Link in E-Mail und Chat-App.
 
 ### Benachrichtigungen von Workflows
 
@@ -68,7 +68,7 @@ Die tägliche [Lernerinnerung](/flashcards-app#lernerinnerung) für Lernkarten i
 
 ### Ton in der offenen App {since=0.11.0}
 
-Solange Flowplan im Browser oder im Fenster der Desktop-App offen ist, spielt eine neue Benachrichtigung einen kurzen, leisen Ton – in nur einem Tab, nicht für eigene Automationen oder Workflows direkt nach deiner Änderung. Unter **Einstellungen → Benachrichtigungen → Ton** wählst du **Aus**, **Sanft** (Standard), **Klar** oder **Glocke**; **Anhören** spielt ihn vor. Der Browser erlaubt Töne erst, nachdem du einmal in Flowplan geklickt oder getippt hast. In der Desktop-App klingen bei eingeschalteten Mitteilungen die Systemmitteilungen, solange das Fenster nicht vorne ist; auf dem Telefon klingt der Push.
+Solange Flowplan im Browser oder im Fenster der Desktop-App offen ist, spielt eine neue Benachrichtigung einen kurzen, leisen Ton – in nur einem Tab, nicht für eigene Automationen oder Workflows direkt nach deiner Änderung. Unter **Einstellungen → Benachrichtigungen → Ton** wählst du **Aus**, **Sanft** (Standard), **Klar** oder **Glocke**; **Anhören** spielt ihn vor. Der Browser erlaubt Töne erst, nachdem du einmal in Flowplan geklickt oder getippt hast. In der Desktop-App klingen bei eingeschalteten Benachrichtigungen die Systembenachrichtigungen, solange das Fenster nicht vorne ist; auf dem Telefon klingt der Push.
 
 **Ton beim Abhaken von Aufgaben** (Standard: an) spielt einen kurzen, leisen Klang, wenn du unter [Meine Aufgaben](/tasks-in-documents) oder im Aufgaben-Widget der Startseite eine Aufgabe abhakst. {since=0.14.0}
 
@@ -104,25 +104,25 @@ Push-Nachrichten öffnen die betroffene Seite. Auf dem Sperrbildschirm erscheine
 
 Abmelden, Sitzungsende oder eine Kontosperre beenden das Push-Abonnement; nach dem nächsten Anmelden bei Bedarf wieder aktivieren.
 
-In den [Apps für iPhone, iPad und Android](/mobile-apps) kommen Mitteilungen über die App: Sie fragt nach dem ersten Anmelden nach der Erlaubnis, die Zahl der ungelesenen steht am App-Symbol. **Benachrichtigungsarten** gelten dort genauso. Diese Mitteilungen sind Ende-zu-Ende-verschlüsselt und zeigen deshalb ihren Text – Relay, Apple und Google lesen ihn nicht mit, siehe [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung). Sie stapeln sich je Chat oder Arbeitsbereich {since=0.16.0}.
+In den [Apps für iPhone, iPad und Android](/mobile-apps) kommen Benachrichtigungen über die App: Sie fragt nach dem ersten Anmelden nach der Erlaubnis, die Zahl der ungelesenen steht am App-Symbol. **Benachrichtigungsarten** gelten dort genauso. Diese Benachrichtigungen sind Ende-zu-Ende-verschlüsselt und zeigen deshalb ihren Text – Relay, Apple und Google lesen ihn nicht mit, siehe [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung). Sie stapeln sich je Chat oder Arbeitsbereich {since=0.16.0}.
 
 ### Testbenachrichtigung
 
-**Einstellungen → Benachrichtigungen → Kanäle → Testbenachrichtigung senden** {since=0.14.1} schickt sofort eine Mitteilung „Testbenachrichtigung – alles funktioniert.“ an alle deine Push-Ziele: jeden Browser mit aktiviertem Push und jede [App](/mobile-apps) mit erlaubten Mitteilungen. Sie geht denselben Weg wie jede Benachrichtigung – Web-Push, [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung) oder Expo –, legt aber nichts im Posteingang ab. Ein Tipp darauf öffnet diese Einstellungen.
+**Einstellungen → Benachrichtigungen → Kanäle → Testbenachrichtigung senden** {since=0.14.1} schickt sofort eine Benachrichtigung „Testbenachrichtigung – alles funktioniert.“ an alle deine Push-Ziele: jeden Browser mit aktiviertem Push und jede [App](/mobile-apps) mit erlaubten Benachrichtigungen. Sie geht denselben Weg wie jede Benachrichtigung – Web-Push, [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung) oder Expo –, legt aber nichts im Posteingang ab. Ein Tipp darauf öffnet diese Einstellungen.
 
 Nach höchstens zehn Sekunden steht darunter je Gerät, über welchen Kanal es ging (**Relay · Ende-zu-Ende-verschlüsselt**, **Expo** oder **Web Push**) und was passiert ist:
 
-- **Zugestellt** – an Apple, Google oder den Push-Dienst des Browsers übergeben. Kommt trotzdem nichts an, liegt es am Gerät: Mitteilungen für Flowplan erlaubt? Ist ein Fokus aktiv, steht das dabei.
+- **Zugestellt** – an Apple, Google oder den Push-Dienst des Browsers übergeben. Kommt trotzdem nichts an, liegt es am Gerät: Benachrichtigungen für Flowplan erlaubt? Ist ein Fokus aktiv, steht das dabei.
 - **Registrierung abgelaufen** – die App einmal öffnen, sie meldet sich neu an. Beim abgelaufenen Abonnement eines Browsers dort Push erneut aktivieren.
 - **Benachrichtigungen ausgeschaltet** – in der App bzw. den Systemeinstellungen des Geräts erlauben.
 - **Push-Relay nicht eingerichtet, nicht erreichbar oder Instanz nicht verifiziert** – das betrifft die Instanz, nicht dein Gerät; die Meldung nennt den Grund (z. B. `PUSH_RELAY=off`, `APP_URL` ohne HTTPS, `/.well-known/flowplan-push` nicht erreichbar). Siehe [Konfiguration](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung).
 - {since=0.11.1} **Das Relay konnte die Schlüssel der Instanz nicht abrufen** – das Relay liest `/.well-known/flowplan-push` unter `APP_URL` aus dem Internet. Das scheitert, wenn die Instanz nur im eigenen Netz erreichbar ist oder ein Login, eine IP-Sperre oder eine Bot-Prüfung des Reverse Proxys vor diesem Pfad sitzt. Prüf es von außen, z. B. mit dem Handy über mobile Daten: Die Adresse muss mit `200` und einem kleinen JSON-Dokument mit öffentlichen Schlüsseln antworten.
-- **Keine Geräte registriert** – Push oben aktivieren oder die App öffnen und Mitteilungen erlauben.
+- **Keine Geräte registriert** – Push oben aktivieren oder die App öffnen und Benachrichtigungen erlauben.
 
 Der Test geht nur an deine eigenen Geräte, ungeachtet der **Benachrichtigungsarten** und eines Fokus-Filters – Erlaubnis und Fokus des Geräts selbst gelten weiter. Höchstens fünf Tests in zehn Minuten. Tokens oder Schlüssel zeigt das Ergebnis nie; Administratoren sehen zusätzlich eine Diagnosezeile mit Relay-Adresse, ob `/.well-known/flowplan-push` aktiv ist, und der Adresse der Instanz (`APP_URL`).
 
 > [!DESKTOP]
-> In der [Desktop-App](/desktop-app#mitteilungen-in-der-desktop-app) gibt es kein Web-Push. Die App fragt selbst nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Systems, die Zahl der ungelesenen steht am App-Symbol. **Einstellungen → Benachrichtigungen** zeigt dort statt **Push aktivieren** einen Schalter für die Mitteilungen der App; **Nicht stören** und **Alle Profile** stehen im Menü **Mitteilungen** der App. **Benachrichtigungsarten** gelten auch hier: Mitteilungen gibt es nur für Arten mit Push.
+> In der [Desktop-App](/desktop-app#benachrichtigungen-in-der-desktop-app) gibt es kein Web-Push. Die App fragt selbst nach neuen Benachrichtigungen und zeigt sie über das System, die Zahl der ungelesenen steht am App-Symbol. **Einstellungen → Benachrichtigungen** zeigt dort statt **Push aktivieren** einen Schalter für die Benachrichtigungen der App; **Nicht stören** und **Alle Profile** stehen im Menü **Benachrichtigungen** der App. **Benachrichtigungsarten** gelten auch hier: Benachrichtigungen gibt es nur für Arten mit Push.
 >
 > **Testbenachrichtigung senden** erreicht die Desktop-App nicht; sie hat **Testbenachrichtigung auf diesem Computer** (ab Desktop 1.5.1). Unter Windows prüfe **Einstellungen → System → Benachrichtigungen**. {since=0.15.0}
 
@@ -134,7 +134,7 @@ Statt (oder neben) Push und E-Mail kommen Benachrichtigungen sofort in einer Cha
 | --- | --- |
 | **Telegram – Bot der Instanz** | Nichts: **Verbindungslink erzeugen**, den Link auf dem Gerät mit Telegram öffnen und **Starten** tippen (oder dem Bot `/start <Code>` schicken). Der Code gilt 15 Minuten und nur einmal. Nur verfügbar, wenn die Administration einen Bot eingerichtet hat. |
 | **Telegram – eigener Bot** | Bot-Token (von @BotFather), deine Chat-ID (z. B. von @userinfobot) oder `@kanalname`, optional eine eigene API-Adresse – für einen selbst betriebenen Bot-API-Server oder ein Relay/Proxy. Schreib deinem Bot einmal, damit er dir antworten darf. |
-| **Gotify** | Server-Adresse und App-Token (in Gotify unter *Apps* anlegen). Ein Tipp auf die Mitteilung öffnet Flowplan. |
+| **Gotify** | Server-Adresse und App-Token (in Gotify unter *Apps* anlegen). Ein Tipp auf die Benachrichtigung öffnet Flowplan. |
 | **ntfy** | Server (leer: `https://ntfy.sh`), Thema, optional ein Zugriffstoken oder Benutzer und Passwort. Auf ntfy.sh ist jedes Thema öffentlich – wähle einen schwer zu ratenden Namen oder einen eigenen Server mit Anmeldung. |
 | **Matrix** | Homeserver, Raum-ID (`!abc:example.org`, in Element unter *Raumeinstellungen → Erweitert*) und das Zugriffstoken eines Kontos, das im Raum ist – am besten eines eigenen Bot-Kontos. |
 

@@ -79,7 +79,7 @@ export async function addPin(user: Identity, input: unknown) {
     field = (await writableField(user, access.page, loaded.fields, loaded.shown, (b as { fieldId: string }).fieldId)).id;
     if ("rowId" in b) {
       const row = await one<Row>("SELECT * FROM rows WHERE id=? AND page_id=?", b.rowId, access.page.id);
-      if (!row) throw new HttpError(404, ct("Datensatz nicht gefunden.", "Record not found."));
+      if (!row) throw new HttpError(404, ct("Eintrag nicht gefunden.", "Record not found."));
       await assertRowAccess(user, access.page, row, true);
       rowId = row.id;
     } else viewId = loaded.view.id;

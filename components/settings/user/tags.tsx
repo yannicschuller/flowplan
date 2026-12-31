@@ -328,7 +328,7 @@ export default function TagsSection() {
         ) : (
           <EmptyState icon={<TagIcon size={20} />} title={t("Noch keine Eigenschaften", "No properties yet")}>
             {manage
-              ? t("Lege eine an, z. B. „Status“ als Auswahl oder „Kunde“ als Text.", "Add one, e.g. “Status” as a select or “Customer” as text.")
+              ? t("Erstelle eine, z. B. „Status“ als Auswahl oder „Kunde“ als Text.", "Add one, e.g. “Status” as a select or “Customer” as text.")
               : t("Die Eigentümer des Arbeitsbereichs und der Bereiche erstellen sie.", "The owners of the workspace and of the spaces create them.")}
           </EmptyState>
         )}

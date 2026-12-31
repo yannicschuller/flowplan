@@ -607,7 +607,7 @@ export async function mayResetJournalLock(user: Identity, journal: Page) {
 }
 export async function setJournalLock(user: Identity, journal: Page, pin: string | null, current?: string) {
   if (!(await mayManageJournalLock(user, journal)))
-    throw new HttpError(403, "Die PIN setzen nur, wer das Journal erstellt hat, und Besitzer des Arbeitsbereichs.");
+    throw new HttpError(403, "Die PIN setzen nur, wer das Journal erstellt hat, und Eigentümer des Arbeitsbereichs.");
   await ensureSettings(journal.id);
   const row = await settingsRow(journal.id);
   // Changing or removing an existing lock needs the PIN – except for an

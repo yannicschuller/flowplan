@@ -127,7 +127,7 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     await expect(dialog.getByRole("heading", { name: "Alter Zettel" })).toBeVisible();
 
     // Delete – into the trash, and back with "Rückgängig".
-    if (mobile) await dialog.getByRole("button", { name: "Löschen" }).click();
+    if (mobile) await dialog.getByRole("button", { name: "In den Papierkorb" }).click();
     else {
       await dialog.locator(".inbox-sort").focus();
       await page.keyboard.press("Delete");
@@ -137,7 +137,7 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     await dialog.getByRole("button", { name: "Rückgängig" }).click();
     await expect.poll(() => where(old)).toBe(inbox);
     await expect(dialog.getByRole("heading", { name: "Alter Zettel" })).toBeVisible();
-    await dialog.getByRole("button", { name: "Löschen" }).click();
+    await dialog.getByRole("button", { name: "In den Papierkorb" }).click();
     await expect.poll(() => where(old)).toBeNull();
     await expect(dialog.getByText("Alles einsortiert – der Eingang ist leer.")).toBeVisible();
 

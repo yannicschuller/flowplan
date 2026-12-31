@@ -48,7 +48,7 @@ test("Download PDF of a page: the options dialog, then a PDF file", async ({ pag
   const dialog = page.getByRole("dialog", { name: "PDF herunterladen" });
   await expect(dialog).toBeVisible();
   // The file has no icons; the other options are there.
-  await expect(dialog.getByRole("checkbox", { name: "Icon" })).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: "Symbol" })).toHaveCount(0);
   for (const name of ["Titelbild", "Tags", "Eigenschaften", "Seitenzahlen"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
   await page.screenshot({ path: `test-results/pdf-file-dialog-${info.project.name}.png` });
   const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "PDF herunterladen" }).click()]);

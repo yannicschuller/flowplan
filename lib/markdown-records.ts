@@ -370,7 +370,7 @@ export async function importMarkdownRecords(
       if (update(file)) {
         const before = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rid))!.cells) as Record<string, unknown>;
         const merged = JSON.stringify({ ...before, ...cells });
-        if (merged.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
+        if (merged.length > 200000) throw new HttpError(413, `${file.path}: Eintrag zu groß.`);
         await run("UPDATE rows SET cells=?,version=version+1,updated_at=?,updated_by=? WHERE id=?", merged, nowText(), user.id, rid);
         await snapshotRow(user, page.id, rid);
         await replaceRowDocument(rid, html, user.id);
@@ -381,7 +381,7 @@ export async function importMarkdownRecords(
       const text = html + unread.map((line) => `<p>${escaped(line)}</p>`).join("");
       const document = text ? storedDocument(text) : null;
       const serialized = JSON.stringify(withDefaults(ruled, cells, { creator: user.id, mode: "missing" }));
-      if (serialized.length > 200000) throw new HttpError(413, `${file.path}: Datensatz zu groß.`);
+      if (serialized.length > 200000) throw new HttpError(413, `${file.path}: Eintrag zu groß.`);
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
         rid,

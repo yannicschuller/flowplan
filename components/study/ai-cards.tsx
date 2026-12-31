@@ -18,6 +18,7 @@ import { Select } from "../select";
 import { AiProviderFooter } from "../ai-context";
 import { studyZoneNow } from "./focus";
 import { browserZone } from "@/lib/date-values";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 import { addAiFlashcards, proposeAiFlashcards } from "@/lib/ai/client";
 import { AI_CARDS_MAX, AI_CARD_TYPES, type AiCardType, type CardSuggestion, type FlashcardSourceInput, type ProposeCardsResult } from "@/lib/ai/flashcards-shared";
 import { parseClozeText } from "@/lib/study-cloze";
@@ -336,7 +337,7 @@ export function StudyAiCards({
                       ? t("Die Seiten werden gelesen …", "Reading the pages …")
                       : !pagesText.trim()
                         ? t("Auf diesen Seiten steht kein lesbarer Text (z. B. ein Scan). Mit „Alle Seiten“ nimmt Flowplan den erkannten Text der Datei.", "These pages have no readable text (a scan, for example). With “All pages” Flowplan takes the file’s recognised text.")
-                        : t(`Seiten ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString()} Zeichen`, `Pages ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString()} characters`)}
+                        : t(`Seiten ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString(LOCALE_TAG)} Zeichen`, `Pages ${pages.from}–${pages.to}: ${pagesText.length.toLocaleString(LOCALE_TAG)} characters`)}
                   </p>
                 )}
               </fieldset>
@@ -404,8 +405,8 @@ export function StudyAiCards({
             {estimate && (
               <p className="muted study-ai-estimate">
                 {estimate.parts > 1
-                  ? t(`Etwa ${estimate.tokens.toLocaleString()} Tokens in ${estimate.parts} Teilen.`, `About ${estimate.tokens.toLocaleString()} tokens in ${estimate.parts} parts.`)
-                  : t(`Etwa ${estimate.tokens.toLocaleString()} Tokens.`, `About ${estimate.tokens.toLocaleString()} tokens.`)}
+                  ? t(`Etwa ${estimate.tokens.toLocaleString(LOCALE_TAG)} Tokens in ${estimate.parts} Teilen.`, `About ${estimate.tokens.toLocaleString(LOCALE_TAG)} tokens in ${estimate.parts} parts.`)
+                  : t(`Etwa ${estimate.tokens.toLocaleString(LOCALE_TAG)} Tokens.`, `About ${estimate.tokens.toLocaleString(LOCALE_TAG)} tokens.`)}
               </p>
             )}
             <p className="muted">
