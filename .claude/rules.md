@@ -109,6 +109,8 @@ follows them; existing interface is changed only where he picked it.
   0.17.1, desktop 1.6.3 and app 1.6.3 came out that day): new sections carry `{since=0.17.2}`, the release
   runs `release.yml` with `bump: patch`. Its contents are listed in #2000, among them the features he approved that
   day (#1972, #1980, #1981, #1985, #1992 to #1997, #2001, #2003, #2004, #2006); no further features without his yes.
+  The interface audit of the same day is part of it too: every topic (#2019, #2021 to #2030) that is green and
+  looked at before the release, and the improvements he picked from its list.
   `scripts/bring-main.mjs` reads the first sentence.
 - flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
   straight to their `main` (Yannic's OK of 2026-12-21).

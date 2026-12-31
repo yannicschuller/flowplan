@@ -26,6 +26,7 @@ import type { NotebookSheet } from "@/lib/notebook";
 import type { NotebookLinkTarget } from "@/lib/notebook-organize-model";
 import { pointerTrail, type TrailPoint } from "@/lib/notebook-pointer";
 import { shortcutLetter } from "@/lib/keymap";
+import { useDialogFocus } from "../dialog-focus";
 import { exitAnyFullscreen, requestFullscreen, watchFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
@@ -164,6 +165,7 @@ export function NotebookPresentation({
     });
   }, [follow?.userId, onPoint]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useDialogFocus(root);
   // ---- Full screen ----
   // Through lib/fullscreen.ts like the whiteboard (#533). Presenting ends
   // with the browser's own Escape (watchFullscreen); a refusal changes
@@ -318,6 +320,7 @@ export function NotebookPresentation({
   return createPortal(
     <div
       ref={root}
+      tabIndex={-1}
       className={`notebook-presentation${awake ? " is-awake" : ""}`}
       role="dialog"
       aria-modal="true"
