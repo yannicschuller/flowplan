@@ -622,6 +622,9 @@
 }
 .mail-reader-bar {
   display: flex;
+  /* A narrow reader (an iPad upright with the sidebar): "Markieren" and
+     "Mehr" on a second row, not past the edge. */
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
@@ -1241,6 +1244,7 @@ html.keyboard-docked .mail-compose-foot {
     min-height: var(--control-touch);
   }
   .mail-reader-bar {
+    flex-wrap: nowrap;
     padding: var(--space-1) var(--space-2);
     overflow-x: auto;
   }
