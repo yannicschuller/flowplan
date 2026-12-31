@@ -299,6 +299,11 @@ export async function moveManifest(): Promise<MoveManifest> {
   const dir = dataDir(),
     uploads = resolve(dir, "uploads");
   const snapshot = await createSnapshot();
+  // Revoked or expired while the copy was made: nobody may fetch it any more.
+  if (!tokenUsable(await sourceState(), Date.now())) {
+    removeSnapshots();
+    throw new HttpError(401, "Ungültiges oder abgelaufenes Umzugstoken.");
+  }
   // Cache mode (cluster, S3_LOCAL_CACHE): the folder holds only part of the
   // files – the ones only in the bucket are hashed from there, and served
   // from there when the target asks for them (serveMoveUpload).
