@@ -13,8 +13,9 @@ import { useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import type { PageSize } from "@/lib/ink/coords";
-import { tapeBox, tapeId, type NotebookTape, type TapeColor } from "@/lib/notebook-organize-model";
+import { MIN_TAPE, tapeBox, tapeId, type NotebookTape, type TapeColor } from "@/lib/notebook-organize-model";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useKeyMoves } from "./use-key-moves";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Draft = { pointer: number; x: number; y: number; box: Box | null };
@@ -60,6 +61,7 @@ export function SheetTapes({
     setDraftState(next);
   };
   const [selected, setSelected] = useState<string | null>(null);
+  const keys = useKeyMoves<NotebookTape>(size, (next) => onChange?.(tapes.map((tape) => (tape.id === next.id ? next : tape))));
   if (!tapes.length && !taping) return null;
   // A point of the pointer in the sheet's points.
   const at = (event: React.PointerEvent) => {
@@ -111,21 +113,27 @@ export function SheetTapes({
         const open = revealed.has(tape.id);
         const label = open ? t(`Klebeband ${i + 1} verdecken`, `Cover tape ${i + 1}`) : t(`Klebeband ${i + 1} aufdecken`, `Reveal tape ${i + 1}`);
         return (
-          <span key={tape.id} className={`notebook-tape-slot${selected === tape.id && taping ? " is-selected" : ""}`} ref={(el) => place(el, tape, size)}>
+          <span key={tape.id} className={`notebook-tape-slot${selected === tape.id && taping ? " is-selected" : ""}`} ref={(el) => place(el, keys.moved?.id === tape.id ? keys.moved : tape, size)}>
             <button
               type="button"
+              data-tape={tape.id}
               className={`notebook-tape tape-${tape.color || "blue"}${open ? " is-revealed" : ""}${takes ? " is-active" : ""}`}
               aria-pressed={open}
               aria-label={taping ? t(`Klebeband ${i + 1} auswählen`, `Select tape ${i + 1}`) : label}
               title={taping ? undefined : label}
+              aria-description={taping ? t("Pfeiltasten verschieben, mit Umschalt ändern sie die Größe.", "Arrow keys move it, with Shift they change its size.") : undefined}
               tabIndex={takes ? 0 : -1}
+              onBlur={keys.settle}
               onClick={() => (taping ? setSelected(selected === tape.id ? null : tape.id) : onToggle(tape.id))}
               onKeyDown={(e) => {
                 if (taping && (e.key === "Delete" || e.key === "Backspace")) {
                   e.preventDefault();
                   e.stopPropagation();
+                  keys.drop();
+                  // The strip goes with the focus: back to its sheet.
+                  root.current?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
                   remove(tape.id);
-                }
+                } else if (taping && onChange) keys.onKeyDown(e, tape, MIN_TAPE);
               }}
             />
             {taping && selected === tape.id && (

@@ -125,3 +125,44 @@ test("wheel over the graph zooms it without scrolling the page", async ({ page }
   expect(await scrolls()).toBe(scrolled);
   expect(errors).toEqual([]);
 });
+
+// #2026: one Tab stop, arrow keys between the dots, zoom by keys and fingers.
+test("the graph is walked and zoomed by keyboard, and pinched on touch screens", async ({ page }, info) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  for (const title of ["Graph eins", "Graph zwei"])
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" } });
+  await page.goto("/#graph");
+  const canvas = page.getByRole("group", { name: /Graph mit/ });
+  await expect(canvas).toBeVisible();
+  const scale = async () => Number(/scale\(([\d.]+)/.exec((await canvas.locator(":scope > g").first().getAttribute("transform")) || "")?.[1]);
+  const before = await scale();
+  await page.getByRole("button", { name: "Vergrößern" }).click();
+  await expect.poll(scale).toBeCloseTo(before * 1.2, 3);
+  await page.getByRole("button", { name: "Verkleinern" }).click();
+  await expect.poll(scale).toBeCloseTo(before, 3);
+  if (info.project.name === "mobile") {
+    const box = (await canvas.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const y = box.y + Math.min(box.height / 2, 150);
+    const points = (apart: number) => [-apart, apart].map((dx, id) => ({ x: box.x + box.width / 2 + dx, y, id }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points(30) });
+    for (const apart of [40, 50, 60]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: points(apart) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(scale).toBeGreaterThan(before * 1.2);
+    return;
+  }
+  const stops = canvas.locator('[data-node][tabindex="0"]');
+  await expect(stops).toHaveCount(1);
+  await stops.focus();
+  await page.keyboard.press("Home");
+  const first = await page.locator(":focus").getAttribute("data-node");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(":focus")).not.toHaveAttribute("data-node", first!);
+  await expect(stops).toHaveCount(1);
+  await page.keyboard.press("-");
+  await expect.poll(scale).toBeLessThan(before);
+  await page.keyboard.press("0");
+  await expect.poll(scale).toBe(before);
+});

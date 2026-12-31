@@ -107,6 +107,29 @@ export function tapeBox(box: { x: number; y: number; w: number; h: number }, siz
     [y, h] = side(box.y, box.h, size.height);
   return { x, y, w, h };
 }
+// A link or a strip of tape after an arrow key: it moves by a point, held
+// down by eight; with Shift its side changes, where it has one (`min`: the
+// smallest). As when dragged, part of it stays on the sheet. Null for other
+// keys.
+export type SheetBox = { x: number; y: number; w: number; h: number };
+const ON_SHEET = 16;
+export function boxByKey<T extends SheetBox>(box: T, size: { width: number; height: number }, event: { key: string; shiftKey: boolean; repeat?: boolean }, min?: number): T | null {
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key] || [0, 0];
+  if (!dx && !dy) return null;
+  const step = event.repeat ? 8 : 1;
+  const between = (n: number, from: number, to: number) => round(Math.max(from, Math.min(to, n)));
+  if (event.shiftKey && min !== undefined)
+    return { ...box, w: dx ? between(box.w + dx * step, min, Math.max(min, size.width - box.x)) : box.w, h: dy ? between(box.h + dy * step, min, Math.max(min, size.height - box.y)) : box.h };
+  return { ...box, x: between(box.x + dx * step, 0, size.width - ON_SHEET), y: between(box.y + dy * step, 0, size.height - ON_SHEET) };
+}
+// Where something made with the keys goes: at `box`, or under what is there
+// already; at `box` after all when the sheet ends first.
+export function freeBox<T extends SheetBox>(box: T, taken: SheetBox[], size: { height: number }, gap = 8): T {
+  let y = box.y;
+  for (const other of [...taken].sort((a, b) => a.y - b.y))
+    if (other.x < box.x + box.w && other.x + other.w > box.x && other.y < y + box.h && other.y + other.h > y) y = other.y + other.h + gap;
+  return y + box.h > size.height ? box : { ...box, y: round(y) };
+}
 const TAPE_ID = /^[A-Za-z0-9-]{1,36}$/;
 const tapeSchema = z.object({
   id: z.string().regex(TAPE_ID),

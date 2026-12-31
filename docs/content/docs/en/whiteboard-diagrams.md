@@ -29,6 +29,21 @@ Drag a topic with the mouse or a pen: its subtopics come along. Onto another top
 
 People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
 
+## Board by keyboard {since=0.17.2}
+
+While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>):
+
+| Key | Effect |
+| --- | --- |
+| <kbd>⌘</kbd> + arrow key | Select the next or previous element, frames together with what lies in them |
+| <kbd>⌘</kbd> <kbd>Home</kbd> / <kbd>End</kbd> | First / last element |
+| <kbd>Enter</kbd> | Open the selected element: write its text, open a comment, card or table, or the details of a device |
+| Tool key, then <kbd>Enter</kbd> | Insert the element in the middle of the view; stamps and comments on the element you select after the tool key |
+| <kbd>⇧</kbd> <kbd>F10</kbd> | To the bar of the selected element, <kbd>Esc</kbd> leads back |
+| <kbd>Esc</kbd>, then <kbd>Tab</kbd> | Clear the selection and leave the board |
+
+Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped.
+
 ## Diagrams: shape libraries
 
 **Shape library** under **+** (or **More shapes …** in the shape menu) opens a searchable side panel – a sheet from the bottom on phones. A click or <kbd>Enter</kbd> puts the shape in the middle of the view, or drag it where you want it; arrow keys move between the shapes. Search works in English and German (“decision”, “Raute”, “gateway” …). The library stays open when you switch to another page and come back – with the chosen category and at the same spot; the search starts empty. On phones it does not open by itself. {since=0.14.0}

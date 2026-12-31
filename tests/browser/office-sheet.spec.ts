@@ -409,3 +409,37 @@ test("a cell still being written survives a reload, and a new version from outsi
   await saved(page);
   await end();
 });
+
+test("the grid is no trap: Escape, then Tab leaves it; a screen reader hears the cell", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "a keyboard");
+  test.setTimeout(90_000);
+  const { file, end } = await workbook(page, info.project.name);
+  await page.goto(`/#office/${file.id}`);
+  await ready(page);
+  await write(page, "A1", "12,5");
+  const name = page.getByRole("textbox", { name: "Zelle, zu der es geht" }),
+    spoken = page.locator(".sheet-body > p[aria-live=polite]");
+  await goTo(page, "A1");
+  await expect(spoken).toHaveText("A1: 12,5");
+  // Tab alone goes to the next cell.
+  await page.keyboard.press("Tab");
+  await expect(name).toHaveValue("B1");
+  await expect(spoken).toHaveText("B1: leer");
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(spoken).toHaveText("B1:B2");
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest(".sheet-grid"));
+  expect(await inside()).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  expect(await inside()).toBe(false);
+  await goTo(page, "B1");
+  // Another key in between: Tab belongs to the cells again.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(name).toHaveValue("C2");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Tab");
+  await expect(name).toBeFocused();
+  await end();
+});

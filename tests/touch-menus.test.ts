@@ -21,7 +21,7 @@ const WAYS: Record<string, [number, string]> = {
   "components/my-records.tsx": [1, "a tap does the same"],
   "components/my-task-menu.tsx": [2, PRESS],
   "components/my-tasks.tsx": [1, "a tap does the same"],
-  "components/notebook/notebook-overview.tsx": [1, "no menu, only keeps the browser's away"],
+  "components/notebook/notebook-overview.tsx": [2, "no menu, only keeps the browser's away"],
   "components/notebook/notebook-presentation.tsx": [1, "no menu, only keeps the browser's away"],
   "components/office/document/pointer-menu.tsx": [1, "the toolbar has the same commands"],
   "components/office/sheet-editor.tsx": [1, PRESS],

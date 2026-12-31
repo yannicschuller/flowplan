@@ -260,11 +260,16 @@ export function BoardCommentPopover({
     await notify(messageId, stored.content);
   }
   useBackLayer(true, actions.close);
+  // Without a field to write in, the thread itself takes the focus.
+  useEffect(() => {
+    if (!editable) root.current?.focus({ preventScroll: true });
+  }, [editable]);
   return (
     <div
       ref={root}
       className="wb-comment-popover"
       role="dialog"
+      tabIndex={-1}
       aria-label={t("Kommentar", "Comment||noun")}
       data-comment-color={boardCommentColor(item.commentColor)}
       onPointerDown={(e) => e.stopPropagation()}
@@ -401,6 +406,8 @@ export function BoardCommentPopover({
                 body={body}
                 content={content}
                 autoFocus
+                // A draft is not thrown away: Escape first leaves the text.
+                onEscape={() => (body.trim() || content?.attrs?.attachments?.length ? root.current?.focus({ preventScroll: true }) : actions.close())}
                 onChange={(text, next) => {
                   setBody(text);
                   setContent(next ?? null);

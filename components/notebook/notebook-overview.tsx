@@ -41,6 +41,7 @@ import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { NotebookOutline } from "./notebook-outline";
 import { shortcutLetter } from "@/lib/keymap";
 import { useBackLayer } from "../use-back-layer";
+import { useMenuKeys } from "../menu-keys";
 
 export type OverviewActions = {
   show: (sheetId: string, y?: number) => void;
@@ -241,6 +242,10 @@ export function NotebookOverview({
       event.preventDefault();
       setSelecting(true);
       setSelected(new Set(shown.map((s) => s.id)));
+    } else if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && canEdit && !selecting) {
+      event.preventDefault();
+      opener.current = event.currentTarget as HTMLElement;
+      setMenu(sheet.id);
     }
   };
 
@@ -364,16 +369,10 @@ export function NotebookOverview({
 
   // ---- Menus ----
   const [menu, setMenu] = useState<string | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target as Element | null)?.closest?.(".notebook-menu-anchor")) setMenu(null);
-    };
-    document.addEventListener("pointerdown", close, true);
-    return () => document.removeEventListener("pointerdown", close, true);
-  }, [menu]);
+  // What opened it (its button, or the sheet with the menu key).
+  const opener = useRef<HTMLElement | null>(null);
   useBackLayer(true, onClose);
-  useBackLayer(!!menu, () => setMenu(null));
+  const menuKeys = useMenuKeys<HTMLDivElement>({ open: !!menu, close: () => setMenu(null), trigger: opener });
   // Escape: the menu, then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -467,12 +466,12 @@ export function NotebookOverview({
           </span>
         </button>
         {!selecting && (
-          <div className="notebook-cell-tools">
+          <div className="notebook-cell-tools" onContextMenu={(e) => e.preventDefault()}>
             {canEdit && (
               <button
                 type="button"
                 className={`icon-button notebook-cell-mark${sheet.bookmark ? " active" : ""}`}
-                tabIndex={-1}
+                tabIndex={i === focus ? 0 : -1}
                 aria-pressed={!!sheet.bookmark}
                 aria-label={sheet.bookmark ? t(`Lesezeichen von ${name} entfernen`, `Remove bookmark of ${name}`) : t(`${name} als Lesezeichen`, `Bookmark ${name}`)}
                 title={sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
@@ -482,15 +481,18 @@ export function NotebookOverview({
               </button>
             )}
             {canEdit && (
-              <div className="notebook-menu-anchor">
+              <div className="notebook-menu-anchor" ref={menu === sheet.id ? menuKeys.ref : undefined} onKeyDown={menu === sheet.id ? menuKeys.onKeyDown : undefined}>
                 <button
                   type="button"
                   className="icon-button"
-                  tabIndex={-1}
+                  tabIndex={i === focus ? 0 : -1}
                   aria-label={t(`Aktionen für Blatt ${index + 1}`, `Actions for sheet ${index + 1}`)}
                   aria-haspopup="menu"
                   aria-expanded={menu === sheet.id}
-                  onClick={() => setMenu(menu === sheet.id ? null : sheet.id)}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget;
+                    setMenu(menu === sheet.id ? null : sheet.id);
+                  }}
                 >
                   <DotsThreeVertical size={16} weight="bold" />
                 </button>

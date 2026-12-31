@@ -204,7 +204,7 @@ In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the b
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move the selected device in its rack by one unit (with <kbd>⇧</kbd> by five) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Change the selected device's height by one unit |
-| <kbd>Enter</kbd> | On a rack, device or cable: open its details |
+| <kbd>Enter</kbd> | Open the selected element; [more on the keyboard](/whiteboard-diagrams#board-by-keyboard) {since=0.17.2} |
 
 ## Databases
 

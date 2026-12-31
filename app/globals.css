@@ -4622,8 +4622,9 @@ tr:hover .row-open,
   display: grid;
   place-items: center;
   align-self: stretch;
+  /* The box is 14 px: the label around it takes the click (WCAG 2.5.8). */
+  min-width: 24px;
   margin: 0;
-  padding: 0 0 0 var(--space-1);
   cursor: pointer;
 }
 .calendar-tick input {
@@ -5400,7 +5401,6 @@ tr:hover .row-open,
   transition: opacity var(--motion-fast);
 }
 .timeline-range:hover .timeline-link-handle,
-.timeline-link-handle:focus-visible,
 .timeline-link-handle:active {
   opacity: 1;
 }
@@ -18903,6 +18903,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
+/* With the bar's gap 24 px from one colour to the next (WCAG 2.5.8). */
+.wb-style-bar :is(.wb-swatch, .wb-own-color-button) {
+  margin: 1px;
+}
 .wb-editor {
   position: absolute;
   z-index: 5;
@@ -26207,7 +26211,24 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   color: var(--muted);
 }
+.graph-frame {
+  position: relative;
+}
+/* As on the whiteboard (.wb-zoom). */
+.graph-zoom {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
 .graph-canvas {
+  display: block;
   width: 100%;
   height: min(72vh, 760px);
   border: 1px solid var(--border);
