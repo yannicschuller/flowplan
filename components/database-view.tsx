@@ -10154,6 +10154,12 @@ function DatabaseViewBody({
                     arrange={!!editable && allowFieldChanges && (!phoneRecord || phoneArrange || layoutOpen)}
                     editSections={layoutOpen}
                     save={(arrangement) => act({ action: "database.recordLayout", layout: { ...recordLayout, ...arrangement } })}
+                    onAddProperty={() => {
+                      // The new, still empty property shows among folded ones too.
+                      setShowEmpty(true);
+                      openPropertiesRef.current();
+                    }}
+                    onEditProperty={openFieldSettings}
                     render={(f) => (
                     <Fragment key={`${selected.id}-${f.id}`}>
                       <PropertyRow>

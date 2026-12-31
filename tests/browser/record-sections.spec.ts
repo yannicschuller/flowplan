@@ -94,6 +94,15 @@ test("record properties are grouped in sections that fold and go away again", as
   await expect.poll(() => arrangement(page)).toEqual({ top: ["Status", "Notiz"], sections: [{ name: "Kontakt", fields: ["Telefon", "E-Mail"] }] });
   await expect(entry.getByRole("button", { name: "„Telefon“ verschieben" })).toBeFocused();
 
+  // The property's own settings from the same handle (#2008).
+  await entry.getByRole("button", { name: "„Telefon“ verschieben" }).click();
+  await move.getByRole("button", { name: "Eigenschaft bearbeiten …" }).click();
+  const settings = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
+  await expect(settings.getByLabel("Name", { exact: true })).toHaveValue("Telefon");
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect(entry).toBeVisible();
+
   // Dragging (desktop): Notiz onto the lower half of the section's heading,
   // the start of the section.
   if (!mobile) {

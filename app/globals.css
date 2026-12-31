@@ -15086,6 +15086,19 @@ tr.order-drop-after > td {
 .page-content.with-block-room > .editor-wrapper > .document-writing-surface > .editor-content-holder {
   margin-left: calc(-1 * var(--block-editor-inset, 26px));
 }
+/* A record as a page of its own has a margin like a page: its text starts
+   under the title and "Inhalt", and only "+ ⠿" reach into the margin. The
+   dialog and the side panel clip and keep the gutter inside (above). */
+@media not (pointer: coarse) {
+  @container main (min-width: 768px) {
+    .page-content.record-full-page {
+      padding-inline: var(--block-gutter);
+    }
+    .record-page .row-document .block-editor-surface.with-block-handles {
+      margin-left: calc(-1 * var(--block-gutter));
+    }
+  }
+}
 .block-handle-layer {
   position: absolute;
   inset: 0;

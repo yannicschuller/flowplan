@@ -123,11 +123,20 @@ div.record-section-add {
   display: flex;
   margin: 4px 0 12px;
 }
-button.record-section-add {
+.record-layout-add {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.record-layout-add .text-button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 2px 0 12px;
+}
+.record-property-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
 }
 .record-section-choice {
   display: grid;

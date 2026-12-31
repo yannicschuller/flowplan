@@ -4520,6 +4520,37 @@ const pages: Scene[] = [
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx"], steps: loaded },
   {
+    // The layout settings open in a record: "+ Property" and "+ Section" (#2008).
+    id: "record-layout-properties",
+    group: "Pages",
+    title: "Record: add a property with the layout settings open",
+    path: (c) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}&full=1`,
+    covers: ["components/record-property-order.tsx", "app/record-sections.css"],
+    steps: async (page, ctx) => {
+      await loaded(page);
+      if (ctx.phone) {
+        await page.locator(".record-dialog-phone").getByRole("button", { name: "More actions" }).click();
+        await page.locator(".phone-action-sheet").getByRole("button", { name: "Adjust layout" }).click();
+      } else await page.locator(".record-page").getByRole("button", { name: "Adjust layout" }).click();
+      const add = page.locator(".record-layout-add");
+      await add.waitFor();
+      await add.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "record-property-menu",
+    group: "Pages",
+    title: "Record: move or edit a property from its handle",
+    path: (c) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}&full=1`,
+    devices: ["desktop"],
+    covers: ["components/record-property-order.tsx"],
+    steps: async (page) => {
+      await loaded(page);
+      await page.locator(".record-page .record-property-handle").first().click();
+      await page.locator(".record-property-edit").waitFor();
+    },
+  },
+  {
     id: "record-full-page",
     group: "Pages",
     title: "Record as a full page",

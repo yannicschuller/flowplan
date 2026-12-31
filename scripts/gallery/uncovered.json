@@ -42,7 +42,6 @@
     "components/page-activity.tsx",
     "components/presentation.tsx",
     "components/public-calendar-grid.tsx",
-    "components/record-property-order.tsx",
     "components/record-to-page.tsx",
     "components/related-record.tsx",
     "components/saved-templates.tsx",
