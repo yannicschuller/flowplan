@@ -105,8 +105,10 @@
   text-align: start;
   cursor: pointer;
 }
-.checklist-title:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .checklist-title:hover {
+    background: var(--hover);
+  }
 }
 .checklist-title-text {
   overflow-wrap: anywhere;
@@ -171,8 +173,10 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.checklist-done-toggle:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .checklist-done-toggle:hover {
+    color: var(--text);
+  }
 }
 .checklist-no-rule p,
 .checklist-empty {

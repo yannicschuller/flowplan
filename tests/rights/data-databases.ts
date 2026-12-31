@@ -78,7 +78,10 @@ export const databases: Area = {
   "property.save": [
     { as: OWNER, body: () => ({ workspaceId: workspace, name: "Priority", type: "text" }) },
     { name: "of a space", as: OWNER, body: (c) => ({ workspaceId: workspace, spaceId: c.space, name: "Priority", type: "text" }) },
+    { name: "a relation to a database", as: OWNER, body: (c) => ({ workspaceId: workspace, name: "Plan", type: "relation", relationPage: c.plan }) },
   ],
+  // What a page's relation offers (#1972): the records the person reads.
+  "property.target": { as: READERS, body: (c) => ({ workspaceId: workspace, databaseId: c.db }) },
   "property.delete": { as: OWNER, before: () => property(), body: async () => ({ workspaceId: workspace, propertyId: await propertyId() }) },
   "property.reorder": { as: OWNER, before: () => property(), body: async () => ({ workspaceId: workspace, order: [await propertyId()] }) },
   "property.scope": { as: OWNER, before: () => property(), body: async (c) => ({ workspaceId: workspace, propertyId: await propertyId(), spaceId: c.space }) },

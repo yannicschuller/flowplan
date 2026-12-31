@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-import { fitView, imageItem, imageViewOf, viewedContent, viewAttributesOf } from "../lib/expand-viewer";
+import { fitView, imageItem, imageViewOf, opensOriginal, viewedContent, viewAttributesOf } from "../lib/expand-viewer";
 import { PLAIN_VIEW, viewPlacement } from "../lib/image-view";
 
 test("the view: from the attributes, else from the address's fragment", () => {
@@ -36,6 +36,16 @@ test("the item: with its view only when it has one, `src` the original", () => {
     title: "Titel",
     view: { crop: null, rotate: 90, flipH: true, flipV: false },
   });
+});
+
+test("“Open original”: of files decrypted here only raster pictures, never an SVG or an unknown type", () => {
+  const blob = "blob:https://flowplan.test/1";
+  for (const mime of ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]) assert.equal(opensOriginal(imageItem({ src: blob, alt: "a", mime }) as { src: string }), true, mime);
+  for (const mime of ["image/svg+xml", "IMAGE/SVG+XML; charset=utf-8", "text/html", "application/pdf", "application/octet-stream", "", undefined])
+    assert.equal(opensOriginal(imageItem({ src: blob, alt: "a.png", mime }) as { src: string }), false, String(mime));
+  assert.equal(opensOriginal({ src: "BLOB:https://flowplan.test/1", mime: "image/svg+xml" }), false);
+  // The server's own files keep it: they come with its headers.
+  assert.equal(opensOriginal(imageItem({ src: "/api/files/a", alt: "a.svg" }) as { src: string }), true);
 });
 
 test("the shown size: turned by a quarter, width and height change places; a crop is its part", () => {

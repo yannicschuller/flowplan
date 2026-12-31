@@ -239,9 +239,13 @@
   color: inherit;
   cursor: pointer;
 }
-.pdf-template-entry:hover,
 .pdf-template-entry[aria-current] {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .pdf-template-entry:hover {
+    background: var(--hover);
+  }
 }
 .pdf-template-form {
   display: flex;

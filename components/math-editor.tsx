@@ -6,6 +6,7 @@ import { tr } from "@/lib/locale-tag";
 import { Extension, type Editor, type Node } from "@tiptap/core";
 import { Plugin, Selection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { MathBlock, MathInline } from "@/lib/document-schema";
+import { onEditableChange } from "@/lib/editable-change";
 import { loadMath, mathLoaded, renderMathInto, MAX_MATH_LENGTH } from "@/lib/math-render-lazy";
 import { Modal } from "./ui";
 import { beginUndoStep, nodeTargetPosition, openedNode } from "@/lib/node-target";
@@ -54,16 +55,19 @@ export function mathNodeViews(onEdit: (target: MathTarget) => void) {
           let current = node;
           const inline = node.type.name === "mathInline";
           const dom = document.createElement(inline ? "span" : "div");
-          const render = () => {
-            dom.className = inline ? "math-inline" : "math-block";
-            dom.dataset.math = current.attrs.expression;
-            dom.contentEditable = "false";
+          const describe = () => {
             dom.setAttribute("role", editor.isEditable ? "button" : "math");
             dom.setAttribute(
               "aria-label",
               `${editor.isEditable ? tr("Formel bearbeiten: ", "Edit formula: ") : tr("Formel: ", "Formula: ")}${current.attrs.expression}`,
             );
             dom.tabIndex = editor.isEditable ? 0 : -1;
+          };
+          const render = () => {
+            dom.className = inline ? "math-inline" : "math-block";
+            dom.dataset.math = current.attrs.expression;
+            dom.contentEditable = "false";
+            describe();
             renderMathInto(dom, current.attrs.expression, inline);
           };
           const edit = (event: Event) => {
@@ -82,6 +86,7 @@ export function mathNodeViews(onEdit: (target: MathTarget) => void) {
             if (event.key === "Enter" || event.key === " ") edit(event);
           });
           render();
+          const unsubscribe = onEditableChange(editor, describe);
           return {
             dom,
             update(next) {
@@ -90,6 +95,7 @@ export function mathNodeViews(onEdit: (target: MathTarget) => void) {
               render();
               return true;
             },
+            destroy: unsubscribe,
             stopEvent: (event) =>
               event.type === "click" ||
               (event.type === "keydown" &&

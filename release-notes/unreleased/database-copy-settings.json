@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Eine duplizierte Datenbank behält ihre Einstellungen: Vokabular, Fälligkeit, Statusregeln, Sprints, SLA, PDF-Vorlagen und mehr. Freigaben und Verbindungen zu anderen Diensten bleiben beim Original.",
+  "en": "A duplicated database keeps its settings: vocabulary, due date, status rules, sprints, SLA, PDF templates and more. Shares and connections to other services stay with the original.",
+  "fr": "Une base de données dupliquée conserve ses réglages : vocabulaire, échéance, règles de statut, sprints, SLA, modèles PDF, etc. Les partages et les connexions à d’autres services restent sur l’original.",
+  "zh": "复制数据库时会保留其设置：词汇表、截止日期、状态规则、冲刺、SLA、PDF 模板等。共享以及与其他服务的连接只保留在原数据库中。",
+  "issues": [
+    1992
+  ]
+}

@@ -48,8 +48,10 @@
   visibility: visible;
   transition: translate var(--motion-base, 0.2s) var(--ease-standard, ease);
 }
-.comment-margin-card:not(.active):hover {
-  border-color: var(--comment-line, var(--paint-yellow-80));
+@media (hover: hover) {
+  .comment-margin-card:not(.active):hover {
+    border-color: var(--comment-line, var(--paint-yellow-80));
+  }
 }
 .comment-margin-card.active {
   z-index: 2;
@@ -319,8 +321,10 @@
   height: 26px;
   border-radius: 50%;
 }
-.comment-color-choice:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .comment-color-choice:hover {
+    background: var(--hover);
+  }
 }
 .comment-color-choice[aria-checked="true"] {
   box-shadow: inset 0 0 0 2px var(--comment-line, var(--blue));
@@ -456,8 +460,10 @@ html.hide-keyboard-fab-shown .comment-popover-sheet {
     opacity: 0;
   }
 }
-.comment-preview:hover {
-  border-color: var(--comment-line, var(--paint-yellow-80));
+@media (hover: hover) {
+  .comment-preview:hover {
+    border-color: var(--comment-line, var(--paint-yellow-80));
+  }
 }
 .comment-preview-author {
   display: flex;

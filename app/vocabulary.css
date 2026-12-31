@@ -134,7 +134,11 @@ a .vocabulary-mark {
   font-weight: 600;
   text-decoration: none;
 }
-.vocabulary-preview-foot a:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .vocabulary-preview-foot a:hover {
+    text-decoration: underline;
+  }
+}
 .vocabulary-preview-foot small {
   display: inline-flex;
   align-items: center;

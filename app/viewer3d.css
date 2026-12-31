@@ -85,9 +85,11 @@
   font-size: var(--text-md);
   cursor: pointer;
 }
-.viewer3d-tool:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .viewer3d-tool:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .viewer3d-tool[aria-pressed="true"],
 .viewer3d-tool[aria-expanded="true"] {
@@ -261,8 +263,10 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.viewcube-cell:hover {
-  background: color-mix(in srgb, var(--blue) 40%, transparent);
+@media (hover: hover) {
+  .viewcube-cell:hover {
+    background: color-mix(in srgb, var(--blue) 40%, transparent);
+  }
 }
 .viewcube-label {
   position: absolute;

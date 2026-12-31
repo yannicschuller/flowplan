@@ -262,6 +262,7 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       case "tocBlock":
       case "subPages":
       case "recentPages":
+      case "libraryNav":
         return `<p class="placeholder">${xml(blockOnly(node.type.name))}</p>`;
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));

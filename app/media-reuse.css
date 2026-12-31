@@ -96,8 +96,10 @@
   color: var(--secondary);
   overflow: hidden;
 }
-.media-picker-pick:hover .media-picker-thumb {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .media-picker-pick:hover .media-picker-thumb {
+    border-color: var(--blue);
+  }
 }
 .media-picker-thumb img {
   width: 100%;

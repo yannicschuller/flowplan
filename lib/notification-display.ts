@@ -96,6 +96,8 @@ export function notificationLine(
     case "meeting_cancel":
       return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_reminder":
+      // A whole day (#1994) is no hurry: the morning of the day, the evening before.
+      if (p.allDay === "1") return { category, subtype, title: t(`Erinnerung: ${p.meeting || untitled}`, `Reminder: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
       return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     // Booked appointments (#1655): the visitor has no account, so no actor.
     case "booking_new":

@@ -26,8 +26,10 @@
   font-size: var(--text-sm);
   cursor: pointer;
 }
-.clip-source:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .clip-source:hover {
+    background: var(--hover);
+  }
 }
 .clip-source.selected {
   border-color: var(--blue);
@@ -106,8 +108,10 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.clip-speed:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .clip-speed:hover {
+    background: var(--hover);
+  }
 }
 .clip-speed.selected {
   border-color: var(--blue);

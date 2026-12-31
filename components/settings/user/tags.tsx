@@ -342,6 +342,7 @@ export default function TagsSection() {
             return result;
           }}
           onClose={() => setEditing(null)}
+          defs={properties}
           spaces={creatable}
           scope={{ spaceId: null, space: false, workspace: manage }}
         />

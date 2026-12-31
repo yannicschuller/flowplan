@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { useFileContent } from "./file-content";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
 import { LinkQuestion } from "./link-question";
+import { jumpedTo } from "@/lib/pdf-current-page";
 import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfDocLike, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/lib/pdf-links";
 
 const asDoc = (doc: PdfDocument) => doc as unknown as PdfDocLike;
@@ -197,5 +198,6 @@ export async function scrollToPlace(scroller: HTMLElement | null, doc: PdfDocume
   if (!scroller || !page) return false;
   const offset = share ? share * page.clientHeight - 40 : 0;
   scroller.scrollTo({ top: Math.max(0, page.offsetTop - 12 + Math.max(0, offset)), behavior: "auto" });
+  jumpedTo(scroller, place.page);
   return true;
 }

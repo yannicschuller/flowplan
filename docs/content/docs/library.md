@@ -73,6 +73,17 @@ Unter jedem Treffer steht sein Weg: Regal › Buch › Kapitel. Bei Titeln komme
 
 Du findest nur, was du auch sonst finden würdest: Die Bibliothek nutzt den Suchindex und dieselben Rechteprüfungen wie die normale Suche.
 
+## Buch oder Regal in einer Seite {since=0.17.2}
+
+Mit `/regal` oder `/buch` fügst du in eine Seite den Block **Buch oder Regal** ein: die Navigation der Bibliothek mitten im Text, zum Beispiel oben auf jeder Seite eines Kapitels oder auf einer Startseite. Das Zahnrad oben rechts im Block öffnet zwei Einstellungen:
+
+- **Zeigt:** das Buch, in dem die Seite liegt (Standard), ein anderes Buch oder ein ganzes Regal. Zur Auswahl steht, was du selbst lesen darfst.
+- **Darstellung:** das **Inhaltsverzeichnis** (Kapitel mit ihren Seiten, bei einem Regal Bücher mit ihren Kapiteln, auf- und zuklappbar) oder **Karten mit Titelbild** (die Kapitel eines Buchs, die Bücher eines Regals).
+
+Die geöffnete Seite und der Weg zu ihr sind hervorgehoben; ihr Kapitel ist aufgeklappt. Neue, umbenannte und verschobene Seiten erscheinen nach wenigen Sekunden.
+
+Jede Person sieht nur, was sie öffnen darf. Fehlt ihr das Recht am gewählten Regal oder Buch, steht dort **Nicht verfügbar**, ohne Namen. [Archivierte Seiten](/archive-and-upkeep) fehlen. [Veröffentlichte Seiten](/publishing) und Links zum Lesen oder Kommentieren zeigen eine Liste der Seiten, die der Link freigibt, sonst nichts; in Links zum Bearbeiten bleibt der Block leer. Word, PDF, EPUB und der Markdown-Download enthalten eine Liste mit Links, wie du sie beim Export siehst. Kopierst du ein Buch oder einen Bereich, zeigt der Block in der Kopie auf die Kopie.
+
 ## Rechte für Regale und Bücher {since=0.11.0}
 
 Die Bibliothek hat keine eigenen Rechte. Ein Regal ist ein Bereich, ein Buch eine Seite – es gelten die [Rechte des Arbeitsbereichs](/workspaces-and-permissions#wie-rechte-zusammenwirken):

@@ -65,9 +65,13 @@
   gap: 8px;
   border-radius: var(--radius-md);
 }
-.meetings-item:hover,
 .meetings-item[data-selected="true"] {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .meetings-item:hover {
+    background: var(--hover);
+  }
 }
 .meetings-item[data-selected="true"] {
   box-shadow: inset 3px 0 0 var(--blue);

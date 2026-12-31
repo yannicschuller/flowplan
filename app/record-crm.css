@@ -58,9 +58,13 @@
   text-align: left;
   cursor: pointer;
 }
-.record-mail-open:hover,
 .record-mail-open:focus-visible {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .record-mail-open:hover {
+    background: var(--hover);
+  }
 }
 /* An attached mail for people without the mail client: only the card. */
 div.record-mail-open {

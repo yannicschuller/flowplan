@@ -50,7 +50,7 @@ With many tags and properties the bar gets long. The arrow at its far left colla
 - **Until you choose**, the bar is expanded while it is small and collapsed when the page shows **more than four properties** (properties with a value and the automatic ones such as “Created at” count; empty ones do not). This is decided when the page opens.
 - An empty bar (only **+ Tag** and **+ Property**) cannot be collapsed.
 - **Printing and exports** always show all tags and properties, even when the bar is collapsed.
-- Guests without an account who open a shared link see no bar, so there is nothing to remember there.
+- Guests without an account see no bar on shared links.
 - Through the API the command `page.collapseProperties` sets your choice: `{ "action": "page.collapseProperties", "pageId": "…", "collapsed": true }` – `false` expands, `null` forgets the choice (the rule above applies again).
 
 | Property type | Value |
@@ -61,9 +61,12 @@ With many tags and properties the bar gets long. The arrow at its far left colla
 | Select / multi-select | one or several of the defined options |
 | Checkbox | yes or no |
 | Person | a member of the workspace |
+| Relation, rollup | records of a database, a calculation over them |
 | Created at, edited at, created by, edited by | read from the page automatically |
 
-Formulas, relations and rollups are properties of [databases](/properties-and-formulas), not of pages. The types under **New property …** can be searched; searching for “formula”, “relation” or “rollup” there shows this note with a link here and – when the page contains a linked database – a button that opens that database's properties. {since=0.13.0}
+Formulas are properties of [databases](/properties-and-formulas) only. {since=0.13.0}
+
+{since=0.17.2} **Relation and rollup:** choose the database with the new property, the records on each page. A record you may not read shows as “Not available”. Rollups calculate [as in databases](/properties-and-formulas#rollups) and appear with their relation. The database gets no property leading back.
 
 **Who may do what:**
 

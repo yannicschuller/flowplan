@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { MermaidBlock } from "@/lib/mermaid-node";
+import { onEditableChange } from "@/lib/editable-change";
 import { mountDiagram } from "@/lib/mermaid-render";
 import { MAX_DIAGRAM_LENGTH } from "@/lib/mermaid-source";
 import { Modal } from "./ui";
@@ -21,15 +22,18 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
         dom.className = "mermaid-block";
         dom.contentEditable = "false";
         let cancel = () => {};
-        const render = () => {
-          cancel();
-          dom.dataset.mermaid = current.attrs.source;
+        const describe = () => {
           dom.setAttribute("role", editor.isEditable ? "button" : "figure");
           dom.setAttribute(
             "aria-label",
             editor.isEditable ? tr("Diagramm bearbeiten", "Edit diagram") : tr("Mermaid-Diagramm", "Mermaid diagram"),
           );
           dom.tabIndex = editor.isEditable ? 0 : -1;
+        };
+        const render = () => {
+          cancel();
+          dom.dataset.mermaid = current.attrs.source;
+          describe();
           cancel = mountDiagram(dom, current.attrs.source);
         };
         const edit = (event: Event) => {
@@ -45,6 +49,7 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
           if (["Enter", " "].includes(event.key)) edit(event);
         });
         render();
+        const unsubscribe = onEditableChange(editor, describe);
         return {
           dom,
           update(next) {
@@ -54,7 +59,10 @@ export function mermaidNodeView(onEdit: (target: DiagramTarget) => void) {
             if (changed) render();
             return true;
           },
-          destroy: () => cancel(),
+          destroy: () => {
+            unsubscribe();
+            cancel();
+          },
           ignoreMutation: () => true,
           stopEvent: (event) =>
             event.type === "click" ||

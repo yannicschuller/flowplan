@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Im Text eines Eintrags findet @ jetzt auch dessen eigene Eigenschaften, und {{Name der Eigenschaft}} wird beim Tippen zum aktuellen Wert. In Datensatzvorlagen gehört ein mit @ gewählter Wert zu jedem neuen Eintrag.",
+  "en": "In a record's text, @ now finds the record's own properties, and typing {{Property name}} turns into the current value. In record templates, a value picked with @ belongs to each new record.",
+  "fr": "Dans le texte d’un enregistrement, @ trouve maintenant ses propres propriétés, et {{Nom de la propriété}} devient la valeur actuelle dès que vous le tapez. Dans un modèle, une valeur choisie avec @ appartient à chaque nouvel enregistrement.",
+  "zh": "在记录的正文中，@ 现在也能找到该记录自己的属性，输入 {{属性名}} 会变成当前值。在记录模板中，用 @ 选择的值属于每条新记录。",
+  "issues": [
+    2006
+  ]
+}

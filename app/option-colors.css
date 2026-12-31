@@ -155,8 +155,10 @@
   text-align: left;
   cursor: pointer;
 }
-.option-input-trigger:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--border) 60%, var(--muted));
+@media (hover: hover) {
+  .option-input-trigger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--border) 60%, var(--muted));
+  }
 }
 .option-input-trigger:focus-visible {
   outline: none;
@@ -279,12 +281,18 @@
    palette and contrast as the option chips, a hover keeps it. */
 .mention-colored,
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel) a.mention-colored:is([href*="#page="], [href^="/share/"]),
-:is(.document-editor, .shared-rich-editor, .inline-comment-panel) a.mention-colored:is([href*="#page="], [href^="/share/"]):hover,
 .comment-rich-body a.comment-page-mention.mention-colored,
 .chat-page-link.mention-colored {
   background: var(--opt-bg);
   border-color: color-mix(in srgb, var(--opt-fg) 22%, transparent);
   color: var(--opt-fg);
+}
+@media (hover: hover) {
+  :is(.document-editor, .shared-rich-editor, .inline-comment-panel) a.mention-colored:is([href*="#page="], [href^="/share/"]):hover {
+    background: var(--opt-bg);
+    border-color: color-mix(in srgb, var(--opt-fg) 22%, transparent);
+    color: var(--opt-fg);
+  }
 }
 .chat-page-link.mention-colored {
   padding: 0 4px;
@@ -294,8 +302,10 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
-.chat-page-link.mention-colored:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .chat-page-link.mention-colored:hover {
+    text-decoration: underline;
+  }
 }
 [data-theme="dark"] .mention-colored {
   --opt-fg: #f4f4f6;
@@ -330,10 +340,15 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.option-drag-handle:hover,
 .option-drag-handle:focus-visible {
   color: var(--blue);
   background: var(--blue-light);
+}
+@media (hover: hover) {
+  .option-drag-handle:hover {
+    color: var(--blue);
+    background: var(--blue-light);
+  }
 }
 .option-drag-handle:focus-visible {
   outline: 2px solid var(--blue);

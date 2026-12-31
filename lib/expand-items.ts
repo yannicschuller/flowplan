@@ -89,7 +89,7 @@ export function itemOf(element: Element): ExpandItem | null {
   if (!img || !isDocumentImage(img)) return null;
   const alt = img.getAttribute("alt") || "";
   // With the view the page shows it in (#804, #1139).
-  return imageItem({ src: img.getAttribute("src") || "", alt, title: captionOf(img) || alt, attrs: viewAttributesOf(img) });
+  return imageItem({ src: img.getAttribute("src") || "", alt, title: captionOf(img) || alt, mime: img.dataset.mime, attrs: viewAttributesOf(img) });
 }
 
 // The document's expandable items in order, and which elements they are.

@@ -34,7 +34,7 @@ const WAYS: Record<TextLocale, Way> = {
   hi: { date: DAY_FIRST, money: `"₹"${PLAIN}`, complex: "Nirmala UI" },
   ko: { date: "yyyy-mm-dd", money: `"₩"#,##0`, asian: "Malgun Gothic" },
   pl: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "zł"` },
-  pt: { date: DAY_FIRST, money: PLAIN },
+  pt: { date: DAY_FIRST, money: `${PLAIN}\\ "€"` },
   "pt-BR": { date: DAY_FIRST, money: `"R$"\\ ${PLAIN}` },
   ru: { date: "dd.mm.yyyy", money: `${PLAIN}\\ "₽"` },
   zh: { date: "yyyy/mm/dd", money: `"¥"${PLAIN}`, asian: "Microsoft YaHei" },

@@ -32,8 +32,10 @@
   color: inherit;
   text-decoration: none;
 }
-.library-crumbs a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .library-crumbs a:hover {
+    text-decoration: underline;
+  }
 }
 .library-title {
   margin-bottom: 20px;
@@ -92,8 +94,10 @@
   font-size: var(--text-md);
   text-decoration: none;
 }
-.library-back:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .library-back:hover {
+    color: var(--text);
+  }
 }
 .library-read {
   display: flex;
@@ -181,9 +185,11 @@
   text-decoration: none;
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
-.library-book:hover {
-  border-color: var(--focus-border);
-  box-shadow: var(--shadow);
+@media (hover: hover) {
+  .library-book:hover {
+    border-color: var(--focus-border);
+    box-shadow: var(--shadow);
+  }
 }
 .library-book:focus-visible {
   outline: 2px solid var(--blue);
@@ -302,10 +308,12 @@
 .library-pages a > span {
   overflow-wrap: anywhere;
 }
-.library-chapter-link:hover > span,
-.library-pages a:hover > span,
-.library-results a:hover .library-result-title {
-  text-decoration: underline;
+@media (hover: hover) {
+  .library-chapter-link:hover > span,
+  .library-pages a:hover > span,
+  .library-results a:hover .library-result-title {
+    text-decoration: underline;
+  }
 }
 .library-chapter-link:focus-visible,
 .library-pages a:focus-visible,
@@ -356,8 +364,10 @@
   padding: 10px 12px;
   border-radius: var(--radius-md);
 }
-.library-results li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .library-results li:hover {
+    background: var(--hover);
+  }
 }
 .library-result-title {
   font-weight: 600;
@@ -418,9 +428,11 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.book-nav-path a:hover {
-  color: var(--text);
-  text-decoration: underline;
+@media (hover: hover) {
+  .book-nav-path a:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
 }
 .book-nav-library {
   overflow: hidden;
@@ -446,9 +458,11 @@
   border-radius: var(--radius-md);
   color: var(--secondary);
 }
-a.book-nav-step:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  a.book-nav-step:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 span.book-nav-step {
   opacity: 0.35;
@@ -475,9 +489,11 @@ span.book-nav-step {
   color: var(--text);
   text-decoration: none;
 }
-.book-next-link:hover {
-  border-color: var(--focus-border);
-  background: var(--hover);
+@media (hover: hover) {
+  .book-next-link:hover {
+    border-color: var(--focus-border);
+    background: var(--hover);
+  }
 }
 .book-next-link.next {
   grid-column: 2;
@@ -562,8 +578,10 @@ span.book-nav-step {
   color: var(--secondary);
   font-size: var(--text-md);
 }
-.library-who:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .library-who:hover {
+    color: var(--text);
+  }
 }
 .library-who-menu {
   max-width: min(340px, calc(100vw - 24px));
@@ -629,8 +647,10 @@ span.book-nav-step {
   font-weight: 650;
   overflow-wrap: anywhere;
 }
-.library-shelf-name:hover h3 {
-  text-decoration: underline;
+@media (hover: hover) {
+  .library-shelf-name:hover h3 {
+    text-decoration: underline;
+  }
 }
 .library-shelf-name:focus-visible {
   outline: 2px solid var(--blue);
@@ -693,9 +713,11 @@ span.book-nav-step {
   color: var(--text);
   text-decoration: none;
 }
-.library-reading a:hover {
-  border-color: var(--focus-border);
-  background: var(--hover);
+@media (hover: hover) {
+  .library-reading a:hover {
+    border-color: var(--focus-border);
+    background: var(--hover);
+  }
 }
 .library-reading a:focus-visible {
   outline: 2px solid var(--blue);
@@ -764,9 +786,11 @@ span.book-nav-step {
   text-transform: uppercase;
   cursor: pointer;
 }
-.library-result-heading button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .library-result-heading button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .library-result-heading button:focus-visible {
   outline: 2px solid var(--blue);
@@ -858,9 +882,11 @@ span.book-nav-step {
 .library-intro-edit {
   margin-top: 10px;
 }
-.library-intro-edit:hover,
-.library-intro-empty .text-button:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .library-intro-edit:hover,
+  .library-intro-empty .text-button:hover {
+    color: var(--text);
+  }
 }
 .library-intro-empty {
   margin: -8px 0 18px;
@@ -907,5 +933,90 @@ span.book-nav-step {
   }
   .library-create-field input {
     font-size: var(--text-lg);
+  }
+}
+
+/* ---- The library block in a page (#1980, components/library-nav.tsx) ----
+   The library's own cards and contents, free of the text's list and link
+   looks around them. */
+.page-list-block:has(.library-nav-block) {
+  padding-bottom: 12px;
+}
+.library-nav-block {
+  margin-top: 6px;
+}
+.document-editor ul.library-nav-block {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.document-editor ul.library-nav-block > li {
+  padding: 0;
+}
+.document-editor .library-nav-block .library-contents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.document-editor .library-nav-block .library-chapter {
+  padding: 0;
+}
+.document-editor .library-nav-block .library-pages {
+  margin: -4px 0 0;
+  padding: 0 14px 10px 64px;
+  list-style: none;
+}
+.document-editor .library-nav-block .library-pages li {
+  padding: 5px 0;
+}
+.library-nav-block .library-chapter-link {
+  font-size: var(--text-base);
+}
+/* Books on a shelf are not numbered. */
+.library-nav-block[data-of="shelf"] .library-chapter-number {
+  display: none;
+}
+.document-editor .library-nav-block[data-of="shelf"] .library-pages {
+  padding-inline-start: 42px;
+}
+/* Where the reader is: the page itself filled, the way to it in the accent. */
+.library-nav-block a[aria-current] {
+  color: var(--blue);
+}
+.library-nav-block .library-pages a[aria-current="page"],
+.library-nav-block .library-chapter-link[aria-current="page"] {
+  padding-inline: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--blue-light);
+  font-weight: 600;
+}
+.library-nav-block .library-book[aria-current] {
+  border-color: var(--blue);
+  color: var(--text);
+}
+@media (max-width: 767.98px) {
+  .document-editor ul.library-nav-block {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .library-nav-block .library-fold {
+    width: 44px;
+    height: 44px;
+  }
+  .library-nav-block .library-chapter-link,
+  .library-nav-block .library-pages a {
+    min-height: 44px;
+  }
+  .library-nav-block .library-pages a {
+    flex: 1;
+  }
+  .document-editor .library-nav-block .library-pages,
+  .document-editor .library-nav-block[data-of="shelf"] .library-pages {
+    padding-inline-start: 56px;
+  }
+  .document-editor .library-nav-block .library-pages li {
+    padding: 0;
   }
 }

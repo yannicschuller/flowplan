@@ -150,9 +150,13 @@
   color: inherit;
   text-decoration: none;
 }
-.content-report-list a:hover,
 .content-report-list a:focus-visible {
   border-color: var(--accent);
+}
+@media (hover: hover) {
+  .content-report-list a:hover {
+    border-color: var(--accent);
+  }
 }
 .content-report-list li.closed a {
   opacity: 0.85;

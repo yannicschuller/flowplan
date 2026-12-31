@@ -45,7 +45,7 @@ function decodeName(value: string): string {
   }
 }
 
-function filenameOf(part: BodyPart): string | null {
+export function filenameOf(part: BodyPart): string | null {
   // RFC 2231 (filename*=utf-8''…) before the plain parameter.
   const extended = part.dispositionParams["filename*"] ?? part.params["name*"];
   if (extended) {
@@ -61,7 +61,7 @@ function filenameOf(part: BodyPart): string | null {
 }
 
 /** About the size once decoded (base64: 57 bytes per line of 78). */
-function decodedSize(part: BodyPart): number {
+export function decodedSize(part: BodyPart): number {
   const size = part.size ?? 0;
   return part.encoding === "base64" ? Math.floor((size * 57) / 78) : size;
 }

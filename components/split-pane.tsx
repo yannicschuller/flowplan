@@ -371,6 +371,7 @@ export function SplitPane({
       act={act}
       spaces={spaces}
       userId={userId}
+      records={{ userId, pages, ai, onChanged: reload, onError }}
     />
   );
   const pageFoot = data && (

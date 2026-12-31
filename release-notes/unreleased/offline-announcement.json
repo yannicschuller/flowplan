@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Screenreader: Ohne Verbindung sagt Flowplan jetzt in einem Satz, ob die letzte Änderung gespeichert ist, statt „Offline“ und „Gespeichert“ zugleich.",
+  "en": "Screen readers: without a connection, Flowplan now says in one sentence whether the last change is saved, instead of “Offline” and “Saved” together.",
+  "fr": "Lecteurs d’écran : sans connexion, Flowplan indique maintenant en une phrase si la dernière modification est enregistrée, au lieu de « Hors ligne » et « Enregistré » en même temps.",
+  "zh": "屏幕阅读器：断开连接时，Flowplan 现在用一句话说明最后的更改是否已保存，不再同时播报“离线”和“已保存”。",
+  "issues": [
+    1990
+  ]
+}

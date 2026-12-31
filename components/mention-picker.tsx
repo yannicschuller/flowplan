@@ -31,10 +31,14 @@
 // shown live in the text. Escape and the arrow to the left go back. With
 // `properties="only"` ("/Eigenschaft eines Eintrags") the dialog finds
 // records only, and one picked goes straight on to its properties.
+//
+// In a record's own text (#2006, `own`) its properties whose names match
+// come first, under "This record"; a bare "@" shows none of them, so people
+// and pages stay where they are.
 import { Fragment, useEffect, useId, useLayoutEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowLeft, CalendarBlank, CalendarDots, CaretRight } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
-import { api, Modal, PageIcon } from "./ui";
+import { api, ApiError, Modal, PageIcon } from "./ui";
 import { matchedAlias, pageAliases } from "@/lib/aliases";
 import { journalDayQuery, localDate as todayLocal } from "@/lib/journal-links";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -46,7 +50,8 @@ import type { RecordProperty } from "@/lib/record-values-server";
 import { currentClockHours } from "@/lib/clock";
 import { useBackLayer } from "./use-back-layer";
 import { chipClass, recordValueText } from "./record-value-text";
-import { mentionOrder, mentionPeople, namedBy, type MentionPart } from "@/lib/mention-people";
+import type { OwnRecord } from "@/lib/record-value-input";
+import { mentionOrder, mentionPeople, namedBy, ownProperties, type MentionPart } from "@/lib/mention-people";
 
 // A page as the dialog needs it (the person's page list: only what they may read).
 export type MentionPage = {
@@ -108,6 +113,7 @@ export function MentionPicker({
   files = false,
   dates = false,
   properties,
+  own,
   peopleFirst = false,
   selfId,
 }: {
@@ -134,6 +140,8 @@ export function MentionPicker({
   dates?: boolean;
   // Properties of records too, or nothing else (#1885).
   properties?: "too" | "only";
+  // The record the text belongs to, with its properties (#2006).
+  own?: OwnRecord | null;
   // People first, the person writing first among them (#997: "@" in a
   // task line, where a person is who the task is given to).
   peopleFirst?: boolean;
@@ -176,13 +184,20 @@ export function MentionPicker({
   // In a task line (#997): yourself first.
   const people = open ? mentionPeople(members, term, peopleFirst ? selfId : null) : [];
   const peopleItems = people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) }));
+  // Named by the record as this tab knows it, so they are there with the
+  // first letter; their values follow, and with them goes whatever the
+  // server no longer shows this person.
+  const ownNamed = open && own && !only ? ownProperties(own.fields, term) : [];
+  const ownValues = useOwnValues(ownNamed.length ? own! : null);
+  const ownHits = ownNamed.filter((f) => !ownValues || ownValues.has(f.id));
   const untitled = t("Ohne Titel", "Untitled");
   // The text is a date: first; a word being typed: after the pages.
   const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
   const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
   const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
-  const order: MentionPart[] = only ? ["records"] : mentionOrder({ peopleFirst, named: !!term && people.some((u) => namedBy(u.name, term)), dates: place });
+  const order: MentionPart[] = only ? ["records"] : mentionOrder({ own: !!own, peopleFirst, named: !!term && people.some((u) => namedBy(u.name, term)), dates: place });
   const itemsOf: Record<MentionPart, Item[]> = {
+    own: ownHits.map((f) => ({ key: `own:${f.id}`, pick: () => onPick({ kind: "property", record: { id: own!.pageId, rowId: own!.rowId, title: "" }, fieldId: f.id }) })),
     people: peopleItems,
     dates: dateItems,
     day: day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : [],
@@ -260,6 +275,20 @@ export function MentionPicker({
     </div>
   );
   const groups: Record<MentionPart, ReactNode> = {
+    own: ownHits.length > 0 && (
+      <div role="group" aria-labelledby={`${listId}-own`}>
+        <h3 id={`${listId}-own`} role="presentation">{t("Dieser Eintrag", "This record")}</h3>
+        {ownHits.map((f) => {
+          const value = ownValues?.get(f.id);
+          return (
+            <button key={f.id} className="reference-property" {...option(`own:${f.id}`)}>
+              <span className="reference-property-name">{f.name}</span>
+              {value && <PropertyValue value={value} />}
+            </button>
+          );
+        })}
+      </div>
+    ),
     people: peopleGroup,
     dates: dateGroup,
     day: day && (
@@ -372,6 +401,45 @@ export function MentionPicker({
   );
 }
 
+const loadProperties = (pageId: string, rowId: string) =>
+  api<{ properties: RecordProperty[] }>(`/api/record-values?${new URLSearchParams({ page: pageId, row: rowId, zone: readerZone(), hours: String(currentClockHours()) })}`).then((answer) => answer.properties);
+
+// The current values of the record one writes in (#2006), by property; null
+// while they load and offline.
+function useOwnValues(record: OwnRecord | null) {
+  const [found, setFound] = useState<Map<string, RecordProperty> | null>(null);
+  const pageId = record?.pageId,
+    rowId = record?.rowId;
+  useEffect(() => {
+    if (!pageId || !rowId) return setFound(null);
+    let current = true;
+    loadProperties(pageId, rowId)
+      .then((properties) => current && setFound(new Map(properties.map((p) => [p.id, p]))))
+      // Not theirs to read: none at all.
+      .catch((e) => current && setFound(e instanceof ApiError && e.status < 500 ? new Map() : null));
+    return () => {
+      current = false;
+    };
+  }, [pageId, rowId]);
+  return found;
+}
+
+function PropertyValue({ value }: { value: RecordProperty }) {
+  const t = useT();
+  const text = recordValueText(value);
+  return (
+    <span className={`reference-property-value${text ? "" : " muted"}`}>
+      {value.chips?.length
+        ? value.chips.map((chip, at) => (
+            <span key={at} className={chipClass(chip)}>
+              {chip.text}
+            </span>
+          ))
+        : text || t("Leer", "Empty")}
+    </span>
+  );
+}
+
 // The second step (#1885): the record's properties with their values.
 function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBack: () => void; onPick: (fieldId: string) => void }) {
   const t = useT();
@@ -382,8 +450,8 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
   const [active, setActive] = useState(0);
   useEffect(() => {
     let current = true;
-    api<{ properties: RecordProperty[] }>(`/api/record-values?${new URLSearchParams({ page: record.id, row: record.rowId, zone: readerZone(), hours: String(currentClockHours()) })}`)
-      .then((answer) => current && setFound(answer.properties))
+    loadProperties(record.id, record.rowId)
+      .then((properties) => current && setFound(properties))
       .catch(() => current && setFailed(true));
     return () => {
       current = false;
@@ -436,7 +504,6 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
       </div>
       <div id={`${listId}-list`} role="listbox" aria-label={label} aria-busy={!found && !failed}>
         {shown.map((p, i) => {
-          const text = recordValueText(p);
           return (
             <button
               key={p.id}
@@ -450,15 +517,7 @@ function RecordProperties({ record, onBack, onPick }: { record: RecordHit; onBac
               onClick={() => onPick(p.id)}
             >
               <span className="reference-property-name">{p.property}</span>
-              <span className={`reference-property-value${text ? "" : " muted"}`}>
-                {p.chips?.length
-                  ? p.chips.map((chip, at) => (
-                      <span key={at} className={chipClass(chip)}>
-                        {chip.text}
-                      </span>
-                    ))
-                  : text || t("Leer", "Empty")}
-              </span>
+              <PropertyValue value={p} />
             </button>
           );
         })}

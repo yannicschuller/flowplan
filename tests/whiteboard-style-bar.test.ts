@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { placeDockBar, placeStyleBar, turnedBounds, type ScreenRect } from "../lib/whiteboard-style-bar";
+import { placeDockBar, placeStyleBar, type ScreenRect } from "../lib/whiteboard-style-bar";
 
 const board = { w: 600, h: 420 };
 const bar = { w: 560, h: 110 }; // a wrapped bar: three rows
@@ -117,12 +117,4 @@ test("the compact layout's row moves below a selection it would cover, and only 
   assert.equal(at(rect(40, 60, 160, 430)), null);
   // A short row in the middle beside the element.
   assert.equal(at(rect(4, 60, 60, 100), 200), null);
-});
-
-test("turned elements count as they are drawn", () => {
-  const item = { x: 100, y: 100, w: 200, h: 40, rotation: 90 };
-  const box = { x: 100, y: 100, w: 200, h: 40 };
-  const r = turnedBounds(box, [item]);
-  assert.deepEqual([r.x, r.y, r.w, r.h].map(Math.round), [100, 20, 200, 200]);
-  assert.deepEqual(turnedBounds(box, [{ ...item, rotation: 0 }]), box);
 });

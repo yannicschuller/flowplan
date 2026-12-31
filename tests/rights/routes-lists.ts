@@ -80,7 +80,10 @@ export const listRoutes: Routes = {
   "GET file-names": everyone({ query: `ids=${both("same")}` }),
   "GET files/placeholders": everyone({ query: `ids=${both("image")}`, ownerSeesNothingPrivate: "small pictures by file id" }),
   "GET related": members({ query: "workspace=[workspace]&title=document" }),
-  "GET page-list": { list: MEMBERS, query: () => `page=${open.shared}&kind=recent&config=${encodeURIComponent(JSON.stringify({ limit: 50, scope: "workspace" }))}` },
+  "GET page-list": [
+    { name: "recent", list: MEMBERS, query: () => `page=${open.shared}&kind=recent&config=${encodeURIComponent(JSON.stringify({ limit: 50, scope: "workspace" }))}` },
+    { name: "library", list: MEMBERS, query: () => `page=${open.shared}&kind=library&config=%7B%22shelf%22%3A%22${hidden.space}%22%7D` },
+  ],
   "GET query-block": [
     { name: "items", list: MEMBERS, query: () => block({ mode: "items", query: "record", limit: 50 }) },
     { name: "tasks", list: MEMBERS, query: () => block({ mode: "tasks", tasks: { assignee: "any", status: "any", scope: "workspace", sources: "all" } }) },

@@ -460,7 +460,7 @@ Dashed lines are optional. Everything Flowplan stores lives in one data director
 | **Database** | SQLite in the container; optionally PostgreSQL 16 or newer ([PostgreSQL](https://docs.flowplan.org/en/postgresql)) |
 | **People** | One container with SQLite carries about 20 people working at the same time, about 30 with PostgreSQL; beyond that, add instances in cluster mode ([Sizing](https://docs.flowplan.org/en/sizing)) |
 | **Network** | A domain with HTTPS through a reverse proxy; `http://` works for a test in your own network ([without HTTPS](https://docs.flowplan.org/en/installation#without-https)) |
-| **Browsers** | Current Chrome, Edge and Firefox (111 or newer) and Safari 16.4 or newer |
+| **Browsers** | Chrome and Edge 111, Firefox 113 and Safari 16.4, or newer |
 | **Without Docker** | Node.js 24 or newer (the image uses Node 26) |
 
 With SQLite, run **exactly one** container per data directory – SQLite is not shared between replicas. Several instances need [cluster mode](https://docs.flowplan.org/en/cluster) with PostgreSQL, Redis and S3.

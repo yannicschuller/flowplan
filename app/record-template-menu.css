@@ -1,0 +1,45 @@
+/* "New" with its arrow, and the list of record templates it opens (#2004,
+   components/record-template-menu.tsx). The rows with two entries are the
+   workspace menu's (.workspace-menu-split, app/globals.css). */
+.new-record-split {
+  display: inline-flex;
+}
+.new-record-split > .button {
+  font-size: var(--text-sm);
+}
+.new-record-split > .button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.new-record-split > .new-record-arrow {
+  justify-content: center;
+  min-width: var(--control-sm);
+  padding-inline: var(--space-1);
+  margin-inline-start: 1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.record-template-menu {
+  width: 290px;
+}
+.record-template-text {
+  display: grid;
+}
+.workspace-menu-split > .record-template-entry > .record-template-text {
+  white-space: normal;
+}
+.record-template-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-template-text small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+@media (pointer: coarse) {
+  .new-record-split > .new-record-arrow,
+  .record-template-menu .workspace-menu-icon-only {
+    min-width: var(--control-touch);
+  }
+}

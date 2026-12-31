@@ -47,6 +47,7 @@ export async function disableInactiveAccounts(now = Date.now()) {
   for (const u of stale) {
     await run("UPDATE users SET disabled=1,disabled_reason=? WHERE id=? AND disabled=0", DORMANT, u.id);
     await run("DELETE FROM sessions WHERE user_id=?", u.id);
+    await run("DELETE FROM mail_fetch WHERE user_id=?", u.id);
     await run(
       `INSERT INTO audit(id,actor_id,action,resource_id,detail) VALUES(${db.dialect.randomHex()},NULL,'user.inactive',?,?)`,
       u.id,

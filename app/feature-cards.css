@@ -45,8 +45,10 @@
   background: var(--bg);
   transition: border-color var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
-.feature-card:hover {
-  border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+@media (hover: hover) {
+  .feature-card:hover {
+    border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+  }
 }
 .feature-card.off {
   background: var(--surface);
@@ -175,9 +177,11 @@
   color: var(--secondary);
   cursor: pointer;
 }
-.feature-card-more:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .feature-card-more:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .feature-card-more:focus-visible {
   outline: 2px solid var(--blue);

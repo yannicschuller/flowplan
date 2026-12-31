@@ -436,6 +436,28 @@ test("the filter sheet, and an active filter removed by its chip", async ({ page
   await expect(page.locator(".phone-filter-chip")).toHaveCount(0);
 });
 
+test("the values of an 'is any of' filter stand below each other", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database({ filters: [{ field: "status", op: "any_of", value: "", values: ["Offen"] }] });
+  await page.goto(`/#page=${db.id}`);
+  await page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" }).getByRole("button", { name: "Filter" }).tap();
+  const values = page.getByRole("dialog", { name: "Filter" }).getByRole("group", { name: "Filterwerte" });
+  await expect(values.getByRole("checkbox", { name: "Offen" })).toBeChecked();
+  const rows = await values.locator("label").evaluateAll((all) =>
+    all.map((label) => {
+      const row = label.getBoundingClientRect(), box = label.querySelector("input")!.getBoundingClientRect();
+      return { top: row.top, bottom: row.bottom, height: row.height, box: box.width };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(1);
+  rows.forEach((row, i) => {
+    expect(row.box).toBeLessThan(25);
+    expect(row.height).toBeGreaterThanOrEqual(43.5);
+    if (i) expect(row.top).toBeGreaterThanOrEqual(rows[i - 1].bottom - 0.5);
+  });
+});
+
 test("the ⋯ menu names actions; a condition without a value is no filter", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phones only.");
   const { database, cells } = await fixture(page);

@@ -25,6 +25,6 @@ export function ImageViewer({ image, onClose, from }: { image: { src: string; al
 
 // Several images to page through (the thumbnails of a Files cell, #1311),
 // starting at `index`.
-export function ImagesViewer({ images, index, onClose, from }: { images: { src: string; alt: string }[]; index: number; onClose: () => void; from?: Element | null }) {
+export function ImagesViewer({ images, index, onClose, from }: { images: { src: string; alt: string; mime?: string }[]; index: number; onClose: () => void; from?: Element | null }) {
   return <ExpandViewer items={images.map((image) => imageItem(image))} index={index} onClose={onClose} from={from} />;
 }

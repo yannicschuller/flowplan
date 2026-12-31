@@ -7,6 +7,7 @@ import { z } from "zod";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { hiddenFieldsFor } from "./field-access";
+import { moveRecordValues } from "./record-value-node";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { localDay, nextOccurrence, parseRepeat, repeatSchema, shiftDateValue } from "./recurrence";
 import { Temporal, validDateValue } from "./date-values";
@@ -133,6 +134,6 @@ export async function spawnNextRecord(
   await moveDateReminders(pageId, rowId, rid, cells);
   await (await import("./page-reminders")).moveRecordReminders(pageId, rowId, rid, days);
   const html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId))?.html;
-  if (html) await replaceRowDocument(rid, html, author);
+  if (html) await replaceRowDocument(rid, moveRecordValues(html, rowId, { pageId, rowId: rid }), author);
   return rid;
 }

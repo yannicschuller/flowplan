@@ -273,8 +273,10 @@
   width: 32px;
   height: 32px;
 }
-.call-control:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-control:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .call-control:focus-visible {
   outline: 2px solid var(--blue);
@@ -293,8 +295,10 @@
   background: var(--danger-solid);
   color: var(--on-danger);
 }
-.call-control.leave:hover:not(:disabled) {
-  background: var(--danger-solid-hover);
+@media (hover: hover) {
+  .call-control.leave:hover:not(:disabled) {
+    background: var(--danger-solid-hover);
+  }
 }
 .call-count {
   position: absolute;
@@ -322,8 +326,10 @@
   font-size: var(--text-lg);
   cursor: pointer;
 }
-.call-reaction:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-reaction:hover {
+    background: var(--hover);
+  }
 }
 .call-floating {
   position: absolute;
@@ -439,8 +445,10 @@
   font-size: var(--text-xs);
   cursor: pointer;
 }
-.call-effect:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-effect:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .call-effect.on {
   border-color: var(--blue);
@@ -975,8 +983,10 @@
   text-align: left;
   cursor: pointer;
 }
-.call-menu-item:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-menu-item:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .call-menu-item:disabled {
   cursor: default;
@@ -1106,8 +1116,10 @@
 .call-tab > svg {
   flex: none;
 }
-.call-tab:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .call-tab:hover {
+    color: var(--text);
+  }
 }
 .call-tab[aria-selected="true"] {
   border-bottom-color: var(--accent-strong);
@@ -1188,8 +1200,10 @@
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
-.call-roster-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .call-roster-row:hover {
+    background: var(--hover);
+  }
 }
 .call-roster-row.hand {
   background: color-mix(in srgb, var(--warn) 10%, transparent);

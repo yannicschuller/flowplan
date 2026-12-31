@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "PDFs in Dokumenten können alle Seiten untereinander zeigen: Wähl im Blockmenü „Anzeige“ und dann „Alle Seiten“. Lange PDFs zeigen erst 10 Seiten und den Rest auf Knopfdruck.",
+  "en": "PDFs in documents can show all their pages one below the other: choose \"Display\" in the block menu, then \"All pages\". Long PDFs show 10 pages first and the rest with one button.",
+  "fr": "Les PDF des documents peuvent afficher toutes leurs pages les unes sous les autres : choisissez « Affichage » dans le menu du bloc, puis « Toutes les pages ». Les longs PDF montrent d’abord 10 pages, puis le reste d’un clic.",
+  "zh": "文档中的 PDF 现在可以将所有页面依次向下排列显示：在块菜单中选择“显示”，再选择“所有页面”。较长的 PDF 先显示 10 页，点击按钮即可显示其余页面。",
+  "issues": [
+    2001
+  ]
+}

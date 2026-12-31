@@ -4,6 +4,7 @@ import { rowRoleResolver } from "./row-access";
 import { journalLocked } from "./journal-extras";
 import { cellText } from "./cell-text";
 import { drainTextLinks, LINK_ID } from "./text-links";
+import { withoutOwnRecordValues } from "./record-value-node";
 import type { Field, Identity, Page } from "./types";
 
 // Pages and records whose text links to a page or a record
@@ -94,7 +95,7 @@ export async function textBacklinks(
     ...recordQuery,
   )) {
     if (links.length >= limit) break;
-    if (row.row_id === rowId || !linksHere(row.row_html)) continue;
+    if (row.row_id === rowId || !linksHere(withoutOwnRecordValues(row.row_html, row.row_id))) continue;
     if (!databases.has(row.id))
       databases.set(
         row.id,

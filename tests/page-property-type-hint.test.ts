@@ -1,6 +1,6 @@
-// A page's "+ Eigenschaft" (#853): searching the type list for a formula,
-// relation or rollup – in the interface's languages – finds the note that
-// these are properties of databases; other searches match the page types.
+// A page's "+ Eigenschaft" (#853): searching the type list for a formula –
+// in the interface's languages – finds the note that
+// formulas are properties of databases; other searches match the page types.
 // The note's button opens a database with "&properties=1".
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,15 +8,13 @@ import { isDatabaseOnlyTypeQuery, matchesTypeQuery, PAGE_PROPERTY_TYPES, DATABAS
 import { pageLocationHash, parsePageLocation } from "../lib/page-location";
 import { stepOf } from "../lib/history-nav";
 
-test("formulas, relations and rollups are recognised in every language of the interface", () => {
+test("formulas are recognised in every language of the interface", () => {
   for (const query of [
     "formula", "Formula", " FORMULAS ", "formel", "Formeln", "Formule", "fórmula", "Formuła", "формула", "公式", "form",
-    "relation", "Relationen", "rela", "relacja", "relação", "связь", "关系", "Beziehung", "Verknüpfung",
-    "rollup", "Roll-up", "roll", "cumul", "agregação", "podsumowanie", "сводка", "汇总",
-    "formula field", "a relation property",
+    "formula field",
   ])
     assert.equal(isDatabaseOnlyTypeQuery(query), true, query);
-  for (const query of ["", " ", "fo", "re", "text", "Zahl", "date", "Auswahl", "person", "url", "email", "Erstellt", "number"])
+  for (const query of ["", " ", "fo", "re", "text", "Zahl", "date", "Auswahl", "person", "url", "email", "Erstellt", "number", "relation", "Verknüpfung", "rollup"])
     assert.equal(isDatabaseOnlyTypeQuery(query), false, query);
   // The list is folded the way queries are.
   for (const word of DATABASE_ONLY_TYPE_WORDS) assert.equal(foldTypeQuery(word), word, word);

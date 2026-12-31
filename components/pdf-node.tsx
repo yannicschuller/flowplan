@@ -1,7 +1,8 @@
 "use client";
 // The PDF block in the editor: a card with the first page and the file name,
 // or at full width (#1000, the default for new blocks) its pages with
-// paging; a click opens the viewer. File cards at full width carry
+// paging, or all of them one below the other (#2001); a click opens the
+// viewer. File cards at full width carry
 // data-display="full" and take the content's width (CSS). A 3D file (#384) gets a card that opens the 3D
 // viewer (components/model-viewer.tsx); three.js loads only then. A DXF or
 // DWG drawing gets the same card for the drawing viewer. Video,
@@ -30,7 +31,7 @@ function PdfCard({ node, selected }: NodeViewProps) {
   const { src, title: stored, width } = node.attrs as { src: string; title: string; width: number };
   // The file's current name unless the block has a label of its own (#1143).
   const title = useLiveFileName(src, stored);
-  const display = fileBlockDisplay(node.attrs.display);
+  const display = fileBlockDisplay(node.attrs.display, "pdf");
   return (
     <NodeViewWrapper
       className={`pdf-block${selected ? " is-selected" : ""}`}
@@ -40,9 +41,10 @@ function PdfCard({ node, selected }: NodeViewProps) {
       style={width && width !== 100 ? { width: `${width}%` } : undefined}
       contentEditable={false}
     >
-      {display === "full" ? (
-        // At full width (#1000): the pages in the document.
-        <PdfInline src={src} title={title} />
+      {display !== "compact" ? (
+        // At full width (#1000): the pages in the document, one at a time or
+        // all of them (#2001).
+        <PdfInline key={display} src={src} title={title} pages={display === "pages"} />
       ) : (
       <button
         type="button"

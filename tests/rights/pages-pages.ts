@@ -67,6 +67,13 @@ export const pageCases: Area = {
   "page.properties": [
     { as: EDITORS, body: (c) => ({ pageId: c.doc, addTags: [c.pTag] }) },
     refusedToGuest((c) => ({ pageId: c.shared, addTags: ["Shown tag"] })),
+    {
+      name: "a linked record",
+      as: EDITORS,
+      before: (c) => as(owner, { action: "property.save", workspaceId: workspace, name: "Plan", type: "relation", relationPage: c.db }),
+      body: (c) => ({ pageId: c.doc, values: { Plan: [c.row] } }),
+      refusal: { status: 400, why: "a record that is not there for the person" },
+    },
   ],
   "pages.tag": { as: EDITORS, body: (c) => ({ workspaceId: workspace, pageIds: [c.doc, c.pText], addTags: [c.pTag] }) },
   "page.follow": [

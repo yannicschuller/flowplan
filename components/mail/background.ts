@@ -14,6 +14,7 @@ import { tr } from "@/lib/locale-tag";
 import type { MailRuntime } from "./runtime";
 import { installDesktopWatch } from "./desktop-watch";
 import { installAppWatchSync } from "./app-watch-sync";
+import { installServerFetchSync } from "./server-fetch";
 
 const installed = new WeakSet<MailRuntime>();
 let prefs: DevicePrefs | null = null;
@@ -53,6 +54,8 @@ export function installMailBackground(runtime: MailRuntime) {
   installDesktopWatch(runtime);
   // The app's own background check (iPhone, iPad, Android) follows the vault.
   installAppWatchSync(runtime);
+  // … and so do the accounts the server checks (#1981).
+  installServerFetchSync(runtime);
 
   // ---- Auto-lock ----
   let last = Date.now();

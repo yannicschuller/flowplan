@@ -125,6 +125,28 @@ test("the menu's undo and redo work in the text and in a toggle's title", async 
   await menu("redo");
   await expect(title).toHaveText("Mehr Infos");
   expect(await texts()).toEqual(at("Ende gut, alles gut!"));
+
+  // Undone with the keyboard, redone from the menu (#1987): the menu has its
+  // step once the keys rest.
+  const canRedo = () => page.evaluate(() => document.queryCommandEnabled("redo"));
+  await page.waitForTimeout(800);
+  await page.keyboard.type(" hier", { delay: 20 });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(title).toHaveText("Mehr Infos");
+  await expect.poll(canRedo).toBe(true);
+  await menu("redo");
+  await expect(title).toHaveText("Mehr Infos hier");
+  await editor.getByText("Ende gut, alles gut!", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.waitForTimeout(800);
+  await page.keyboard.type(" Punkt", { delay: 20 });
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut!"));
+  await expect.poll(canRedo).toBe(true);
+  await menu("redo");
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut! Punkt"));
+  await page.keyboard.type(".");
+  await expect.poll(texts).toEqual(at("Ende gut, alles gut! Punkt."));
 });
 
 // iOS and Android: ↵ of the on-screen keyboard need not come as a key.

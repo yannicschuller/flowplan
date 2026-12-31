@@ -30,7 +30,7 @@ import { HEX_COLOR, highlightColorByHex, textColorByHex } from "./text-colors";
 import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "./tag-mention";
 import { RECORD_VALUE, RECORD_VALUE_TEXT, recordValueOfNode, type RecordValueRef } from "./record-value-node";
-import { recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
+import { libraryNavConfig, recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
 import { chipIso, cleanDateChip, type DateChipValue } from "./date-chip";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
 // ![Alt](<file.png> "Caption"); a table's as Pandoc writes it, a line
@@ -292,6 +292,7 @@ const blockLabels: Record<string, () => string> = {
   tocBlock: () => tr("Inhaltsverzeichnis", "Table of contents"),
   subPages: () => tr("Unterseiten", "Sub-pages"),
   recentPages: () => tr("Zuletzt geändert", "Recently updated"),
+  libraryNav: () => tr("Buch oder Regal", "Book or shelf"),
   pageEmbed: () => tr("Eingebettete Seite", "Embedded page"),
   pluginBlock: () => tr("Erweiterung", "Extension"),
   workflowButton: () => tr("Workflow-Knopf", "Workflow button"),
@@ -670,7 +671,7 @@ export function htmlToMarkdown(
         const file = /^\/api\/files\/([a-f0-9-]+)$/.exec(src)?.[1];
         const title = String(attrs.title || "");
         const width = Number(attrs.width) || 100;
-        if (file) return `::file${title ? label(title) : ""}${formatAttributes({ id: file, display: isFileCardKind(attrs.kind) ? fileBlockDisplay(attrs.display) : "", width: width === 100 ? "" : width })}`;
+        if (file) return `::file${title ? label(title) : ""}${formatAttributes({ id: file, display: isFileCardKind(attrs.kind) ? fileBlockDisplay(attrs.display, attrs.kind) : "", width: width === 100 ? "" : width })}`;
         return ["embed", "nextcloud"].includes(String(attrs.kind)) && src ? `::embed${title ? label(title) : ""}${formatAttributes({ url: src })}` : null;
       }
       case "columns": {
@@ -691,6 +692,10 @@ export function htmlToMarkdown(
       case "recentPages": {
         const config = recentConfig(attrs.config);
         return `::recent${formatAttributes({ scope: config.scope, limit: config.limit, journal: config.journal ? "true" : "" })}`;
+      }
+      case "libraryNav": {
+        const config = libraryNavConfig(attrs.config);
+        return `::library${formatAttributes({ shelf: config.shelf || "", book: config.book || "", view: config.view })}`;
       }
       // The page by its id (with its title, when the reader may read it),
       // the section by its heading's block id and text.
@@ -947,6 +952,7 @@ export function htmlToMarkdown(
       case "tocBlock":
       case "subPages":
       case "recentPages":
+      case "libraryNav":
         return `*${markdownText(`${blockLabels[node.type.name]()} (${ct("nur in Flowplan", "only in Flowplan")})`)}*`;
       // The button cannot work in Markdown: its label as a note.
       case "workflowButton":

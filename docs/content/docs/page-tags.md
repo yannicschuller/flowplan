@@ -61,9 +61,12 @@ Mit vielen Tags und Eigenschaften wird die Leiste lang. Der Pfeil ganz links kla
 | Auswahl / Mehrfachauswahl | eine bzw. mehrere der festgelegten Optionen |
 | Checkbox | ja oder nein |
 | Person | ein Mitglied des Arbeitsbereichs |
+| Relation, Rollup | Einträge einer Datenbank, eine Berechnung über sie |
 | Erstellt am, Geändert am, Erstellt von, Geändert von | werden automatisch aus der Seite gelesen |
 
-Formeln, Relationen und Rollups sind Eigenschaften von [Datenbanken](/properties-and-formulas), nicht von Seiten. Die Typen bei **Neue Eigenschaft …** lassen sich durchsuchen; wer dort „Formel“, „Relation“ oder „Rollup“ sucht, bekommt diesen Hinweis mit einem Link hierher und – enthält die Seite eine verknüpfte Datenbank – einen Knopf, der deren Eigenschaften öffnet. {since=0.13.0}
+Formeln sind Eigenschaften von [Datenbanken](/properties-and-formulas); wer sie bei **Neue Eigenschaft …** sucht, bekommt einen Link und einen Knopf zu den Eigenschaften einer verknüpften Datenbank. {since=0.13.0}
+
+{since=0.17.2} **Relation und Rollup:** Wähle bei der neuen Eigenschaft die Datenbank, auf jeder Seite die Einträge. Ein Eintrag, den du nicht lesen darfst, steht als „Nicht verfügbar“ da. Rollups rechnen [wie in Datenbanken](/properties-and-formulas#rollups) und erscheinen mit ihrer Relation. Die Datenbank bekommt keine Eigenschaft, die zurückführt.
 
 **Wer was darf:**
 

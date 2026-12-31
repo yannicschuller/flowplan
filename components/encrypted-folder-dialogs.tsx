@@ -22,7 +22,7 @@ import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
 
-export type Preview = { name: string } & ({ kind: "image" | "video" | "audio"; url: string } | { kind: "text"; text: string });
+export type Preview = { name: string } & ({ kind: "image"; url: string; mime: string } | { kind: "video" | "audio"; url: string } | { kind: "text"; text: string });
 
 export function SecretPreview({ preview, onClose }: { preview: Preview; onClose: () => void }) {
   const url = "url" in preview ? preview.url : null;
@@ -34,7 +34,7 @@ export function SecretPreview({ preview, onClose }: { preview: Preview; onClose:
       setTimeout(() => !document.querySelector(`[src="${CSS.escape(url)}"]`) && URL.revokeObjectURL(url), 1000);
     };
   }, [url]);
-  if (preview.kind === "image") return <ImagesViewer images={[{ src: preview.url, alt: preview.name }]} index={0} onClose={onClose} />;
+  if (preview.kind === "image") return <ImagesViewer images={[{ src: preview.url, alt: preview.name, mime: preview.mime }]} index={0} onClose={onClose} />;
   return (
     <Modal open onClose={onClose} title={preview.name}>
       <div className="secret-preview">

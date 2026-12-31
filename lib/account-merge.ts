@@ -287,6 +287,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Reminded of an all-day meeting (#1994): nobody is reminded twice.
+  "sched_day_sent.user_id": "move",
   // Booking pages (#1655): one per workspace, so the types join the
   // target's (lib/appointments/lifecycle.ts); the bookings move.
   "appt_pages.user_id": "custom",
@@ -320,6 +322,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mail_vault.user_id": "move",
   // Website icons beside mail (#1903): keyed to the source, fetched again.
   "mail_icons.user_id": "drop",
+  // Mail fetched by the server (#1981): the sign-in is sealed for the source
+  // and was handed over by it, so it ends; switched on again by the target.
+  "mail_fetch.user_id": "drop",
   // Shared mailboxes (lib/mail-shares.ts): ownership, access and the sealed
   // keys move along (a sealed key is not bound to the account id); where
   // both had one, the target's stays.

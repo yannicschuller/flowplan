@@ -18,6 +18,7 @@ import { rowGrants, rowRoleResolver } from "./row-access";
 import { parentField } from "./subtasks";
 import { HttpError } from "./auth";
 import { assertFieldsWritable, ruledFields } from "./field-access";
+import { mapRecordValues, recordValueHtml } from "./record-value-node";
 import { replaceRowDocument } from "./row-documents";
 import { relationPairs } from "./relation-sync";
 import { parseAliases } from "./page-aliases";
@@ -549,7 +550,13 @@ export async function bulkRows(
           "",
       );
       // Its drawing blocks (#812) get ids of their own with a copy of the ink.
-      const { html, ids } = rekeyInkBlocks(original, newDrawBlockId);
+      const { html: rekeyed, ids } = rekeyInkBlocks(original, newDrawBlockId);
+      // Its own values in the text (#2006) are the copy's; those of another
+      // record duplicated along are that copy's, as relations are.
+      const html = mapRecordValues(rekeyed, (ref) => {
+        const copy = ref && mapping.get(ref.rowId);
+        return copy ? recordValueHtml({ ...ref, pageId, rowId: copy }) : null;
+      });
       await replaceRowDocument(rid, html, user.id);
       if (ids.size) await copyRecordInk({ page: pageId, row: row.id }, { page: pageId, row: rid }, ids, user.id);
     }

@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy bleibt nach dem Tippen kein Eintrag mehr grau hinterlegt, der zufällig unter dem Finger liegt, zum Beispiel nach dem Öffnen der Einstellungen.",
+  "en": "On phones, an entry that happens to lie under your finger no longer stays grey after a tap, for example after opening the settings.",
+  "issues": []
+}

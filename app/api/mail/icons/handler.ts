@@ -34,7 +34,8 @@ async function handlePOST(req: Request) {
   try {
     await checkOrigin(req);
     const user = await sessionIdentityFromRequest(req);
-    await requireMailClient(user);
+    const policy = await requireMailClient(user);
+    if (!policy.icons) throw new HttpError(403, "Website-Symbole neben Mails sind auf dieser Instanz ausgeschaltet.");
     if (!(await mailIconsOn(user!.id))) throw new HttpError(403, "Website-Symbole neben Mails sind bei dir ausgeschaltet.");
     if (!allow(`mail-icons:${user!.id}`, ...LIMIT)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
     const { domains } = input.parse(await readJsonLimited(req, 16_384));

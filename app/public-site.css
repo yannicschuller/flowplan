@@ -7,8 +7,10 @@
   display: none;
   border-radius: var(--radius-md);
 }
-.public-site-nav-button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .public-site-nav-button:hover {
+    background: var(--hover);
+  }
 }
 .public-site-nav {
   position: fixed;
@@ -91,8 +93,10 @@
   gap: 2px;
   border-radius: var(--radius-sm);
 }
-.public-site-row:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .public-site-row:hover {
+    background: var(--hover);
+  }
 }
 .public-site-row[data-current] {
   background: var(--hover);
@@ -127,8 +131,10 @@
   border-radius: var(--radius-xs);
   color: var(--muted);
 }
-button.public-site-caret:hover {
-  background: var(--border);
+@media (hover: hover) {
+  button.public-site-caret:hover {
+    background: var(--border);
+  }
 }
 .public-site-caret svg {
   transition: rotate var(--motion-base) var(--ease-standard);
@@ -145,9 +151,13 @@ button.public-site-caret:hover {
   color: var(--text);
   text-decoration: none;
 }
-.public-site-results a:hover,
 .public-site-results a[aria-current] {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .public-site-results a:hover {
+    background: var(--hover);
+  }
 }
 .public-site-hit-title {
   display: flex;

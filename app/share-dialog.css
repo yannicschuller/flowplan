@@ -349,8 +349,10 @@
   font-weight: 500;
   color: var(--blue);
 }
-.sh-link-button:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .sh-link-button:hover {
+    text-decoration: underline;
+  }
 }
 .sh-root .ai-block {
   margin: 12px 0 0;
@@ -547,8 +549,10 @@
   justify-content: center;
   border-radius: var(--radius-sm);
 }
-.sh-url a.icon-button:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .sh-url a.icon-button:hover {
+    background: var(--hover);
+  }
 }
 .sh-opts {
   margin-top: 10px;
@@ -595,8 +599,10 @@
   text-align: end;
   overflow-wrap: anywhere;
 }
-button.sh-value:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  button.sh-value:hover {
+    background: var(--hover);
+  }
 }
 .sh-value-note {
   font-size: var(--text-sm);

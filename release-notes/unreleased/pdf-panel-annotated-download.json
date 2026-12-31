@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "PDFs im Seitenfenster: „Mit Anmerkungen herunterladen“ gibt es jetzt auch dort, nicht nur im großen Viewer.",
+  "en": "PDFs in the side panel: \"Download with annotations\" is now there too, not only in the large viewer.",
+  "fr": "PDF dans le panneau latéral : « Télécharger avec les annotations » y est désormais aussi disponible, et plus seulement dans la grande visionneuse.",
+  "zh": "侧边栏中的 PDF：现在这里也可以“带批注下载”，不再仅限于大查看器。",
+  "issues": [
+    1993
+  ]
+}

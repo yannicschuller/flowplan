@@ -261,9 +261,13 @@ async function metaLines(page: Page) {
   const meta = await pageMeta(page.id);
   const tags = (await contextTags(page.workspace_id, page.space_id)).filter((t) => meta.tags.includes(t.id)).map((t) => t.name);
   const people = await members(page.workspace_id);
-  const values = (await contextProperties(page.workspace_id, page.space_id))
-    .filter((d) => meta.values[d.id] !== undefined && meta.values[d.id] !== null)
+  const defs = await contextProperties(page.workspace_id, page.space_id);
+  // Linked records only by their number: another database is read on its own.
+  const linked = defs.filter((d) => d.type === "relation" && Array.isArray(meta.values[d.id])).map((d) => `${d.name}: ${(meta.values[d.id] as unknown[]).length} linked`);
+  const values = defs
+    .filter((d) => d.type !== "relation" && meta.values[d.id] !== undefined && meta.values[d.id] !== null)
     .map((d) => `${d.name}: ${propertyText(d, meta.values[d.id], (id) => people.find((p) => p.id === id)?.name)}`);
+  values.push(...linked);
   return [...(tags.length ? [`Tags: ${tags.join(", ")}`] : []), ...(values.length ? [`Properties: ${values.join(" | ")}`] : [])];
 }
 

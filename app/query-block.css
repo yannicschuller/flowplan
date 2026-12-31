@@ -57,11 +57,16 @@
 .ProseMirror-selectednode .query-block-gear {
   opacity: 1;
 }
-.query-block-refresh:hover,
-.query-block-gear:hover,
 .query-block-gear.active {
   background: var(--hover);
   color: var(--text);
+}
+@media (hover: hover) {
+  .query-block-refresh:hover,
+  .query-block-gear:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 @media (hover: none), (any-pointer: coarse) {
   .query-block-refresh,
@@ -131,8 +136,10 @@
   color: var(--text);
   text-decoration: none;
 }
-.query-item-link:hover .query-item-title {
-  text-decoration: underline;
+@media (hover: hover) {
+  .query-item-link:hover .query-item-title {
+    text-decoration: underline;
+  }
 }
 .query-item-icon {
   display: inline-flex;

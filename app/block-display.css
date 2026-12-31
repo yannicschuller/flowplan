@@ -18,10 +18,10 @@
 }
 
 /* A PDF at full width: name and size, the page, paging. */
-.pdf-block[data-display="full"] {
+.pdf-block:is([data-display="full"], [data-display="pages"]) {
   display: block;
 }
-.pdf-block[data-display="full"]:has(.pdf-inline) > a {
+.pdf-block:is([data-display="full"], [data-display="pages"]):has(.pdf-inline) > a {
   display: none;
 }
 .pdf-inline {
@@ -81,10 +81,12 @@
 .pdf-inline-open {
   margin-left: auto;
 }
-.pdf-inline-open:hover,
-.pdf-inline-nav button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .pdf-inline-open:hover,
+  .pdf-inline-nav button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .pdf-inline-nav button {
   border-color: var(--border);
@@ -131,12 +133,66 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+/* All its pages one below the other (#2001). Each keeps its place in the
+   page's proportions, drawn or not. */
+.pdf-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pdf-stack-page {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  box-shadow: 0 1px 3px var(--shade-12);
+  cursor: zoom-in;
+}
+.pdf-stack-page[data-drawn] {
+  background: var(--white);
+}
+.pdf-stack-page > :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdf-stack-page > .pdf-stack-print {
+  display: none;
+}
+.pdf-stack-more {
+  align-self: center;
+}
+@media print {
+  .pdf-inline:has(.pdf-stack) {
+    border: 0;
+    padding: 0;
+  }
+  .pdf-inline:has(.pdf-stack) .pdf-inline-open,
+  .pdf-stack-more,
+  .pdf-stack-page:not([data-drawn]):not(:has(.pdf-stack-print)) {
+    display: none;
+  }
+  .pdf-stack-page {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+  .pdf-stack-page > .pdf-stack-print {
+    display: block;
+  }
+}
 .pdf-inline-failed {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-md);
 }
 @media (pointer: coarse) {
+  .pdf-stack-more {
+    min-height: 44px;
+  }
   .pdf-inline-open,
   .pdf-inline-nav button {
     width: 40px;

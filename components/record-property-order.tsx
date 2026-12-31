@@ -7,7 +7,8 @@
 // "Nach unten" / "In Abschnitt verschieben"; Alt + arrow up/down on the
 // handle moves it right away, across the edge of a section too. With the
 // layout settings open ("Layout anpassen") they add, rename, move and
-// delete sections. Everyone else sees the properties in that arrangement
+// delete sections, and add a property (#2008); the handle also leads to
+// the property's own settings. Everyone else sees the properties in that arrangement
 // and folds sections open and closed (remembered in this browser).
 import { ArrowDown, ArrowUp, CaretRight, DotsSixVertical, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { Fragment, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
@@ -72,6 +73,8 @@ export function RecordPropertyList({
   arrange,
   editSections = false,
   save,
+  onAddProperty,
+  onEditProperty,
   render,
 }: {
   databaseId: string;
@@ -87,6 +90,9 @@ export function RecordPropertyList({
   // deleted here.
   editSections?: boolean;
   save: (layout: RecordArrangementSave) => Promise<unknown>;
+  // The database's own property dialog, for a new one or this one.
+  onAddProperty?: () => void;
+  onEditProperty?: (field: Field) => void;
   render: (field: Field) => ReactNode;
 }) {
   const t = useT();
@@ -378,9 +384,16 @@ export function RecordPropertyList({
             />
           </div>
         ) : (
-          <button type="button" className="text-button record-section-add" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden="true" /> {t("Abschnitt", "Section")}
-          </button>
+          <div className="record-section-add record-layout-add">
+            {onAddProperty && (
+              <button type="button" className="text-button" onClick={onAddProperty}>
+                <Plus size={14} aria-hidden="true" /> {t("Eigenschaft", "Property")}
+              </button>
+            )}
+            <button type="button" className="text-button" onClick={() => setAdding(true)}>
+              <Plus size={14} aria-hidden="true" /> {t("Abschnitt", "Section")}
+            </button>
+          </div>
         )
       )}
       {arrange && (
@@ -448,6 +461,18 @@ export function RecordPropertyList({
                 {t("Ans Ende", "To the end")}
               </button>
             </div>
+          )}
+          {movingField && onEditProperty && (
+            <button
+              type="button"
+              className="text-button record-property-edit"
+              onClick={() => {
+                setMoving(null);
+                onEditProperty(movingField);
+              }}
+            >
+              <PencilSimple size={15} aria-hidden="true" /> {t("Eigenschaft bearbeiten …", "Edit property …")}
+            </button>
           )}
         </Modal>
       )}

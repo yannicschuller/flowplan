@@ -32,8 +32,10 @@
   height: 16px;
   color: var(--blue);
 }
-.button.ux-create:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .button.ux-create:hover {
+    background: var(--hover);
+  }
 }
 .button.ux-create:focus-visible {
   outline: 2px solid var(--blue);
@@ -184,9 +186,11 @@
   font-weight: 550;
   cursor: pointer;
 }
-.ux-sort:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .ux-sort:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .ux-sort:focus-visible {
   outline: 2px solid var(--blue);
@@ -286,8 +290,10 @@
 .ux-row {
   cursor: pointer;
 }
-.ux-row:hover td {
-  background: var(--surface);
+@media (hover: hover) {
+  .ux-row:hover td {
+    background: var(--surface);
+  }
 }
 .ux-row.is-selected td {
   background: color-mix(in srgb, var(--blue-light) 60%, var(--bg));
@@ -370,8 +376,10 @@
 .ux-row:not(:hover, .is-open) .ux-menu .icon-button:not([data-state="open"], :focus-visible) {
   color: var(--muted);
 }
-.ux-row:hover .ux-menu .icon-button {
-  background: var(--hover);
+@media (hover: hover) {
+  .ux-row:hover .ux-menu .icon-button {
+    background: var(--hover);
+  }
 }
 
 /* ===== Pages ===== */
@@ -413,8 +421,10 @@
   font-weight: 500;
   cursor: pointer;
 }
-.ux-page:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .ux-page:hover {
+    background: var(--hover);
+  }
 }
 .ux-page.on {
   background: var(--blue-light);
@@ -487,13 +497,17 @@
     background: none;
     box-shadow: none;
   }
-  .ux-row:hover td,
   .ux-row.is-selected td,
   .ux-row.is-open td {
     background: none;
   }
-  .ux-row:hover {
-    background: var(--surface);
+  @media (hover: hover) {
+    .ux-row:hover td {
+      background: none;
+    }
+    .ux-row:hover {
+      background: var(--surface);
+    }
   }
   .ux-row.is-selected {
     background: color-mix(in srgb, var(--blue-light) 60%, var(--bg));
@@ -795,8 +809,10 @@
 .ux-more > summary::-webkit-details-marker {
   display: none;
 }
-.ux-more > summary:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .ux-more > summary:hover {
+    color: var(--text);
+  }
 }
 .ux-more > summary:focus-visible {
   border-radius: var(--radius-xs);
@@ -971,8 +987,10 @@
   color: inherit;
   cursor: pointer;
 }
-.ux-mark-cancel:hover {
-  background: color-mix(in srgb, currentColor 16%, transparent);
+@media (hover: hover) {
+  .ux-mark-cancel:hover {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+  }
 }
 .ux-mark-cancel:focus-visible {
   outline: 2px solid var(--blue);

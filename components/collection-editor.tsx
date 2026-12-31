@@ -833,6 +833,8 @@ const OPS: Record<string, PropOp[]> = {
   date: ["is", "gt", "lt", "between", "set", "empty"],
   checkbox: ["is"],
   person: ["is", "set", "empty"],
+  // A rollup is a number, a date or a text (#1972).
+  rollup: ["is", "gt", "lt", "gte", "lte", "between", "set", "empty"],
 };
 function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond; onChange: (c: Cond) => void; t: T }) {
   const defs = boot.taxonomy?.properties ?? [];
@@ -850,7 +852,7 @@ function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond;
     onChange(next);
   };
   const opLabel: Record<PropOp, string> = {
-    is: kind === "text" || kind === "url" || kind === "email" || kind === "phone" ? t("enthält", "contains") : "=",
+    is: kind === "text" || kind === "url" || kind === "email" || kind === "phone" || kind === "relation" ? t("enthält", "contains") : "=",
     contains: t("enthält", "contains"),
     gt: kind === "date" ? t("nach", "after") : ">",
     lt: kind === "date" ? t("vor", "before") : "<",

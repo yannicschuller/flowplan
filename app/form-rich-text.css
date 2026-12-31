@@ -25,9 +25,11 @@
   font-size: var(--text-lg);
   cursor: pointer;
 }
-.form-rich-toolbar button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .form-rich-toolbar button:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .form-rich-toolbar button.active {
   border-color: var(--border);

@@ -118,7 +118,10 @@ export async function recommendationInput(now = Date.now()): Promise<Recommendat
   const tokens = (rows: { tokensIn: number; tokensOut: number }[]) => rows.reduce((a, r) => a + r.tokensIn + r.tokensOut, 0);
   const totalTokens = stats ? stats.total.tokensIn + stats.total.tokensOut : 0;
   const top = stats?.features[0];
-  const featureLabel = (id: string) => (id === "embeddings" ? "Embeddings" : AI_FEATURES.find((f) => f.id === id)?.label[0] || id);
+  const featureLabel = (id: string): [string, string] => {
+    const label = id === "embeddings" ? ["Embeddings", "Embeddings"] : AI_FEATURES.find((f) => f.id === id)?.label;
+    return label ? [label[0], label[1]] : [id, id];
+  };
   const errors = await errorsDay(now).catch(() => ({ requests: 0, errors: 0, previous: null }));
   let searchBacklog = 0;
   try {

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Mail: Admins können die Website-Symbole neben Mails für die ganze Instanz abschalten. Der Server fragt dann keine Website mehr nach Symbolen.",
+  "en": "Mail: admins can switch off the website icons beside messages for the whole instance. The server then asks no website for icons any more.",
+  "fr": "E-mail : les administrateurs peuvent désactiver les icônes de sites web à côté des messages pour toute l’instance. Le serveur n’interroge alors plus aucun site.",
+  "zh": "邮件：管理员可以为整个实例关闭邮件旁的网站图标。关闭后，服务器不再向任何网站请求图标。",
+  "issues": [1995]
+}

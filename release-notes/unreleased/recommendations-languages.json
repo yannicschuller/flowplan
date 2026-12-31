@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Verwaltung: Die Empfehlungen und ihre Schwellen gibt es jetzt in jeder Sprache von Flowplan, nicht nur auf Deutsch und Englisch.",
+  "en": "Administration: the recommendations and their thresholds are now in every language of Flowplan, not only in German and English.",
+  "fr": "Administration : les recommandations et leurs seuils sont maintenant dans toutes les langues de Flowplan, et plus seulement en allemand et en anglais.",
+  "zh": "管理：建议及其阈值现已支持 Flowplan 的所有语言，不再只有德语和英语。",
+  "issues": [
+    1989
+  ]
+}

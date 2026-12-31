@@ -2,8 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 
 // Blocks at the content's width (#1000): a PDF at full width shows its
-// pages in the document with "1 von 3" and paging; "Kompakt" in the block
-// menu brings back the small card (and back). Page links show as cards over
+// pages in the document with "1 von 3" and paging; "Anzeige" in the
+// block menu brings back the small card (and back), or shows all pages one
+// below the other (#2001). Page links show as cards over
 // the full width, chosen with a right click on the link ("Als Karte" /
 // "Als Chip"). Desktop and phone; the menus on desktop.
 const SHOTS = process.env.BLOCK_DISPLAY_SCREENSHOTS;
@@ -44,6 +45,83 @@ const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
   await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
 };
+
+// The block menu's "Anzeige" of the PDF: `now` is chosen, then `next`.
+async function display(page: Page, now: string, next: string) {
+  await page.getByLabel("Dokumentinhalt", { exact: true }).locator(".pdf-block").hover({ position: { x: 20, y: 20 } });
+  await page.getByRole("button", { name: /^Blockaktionen: Medium/ }).click();
+  await page.getByRole("menuitem", { name: "Anzeige" }).click();
+  await expect(page.getByRole("menuitemradio", { name: now })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: next }).click();
+  await page.keyboard.press("Escape");
+}
+
+test("a PDF with all its pages: ten at first, the rest on request, drawn only near the screen", async ({ page, browser }, info) => {
+  test.setTimeout(120_000);
+  const desktop = info.project.name === "desktop";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { origin, id, read, write } = await setup(page, "Workshop");
+  const uploaded = await page.request.post("/api/upload", {
+    headers: { origin },
+    multipart: { pageId: id, file: { name: "Flipcharts.pdf", mimeType: "application/pdf", buffer: samplePdf(Array.from({ length: 24 }, (_, i) => `Flipchart ${i + 1}`)) } },
+  });
+  const { url } = await uploaded.json();
+  const block = (shown: string) => `<h2>Workshop</h2><div data-pdf="${url}" data-title="Flipcharts.pdf" data-display="${shown}" class="pdf-block"><a href="${url}">Flipcharts.pdf</a></div><p>Ende</p>`;
+  await write(block(desktop ? "full" : "pages"));
+  await page.goto(`/#page=${id}`);
+  await dismissWelcome(page);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor.locator(".pdf-inline")).toBeVisible({ timeout: 20_000 });
+  if (desktop) {
+    await display(page, "Volle Breite", "Alle Seiten");
+    await expect.poll(read, { timeout: 15_000 }).toContain('data-display="pages"');
+  }
+  const pages = editor.locator(".pdf-stack-page");
+  const drawn = editor.locator(".pdf-stack-page[data-drawn]");
+  await expect(pages).toHaveCount(10, { timeout: 15_000 });
+  await expect(pages.first()).toHaveAttribute("data-drawn", "", { timeout: 15_000 });
+  // One below the other at the block's width, each with its place at once.
+  const [one, two, line] = [(await pages.nth(0).boundingBox())!, (await pages.nth(1).boundingBox())!, (await editor.locator("h2").boundingBox())!];
+  expect(two.y).toBeGreaterThan(one.y + one.height);
+  expect(one.width).toBeGreaterThan(line.width * 0.9);
+  expect(Math.abs(one.height / one.width - 792 / 612)).toBeLessThan(0.02);
+  await shots(page, "pdf-pages");
+  await editor.getByRole("button", { name: "Alle 24 Seiten zeigen" }).click();
+  await expect(pages).toHaveCount(24);
+  await expect(editor.getByRole("button", { name: /^Alle \d+ Seiten zeigen$/ })).toHaveCount(0);
+  // At the end: the last one is drawn, the first one released.
+  await pages.nth(23).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(pages.nth(23)).toHaveAttribute("data-drawn", "", { timeout: 15_000 });
+  await expect(pages.nth(0)).not.toHaveAttribute("data-drawn");
+  expect(await pages.nth(0).locator("canvas").evaluate((c: HTMLCanvasElement) => c.width)).toBe(0);
+  expect(await drawn.count()).toBeLessThan(10);
+  // A page opens the viewer there.
+  await pages.nth(23).click();
+  const viewer = page.getByRole("dialog", { name: "Flipcharts.pdf" });
+  await expect(viewer.locator(".pdf-viewer-pages")).toHaveText("Seite 24 von 24", { timeout: 15_000 });
+  // Scrolled by hand as well, though the last page cannot reach the top.
+  const area = viewer.locator(".pdf-viewer-pages-area");
+  await area.evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(viewer.locator(".pdf-viewer-pages")).toHaveText("Seite 1 von 24");
+  await area.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(viewer.locator(".pdf-viewer-pages")).toHaveText("Seite 24 von 24");
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+
+  // The published page shows the same, for someone who is not signed in.
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const made = await page.request.post("/api/command", { headers: { origin }, data: { action: "share.create", workspaceId: boot.workspace.id, pageId: id, role: "viewer", name: "Gäste" } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { token } = await made.json();
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  await guest.goto(`${origin}/share/${token}`);
+  await expect(guest.locator(".pdf-stack-page")).toHaveCount(10, { timeout: 20_000 });
+  await expect(guest.locator(".pdf-stack-page").first()).toHaveAttribute("data-drawn", "", { timeout: 15_000 });
+  await context.close();
+  expect(errors).toEqual([]);
+});
 
 test("a PDF at full width: its pages with paging, compact and back", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -91,20 +169,15 @@ test("a PDF at full width: its pages with paging, compact and back", async ({ pa
   await page.keyboard.press("Escape");
   await expect(viewer).toHaveCount(0);
   if (desktop) {
-    // "Kompakt" in the block menu: the small card, stored without display.
-    await editor.locator(".pdf-block").hover();
-    await page.getByRole("button", { name: /^Blockaktionen: Medium/ }).click();
-    const compact = page.getByRole("menuitemcheckbox", { name: "Kompakt" });
-    await expect(compact).toHaveAttribute("aria-checked", "false");
-    await compact.click();
+    // "Anzeige" in the block menu: "Kompakt" is the small card, stored
+    // without display.
+    await display(page, "Volle Breite", "Kompakt");
     await expect(editor.locator(".pdf-card")).toBeVisible();
     await expect(editor.locator(".pdf-inline")).toHaveCount(0);
     await expect.poll(read, { timeout: 15_000 }).not.toContain("data-display");
-    await expect(compact).toHaveAttribute("aria-checked", "true");
-    await compact.click();
+    await display(page, "Kompakt", "Volle Breite");
     await expect(editor.locator(".pdf-inline")).toBeVisible();
     await expect.poll(read, { timeout: 15_000 }).toContain('data-display="full"');
-    await page.keyboard.press("Escape");
   }
   expect(errors).toEqual([]);
 });

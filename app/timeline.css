@@ -76,10 +76,15 @@
   color: var(--danger);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 }
-.timeline-unlink:hover,
 .timeline-unlink:focus-visible {
   background: var(--danger-solid);
   color: var(--on-danger);
+}
+@media (hover: hover) {
+  .timeline-unlink:hover {
+    background: var(--danger-solid);
+    color: var(--on-danger);
+  }
 }
 
 /* ---- the days of the bar under the pointer, in the axis ---- */
@@ -135,10 +140,15 @@
 .timeline-offscreen.right {
   translate: -100% -50%;
 }
-.timeline-offscreen:hover,
 .timeline-offscreen:focus-visible {
   color: var(--text);
   border-color: var(--blue);
+}
+@media (hover: hover) {
+  .timeline-offscreen:hover {
+    color: var(--text);
+    border-color: var(--blue);
+  }
 }
 
 /* ---- outline: indentation, ▾/▸, groups ---- */
@@ -209,9 +219,11 @@
   color: var(--secondary);
   font-size: var(--text-sm);
 }
-.timeline-outline-toggle:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .timeline-outline-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .timeline-entry.is-parent .timeline-name {
   font-weight: 600;

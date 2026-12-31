@@ -137,9 +137,11 @@
 .tabs-tab-label.untitled {
   font-style: italic;
 }
-.tabs-tab:hover {
-  color: var(--text);
-  background: var(--hover);
+@media (hover: hover) {
+  .tabs-tab:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
 }
 .tabs-tab.active {
   color: var(--text);
@@ -195,11 +197,16 @@
   color: var(--muted);
   cursor: pointer;
 }
-.tabs-add:hover,
-.tabs-more:hover,
 .tabs-more[aria-expanded="true"] {
   color: var(--text);
   background: var(--hover);
+}
+@media (hover: hover) {
+  .tabs-add:hover,
+  .tabs-more:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
 }
 .tabs-add[hidden],
 .tabs-more[hidden] {

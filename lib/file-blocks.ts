@@ -24,11 +24,14 @@ const STORED = /^\/api\/files\/[a-f0-9-]+$/;
 // File blocks at the content's width (#1000): the kinds shown as a card
 // can be "full" (the whole width; a PDF as an inline viewer with its
 // pages) or "compact" (the small card). Blocks stored before carry no
-// display and stay compact; new ones (fileBlock) start at full width.
+// display and stay compact; new ones (fileBlock) start at full width. A PDF
+// can also show all its pages one below the other ("pages", #2001).
+// Editors from before "pages" keep the value and show the small card
+// (tests/block-display.test.ts): no new DOCUMENT_FORMAT.
 export const FILE_CARD_KINDS = ["pdf", "model", "html", "sheet", "office"] as const;
-export type FileBlockDisplay = "full" | "compact";
+export type FileBlockDisplay = "full" | "compact" | "pages";
 export const isFileCardKind = (kind: unknown) => FILE_CARD_KINDS.includes(kind as (typeof FILE_CARD_KINDS)[number]);
-export const fileBlockDisplay = (value: unknown): FileBlockDisplay => (value === "full" ? "full" : "compact");
+export const fileBlockDisplay = (value: unknown, kind?: unknown): FileBlockDisplay => (value === "full" || (value === "pages" && kind === "pdf") ? value : "compact");
 
 export function fileBlock(file: { url: string; name: string; type: string; alt?: string }): FileBlock {
   const { url, name } = file;

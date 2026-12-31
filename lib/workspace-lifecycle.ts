@@ -443,7 +443,7 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
   const target = await copySpace(space, space.parent_id ?? null, name, visibility);
   // Right after the original in the sidebar.
   await placeAfter(target, space.id);
-  const copied = await duplicatePages(user, pages, space.workspace_id, target);
+  const copied = await duplicatePages(user, pages, space.workspace_id, target, undefined, user, new Map([[space.id, target]]));
   await copyOverview(space, target, copied.pageIds);
   let count = copied.pages;
   // Its sub-spaces (#818) with their pages, as far as the person sees them
@@ -457,7 +457,7 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
     const copy = await copySpace(sub, parent, sub.name, sub.visibility);
     copies.set(sub.id, copy);
     const subPages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL AND template_draft IS NULL ORDER BY position,id", sub.id);
-    const done = await duplicatePages(user, subPages, sub.workspace_id, copy);
+    const done = await duplicatePages(user, subPages, sub.workspace_id, copy, undefined, user, copies);
     await copyOverview(sub, copy, done.pageIds);
     count += done.pages;
   }

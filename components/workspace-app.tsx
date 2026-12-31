@@ -1,5 +1,5 @@
 "use client";
-import { documentStoreName, olderStoreName } from "@/lib/document-format";
+import { documentStoreNames } from "@/lib/document-format";
 import { useOnce } from "./use-once";
 import { setMailAvailable, setMailClient } from "@/lib/mail-known";
 import { haptic } from "@/lib/haptics";
@@ -415,7 +415,7 @@ import { Archive, ArrowsClockwise, ArrowsDownUp, BellRinging, Books, Broom, Chat
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
-import { useMailUnread } from "@/lib/mail-unread";
+import { useMailUnread, useServerMailUnread } from "@/lib/mail-unread";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
 import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
@@ -480,7 +480,7 @@ import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { useLongPress } from "./long-press";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
-import { formatDateTime, primeClockPref, reportDeviceClock, setClockPrefLocal } from "@/lib/clock";
+import { formatDateTime, primeClockPref, reportDeviceClock, reportDeviceZone, setClockPrefLocal } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setPostponeOptionsLocal } from "@/lib/postpone-options-client";
@@ -1341,6 +1341,13 @@ export default function WorkspaceApp({
       fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hours24 }) }),
     );
   }, [boot.deviceHours24, boot.user.demo]);
+  // … and its time zone, for reminders at a time of day (#1994).
+  useEffect(() => {
+    if (boot.user.demo) return;
+    reportDeviceZone(boot.deviceZone, (timeZone) =>
+      fetch("/api/me/device-clock", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone }) }),
+    );
+  }, [boot.deviceZone, boot.user.demo]);
   useClockVersion();
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts); as
   // text, so an unchanged list in a new bootstrap changes nothing.
@@ -2551,7 +2558,7 @@ export default function WorkspaceApp({
         const now = offlineEntryById(readOfflineJournal(), id);
         if (now && now.key === entry.key) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
         try {
-          for (const name of [documentStoreName, olderStoreName]) indexedDB.deleteDatabase(name(bootRef.current.user.id, id, undefined, "offline"));
+          for (const name of documentStoreNames(bootRef.current.user.id, id, undefined, "offline")) indexedDB.deleteDatabase(name);
         } catch {}
         void refresh().catch(() => {});
         if (result.dayId && currentId.current === id && screenRef.current === "page") {
@@ -4283,7 +4290,9 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (mailOff) void (window as { FlowplanApp?: { mailWatch?: { unwatchAll?(): Promise<unknown> } } }).FlowplanApp?.mailWatch?.unwatchAll?.();
   }, [mailOff]);
-  // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
+  // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts);
+  // while locked the server's count of accounts it checks (#1981).
+  useServerMailUnread((mailShown && mailBoot?.fetch) || null);
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
   // What the mail client gets from the workspace (components/mail/use-mail.ts):
@@ -8468,7 +8477,12 @@ export default function WorkspaceApp({
           </div>
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
-          <OfflineStatus online={online} onBack={() => returned.back()} />
+          <OfflineStatus
+            online={online}
+            onBack={() => returned.back()}
+            saving={screen === "page" && data?.page.kind === "document" && !data.offlineNew && !data.draft && !recordView && ["editor", "owner"].includes(data.role) ? saveStatus : null}
+            waiting={unsent.length}
+          />
           {/* What is only on this device (#1561), on every screen. */}
           <UnsentNote
             userId={boot.user.id}
@@ -9390,7 +9404,7 @@ export default function WorkspaceApp({
                   ) : (
                     <>
                       {/* Review, tags and properties (#70). */}
-                      {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                      {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} records={{ userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError }} />}
                       {/* "Seitenkommentare: über dem Text" (#1282). */}
                       {commentsAbove && commentsShown && !data.encrypted && (
                         <PageCommentsInline
@@ -9679,7 +9693,7 @@ export default function WorkspaceApp({
                     onTitleState={titleState}
                         />
                       }
-                      more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                      more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} records={{ userId: boot.user.id, pages: activePages, ai: uiAi, onChanged: refresh, onError: notifyError }} />}
                       links={pageFoot}
                     />
                   )}
@@ -10444,6 +10458,7 @@ export default function WorkspaceApp({
                 fields: templateFields,
                 values: templateValues,
                 members: boot.members,
+                workspaceId: boot.workspace.id,
                 onChange: (key, value) => setTemplateValues((values) => ({ ...values, [key]: value })),
               }
             : null

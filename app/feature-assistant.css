@@ -129,8 +129,10 @@
 .assistant-tile > svg {
   color: var(--secondary);
 }
-.assistant-tile:hover {
-  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+@media (hover: hover) {
+  .assistant-tile:hover {
+    border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+  }
 }
 .assistant-tile:has(input:focus-visible) {
   outline: 2px solid var(--blue);

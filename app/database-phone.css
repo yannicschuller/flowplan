@@ -1303,9 +1303,21 @@ input.phone-quick-title:focus {
 .phone-condition .chip-condition > :not(.fp-select, select):not(:first-child):not(:nth-child(2)) {
   grid-column: 1 / -1;
 }
-.phone-condition :is(.fp-select, select, input) {
+.phone-condition :is(.fp-select, select, input:not([type="checkbox"], [type="radio"])) {
   width: 100%;
   min-height: 44px;
+}
+/* The values of "is any of": one per line, each row a touch target. */
+.phone-condition .filter-values {
+  flex-flow: column nowrap;
+  gap: 0;
+  max-height: 264px;
+  padding: 0;
+}
+.phone-condition .filter-values .checkbox-label {
+  min-height: 44px;
+  margin: 0;
+  flex: none;
 }
 .phone-add-condition {
   display: flex;

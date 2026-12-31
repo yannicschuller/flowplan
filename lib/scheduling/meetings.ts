@@ -17,6 +17,7 @@
 // Times: lib/scheduling/time.ts; iCalendar: lib/scheduling/ics.ts. The
 // organiser in the calendar file is the instance's sender address with the
 // organiser's name – people's own addresses never go to someone else.
+import { ALL_DAY_REMIND, ALL_DAY_REMIND_CHOICES } from "../meeting-wizard";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { all, audit, id as newId, one, run } from "../db";
@@ -55,7 +56,7 @@ export type MeetingRow = {
   start_local: string;
   time_zone: string;
   duration_min: number;
-  // A whole day (#1901): start_local at 00:00, no call, no reminder.
+  // A whole day (#1901): start_local at 00:00, no call.
   all_day: number;
   rrule: string | null;
   starts_at: number;
@@ -424,7 +425,8 @@ const fields = {
   rule: recurrenceSchema.nullable(),
   members: z.array(uuid).max(LIMITS.members),
   emails: z.array(emailInput).max(LIMITS.emails),
-  remindMin: z.number().int().min(0).max(7 * 24 * 60),
+  // Below 0 only the morning of a whole day (ALL_DAY_REMIND).
+  remindMin: z.union([z.number().int().min(0).max(7 * 24 * 60), z.literal(ALL_DAY_REMIND.morning)]),
 };
 export const createInput = z.object({
   workspaceId: uuid,
@@ -490,6 +492,9 @@ async function insertAttendees(meetingId: string, people: { id: string; name: st
 }
 // A whole day: from 00:00 of the start's day, whatever time came with it.
 const wholeDay = (t: MeetingTime): MeetingTime => (t.all_day ? { ...t, start_local: `${t.start_local.slice(0, 10)}T00:00`, duration_min: MAX_DURATION_MIN, all_day: 1 } : { ...t, all_day: 0 });
+// The reminder as it is kept: a whole day has its own times of day (another
+// value, e.g. an older app's ten minutes, means none), a time never those.
+const reminder = (allDay: boolean, wanted: number) => (allDay ? ((ALL_DAY_REMIND_CHOICES as readonly number[]).includes(wanted) ? wanted : 0) : Math.max(0, wanted));
 const startsAndEnds = (t: MeetingTime) => ({ starts_at: localToMs(t.start_local, t.time_zone), ends_at: seriesEndMs(t) });
 
 export async function createMeeting(user: Identity, input: unknown, now = Date.now(), booking?: BookingMeeting) {
@@ -534,7 +539,7 @@ export async function createMeeting(user: Identity, input: unknown, now = Date.n
     ends_at,
     `${id}@${host}`,
     b.poll ? "poll" : "scheduled",
-    time.all_day ? 0 : (b.remindMin ?? 10),
+    reminder(!!time.all_day, b.remindMin ?? (time.all_day ? 0 : 10)),
     now,
     now,
   );
@@ -646,7 +651,8 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
     rule ? JSON.stringify(rule) : null,
     starts_at,
     ends_at,
-    time.all_day ? 0 : (b.remindMin ?? m.remind_min),
+    // Left out it stays, except where a whole day becomes a time or back.
+    reminder(!!time.all_day, b.remindMin ?? (!!time.all_day === !!m.all_day ? m.remind_min : 0)),
     shown || removed.length ? 1 : 0,
     now,
     m.id,
