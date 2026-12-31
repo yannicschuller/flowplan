@@ -157,8 +157,10 @@ type Positioned = DocumentBlock & {
   // first line with the box, so its handle sits closer to its text, inside
   // the box's padding, and it has no "+" (that place is the box's handle).
   boxed: boolean;
-  // Columns in a column: their first line is that of their first block, which
-  // has a handle of its own – theirs sits above it, in their margin.
+  // Columns: their first line is that of their first block, which has a handle
+  // of its own – theirs sits above it, in their margin. With a mouse only for
+  // columns in a column (one handle shows at a time); on touch screens, where
+  // every block has one, for all: the first block's lay over it (#2038).
   nested: boolean;
   // The first paragraph of a callout or quote (#278): no handle of its own,
   // the box's handle stands for it (as a list item's for its first
@@ -526,6 +528,7 @@ export function DocumentBlockControls({
       const screen = window.innerHeight || document.documentElement.clientHeight;
       const above = -screen * WINDOW_SCREENS,
         below = screen * (1 + WINDOW_SCREENS);
+      const coarse = window.matchMedia("(pointer: coarse)").matches;
       const top = all.filter((b) => b.parentPos === -1);
       const boxOf = (b: DocumentBlock) => {
         const dom = editor.view.nodeDOM(b.pos);
@@ -574,7 +577,7 @@ export function DocumentBlockControls({
           };
           measured.set(dom, known);
         }
-        const nested = b.node.type.name === "columns" && columnLevel(doc, b.pos) > 0;
+        const nested = b.node.type.name === "columns" && (coarse || columnLevel(doc, b.pos) > 0);
         return [
           {
             ...b,
