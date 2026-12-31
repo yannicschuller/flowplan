@@ -153,6 +153,25 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await again.getByRole("combobox", { name: "An" }).fill("ben");
     await again.getByRole("combobox", { name: "An" }).press("Enter");
     await expect(again.getByRole("button", { name: "Unterhaltung öffnen" })).toBeEnabled();
+    // Many unread messages: Ben's conversation opens with the "Neu" line at
+    // the top of the list, and the header stays whole.
+    const dm = await b.page.locator("[data-chat-channel]").first().getAttribute("data-chat-channel");
+    await b.page.goto(`${origin}/#home`);
+    await expect(b.page.locator("[data-chat-channel]")).toHaveCount(0);
+    for (let i = 0; i < 40; i++)
+      expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "chat.send", channelId: dm, messageId: randomUUID(), text: `Nachtrag ${i}` } })).ok()).toBe(true);
+    await b.page.reload();
+    await b.page.goto(`${origin}/#chat/${dm}`);
+    const newLine = b.page.locator(".chat-new-line");
+    await expect(newLine).toBeInViewport({ ratio: 1, timeout: 30_000 });
+    expect(
+      await b.page.evaluate(() => {
+        const at = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const list = at(".chat-messages"),
+          line = at(".chat-new-line");
+        return line.top >= list.top && line.bottom <= list.bottom && at(".chat-header").bottom <= list.top + 1 && at(".chat-header").top >= at(".chat-main").top - 1;
+      }),
+    ).toBe(true);
     expect(o.errors).toEqual([]);
     expect(b.errors).toEqual([]);
   } finally {

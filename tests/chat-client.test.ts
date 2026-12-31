@@ -22,6 +22,7 @@ import {
   readMark,
   restoreTokens,
   runsOn,
+  scrollToMessage,
   toComposer,
   toTokens,
   triggerAt,
@@ -166,4 +167,17 @@ test("the chat's code loads with the chat only and sets no inline styles", () =>
     assert.doesNotMatch(source, /\bstyle=\{/, `${file}: no style attributes (CSP)`);
     assert.doesNotMatch(source, /dangerouslySetInnerHTML/, `${file}: never HTML`);
   }
+});
+
+test("opening with unread messages: the \"Neu\" line is in the picture, and only the list scrolls", () => {
+  const box = { top: 100, height: 600 };
+  // The line stands above its message: it comes to the top with a little room.
+  assert.equal(scrollToMessage(box, { top: 1130, height: 40 }, { top: 1108 }, false), 1000);
+  // Without a line the message itself, a linked one in the middle.
+  assert.equal(scrollToMessage(box, { top: 1100, height: 40 }, null, false), 1000);
+  assert.equal(scrollToMessage(box, { top: 1100, height: 40 }, null, true), 720);
+  // One taller than the list starts at its top.
+  assert.equal(scrollToMessage(box, { top: 1100, height: 900 }, null, true), 1000);
+  // scrollIntoView() also moves the frames around the list.
+  assert.doesNotMatch(readFileSync(join(import.meta.dirname, "../components/chat/chat-conversation.tsx"), "utf8"), /scrollIntoView\(/);
 });

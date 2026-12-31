@@ -27,7 +27,7 @@ import { useChatWords } from "./chat-names";
 import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
 import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
-import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
+import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, scrollToMessage, type ChatMessage } from "@/lib/chat-client";
 import { chatDraftKey, forgetConversationDrafts } from "@/lib/chat-drafts";
 import { dropUnsent, inOrder, keepUnsent, onUnsentChange, unsentOf } from "@/lib/chat-outbox";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -158,7 +158,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       const goal = (target.id && !target.thread) || (target.id && target.thread === target.id) ? target.id : newSince;
       const el = goal ? box.querySelector<HTMLElement>(`[data-chat-message="${goal}"]`) : null;
       if (el) {
-        el.scrollIntoView({ block: goal === target.id ? "center" : "start" });
+        const line = goal === newSince ? box.querySelector(".chat-new-line") : null;
+        box.scrollTop += scrollToMessage(box.getBoundingClientRect(), el.getBoundingClientRect(), line?.getBoundingClientRect() ?? null, goal === target.id);
         if (goal === target.id) {
           setFlash(goal);
           el.focus({ preventScroll: true });
