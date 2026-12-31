@@ -39914,6 +39914,12 @@ td.ai-filled {
       0 6px 8px -6px var(--shade-20);
   }
 }
+/* The cell the arrow keys reached (#2033): the ring lies inside it, where the
+   cells beside it and the table's edge don't cut it off. */
+.configurable-table tbody td:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
 /* Rows take the keyboard: arrows move, Enter opens. */
 .configurable-table tbody tr:focus-visible {
   outline: 2px solid var(--blue);

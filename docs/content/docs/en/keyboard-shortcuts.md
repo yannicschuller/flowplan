@@ -65,10 +65,10 @@ Two letters one after the other – first <kbd>G</kbd>, then the second – take
 
 <kbd>?</kbd> (outside text fields), <kbd>⌘</kbd> <kbd>/</kbd>, **Keyboard shortcuts** in the help menu of the <kbd>?</kbd> at the bottom of the sidebar {since=0.13.0} or **Show keyboard shortcuts** under **Settings → Appearance & language → Editor** open the overview. Under **Everywhere**, every action has a **Change** button: press the new combination after it – <kbd>Esc</kbd> cancels. The combination applies at once and for your account on all devices and browsers.
 
-The search field at the top of the overview filters as you type, by action name or by keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
+The search field at the top filters by action name or keys – <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
 - The arrow resets an action to its default, **×** removes its shortcut altogether, **Reset all** restores every default. Your own shortcuts are marked **Custom**.
-- The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.
+- The shortcuts of the editor, page tree, presentations and split view are fixed.
 
 For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press any digit. {since=0.14.1}
 
@@ -220,6 +220,10 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
 
+### In a table {since=0.17.2}
+
+The arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move between the cells, <kbd>⌘</kbd> <kbd>Home</kbd>/<kbd>End</kbd> to the first or last record. <kbd>Enter</kbd> or <kbd>F2</kbd> edits the cell, <kbd>Space</kbd> ticks a checkbox.
+
 ### In an open record {since=0.15.0}
 
 | Shortcut | Effect |
@@ -257,7 +261,7 @@ In a text property (table cell, record; see [Formatted text](/database-propertie
 
 ## Workflows
 
-On a [workflow's](/workflows) canvas: <kbd>Tab</kbd> between nodes, arrow keys move, <kbd>Enter</kbd> opens the panel, <kbd>A</kbd> appends a node, <kbd>C</kbd> connects, <kbd>Delete</kbd> deletes, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates, <kbd>L</kbd> switches to the list, <kbd>F</kbd> fits the view. The overview is under [Workflows → Keyboard](/workflows#keyboard).
+All keys on a workflow's canvas are listed under [Workflows → Keyboard](/workflows#keyboard).
 
 ## In this documentation
 

@@ -112,6 +112,12 @@ export function rowBeside(root: Element | null | undefined, row: HTMLElement, st
   return lists[at].element(index);
 }
 
+/** The first or last row of the lists inside `root`, drawn if it is not (undefined: no such list). */
+export function endRow(root: Element | null | undefined, last: boolean): HTMLElement | null | undefined {
+  const list = (root ? listsIn(root) : []).filter((i) => i.keys().length).at(last ? -1 : 0);
+  return list?.element(last ? list.keys().length - 1 : 0);
+}
+
 const CLIPS = /^(auto|scroll|overlay|hidden|clip)$/;
 // The ancestors that may clip the list vertically.
 function clippers(from: Element) {

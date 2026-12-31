@@ -8326,6 +8326,20 @@ const databaseScenes: Scene[] = [
       await page.keyboard.press("Enter");
     },
   },
+  // The cell the arrow keys reached, with its focus ring (#2033).
+  {
+    id: "record-cell-focus",
+    group: "Databases",
+    title: "Table cell reached with the arrow keys",
+    path: dbPath,
+    devices: ["desktop"],
+    covers: ["components/table-cell-keys.ts"],
+    steps: async (page) => {
+      await page.locator(".data-table tbody .row-title-link").first().focus();
+      await page.keyboard.press("ArrowRight");
+      await page.locator(".data-table tbody td:focus-visible").waitFor();
+    },
+  },
   // A table's date opens its editor in a popover beside the cell (#607),
   // also with "+ Time" (date, time, buttons and time zone).
   {
