@@ -40,7 +40,7 @@ import {
   type SpaceInfo,
 } from "./e2ee-store";
 import { PasswordInput } from "./password-input";
-import { invalid } from "./setup-wizard-parts";
+import { invalid } from "@/lib/field-error";
 import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 
