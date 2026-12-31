@@ -70,3 +70,15 @@ Below a page and in a database record, **Related pages** shows up to eight pages
 Only what you may read is shown – no private spaces of others, no hidden records, nothing from the trash or locked journals. A database does not list its own records; when nothing fits, the whole section is left out. {since=0.17.0}
 
 Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.15.0}
+
+## Filter and arrange backlinks {since=0.17.2}
+
+**Settings → Appearance & language → Related pages and backlinks** decides what **Related pages**, **Linked from** and **Unlinked mentions** show. The choice applies to your account on all devices; until you change something, all stays as it was.
+
+- **Leave out what properties already link:** records named in a relation of the same page or record do not appear again, even when their text also mentions the title. If only the other record links here and there is no property for it here, it stays in the list.
+- **Spaces in these lists:** pages and records from spaces turned off are missing from all three lists.
+- **Group the lists:** by space or by database. Each group shows its count and can be folded; folding lasts until you reload.
+- **Look of mentions:** as a card with the sentence or just as a link.
+- **Place in records:** below the properties or below the content.
+
+**As a block in the text:** `/linked` inserts **Linked from**, `/mentions` **Unlinked mentions**. The block shows the list of this page or record with your settings, even when the section below is turned off; with the block in the text, the list is not repeated below. Everyone sees only what they may read, and on published pages nothing appears there.

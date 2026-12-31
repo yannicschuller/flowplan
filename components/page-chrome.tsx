@@ -24,6 +24,7 @@ import { useTitleSave, type TitleSaveState } from "./title-save";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
+import { DiscoveryGroups } from "./discovery-groups";
 import { loadView } from "./load-view";
 import { useDiscoveryPanels } from "@/lib/discovery-panels-prefs";
 import { saveDiscoveryFold, useDiscoveryFolds } from "@/lib/discovery-folds-client";
@@ -345,7 +346,7 @@ export function PageMetaBar(props: {
   );
 }
 
-export type Backlink = { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string };
+export type Backlink = { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string; space?: { id: string; name: string } };
 
 // Below the page: related pages, unlinked mentions and the pages linking
 // here – each unless it is turned off (#1015).
@@ -375,14 +376,16 @@ export function PageDiscovery({
   // Each panel on its own (#1015, lib/discovery-panels.ts): turned off it
   // is neither shown nor loaded.
   const shown = useDiscoveryPanels();
+  // One the text shows as a block (#2011) is not repeated here.
+  const { lists } = useDocumentLinks(documentKey(page.id));
   if (!shown.related && !shown.backlinks && !shown.mentions) return null;
   return (
     <div className="backlinks">
       {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} pageFold />}
-      {!closed && shown.mentions && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
+      {!closed && shown.mentions && !lists.has("mentions") && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
       {/* "Auf Whiteboards" (#1072): boards with a card or pin of the page. */}
       {!closed && shown.backlinks && <OnWhiteboards key={`boards-${page.id}`} pageId={page.id} />}
-      {shown.backlinks && !!backlinks?.length && <LinkedFrom backlinks={backlinks} onOpen={onOpenBacklink} />}
+      {shown.backlinks && !lists.has("backlinks") && !!backlinks?.length && <LinkedFrom backlinks={backlinks} onOpen={onOpenBacklink} />}
     </div>
   );
 }
@@ -411,13 +414,17 @@ function LinkedFrom({ backlinks, onOpen }: { backlinks: Backlink[]; onOpen: (lin
         </button>
       </h3>
       <div id={bodyId} className="linked-from-list" hidden={collapsed}>
-        {backlinks.map((p) => (
-          <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpen(p)}>
-            <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
-            {p.title}
-            {p.pageTitle && <small className="muted">{p.pageTitle}</small>}
-          </button>
-        ))}
+        <DiscoveryGroups list="backlinks" items={backlinks}>
+          {(items, grouped) =>
+            items.map((p) => (
+              <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpen(p)}>
+                <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
+                {p.title}
+                {p.pageTitle && grouped !== "database" && <small className="muted">{p.pageTitle}</small>}
+              </button>
+            ))
+          }
+        </DiscoveryGroups>
       </div>
     </section>
   );

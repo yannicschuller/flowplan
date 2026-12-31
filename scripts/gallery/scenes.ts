@@ -5543,6 +5543,22 @@ const editorScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  {
+    id: "discovery-lists-record",
+    group: "Databases",
+    title: "Linked from below a record's content",
+    covers: ["components/record-lists.tsx", "components/discovery-groups.tsx"],
+    steps: async (page, ctx) => {
+      const made = await relationFilterExample(ctx);
+      await withBootstrap(page, ctx, ctx.ids.documentId, () => ({ discoveryLists: { skipLinked: false, group: "database", spaces: [], mentions: "card", records: "bottom" } }));
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, `page=${made.customers}&row=${made.records[0]}&full=1`);
+      const list = page.locator(".record-lists-bottom .discovery-group").first();
+      await list.waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
   // The automatic sub-page list (#1283): with "Only unlinked" (the default)
   // the sub-pages the text already links or mentions are left out.
   {
@@ -5567,6 +5583,42 @@ const editorScenes: Scene[] = [
       await page.locator(".subpages").scrollIntoViewIfNeeded();
     },
   },
+  // "Linked from", "Unlinked mentions" and "Related pages" as the person
+  // chose to see them (#2011): in groups that fold, and as blocks in the text.
+  ...(["below", "blocks"] as const).map(
+    (place): Scene => ({
+      id: place === "below" ? "discovery-lists-grouped" : "discovery-lists-blocks",
+      group: "Documents & editor",
+      title: place === "below" ? "Linked from below a page, grouped by space" : "Linked from and Unlinked mentions as blocks",
+      covers:
+        place === "below"
+          ? ["components/discovery-groups.tsx", "components/page-chrome.tsx", "components/unlinked-mentions.tsx", "lib/discovery-lists.ts"]
+          : ["components/page-blocks-view.tsx", "components/unlinked-mentions.tsx", "components/discovery-groups.tsx"],
+      steps: async (page, ctx) => {
+        const { htmlState } = await import("../../lib/document-server");
+        const write = async (id: string, html: string) => {
+          const { generation } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+          await ctx.command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+        };
+        const title = `Crestvale ${ctx.variant.id}`;
+        const target = await ctx.fixture({ title });
+        const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "World history" })).id as string;
+        const link = `<p>See <a href="/#page=${target}">the city</a>.</p>`;
+        for (const [name, space, html] of [
+          ["Travel notes", ctx.ids.spaceId, link],
+          ["Market day", ctx.ids.spaceId, link],
+          ["The great fire", spaceId, link],
+          ["Songs of the lake", spaceId, `<p>They sang on the road to ${title} until dawn.</p>`],
+        ])
+          await write((await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: space, title: name, kind: "document" })).id as string, html);
+        if (place === "blocks") await write(target, `<p>A town on the northern lake.</p><div data-recent-pages='{"list":"backlinks"}'></div><div data-recent-pages='{"list":"mentions"}'></div>`);
+        await withBootstrap(page, ctx, target, () => ({ discoveryLists: { skipLinked: false, group: "space", spaces: [], mentions: "card", records: "properties" } }));
+        const group = page.locator(place === "below" ? ".linked-from .discovery-group" : ".page-list-view .discovery-group").first();
+        await group.waitFor();
+        await group.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      },
+    }),
+  ),
   // Text comments (#314): one button, one panel with the threads and
   // "New" for a comment on the selection; a hard line break stays a line
   // break in the quote. The button shows only with open text comments
@@ -10434,6 +10486,28 @@ const dialogScenes: Scene[] = [
     path: "#settings/appearance/page-comments",
     steps: async (page) => {
       await page.getByRole("radiogroup", { name: "Page comments" }).waitFor();
+    },
+  },
+  // What "Linked from" and its neighbours show (#2011).
+  {
+    id: "settings-discovery-lists",
+    group: "Settings",
+    title: "Appearance: related pages and backlinks",
+    path: "#settings/appearance/discovery-group",
+    covers: ["components/settings/user/discovery-lists.tsx"],
+    steps: async (page) => {
+      await page.getByRole("radiogroup", { name: "Group the lists" }).waitFor();
+    },
+  },
+  {
+    id: "settings-discovery-spaces",
+    group: "Settings",
+    title: "Appearance: spaces in the backlink lists",
+    path: "#settings/appearance/discovery-spaces",
+    covers: ["components/settings/user/discovery-lists.tsx"],
+    steps: async (page) => {
+      await page.locator("#discovery-spaces").getByRole("button").click();
+      await waitDialog(page, "Spaces in these lists");
     },
   },
   {
