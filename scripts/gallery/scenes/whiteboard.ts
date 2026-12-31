@@ -232,20 +232,21 @@ function orderingApp(): Items {
   };
 }
 
-// A plan with teams as lanes, around the gallery's day.
-const ROADMAP: Items = {
+// A plan with teams as lanes, around the gallery's day; "narrow" for phones,
+// where the whole board in view would shrink the wide one to a few pixels.
+const roadmap = (narrow = false): Items => ({
   plan: {
     type: "timeline",
     x: 0,
     y: 0,
-    w: 900,
-    h: 300,
+    w: narrow ? 380 : 900,
+    h: narrow ? 340 : 300,
     z: 1,
     text: "Roadmap",
     timeline: {
       scale: "month",
       start: "2026-09-01",
-      end: "2026-12-31",
+      end: narrow ? "2026-11-30" : "2026-12-31",
       lanes: [
         { id: "app", name: "App" },
         { id: "web", name: "Website" },
@@ -260,7 +261,7 @@ const ROADMAP: Items = {
       ],
     },
   },
-};
+});
 
 export const whiteboardToolScenes: Scene[] = [
   {
@@ -566,7 +567,7 @@ export const whiteboardToolScenes: Scene[] = [
     covers: ["components/whiteboard/timeline-item.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
-      await openBoard(page, ctx, "Autumn plan", ROADMAP);
+      await openBoard(page, ctx, "Autumn plan", roadmap(ctx.phone));
       await item(page, "plan").click();
       await button(page, "Edit timeline").waitFor();
     },
@@ -578,7 +579,7 @@ export const whiteboardToolScenes: Scene[] = [
     covers: ["components/whiteboard/timeline-item.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
-      await openBoard(page, ctx, "Autumn plan", ROADMAP);
+      await openBoard(page, ctx, "Autumn plan", roadmap());
       await item(page, "plan").click();
       await button(page, "Edit timeline").click();
       await dialog(page, "Edit timeline").getByRole("list", { name: "Bars" }).waitFor();
@@ -636,7 +637,8 @@ export const whiteboardToolScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await page.locator(".timeline-dependencies > path").first().waitFor({ state: "attached" });
       await loaded(page);
-      await page.locator(".timeline-view").evaluate((view) => view.scrollIntoView());
+      // All of it in view: below the title on a desktop, alone on a phone.
+      await page.locator(ctx.phone ? ".timeline-view" : ".page-title").first().evaluate((top) => top.scrollIntoView());
     },
   },
   {

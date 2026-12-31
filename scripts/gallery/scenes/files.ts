@@ -308,6 +308,10 @@ async function visitedPage(page: Page, ctx: SceneContext) {
   await withPage(page, id, () => ({ readers, sinceVisit, followers: 3 }));
   await openDocument(page, ctx, id);
   await page.getByText("Since your last visit (2 days ago)").waitFor();
+  // On a computer "Sandbox" stands open in the sidebar, with the pages of
+  // whatever scenes ran before.
+  const sandbox = page.locator(`aside.sidebar [data-page-id="${ctx.ids.sandboxId}"]`);
+  if (!ctx.phone) await button(sandbox, "Collapse sub-pages").click();
 }
 // A database of its own with these fields and records.
 async function database(ctx: SceneContext, title: string, fields: Record<string, unknown>[], rows: Record<string, unknown>[]) {
@@ -536,6 +540,9 @@ export const fileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await mediaLibrary(page);
       await ctx.open("#media");
+      // A page another scene makes now does not arrive: with a new list of
+      // pages the dialog's list jumps to the chosen one.
+      await page.route((url) => url.pathname === "/api/bootstrap", () => {});
       await page.getByRole("link", { name: "Open Lighthouse.jpg" }).click({ button: "right" });
       await page.getByRole("menuitem", { name: "As a record in a database …" }).click();
       const target = dialog(page, "As a record in a database");

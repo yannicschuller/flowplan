@@ -180,7 +180,7 @@ export const aiScenes: Scene[] = [
       await writer.getByRole("menuitem", { name: /^Improve/ }).waitFor();
       // The tones to choose from; on phones they are further down than the
       // panel is high.
-      if (ctx.phone) return;
+      if (ctx.phone) return leaveField(page);
       await writer.getByRole("menuitem", { name: /^Change tone/ }).click();
       await writer.getByRole("group", { name: "Tone" }).waitFor();
     },
@@ -299,6 +299,7 @@ export const aiScenes: Scene[] = [
       await openWithAi(page, ctx, id);
       await button(page, "Suggest a better title?").click();
       await dialog(page, "Suggest a title with AI").getByRole("group", { name: "Suggestions" }).waitFor();
+      if (ctx.phone) await leaveField(page);
     },
   },
   // AI in databases (components/ai-database.tsx): a database from a
@@ -560,6 +561,7 @@ export const aiScenes: Scene[] = [
       await page.keyboard.press("ControlOrMeta+End");
       await page.keyboard.type(" We stop just before the second crack.");
       await bar.getByText("98", { exact: true }).waitFor();
+      if (ctx.phone) await leaveField(page);
     },
   },
   // A status badge in the text (#807): its words and its colour.

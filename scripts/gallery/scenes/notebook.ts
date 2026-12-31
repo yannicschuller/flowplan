@@ -660,7 +660,9 @@ export const notebookScenes: Scene[] = [
       if (!(await present.count())) await page.getByRole("menuitem", { name: "More …", exact: true }).click();
       await present.click();
       const show = page.locator(".presentation");
-      await button(show, "Next slide").click();
+      await show.getByText("Slide 1 of 3").waitFor();
+      // With the key, as one presents: no button stays marked under the pointer.
+      await page.keyboard.press("ArrowRight");
       await show.getByText("Slide 2 of 3").waitFor();
       await show.getByRole("heading", { name: "Three new lamps" }).waitFor();
     },
