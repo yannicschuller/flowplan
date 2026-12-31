@@ -520,6 +520,7 @@ async function deliver(delivery: Delivery): Promise<{ status: number | null; err
   return { status: response.status, error: null };
 }
 
+const retryIn = (attempts: number) => Math.min(3600_000, 30_000 * 2 ** attempts);
 async function deliverAndRecord(delivery: Delivery) {
   let result: { status: number | null; error: string | null };
   try {
@@ -536,7 +537,7 @@ async function deliverAndRecord(delivery: Delivery) {
       attempts,
       result.status,
       result.error,
-      Date.now() + Math.min(3600_000, 30_000 * 2 ** attempts),
+      Date.now() + retryIn(attempts),
       delivery.delivery_id,
     );
   }
@@ -545,9 +546,9 @@ async function deliverAndRecord(delivery: Delivery) {
 
 const deliveryColumns = "d.id delivery_id,d.body,d.attempts,w.id,w.workspace_id,w.created_by,w.url,w.secret,w.format,w.config,w.templates,w.credentials";
 // Deliveries of one webhook before others have their turn, and how long a
-// receiver that does not answer is left alone.
+// receiver that does not answer is left alone at most.
 const SHARE = 20;
-const SILENT_MS = 30_000;
+const SILENT_MS = 120_000;
 // Each webhook is a receiver of its own (lib/queue-runs.ts): one that no
 // longer answers costs the other workspaces nothing.
 const webhookQueue: LaneQueue = {
@@ -577,10 +578,13 @@ const webhookQueue: LaneQueue = {
       // Nobody answered: what else waits for this webhook would only wait
       // for the same timeout, one after another. It stays queued, no
       // attempt lost, and is not overdue meanwhile (lib/ops-warnings-server.ts).
+      // Until this one is due again, so that a receiver that restarts gets
+      // them in their order.
       if (result.error && result.status === null) {
-        const at = Date.now();
-        await run("UPDATE webhook_deliveries SET next_at=? WHERE webhook_id=? AND delivered_at IS NULL AND attempts<6 AND next_at<=?", at + SILENT_MS, webhookId, at);
-        return SILENT_MS;
+        const at = Date.now(),
+          pause = Math.min(SILENT_MS, retryIn(delivery.attempts + 1));
+        await run("UPDATE webhook_deliveries SET next_at=? WHERE webhook_id=? AND delivered_at IS NULL AND attempts<6 AND next_at<=?", at + pause, webhookId, at);
+        return pause;
       }
     }
   },

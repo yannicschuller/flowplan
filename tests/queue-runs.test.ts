@@ -16,7 +16,7 @@ const { run, one, all, id, transaction } = await import("../lib/db");
 const { runQueue, wakeLanes } = await import("../lib/queue-runs");
 const { createWorkspace, createPage } = await import("../lib/seed");
 const { command } = await import("../lib/api");
-const { createWebhook, dispatchWebhooks, emitWebhook } = await import("../lib/webhooks");
+const { createWebhook, dispatchWebhooks, emitWebhook, flushWebhooks } = await import("../lib/webhooks");
 const M = await import("../lib/messengers");
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -134,6 +134,27 @@ test("lanes: at most `atOnce` receivers, each only once at a time, in turn", asy
   assert.ok(order.indexOf("d") < 5, `the others have their turn before a's backlog is done: ${order}`);
 });
 
+test("lanes: a receiver left alone is asked again by itself once the pause is over", async () => {
+  const asked: number[] = [];
+  let left = 2;
+  const queue = {
+    name: "test-pause",
+    atOnce: 2,
+    due: async () => (left ? ["a"] : []),
+    send: async () => {
+      asked.push(Date.now());
+      if (asked.length === 1) return 150;
+      left = 0;
+    },
+  };
+  wakeLanes(queue);
+  await until("the first attempt", () => asked.length === 1);
+  await wait(20);
+  wakeLanes(queue);
+  await until("the second", () => asked.length === 2);
+  assert.ok(asked[1] - asked[0] >= 140, `${asked[1] - asked[0]} ms`);
+});
+
 test("a receiver that never answers does not hold up the webhooks of others", async () => {
   const dead = await receiver(null),
     healthy = await receiver(0);
@@ -158,6 +179,23 @@ test("a receiver that never answers does not hold up the webhooks of others", as
   await one1.add("4");
   await wait(100);
   assert.equal(dead.got.length, 1);
+});
+
+test("a receiver that restarts gets what waited in the order it happened", async () => {
+  const target = await receiver(0);
+  const { port } = target.server.address() as { port: number };
+  await new Promise((done) => target.server.close(done));
+  const ws = await workspace("Restart");
+  const hook = await createWebhook(ana, { workspaceId: ws.wid, url: target.url, events: ["page.created"] });
+  await transaction(async () => {
+    for (const title of ["1", "2", "3"]) await emitWebhook(ws.wid, "page.created", { title });
+  });
+  await until("the first is noted, the rest put off", async () =>
+    (await all<{ attempts: number; next_at: number }>("SELECT attempts,next_at FROM webhook_deliveries WHERE webhook_id=? ORDER BY seq", hook.id)).every((r, i) => Number(r.attempts) === (i ? 0 : 1) && Number(r.next_at) > Date.now()),
+  );
+  await new Promise<void>((done) => target.server.listen(port, "127.0.0.1", done));
+  for (const seconds of [31, 61]) await flushWebhooks(Date.now() + seconds * 1000);
+  assert.deepEqual(target.got.map((g) => g.title), ["1", "2", "3"]);
 });
 
 test("an event queued while another is being sent follows right after it, in order and once", async () => {
@@ -239,5 +277,14 @@ test("chat apps: a message queued during a run goes out at once; a silent server
   await until("put off", async () => (await waiting()).every((d) => Number(d.available_at) > Date.now() + 5000));
   assert.deepEqual((await waiting()).map((d) => d.attempts), [1, 0]);
   assert.equal(sent.filter((s) => s.host.startsWith("silent.")).length, 1);
+  // Silent once more, for longer: the first message stays the first.
+  await run("UPDATE messenger_deliveries SET available_at=0 WHERE delivered_at IS NULL");
+  M.setMessengerHttp(async () => {
+    throw new Error("Zeitüberschreitung.");
+  });
+  await M.flushMessengerQueue();
+  const [first, second] = await waiting();
+  assert.deepEqual([Number(first.attempts), Number(second.attempts)], [2, 0]);
+  assert.ok(Number(second.available_at) >= Number(first.available_at));
   M.setMessengerHttp(undefined);
 });

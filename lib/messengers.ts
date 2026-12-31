@@ -660,8 +660,9 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
   }
   await noteFailure(job, outcome);
   // No answer, or not now: what else waits for this target would only get
-  // the same, one after another.
-  if (outcome.reason === "unreachable") return SILENT_MS;
+  // the same, one after another. Until this message is due again, so that
+  // they arrive in their order.
+  if (outcome.reason === "unreachable") return Math.min(SILENT_MS, backoff(job.attempts));
   if (outcome.reason === "rate_limited") return (outcome.retryAfter ?? 60) * 1000;
 }
 async function noteFailure(job: Job, outcome: Extract<SendOutcome, { ok: false }>) {
@@ -694,9 +695,9 @@ async function noteFailure(job: Job, outcome: Extract<SendOutcome, { ok: false }
 }
 
 // Messages of one target before others have their turn, and how long a server
-// that does not answer is left alone.
+// that does not answer is left alone at most.
 const SHARE = 20;
-const SILENT_MS = 30_000;
+const SILENT_MS = 120_000;
 // Targets in parallel, each one's messages in order (lib/queue-runs.ts).
 const messengerQueue: LaneQueue = {
   name: "messengers",
