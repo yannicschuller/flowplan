@@ -430,6 +430,10 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
         return [...bar.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().right > edge).map((b) => b.getAttribute("aria-label"));
       });
     await expect.poll(pastTheEdge).toEqual([]);
+    // The invitation's button stays inside its card.
+    const card = await page.locator(".mail-invite").first().boundingBox();
+    const add = await page.locator(".mail-invite > button").first().boundingBox();
+    expect(add!.x + add!.width).toBeLessThanOrEqual(card!.x + card!.width);
     await page.setViewportSize({ width: 1440, height: 1000 });
 
     // Opening the folded one; archiving it leaves the other two.

@@ -1457,6 +1457,13 @@ label.mail-search-scope {
   min-width: 0;
   font-size: var(--text-sm);
 }
+/* Its button breaks its text in a narrow reader, not out of the card. */
+.mail-invite > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-sm);
+  white-space: normal;
+}
 .mail-invite[data-cancelled] strong {
   text-decoration: line-through;
 }
