@@ -2386,7 +2386,7 @@
     "– Sprecher oder Galerie: In der Sprecheransicht ist groß, wer gerade spricht, alle anderen stehen darunter so breit, wie die Spalte es zulässt. Einen grünen Rahmen hat nur, wer gerade spricht; der Name bleibt auf einer Zeile, Stummschalten und Verbindung stehen als kleine Symbole daneben. {since=0.14.1} Die Galerieansicht zeigt alle gleich groß im Raster. Umschalten kannst du oben im Anruf; die Wahl merkt sich der Browser.",
     "– Anheften: Fährst du über eine Kachel, heftet Für dich anheften sie groß an – nur bei dir. Ein zweiter Klick löst sie wieder.",
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
-    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.17.2} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
+    "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Vergrößern und Verkleinern an der großen Kachel zoomen das Bild; die Pfeiltasten verschieben es, die Maus auch, solange sie nicht zeichnet. {since=0.18.0} Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
     "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
     "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
@@ -6791,7 +6791,7 @@
    "heading": "HTML-Dateien",
    "anchor": "html-dateien",
    "paragraphs": [
-    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Mit Tab kommst du in die Vorschau und scrollst sie mit den Pfeiltasten, ⇧ Tab führt zurück. {since=0.17.2} Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
+    "Eine hochgeladene HTML-Datei (.html, .htm) öffnest du mit Vorschau öffnen – in Dokumenten, den Medien, Dateien-Eigenschaften und veröffentlichten Seiten. Die Vorschau ist abgeschottet: Skripte und externe Inhalte sind abgeschaltet, und die Seite kommt nicht an deine Daten; eingebettete Bilder und eigene Stile werden gezeigt. Skripte ausführen lässt sie abgeschottet laufen, ohne Netzwerk; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 blendet das aus. {since=0.11.1} Mit Bei dieser Datei immer zulassen merkt sich Flowplan das in deinem Konto: Die Datei startet dann auf all deinen Geräten gleich mit laufenden Skripten (genauso abgeschottet), andere werden weiter gefragt. Ändert sich die Datei, fragt Flowplan erneut; Häkchen weg, und es ist vergessen. Deine Liste siehst und leerst du unter Einstellungen → Sicherheitscheck → HTML-Dateien mit Skripten. In Freigabelinks und auf veröffentlichten Seiten gilt das nicht, und auf Instanzen mit abgeschalteten Skripten auch nicht. Mit Tab kommst du in die Vorschau und scrollst sie mit den Pfeiltasten, ⇧ Tab führt zurück. {since=0.18.0} Bis 5 MB (FLOWPLAN_HTML_PREVIEW_MB), sonst lädst du sie herunter – im Browser geöffnet gilt dieser Schutz nicht mehr."
    ]
   },
   {
@@ -9920,7 +9920,7 @@
    "anchor": "ueberblick-auf-der-journalseite",
    "paragraphs": [
     "– Serie: wie viele Tage in Folge du geschrieben hast, dazu die längste Serie, Einträge und Wörter.",
-    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag; auf dem Handy zeigt ein Tipp den Monat als Kalender, dort öffnest du den Tag. Mit der Tastatur wandern ↑/↓ von Eintrag zu Eintrag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.17.2}",
+    "– Heatmap: das letzte Jahr als Kästchen, je dunkler, desto mehr geschrieben. Ein Klick öffnet den Tag; auf dem Handy zeigt ein Tipp den Monat als Kalender, dort öffnest du den Tag. Mit der Tastatur wandern ↑/↓ von Eintrag zu Eintrag, ←/→ um eine Woche, Pos1/Ende zum ersten und letzten. {since=0.18.0}",
     "– An diesem Tag: Einträge von vor einer Woche, einem Monat, einem halben Jahr und vor ganzen Jahren.",
     "– Letzte 30 Tage: der Verlauf jedes Trackers.",
     "– Liste oder Kalender: Die Liste zeigt Auszug, Ort, Stimmung und das erste Foto jedes Tages; der Kalender einen Monat mit Fotos als Hintergrund.",
@@ -10207,7 +10207,7 @@
     "Esc Dialog, Menü oder Suche schließen",
     "⌘ Z Löschen, Verschieben oder eine Massenänderung zurücknehmen, solange der Hinweis mit Rückgängig sichtbar ist (außerhalb von Textfeldern; im Editor nimmt es die letzte Eingabe zurück)",
     "Alle Kürzel dieser Tabelle außer Esc und ⌘ Z lassen sich ändern, siehe Eigene Tastenkürzel.",
-    "Reiter, Farben, Filter und Skalen sind je ein Halt für Tab; darin wählen die Pfeiltasten, Pos1 und Ende. Wo eine Wahl sofort speichert, bestätigst du sie mit Enter. {since=0.17.2}",
+    "Reiter, Farben, Filter und Skalen sind je ein Halt für Tab; darin wählen die Pfeiltasten, Pos1 und Ende. Wo eine Wahl sofort speichert, bestätigst du sie mit Enter. {since=0.18.0}",
     "> In der Desktop-App wechselt ⌘ ⇧ P bzw. Strg Umschalt P zum nächsten Profil, sobald mehr als eines gespeichert ist. Auf dem Mac öffnet ⌘ , ab Desktop-App 1.6.2 die App-Einstellungen, auch beim Schreiben; Tiefgestellt steht im Textmenü."
    ]
   },
@@ -10244,7 +10244,7 @@
     "Das Suchfeld oben filtert nach Aktion oder Tasten; Strg, Ctrl, Cmd und ⌘ gelten als dieselbe Taste, ebenso Shift/⇧ und Alt/Option/⌥; Esc leert zuerst das Feld.",
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
-    "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.17.2}",
+    "– Kürzel aus einer Taste lassen sich ausschalten. {since=0.18.0}",
     "– Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.",
     "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
@@ -10306,7 +10306,7 @@
     "↑ / ↓ Zwischen Seiten bewegen",
     "→ / ← Unterseiten öffnen oder schließen, auch die Jahres- und Monatsordner eines Journals",
     "Enter Seite öffnen",
-    "⌥ ↑ / ↓ Seite nach oben oder unten verschieben {since=0.17.2}",
+    "⌥ ↑ / ↓ Seite nach oben oder unten verschieben {since=0.18.0}",
     "⇧-Klick Mehrere Seiten auswählen",
     "⌘-Klick / mittlere Maustaste In neuem Tab öffnen {since=0.9.6}",
     "⌘ ⇧-Klick In der geteilten Ansicht öffnen {since=0.9.6}"
@@ -10406,7 +10406,7 @@
     "⌘ Z / ⇧ ⌘ Z Rückgängig / Wiederholen",
     "↑ / ↓ Ausgewähltes Gerät im Rack um eine HE verschieben (mit ⇧ um fünf)",
     "⌥ ↑ / ↓ Höhe des ausgewählten Geräts um eine HE ändern",
-    "Enter Ausgewähltes Element öffnen; mehr zur Tastatur {since=0.17.2}"
+    "Enter Ausgewähltes Element öffnen; mehr zur Tastatur {since=0.18.0}"
    ]
   },
   {
@@ -11110,7 +11110,7 @@
    "anchor": "graph-der-verlinkungen",
    "paragraphs": [
     "Das Netz-Symbol unten in der Seitenleiste (oder > graph in der Schnellsuche) zeigt alle Seiten als Punkte und ihre Links als Linien. Datenbank-Einträge erscheinen, sobald ein Link sie verbindet. Große Punkte haben viele Verbindungen; Farben unterscheiden Dokumente, Datenbanken, Einträge, Whiteboards und Journale.",
-    "– Ziehen verschiebt, Mausrad, zwei Finger oder die Knöpfe unten links zoomen, ein Klick öffnet Seite oder Eintrag. Mit der Tastatur wandern Pfeiltasten von Punkt zu Punkt, +/− zoomen, 0 zeigt alles. {since=0.17.2}",
+    "– Ziehen verschiebt, Mausrad, zwei Finger oder die Knöpfe unten links zoomen, ein Klick öffnet Seite oder Eintrag. Mit der Tastatur wandern Pfeiltasten von Punkt zu Punkt, +/− zoomen, 0 zeigt alles. {since=0.18.0}",
     "– Überfahren hebt eine Seite und ihre Nachbarn hervor; Hervorheben markiert Seiten nach Titel.",
     "– Unterseiten verbinden zeigt zusätzlich die Seitenhierarchie (gestrichelt), Seiten ohne Verbindung blendet einzelne Seiten ein oder aus.",
     "– Journaltage steuert die Tage von Journalen: ausblenden, je Monat ein Punkt (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder einzeln zeigen.",
@@ -14894,8 +14894,8 @@
     "⇧ ⌘ ↵ Neues Blatt nach dem aktuellen",
     "⌥ ↓ / ⌥ ↑ Nächstes / voriges Blatt",
     "⌘ S Sofort speichern",
-    "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.17.2}",
-    "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.17.2}",
+    "Enter (Blatt fokussiert) Text: ein Textfeld öffnen; Lasso: das nächste Element auswählen, mit ⇧ das vorige; Klebeband: einen Streifen aufkleben {since=0.18.0}",
+    "Pfeiltasten (Link oder Klebeband fokussiert) Verschieben, gehalten schneller; mit ⇧ die Größe ändern {since=0.18.0}",
     "Unter Windows und Linux Strg statt ⌘ und Alt statt ⌥. Auf dem iPad mit Tastatur gelten dieselben Kürzel."
    ]
   },
@@ -14927,7 +14927,7 @@
    "anchor": "auswaehlen-mit-dem-lasso",
    "paragraphs": [
     "Mit dem Lasso (Taste L) tippst du einen Strich oder Text an, um genau ihn auszuwählen, oder ziehst eine Schlinge um mehrere. Die Auswahl verschiebst du, indem du sie ziehst; die vier Ecken ändern die Größe (mit Umschalt oder dem Finger bleiben die Proportionen), der runde Griff darüber dreht sie (rastet in 15°-Schritten ein). Mit zwei Fingern auf der Auswahl skalierst und drehst du sie auf dem iPad. Die Leiste über der Auswahl ändert Farbe (auch eigene Farben) und Strichstärke, schneidet aus, kopiert, dupliziert, legt nach vorne oder hinten und löscht. Ausgeschnittenes fügst du auf einem anderen Blatt ein: Blatt antippen, dann ⌘ V oder „Einfügen“. Kopiertes landet auch als Bild in der Zwischenablage für andere Apps. Jede Aktion lässt sich einzeln rückgängig machen.",
-    "{since=0.17.2} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
+    "{since=0.18.0} Größe ohne Ziehen. Der Knopf … (Mehr) in der Leiste über einer Auswahl, einem Bild oder einer Form öffnet Größe …: Breite und Höhe in Punkt und die Drehung in Grad als Zahlen. Text, Bilder, Vielecke und Sterne behalten ihr Seitenverhältnis, Linien haben nur Länge (als Breite) und Drehung. Mehrere Elemente und Handschrift drehst du als Ganzes, von 0° aus. Danach hat das Blatt wieder den Fokus, und die Pfeiltasten verschieben die Auswahl. In Zeichenblöcken und beim Anmerken von PDFs gibt es Größe … ebenso."
    ]
   },
   {
@@ -15358,7 +15358,7 @@
    "heading": "Tabellen",
    "anchor": "tabellen",
    "paragraphs": [
-    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. Tab geht von Zelle zu Zelle, Esc und dann Tab verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.17.2}",
+    "Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. Funktionen schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. Tab geht von Zelle zu Zelle, Esc und dann Tab verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.18.0}",
     "Im Menü Daten stehen:",
     "– Aufsteigend sortieren und Absteigend sortieren: Ganze Zeilen ordnen sich nach der Spalte der gewählten Zelle. Mit Erste Zeile ist Überschrift bleibt die Kopfzeile oben.",
     "– Bedingte Formatierung …: Regeln färben Zellen, zum Beispiel ab einem Wert, bei Duplikaten, als Farbskala oder Datenbalken. Regeln aus Excel-Dateien stehen in derselben Liste.",
@@ -16520,7 +16520,7 @@
    "anchor": "ordnen-und-verschieben",
    "paragraphs": [
     "– In der Seitenleiste Seiten per Drag and Drop umsortieren oder auf eine andere Seite ziehen, um sie unterzuordnen. Auf einen Eintrag mit Unterseiten (unter seiner Datenbank) oder auf die Unterseiten eines geöffneten Eintrags gezogen, wird die Seite zu seiner Unterseite. Auf Touchscreens hebt ein Griff erst nach kurzem Halten (etwa 0,3 Sekunden, mit Vibration) etwas an, auch bei Blöcken, Widgets der Startseite sowie Einträgen, Karten und Spalten in Datenbanken. Mit Maus und Stift geht es sofort. Auf dem Telefon verschiebst du Seiten am Griff ⠿; Esc bricht ab. {since=0.12.1} Der Griff und das + für eine Unterseite erscheinen auf Telefon und Tablet nach langem Drücken auf die Seite. {since=0.16.1} In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen; am Rand der Startseite scrollt ein gehaltenes Widget weiter. {since=0.12.4}",
-    "– Ohne Ziehen: Nach oben und Nach unten im Menü der Seite oder Alt+↑/↓ im Seitenbaum. {since=0.17.2}",
+    "– Ohne Ziehen: Nach oben und Nach unten im Menü der Seite oder Alt+↑/↓ im Seitenbaum. {since=0.18.0}",
     "– Auf den Namen eines Bereichs oder Unterbereichs gezogen, kommt eine Seite dort ans Ende, auch wenn er leer ist. {since=0.16.1}",
     "– Seiten auswählen (Häkchen-Symbol am Bereich) oder ⇧-Klick markiert mehrere Seiten (danach fügt Strg/⌘-Klick weitere hinzu). Die Leiste der Auswahl bietet Verschieben, Duplizieren und Papierkorb; unter ⋯ oder per Rechtsklick (langes Drücken) auf eine ausgewählte Seite findest du außerdem Schreibschützen und Schreibschutz aufheben, Zu Favoriten bzw. Aus Favoriten entfernen und Links kopieren. Ist nur ein Teil schreibgeschützt oder favorisiert, stehen beide Aktionen mit Anzahl da. Seiten ohne Bearbeitungsrecht werden beim Schreibschützen übersprungen (die Meldung nennt die Zahl); Unterseiten bleiben, wie sie sind. {since=0.9.6} Ohne Auswahl markiert ⇧-Klick im selben Bereich alles ab der offenen Seite. {since=0.16.1}",
     "– Ziehst du eine Seite, die zu einer Auswahl gehört, kommen alle ausgewählten Seiten mit: auf eine Seite oder einen Eintrag gezogen werden sie deren Unterseiten, davor oder dahinter reihen sie sich dort ein. Auf eine Datenbank gezogen werden sie Einträge, nach einer Zusammenfassung der Änderungen. Verschieben in eine Datenbank fragt: Als Einträge (Voreinstellung) oder Als Unterseiten. {since=0.13.3}",
@@ -21170,7 +21170,7 @@
     "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
     "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
     "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
-    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.17.2}",
+    "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.18.0}",
     "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
   },
@@ -22151,7 +22151,7 @@
     "1. Punkt Nummerierte Liste; Enter setzt die Liste fort, eine leere Zeile beendet sie",
     "fett, kursiv, unterstrichen Einzelne Wörter hervorheben – beim Schreiben mit ⌘ B, ⌘ I, ⌘ U",
     "Text Link – oder Link in den Text einfügen in der Leiste",
-    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten Größe … {since=0.17.2}",
+    "Mehr (… neben den Listen) Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten Größe … {since=0.18.0}",
     "Links dürfen nur auf https://, http:// und mailto: zeigen oder auf ein Element desselben Boards (siehe unten); andere Adressen bleiben einfacher Text. Web-Links öffnen sich in einem neuen Tab. Daneben kann jedes Element einen eigenen Link tragen (Kettensymbol in der Leiste); ein kleines Symbol an der Ecke führt dorthin.",
     "Schlagwörter an Zetteln erscheinen als farbige Chips an der Unterkante – jedes Schlagwort hat immer dieselbe Farbe. In der Board-Suche hebt Nur Zettel mit Schlagwort alle Zettel mit diesem Schlagwort hervor und blendet den Rest ab.",
     "Neben jeder Farbpalette öffnet + das Farbrad aus den PDF-Anmerkungen (Hex-Wert, Pipette, zuletzt benutzte eigene Farben dieses Geräts) – für Zettel, Formen, Rahmen, Verbindungslinien, Striche, Text und den Stift. Eigene Farben bleiben auf der dunklen Fläche, wie gewählt. {since=0.11.4}"
@@ -22235,7 +22235,7 @@
     "– Rückgängig ⌘ Z, Wiederholen ⇧ ⌘ Z; auf iPhone und iPad auch mit den Rückgängig-Gesten des Systems. {since=0.16.0}",
     "– Dunkle Fläche (im Menü … der Leiste unten, Ansicht und Aktionen, nur im Dunkelmodus): Im Dunkelmodus liegt das Board auf einer dunklen Fläche. Schwarze Striche, Texte und Umrisse erscheinen hell, helle Notizen und Formen gedämpft, Text darauf bleibt gut lesbar; Bilder, Einbettungen und PDFs bleiben unverändert. Nur die Anzeige ändert sich: die Farben werden unverändert gespeichert, andere sehen das Board nach ihrer Einstellung, Exporte sind immer hell. Auch unter Einstellungen → Darstellung & Sprache → Whiteboard-Fläche. {since=0.11.0} Dort gibt es dieselben drei Möglichkeiten wie beim Design: Wie das Gerät (dunkel im Dunkelmodus), Hell und Dunkel – dunkel auch im hellen Modus; dann zeigt das Menü … die Dunkle Fläche ebenfalls. {since=0.16.0}",
     "– Minikarte (im Menü … der Leiste unten, Ansicht und Aktionen): eine kleine Übersicht aller Elemente mit dem sichtbaren Ausschnitt. Klicken oder Ziehen springt dorthin; mit dem Fokus auf der Minikarte verschieben die Pfeiltasten die Ansicht.",
-    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche und wählt den Treffer aus {since=0.17.2}.",
+    "– Auf dem Board suchen (⌘ F auf dem Board, oder im Menü … unten): durchsucht alle Texte, Kommentare und Karten. Enter und ⇧ Enter (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; Esc schließt die Suche und wählt den Treffer aus {since=0.18.0}.",
     "Weit herausgezoomt bleibt das Punktraster sichtbar: Es zeigt dann nur jeden 5. (später jeden 25.) Punkt und blendet weich zwischen den Stufen über. {since=0.13.4}"
    ]
   },
@@ -22792,7 +22792,7 @@
    "paragraphs": [
     "Das Arbeitsbereich-Menü zeigt deine Arbeitsbereiche in der Reihenfolge, die du wählst – auf all deinen Geräten und in den Apps gleich; die Reihenfolge der anderen ändert sich nicht. Neue Arbeitsbereiche kommen ans Ende.",
     "– Ziehen: Zieh einen Arbeitsbereich im Menü an seinen Platz oder verschieb den fokussierten Eintrag mit ⌥ ↑ / ⌥ ↓ (Alt unter Windows und Linux).",
-    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es. Mit den Pfeilen daneben geht es ohne Ziehen nach oben oder unten. {since=0.17.2}",
+    "– Auf Handy und Tablet tippst du im Menü auf Anordnen: Jeder Arbeitsbereich bekommt einen Griff zum Ziehen; Fertig beendet es. Mit den Pfeilen daneben geht es ohne Ziehen nach oben oder unten. {since=0.18.0}",
     "– Tastatur: ⌘ ⇧ 1 … 9 (Strg Umschalt unter Windows und Linux) öffnet den 1. … 9. Arbeitsbereich dieser Reihenfolge. Hältst du ⌘ ⇧ kurz gedrückt, stehen die Nummern neben dem aktuellen Arbeitsbereich und im offenen Menü (Tastenkürzel)."
    ]
   },
@@ -25332,7 +25332,7 @@
     "– Speaker or gallery: the speaker view shows large whoever is speaking, everyone else below it as wide as the column allows. Only whoever is speaking gets a green ring. {since=0.14.1} The gallery view shows everyone the same size in a grid. Switch at the top of the call; the browser remembers the choice.",
     "– Pin: hover over a tile and Pin for yourself keeps it large – only for you. A second click unpins it.",
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
-    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.17.2} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
+    "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. Zoom in and Zoom out on the large tile enlarge it; the arrow keys move it, as does the mouse unless it draws. {since=0.18.0} On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
     "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
     "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
@@ -29737,7 +29737,7 @@
    "heading": "HTML files",
    "anchor": "html-files",
    "paragraphs": [
-    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Tab takes you into the preview, where the arrow keys scroll it; ⇧ Tab leads back. {since=0.17.2} Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
+    "Open an HTML file with Open preview – in documents, Media, files properties and published pages. The preview is isolated: scripts and external content are switched off, and the page cannot reach your data; embedded pictures and its own styles are shown. Run scripts runs them isolated, without network; FLOWPLAN_HTML_PREVIEW_SCRIPTS=0 hides it. {since=0.11.1} Always allow for this file remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under Settings → Security check → HTML files with scripts. This never applies to share links, published pages or instances with scripts switched off. Tab takes you into the preview, where the arrow keys scroll it; ⇧ Tab leads back. {since=0.18.0} Up to 5 MB (FLOWPLAN_HTML_PREVIEW_MB); a download opened in a browser is not protected."
    ]
   },
   {
@@ -32865,7 +32865,7 @@
    "anchor": "overview-on-the-journal-page",
    "paragraphs": [
     "– Streak: how many days in a row you have written, plus the longest streak, entries and words.",
-    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day; on a phone a tap shows the month as a calendar, where you open the day. With the keyboard, ↑/↓ go from entry to entry, ←/→ by a week, Home/End to the first and last one. {since=0.17.2}",
+    "– Heatmap: the last year as squares, the darker the more you wrote. A click opens the day; on a phone a tap shows the month as a calendar, where you open the day. With the keyboard, ↑/↓ go from entry to entry, ←/→ by a week, Home/End to the first and last one. {since=0.18.0}",
     "– On this day: entries from a week, a month, half a year and whole years ago.",
     "– Last 30 days: the course of every tracker.",
     "– List or calendar: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.",
@@ -33150,7 +33150,7 @@
     "Esc Close a dialog, menu or the search",
     "⌘ Z Take back a deletion, a move or a bulk edit while the notice with Undo shows (outside text fields; in the editor it undoes the last input)",
     "Every shortcut in this table except Esc and ⌘ Z can be changed, see Your own shortcuts.",
-    "Tabs, colours, filters and scales are one stop each for Tab; inside, the arrow keys, Home and End choose. Where a choice saves right away, confirm it with Enter. {since=0.17.2}",
+    "Tabs, colours, filters and scales are one stop each for Tab; inside, the arrow keys, Home and End choose. Where a choice saves right away, confirm it with Enter. {since=0.18.0}",
     "> In the desktop app, ⌘ ⇧ P or Ctrl Shift P switches to the next profile once more than one is saved. On a Mac, ⌘ , opens the app's settings (desktop app 1.6.2), also while writing; Subscript is in the text menu."
    ]
   },
@@ -33186,7 +33186,7 @@
     "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: then press the new combination; Esc cancels. It applies at once, for your account on all devices and browsers.",
     "The search field filters by action or keys; Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The arrow resets an action to its default, × removes its shortcut, Reset all restores every default. Your own are marked Custom.",
-    "– Single-key shortcuts can be switched off. {since=0.17.2}",
+    "– Single-key shortcuts can be switched off. {since=0.18.0}",
     "– The shortcuts of the editor, page tree, presentations and split view are fixed.",
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
     "While changing, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts alone. {since=0.14.0}",
@@ -33248,7 +33248,7 @@
     "↑ / ↓ Move between pages",
     "→ / ← Expand or collapse sub-pages, also the year and month folders of a journal",
     "Enter Open the page",
-    "⌥ ↑ / ↓ Move the page up or down {since=0.17.2}",
+    "⌥ ↑ / ↓ Move the page up or down {since=0.18.0}",
     "⇧-click Select several pages",
     "⌘-click / middle mouse button Open in a new tab {since=0.9.6}",
     "⌘ ⇧-click Open in the split view {since=0.9.6}"
@@ -33348,7 +33348,7 @@
     "⌘ Z / ⇧ ⌘ Z Undo / redo",
     "↑ / ↓ Move the selected device in its rack by one unit (with ⇧ by five)",
     "⌥ ↑ / ↓ Change the selected device's height by one unit",
-    "Enter Open the selected element; more on the keyboard {since=0.17.2}"
+    "Enter Open the selected element; more on the keyboard {since=0.18.0}"
    ]
   },
   {
@@ -34052,7 +34052,7 @@
    "anchor": "graph-of-links",
    "paragraphs": [
     "The network icon at the bottom of the sidebar (or > graph in the quick search) shows all pages as dots and their links as lines. Database records appear once a link connects them. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.",
-    "– Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, +/− zoom, 0 shows everything. {since=0.17.2}",
+    "– Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, +/− zoom, 0 shows everything. {since=0.18.0}",
     "– Hovering highlights a page and its neighbours; Highlight marks pages by title.",
     "– Connect sub-pages also shows the page hierarchy (dashed), Pages without connections shows or hides single pages.",
     "– Journal days controls the days of journals: hide, one dot per month (default; it gathers the links of all its days, a click opens the journal) or show each day.",
@@ -37837,8 +37837,8 @@
     "⇧ ⌘ ↵ New sheet after the current one",
     "⌥ ↓ / ⌥ ↑ Next / previous sheet",
     "⌘ S Save now",
-    "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.17.2}",
-    "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.17.2}",
+    "Enter (sheet focused) Text: open a text box; lasso: select the next item, with ⇧ the one before; tape: stick a strip {since=0.18.0}",
+    "Arrow keys (link or tape focused) Move it, faster while held; with ⇧ change its size {since=0.18.0}",
     "On Windows and Linux use Ctrl instead of ⌘ and Alt instead of ⌥. On an iPad with a keyboard the same shortcuts apply."
    ]
   },
@@ -37870,7 +37870,7 @@
    "anchor": "selecting-with-the-lasso",
    "paragraphs": [
     "With the lasso (key L), tap a stroke or text to select just it, or draw a loop around several. Drag the selection to move it; the four corners resize it (Shift or a finger keeps the proportions), the round handle above it rotates it (snapping to 15° steps). On the iPad, two fingers on the selection scale and rotate it. The bar above the selection changes the colour (custom colours too) and line width, cuts, copies, duplicates, brings to front or sends to back, and deletes. Paste cut ink onto another sheet: tap the sheet, then ⌘ V or \"Paste\". Copied ink is also put on the clipboard as a picture for other apps. Every action can be undone on its own.",
-    "{since=0.17.2} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines only have a length (as the width) and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
+    "{since=0.18.0} Size without dragging. The … button (More) in the bar over a selection, a picture or a shape opens Size …: width and height in points and the rotation in degrees as numbers. Text, pictures, polygons and stars keep their proportions; lines only have a length (as the width) and a rotation. Several items and handwriting are rotated as a whole, starting from 0°. Afterwards the sheet has the focus again, and the arrow keys move the selection. Drawing blocks and PDF annotations have Size … too."
    ]
   },
   {
@@ -38301,7 +38301,7 @@
    "heading": "Spreadsheets",
    "anchor": "spreadsheets",
    "paragraphs": [
-    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. Tab goes from cell to cell, Esc and then Tab leaves the grid. A screen reader reads the chosen cell and its value. {since=0.17.2}",
+    "Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. Functions suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. Tab goes from cell to cell, Esc and then Tab leaves the grid. A screen reader reads the chosen cell and its value. {since=0.18.0}",
     "The Data menu holds:",
     "– Sort ascending and Sort descending: whole rows are ordered by the column of the chosen cell. With First row is a heading, that row stays on top.",
     "– Conditional formatting …: rules colour cells, for example from a value on, for duplicates, as a colour scale or data bars. Rules from Excel files are in the same list.",
@@ -39463,7 +39463,7 @@
    "anchor": "arrange-and-move",
    "paragraphs": [
     "– Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its sub-page. On touch screens a handle picks something up after a short hold (about 0.3 seconds), also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, Esc cancels. {since=0.12.1} On phones and tablets the handle and the + appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}",
-    "– Without dragging: Move up and Move down in the page's menu or Alt+↑/↓ in the page tree. {since=0.17.2}",
+    "– Without dragging: Move up and Move down in the page's menu or Alt+↑/↓ in the page tree. {since=0.18.0}",
     "– Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}",
     "– Select pages (the tick icon on a space) or ⇧-click marks pages (Ctrl/⌘-click then adds more). The selection bar offers Move, Duplicate and Trash; ⋯ or a right-click (long press) on a selected page also Make read-only and Allow editing, Add to favourites or Remove from favourites, and Copy links. If only some are read-only or starred, both actions show with their number. Pages you may not edit are skipped; sub-pages stay as they are. {since=0.9.6} Without a selection, ⇧-click marks everything from the open page on, within a space. {since=0.16.1}",
     "– Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as records, after a summary of the changes. Into a database, Move asks: As records (the default) or As sub-pages. {since=0.13.3}",
@@ -44110,7 +44110,7 @@
     "– A click on an hour creates an appointment, All day + an all-day record.",
     "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
     "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
-    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.17.2}",
+    "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.18.0}",
     "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
@@ -45091,7 +45091,7 @@
     "1. item Numbered list; Enter continues, an empty line ends it",
     "bold, italic, underline Emphasis, while typing ⌘ B, ⌘ I, ⌘ U",
     "text Link – or Insert a link into the text in the bar",
-    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom Size … {since=0.17.2}",
+    "More (… next to the lists) Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom Size … {since=0.18.0}",
     "Links may only point to https://, http:// and mailto: or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a link of its own (chain icon in the bar); a small icon at its corner leads there.",
     "Tags on sticky notes show as coloured chips along the bottom edge – a tag always has the same colour. In the board search, Only notes tagged highlights all notes with that tag and dims the rest.",
     "Next to every colour palette, + opens the colour wheel known from PDF annotations (hex value, eyedropper, recent custom colours of this device) – for notes, shapes, frames, connectors, strokes, text and the pen. Custom colours stay as chosen on the dark canvas. {since=0.11.4}"
@@ -45175,7 +45175,7 @@
     "– Undo ⌘ Z, redo ⇧ ⌘ Z; on iPhone and iPad also the system's undo gestures. {since=0.16.0}",
     "– Dark canvas (in the … menu of the bottom bar, View and actions, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under Settings → Appearance & language → Whiteboard canvas. {since=0.11.0} It offers the same three choices as the theme: Follow device (dark in dark mode), Light and Dark – dark in light mode too; the … menu then shows Dark canvas as well. {since=0.16.0}",
     "– Minimap (in the … menu of the bottom bar, View and actions): a small overview of all elements with the visible part. Click or drag to go there; focused, it moves the view with the arrow keys.",
-    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it and selects the match {since=0.17.2}.",
+    "– Search the board (⌘ F on the board, or in the … menu at the bottom): searches every text, comment and card. Enter and ⇧ Enter (or the arrows) jump to the next or previous highlighted match; Esc closes it and selects the match {since=0.18.0}.",
     "Zoomed far out, the dot grid stays visible: it shows only every 5th (later every 25th) dot, fading smoothly between steps. {since=0.13.4}"
    ]
   },
@@ -45723,7 +45723,7 @@
    "paragraphs": [
     "The workspace menu lists your workspaces in the order you choose – the same on all your devices and in the apps; nobody else's order changes. New workspaces go to the end.",
     "– Drag a workspace in the menu to its place, or move the focused entry with ⌥ ↑ / ⌥ ↓ (Alt on Windows and Linux).",
-    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag; Done ends it. The arrows beside it move it up or down. {since=0.17.2}",
+    "– On phones and tablets, tap Arrange in the menu: each workspace gets a handle to drag; Done ends it. The arrows beside it move it up or down. {since=0.18.0}",
     "– Keyboard: ⌘ ⇧ 1 … 9 (Ctrl Shift on Windows and Linux) open the 1st … 9th workspace of this order. Hold ⌘ ⇧ for a moment to see the numbers next to the current workspace and in the open menu (Keyboard shortcuts)."
    ]
   },
