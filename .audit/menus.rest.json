@@ -1,0 +1,353 @@
+[
+ {
+  "id": "database-context-menu-focus",
+  "title": "The right-click menus of record, view and option lose the focus and know no Home and End",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/context-menu.tsx:43",
+   "components/record-transfer.tsx:89",
+   "components/database-view.tsx:10513",
+   "components/database-view.tsx:10530",
+   "components/column-header-menu.tsx:1"
+  ],
+  "now": "FloatingContextMenu focuses its first entry but does not remember where the focus was. After Escape or a choice without a dialog the focus is on body. Home, End, first letters and Tab are not handled. The column menu restores the focus itself, so the same table behaves in two ways.",
+  "impact": "Shift+F10 on a record followed by Escape costs the place in the table.",
+  "fix": "Remember the active element in the shared component and focus it on close if the action did not move the focus. Take over Home, End and Tab from components/menu-keys.ts.",
+  "checked": "Read the component, its three uses in the area, and compared it with column-header-menu.tsx and menu-keys.ts.",
+  "confidence": "certain",
+  "tryIt": "Focus a view tab, open its menu with Shift+F10 (or right click), press Escape, then Tab: the focus starts at the top of the page.",
+  "area": "database",
+  "verifier": {
+   "id": "database-context-menu-focus",
+   "verdict": "confirmed",
+   "reason": "components/context-menu.tsx:43-80 focuses the first item on opening, never remembers the previous focus and restores nothing on closing; keys are only Up/Down/Escape. components/column-header-menu.tsx:46-56 restores the focus itself, which shows the gap. The component is shared (sidebar tabs, mail, media library, folder view, dashboard and more), so the fix helps everywhere. Restore only if the focus is on body, as column-header-menu does, and give the menu an aria-labelledby or pass the origin, otherwise a following confirm dialog still loses the focus on Cancel (focusOrigin in confirm-dialog.tsx needs it)."
+  }
+ },
+ {
+  "id": "dbviews-13",
+  "title": "Workflow: Enter on a node opens the settings but the focus stays on the canvas",
+  "kind": "improvement",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/workflow/canvas.tsx:204",
+   "components/workflow/workflow-view.tsx:633",
+   "components/workflow/node-panel.tsx:1"
+  ],
+  "now": "The canvas tells screen readers \"Enter öffnet die Einstellungen\". Enter selects the node and shows the panel beside the canvas, the focus stays on the node. To reach the panel one tabs through all following nodes, connections and their \"+\" buttons.",
+  "impact": "In a workflow with 20 nodes that is dozens of Tab presses per node; nothing announces that a panel opened.",
+  "fix": "On Enter move the focus to the panel's heading or first field, Escape goes back to the node. A plain click can stay as it is.",
+  "tryIt": "Canvas with ten nodes: Tab to the second node, Enter, then Tab until the first field of the panel is reached.",
+  "checked": "Key handler of the canvas, order of canvas and panel in the DOM, no focus call in node-panel.tsx.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-13",
+   "verdict": "changed",
+   "reason": "components/workflow/canvas.tsx:204ff: Enter only selects. node-panel.tsx has no focus call, and the panel comes after the canvas in the DOM (workflow-view.tsx:633).",
+   "corrected": "Improvement, medium. The core is right, but the way to the panel is shorter than described: xyflow renders the connections and their '+' buttons before the nodes, so from a node one tabs through the following nodes (plus port buttons on touch) and the canvas controls, not through all connections. The fix is fine (focus the panel on Enter, Escape back to the node)."
+  }
+ },
+ {
+  "id": "dbviews-14",
+  "title": "Node palette: the arrow keys move the choice out of the visible part",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/workflow/palette.tsx:33",
+   "app/workflow.css:213"
+  ],
+  "now": "Arrow up and down change only the active index. The list scrolls (max-height 60vh, 50vh in the dialog) but is never scrolled along. The placeholder picker beside it does it with scrollIntoView (components/placeholder-picker.tsx:55).",
+  "impact": "After about ten presses the highlighted node is below the edge; Enter inserts something one cannot see.",
+  "fix": "The same effect as in placeholder-picker.tsx.",
+  "tryIt": "Workflow, \"Knoten hinzufügen\", press arrow down fifteen times.",
+  "checked": "palette.tsx complete (no scrollIntoView), CSS of .wf-palette-list, placeholder-picker.tsx.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-14",
+   "verdict": "confirmed",
+   "reason": "components/workflow/palette.tsx:33-39 only changes the active index and has no scrollIntoView. app/workflow.css:213-222 gives the list a max height with scrolling (50vh in the dialog, :1079). components/placeholder-picker.tsx:52-57 has the effect that is missing here."
+  }
+ },
+ {
+  "id": "daily-context-menu-focus",
+  "title": "The menu at the pointer gives no focus back and lacks Home, End and Tab",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/context-menu.tsx:43",
+   "components/item-menu.ts:12",
+   "components/calendar-connections.tsx:64",
+   "components/dashboard-view.tsx:303",
+   "components/folder-view.tsx:827",
+   "components/media-library.tsx:574",
+   "components/scheduling/meeting-view.tsx:603"
+  ],
+  "now": "FloatingContextMenu focuses its first entry on opening. When it closes (Escape or an entry), it is unmounted and nothing takes the focus. It knows only arrow up, arrow down and Escape; Home and End do nothing and Tab walks out of the open menu. Callers without their own handling: the menus of calendars, dashboard tiles, folder files and new Office files, media files and the guest link. move-to-menu.tsx refocuses by itself, and the Radix menus beside them do all of it.",
+  "impact": "Shift+F10 on a file and Escape loses the place in the list. The ⋯ buttons behave differently depending on which menu component is behind them.",
+  "fix": "In FloatingContextMenu remember document.activeElement when it opens and focus it again on closing unless the action moved the focus; use nextMenuIndex from lib/menu-keys.ts for the arrows, Home and End, and close on Tab.",
+  "checked": "Read context-menu.tsx completely and item-menu.ts; no caller in the list passes a focus back in onClose. use-back-layer does not touch the focus.",
+  "tryIt": "In a folder focus a file, press Shift+F10, then Escape: document.activeElement is body. Open the ⋯ of a dashboard tile with Enter and press End, then Tab.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-context-menu-focus",
+   "verdict": "confirmed",
+   "reason": "components/context-menu.tsx:43 FloatingContextMenu: its item handler (~:86-90) knows only ArrowUp/ArrowDown, the document listener only Escape; no Home/End, no typing to a letter, no focus return on close. Its callers (calendar-connections RowMenu, dashboard-view, folder-view, media-library, meeting-view) only set their state to null. lib/menu-keys.ts nextMenuIndex and components/menu-keys.ts useMenuKeys already exist and can be reused. Fix caveat: onClose() runs before item.run(), so return the focus only when it is on body afterwards (the pattern useMenuKeys already has), otherwise it takes it from the dialog the entry opens. Shares its cause with daily-dialog-focus-return."
+  }
+ },
+ {
+  "id": "canvas-office-checked-state",
+  "title": "Office menus show the current choice only as a tick, not as a state",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/office/document/menu.tsx:39",
+   "components/office/slides/tools.tsx:96",
+   "components/office/sheet/toolbar.tsx:107",
+   "components/office/slides/tools.tsx:115",
+   "components/office/document/toolbar.tsx:229"
+  ],
+  "now": "The shared Item of the three editors is a plain menu item. The tick is aria-hidden, or in the sheet an icon named '✓'. Alignment, line spacing, font size, number format, freeze, zoom and transitions are built with it; line width and dash in slides mark the choice only with data-on.",
+  "impact": "A screen reader user opens 'Alignment' and does not hear which one applies (WCAG 4.1.2).",
+  "fix": "In the three Item components: when `checked` is given, render Dropdown.CheckboxItem (or role=\"menuitemradio\" with aria-checked), as Radix offers and other menus of the app use.",
+  "tryIt": "Edit a .pptx, select a text box, open 'Alignment' and inspect the entries: role menuitem, no aria-checked.",
+  "checked": "Read the three Item components and their callers.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-office-checked-state",
+   "verdict": "confirmed",
+   "reason": "The shared Item shows `checked` only as an icon: document/menu.tsx:39-45 and slides/tools.tsx:96-104 aria-hidden, sheet/toolbar.tsx:107-122 as a Check named \"✓\". Callers use it for alignment, zoom, freeze, header row and more (slides/tools.tsx:259ff, 367, 422; sheet/toolbar.tsx:415-421; document/toolbar.tsx:223-263; sheet/tabs.tsx:61). Dropdown.CheckboxItem is already used at sheet/toolbar.tsx:491. For one-of-many choices RadioItem fits better than CheckboxItem."
+  }
+ },
+ {
+  "id": "canvas-menus-without-keys",
+  "title": "Some small menus of boards and notebooks lack arrow keys and lose the focus",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/notebook/notebook-view.tsx:1007",
+   "components/notebook/notebook-view.tsx:1058",
+   "components/notebook/notebook-view.tsx:894",
+   "components/notebook/notebook-insert.tsx:225",
+   "components/notebook/notebook-audio.tsx:669",
+   "components/whiteboard/item-tools.tsx:203",
+   "components/whiteboard/item-tools.tsx:218",
+   "components/whiteboard/item-tools.tsx:274",
+   "components/whiteboard/table-tools.tsx:100"
+  ],
+  "now": "Add sheet, More actions, the sheet menu, Insert and Recordings are role=\"menu\", but opening does not move the focus in, arrow keys do nothing, and after Escape or a choice the focus is not given back. While such a menu is open, the notebook's window-wide keys still act: arrows move the selected ink, letters switch the tool. The board's Link, Tags, More and table colour popovers behave the same way without a role.",
+  "impact": "Screen readers announce a menu whose keys do not work; keyboard users have to tab and end up at the top of the page after closing.",
+  "fix": "Use useMenuKeys (components/menu-keys.ts) as the board's Arrange menu, the connection menu and the 3D viewer's view menu already do; it moves the focus, handles arrows and Escape and returns the focus.",
+  "tryIt": "Notebook, focus 'More actions', press Enter, then Arrow Down: nothing moves in the menu. Escape: the menu closes, the focus is not on the button.",
+  "checked": "Searched all role=menu in the area and all users of useMenuKeys; read each menu and its Escape handler.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-menus-without-keys",
+   "verdict": "changed",
+   "reason": "The notebook menus are role=menu without focus moving in and without arrow keys, and Escape only closes them without giving the focus back: notebook-view.tsx:873-892, 894, 1007, 1058; notebook-insert.tsx:180-195, 225; notebook-audio.tsx:669. useInkShortcuts ignores only fields and role=dialog (use-ink-editor.ts:515), so with a menu open the ink keys keep working.",
+   "corrected": "Bug, medium, for the notebook menus and pdf-annotations.tsx:371. The board's style bar popovers are a weaker case: Link and Tags (item-tools.tsx:228, 283) are role=dialog, not menus, and focus their field (Link only when no text is being edited), and Escape in it closes them, though the focus is then lost. \"More\" (item-tools.tsx:381) and the table colours (table-tools.tsx:102) take no focus and have no Escape of their own: it reaches the board and clears the selection. That part is low. useMenuKeys is the fitting fix for the menus; for the dialogs it needs autoFocus off while text is edited."
+  }
+ },
+ {
+  "id": "canvas-pdf-versions-menu",
+  "title": "PDF annotations: Escape in the 'Versions' menu closes the whole viewer",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/pdf-annotations.tsx:371",
+   "components/pdf-viewer-dialog.tsx:113"
+  ],
+  "now": "The versions list is a hand-made role=\"menu\" without Escape, without closing on a press outside, without arrow keys and without moving the focus. Escape goes to the viewer, which closes. Its neighbours in the same toolbar (InkPopover, the tool menus) handle Escape and outside presses.",
+  "impact": "Whoever only wants to close the list leaves the PDF, in the middle of annotating.",
+  "fix": "useMenuKeys for this menu as in viewer3d/dialog.tsx:332 (it stops the event); the layer panel of the 2D viewer (viewer2d/dialog.tsx:90) needs the same check before closing.",
+  "tryIt": "Open a PDF, Annotate, 'Versions', press Escape: the viewer closes instead of the list.",
+  "checked": "Read AnnotateBar, showVersions, the viewer's Escape handler and ink-style-picker.tsx for comparison.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-pdf-versions-menu",
+   "verdict": "confirmed",
+   "reason": "pdf-annotations.tsx:366-381 is a hand-made role=menu without focus, arrows, Escape or closing on a click elsewhere (only useBackLayer and the button itself). Escape reaches the viewer's document listener, which closes the whole viewer (pdf-viewer-dialog.tsx:111-114, close() at 86-91). Unsaved ink is saved first (saveOrDiscard), so nothing is lost, but the person is thrown out of the PDF. In the side panel (pdf-panel.tsx:359) Escape does nothing to the menu. The 3D viewer already does it right with useMenuKeys (viewer3d/dialog.tsx:75, 332). The layer panel of the 2D viewer (viewer2d/dialog.tsx:90, 204) is a plain section, so Escape closing the viewer there is only a matter of taste."
+  }
+ },
+ {
+  "id": "canvas-sheet-tab-menu",
+  "title": "Spreadsheet: the actions of a sheet tab open only with the mouse",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/office/sheet/tabs.tsx:116",
+   "components/office/sheet/tabs.tsx:104"
+  ],
+  "now": "Duplicate, colour, move, hide and delete open by right click or by a small caret inside the tab that is aria-hidden and not focusable. Keys: arrows change the sheet, F2 renames; the context menu key works where a keyboard has one, a Mac has none.",
+  "impact": "On a Mac the menu cannot be opened with the keyboard; screen readers do not learn that it exists.",
+  "fix": "Open the menu on Shift+F10 and Alt+Arrow Down on the tab, and set aria-haspopup=\"menu\" on it; or a real button beside the tab as the slides have ('Slide 1: actions').",
+  "tryIt": "Edit an .xlsx on a Mac, focus a sheet tab, look for a way to duplicate the sheet without the mouse.",
+  "checked": "Read tabs.tsx completely and compared it with slides/rail.tsx.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-sheet-tab-menu",
+   "verdict": "confirmed",
+   "reason": "office/sheet/tabs.tsx (about 96-128): the caret that opens the menu is an aria-hidden svg with onClick, and the only other way is onContextMenu. The tab's keys are arrows and F2. Low is right: on Windows and Linux the menu key or Shift+F10 fires contextmenu; on a Mac there is no way by keyboard."
+  }
+ },
+ {
+  "id": "canvas-actions-menu-focus",
+  "title": "Board 'View and actions': the focus is not moved in and not given back",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:5895",
+   "components/whiteboard/whiteboard.tsx:1520"
+  ],
+  "now": "The panel stands in the document before the bar with its button, so Tab after opening goes away from it. Escape gives the focus back to the button for the '+' panel and the moderation menu, but to the board for this menu and for 'More tools'.",
+  "impact": "Keyboard users open the menu and have to tab backwards to find it; after Escape they are no longer where they were.",
+  "fix": "Focus the first entry on opening and add the toggle of this menu and of 'More tools' to the `trigger` line at 1520.",
+  "tryIt": "Focus 'View and actions', press Enter, then Tab: the focus lands on the next button of the bar, not in the menu.",
+  "checked": "Read the effect at 1505-1530 and the order in the markup (5895 before 6052).",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-actions-menu-focus",
+   "verdict": "confirmed",
+   "reason": "whiteboard.tsx:1505-1530: Escape gives the focus back only for the + panel and the moderation menu, for the actions menu it goes to the board container. Nothing moves the focus into .wb-actions (5895-5915; fitActionsMenu at 403-410 only sets the height), and the panel comes in the DOM before the button that opens it (.wb-zoom with actionsToggle, about 6052-6088), so Tab goes on away from it. The moderation menu focuses its first button (4889). Low is right."
+  }
+ },
+ {
+  "id": "talk-message-tools-keyboard",
+  "title": "Message actions in chat cannot be reached by keyboard or screen reader",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "app/chat.css:512",
+   "app/chat.css:527",
+   "components/chat/chat-message.tsx:93",
+   "components/chat/chat-message.tsx:225",
+   "docs/content/docs/en/chat.md:74"
+  ],
+  "now": "The toolbar of a message (React, Reply in thread, More: edit, pin, remind, copy link, delete) is display:none and shows only on hover, while focus is inside the message or while its menu is open. The message itself has tabIndex -1 and no key handler moves among messages. In a message without a link or a reaction nothing can take focus, so the toolbar never appears.",
+  "impact": "Keyboard and screen reader users cannot react, reply in a thread, edit, pin or delete a plain text message (WCAG 2.1.1). The docs promise the opposite: \"Hovering a message, or reaching it with the keyboard, shows its tools\".",
+  "fix": "Make the message list one Tab stop with a roving tabindex on the articles (Up/Down, Home/End), which shows the tools through the existing :focus-within rule. Alternatively hide the tools visually (opacity/clip) instead of display:none. The element has role=\"toolbar\", so give it Left/Right through the shared useMenuKeys or a small roving handler.",
+  "checked": "Read chat-message.tsx, chat-conversation.tsx and chat.css completely. Searched for any key handler on the list or the article: only the jump to a linked message focuses an article (chat-conversation.tsx:165).",
+  "confidence": "certain",
+  "tryIt": "Open a channel with plain text messages, click into the header, press Tab repeatedly: focus goes from the header to the composer and no message or tool is ever focused.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-message-tools-keyboard",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-message.tsx:93 the article has tabIndex=-1 and the tools are display:none (app/chat.css:512-531), shown only by :hover, :focus-within or an open Radix menu; on touch app/chat.css:1088 hides them unless focus is within. chat-conversation.tsx has no key handler, only a programmatic focus for a linked message (~l.165). So Tab never reaches React, Reply, More. docs/content/docs/en/chat.md:74 promises keyboard use. Prefer a roving tabindex on the messages: only making the tools visible by opacity would add three tab stops per message."
+  }
+ },
+ {
+  "id": "talk-meeting-citations-keyboard",
+  "title": "Source chips in a meeting's summary work with the mouse only",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/meeting-block.tsx:1541",
+   "components/meeting-block.tsx:354",
+   "components/meeting-block.tsx:376"
+  ],
+  "now": "The small time stamps in the summary are <sup> elements with an aria-label. Hover shows the passage and a click jumps to it, both through listeners on the block. The chips cannot take focus and have no role.",
+  "impact": "Keyboard and touch-with-screen-reader users cannot check a source or play the passage (WCAG 2.1.1, 4.1.2).",
+  "fix": "Render role=\"button\" tabIndex=0 in MeetingCiteView and handle Enter and Space like the click; show the hover card on focus too and close it with Escape. The answers of \"Ask this meeting\" already use a real <button className=\"meeting-cite-button\">.",
+  "checked": "Read the node view and the root's mouseover and click effect. No keydown or focus handler exists for the chips.",
+  "confidence": "certain",
+  "tryIt": "Open a page with a finished meeting block and press Tab through the summary: the chips are skipped.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-meeting-citations-keyboard",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:1541 MeetingCiteView creates a <sup> with aria-label only: no role, no tabindex. Hover card and jump come from mouseover and click listeners on the block (354-381), no focus or key handler anywhere. 'Ask this meeting' uses a real button (637). For the fix: the chip sits in ProseMirror content, so use tabIndex only with stopEvent for Enter/Space and keep editing intact; tests/browser/meeting-block-ui.spec.ts:256 relies on the sup selector."
+  }
+ },
+ {
+  "id": "talk-reaction-picker",
+  "title": "Chat has its own emoji picker that does not behave like the one for comments",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/chat/chat-message.tsx:226",
+   "components/chat/chat-message.tsx:232",
+   "components/reactions.tsx"
+  ],
+  "now": "The picker stays open when one clicks elsewhere, several can be open on different messages, Escape works only while focus is inside it, and after choosing or closing the focus is lost since the buttons go away. The shared picker in components/reactions.tsx closes on an outside press, returns the focus and registers with the back key.",
+  "impact": "Pickers stay lying over the messages, against \"only one floating menu open at a time\". After reacting by keyboard one is at the top of the page.",
+  "fix": "Use the picker of components/reactions.tsx in the message toolbar, or take over its effects for outside press, Escape and focus.",
+  "checked": "Compared both components.",
+  "confidence": "certain",
+  "tryIt": "Hover a message, click the smiley, move to another message and click its smiley: two pickers are open.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-reaction-picker",
+   "verdict": "changed",
+   "reason": "components/chat/chat-message.tsx:226-250: own `reacting` state per message, no outside press, Escape only on the picker itself, no focus return. components/reactions.tsx has all of it, proven by tests/browser/reaction-picker-dismiss.spec.ts for comments.",
+   "corrected": "Two claims are wrong: the chat picker does register with back (useBackLayer, chat-message.tsx:78), and pickers do not stay lying over the messages. It sits inside .chat-message-tools, which is display:none unless hovered or focused (app/chat.css:512-531, 1088), so clicking another message's smiley hides the first one. What really happens: the state stays open while hidden, so it reappears on the next hover or focus, and the invisible picker still swallows one press of back on a phone. Also right: Escape does nothing while focus is on the smiley, and after choosing or Escape inside it focus is lost because the element goes away. Bug, low to medium; using the shared picker's effects fixes all of it."
+  }
+ },
+ {
+  "id": "talk-bell-snooze",
+  "title": "The bell does not show that a conversation is paused, and \"Default\" names a state",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/chat/chat-conversation.tsx:541",
+   "components/chat/chat-conversation.tsx:542",
+   "components/chat/chat-conversation.tsx:558",
+   "components/chat/channel-settings.tsx:741"
+  ],
+  "now": "Channel settings can mute a conversation for an hour or until tomorrow (mutedUntil). The bell in the header and the sidebar look only at channel.notify and go on saying \"Notifications: All messages\". The menu entry \"Default\" does not say what it does.",
+  "impact": "One wonders why nothing arrives, or forgets the pause. A menu entry should name the action.",
+  "fix": "When mutedUntil is in the future show BellSlash with \"Paused until 09:00\" and an entry \"End the pause\" in the menu. Rename \"Default\" to \"Use the default\".",
+  "checked": "grep for mutedUntil in components/chat: only channel-settings.tsx.",
+  "confidence": "certain",
+  "tryIt": "Channel settings, Notifications, pause for 1 hour, close: the bell is unchanged.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-bell-snooze",
+   "verdict": "confirmed",
+   "reason": "lib/chat.ts:1291-1320 sends `notify` unchanged and `mutedUntil` beside it; in components/chat only channel-settings.tsx:741-779 reads it. chat-conversation.tsx:541-545 draws bell and name from channel.notify alone, chat-client.ts:138 badgeOf too. The menu entry 'Default' (:558) names a state. Low fits. Icon and entry for the pause are small additions to the existing menu."
+  }
+ },
+ {
+  "id": "talk-linked-page-combobox",
+  "title": "The page search in the channel's settings is a combobox without keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/chat/channel-settings.tsx:395",
+   "components/chat/channel-settings.tsx:410"
+  ],
+  "now": "The field has role=\"combobox\" with a listbox, but no arrow keys and no aria-activedescendant. Inside each role=\"option\" is a real button. Escape closes the whole settings dialog instead of the list, and without matches nothing is shown.",
+  "impact": "Screen readers announce a list that cannot be walked with the arrows. Someone who closes the list with Escape loses the dialog with unsaved text in it.",
+  "fix": "Copy the pattern of AttendeePicker in components/meeting-block.tsx (arrow keys, aria-activedescendant, Escape closes the list first) and add \"Nothing found\".",
+  "checked": "Read LinkedPage completely: there is no onKeyDown.",
+  "confidence": "certain",
+  "tryIt": "Channel settings, General, type in \"Link a page\", press Down, then Escape.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-linked-page-combobox",
+   "verdict": "confirmed",
+   "reason": "components/chat/channel-settings.tsx:388-430: role=combobox with aria-controls but no onKeyDown and no aria-activedescendant; real buttons inside role=option; the list closes only by choosing (no blur, no outside press, no data-layer), so Escape reaches the settings dialog; with no match nothing is drawn. The buttons can still be reached by Tab, so low is right."
+  }
+ }
+]

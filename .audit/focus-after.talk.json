@@ -1,0 +1,590 @@
+[
+ {
+  "id": "dbviews-11",
+  "title": "Checklist and sprints: after ticking or moving with the keyboard the focus is lost",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/database-checklist.tsx:105",
+   "components/database-view.tsx:7234",
+   "components/database-sprints.tsx:134",
+   "components/database-sprints.tsx:184",
+   "components/database-sprints.tsx:212"
+  ],
+  "now": "A ticked record moves into the \"Erledigt\" list, a moved sprint record into another section's list. The <li> is unmounted there and mounted elsewhere, so the focused checkbox, handle or select is removed. Nobody restores the focus. In sprints the handle is also disabled while saving.",
+  "impact": "Working through a checklist with Space means starting at the top of the page after every record. The sprint's announced keyboard way (Space, arrows, Space) works once and then drops out.",
+  "fix": "Checklist: after a tick focus the next open checkbox. Sprints: focus the record's handle in its new section. database-view.tsx:3641 already does this for the row handles.",
+  "tryIt": "Checklist view: Tab to the first checkbox, Space, then Tab again. Sprints: focus a handle, Space, arrow down, Space, Tab.",
+  "checked": "line() in both lists, onTick only calls updateCell, move() in sprints, no focus call in either file.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-11",
+   "verdict": "changed",
+   "reason": "components/database-checklist.tsx:105ff renders open and done records in different lists. components/database-sprints.tsx:134/184/212: the handle is disabled while busy and the li moves to another section's list. No focus call in either file. components/database-view.tsx:3641 restores the focus for row handles. tests/browser/pointer-drag.spec.ts:346-350 tests the keyboard move in sprints, not the focus afterwards.",
+   "corrected": "Bug, medium: the focused control is unmounted and the focus falls to the body, so Space, arrows and the screen reader position are lost. 'Starting at the top of the page after every record' is overstated: Chromium and Safari continue Tab near the place of the removed element. The fix is right (next open checkbox, or the record's handle in its new section)."
+  }
+ },
+ {
+  "id": "dbviews-15",
+  "title": "Forms and surveys with several pages: the new page and the thank-you are not announced",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/form-flow.tsx:210",
+   "components/survey-runner.tsx:110",
+   "components/form-flow.tsx:127"
+  ],
+  "now": "\"Weiter\" swaps the questions and scrolls the window to the top. The focus stays on the \"Weiter\" button below the new questions, or is lost when the button becomes \"Absenden\" or the form is replaced by the thank-you page. The survey's \"Zurück\" does not scroll either. Only the step after the welcome page focuses the heading (survey-runner.tsx:77).",
+  "impact": "With a keyboard or a screen reader one lands behind the last question of a page nobody announced and has to go backwards. This is the public side of Flowplan.",
+  "fix": "On each page change focus the page's heading (tabindex -1), as StepDialog does (step-dialog.tsx:134). After sending focus the thank-you heading.",
+  "tryIt": "Public form with a page break: fill in page 1, press Enter on \"Weiter\", then Tab. The focus goes to the page's end instead of the first question.",
+  "checked": "go(), next(), FormThanks, the `welcomed` effect; no focus call for page changes.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-15",
+   "verdict": "changed",
+   "reason": "components/form-flow.tsx:210-213 go() only sets the page and scrolls. survey-runner.tsx:110-116 next() does the same. Only `welcomed` focuses the heading (:77-79). FormThanks has role=status (form-flow.tsx:127) but no focus.",
+   "corrected": "Bug, medium. The page change is not announced and the focus stays behind the new questions. Details: 'Weiter' and 'Absenden' are the same button element, so the focus is not lost when the label changes. It is lost on sending (the button is disabled, then unmounted) and when 'Zurück' disappears on the first page. The thank-you has role=status, so it may be announced, though a status that is mounted together with its text is not reliable. The survey's 'Zurück' neither scrolls nor focuses. The fix is right."
+  }
+ },
+ {
+  "id": "dbviews-23",
+  "title": "Survey: required questions are not marked for screen readers",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/survey-runner.tsx:249",
+   "components/form-questions.tsx:69"
+  ],
+  "now": "The asterisk is aria-hidden and nothing else says \"required\". The normal form has a hidden text \"(Pflichtfeld)\" right after its asterisk.",
+  "impact": "Blind participants learn only from the error message after \"Weiter\" which answers are needed (WCAG 3.3.2).",
+  "fix": "The same sr-only text as in form-questions.tsx:70.",
+  "tryIt": "Public survey with a required question, read the legend in the accessibility tree and compare it with a form.",
+  "checked": "Both question heads; no aria-required or required in survey-runner.tsx.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-23",
+   "verdict": "confirmed",
+   "reason": "components/survey-runner.tsx:247-250: the asterisk is aria-hidden, and there is no required, aria-required or hidden text in the file. components/form-questions.tsx:67-72 has the sr-only '(Pflichtfeld)'. The same line can be reused."
+  }
+ },
+ {
+  "id": "dbviews-24",
+  "title": "Survey slider: unanswered it stands in the middle, and the middle cannot be chosen directly",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/survey-runner.tsx:438"
+  ],
+  "now": "Without an answer the range input shows the middle value, the output shows \"–\". The input reports a change only when the value changes, so somebody who means 50 has to move it away and back.",
+  "impact": "People see the handle at 50 and go on; the answer stays empty or the required check complains although the slider visibly stands on a value. Screen readers read \"50\" for an unanswered question.",
+  "fix": "Show the unset state on the handle (pale, aria-valuetext \"noch nicht beantwortet\") and take the current value on pointer up or on Enter/Space too.",
+  "tryIt": "Survey with a required slider 0 to 100: click exactly on the handle, then \"Weiter\".",
+  "checked": "case \"slider\": value fallback and onChange as the only setter.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-24",
+   "verdict": "confirmed",
+   "reason": "components/survey-runner.tsx:436-458: value={current ?? middle} with onChange only, and the output shows '–' without an answer. A range input fires no change when its value stays the same, so the middle value cannot be chosen directly, and a screen reader hears the middle value for an unanswered question."
+  }
+ },
+ {
+  "id": "dbviews-36",
+  "title": "Workflow credentials: a double click saves them twice, and errors are silent for screen readers",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/workflow/config-form.tsx:1185",
+   "components/workflow/config-form.tsx:1254",
+   "components/workflow/config-form.tsx:1236"
+  ],
+  "now": "\"Speichern\" and \"Entfernen\" have no busy state. A new credential is inserted without an ID from the client, so a second click creates a second one. The error text has no role=alert.",
+  "impact": "Two entries with the same name in the list on a slow connection.",
+  "fix": "Busy state on both buttons, role=alert on the message.",
+  "tryIt": "HTTP node, new credentials, throttle the network and double-click \"Speichern\".",
+  "checked": "save() and the button's disabled condition; setCredential inserts when no id is given.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-36",
+   "verdict": "confirmed",
+   "reason": "components/workflow/config-form.tsx:1197-1205 save() and :1236-1249 remove have no busy state, Save is disabled only by empty fields (:1254), and the error <p className=\"wf-step-error\"> (:1232) has no role. lib/workflows/actions.ts:246-262 inserts a new row when no id is sent, so a second click before the first answer creates a second credential. A second click on 'Entfernen' only gives an error."
+  }
+ },
+ {
+  "id": "dbviews-38",
+  "title": "Velocity chart: the numbers are only in a mouse tooltip",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/database-sprints.tsx:471"
+  ],
+  "now": "Each bar pair has title=\"Sprint 3: 21/25\" on a div that cannot be focused. Below it only the sprint's name is written. The burndown beside it has an aria-label.",
+  "impact": "On phones, with the keyboard and with a screen reader the values cannot be read at all.",
+  "fix": "Write completed/committed under the bar, or as hidden text per sprint.",
+  "tryIt": "Sprints view with closed sprints on a phone.",
+  "checked": "Velocity component complete.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-38",
+   "verdict": "confirmed",
+   "reason": "components/database-sprints.tsx:469-477: the values are only in title on a div that cannot be focused, and below it is only the sprint's name. The burndown (:434) has role=img with an aria-label. Only the average is written as text."
+  }
+ },
+ {
+  "id": "dbviews-44",
+  "title": "Timeline and calendar: changing the period is not announced, and the calendar arrows have no tooltip",
+  "kind": "improvement",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/database-calendar.tsx:744",
+   "components/database-calendar.tsx:763"
+  ],
+  "now": "The arrows \"Vorheriger/Nächster Zeitraum\" have a name but no title, and the heading with the month is not a live region. The small date picker does it (calendar-grid.tsx:149, aria-live polite).",
+  "impact": "A screen reader user presses \"Nächster Zeitraum\" and hears nothing; the other icon buttons in the same row have tooltips.",
+  "fix": "aria-live=\"polite\" on the heading, title on both arrows.",
+  "tryIt": "Calendar with a screen reader: press \"Nächster Zeitraum\".",
+  "checked": "Controls row of the calendar, aria-live in the area's files.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-44",
+   "verdict": "confirmed",
+   "reason": "components/database-calendar.tsx:743-766: both arrows have an aria-label but no title, and the h2 is not live. components/calendar-grid.tsx:149 has aria-live=polite. The timeline's arrows do have titles (timeline-frame.tsx:489-497), so there only the announcement is missing. Fix note: aria-live belongs on the calendar's h2 only. The timeline's VisibleRange (timeline-frame.tsx:452-463) changes on every scroll, so a live region there would talk without end. Announce it only after a press of the buttons."
+  }
+ },
+ {
+  "id": "dbviews-45",
+  "title": "Controls switch themselves off while saving, which drops the keyboard focus",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/database-timeline.tsx:1288",
+   "components/database-calendar.tsx:791",
+   "components/database-automations.tsx:200"
+  ],
+  "now": "View settings of the timeline and calendar and the rule switches get disabled={busy} during each save. A focused control that becomes disabled loses the focus in the browser. The timeline's bars use aria-disabled={busy} for this reason, and cell-input.tsx:738 has a comment about it.",
+  "impact": "Changing three settings in a row with the keyboard means going back to the start after each one.",
+  "fix": "aria-disabled and ignoring the input while busy, as at the bars.",
+  "tryIt": "Timeline settings: change a select with the keyboard on a slow connection, then press Tab. If the focus is at the start of the page, it is confirmed.",
+  "checked": "disabled conditions in the settings blocks and the comment in cell-input.tsx; behaviour differs slightly between browsers.",
+  "confidence": "likely",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-45",
+   "verdict": "changed",
+   "reason": "disabled={busy} is on the timeline's scale and period (components/database-timeline.tsx:1288, :1307), its settings (:1617 ff) and the calendar's (database-calendar.tsx:791) and rule switches (database-automations.tsx:200). The bars use aria-disabled={busy} (database-timeline.tsx:1084, :1123, database-calendar.tsx:1254, :1338), and cell-input.tsx:738 explains why.",
+   "corrected": "Bug, low, and the fix is right. But 'going back to the start after each one' is not shown by the code: the control loses the focus when it is disabled, while Chromium and Safari continue Tab from its place. What is really lost is the use of arrows and Space on the same control and the screen reader's position. Only a running browser can tell how it feels per browser. A guard against input while busy has to go with aria-disabled, as at the bars."
+  }
+ },
+ {
+  "id": "daily-focus-lost-busy",
+  "title": "Controls that disable or replace themselves drop the keyboard focus",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/appointments/calendar-settings.tsx:124",
+   "components/time-report.tsx:431",
+   "components/appointments/booking-manage.tsx:115",
+   "components/appointments/host-change.tsx:26",
+   "components/home/widgets.tsx:1154",
+   "components/home/widgets.tsx:1695",
+   "components/home/widgets.tsx:1058",
+   "components/inbox.tsx:344",
+   "components/folder-view.tsx:444",
+   "components/library-view.tsx:353",
+   "components/rooms/room-state.tsx:43",
+   "components/calendar-subscribe.tsx:81"
+  ],
+  "now": "The focused control is disabled while saving, or is removed by its own action, and nothing else takes the focus. Ticking one calendar disables all calendar checkboxes (disabled={saving}); choosing a billing state disables all selects of the report; Move, Cancel and Keep on the public booking page and Hand over replace themselves by a form without focusing it; removing a notification, trashing a file with Delete, ending the title edit of a library page and checking in to a room leave the focus on the body.",
+  "impact": "Going through a list with the keyboard stops after every entry: Space or Enter do nothing any more, a screen reader is thrown to the start of the page.",
+  "fix": "While saving keep the controls enabled and ignore a second click (aria-disabled or a busy ref). Where a control disappears, focus the next row, the heading of the new part or the button that opened it; folder-view's focusFile after renaming and CalendarGrid show how.",
+  "checked": "Read the handlers and the disabled conditions of each place and looked for a focus() call after them; not affected and left out: the \"Add task\" field of My tasks, which stays enabled.",
+  "tryIt": "Settings, appointments, connected calendar with several calendars: Tab to a checkbox, press Space, then Space again: nothing happens, document.activeElement is body. In a folder: focus a file, press Delete, then arrow down.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-focus-lost-busy",
+   "verdict": "changed",
+   "reason": "The focused control is disabled while saving, so the browser drops the focus: components/appointments/calendar-settings.tsx:124 (checkbox disabled={saving}), components/time-report.tsx:315 and :431, booking-manage Move/Cancel/Keep, host-change, home task checkbox and quick write, and removed rows in the inbox, folder view and room check-in.",
+   "corrected": "Bug, medium, for all places but one: components/calendar-subscribe.tsx:81 is inside a Modal, where Radix FocusScope puts the focus on the dialog itself when the focused control goes, not on body. In booking-manage a successful command does focus the heading (booking-manage.tsx:47); only the error case and the switches between its views lose the focus."
+  }
+ },
+ {
+  "id": "daily-new-row-caret",
+  "title": "\"Add\" leaves the focus on the button instead of the new row",
+  "kind": "improvement",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/home/home-editor.tsx:1208",
+   "components/appointments/type-editor.tsx:399",
+   "components/appointments/type-editor.tsx:304",
+   "components/collection-editor.tsx:630",
+   "components/inbox-sort.tsx:644",
+   "components/scheduling/meeting-wizard.tsx:365",
+   "components/journal-parts.tsx:643"
+  ],
+  "now": "Add link, Add question, Add day, Condition, Group, Add rule, Add a time and a custom tracker add an empty row and leave the focus on the button below it. The rule is that after creating something the caret is where one writes next; capture-properties.tsx (focusAdded) does it.",
+  "impact": "One has to click or go back with Shift+Tab for each row, on phones an extra tap each time.",
+  "fix": "Focus the first field of the added row, with a small shared helper taken from focusAdded.",
+  "checked": "Read each button's onClick and the added rows for autoFocus or focus(): none.",
+  "tryIt": "Appointment type, Questions, Add question, type: nothing is written.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-new-row-caret",
+   "verdict": "confirmed",
+   "reason": "None of the add buttons moves the focus, and the added rows have no autoFocus: components/home/home-editor.tsx:1208, components/appointments/type-editor.tsx:304 and :399, components/collection-editor.tsx (Condition/Group, ~:630), components/inbox-sort.tsx:644, components/scheduling/meeting-wizard.tsx ~:357-365, components/journal-parts.tsx:643. focusAdded in components/capture-properties.tsx:57 is the model. Notes: not all rows are empty. \"Add question\" starts with \"What is it about?\", the tracker with \"New tracker\", days and times with a proposal, so there the text should be selected. Where the button goes at its limit (questions, exceptions) or is disabled (links, trackers, rules, times), the focus is lost altogether. The rule covers new interface, so improvement, low."
+  }
+ },
+ {
+  "id": "canvas-silent-moments",
+  "title": "End of the timer, the shown frame and the end of a presentation are not announced",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:5564",
+   "components/whiteboard/whiteboard.tsx:6095",
+   "components/office/slides/present.tsx:209"
+  ],
+  "now": "'Time is up' changes only the text of a role=\"timer\" (not live) and plays a sound. When a board is presented, going to the next frame is not said. In slides the live text becomes empty exactly at the end; 'End of the presentation. Click to close it.' is seen only.",
+  "impact": "Screen reader users in a workshop miss the end of the time; presenting, they do not know which frame or that the end is reached.",
+  "fix": "facilitation.tsx has the live region (say()) and presentation.tsx the pattern 'Slide 2 of 8: title'. Use them for the timer and the frames, and put the end sentence into the live text in slides.",
+  "tryIt": "Set the board's timer to a few seconds with a screen reader on and the sound off.",
+  "checked": "Listed all live regions in the three files and every call of say().",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-silent-moments",
+   "verdict": "confirmed",
+   "reason": "The end of the timer changes only the text in role=\"timer\" (whiteboard.tsx:5564-5573), which is not live by default, and facilitation's say() is never called for it (facilitation.tsx:106-154, 375-394). On the board, changing the frame while presenting updates a plain span (.wb-present, whiteboard.tsx:6107-6111), while the notebook, slides and page presentations announce it. office/slides/present.tsx:210-212 empties the live text at the end, although \"End of the presentation\" is shown (184-185). Fix caveat: announce the timer once at zero, not through aria-live on the ticking clock."
+  }
+ },
+ {
+  "id": "canvas-media-search-silent",
+  "title": "Picture and symbol search on the board says nothing while it searches or when results arrive",
+  "kind": "improvement",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/media-search.tsx:74"
+  ],
+  "now": "No 'Searching …' and no number of results; the grid changes silently.",
+  "impact": "On a slow connection it looks as if nothing happens, and screen reader users do not notice results.",
+  "fix": "A role=\"status\" line with 'Searching …' and the number of results, as in the find bars of the office editors.",
+  "tryIt": "Board, 'Pictures', slow network in the developer tools, search for a word.",
+  "checked": "Read the file and searched it for status and aria-live (none).",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-media-search-silent",
+   "verdict": "confirmed",
+   "reason": "whiteboard/media-search.tsx: while searching only the button is disabled (busy === \"search\"), without text or aria-busy; \"No images found.\" is a plain paragraph without role=\"status\", and the number of results is not said. Errors are announced (role=\"alert\"). While a picture is inserted, all results are only disabled, with a class on the chosen one. The tabs are also plain buttons in a tablist (canvas-radiogroup-arrows). Missing status messages are WCAG 4.1.3, so bug, low, would fit better than improvement."
+  }
+ },
+ {
+  "id": "talk-ring-keyboard",
+  "title": "An incoming call cannot be answered in time by keyboard",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/calls/call-host.tsx:104",
+   "components/workspace-app.tsx:10119"
+  ],
+  "now": "The ringing card is role=\"alert\" with Decline and Accept. It takes no focus, has no shortcut and does not react to Escape. It sits near the end of the document and goes away after 30 seconds.",
+  "impact": "Keyboard and screen reader users hear that somebody calls, but have to pass the whole page to reach the buttons and usually miss the call (WCAG 2.2.1, 2.1.1 in practice).",
+  "fix": "Give the card one shortcut to move into it, shown on the card and listed in the shortcuts overlay, and let Escape decline while focus is inside. Do not steal focus from someone typing.",
+  "checked": "Read the ring effect and the card's markup in call-host.tsx, its place in workspace-app.tsx and lib/keymap.ts and lib/calls/shortcuts.ts: no action for accepting or declining.",
+  "confidence": "certain",
+  "tryIt": "Let a second account call you, do not use the mouse and try to press Accept within 30 seconds.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-ring-keyboard",
+   "verdict": "changed",
+   "reason": "components/calls/call-host.tsx:104: role=alert card without focus, shortcut or Escape, RING_MS 30 s, rendered near the end of workspace-app.tsx (~10119).",
+   "corrected": "Kind improvement, medium: the buttons are ordinary buttons reachable by Tab (Shift+Tab from the end is short), the alert is announced, and a ringing call falls under the real-time exception of WCAG 2.2.1, so it is no WCAG failure. The desktop app's notification already offers Accept and Decline (flowplan:call-answer). A new accept/decline shortcut is a feature that needs the maintainer's yes; Escape inside the card and a line in the shortcuts list are small. Do not move focus by force: someone may be typing."
+  }
+ },
+ {
+  "id": "talk-mail-close-focus",
+  "title": "Closing a mail loses the place in the list",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/mail/mail-view.tsx:809",
+   "components/mail/mail-view.tsx:753",
+   "app/mail.css:395",
+   "lib/pane-scroll.ts:2"
+  ],
+  "now": "Escape and \"Back to the list\" call open(null) and nothing takes the focus. On phones the list is not rendered while a mail is open (`!phoneReader &&`), and .mail-list scrolls by itself, so it is built anew at the top. lib/pane-scroll.ts only keeps .main-scroll.",
+  "impact": "On a phone, after every mail one stands at the top of the inbox again and has to scroll back down. With the keyboard, focus falls to the document and starts at the sidebar.",
+  "fix": "Remember the list's scrollTop per folder and restore it in a layout effect when the list mounts. After closing, focus the row of the mail that was open (focusList already does this for the choice).",
+  "checked": "grep for scrollTop and scrollIntoView in components/mail: only the choice, the thread and one settings button. .main-scroll is overflow:hidden for the mail screen (mail.css:11).",
+  "confidence": "certain",
+  "tryIt": "Phone width, scroll the inbox down 40 mails, open one, tap the arrow back: the list is at the top.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-mail-close-focus",
+   "verdict": "confirmed",
+   "reason": "mail-view.tsx:515-524, 753 and onBack (983) only navigate; focus was on the reader's heading (mail-reader.tsx:134), which unmounts, and nobody focuses the row. On phones the list is unmounted while a mail is open ({!phoneReader && <section className mail-list-pane>}); the list scrolls in .mail-list (app/mail.css ~395) and lib/pane-scroll.ts keeps only .main-scroll, so the place is lost as well."
+  }
+ },
+ {
+  "id": "talk-mail-jk-no-scroll",
+  "title": "J and K walk out of sight: the list does not follow the open mail",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/mail/mail-view.tsx:688",
+   "components/mail/mail-reader.tsx:134"
+  ],
+  "now": "J and K open the next or previous mail, but the selected row is not scrolled into view.",
+  "impact": "After about ten presses the marked row is below the visible list and one no longer sees where one is.",
+  "fix": "In an effect on the selected key: listRef.current?.querySelector(the selected row)?.scrollIntoView({ block: \"nearest\" }), as the effect for the choice in line 476 does.",
+  "checked": "The only scrollIntoView in mail-view.tsx is the one for choosing on a phone (line 476).",
+  "confidence": "certain",
+  "tryIt": "Open the first mail of a long inbox and press J 20 times: the list stays where it was.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-mail-jk-no-scroll",
+   "verdict": "confirmed",
+   "reason": "The only scrollIntoView calls in mail are mail-view.tsx:476 (choosing on a phone), mail-thread.tsx:54 and mail-settings.tsx:97; J/K only call open(), and the reader's heading is focused with preventScroll. The selected row leaves the visible part of .mail-list. block: 'nearest' on the selected row is enough."
+  }
+ },
+ {
+  "id": "talk-mail-compose-dialog",
+  "title": "On phones the compose window covers the screen but keyboard and screen reader still reach the list behind it",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/mail/mail-compose.tsx:456",
+   "app/mail.css:837",
+   "components/mail/mail-compose.tsx:488"
+  ],
+  "now": "Compose is role=\"dialog\" without aria-modal, without a focus trap and without `inert` on what is behind. On phones it fills the screen (inset:0). Closing sends the focus nowhere. On phones the way back is an X at the top right.",
+  "impact": "With VoiceOver or TalkBack one swipes from \"Discard draft\" into the covered mail list; with a keyboard the focus vanishes behind the window (WCAG 2.4.11). After closing, one starts at the top of the page.",
+  "fix": "On phones use the shared Modal (or aria-modal plus its focus trap) and put the way back at the top left. On all sizes remember document.activeElement when opening and focus it again on close. The non-modal window on the desktop can stay.",
+  "checked": "Read the component from the wrapper to the footer: focus is moved in once on mount and nothing keeps or returns it.",
+  "confidence": "certain",
+  "tryIt": "Phone width with a keyboard: New mail, Tab past the last footer button. The focus is on something behind the window.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-mail-compose-dialog",
+   "verdict": "confirmed",
+   "reason": "components/mail/mail-compose.tsx:456 role=dialog without aria-modal, trap or inert, also on phones where .mail-compose-phone covers the screen (app/mail.css:837). Focus is moved in only on mount and nothing gives it back; the X sits at the top right on phones. Back itself works (useBackLayer l.389). On the desktop the non-modal window is fine as it is: only the phone form needs aria-modal and the trap, both need the focus return."
+  }
+ },
+ {
+  "id": "talk-chat-log-flood",
+  "title": "Opening a conversation or loading older messages may read out the whole history",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/chat/chat-conversation.tsx:597",
+   "components/chat/chat-conversation.tsx:709"
+  ],
+  "now": "The scrolling list is role=\"log\" aria-live=\"polite\" aria-relevant=\"additions\" from the first render. The first page of about 50 messages and each older page put before them are additions to this live region, and so are the replies of a thread.",
+  "impact": "Screen readers may queue dozens of old messages when a conversation opens or when one scrolls up, and new ones are drowned in them.",
+  "fix": "Set aria-busy on the list while it loads or prepends, or take aria-live off the list and announce only messages that arrive (name and text) in a small separate live region.",
+  "checked": "Read the list's render: the region exists while loading and is filled later; there is no aria-busy anywhere in the chat.",
+  "confidence": "needs-check",
+  "tryIt": "NVDA with Firefox or VoiceOver with Safari: open a channel with many messages and wait, then scroll to the top so that older ones load. Listen whether old messages are read.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-chat-log-flood",
+   "verdict": "unsettled",
+   "reason": "The markup is as described: components/chat/chat-conversation.tsx:597 role=log aria-live=polite aria-relevant=additions exists while the conversation is not loaded and is then filled with 50 messages, older pages are prepended into it, the thread (:709) is a log too, no aria-busy. Whether a reader really speaks the whole page (many ignore large inserts right after focus or loading) can only be told with a screen reader. Cheap safe measure: aria-busy or no live region until the first page is in, and while older messages load."
+  }
+ },
+ {
+  "id": "talk-call-chat-not-announced",
+  "title": "Messages in the call's chat and moderators' broadcasts are not announced",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/calls/call-panel.tsx:658",
+   "components/calls/call-conversation-chat.tsx:71",
+   "components/calls/call-extras.tsx:126"
+  ],
+  "now": "The call chat is a plain list without role=\"log\" or a live region, in both forms. \"Messages to everyone\", which a moderator sends into all breakout rooms, is a plain list as well.",
+  "impact": "Blind participants do not learn that somebody wrote or that the moderator calls everyone back (WCAG 4.1.3).",
+  "fix": "role=\"log\" on both chat lists (filled before it becomes live, see talk-chat-log-flood) and role=\"status\" around the broadcasts.",
+  "checked": "Read both chat components and Broadcasts; searched components/calls for aria-live and role=\"status\".",
+  "confidence": "certain",
+  "tryIt": "In a call with a screen reader, open Chat and let a second person write.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-call-chat-not-announced",
+   "verdict": "confirmed",
+   "reason": "components/calls/call-panel.tsx:658 and call-conversation-chat.tsx:71 are plain ordered lists, call-extras.tsx:126 Broadcasts is a plain list that returns null while empty. For the fix: a role=status that is mounted together with its text is not announced reliably; keep the region mounted, or use role=alert for the broadcast. The chat tab's name carries the unread number (call-tabs.tsx), but nothing says it."
+  }
+ },
+ {
+  "id": "talk-clock-live-regions",
+  "title": "Clocks that change every second sit inside live regions",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/meeting-block.tsx:924",
+   "components/meeting-block.tsx:928",
+   "components/calls/call-extras.tsx:155",
+   "components/clip-recorder.tsx:217"
+  ],
+  "now": "The time of a meeting recording, the time left in breakout rooms and the time of a clip are in elements with aria-live=\"polite\" or role=\"status\" and change each second.",
+  "impact": "A screen reader talks into the whole recording or meeting, once a second, also into the microphone when loudspeakers are used.",
+  "fix": "Take the clock out of the live region (aria-hidden or role=\"timer\", which is silent) and announce only changes of state: started, paused, uploading, one minute left.",
+  "checked": "Read the three components: the interval updates text inside the live element.",
+  "confidence": "certain",
+  "tryIt": "Start a meeting recording or a clip with VoiceOver on and stay silent.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-clock-live-regions",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:~924 .meeting-record is aria-live=polite and contains .meeting-timer; components/calls/call-extras.tsx:155 role=status holds the running time (atomic: the whole sentence each second); components/clip-recorder.tsx:217 aria-live paragraph with the seconds. Put the clock outside the region, or role=timer, and keep only the state in it."
+  }
+ },
+ {
+  "id": "talk-meeting-expanded",
+  "title": "A meeting opened as a full page has no way back by Escape or by the phone's back",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/meeting-block.tsx:876",
+   "app/globals.css:50243"
+  ],
+  "now": "\"Expand to full page\" lays the block over the page (position:fixed). Escape does nothing, no back layer is registered, Tab moves into the covered page behind, and the only way back is a small icon at the top right.",
+  "impact": "On a phone \"back\" leaves the page instead of the big view. With the keyboard the focus disappears behind the block.",
+  "fix": "useBackLayer(expanded, …), Escape to collapse, focus kept inside while expanded, and a labelled way back at the top left, as call-panel and the side panel do.",
+  "checked": "Searched meeting-block.tsx for Escape and useBackLayer: none for `expanded`. Read the CSS.",
+  "confidence": "certain",
+  "tryIt": "Meeting block, Expand to full page, press Escape; on a phone use the back gesture.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-meeting-expanded",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:216/876 sets only a class; app/globals.css:50242 makes it position:fixed with inset 12px and z-index 60. The file has no useBackLayer or Escape for `expanded`, no focus containment and no inert behind it. tests/back-layers.test.ts does not see it because it has no dialog role."
+  }
+ },
+ {
+  "id": "talk-thread-back-focus",
+  "title": "The thread panel closes by its X only and loses the focus",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/chat/chat-conversation.tsx:702",
+   "components/chat/chat-conversation.tsx:705",
+   "app/chat.css:1077"
+  ],
+  "now": "The thread has neither Escape nor a back layer. On phones it replaces the conversation, the X is at the top right, and the phone's back leaves the chat instead of the thread. After closing, the focus is on nothing.",
+  "impact": "Breaks \"one way back, at the top left; it closes the topmost sheet first\". Keyboard users start again at the top of the page.",
+  "fix": "useBackLayer(!!thread, close) and Escape; on phones the same back arrow as the conversation (chat-back, line 497). On close focus the message whose thread was open.",
+  "checked": "Read the panel and setThread's callers; no useBackLayer for the thread and no Escape handler.",
+  "confidence": "certain",
+  "tryIt": "Phone width, open a thread, use the browser's back button: the whole conversation is left.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-thread-back-focus",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-conversation.tsx:702-707: the thread has only an X at the end of its header; the file has no useBackLayer and no Escape, the thread is not in the address (lib/chat-client.ts:23 has only channel and message), and on phones app/chat.css ~1077 hides the conversation, so back leaves the chat. setThread(null) moves no focus. Escape must not win over the composer's own (suggestions, edit)."
+  }
+ },
+ {
+  "id": "talk-mic-shortcut-silent",
+  "title": "Switching the microphone by shortcut gives no spoken answer",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/calls/call-view-controls.tsx:172",
+   "components/calls/call-view-controls.tsx:191"
+  ],
+  "now": "Ctrl/Cmd+D, Ctrl/Cmd+E and the desktop app's global shortcut toggle microphone and camera. Only the icon changes; no live region says the new state.",
+  "impact": "A screen reader user who uses the shortcut from inside a document does not know whether they can be heard now.",
+  "fix": "One visually hidden role=\"status\" in the call screen that says \"Microphone on\" / \"Microphone off\" and the same for the camera when the state changes.",
+  "checked": "Read useCallKeys and searched components/calls for live regions: push to talk has one (CallNetworkNotice), the toggle has none.",
+  "confidence": "likely",
+  "tryIt": "In a call with a screen reader, put the caret into a page and press Ctrl+D.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-mic-shortcut-silent",
+   "verdict": "confirmed",
+   "reason": "components/calls/call-view-controls.tsx:172 (toggleMic), :173 (toggleCam) and :191 (flowplan:call-mute from the desktop app) only toggle; the live regions there are push to talk, audio only and weak connection (:215-250). No region or sound for the microphone's or camera's state anywhere in components/calls."
+  }
+ },
+ {
+  "id": "talk-edit-focus",
+  "title": "Focus falls to the page when a form or row removes itself",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/chat/chat-message.tsx:136",
+   "components/chat/chat-conversation.tsx:324",
+   "components/comment-hub-reply.tsx:67",
+   "components/comment-hub-reply.tsx:73",
+   "components/mail/mail-compose.tsx:590",
+   "components/scheduling/guest-meeting.tsx:126"
+  ],
+  "now": "Saving or cancelling an edited message, deleting one, sending or cancelling a reply in the comment overview, \"Show n replies\", removing an attachment and knocking as a guest each remove the element that has the focus. Nothing takes it over.",
+  "impact": "Keyboard users start at the top of the page each time; a screen reader loses its place and the guest does not hear that they are waiting.",
+  "fix": "After the change focus the neighbour: the message (it has tabIndex -1), the Reply button, the next attachment or \"Attach files\", the heading of the waiting state.",
+  "checked": "Read each handler; mail's focusList (mail-view.tsx:596) shows the pattern the repo already uses.",
+  "confidence": "certain",
+  "tryIt": "Edit your message, press Escape, then Tab: the focus is not at the message.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-edit-focus",
+   "verdict": "confirmed",
+   "reason": "chat-message.tsx:~125-141 (edit composer unmounts on save and cancel), chat-conversation.tsx:324-336 (deleted: the tools go away since `live` is false), comment-hub-reply.tsx:67 (the button becomes a list), :73 and the form's Cancel, mail-compose.tsx:590 (attachment removed), guest-meeting.tsx:126 (form replaced by a role=status mounted with its text). None moves focus. Low fits; the guest's case is the most noticeable. Same cause as talk-mail-close-focus and talk-thread-back-focus."
+  }
+ },
+ {
+  "id": "talk-invitation-answer-messages",
+  "title": "Invitation page: an old error stays beside \"saved\", and a second answer is not announced",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/scheduling/invitation-answer.tsx:42",
+   "components/scheduling/invitation-answer.tsx:51",
+   "components/scheduling/invitation-answer.tsx:115"
+  ],
+  "now": "respond() and vote() never clear `error` or `saved`. After one failure both \"Your answer is saved.\" and the error stand there. A second answer sets the same text again, so the status region does not change.",
+  "impact": "Guests do not know whether their answer counts.",
+  "fix": "Clear both at the start of respond() and vote(), and name the answer in the text (\"Saved: you accept\").",
+  "checked": "Read the whole component.",
+  "confidence": "certain",
+  "tryIt": "Open an invitation link, go offline, answer, go online, answer again.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-invitation-answer-messages",
+   "verdict": "confirmed",
+   "reason": "components/scheduling/invitation-answer.tsx:42-60: respond() and vote() set `saved` or `error` and never clear the other; both are drawn at :115-116. After a failure and a successful retry the alert stays beside 'Your answer is saved.', and after a success followed by a failure both stand there too. A second identical success is not announced, as the text does not change."
+  }
+ }
+]

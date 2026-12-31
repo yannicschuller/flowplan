@@ -1,0 +1,132 @@
+[
+ {
+  "id": "shell-page-order-keyboard",
+  "title": "The order of pages in the sidebar can only be changed by dragging",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/workspace-app.tsx:5423",
+   "components/workspace-app.tsx:5963",
+   "components/workspace-app.tsx:11311",
+   "components/page-tree-row.tsx:249"
+  ],
+  "now": "Spaces, sub-spaces and collections have \"Move up\" and \"Move down\" in their menus, tabs and workspaces have Alt + arrow. For pages there is neither: treeNavKey knows only moving, folding and opening, the menu has only \"Move\", whose dialog puts a page into another place, never before or after a sibling.",
+  "impact": "People who use the keyboard, a screen reader or a switch, and anyone who cannot drag on a touch screen, cannot sort their pages (WCAG 2.1.1 and 2.5.7). It is the most used list of the app.",
+  "fix": "\"Move up\" and \"Move down\" in the page's menu (under More), and Alt + arrow up/down in treeNavKey, both through moveInTree(source, sibling, \"before\" | \"after\"), with announce() of the new position as in workspace-menu-list.tsx. Needs the maintainer's yes, it adds two menu entries.",
+  "checked": "treeNavKey, the whole tree menu, move-page-dialog.tsx (destinations are spaces, pages, databases and records), all uses of placement before/after (only drops) and docs/content/docs/pages-and-spaces.md line 74 and keyboard-shortcuts.md \"Seitenbaum\" (only dragging is described).",
+  "confidence": "certain",
+  "tryIt": "Focus a page in the tree and try to place it above its neighbour without a mouse: neither keys nor menu offer it.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-page-order-keyboard",
+   "verdict": "confirmed",
+   "reason": "treeNavKey (workspace-app.tsx:5963ff) has no Alt+arrow. The tree menu offers only 'Move', which chooses a parent and not a position. moveInTree (5423) and the 'beside:' destinations (5427) are reached only from a drop. Sub-spaces do have Move up/down (subspace-menu.tsx:99-112). Because it fails WCAG 2.1.1 and 2.5.7, 'bug' would also be a fair kind. New menu entries still need the maintainer's yes; the Alt+arrow keys alone would not add to the interface. The spoken result needs the shared announce()."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "shell-workspace-order-touch",
+  "title": "On touch screens the order of workspaces can only be changed by dragging",
+  "kind": "improvement",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "components/workspace-menu-list.tsx:178",
+   "components/workspace-menu-list.tsx:203"
+  ],
+  "now": "\"Arrange\" shows a drag handle per workspace, hidden from screen readers. Alt + arrow works only with a keyboard. Spaces, sub-spaces and collections have \"Move up\" / \"Move down\".",
+  "impact": "People who use VoiceOver or TalkBack, or cannot drag precisely, cannot order their workspaces on a phone or tablet (WCAG 2.5.7).",
+  "fix": "In the \"Arrange\" mode show two buttons per entry, up and down, that call move(w.id, stepWorkspace(ids, w.id, ±1), false); move() already announces the new position.",
+  "checked": "workspace-menu-list.tsx completely: the handle, pointer handlers, the Alt keys, `arrange` only toggles the handle.",
+  "confidence": "certain",
+  "tryIt": "Phone with two workspaces: workspace menu, Arrange: only handles to drag.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-workspace-order-touch",
+   "verdict": "confirmed",
+   "reason": "components/workspace-menu-list.tsx:178-215: the handle is aria-hidden and the 'arrange' mode only toggles it, so order changes by dragging or by Alt+arrows on a keyboard (:170). On touch there is no way without dragging (WCAG 2.5.7), nor for screen-reader users on phones. move() already announces, so up/down buttons in the arrange mode can call it with stepWorkspace. Small, for the maintainer to choose."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "database-table-cells-mouse-only",
+  "title": "The table calls itself a grid, but its cells cannot be reached with the keyboard",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/database-view.tsx:6522",
+   "components/database-view.tsx:5328",
+   "components/database-view.tsx:5278",
+   "components/database-view.tsx:6583",
+   "components/database-view.tsx:6621"
+  ],
+  "now": "The table has role=\"grid\", which tells screen readers to hand over the arrow keys. Only up and down between rows work; left and right, Home, End and Enter on a cell do nothing, and editing in place needs a click on the td. Each column heading adds two tab stops (name and width). A sorted column has no aria-sort.",
+  "impact": "Values can only be edited with the keyboard by opening every record. The announced grid promises a navigation that is missing, and the sorting is invisible to screen readers.",
+  "fix": "Give the cells a roving tabindex with arrow keys, Enter or F2 to edit and Escape back to the cell. Put aria-sort on the sorted column. As a smaller first step, use role=\"table\" (the default) so that the reader's own table keys work.",
+  "checked": "Read the table head, tableRow, rowKeyDown and searched for aria-sort (no hit) and tabIndex (only the row with -1 and the column resizer).",
+  "confidence": "certain",
+  "tryIt": "Focus a record's title in the table and press arrow right: nothing happens. Tab goes to the next row, not the next cell.",
+  "area": "database",
+  "verifier": {
+   "id": "database-table-cells-mouse-only",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:6522 role=\"grid\"; rowKeyDown (5278) handles only ArrowUp/ArrowDown and Enter on the row, cells have only onClick. No aria-sort in the database table, though other tables have it (collection-view.tsx:200, subspace-overview.tsx:540, settings/admin/users.tsx:466, study/card-list.tsx:251). Improvement, medium, since every value can be edited in the opened record. If role becomes table, role=\"gridcell\" must change with it, and several browser specs address the 'grid'/'gridcell' roles (e.g. database-phone.spec.ts:85, 97, 103, 210)."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "talk-single-key-shortcuts",
+  "title": "One-letter shortcuts in mail and calls cannot be switched off or changed (WCAG 2.1.4)",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/mail/mail-view.tsx:674",
+   "lib/calls/shortcuts.ts:36",
+   "components/calls/call-view-controls.tsx:134",
+   "components/keyboard-shortcuts.tsx:164",
+   "lib/keymap.ts"
+  ],
+  "now": "Mail listens on the document for J K R A F E # S U C / X, Delete and (Mac) Backspace; the call for F and held Space. None is in lib/keymap.ts, so the overlay only lists them read-only. X/Shift+X (choose), Delete and Enter (continue the draft) are not listed at all.",
+  "impact": "With speech input, or when typing slips outside a field, single letters archive, flag or answer mail. WCAG 2.1.4 (level A) asks for a way to switch off, remap or limit them to focus.",
+  "fix": "One switch \"Single-key shortcuts\" in the settings beside the existing shortcut list, checked at the top of onKey (mail-view.tsx:674) and in callKeyAction. Add the missing keys to the Mail group of the overlay.",
+  "checked": "Read the key handler, lib/calls/shortcuts.ts, DEFAULT_KEYMAP and the overlay's groups. No setting or stored preference turns them off.",
+  "confidence": "certain",
+  "tryIt": "Open a mail and press E with no field focused: it is archived. Then look for a way to switch that off in Settings, Shortcuts.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-single-key-shortcuts",
+   "verdict": "confirmed",
+   "reason": "components/mail/mail-view.tsx:672-760 listens on document for j k c / r a f e x # s u without modifier, lib/calls/shortcuts.ts has F; lib/keymap.ts offers no switch to turn them off or remap them (WCAG 2.1.4 A). components/keyboard-shortcuts.tsx:164-176 lacks X/Shift+X, Delete and Enter of mail. Two details: F works only in the call's full view and Space (push to talk) is not a character key in the sense of 2.1.4; other areas also have single keys (record pager J/K, timeline, flashcards, workflow canvas), so one switch should cover them all."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "talk-screen-zoom",
+  "title": "A shared screen can be enlarged only by pinching with two fingers",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "components/calls/call-stage.tsx:434",
+   "components/calls/call-stage.tsx:505",
+   "components/calls/call-stage.tsx:473",
+   "components/calls/call-stage.tsx:539"
+  ],
+  "now": "Zoom is set only from the distance of two touch points. There is no button, no wheel and no key. The button \"Reset the zoom\" that appears then is inside an element with role=\"img\", whose children are hidden from screen readers.",
+  "impact": "People who cannot pinch, or use a mouse or keyboard, cannot enlarge small print in a shared screen (WCAG 2.5.1). Drawing uses touch-action:none, so the browser's own zoom does not help there.",
+  "fix": "Add \"Zoom in\" and \"Zoom out\" to the tile's actions (same setZoom, arrow keys or drag to move) and put role=\"img\" on the video only.",
+  "checked": "Read ScreenView: setZoom is called from the two-pointer gesture, the pan and the reset button only.",
+  "confidence": "certain",
+  "tryIt": "Join a call where a screen is shared, on a computer with a mouse: look for a way to enlarge it.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-screen-zoom",
+   "verdict": "confirmed",
+   "reason": "components/calls/call-stage.tsx: setZoom is called only in the two-pointer branch (~l.505), the one-finger pan (needs zoom > 1) and the reset button (~l.539); no button, wheel or key. The reset button is a child of role=img (l.473), so readers do not see it. app/calls.css:93 sets touch-action:none. Full screen (double-click, F) makes it larger but does not zoom, so WCAG 2.5.1 stands."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ }
+]

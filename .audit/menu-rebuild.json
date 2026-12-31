@@ -1,0 +1,265 @@
+[
+ {
+  "id": "shell-long-menus",
+  "title": "On a computer the page menu lists about 35 entries, \"Move to trash\" below the visible part",
+  "kind": "improvement",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/page-menu.tsx:1",
+   "components/workspace-app.tsx:8612",
+   "components/workspace-app.tsx:9182",
+   "components/workspace-app.tsx:11311",
+   "components/workspace-app.tsx:7943",
+   "components/frame-tabs.tsx:1096"
+  ],
+  "now": "On phones the menu has a first level and \"More …\". On a computer More simply continues the list: for an own document some 35 entries with five headings, in a box of at most 85 % of the window's height, with \"Move to trash\" as the last one. The page tree's menu has about 18 entries, a space's up to 14, a tab's up to 11, all flat.",
+  "impact": "Deviates from the rules of 2026-12-24: a first level of at most about 8 entries, the rest under \"More\"; Delete visible without scrolling. Finding something means reading the whole list.",
+  "fix": "Render PageMenu.More in the dropdown as a submenu \"More\" (Sub does the same already), so the first level is as on phones and ends with \"Move to trash\". The long list is described as intended in page-menu.tsx, so it needs the maintainer's yes.",
+  "checked": "Counted the entries and their conditions in all four menus; More renders its children directly without Levels; .dropdown has max-height min(85dvh, available height) with overflow auto, and nothing keeps the last entry in view.",
+  "confidence": "certain",
+  "tryIt": "Open a document on a laptop, ⋯: \"Move to trash\" only shows after scrolling the menu.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-long-menus",
+   "verdict": "changed",
+   "reason": "The page menu runs from workspace-app.tsx:8655 to about 9200 and lists its 'More' entries inline on desktop (components/page-menu.tsx, stated as deliberate in its header comment). .dropdown is limited to min(85dvh, available height) with scrolling (app/globals.css:6311), so 'Move to trash' at the end is out of sight on normal screens. The space menu has up to about 14 entries (workspace-app.tsx:7955-8078). The tab menu starts at components/frame-tabs.tsx:1096.",
+   "corrected": "Improvement/medium holds against the rules 'first level at most about 8' and 'delete visible without scrolling'. By reading the code, the page menu has about 31 to 36 entries, depending on the page and features, under four headings on desktop (Edit, Share & export, View, Manage), not five. The long list was built on purpose, and existing interface changes only where the maintainer picked it, so this is a choice for him and not a fix to make directly. Whether trash is cut off at a given window size needs a browser."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "shell-space-menus",
+  "title": "Space and sub-space have different menus in a different order, and the same dialog has four names",
+  "kind": "inconsistency",
+  "category": "consistency",
+  "severity": "low",
+  "where": [
+   "components/workspace-app.tsx:7950",
+   "components/subspace-menu.tsx:80",
+   "components/subspace-overview.tsx:128",
+   "components/share-dialog.tsx:265",
+   "components/space-manager.tsx:117"
+  ],
+  "now": "Sub-space: Open, Settings …, New page, Add sub-space, Move up, Move down, Expand, Collapse, Copy link, Offline, Export, Publish, Delete. Space: Edit space …, Add sub-space, Archive, Content upkeep …, Show all pages, Expand, Collapse, Export, Publish, Upload file, Upload folder, Offline, Move up, Move down, with neither a link nor Delete. A right click works on the sub-space only. The one dialog behind it is called \"Edit space …\", \"Settings …\", \"Edit sub-space …\" and \"Manage space\".",
+  "impact": "Who knows one menu has to look for everything in the other, and does not find how to delete a space.",
+  "fix": "One order for both (as in the sub-space menu, the space's own entries under More), \"Move to trash …\" at the end of both, right click and long press on the space's heading too, and one name for the dialog, for example \"Space settings …\".",
+  "checked": "Both menus entry by entry, the title of space-manager.tsx for each case, and the handlers on the heading of a space (no onContextMenu there).",
+  "confidence": "certain",
+  "tryIt": "Sidebar: open the ⋯ of a space and of a sub-space side by side.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-space-menus",
+   "verdict": "confirmed",
+   "reason": "Sub-space menu (subspace-menu.tsx:80ff): Open, Settings …, New page, Add sub-space, Move up/down, fold, Copy link, Offline, Export, Publish, Delete. Space menu (workspace-app.tsx:7955-8078): Edit space …, Add sub-space, Archive, Content upkeep …, Show all pages, fold, Export, Publish, uploads, Offline, Move up/down; no link and no delete. The space's heading (7899-7935) has no onContextMenu or long press; only the sub-space rows do (menuAt, 6026). The same dialog is called 'Edit space …' (7960), 'Settings …' (subspace-menu.tsx), 'Edit sub-space …' (subspace-overview.tsx:128), and 'Manage space' (share-dialog.tsx:265, space-manager.tsx:117). For a sub-space its title is 'Sub-space “X”'. Low is right. New entries in the space menu (link, delete, right click) need the maintainer's yes; one name for the dialog and the same order do not add anything."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "editor-block-menu-length",
+  "title": "The block menu's first level is twice as long as the rule allows, Delete is at the end below the fold",
+  "kind": "inconsistency",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/document-block-controls.tsx:2212",
+   "components/document-block-controls.tsx:2641",
+   "components/study/card-menu.tsx:47"
+  ],
+  "now": "About 16 entries on a computer and about 19 on a phone, no \"More\". Delete is the last one and needs scrolling on small windows and phones. The flashcard menu also has 10 to 11 entries on its first level (four of them flags).",
+  "impact": "Finding and deleting a block on a phone. It goes against the interface rules (at most about 8 entries, Delete visible without scrolling).",
+  "fix": "Move the rarer entries under \"More\"; in the card menu put the flags into one second level.",
+  "checked": "All items.push calls of the main view and their conditions; card-menu.tsx completely.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-block-menu-length",
+   "verdict": "changed",
+   "reason": "The counts are right: 16 entries for a paragraph on a computer and 19 on a phone, Delete last (components/document-block-controls.tsx:2212-2641); study/card-menu.tsx:47ff has 10 to 11 with four flags (lib/study-actions.ts:17). But the block menu has a search, the entries were put on the first level on purpose (comments with #238, #261, #263, #302, #1315), and .claude/rules.md says existing interface is changed only where the maintainer picked it.",
+   "corrected": "improvement, medium for the block menu and low for the card menu; the maintainer decides which entries go under 'More'. The card menu has no Delete, so only its length counts."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "editor-table-menu-delete-order",
+  "title": "\"Delete row\" is in the middle of the row menu",
+  "kind": "inconsistency",
+  "category": "dialogs-menus",
+  "severity": "low",
+  "where": [
+   "components/table-controls.tsx:438"
+  ],
+  "now": "Delete stands between \"Clear contents\" and a separator with further entries (header row, colours).",
+  "impact": "It breaks the rule that Delete is last, and it sits next to harmless entries.",
+  "fix": "Move it to the end after a separator.",
+  "checked": "The order of the entries for rows and columns.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-table-menu-delete-order",
+   "verdict": "changed",
+   "reason": "components/table-controls.tsx:438ff: 'Delete row/column' is followed by a separator, header row and header column, another separator, the table's caption and 'Convert to database'.",
+   "corrected": "inconsistency/low stays. What follows Delete are the header switches, caption and 'Convert to database'; the colours stand further up, before it. Moving Delete to the end after a separator works."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "database-record-menus-differ",
+  "title": "The same record has five different menus",
+  "kind": "inconsistency",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/record-transfer.tsx:62",
+   "components/record-export.tsx:174",
+   "components/database-phone.tsx:510",
+   "components/database-view.tsx:2094",
+   "components/database-view.tsx:6385",
+   "components/database-view.tsx:10346"
+  ],
+  "now": "Right click offers duplicate, copy to, move to, reminder, template and delete. The \"More actions\" of the open record on desktop offers export, QR, reminder and template, but not duplicate, move, copy or delete; delete stands only at the very end of the record. The phone card's menu says \"Move\" for what is \"Move to …\" on desktop. Order and words differ in each.",
+  "impact": "One learns the menu anew in every place, and to move or duplicate an open record one must close it first. This breaks the rule \"the same object has the same menu in the same order everywhere\".",
+  "fix": "Build the entries once (one function for a record's actions with their order) and use it for right click, card, open record and phone sheet; each place may leave entries out, but not rename or reorder them.",
+  "checked": "Read all five lists of entries and their handlers. The phone's \"Move\" opens the transfer dialog to another database (database-view.tsx:5593).",
+  "confidence": "certain",
+  "tryIt": "Right click a record in the table and compare with the three dots in the opened record and those on a card at phone width.",
+  "area": "database",
+  "verifier": {
+   "id": "database-record-menus-differ",
+   "verdict": "confirmed",
+   "reason": "Right-click menu record-transfer.tsx:62-88 (open, duplicate, sub-record, copy to, QR, remind, unschedule, move to, turn into page, apply template, delete); the open record's 'More actions' useRecordExportItems in record-export.tsx (exports, QR, remind, AI title, apply template, turn into page, in reversed order); card actions database-phone.tsx:510-535; phone record menu database-view.tsx:2094-2170; bulk bar 6385ff. setTransfer is called only from cards, bulk bar and right click (5593, 5772, 6417, 10584), so 'Move to'/'Copy to' are missing in the open record. Inconsistency, medium; it breaks the rule 'the same object has the same menu in the same order'."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "database-crowded-menus",
+  "title": "Record header, database menu and phone tool row hold more than one can take in",
+  "kind": "improvement",
+  "category": "dialogs-menus",
+  "severity": "low",
+  "where": [
+   "components/database-view.tsx:1852",
+   "components/database-tools.tsx:97",
+   "app/database-phone.css:108",
+   "components/database-view.tsx:5959",
+   "components/database-view.tsx:6431"
+  ],
+  "now": "An open record shows up to twelve icon buttons without text in its header. The database's menu has up to fourteen entries on the first level. On phones the tools (menu, import, export) sit at the end of a row that scrolls sideways with a hidden scrollbar. In the selection bar, \"Clear selection\" comes after the red \"Delete\".",
+  "impact": "Icons have to be guessed, and on the phone few will find the database's menu. The rule says at most about eight entries, and nothing important only at the end of a scrolling bar.",
+  "fix": "Move rare record actions (permissions, layout, full width) under \"More actions\". Group the database's menu (rules, mail, connections) into submenus. Pin the phone's three dots at the right edge outside the scrolling row, and put \"Clear selection\" first.",
+  "checked": "Counted the entries with all modules on and read the CSS of .phone-tool-row (overflow-x auto, scrollbar hidden; the comment says the extra tools scroll in from the right).",
+  "confidence": "certain",
+  "tryIt": "Phone width, database as cards with filter, sort and group chips: the three dots are only visible after swiping the row.",
+  "area": "database",
+  "verifier": {
+   "id": "database-crowded-menus",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:1852ff puts up to 12 buttons plus the close button in the record's head; the DatabaseTools menu has 14 first-level entries; .phone-tool-row scrolls sideways with a hidden scrollbar (app/database-phone.css:108-119) and its tools exceed 375 px; in the bulk bar (6431) 'Clear selection' stands after the red Delete. Against the rules of about 8 entries and Delete last. Improvement, low, maintainer's choice, since a comment describes the scrolling as intended. The permissions button also shows the state (private, read only), which must stay visible."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "dbviews-46",
+  "title": "Workflow toolbar has up to ten entries",
+  "kind": "improvement",
+  "category": "consistency",
+  "severity": "low",
+  "where": [
+   "components/workflow/workflow-view.tsx:510"
+  ],
+  "now": "Undo, redo, list, tidy up, AI, settings, dry run, test run, discard and activate stand side by side.",
+  "impact": "More than the about 8 of the maintainer's rule; the risky \"Verwerfen\" stands directly beside \"Aktivieren\".",
+  "fix": "Tidy up, settings and discard under \"Mehr\", with discard last and red.",
+  "tryIt": "Active workflow with changes in a 1024 px window.",
+  "checked": "Entries of the toolbar in all states.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-46",
+   "verdict": "confirmed",
+   "reason": "components/workflow/workflow-view.tsx:510-562: undo, redo, list/canvas, tidy up, AI, settings, dry run, test run, discard and activate, so up to ten entries, with 'Verwerfen' (:552-556) directly beside 'Aktivieren'. Improvement, low: the rule of about 8 entries applies to existing interface only where the maintainer picks it. Moving 'Verwerfen' into 'Mehr' also lowers the risk of dbviews-02, but does not replace its question."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "daily-file-menu",
+  "title": "The same file has two different menus, both far over eight entries",
+  "kind": "inconsistency",
+  "category": "consistency",
+  "severity": "low",
+  "where": [
+   "components/folder-view.tsx:330",
+   "components/media-library.tsx:126"
+  ],
+  "now": "In a folder the menu goes: open, edit, side panel, download, copy link, insert, rename, new version, versions, e-mail, move, copy to folder, trash (up to 13). In the media library: open, open folder, side panel, as database, as record, insert, move, copy to folder, rename, new version, versions, trash (up to 12), without download and copy link. The order differs from \"side panel\" on.",
+  "impact": "One looks for \"Download\" in the media library and does not find it, and learned positions do not hold. The rule is the same menu in the same order, at most about 8 entries, the rest under More.",
+  "fix": "One shared function for the entries of a file used by both views; versions, database/record and copying under \"More\".",
+  "checked": "Read both menuItems() functions completely.",
+  "tryIt": "Right click on the same PDF in its folder and in the media library.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-file-menu",
+   "verdict": "confirmed",
+   "reason": "Read menuItems() in components/folder-view.tsx (from :330) and components/media-library.tsx (from :126): different entries and a different order from \"side panel\" on, download and copy link are missing in the media library, both are longer than 8 entries. Small correction: some entries exclude each other by file type (PDF against spreadsheet/Office), so one real file shows about 12 entries in a folder and about 11 in the media library, not 13 and 12. Low, inconsistency."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "canvas-sideways-bars",
+  "title": "On phones Delete, charts and search sit at the end of bars that scroll sideways",
+  "kind": "improvement",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:4249",
+   "app/globals.css:19895",
+   "components/office/sheet/toolbar.tsx:445",
+   "components/office/sheet/toolbar.tsx:466",
+   "app/office-sheet.css:21",
+   "components/office/slides/tools.tsx:255",
+   "app/globals.css:29625"
+  ],
+  "now": "The board's style bar is one row of up to about 30 entries whose last one is Delete, not red; a phone has no Delete key. The sheet's toolbar has about 26 entries, with 'Data' (charts, database, conditional formats) and 'Find and replace' last. Slides and the ink selection bar end with Delete, not red. Scrollbars are hidden, so nothing shows that more follows.",
+  "impact": "People do not find how to delete a note or insert a chart. It is against three interface rules (at most about 8 entries, nothing important only at the end of a sideways bar, Delete red and visible).",
+  "fix": "Keep the end of the bar outside the scroller: Delete, and 'Data' plus 'Find' in the sheet. The text document already does this (office-doc-tools-end in document/toolbar.tsx). The rest into 'More'.",
+  "tryIt": "Phone width, tap a sticky note on a board: the bar shows colours; Delete appears only after swiping it several times to the left.",
+  "checked": "Read the order of the entries and the CSS of all four bars. The comment at globals.css:19880 explains why it is one row, but was written before the interface rules, so this needs the maintainer's choice.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-sideways-bars",
+   "verdict": "confirmed",
+   "reason": "Phone board bar: .wb-style-scroll scrolls sideways with the scrollbar hidden (globals.css:19880-19908), Delete is last in it (whiteboard.tsx about 4249-4258) and not red. Slides: Duplicate and Delete are the last buttons of .os-bar-scroll (slides/tools.tsx end, office-slides.css:22-35). Ink: Delete is last in .ink-selection-bar (overflow auto, globals.css:29625). Sheet: only Find and replace is at the end (sheet/toolbar.tsx:463-471, office-sheet.css:21-34). None has the fade that .scroll-fade gives (globals.css:3777). Improvement is right: the CSS comment above .wb-style-scroll says the single scrolling row is deliberate, and existing interface changes only where the maintainer picks it. The document toolbar already keeps its end group outside the scroller (document/toolbar.tsx:87, office-document.css:58), which is a model for the fix."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "talk-mail-delete-word-place",
+  "title": "The same mail has different menus: \"Delete\" or \"Move to trash\", in another order, in the middle",
+  "kind": "inconsistency",
+  "category": "consistency",
+  "severity": "medium",
+  "where": [
+   "components/mail/mail-row-menu.tsx:160",
+   "components/mail/mail-reader.tsx:276",
+   "components/mail/mail-view.tsx:969",
+   "components/mail/mail-row-menu.tsx:135",
+   "components/mail/mail-reader.tsx:289",
+   "components/mail/mail-reader.tsx:290"
+  ],
+  "now": "The bar for chosen mails says \"Move to trash\" (or \"Delete permanently\"), while the reader, the row menu and the menu of chosen rows say \"Delete (#)\" for the same step. The row menu has about 15 entries on its first level with Delete in the middle, before tasks, pages, records and download. The reader's \"More\" has another order and starts with unread. \"Mark as unread\" in the reader's menu closes the mail, the key U does not.",
+  "impact": "Breaks four interface rules: one word (\"Move to trash\"), same object same menu and order, at most about 8 entries on the first level, Delete last and red.",
+  "fix": "Use pickedFinal's wording everywhere. Put \"As a task / page / record / insert\" into one submenu and move the bin to the end. Build the reader's \"More\" from the same item list as mail-row-menu.tsx.",
+  "checked": "Compared the three lists entry by entry.",
+  "confidence": "certain",
+  "tryIt": "Right-click a mail, then open it and press ⋯, then choose two mails and look at the bar.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-mail-delete-word-place",
+   "verdict": "confirmed",
+   "reason": "components/mail/mail-row-menu.tsx: 15 entries on the first level with 'Delete (#)' in the middle; the reader's More menu (mail-reader.tsx:290 ff.) has another order; mail-view.tsx:969 says 'Move to trash' / 'Delete permanently' for the same step, mail-select-bar.tsx and the reader's button 'Delete'. mail-reader.tsx:292 'Mark as unread (U)' closes the mail (act(…, true)), the key U does not (mail-view.tsx:738). Touches the same labels as talk-shortcuts-by-hand; tests/browser mail specs find buttons by these names."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ }
+]

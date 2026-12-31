@@ -1,0 +1,540 @@
+[
+ {
+  "id": "editor-radiogroups-arrows",
+  "title": "Tool, colour and source choices are radio groups without arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/image-annotator.tsx:997",
+   "components/image-annotator.tsx:1013",
+   "components/image-annotator.tsx:1027",
+   "components/study/occlusion-editor.tsx:385",
+   "components/clip-recorder.tsx:230",
+   "components/page-properties.tsx:692",
+   "components/inline-comment-thread.tsx:427"
+  ],
+  "now": "Buttons with role=\"radio\", each a Tab stop, no arrow keys. A screen reader announces a radio group, whose arrow keys then do nothing.",
+  "impact": "Up to 15 Tab stops in the annotator before the picture; the announced operation does not work.",
+  "fix": "The arrow keys and the single Tab stop of the property type picker (page-properties.tsx:777).",
+  "checked": "Key handlers and tabIndex of all seven groups.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-radiogroups-arrows",
+   "verdict": "confirmed",
+   "reason": "image-annotator.tsx:997, 1013, 1027, clip-recorder.tsx:230, study/occlusion-editor.tsx:385, page-properties.tsx:692 and inline-comment-thread.tsx:427 have role=radio buttons without arrow keys and without a single tab stop; page-properties.tsx:777ff (PropertyTypePicker) does both. They are reachable with Tab, so bug/low is right."
+  }
+ },
+ {
+  "id": "editor-meeting-tabs-keyboard",
+  "title": "The tabs of the meeting block have no arrow keys and no panel",
+  "kind": "inconsistency",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/meeting-block.tsx:1060"
+  ],
+  "now": "role=\"tablist\" and role=\"tab\" with aria-selected only: no arrow keys, no single Tab stop, no aria-controls, no tabpanel, no name for the list.",
+  "impact": "Screen reader users hear tabs that do not behave as tabs.",
+  "fix": "Same handling as the tabs block (lib/tabs-view.ts), or plain buttons with aria-pressed.",
+  "checked": "The markup and the tabs block for comparison.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-meeting-tabs-keyboard",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:1060-1080: the tablist has no name, no arrow keys, no aria-controls and no tabpanel, and it holds a button that is no tab ('Frag diese Besprechung'). lib/tabs-view.ts:575-600 has the full keyboard pattern for the tabs block. Low is right."
+  }
+ },
+ {
+  "id": "editor-toolbar-move-names",
+  "title": "The buttons for moving a block are called \"↑\" and \"↓\"",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/editor.tsx:4394",
+   "components/editor.tsx:4399"
+  ],
+  "now": "The visible text is the arrow character and the words are only in title, so the accessible name is the arrow. They are never disabled, not even for the first or last block. All other buttons use an icon.",
+  "impact": "Screen reader users hear \"up arrow, button\".",
+  "fix": "The ArrowUp and ArrowDown icons already used in text-menu.tsx plus aria-label.",
+  "checked": "The two buttons and their neighbours; text content wins over title when the name is computed.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-toolbar-move-names",
+   "verdict": "confirmed",
+   "reason": "components/editor.tsx:4394 and :4399 contain '↑' and '↓' as text with a title only, so the arrow character is the name; they are never disabled at the ends either. bug/low is right."
+  }
+ },
+ {
+  "id": "editor-colour-names",
+  "title": "Colours are called by their hex code",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/image-annotator.tsx:1020",
+   "components/ink/ink-toolbar.tsx:155",
+   "components/ink/color-picker.tsx:192",
+   "components/ink/ink-panel.tsx:299",
+   "components/ink/ink-selection-bar.tsx:166",
+   "components/ink/shape-editor.tsx:249",
+   "components/ink/text-style-bar.tsx:238",
+   "components/whiteboard/whiteboard.tsx:3877",
+   "components/whiteboard/timeline-item.tsx:404"
+  ],
+  "now": "aria-label=\"Farbe #e03131\" on each swatch.",
+  "impact": "Screen reader users hear \"colour number e zero three one three one\"; people with colour blindness get no name on hover.",
+  "fix": "The names the repo already has for block and option colours, or a small table for the palettes.",
+  "checked": "Each label in the code; axe is content, as there is a name.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-colour-names",
+   "verdict": "confirmed",
+   "reason": "`Farbe ${c}` with the hex value as the name in image-annotator.tsx:1020, ink/ink-toolbar.tsx:155, ink/color-picker.tsx:192, ink/ink-panel.tsx:299, ink/ink-selection-bar.tsx:166, ink/shape-editor.tsx:249, ink/text-style-bar.tsx:238, whiteboard/whiteboard.tsx:3877 (there also without any selected state) and whiteboard/timeline-item.tsx:404. whiteboard/ai-panel.tsx:637 already maps colours to names; own colours still need the value as a fallback. bug/low is right."
+  }
+ },
+ {
+  "id": "database-checkbox-cell-silent",
+  "title": "A checkbox in the table says nothing to screen readers and cannot be ticked with the keyboard",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/database-view.tsx:4078",
+   "components/database-view.tsx:5335",
+   "components/card-check.tsx:1"
+  ],
+  "now": "In the table a checkbox is an empty <span class=\"check-display\"> with an icon. The cell toggles only through onClick of the td. On cards and in lists CardCheck adds the state as hidden text; the table does not.",
+  "impact": "With a screen reader checked and unchecked cells sound the same (empty). Without a mouse the box can only be changed by opening the record.",
+  "fix": "Render a real checkbox (or a button with role=\"checkbox\", aria-checked and the property's name) in the cell where it may be changed, else the hidden text of CardCheck.",
+  "checked": "Read display(), the td and CardCheck. axe does not report it, as an empty cell is allowed.",
+  "confidence": "certain",
+  "tryIt": "Table with a checkbox property, read a row with VoiceOver or NVDA: the cell is announced as empty, ticked or not. Tab never reaches it.",
+  "area": "database",
+  "verifier": {
+   "id": "database-checkbox-cell-silent",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:4078-4084: outside the 'button' look a checkbox is an empty span.check-display with only an icon, without text or state; it is toggled only by the td's onClick (5335). components/card-check.tsx has an sr-only state that can be reused. The keyboard half has the same cause as database-table-cells-mouse-only; the record itself offers another way, so medium fits."
+  }
+ },
+ {
+  "id": "database-toggle-names",
+  "title": "Toggles name the next action and are \"pressed\" at the same time",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/database-view.tsx:1935",
+   "components/database-view.tsx:1946",
+   "components/database-view.tsx:1875",
+   "components/database-view.tsx:2055"
+  ],
+  "now": "In reading mode the button is called \"Edit\" with aria-pressed=\"true\", the star \"Remove from favourites\" with aria-pressed=\"true\", and \"Back to …\" is always pressed. The phone's menu does it the other way round: the entry becomes \"Favourite\", a state instead of an action.",
+  "impact": "A screen reader says \"Edit, pressed\" exactly when one cannot edit.",
+  "fix": "Either keep the name and switch aria-pressed (\"Reading mode, pressed\"), or change the name and leave aria-pressed out. On phones use \"Remove from favourites\".",
+  "checked": "Read the four buttons; the name and the attribute come from the same condition.",
+  "confidence": "certain",
+  "tryIt": "Open a record, switch on the reading mode and inspect the button: aria-label \"Edit\", aria-pressed \"true\".",
+  "area": "database",
+  "verifier": {
+   "id": "database-toggle-names",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:1935-1941 (reading mode) and 1946-1952 (star) switch the name and aria-pressed with the same condition, so the state is said twice and contradicts itself ('Edit, pressed'); 1875 has aria-pressed constantly true; phone menu 2055 has the same double state. Low. The page's own button in components/workspace-app.tsx:8530-8533 has the same pattern and should be fixed with it."
+  }
+ },
+ {
+  "id": "database-group-radio-saves",
+  "title": "Arrow keys in \"Group by\" save the shared view at every step",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/database-toolbar.tsx:665",
+   "components/database-toolbar.tsx:679"
+  ],
+  "now": "The choices are native radio buttons whose onChange saves at once. Going through them with the arrow keys saves each property on the way for everyone. Each step also clears the folded groups, the group order and possibly the sub-groups.",
+  "impact": "Whoever only wants to reach the fifth choice changes the view four times for others and loses the group order.",
+  "fix": "Save on click, Space or Enter only (a list of buttons with aria-pressed, or a menu with radio entries), and keep order and folds if the same property is chosen again.",
+  "checked": "Read pick() and updateView; native radios fire change per arrow key.",
+  "confidence": "certain",
+  "tryIt": "Open the group chip, focus the first choice, press arrow down three times: the board or table behind regroups three times.",
+  "area": "database",
+  "verifier": {
+   "id": "database-group-radio-saves",
+   "verdict": "confirmed",
+   "reason": "components/database-toolbar.tsx:665-687: native radios call pick() in onChange, and arrow keys fire that for every option passed; pick() saves the view for everyone with collapsed: [] and order: []. Coming back to the first choice does not restore the manual group order, so passing through with the arrows loses it. Low is acceptable, though the lost group order is the real damage; keeping order/collapsed when the field is the same as before, or saving on confirm, fixes it."
+  }
+ },
+ {
+  "id": "database-remove-filter-name",
+  "title": "\"Remove filter 1\" does not say which filter",
+  "kind": "improvement",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/personal-filters.tsx:83",
+   "components/relation-filter-bar.tsx:146"
+  ],
+  "now": "The ✕ of a personal filter and of a relation picker's filter is named by its number, while the chip beside it is named \"Edit filter: Status is Open\". After removing a personal filter the focus is lost as well; the relation picker returns it to \"Add filter\".",
+  "impact": "In a list of buttons one cannot tell the filters apart, and the next Tab starts at the top.",
+  "fix": "Use the chip's text (\"Remove filter: Status is Open\") and focus the next chip or \"Add filter\" as relation-filter-bar.tsx does.",
+  "checked": "Read both components; the chip's text is available in both.",
+  "confidence": "certain",
+  "tryIt": "Set two personal filters and inspect the names of the two ✕ buttons.",
+  "area": "database",
+  "verifier": {
+   "id": "database-remove-filter-name",
+   "verdict": "confirmed",
+   "reason": "components/personal-filters.tsx:83 and components/relation-filter-bar.tsx:146 name the button 'Remove filter {n}'; the phone chips already name the filter itself (database-phone.tsx:747). Improvement, low; reuse the same words and filterSentence."
+  }
+ },
+ {
+  "id": "database-rating-keys",
+  "title": "The rating is announced as a radio group but has no arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/cell-input.tsx:293"
+  ],
+  "now": "Each star is a button with role=\"radio\" and its own tab stop. Arrow keys do nothing. The rating is removed only by clicking the current star again, which nothing says.",
+  "impact": "Five to ten tab stops per rating, and screen reader users try the arrow keys in vain.",
+  "fix": "One tab stop with arrow keys (roving tabindex), 0 or Delete to clear, and the title \"Click again to remove\" on the current star.",
+  "checked": "Read the component; no key handler, no tabIndex.",
+  "confidence": "certain",
+  "tryIt": "Record with a number shown as stars: Tab goes through every star, arrow right does nothing.",
+  "area": "database",
+  "verifier": {
+   "id": "database-rating-keys",
+   "verdict": "confirmed",
+   "reason": "components/cell-input.tsx:289-313: buttons with role=\"radio\" in a radiogroup, but no arrow key handling and no roving tabIndex, so each star is a tab stop and arrows do nothing; that a click on the current star clears the rating is only in a code comment, not in the interface. Low."
+  }
+ },
+ {
+  "id": "database-select-list-silent",
+  "title": "Moving through an open select says nothing to screen readers",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/select.tsx:300",
+   "components/select.tsx:413",
+   "components/option-picker.tsx:612"
+  ],
+  "now": "The styled list is aria-hidden and the native select keeps the focus. Arrow keys in the open list only change the visual highlight; the native value changes on Enter. Nothing is announced on the way. In the option picker aria-selected marks the highlighted entry, so the chosen option is only shown by a hidden tick.",
+  "impact": "Screen reader users press Enter without knowing what they choose. This concerns every select in filters, view settings and property settings.",
+  "fix": "Announce the highlighted entry, either with a small live region or as a real listbox with aria-activedescendant. In the option picker, set aria-selected for the chosen option.",
+  "checked": "Read keyDown, choose() and the portal of Select, and the listbox of the option picker. Not heard with a real screen reader.",
+  "confidence": "needs-check",
+  "tryIt": "With NVDA or VoiceOver on desktop: focus \"Group by\" in the view settings, press Enter, then arrow down several times and listen. Then Enter and hear the value.",
+  "area": "database",
+  "verifier": {
+   "id": "database-select-list-silent",
+   "verdict": "confirmed",
+   "reason": "components/select.tsx: keyDown calls preventDefault and only moves the highlighted entry (setActive); the native select's value changes first in choose(); the open list is in a portal with aria-hidden=\"true\" (413) and there is no live region, so nothing is said while moving. Touch uses the system picker and is not affected. components/option-picker.tsx:612 sets aria-selected on the highlighted instead of the chosen entry, the chosen one is marked only by an aria-hidden tick. Two separate small fixes. Medium; the actual speech output was not heard."
+  }
+ },
+ {
+  "id": "dbviews-16",
+  "title": "Scales, stars and colour choices say \"radio button\" but do not react to the arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/form-questions.tsx:115",
+   "components/survey-runner.tsx:390",
+   "components/survey-runner.tsx:412",
+   "components/cell-input.tsx:298",
+   "components/survey-builder.tsx:582",
+   "components/database-vocabulary.tsx:101"
+  ],
+  "now": "Buttons with role=\"radio\" in a radiogroup: each one is its own Tab stop and arrow keys do nothing. A survey with ten NPS questions has 110 Tab stops. The same pattern sits in other areas (image annotator, icon library, whiteboard export, clip recorder, messenger settings).",
+  "impact": "Screen readers tell people to use the arrow keys, which do nothing; keyboard users press Tab eleven times per question in public surveys.",
+  "fix": "One shared radio row with a single Tab stop and arrow keys. Segmented in components/ink/panel-parts.tsx already is one; move it to the shared parts and use it here.",
+  "tryIt": "Public survey with an NPS question: Tab into the scale, press arrow right.",
+  "checked": "Every role=\"radio\" in components/, their key handlers, panel-parts.tsx:8-37 as the pattern that works.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-16",
+   "verdict": "confirmed",
+   "reason": "components/form-questions.tsx:115-131, survey-runner.tsx:390-430, cell-input.tsx:285-310, survey-builder.tsx:580-584 and database-vocabulary.tsx:101ff use buttons with role=radio, without a key handler and without a roving tabindex. ink/panel-parts.tsx:8-37 (Segmented) is the working pattern. Fix note: in scales and stars a click on the chosen value clears it, which Segmented cannot do, so the shared radio row needs that option. Single choice, yes/no and matrix questions already use native radios and are not affected."
+  }
+ },
+ {
+  "id": "dbviews-17",
+  "title": "Tabs in the survey builder, workflow and sheet viewer have no arrow keys",
+  "kind": "inconsistency",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/survey-builder.tsx:336",
+   "components/workflow/workflow-view.tsx:209",
+   "components/sheet-viewer-dialog.tsx:351"
+  ],
+  "now": "role=\"tablist\" with role=\"tab\" buttons, each a Tab stop, no arrow keys. Survey builder and sheet viewer have no tabpanel or aria-controls either. The settings tabs (components/settings/settings-tabs.tsx) do all of it.",
+  "impact": "The announced tab list behaves differently from the one in the settings; a file with 20 sheets has 20 Tab stops.",
+  "fix": "Use the settings tabs' key handling in one shared component, with aria-controls and tabpanel.",
+  "tryIt": "Open a workflow, focus the tab \"Editor\", press arrow right.",
+  "checked": "The three tab lists and settings-tabs.tsx.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-17",
+   "verdict": "confirmed",
+   "reason": "components/survey-builder.tsx:326-338, components/workflow/workflow-view.tsx:209-227 and components/sheet-viewer-dialog.tsx:346-360 have role=tab buttons with no arrow keys and no roving tabindex. The workflow has tabpanel and aria-controls, the other two do not, as the finding says. settings/settings-tabs.tsx does all of it. Same family as dbviews-16 (custom roles without their keys). Low fits."
+  }
+ },
+ {
+  "id": "dbviews-18",
+  "title": "Month view: the day number creates a record but is only called \"14\"",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/database-calendar.tsx:989",
+   "components/database-calendar.tsx:718"
+  ],
+  "now": "On wide screens the day number is a button that creates a record on that day. Its name is only the number. Without the right to edit it is still a focusable button that does nothing. The right text exists already: addTo(day).label \"Neuer Eintrag am Montag, 14. Dezember\", used elsewhere in the same view.",
+  "impact": "A screen reader user who presses \"14\" to see the day creates an empty record. Sighted people get no hint either (no tooltip). Viewers tab through 42 dead buttons.",
+  "fix": "With rights: aria-label and title from addTo(day).label. Without rights: plain text (or time element) instead of a button.",
+  "tryIt": "Calendar, month, wide window: Tab to a day number and press Enter. A record is created.",
+  "checked": "Button at 989-1003, both branches of onClick, addTo at 718-723.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-18",
+   "verdict": "confirmed",
+   "reason": "components/database-calendar.tsx:988-1001: the button's only content is the day number, with no aria-label or title. When not compact it runs canEdit && onCreate(...), so without rights it is a focusable button that does nothing. addTo() at :717-723 already has the text ('Neuer Eintrag am ...'). Fix note: the compact (phone) button chooses the day and must keep its own meaning and aria-pressed. Browser specs that find the day by its number would need a look."
+  }
+ },
+ {
+  "id": "dbviews-19",
+  "title": "Workflow templates are announced as list items instead of buttons",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/workflow/start.tsx:97",
+   "components/notebook/sticker-panel.tsx:167"
+  ],
+  "now": "<button role=\"listitem\"> inside role=\"list\": the role replaces that of the button.",
+  "impact": "A screen reader reads \"list item\" and does not say that it can be pressed; the templates are missing in the list of buttons (WCAG 4.1.2).",
+  "fix": "<ul><li><button>, or drop the two roles.",
+  "tryIt": "New workflow, start page, inspect a template in the accessibility tree.",
+  "checked": "All role=\"listitem\" on buttons in components/ (these two).",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-19",
+   "verdict": "confirmed",
+   "reason": "components/workflow/start.tsx:97 and components/notebook/sticker-panel.tsx:167 are <button role=\"listitem\">, and these are the only two in components/. The explicit role replaces that of the button (WCAG 4.1.2). Keyboard and mouse still work."
+  }
+ },
+ {
+  "id": "dbviews-28",
+  "title": "Donut chart: white values on light segments are hardly readable",
+  "kind": "bug",
+  "category": "contrast-visual",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:13391",
+   "components/database-chart.tsx:249",
+   "lib/database-chart.ts:152"
+  ],
+  "now": "The values inside the segments are always white. Contrast on the pastel palette is 1.9 to 2.8, on the light steps of \"mono\" less than 2, on \"warm\" down to 2.8; even the default palette has 3.8 on two colours. axe cannot judge text in an SVG.",
+  "impact": "With the pastel palette and \"Werte anzeigen\" the numbers cannot be read (WCAG 1.4.3 asks for 4.5).",
+  "fix": "Pick a dark or white text per segment by its luminance.",
+  "tryIt": "Chart, type donut, palette Pastel, show values.",
+  "checked": "CSS fill white, segment fill colors[i % length], contrast calculated for the palettes.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-28",
+   "verdict": "confirmed",
+   "reason": "app/globals.css:13391-13394 fill: white at 12 px and weight 600 (:13160-13164), so 4.5:1 applies. components/database-chart.tsx:44-45 and :248-262 fill the segments from chartPalettes. I calculated white on each colour in lib/database-chart.ts:128-172. pastel 1.85 to 2.75, mono 1.29 to 3.5 on its five lighter steps, warm down to 2.76, cool down to 3.41, default 3.78 to 4.43 on six of eight colours. So it is wider than 'two colours' in the default palette. The values are also in the segment's name and the value table, so medium fits. Choosing the darker or lighter text per segment works."
+  }
+ },
+ {
+  "id": "dbviews-31",
+  "title": "Buttons in rows that all have the same name",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/database-automations.tsx:205",
+   "components/database-automations.tsx:237",
+   "components/database-sprints.tsx:212",
+   "components/workflow/config-form.tsx:972",
+   "components/workflow/canvas.tsx:176"
+  ],
+  "now": "Every automation rule has \"Bearbeiten\" and \"Löschen\", every sprint record \"Verschieben nach\", every recipient \"Entfernen\", every connection \"Knoten dazwischen einfügen\". Elsewhere in the same files the name is included (\"Sprint 4 löschen\", tag picker).",
+  "impact": "With a screen reader one cannot tell which rule \"Löschen\" removes, and it removes at once.",
+  "fix": "Add the name of the rule, record, person or the two nodes.",
+  "tryIt": "Automations with three rules: list the buttons in the accessibility tree.",
+  "checked": "The labels in the listed lines and their neighbours.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-31",
+   "verdict": "confirmed",
+   "reason": "components/database-automations.tsx:205 'Bearbeiten' and :234 'Löschen' have no rule name, while the canvas button between them (:212) has it. components/database-sprints.tsx:212 'Verschieben nach' has no record. components/workflow/config-form.tsx:972 'Entfernen' has no recipient. components/workflow/canvas.tsx:176 has one fixed text for every connection, although the edge's own ariaLabel a few lines above names both nodes. Low fits."
+  }
+ },
+ {
+  "id": "dbviews-32",
+  "title": "Survey builder: accent colours are read out by their key, the welcome text has no visible label",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/survey-builder.tsx:582",
+   "components/survey-builder.tsx:556"
+  ],
+  "now": "The colour buttons have aria-label={a}, that is \"blue\" or \"violet\" also in German, French and Chinese, and no tooltip. The text area for the welcome text has only an aria-label; without a placeholder it is an empty box between two fields with one.",
+  "impact": "Wrong language for screen readers; sighted people have to guess what the empty box is for.",
+  "fix": "colorLabel(…) as in the vocabulary (database-vocabulary.tsx:104), and a visible label or placeholder.",
+  "tryIt": "Survey builder, tab \"Einstellungen\", switch on the welcome page.",
+  "checked": "Both places and the vocabulary's colour names.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-32",
+   "verdict": "confirmed",
+   "reason": "components/survey-builder.tsx:580-584: aria-label={a} with the keys blue, violet, green and so on, and no title. :556: the welcome textarea has only an aria-label, between two inputs that have placeholders (:555, :557). The vocabulary's colorLabel is the pattern to reuse. The textarea is correctly named for screen readers, so there the problem is only a visual one."
+  }
+ },
+ {
+  "id": "dbviews-33",
+  "title": "Workflow: \"Liste/Fläche\" button changes its name and its pressed state",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/workflow/workflow-view.tsx:523"
+  ],
+  "now": "In the list view the button is called \"Fläche\" and has aria-pressed=true, so it is read as \"Fläche, pressed\" although the canvas is not shown.",
+  "impact": "The state is the opposite of what is said.",
+  "fix": "Drop aria-pressed (the label names the action), or keep one label.",
+  "tryIt": "Workflow, press \"Liste\", inspect the button.",
+  "checked": "Label and aria-pressed in lines 523-525.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-33",
+   "verdict": "confirmed",
+   "reason": "components/workflow/workflow-view.tsx:523-525: aria-pressed={view === 'list'} while the label switches from 'Liste' to 'Fläche', so in the list view it reads as 'Fläche, pressed'. Dropping aria-pressed is enough."
+  }
+ },
+ {
+  "id": "daily-equal-names",
+  "title": "The same control has the same name in every row",
+  "kind": "improvement",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/time-report.tsx:429",
+   "components/scheduling/meeting-view.tsx:482",
+   "components/scheduling/meeting-view.tsx:493",
+   "components/scheduling/meeting-view.tsx:571",
+   "components/scheduling/invitation-answer.tsx:94",
+   "components/appointments/one-time-links.tsx:104",
+   "components/contact-duplicates.tsx:98",
+   "components/dashboard-view.tsx:273",
+   "components/contacts.tsx:781"
+  ],
+  "now": "In the time report every row's select is called \"Billing status\" (up to 1,000 of them). In the vote on a time every select is \"Your vote\" and every button \"Take this time\". \"Remove\" for each guest, \"Withdraw\" for each one-time link, \"Tile menu\" for each tile and the copy buttons of the address book do not say what they belong to. When merging contacts, the radios of a property are named only by the value, often \"(empty)\", not by the property. Sibling lists do it right (\"Hand over: Anna\", \"Hourly rate for X\").",
+  "impact": "With a screen reader or voice control one cannot tell the rows apart; in the vote one does not hear which time one votes for.",
+  "fix": "Add the row to the name: \"Your vote: Monday, 10:00\", \"Remove: Anna\", \"Tile menu: Revenue\". In contact-duplicates give every row role=radiogroup named by the property. The tile button also needs aria-haspopup and aria-expanded.",
+  "checked": "Read each control and its surroundings for aria-label, aria-labelledby and group names; SettingsRow does not name controls inside it.",
+  "tryIt": "Open a meeting with a vote and list the form fields in a screen reader: \"Your vote\" several times.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-equal-names",
+   "verdict": "confirmed",
+   "reason": "components/time-report.tsx:429 (up to LIST_LIMIT 1000 rows, lib/time-report.ts:33/:344), components/scheduling/meeting-view.tsx \"Your vote\" (~:482), \"Take this time\" (~:493) and \"Remove\" (~:571), components/scheduling/invitation-answer.tsx:94, components/appointments/one-time-links.tsx:104, components/dashboard-view.tsx:273 (no aria-haspopup or aria-expanded either), copy buttons in components/contacts.tsx:781. SettingsRow (components/settings-dialog.tsx, ~:222-252) puts its label in a plain span and names no control unless htmlFor is given. components/contact-duplicates.tsx: the radios of a property are labelled only by the value (\"(empty)\"), while the property name is a separate span; the outer role=group is \"Choose values\" for all of them. Improvement, medium."
+  }
+ },
+ {
+  "id": "daily-radio-keys",
+  "title": "Filters announced as radio buttons do not work like radio buttons",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/inbox.tsx:470",
+   "components/media-library.tsx:274",
+   "components/media-library.tsx:296",
+   "components/media-picker.tsx:114",
+   "components/home/home-editor.tsx:1253",
+   "components/home/home-editor.tsx:1260",
+   "components/home/home-editor.tsx:1269",
+   "components/home/home-editor.tsx:669"
+  ],
+  "now": "These groups have role=radiogroup with buttons role=radio, but no arrow keys, and each button is a Tab stop. A screen reader announces \"radio button, 1 of 4\" and the arrow keys then do nothing. The native radios of the home editor's Choice have no `name`, so the browser does not see them as one group either.",
+  "impact": "The announced operation does not work; the way through the colours and gradients of the home page is long.",
+  "fix": "Either role=group with aria-pressed, as folder-view and collection-view do, or roving tabindex with arrow keys in one shared component. Give the native radios a common name (useId).",
+  "checked": "Read every group: no onKeyDown, no tabIndex; Choice's input has only type, checked and onChange.",
+  "tryIt": "Inbox: Tab to \"All\", press the right arrow: nothing. Home, Edit, settings of a widget with a choice: every option is a Tab stop.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-radio-keys",
+   "verdict": "confirmed",
+   "reason": "components/inbox.tsx:470, components/media-library.tsx:274 and :296, components/media-picker.tsx:114 and components/home/home-editor.tsx:1253/1260/1269: role=radiogroup with role=radio buttons, no onKeyDown, no tabIndex, and no global handler for radio groups. Choice in home-editor.tsx (~:664-679) has native radios without `name`. The shared component asked for already exists: Segmented in components/ink/panel-parts.tsx:12-60 (one Tab stop, arrow keys); new-page-dialog.tsx:222 has its own. 40 component files contain role=\"radio\" and only some have arrow keys, so it is worth doing once for all. Low, improvement."
+  }
+ },
+ {
+  "id": "daily-home-colour-names",
+  "title": "Home page colours are named by their hex code, one field only in German",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/home/home-editor.tsx:1255",
+   "components/journal-parts.tsx:718"
+  ],
+  "now": "The colour swatches of the home page's header have aria-label={color}, so a screen reader reads \"#3b82f6\"; the gradients beside them have names and a tooltip. The field for the calendar address in the journal settings has the fixed German name \"iCal-Adresse\" in every language.",
+  "impact": "Choosing a colour is guesswork without sight; the English interface has a German field name.",
+  "fix": "Name the colours as with gradientName and add the title; put the field's name through t(\"iCal-Adresse\", \"iCal address\").",
+  "checked": "Read both places; a search over the area found no other untranslated attribute.",
+  "tryIt": "Home, Edit, appearance: inspect the first swatch's accessible name.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-home-colour-names",
+   "verdict": "confirmed",
+   "reason": "components/home/home-editor.tsx:1255 aria-label={color} with the hex values of COLORS (:1217, for example #dce7f5) and no title, while the gradients in :1262 have names and a title. components/journal-parts.tsx:718 has the fixed aria-label=\"iCal-Adresse\" without t(). Low, bug."
+  }
+ },
+ {
+  "id": "daily-ldap-tree",
+  "title": "The directory's tree is announced as a tree but has no tree keys",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/contacts.tsx:593",
+   "components/contacts.tsx:425",
+   "components/contacts.tsx:437"
+  ],
+  "now": "The units have role=tree, treeitem and group, but no treeitem can be focused; each row has two buttons as Tab stops and the arrow keys do nothing. \"Expand\" and \"Collapse\" do not name the unit, and the loading and error lines are plain list items inside role=group.",
+  "impact": "Screen readers switch to tree operation and get stuck; a big directory is a long row of Tab stops.",
+  "fix": "Either plain nested lists with aria-expanded on the toggle and the unit in its name, or a real tree with one Tab stop and arrow keys as in the sidebar.",
+  "checked": "Read UnitNode and its caller: no tabIndex and no onKeyDown.",
+  "tryIt": "Contacts database, add from LDAP: Tab into the units and use the arrow keys.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-ldap-tree",
+   "verdict": "confirmed",
+   "reason": "components/contacts.tsx:593 role=tree and UnitNode (~:424-450) role=treeitem without tabIndex or any key handler; each row has two buttons as Tab stops; \"Expand\"/\"Collapse\" do not name the unit (:427); the loading and error lines are plain <li> inside role=group. The page tree in workspace-app.tsx (~:5966-5990) shows the working pattern. Everything can still be reached with Tab, so improvement, low fits. Plain nested lists with aria-expanded on the toggle are the smaller fix."
+  }
+ }
+]

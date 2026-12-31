@@ -1,0 +1,74 @@
+[
+ {
+  "id": "talk-jump-to-latest",
+  "title": "No way to the newest message after scrolling up",
+  "kind": "feature",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/chat/chat-conversation.tsx:601"
+  ],
+  "now": "When one has scrolled up, new messages arrive below without a sign in the conversation. The way down is by scrolling only.",
+  "impact": "In busy channels one misses that somebody answered, above all on phones.",
+  "fix": "A small button \"New messages\" or \"To the latest\" above the composer while atEnd is false. It needs the maintainer's yes.",
+  "checked": "Read the scroll handling (atEnd, observer); no such button exists.",
+  "confidence": "certain",
+  "tryIt": "Scroll up in a channel and let a second person write.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-jump-to-latest",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-conversation.tsx:601 onScroll only keeps the ref atEnd; when one has scrolled up, new messages arrive without a sign and nothing leads back to the end. No such button in components/chat. It is a feature (low) and needs the maintainer's yes before it is built."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "database-checklist-items-fixed",
+  "title": "Items of a checklist property cannot be removed or renamed",
+  "kind": "improvement",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/cell-input.tsx:460",
+   "components/cell-input.tsx:484"
+  ],
+  "now": "The editor of the property type \"Checklist\" can tick items and add new ones with Enter. There is no way to delete an item or fix a typo, and text left in the field without Enter is dropped silently.",
+  "impact": "A mistyped item stays in the record for good, unless one removes the whole property or uses the API.",
+  "fix": "Make each item's text editable, with a ✕ (\"Remove item …\") and removal by emptying it. Take over the typed text on blur, too.",
+  "checked": "Read the editor and searched for other places that write checklist items (none in components). The type is offered in the property dialog (fieldNames).",
+  "confidence": "certain",
+  "tryIt": "Add a property of type checklist, add an item with a typo in a record, and try to correct it.",
+  "area": "database",
+  "verifier": {
+   "id": "database-checklist-items-fixed",
+   "verdict": "confirmed",
+   "reason": "components/cell-input.tsx:460-502: items can only be ticked and added with Enter; there is no way to rename, remove or reorder them, and text in the new-item field that is not confirmed with Enter is dropped. The new-item field has only a placeholder as its name, add an aria-label with the fix. Improvement, medium."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ },
+ {
+  "id": "talk-call-popover-phone",
+  "title": "\"React\" and \"More\" in a call are floating boxes on phones, not sheets",
+  "kind": "inconsistency",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "app/calls.css:932",
+   "components/calls/call-panel.tsx:497",
+   "components/calls/call-panel.tsx:562"
+  ],
+  "now": "Both menus are absolutely placed boxes above the bar at every width, without a title and with emoji cells of 38 px.",
+  "impact": "The rule says that on phones menus are sheets from the bottom with a real title and 44 px targets. Every other menu here already is one.",
+  "fix": "Render them through the shared menu sheet (components/menu-sheet.tsx) on phones.",
+  "checked": "Read ReactMenu and MoreMenu in call-panel.tsx and all rules for .call-popover.",
+  "confidence": "certain",
+  "tryIt": "Phone width, in a call tap the smiley, then ⋯.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-call-popover-phone",
+   "verdict": "confirmed",
+   "reason": "app/calls.css:932 .call-popover is an absolutely placed box at every width with no phone rule; components/calls/call-panel.tsx:497/562 render role=menu with an aria-label but no visible title; emoji cells are 38 px. The maintainer's rule asks for sheets with a title and 44 px on phones."
+  },
+  "decision": "The maintainer said yes on 2026-12-31: build it."
+ }
+]

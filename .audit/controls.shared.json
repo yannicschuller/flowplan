@@ -1,0 +1,553 @@
+[
+ {
+  "id": "shell-select-silent",
+  "title": "The styled Select says nothing to screen readers while its list is open",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "high",
+  "where": [
+   "components/select.tsx:304",
+   "components/select.tsx:311",
+   "components/select.tsx:413",
+   "components/select.tsx:383"
+  ],
+  "now": "With the keyboard, Space, Enter and the arrow keys on the native <select> are prevented and open the app's own list. While it is open, the arrow keys only change the visual row (setActive). The list has aria-hidden=\"true\". The native select keeps its old value and has no aria-expanded or aria-activedescendant, and nothing is announced.",
+  "impact": "Blind keyboard users on a computer hear neither that a list opened nor which option they are on, and Enter then takes an option they never heard. This is every select of the app (share dialog, move dialog, space manager, collection editor, settings, databases). Typing a letter while the list is closed still works natively, but only for people who know the option's name.",
+  "fix": "Keep the native select as the base and make the open list readable: drop aria-hidden, give the list role=listbox with option ids, set aria-expanded, aria-controls and aria-activedescendant on the select while it is open. If screen readers ignore that on a native select, put the active option's label in the existing polite live region (announce()) on each move.",
+  "checked": "Read select.tsx completely: keyDown (preventDefault for Space, Enter and arrows, setActive, choose), the render of the list (aria-hidden) and the native select's props (no aria attributes for the list). No live region in the component. DESIGN.md calls the native select the base for screen readers, so the silence is not intended.",
+  "confidence": "certain",
+  "tryIt": "Computer with a screen reader (NVDA or VoiceOver): a database page's share dialog or Settings, Tab to a select, press Enter, press Arrow down several times: nothing is read. Without a screen reader: inspect the open .fp-select-list, it has aria-hidden=true and the select's value does not change.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-select-silent",
+   "verdict": "confirmed",
+   "reason": "components/select.tsx:304-350: keyDown calls preventDefault on Space, Enter and the arrows and only does setActive; the drawn list is aria-hidden=\"true\" (:413). The native select gets no aria-expanded or aria-activedescendant and there is no live region, so nothing is spoken while moving. bug/high is right. On the fix: aria-activedescendant on a native select is probably ignored by browsers, so a spoken line is the safe way. announce() is not shared yet; it is a private function in components/workspace-menu-list.tsx:36 and must move first. Touch, and a click without a pointer press, still open the native picker."
+  }
+ },
+ {
+  "id": "shell-nav-current",
+  "title": "The main navigation and favourites show the current place only by colour",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/workspace-app.tsx:7315",
+   "components/workspace-app.tsx:7328",
+   "components/workspace-app.tsx:7366",
+   "components/workspace-app.tsx:7380",
+   "components/workspace-app.tsx:7066",
+   "components/workspace-app.tsx:7084",
+   "components/workspace-app.tsx:7117",
+   "components/workspace-app.tsx:7358"
+  ],
+  "now": "Home, Meetings, Inbox, My tasks and all favourites get only the class \"selected\". Library, collections, the sidebar's tool row and the inbox button of the plain theme set aria-current=\"page\".",
+  "impact": "Screen reader users hear which place is open for some entries of the same list and not for the others.",
+  "fix": "aria-current={selected ? \"page\" : undefined} on these buttons and links, as on the Library button beside them.",
+  "checked": "homeButton, meetingsButton, mainNav and the favourites list completely; all aria-current uses in workspace-app.tsx, sidebar-tools.tsx and collections-nav.tsx. axe does not report a missing aria-current.",
+  "confidence": "certain",
+  "tryIt": "Open Inbox, inspect the Inbox button in the sidebar: no aria-current. Open Library: there it is.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-nav-current",
+   "verdict": "confirmed",
+   "reason": "workspace-app.tsx: Home 7315, Meetings 7328, inbox 7366, tasks 7380 and the favourites 7066, 7084, 7117 only get the class `selected`. Library 7358, the plain inbox 7626, sidebar-tools.tsx:132 and 241 and collections-nav.tsx:90 set aria-current. The fix is one attribute per entry with no side effects. Low would also be a fair severity, since the page heading says where one is."
+  }
+ },
+ {
+  "id": "shell-topbar-state",
+  "title": "Top bar: favourite, comments and reading mode do not tell their state, or tell it twice",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/workspace-app.tsx:8568",
+   "components/workspace-app.tsx:8543",
+   "components/workspace-app.tsx:8528"
+  ],
+  "now": "The star is always called \"Favourite\" and shows its state only by a filled symbol. The comments button opens and closes the panel without aria-expanded or aria-pressed. The reading mode button changes its name to \"Edit\" and has aria-pressed=true at the same time, so it reads \"Edit, pressed\" while the page cannot be edited. The follow button between them does set aria-pressed.",
+  "impact": "Screen reader users cannot tell whether a page is a favourite or the comments are open, and hear the opposite of the truth for reading mode. Sighted users get the tooltip \"Favourite\", which does not say what a click does.",
+  "fix": "Star: aria-pressed with a constant name, tooltip \"Add to favourites\" / \"Remove from favourites\" as in the menus. Comments: aria-expanded={comments}. Reading mode: either the changing label without aria-pressed, or a constant \"Reading mode\" with aria-pressed.",
+  "checked": "The whole block 8515 to 8600 of the top bar and FollowButton in page-activity.tsx:67. All aria-pressed uses in workspace-app.tsx.",
+  "confidence": "certain",
+  "tryIt": "Open a page, mark it as favourite, inspect the star: same name, no aria-pressed. Switch reading mode on: the button is named \"Edit\" with aria-pressed=true.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-topbar-state",
+   "verdict": "changed",
+   "reason": "workspace-app.tsx:8568: the star has the title 'Favorit' in both states and no aria-pressed. 8543: the comments button has neither aria-expanded nor aria-pressed. 8528: the reading-mode button changes its label and also has aria-pressed, a double statement.",
+   "corrected": "Core right for all three buttons. The FollowButton named as the good example has the same double statement: components/page-activity.tsx:66-67 changes the label ('Nicht mehr folgen' / 'Seite folgen') and sets aria-pressed. Fix it in the same change, and update tests/browser/page-activity.spec.ts:48-50, which asserts it. Severity is low to medium: the star's action works, only its state is not spoken."
+  }
+ },
+ {
+  "id": "shell-icon-button-readonly",
+  "title": "The large page icon is a button \"Change page icon\" even when the page cannot be edited",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/page-chrome.tsx:151",
+   "components/workspace-app.tsx:9345",
+   "components/workspace-app.tsx:9688",
+   "components/split-pane.tsx:358"
+  ],
+  "now": "PageHeader always draws the icon as a button with that tooltip and calls onIcon?.(). The callers leave onIcon out for readers, read-only pages and reading mode, so the button does nothing.",
+  "impact": "A focus stop and a tooltip that promise something and do nothing, on every page for everyone who only reads.",
+  "fix": "Without onIcon render a plain <span className=\"large-page-icon\"> with the PageIcon. The \"Add icon\" button below already depends on onIcon.",
+  "checked": "PageHeader and its callers (onIcon only with `editable`), the CSS for .large-page-icon (no rule that hides or disables it).",
+  "confidence": "certain",
+  "tryIt": "Switch a page with an icon to reading mode, click the large icon or Tab to it and press Enter: nothing happens, the tooltip says \"Change page icon\".",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-icon-button-readonly",
+   "verdict": "confirmed",
+   "reason": "components/page-chrome.tsx:151 always renders <button title=\"Seitensymbol ändern\" onClick={() => onIcon?.()}>. The callers pass undefined when the page cannot be edited (workspace-app.tsx:9349 and 9691, split-pane.tsx:358), and no CSS disables it. Readers get a focusable button that promises a change and does nothing. The .large-page-icon rule (app/globals.css:~2192) sets layout for the class, not the element, so a span/div with the same class works."
+  }
+ },
+ {
+  "id": "shell-radiogroups",
+  "title": "Choices built as radio buttons do not react to the arrow keys and take one Tab stop each",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/command-palette.tsx:750",
+   "components/tag-look-dialog.tsx:56",
+   "components/tag-look-dialog.tsx:66",
+   "components/share-target.tsx:124"
+  ],
+  "now": "The search filter (All, Documents, Databases …, up to 7) and the tag colours are buttons with role=\"radio\" in a radiogroup, without roving tabindex or arrow keys. In the tag dialog every swatch is also disabled while a colour is saved, so the focus drops to the body after each choice.",
+  "impact": "Screen readers announce a radio group and tell people to use the arrows, which do nothing. Keyboard users press Tab seven times to get past the filter to the results' other filters.",
+  "fix": "Use the pattern of new-page-dialog.tsx (its `arrows` handler and one tabIndex 0). In the tag dialog use aria-disabled instead of disabled while saving.",
+  "checked": "Both components and their key handling; no global handler for role=radio; new-page-dialog.tsx:283 to 305 has the working pattern. The same markup stands in several places outside this area (whiteboard panels, messenger-settings.tsx:400, clip-recorder.tsx:232).",
+  "confidence": "certain",
+  "tryIt": "⌘K, Tab to \"All\", Arrow right: nothing. Open a tag, change its colour with Space, then press Tab: the focus is no longer in the swatches.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-radiogroups",
+   "verdict": "changed",
+   "reason": "command-palette.tsx:750, tag-look-dialog.tsx:56 and share-target.tsx:124 use role=\"radio\" with no arrow keys and no roving tabindex. The pattern exists in new-page-dialog.tsx:222 and 278-305.",
+   "corrected": "Bug/low is right; all options stay reachable by Tab, so only the promised arrow keys are missing. It is not limited to these three: by search, about 28 of 40 files with role=\"radio\" have no key handling (for example media-library, look-pickers, page-reminder, survey-builder, database-vocabulary, whiteboard/export-dialog), so a shared helper is worthwhile. The claimed focus loss through disabled={busy} depends on the browser and cannot be settled from the code."
+  }
+ },
+ {
+  "id": "shell-value-buttons",
+  "title": "Password and expiry buttons in the share dialogs are called only \"None\" and \"Never\"",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/share-dialog.tsx:469",
+   "components/space-publish-dialog.tsx:249"
+  ],
+  "now": "The button's text is the value. Its label (\"Password\", \"Expires\") is attached with aria-describedby, so it is a description, not the name.",
+  "impact": "In a list of buttons, with speech control or with descriptions switched off, there are two buttons \"None\" and \"Never\" without a hint of what they belong to. axe is content because a name exists.",
+  "fix": "Give the button an id and set aria-labelledby=\"{id}-{key} {button id}\": \"Password None\". In the publish dialog also add the caret the share dialog shows.",
+  "checked": "Both blocks (share-dialog.tsx 450 to 478, space-publish-dialog.tsx 232 to 256) and the switch rows beside them, which use aria-labelledby.",
+  "confidence": "certain",
+  "tryIt": "Share dialog, tab Web, publish, inspect the expiry button's accessible name: \"Never\".",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-value-buttons",
+   "verdict": "confirmed",
+   "reason": "components/share-dialog.tsx:469 and components/space-publish-dialog.tsx:249 show a button whose only name is its value ('Nie' / 'Ohne'); the row's label is not part of the name. There is a third place with the same build: components/record-share-dialog.tsx:~222-232. No browser spec looks these buttons up by that name, so adding the row's label to the name breaks nothing."
+  }
+ },
+ {
+  "id": "shell-trash-names",
+  "title": "Trash: the buttons of several rows do not say what they restore or delete",
+  "kind": "inconsistency",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/trash-view.tsx:216",
+   "components/trash-view.tsx:351",
+   "components/trash-view.tsx:363",
+   "components/trash-view.tsx:197",
+   "components/trash-view.tsx:461"
+  ],
+  "now": "\"Delete permanently\" names the page or file in its aria-label for pages and files, but not for records and spaces. \"Restore\" names nothing in any row.",
+  "impact": "Going from button to button, a screen reader reads \"Restore, Delete permanently, Restore, Delete permanently\". For the irreversible one it matters most.",
+  "fix": "The aria-label of the page rows for the other rows as well, and one for \"Restore\" (\"Restore “…”\").",
+  "checked": "All four kinds of rows in trash-view.tsx.",
+  "confidence": "certain",
+  "tryIt": "Trash with a deleted record and a space: inspect the names of the row buttons.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-trash-names",
+   "verdict": "confirmed",
+   "reason": "components/trash-view.tsx: page (~:221) and file delete have an aria-label with the name; the record's (:363) and the space's (~:197) do not, and no 'Restore' button names its item. tests/browser/trash.spec.ts:46 already relies on the pattern '„X“ endgültig löschen'. When Restore gets a label, keep the visible word in it (WCAG 2.5.3)."
+  }
+ },
+ {
+  "id": "shell-split-panel-name",
+  "title": "Split view: the tab panels of the other frames have no name",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/split-pane.tsx:540",
+   "components/split-pane.tsx:609",
+   "components/workspace-app.tsx:9996",
+   "components/workspace-app.tsx:9231"
+  ],
+  "now": "The main frame's tabpanel has aria-labelledby with its active tab. The panels of the further frames have role=\"tabpanel\" and an id, but neither aria-labelledby nor aria-label.",
+  "impact": "Moving into the panel, a screen reader says \"tab panel\" without the page's name. The surrounding section does have one, so it is a small matter.",
+  "fix": "Pass the active tab's id to the three places and set aria-labelledby={`tab-${frame.active}`} as in the main frame.",
+  "checked": "All role=tabpanel uses in split-pane.tsx and workspace-app.tsx.",
+  "confidence": "certain",
+  "tryIt": "Open a page in split view, inspect .split-pane-scroll of the right frame.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-split-panel-name",
+   "verdict": "confirmed",
+   "reason": "The main frame's panel has aria-labelledby={`tab-${frames[0].active}`} (workspace-app.tsx:9231). The panels of further frames have role=\"tabpanel\" and an id but no name: split-pane.tsx:540 and :609, and the chat pane at workspace-app.tsx:9996. The tabs already have the id `tab-${tab.id}` (frame-tabs.tsx:949) and point to the panel with aria-controls. The surrounding section has an aria-label ('Geteilte Ansicht: …', split-pane.tsx:524), so a name is nearby and low is right. The fix is to pass the frame's active tab id to all three; `frame` is at hand where they are built (workspace-app.tsx:9965ff). The centre pane (split-pane.tsx:540) has no tabpanel role and must stay without."
+  }
+ },
+ {
+  "id": "parts-file-label-keyboard",
+  "title": "Upload buttons made from a label with a hidden file input cannot be reached by keyboard",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/icon-image-picker.tsx:61",
+   "components/setup-restore.tsx:258",
+   "components/settings/admin/storage.tsx:356",
+   "components/settings/admin/settings-file.tsx:148",
+   "components/settings/admin/limits-file.tsx:210",
+   "components/settings/user/data.tsx:49",
+   "components/settings/user/slack-import.tsx:125",
+   "components/saved-templates.tsx:317",
+   "components/marketplace.tsx:558",
+   "components/marketplace.tsx:700",
+   "components/citation-dialog.tsx:169"
+  ],
+  "now": "The button is a <label class=\"button\"> around <input type=\"file\" hidden>. Neither the label nor the hidden input takes the focus.",
+  "impact": "Without a mouse one cannot upload an icon image, restore a backup during setup, import data, settings, templates or citations. Tab skips the button.",
+  "fix": "Use the pattern of components/cover-picker.tsx: a visually hidden (sr-only) input plus the ring from .file-pick:has(> input:focus-visible) > label.button (app/globals.css:14176). components/cell-input.tsx and clipper-settings.tsx already do it.",
+  "checked": "Listed every type=file input in a label and read each place: these use the hidden attribute and have no second button that opens the file dialog.",
+  "confidence": "certain",
+  "tryIt": "Page icon, then the tab with own images, and press Tab: the focus goes past 'Upload image'. Same in Settings, Data.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-file-label-keyboard",
+   "verdict": "changed",
+   "reason": "All eleven places read: each is a <label class=\"button\"> without tabIndex around <input type=\"file\" hidden>, with no second button (icon-image-picker.tsx:61, setup-restore.tsx:257, admin/storage.tsx:354, settings-file.tsx:146, limits-file.tsx:209, user/data.tsx:48, slack-import.tsx:124, saved-templates.tsx:317, marketplace.tsx:558 and 700, citation-dialog.tsx:169). No CSS or global handler makes these labels focusable. A comment in cell-input.tsx:1048 (#712) names the same defect as fixed only there. Bug and high are right: restoring a backup or uploading an icon image is impossible by keyboard.",
+   "corrected": "The finding holds; only the note on the pattern is wrong. cell-input.tsx:1050 uses a real <button> that clicks a hidden input, and clipper-settings.tsx:104 uses a label with tabIndex=0 and a key handler. Neither uses the sr-only input. The sr-only pattern is in cover-picker.tsx:407 with .file-pick (globals.css:14176), import-wizard.tsx:861 and collect-client.tsx. The simplest shared fix is a real button plus a hidden input."
+  }
+ },
+ {
+  "id": "parts-select-silent",
+  "title": "The shared Select says nothing to screen readers while one moves through its list",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "high",
+  "where": [
+   "components/select.tsx:89"
+  ],
+  "now": "Space, Enter or an arrow key opens a drawn list that is aria-hidden. Arrow keys, Home, End and typing only move a visual mark (with preventDefault). The native select keeps its old value, and there is no aria-activedescendant or live message. Typing looks at a single letter only.",
+  "impact": "With a screen reader every choice field in the app stays silent until Enter has already chosen something; one chooses blind.",
+  "fix": "Announce the marked option through lib/announce.ts, or make the list a real listbox with aria-activedescendant. Collect typed letters into a word, as native selects do.",
+  "checked": "Read select.tsx completely: the list's aria-hidden, the key handler, that value changes only on choosing, and that announce() is not used.",
+  "confidence": "certain",
+  "tryIt": "With VoiceOver or NVDA on, open Settings, Tab to a choice field, press Arrow down several times: nothing is read until Enter.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-select-silent",
+   "verdict": "changed",
+   "reason": "components/select.tsx: the list is aria-hidden (createPortal block). In keyDown, arrows, Home, End and letters call preventDefault and only setActive. The native select's selectedIndex changes only in choose() on Enter or Space. No aria-activedescendant, live region or announce() exists. Typing matches one letter (e.key.length === 1). There is no way round it by keyboard, because Space, Enter and both arrows on the closed select are taken as well. Bug and high are right for keyboard screen reader use. Touch is unaffected, since it opens the system picker.",
+   "corrected": "Only the fix needs care. aria-activedescendant on a native <select> is not reliably read, so making the list a real listbox means a different focus element. Announcing the marked option is the small fix, but lib/announce.ts makes a new region for each call after 50 ms and keeps it 3 s, so quick arrow presses would queue up. Reuse one region for the Select and replace its text. On opening, also announce the current option and the number of options."
+  }
+ },
+ {
+  "id": "parts-segmented-no-focus",
+  "title": "Segmented choices show no focus at all",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:33554",
+   "app/globals.css:33596",
+   "app/globals.css:50316",
+   "components/settings/user/appearance.tsx:454",
+   "components/onboarding.tsx:378",
+   "components/onboarding-admin.tsx:110",
+   "components/record-transfer.tsx:154",
+   "components/ai-picture.tsx:246",
+   "components/page-export.tsx:164",
+   "components/qr-labels.tsx:287",
+   "components/share-dialog.tsx:553",
+   "components/settings/user/notification-settings.tsx:214",
+   "components/settings/user/notification-sound-settings.tsx:65",
+   "components/whiteboard/ai-panel.tsx:492",
+   "components/study/import.tsx:152",
+   "components/study/anki-import.tsx:228"
+  ],
+  "now": "The radio inputs in .segmented lie over the label with opacity 0. The global focus ring is drawn on the invisible input, and there is no .segmented label:has(input:focus-visible) rule. The same holds for the target list in the transfer dialog (.transfer-target), the meeting date field (.meeting-date) and the file field of the study imports (.study-import-file).",
+  "impact": "Tabbing through Settings, Appearance (about 17 such groups), the first-run pages, export or share options, the focus disappears at each choice.",
+  "fix": "One shared rule: .segmented label:has(input:focus-visible), .transfer-target:has(input:focus-visible), .meeting-date:has(input:focus-visible), .study-import-file:has(input:focus-visible) { outline: 2px solid var(--blue); }. The single copies (.np-segmented, .sd-segmented, .my-tasks-filter, .home-mine-period, .settings-level-switch and others) can then go.",
+  "checked": "Evaluated all rules of app/*.css by script for selectors with focus or focus-within that match .segmented. Only the named variants have one, and the places listed use plain .segmented.",
+  "confidence": "certain",
+  "tryIt": "Settings, Appearance: press Tab repeatedly. At 'Theme', 'Font size' and the other rows of buttons nothing is marked, though the arrow keys change the choice.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-segmented-no-focus",
+   "verdict": "changed",
+   "reason": "app/globals.css:33554 sets .segmented input to opacity 0 over the label, so the global ring (globals.css:267) is drawn on an invisible element. A search of all app/*.css for :has(input:focus...) and focus-within finds rules only for named variants (np-, sd-segmented, notebook-paper-dialog, my-tasks-filter, home-mine-period, settings-level-switch, journal-completed). Nothing covers plain .segmented, .transfer-target (33596), .meeting-date (50316) or .study-import-file (app/study.css:932). appearance.tsx has 19 plain groups. Medium is right (WCAG 2.4.7).",
+   "corrected": "Same bug, with two wrong paths: the files are components/notification-settings.tsx:214 and components/notification-sound-settings.tsx:65, not settings/user/. More plain groups with the same defect: onboarding.tsx:414, whiteboard/ai-panel.tsx:829, notebook/custom-paper.tsx:144. In the English interface the example row is 'Text size', not 'Font size'. Segments made of buttons (whiteboard/export-dialog.tsx and others) already get the button ring."
+  }
+ },
+ {
+  "id": "parts-field-focus-contrast",
+  "title": "Focus on fields and choice fields is almost invisible in the light theme",
+  "kind": "bug",
+  "category": "contrast-visual",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:358",
+   "lib/workspace-theme.ts:186",
+   "app/option-colors.css:163",
+   "app/vocabulary.css:77",
+   "app/globals.css:18335"
+  ],
+  "now": "Fields and .fp-select remove the outline and show the focus as a pale border (--focus-border #8ab4f4) and a 3 px glow at 10 % (--focus-ring). In light the border has 2.05:1 to the page and 1.61:1 to the unfocused border; the glow has 1.17:1. Accent themes are derived the same way. Dark is fine (8.57:1). The option colour button, the vocabulary card and the whiteboard canvas (1.14:1) use the same faint marks.",
+  "impact": "A text field at least has a caret. In a choice field nothing recognisable says where the keyboard is.",
+  "fix": "Use a darker focus border in light (for example --blue) and in the derived accent themes. Give controls without a caret (.fp-select, .option-input-trigger, .vocabulary-preview, the whiteboard) the 2 px --blue outline that buttons have.",
+  "checked": "Computed the contrast from the tokens in light and dark, and read the derivation in lib/workspace-theme.ts (lightness 0.78, alpha 1a, also in light).",
+  "confidence": "certain",
+  "tryIt": "Light theme, Settings: Tab to a choice field and compare its border with the ones beside it.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-field-focus-contrast",
+   "verdict": "confirmed",
+   "reason": "Recomputed from the tokens in app/globals.css:11-23: light #8ab4f4 on #fcfbf8 = 2.05:1, against --border 1.61:1, glow 1.17:1, --blue-light for the whiteboard 1.14:1; dark 8.57:1. globals.css:358-373 removes the outline and leaves only those two marks, also for .fp-select:focus-within. lib/workspace-theme.ts:186 uses lightness 0.78 in both modes. app/option-colors.css:163 and app/vocabulary.css:77 use the same marks, although DESIGN.md:144 says --focus-border and --focus-ring are only for input fields because they are hardly visible on buttons. Bug and medium are right."
+  }
+ },
+ {
+  "id": "parts-search-fields-no-focus",
+  "title": "Some search and text fields have no focus style",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "app/globals.css:26189",
+   "app/globals.css:44886",
+   "app/globals.css:47963",
+   "app/globals.css:16740",
+   "app/office-slides.css:683",
+   "app/whiteboard-board.css:723",
+   "app/mail.css:377"
+  ],
+  "now": "Graph search, notebook search, find bar, comment composer, slide notes and whiteboard search remove the outline and their wrapper has no :focus-within rule, so only the caret shows. .mail-search:focus-within sets box-shadow: var(--focus-ring), which is a colour only, so the declaration is invalid and the glow never appears.",
+  "impact": "The field in use looks like an unused one, unlike about 20 sibling search fields that mark it.",
+  "fix": "Give each wrapper the :focus-within border of the sibling fields (.settings-search, .library-search, .move-target-search). In mail.css write box-shadow: 0 0 0 3px var(--focus-ring).",
+  "checked": "For each of the 143 outline removals, looked for a replacement on the element and its wrapper by script, then read the components.",
+  "confidence": "certain",
+  "tryIt": "Open the graph and click its search field, then the search in Settings: only the second one changes its border.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-search-fields-no-focus",
+   "verdict": "changed",
+   "reason": "Wrappers without :focus-within are confirmed for .graph-search (globals.css:26178), .notebook-search, .find-bar, .comment-composer (16688), .os-notes (office-slides.css) and .wb-search-row (whiteboard-board.css:716). app/mail.css:377 has box-shadow: var(--focus-ring), which is a colour only, so that declaration is invalid; its border colour does change. But .notebook-search input, .find-bar input and .wb-search-row input do not reset box-shadow, so the global input:focus rule (globals.css:368) still draws the 3 px glow around the inner input there.",
+   "corrected": "Kind 'inconsistency', low. A blinking caret is a visible focus for a text field, so this is not a WCAG failure; these fields differ from about 16 sibling search fields that mark the wrapper. Only the caret shows in graph search, the comment composer (not its compact form, comment-content.css:578) and slide notes. Notebook search, find bar and whiteboard search show a faint glow on the inner field instead of the frame. Mail search is the one real CSS error: write 0 0 0 3px var(--focus-ring). When a wrapper gets the border, also reset the inner box-shadow. Fix together with parts-field-focus-contrast, since the sibling border has only 2.05:1."
+  }
+ },
+ {
+  "id": "parts-switch-off-contrast",
+  "title": "A switch that is off is hardly visible",
+  "kind": "bug",
+  "category": "contrast-visual",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:8814",
+   "app/settings-dialog.css:199",
+   "app/notebook-panels.css:423"
+  ],
+  "now": "Off, the track is --hover on --bg (1.18:1 light, 1.23:1 dark), its ring --border (1.27:1 and 1.32:1), and the knob --bg on the track (1.18:1 and 1.23:1). Controls need 3:1.",
+  "impact": "People with weak sight, or on a phone in daylight, do not see that there is a switch or which way it stands. About 73 switches use it.",
+  "fix": "Take over the values of .menu-switch (app/globals.css:6336), which already uses --muted for ring and knob (at least 4.6:1).",
+  "checked": "Computed from the tokens in light and dark and read all three definitions and the .menu-switch one.",
+  "confidence": "certain",
+  "tryIt": "Settings, Notifications in the light theme with some switches off. Compare them with a switch inside a page menu.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-switch-off-contrast",
+   "verdict": "confirmed",
+   "reason": "globals.css:8814-8834: off track --hover (1.18:1 light, 1.23:1 dark on --bg), ring inset 1px --border (1.27:1 and 1.32:1), knob --bg on the track (1.18:1 and 1.23:1) with only a soft shadow. settings-dialog.css:199 (input.sd-switch) uses the same values, and notebook-panels.css:423 only changes the size. No later rule or theme overrides the off colours. .menu-switch (globals.css:6336) uses --muted for ring and knob: 4.63:1 or more on --hover. Bug and medium are right (WCAG 1.4.11)."
+  }
+ },
+ {
+  "id": "parts-tabs-arrows",
+  "title": "Tab bars announce tabs but do not work with the arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/icon-choice.tsx:55",
+   "components/cover-picker.tsx:327",
+   "components/integration-settings.tsx:106",
+   "components/whiteboard/rack-panels.tsx:1290",
+   "components/whiteboard/media-search.tsx:75",
+   "components/whiteboard/template-gallery.tsx:91",
+   "components/sheet-viewer-dialog.tsx:346",
+   "components/settings/previews.tsx:205",
+   "components/survey-builder.tsx:326",
+   "components/workflow/workflow-view.tsx:209",
+   "components/meeting-block.tsx:1060",
+   "components/notebook/sticker-panel.tsx:155",
+   "components/notebook/notebook-overview.tsx:519",
+   "components/setup-restore.tsx:220"
+  ],
+  "now": "These have role=\"tablist\" with role=\"tab\" buttons but no arrow keys, no single Tab stop and no aria-controls. The one in the meeting block also has no name.",
+  "impact": "Screen readers tell people to use the arrow keys, and nothing happens. The same looking tabs in Share, Settings, Monitoring, calls and the sidebar do react.",
+  "fix": "One shared hook for tab bars (arrows, Home, End, roving tabindex), taken from share-dialog.tsx or settings/settings-tabs.tsx, used in all of them.",
+  "checked": "Listed all role=tablist places and read each for key handlers. The arrow code in notebook-overview.tsx belongs to the page grid only.",
+  "confidence": "certain",
+  "tryIt": "Page icon: Tab to 'Emoji' and press Arrow right: nothing. Then the tabs in the Share dialog: they move.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-tabs-arrows",
+   "verdict": "changed",
+   "reason": "Read all 14 tablists: none has a key handler, a roving tabindex or a global handler that serves them (lib/tabs-view.ts serves only the tabs block; share, record-share, settings-dialog, settings-tabs, monitoring, call-tabs, sidebar-tabs and frame-tabs have their own). meeting-block.tsx:1060 has no name and also holds a plain button inside the tablist.",
+   "corrected": "Real, but severity low: every tab is a normal button that Tab reaches and Enter opens, so nothing is blocked; the ARIA pattern is incomplete. 'No aria-controls' is wrong for two: cover-picker.tsx:327 and workflow/workflow-view.tsx:209 have aria-controls and a labelled tabpanel. In meeting-block move the 'Ask this meeting' button out of the tablist. Same shape of fix as parts-radio-arrows (one roving-focus hook on lib/menu-keys.ts nextMenuIndex can serve both), so handle them together."
+  }
+ },
+ {
+  "id": "parts-radio-arrows",
+  "title": "Button groups announced as radio buttons ignore the arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/cell-input.tsx:293",
+   "components/form-questions.tsx:115",
+   "components/survey-runner.tsx:390",
+   "components/survey-runner.tsx:412",
+   "components/icon-library-picker.tsx:47",
+   "components/media-picker.tsx:114",
+   "components/media-library.tsx:274",
+   "components/inbox.tsx:470",
+   "components/command-palette.tsx:750",
+   "components/image-annotator.tsx:997",
+   "components/share-target.tsx:123",
+   "components/status-badge-popover.tsx:78",
+   "components/database-vocabulary.tsx:101",
+   "components/page-properties.tsx:692",
+   "components/page-reminder.tsx:107",
+   "components/tag-look-dialog.tsx:49",
+   "components/tile-look-fields.tsx:61",
+   "components/survey-builder.tsx:580",
+   "components/inline-comment-thread.tsx:427",
+   "components/clip-recorder.tsx:230",
+   "components/home/home-editor.tsx:1253",
+   "components/settings/user/look-pickers.tsx:43",
+   "components/settings/user/workspace-look.tsx:257",
+   "components/study/occlusion-editor.tsx:385",
+   "components/notebook/notebook-presentation.tsx:358",
+   "components/notebook/notebook-view.tsx:1157",
+   "components/ink/ink-panel.tsx:215",
+   "components/ink/ink-toolbar.tsx:101",
+   "components/ink/shape-panel.tsx:182",
+   "components/ink/text-style-bar.tsx:49",
+   "components/whiteboard/rack-panels.tsx:367",
+   "components/whiteboard/media-search.tsx:159",
+   "components/whiteboard/timeline-item.tsx:397",
+   "components/whiteboard/template-gallery.tsx:118",
+   "components/whiteboard/board-comment.tsx:108",
+   "components/whiteboard/table-tools.tsx:124",
+   "components/whiteboard/export-dialog.tsx:137",
+   "components/whiteboard/shape-library.tsx:146"
+  ],
+  "now": "role=\"radiogroup\" with <button role=\"radio\">, every button a Tab stop, no arrow keys.",
+  "impact": "Screen readers announce 'radio button 1 of 5, use arrows', and the arrows do nothing. That includes ratings and scales in public forms and surveys. Colour and icon rows cost many Tab presses.",
+  "fix": "One shared radio group part (roving tabindex, arrows, Home, End). components/ink/panel-parts.tsx:37 and components/new-page-dialog.tsx:278 already do it right.",
+  "checked": "Listed all role=radiogroup places and read each for key handlers and tabindex. The ones that handle arrows (panel-parts, new-page-dialog, page-properties:777) are left out.",
+  "confidence": "certain",
+  "tryIt": "Rating field in a record or a public form: Tab to the first star and press Arrow right: the focus stays and nothing is chosen.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-radio-arrows",
+   "verdict": "confirmed",
+   "reason": "Checked all 38 listed places by script and read samples (cell-input.tsx:293, form-questions.tsx:115, survey-runner.tsx:390 and 412, export-dialog.tsx:137, page-properties.tsx:692, inline-comment-thread.tsx:427, board-comment.tsx:108, shape-library.tsx:146, ink/shape-panel.tsx:182). All are role=radiogroup with button role=radio, each a Tab stop. The only key handlers there take Escape. No shared or global handler adds arrows. ink/panel-parts.tsx:37 and new-page-dialog.tsx:223 do it. Bug and medium are right because of public forms and the long colour rows. For the fix: in several places choosing saves at once or closes the popover (rating in a record, the comment colours), and pressing the chosen rating again clears it. There, arrows should move the focus only and Space or Enter choose."
+  }
+ },
+ {
+  "id": "parts-forced-colors",
+  "title": "In Windows contrast themes focus, switches, chosen tabs and colour choices disappear",
+  "kind": "bug",
+  "category": "contrast-visual",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:15278",
+   "app/globals.css:358",
+   "app/globals.css:6330",
+   "app/globals.css:8814",
+   "app/globals.css:6336",
+   "app/globals.css:33547",
+   "app/globals.css:14068",
+   "app/globals.css:7959",
+   "app/option-colors.css:53",
+   "app/page-properties.css:55",
+   "app/globals.css:8135",
+   "app/globals.css:8387"
+  ],
+  "now": "Only one rule in all the CSS thinks of forced colours. Browsers drop box-shadow and replace backgrounds there, so these vanish: the focus of fields and choice fields (outline: none), the active entry of menus and lists, switches (drawn with background and shadow only, border 0), the chosen segment, tab and chip, and all colour choices, which become the same empty box.",
+  "impact": "In a contrast theme one cannot see whether a switch is on, which tab is open, where the focus is, or which colour one picks.",
+  "fix": "One @media (forced-colors: active) block: an outline for focus and for the highlighted entry, borders with Highlight for the chosen segment, tab, chip and switch, and forced-color-adjust: none for colour choices.",
+  "checked": "Searched all app/*.css for forced-colors and -ms-high-contrast, and read the listed rules for a border or outline that would survive. The effect follows from the CSS specification; not run.",
+  "confidence": "likely",
+  "tryIt": "Chrome DevTools, Rendering, forced-colors: active. Open Settings and Tab through switches and choice fields, then open a menu and the colours of the page icon.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-forced-colors",
+   "verdict": "confirmed",
+   "reason": "A search of app/*.css finds no @media (forced-colors) at all; the only trace is forced-color-adjust: none on the block handle's dots (globals.css:15278). By the CSS specification forced colours drop box-shadow and force background and border colours. That removes the field focus (outline: none, globals.css:358-373), .dropdown-item[data-highlighted] (6330, only background and text colour), .switch (8814, border 0, ring as box-shadow, knob as background), .menu-switch, .segmented [data-active] (33547), .cover-tab.active, and the swatches filled by background (.color-swatch, .icon-color, .tag-color-swatch, .option-swatch, .cover-colors button). Not run in a browser, but no listed rule has a surviving border or outline that tells the state. Medium is acceptable. It overlaps with parts-field-focus-contrast, parts-menu-highlight and parts-segmented-no-focus: if those are fixed with outlines rather than shadows, their share here goes away, and what remains is switches, chosen segments and tabs, and colour choices."
+  }
+ },
+ {
+  "id": "parts-icon-grids",
+  "title": "Emoji and symbol grids need up to 200 Tab presses",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/emoji-picker.tsx:124",
+   "components/icon-library-picker.tsx:62"
+  ],
+  "now": "Every emoji is a Tab stop. The symbols are a listbox whose options are all Tab stops, without arrow keys. The grid of own images beside them has one Tab stop and arrow keys (nextGridIndex).",
+  "impact": "By keyboard one hardly reaches what comes after the grid, and arrows work in one of three tabs only.",
+  "fix": "Use the roving grid of components/icon-image-picker.tsx in both.",
+  "checked": "Read all three pickers and lib/menu-keys.ts.",
+  "confidence": "certain",
+  "tryIt": "Page icon, Emoji: Tab into the grid and try the arrow keys; then the tab with own images.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-icon-grids",
+   "verdict": "confirmed",
+   "reason": "emoji-picker.tsx:124 renders up to 200 plain buttons (limit 200) without tabindex or key handling. icon-library-picker.tsx:62 is role=listbox with role=option buttons, all Tab stops, without arrow keys. icon-image-picker.tsx uses a roving tabIndex and nextGridIndex (lib/menu-keys.ts:42). Improvement and low fit the emoji grid. The symbol grid is a listbox without arrow keys, which is the same kind of defect as parts-radio-arrows; do both with nextGridIndex."
+  }
+ },
+ {
+  "id": "parts-cover-colour-names",
+  "title": "Cover colours are named by their code",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/cover-picker.tsx:385"
+  ],
+  "now": "The colour buttons are called 'Cover #dce7f5' and so on.",
+  "impact": "Screen reader and voice control users cannot tell or ask for a colour.",
+  "fix": "Give them names in every language, as components/color-label does for option colours.",
+  "checked": "Read the colour list in cover-picker.tsx. axe passes because a name exists.",
+  "confidence": "certain",
+  "tryIt": "Page, change cover, inspect the names of the colour buttons.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-cover-colour-names",
+   "verdict": "changed",
+   "reason": "cover-picker.tsx:396 sets aria-label to 'Cover #dce7f5' and the like, and nothing names the colour elsewhere. The same cause exists in many more colour rows.",
+   "corrected": "Bug, low, and wider than the cover. Colours named by their hex code are also in home/home-editor.tsx:1255, settings/user/look-pickers.tsx:63, settings/user/workspace-look.tsx:271, image-annotator.tsx:1020, whiteboard/whiteboard.tsx:3877, 3888, 3903, 3985 and 5975, whiteboard/rack-panels.tsx:374 and 1223, whiteboard/timeline-item.tsx:404, ink/color-picker.tsx:192, ink/shape-editor.tsx:249 and 268, ink/shape-panel.tsx:187, ink/text-style-bar.tsx:238, ink/ink-toolbar.tsx:155 and ink/ink-selection-bar.tsx:166. One finding 'colour choices are named by their code', fixed with one hex-to-name helper; components/color-label.ts knows only the nine tag colours by key, not hex values."
+  }
+ }
+]

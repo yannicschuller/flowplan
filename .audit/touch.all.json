@@ -1,0 +1,252 @@
+[
+ {
+  "id": "parts-touch-sizes",
+  "title": "Shared controls stay below 44 px on phones",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:8496",
+   "app/globals.css:47311",
+   "app/globals.css:40944",
+   "app/date-picker.css:22",
+   "app/date-picker.css:224",
+   "app/people-picker.css:63",
+   "app/page-properties.css:107",
+   "app/globals.css:8135",
+   "app/globals.css:7959",
+   "app/page-blocks.css:151",
+   "app/page-properties.css:55",
+   "app/globals.css:6709",
+   "app/media-reuse.css:25",
+   "app/globals.css:14068",
+   "app/globals.css:33520",
+   "app/globals.css:14156",
+   "app/option-colors.css"
+  ],
+  "now": "Toast X 23x23 px and Undo 30 px high. Date picker: opening button 28 px, month arrows 28 px, days 34 px (32 px up to 380 px width). Remove buttons on people and tag chips 22 and 24 px. Colour choices 22 to 26 px. Tabs and filter chips in the icon, cover and media pickers about 26 to 31 px. Segmented choices about 32 px outside Settings. Drag handle of options 28x32 px. None of them grows under (pointer: coarse) or at phone width; the date picker has 44 px only in database fields and appointments.",
+  "impact": "On a phone one misses Undo before it disappears, picks the neighbouring day or colour, or removes the wrong person.",
+  "fix": "Enlarge the hit area with a ::after of 44 px, as .text-button does, or use --control-touch under (pointer: coarse). Extend tests/browser/hit-areas.spec.ts with the toast, date picker, icon, cover and media pickers.",
+  "checked": "Collected the sizes of each class over all app/*.css, including media queries for coarse pointers and phone widths, by script and read the rules. The hit-areas spec covers home, document, database, record, settings, inbox and one template dialog.",
+  "confidence": "certain",
+  "tryIt": "At 390 px width delete a record and measure Undo and the X of the message; open a date filter and measure a day; open the page icon and measure the colours.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-touch-sizes",
+   "verdict": "changed",
+   "reason": "Listed every rule for these classes over all app/*.css including media queries: no coarse-pointer or phone rule enlarges the toast X (23x23, globals.css:8496), Undo (min-height 30, 47311), .dp-nav and .date-picker-button (28), days (34, and 32 up to 380 px), chip removers (22 and 24), colour choices (22 to 26), .icon-tabs, .cover-tab and .media-picker-search chips, or .segmented labels outside .settings-body .setting-control (44 px there, globals.css:35033). The option handle is 28x32 even under coarse (option-colors.css:384). 44 px days exist only in .phone-date-month and .booking-calendar. tests/browser/hit-areas.spec.ts covers none of these. Bug and medium are right by the maintainer's 44 px rule.",
+   "corrected": "Correct on all sizes, but the ::after fix works only for controls with free room (toast X and Undo, month arrows, the calendar button). Neighbouring days, colours, tabs and segments would overlap each other's areas, so they need real size: --calendar-cell as in .booking-calendar (min(var(--control-touch), calc((100vw - 60px) / 7)), appointments.css:595) and larger swatches and gaps under (pointer: coarse). The tag chip's 24 px remover is deliberate (comment at page-properties.css:104, WCAG 2.5.8); ask before enlarging it. In the editor's phone toolbar colours are already 36 px (mobile-ux.css:1936)."
+  }
+ },
+ {
+  "id": "editor-touch-targets",
+  "title": "Table handles and the buttons of the meeting block are 12 to 32 px on phones",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "app/globals.css:3488",
+   "app/globals.css:3471",
+   "app/globals.css:50327",
+   "app/globals.css:50342",
+   "app/globals.css:50633",
+   "app/globals.css:50691"
+  ],
+  "now": "On touch screens the table handles are 22 x 32 px, the + bars 20 px, the cell button 24 x 22 px. In the meeting block the X to remove a person is about 14 px, \"Add person\" 24 px wide, the tabs and bar buttons about 26 px high. mobile-ux.css has no rule for .meeting-*.",
+  "impact": "People on phones miss them or hit the neighbour; removing an attendee happens by accident.",
+  "fix": "In mobile-ux.css give them a 44 px hit area (an ::after with negative inset keeps the look).",
+  "checked": "The rules in globals.css including the pointer: coarse block, and a grep of mobile-ux.css.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-touch-targets",
+   "verdict": "confirmed",
+   "reason": "app/globals.css:3488-3509 (table handles 22x32, + bars 20), :3471 (cell button 24x22), :50327 (X with padding 1px around a 10px icon, meeting-block.tsx:906), :50342 (add person 24 wide), :50633 and :50691 (26 high). app/mobile-ux.css and the other stylesheets have no rule for .table-* or .meeting-* and none of the generic hit-area lists (:380-391, :526-548, :600-637) names them; tests/browser/hit-areas.spec.ts visits neither a table nor a meeting. The X is 12 px, not 14, so it also misses WCAG 2.5.8's 24 px on a computer. For the fix: the areas of handles and + bars must not cover the cells beside them, and the persons' chips need a gap."
+  }
+ },
+ {
+  "id": "editor-code-lines-keypad",
+  "title": "\"Highlight lines\" opens the digits-only keypad although it needs a hyphen and a comma",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "components/code-block-menu.tsx:169"
+  ],
+  "now": "inputMode=\"numeric\" for a field whose example is \"3-5, 8\". The iPhone's numeric keypad has neither a hyphen nor a comma.",
+  "impact": "On an iPhone only a single line can be highlighted.",
+  "fix": "inputMode=\"text\", as the learning steps field in study/deck-options.tsx has it.",
+  "checked": "The field. The keypad's keys are from knowledge of iOS, not tried on a device.",
+  "confidence": "likely",
+  "tryIt": "On an iPhone open a code block's options and tap \"Highlight lines\".",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-code-lines-keypad",
+   "verdict": "confirmed",
+   "reason": "components/code-block-menu.tsx:167-178 has inputMode=\"numeric\" on the text field for '3-5, 8'. The iPhone's numeric pad has neither hyphen nor comma nor space, so a range cannot be typed there; Android keypads differ. Seen in the code only, not on a phone. bug/low; use inputMode text."
+  }
+ },
+ {
+  "id": "database-duration-keyboard",
+  "title": "On the iPhone the time field cannot take \"1:30\" or \"1.5h\"",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "components/record-time.tsx:146",
+   "components/database-sla.tsx:58"
+  ],
+  "now": "The field for adding time asks for \"minutes, h:mm or 1.5h\" but has inputMode=\"numeric\". The iPhone then shows only the digits, without colon, comma or letters. The SLA's duration field, which accepts the same formats, uses inputMode=\"text\".",
+  "impact": "On the iPhone only whole minutes can be entered; the example in the placeholder (\"e.g. 45 or 1:30\") is impossible.",
+  "fix": "Use inputMode=\"text\" as in the SLA settings, or offer hours and minutes as two number fields.",
+  "checked": "Read the field, its label and placeholder, parseMinutes in lib/durations.ts and the SLA field.",
+  "confidence": "certain",
+  "tryIt": "iPhone: record with a time property, tap the duration field: the keypad has digits only.",
+  "area": "database",
+  "verifier": {
+   "id": "database-duration-keyboard",
+   "verdict": "confirmed",
+   "reason": "components/record-time.tsx:146 has inputMode=\"numeric\" with the placeholder '45 or 1:30'; parseMinutes (lib/durations.ts:11-21) accepts h:mm and 1.5h, which the iPhone's number pad cannot type. components/database-sla.tsx:58 already uses inputMode=\"text\" for the same kind of field. Simple, safe fix."
+  }
+ },
+ {
+  "id": "dbviews-21",
+  "title": "Workflow on a tablet: a connection cannot be removed by touch",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "components/workflow/canvas.tsx:207",
+   "components/workflow/canvas.tsx:217",
+   "components/workflow/list-view.tsx:57"
+  ],
+  "now": "A connection is deleted with the Delete key only. The dialog that can also separate two nodes opens only with the key C, on the canvas and in the list. Tapping two ports connects, there is no tap to separate.",
+  "impact": "From 768 px on the editor is offered on tablets, but a wrong connection can only be fixed by undo or by deleting the node.",
+  "fix": "A trash button beside the \"+\" of a selected connection, and \"Verbinden …\" as a button in the node panel (opens the existing dialog).",
+  "tryIt": "iPad without a keyboard: tap a connection and try to remove it.",
+  "checked": "All callers of onDeleteEdge and onConnectDialog.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-21",
+   "verdict": "confirmed",
+   "reason": "onDeleteEdge is called only from the key handler (components/workflow/canvas.tsx:206-212), onConnectDialog only from canvas.tsx:217 and the key C in list-view.tsx:57. Tapping two ports only connects. ConnectDialog already has 'Trennen' (dialogs.tsx:412), so a button that opens it is a small fix. Undo or deleting the node remains as a workaround, so medium fits."
+  }
+ },
+ {
+  "id": "dbviews-29",
+  "title": "Tool panels: the edges for touch are far below 44 px",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "app/timeline.css:213",
+   "app/timeline.css:62",
+   "app/globals.css:5385",
+   "app/globals.css:32941",
+   "app/globals.css:8106",
+   "app/globals.css:33161",
+   "app/workflow.css:346",
+   "app/workflow.css:872",
+   "app/workflow.css:1539"
+  ],
+  "now": "On phones: folding arrow of the timeline outline 14 x 22 px, the cross that removes a dependency 18 x 18, the link handle 12 x 12. Survey builder: up, down and delete 26 x 26 side by side, accent colours 30 x 30. Public form scale 36 x 36. Workflow on tablets: \"+\" on a connection 22 x 22, cross in a chip 22 x 22, port buttons 28 high.",
+  "impact": "One hits the neighbour: in the survey builder \"delete\" sits directly beside \"down\" and deletes at once. The three timeline targets are also below the 24 px of WCAG 2.5.8.",
+  "fix": "A larger touch area under (pointer: coarse), as .calendar-add does it (globals.css:5171), or an ::after area where the picture must stay small.",
+  "tryIt": "Timeline with sub-records on a 375 px phone: fold a record. Survey builder on a phone: move a question down.",
+  "checked": "The sizes in the CSS and the coarse and phone rules of the three files: none enlarges these.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-29",
+   "verdict": "confirmed",
+   "reason": "Sizes read: app/timeline.css:213 toggle 18x22, narrowed to 14 on phones (:165-168, :188-191). app/timeline.css:62-71 unlink 18x18. app/globals.css:5385 link handle 12x12, with the coarse rule (:5407-5411) changing only the opacity. app/globals.css:32941 survey actions 26x26, :8106 form scale 36x36, :33161 accents 30x30. app/workflow.css:346 '+' 22x22 (coarse rule :382 only opacity), :872 chips 22x22, :1539 ports min-height 28. No rule in app/mobile-ux.css or app/ui-kit.css enlarges them. The survey runner's own scale and stars are already 44 px. Fix note: unlink buttons are placed 22 px apart (database-timeline.tsx:1168) and the survey actions sit side by side, so a 44 px ::after would overlap the neighbour. These need more spacing, not only a larger area."
+  }
+ },
+ {
+  "id": "canvas-touch-targets",
+  "title": "Touch targets below 44 px in ink bars, notebooks, sheets and slides",
+  "kind": "improvement",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "app/globals.css:29594",
+   "app/globals.css:44949",
+   "app/globals.css:19913",
+   "app/office-sheet.css:965",
+   "app/office-slides.css:1024"
+  ],
+  "now": "Buttons of the bar above selected ink are 32 px on every device, although this bar is made for pen and finger. The actions for selected sheets are 34 px high. The board's style bar, the sheet's toolbar and tabs and the slides' toolbar are 40 px on phones.",
+  "impact": "Easy to miss beside each other, for example Duplicate and Delete in the ink bar.",
+  "fix": "var(--control-touch) under pointer: coarse for these five rules.",
+  "tryIt": "Phone or iPad, notebook, lasso around a word: measure the bar's buttons, 32 by 32 px.",
+  "checked": "Read the rules and looked for overrides under pointer: coarse and max-width in globals.css, notebook-*.css and mobile-ux.css. WCAG's 24 px are met; the 44 px are the project's own rule, so it is the maintainer's choice.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-touch-targets",
+   "verdict": "confirmed",
+   "reason": "Sizes below 44 px without a coarse-pointer rule: .ink-selection-bar button 32 px (globals.css:29594-29602, outside the media block before it), .notebook-selection-actions button min-height 34 px (44949), the phone board bar 40 px (19913-19920, the comment there says \"Targets stay 40 px\"), sheet toolbar 40 px (office-sheet.css:960-969), slides toolbar 40 px (office-slides.css:1017-1024). app/mobile-ux.css and tests/browser/hit-areas.spec.ts do not cover these places. All meet WCAG 2.5.8 (24 px), so improvement, low, is right. Caveat: an invisible ::after does not work inside the bars that clip overflow, the boxes themselves must grow."
+  }
+ },
+ {
+  "id": "talk-call-touch-targets",
+  "title": "Small targets on phones in calls and chat",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "app/calls.css:1248",
+   "app/calls.css:272",
+   "app/calls.css:76",
+   "app/calls.css:901",
+   "app/call-view.css:114",
+   "app/call-view.css:127",
+   "app/call-button.css:130",
+   "app/globals.css:549",
+   "components/chat/chat-composer.tsx:467",
+   "components/chat/chat-message.tsx:228",
+   "app/globals.css:50327"
+  ],
+  "now": "No rule for touch screens enlarges these: actions per person in the call 28 px side by side (camera, crown, remove), small call controls 32 px, tile actions 26 and 22 px, closing a notice or the other device's call 24 px, controls that may shrink to 30 px, chat's message tools, composer bar and header buttons 30 px, the X on a person of a meeting about 12 px.",
+  "impact": "Below the project's 44 px, the last one also below the 24 px of WCAG 2.5.8. Beside each other are harmless and drastic ones, such as the crown and \"Remove\".",
+  "fix": "The invisible 44 px area that chat-nav-unread-first (chat.css:148) and call-ring (call-button.css:80) already use, for these selectors at (pointer: coarse). Where buttons are closer than that, put the person's actions into one ⋯ sheet on phones.",
+  "checked": "Searched the CSS of calls, chat and the generic coarse rules in mobile-ux.css and ui-kit.css for these selectors; .icon-button is covered there only in named bars, none of them in chat or calls.",
+  "confidence": "certain",
+  "tryIt": "DevTools with a phone profile, call, People: measure the icons. Same in the chat composer.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-call-touch-targets",
+   "verdict": "confirmed",
+   "reason": "I went through every coarse and max-width rule in app/*.css: none covers .call-roster-actions .icon-button (28 px, calls.css:1248), .call-control.small (32, :272), .call-tile-action (26/22, call-view.css:114/127), .call-notice .icon-button (24, :76), .other-device-call-close (24, call-button.css:130), the chat's .icon-button (30, globals.css:549) or .meeting-person button (~12, globals.css:50327). The 44 px area in ui-kit.css:527 is only for ui-kit buttons, which these are not. calls.css:1063 enlarges only .call-split. Where the buttons touch each other, invisible areas would overlap, so the person's actions need more distance or a menu."
+  }
+ },
+ {
+  "id": "public-touch-targets",
+  "title": "Small touch targets on the pages before sign-in and in public forms",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "app/globals.css:51396",
+   "app/globals.css:35217",
+   "app/globals.css:28674",
+   "app/globals.css:8106",
+   "app/globals.css:32576",
+   "tests/browser/hit-areas.spec.ts:233"
+  ],
+  "now": "The eye in password fields is 32 x 32 px, the language switch in the footer 26 px high, the footer links one line of small text, the buttons 1 to 10 of a form 36 x 36 px; the eleven NPS buttons of a survey share the width of the phone (about 27 px each). None of them is in the hit areas of app/mobile-ux.css.",
+  "impact": "The rule is at least 44 px on phones. These pages are the ones people see on a phone first, and the test for hit areas opens only screens of the app.",
+  "fix": "Add .password-toggle, .language-switch, .legal-footer a and .form-scale button to the ::after areas in app/mobile-ux.css; let NPS wrap into two rows below 480 px; add /login, a public form and a survey to hit-areas.spec.ts.",
+  "checked": "Read the sizes; grep of these selectors in app/mobile-ux.css and in the coarse-pointer blocks of globals.css gives nothing; the spec's goto calls are only /# addresses. Not measured in a browser.",
+  "confidence": "likely",
+  "tryIt": "Phone width with touch emulation, /login and a public form with a scale: run the measuring function of hit-areas.spec.ts on them.",
+  "area": "public",
+  "verifier": {
+   "id": "public-touch-targets",
+   "verdict": "changed",
+   "reason": "Sizes in app/globals.css: password toggle 32x32 (:51396), language switch min-height 26 (:35217), legal footer links one line of text (:28674), .form-scale button 36x36 with 4 px gap (:8106), .survey-scale 11 columns with min-width 0 and 44 px height (:32572-32576). None is enlarged in app/mobile-ux.css; tests/browser/hit-areas.spec.ts visits only the app's own addresses.",
+   "corrected": "Sizes and severity low are right (24 px of WCAG 2.5.8 is met by most; it is the project's 44 px rule). An invisible 44 px ::after does not work for .form-scale, because 36+4 px makes neighbours overlap, which hit-areas.spec.ts reports: give real 44 px on coarse pointers and let the row wrap. Missing in the list: the rating stars of a number question in public forms (.rating-input button, globals.css:7753, 20 px icon plus 2 px padding), the smallest of all. The exact width of the 0 to 10 scale on a phone needs a browser."
+  }
+ }
+]

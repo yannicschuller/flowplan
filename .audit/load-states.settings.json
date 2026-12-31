@@ -1,0 +1,572 @@
+[
+ {
+  "id": "settings-git-load-error-offers-setup",
+  "title": "Git connection: a failed load looks like \"not set up\", and setting it up replaces the working address and secret",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/git-settings.tsx:38",
+   "components/git-settings.tsx:71",
+   "lib/git-integration.ts:36"
+  ],
+  "now": "`load` turns every error into `setConfig(null)`, which is also the state for \"no Git connection\". The panel then offers \"Set up Git connection\", and `git.setup` always creates a new token and secret.",
+  "impact": "A short network error leads an editor to click the only button. The webhook in GitHub, GitLab or Gitea then points to an address that no longer exists, and nobody is told.",
+  "fix": "Keep an own error state with \"Could not be loaded\" and \"Try again\". Offer the setup only when the server answered that nothing is set up.",
+  "checked": "The load function, the render branch for null (:64-81), and gitSetup in lib/git-integration.ts:28-41 (new random token and secret every time).",
+  "confidence": "certain",
+  "tryIt": "Database with a Git connection: block `/api/git-config` in the dev tools and open the Git panel. It shows the setup button instead of an error.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-git-load-error-offers-setup",
+   "verdict": "confirmed",
+   "reason": "git-settings.tsx:38-41 `.catch(() => setConfig(null))`, and :64-81 shows the setup button for null. lib/git-integration.ts:28-41 always creates a new token and secret and keeps only `access`, so pressing it after a failed load breaks a working connection."
+  }
+ },
+ {
+  "id": "settings-refresh-does-nothing",
+  "title": "The \"Refresh\" button in the header of instance sections does nothing in several sections, and never after a failed first load",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/settings.tsx:130",
+   "components/settings/admin/rooms.tsx:38",
+   "components/settings/admin/messengers.tsx:22",
+   "components/settings/admin/reports.tsx:100",
+   "components/settings/admin/flowlets.tsx:26",
+   "components/ai-settings.tsx:267",
+   "components/settings/admin/branding.tsx:41"
+  ],
+  "now": "AdminRefresh only runs `load()` of the shared admin context, and only `if (data)`. Rooms, Chat apps, Reports, Flowlets, AI and Branding keep their data in their own state and never hear of it. If the first `/api/admin` request failed, `data` is null and the click does nothing at all, so the skeleton stays.",
+  "impact": "The button people press when something is stuck or out of date has no effect and gives no sign of it.",
+  "fix": "Drop the `if (data)` and give the sections a refresh signal from the context (a counter their loaders depend on), as displays.tsx:24 already does with `fresh`. Or hide the button where a section does not support it.",
+  "checked": "AdminRefresh, `load` and `watch` in admin-context.tsx:280-284 (reloads \"base\" and the watched parts), OWN_REFRESH = monitoring, storage, push only, and the loaders of the named sections (effects without a dependency on the context's data).",
+  "confidence": "certain",
+  "tryIt": "Settings → Instance → Rooms in two tabs. Add a room in one tab, press Refresh at the top of the other: the list stays old.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-refresh-does-nothing",
+   "verdict": "changed",
+   "reason": "settings.tsx:118-134 runs `if (data) void load(); onSummary()`; load in components/settings/admin-context.tsx (about :280) reloads only the base data and watched views. rooms.tsx:38-48, messengers.tsx:22-32, reports.tsx:100-117, flowlets.tsx:24-32, ai-settings.tsx:267-281 and branding.tsx:41-46 have their own loaders without any dependency on it.",
+   "corrected": "The defect and the places are right (bug, medium). The precedent in the fix is wrong: `fresh` in admin/displays.tsx:24 is the value of the setting settings.displays, not a refresh counter (displays poll every 30 seconds instead). A refresh signal in the context has to be built new."
+  }
+ },
+ {
+  "id": "settings-banner-save-failed-says-saved",
+  "title": "A banner that could not be saved is reported as \"Saved\"",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/settings/admin/banners.tsx:96",
+   "components/settings/admin/banners.tsx:218",
+   "components/settings-ui.tsx:301"
+  ],
+  "now": "`act` catches the error and returns false. `save` passes this false to `run`, and useSaveState sets \"saved\" for every resolved promise. Next to the buttons the green \"Saved\" appears and is announced, while the error is written above the form.",
+  "impact": "The administrator reads \"Saved\" next to the button he pressed, although nothing was stored.",
+  "fix": "Throw the error inside `run` (or let `act` throw), so SaveState shows it. Check the other callers of useSaveState that return a boolean.",
+  "checked": "act (:44-54, no throw), save (:96-115), useSaveState.run (settings-ui.tsx:296-307), and the SaveState rendered in the form (:218).",
+  "confidence": "certain",
+  "tryIt": "Settings → Instance → Maintenance & notices → New banner: block `/api/admin/operations` in the dev tools and publish. An error stands at the top and \"Saved\" at the button.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-banner-save-failed-says-saved",
+   "verdict": "confirmed",
+   "reason": "banners.tsx:44-54: act catches the error and returns false; save (:96-115) returns that value inside run; useSaveState.run (settings-ui.tsx:296-307) sets \"saved\" for every promise that resolves. SaveState is shown at banners.tsx:218."
+  }
+ },
+ {
+  "id": "settings-load-error-looks-like-loading",
+  "title": "When loading fails, many sections show \"Loading …\" forever or nothing at all, without \"Try again\"",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/emergency-access.tsx:76",
+   "components/emergency-access.tsx:379",
+   "components/dead-man-switch.tsx:64",
+   "components/webhook-settings.tsx:172",
+   "components/ai-settings.tsx:312",
+   "components/ai-settings.tsx:679",
+   "components/settings/user/meetings.tsx:78",
+   "components/settings/user/appointments.tsx:55",
+   "components/settings/user/themes.tsx:151",
+   "components/settings/user/sharing.tsx:138",
+   "components/settings/user/security.tsx:55",
+   "components/settings/admin/ai-quotas.tsx:72",
+   "components/settings/admin/directory-groups.tsx:95",
+   "components/settings/admin/maintenance.tsx:46",
+   "components/settings/admin/reports.tsx:163",
+   "components/settings/admin/rooms.tsx:49",
+   "components/settings/admin/push.tsx:63",
+   "components/settings/admin/messengers.tsx:40",
+   "components/settings/admin/displays/shared.tsx:28",
+   "components/settings/admin/sftp-backup.tsx:152",
+   "components/settings/admin/branding.tsx:47",
+   "components/settings/admin/instance-move.tsx:62",
+   "components/issue-sync-settings.tsx:63"
+  ],
+  "now": "The error only goes to a message that disappears. The state stays null, so the skeleton or \"Loading …\" remains. SFTP target, Branding, Instance move and Issue sync are missing completely, without a word.",
+  "impact": "After a short network error the page looks as if it were still working. People wait, or think a feature does not exist, and have to reload the whole app.",
+  "fix": "One shared state for \"could not be loaded\" with the reason and \"Try again\", as Threats & incidents (security-center.tsx:74) and Monitoring (monitoring-parts.tsx:54) already have. A small useLoad hook would cover all of them.",
+  "checked": "The loader and the null branch of every listed file: catch → onError only, no error state, no retry button.",
+  "confidence": "certain",
+  "tryIt": "Block `/api/rooms/admin` in the dev tools and open Settings → Instance → Rooms. The skeleton stays after the message has gone.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-load-error-looks-like-loading",
+   "verdict": "changed",
+   "reason": "Followed in the listed files: the catch only calls onError and the state stays null, e.g. ai-settings.tsx:312 and :679, dead-man-switch.tsx:64, emergency-access.tsx:76, push.tsx:63, maintenance.tsx:46 (`notice === undefined`), reports.tsx:163. sftp-backup.tsx:152, branding.tsx:47, instance-move.tsx:62 and issue-sync-settings.tsx:63 render null.",
+   "corrected": "Right as bug, medium, for all places except admin/displays/shared.tsx:28: displays load again by themselves every 30 seconds, and one's own displays show the error inline. Take it off the list. Issue sync is worse than described: issue-sync-settings.tsx:56-58 swallows the error without any message. Same cause as settings-empty-state-while-loading-or-failed, settings-git-load-error-offers-setup and settings-scope-dialog-says-nothing-lost (a failed load is not kept as its own state)."
+  }
+ },
+ {
+  "id": "settings-empty-state-while-loading-or-failed",
+  "title": "\"No Flowlets yet\", \"No block extensions yet\" and \"No events\" appear while loading and after a failed load",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/settings/admin/flowlets.tsx:24",
+   "components/plugin-settings.tsx:41",
+   "components/flowlet-settings.tsx:52",
+   "components/settings/admin/security-center.tsx:943",
+   "components/account-security.tsx:199",
+   "components/integration-settings.tsx:206"
+  ],
+  "now": "The lists start as `[]`, so the empty state shows before the first answer and stays after an error. The events of Threats & incidents say \"No events.\" when a filter request failed. A failed request for the passkeys sets `[]`, which reads as \"none\". The token table shows an empty table instead.",
+  "impact": "The page states something untrue: an administrator reads \"No events\" although they could not be loaded, and a person believes the passkeys are gone.",
+  "fix": "Start with null, show the loading state for null and an error with \"Try again\" for failures. Use the empty state only after a successful answer.",
+  "checked": "Initial states and catch branches of the listed files, and the empty branch in each render.",
+  "confidence": "certain",
+  "tryIt": "Block `/api/admin/flowlets` and open Settings → Instance → Extensions & domains. It says \"No Flowlets yet\".",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-empty-state-while-loading-or-failed",
+   "verdict": "confirmed",
+   "reason": "admin/flowlets.tsx:24 `useState([])`, plugin-settings.tsx:41, flowlet-settings.tsx:52; security-center.tsx:892/943 shows the empty text once loading is over and the page is still null; account-security.tsx:199 `.catch(() => setPasskeys([]))`; integration-settings.tsx:206 shows an empty table for null. In admin/flowlets the error does appear, but under the field for network origins, beside the wrong empty state. Same cause as settings-load-error-looks-like-loading."
+  }
+ },
+ {
+  "id": "settings-scope-dialog-says-nothing-lost",
+  "title": "\"Nothing is lost\" is shown when the check for other uses failed",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/settings/user/tags.tsx:412",
+   "components/settings/user/tags.tsx:489"
+  ],
+  "now": "In the dialog for the space of a tag or property, a failed request sets `usage: []` and `clashes: []`. The dialog then says \"Not used anywhere else – nothing is lost.\" and allows the change.",
+  "impact": "The reassuring sentence is wrong. The change can take a tag or property off pages in other spaces.",
+  "fix": "Keep the failure as its own state, say \"Could not be checked\" with \"Try again\", and block the button until then. The bulk dialog (tag-bulk.tsx) already shows the failure.",
+  "checked": "The effect (:408-416) and the condition of the sentence (:489: `current && !usage.length && !clashes.length`).",
+  "confidence": "certain",
+  "tryIt": "Settings → Tags & properties: change the space of a tag that is used elsewhere, while the command `meta.usage` is blocked in the dev tools.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-scope-dialog-says-nothing-lost",
+   "verdict": "changed",
+   "reason": "tags.tsx:412 sets usage and clashes to [] on an error, and :488-490 then says \"Not used anywhere else, nothing is lost.\" while the button is enabled (:496). But :401 defaults `resolve` to \"copy\" and :433 always sends it, so lib/meta-scope-server.ts:464-474 makes a copy for the other spaces. Same-named items are refused with 409 (:429-431) because mergeSameName is false.",
+   "corrected": "Bug, low. The sentence is untrue after a failed check, but by default nothing is lost: the server copies the tag or property for the other spaces. Pages lose it only if \"Remove there\" was chosen for a first target and the check for a second target then fails, because the choice is kept but hidden. The fix (own error state, block the button) is right."
+  }
+ },
+ {
+  "id": "settings-errors-swallowed",
+  "title": "The AI switch of a person and the recommendation buttons fail without any message",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/ai-settings.tsx:624",
+   "components/settings/admin/monitoring-advice.tsx:77"
+  ],
+  "now": "Both handlers have try and finally but no catch. If the request fails, the switch jumps back, or the recommendation simply stays. Nothing is shown.",
+  "impact": "\"Hide\", \"Remind me in 30 days\", \"Defaults\" and \"AI features\" in the user drawer seem to be broken. \"Defaults\" also empties the visible draft although nothing was stored.",
+  "fix": "Catch the error and show it as in the neighbouring controls (onError or SaveState).",
+  "checked": "AiUserSwitch (:614-636) and its use in users.tsx:1820, `send` (:77-85) and its callers with `void send(…)` (no catch).",
+  "confidence": "certain",
+  "tryIt": "Block `/api/admin/monitoring` (POST) and press \"Hide\" on a recommendation. Nothing happens.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-errors-swallowed",
+   "verdict": "confirmed",
+   "reason": "ai-settings.tsx:624-633 and monitoring-advice.tsx:77-85 have try/finally without catch. No global handler shows it: the only unhandledrejection listener (lib/stale-copy.ts:160) reacts to ChunkLoadError alone. \"Defaults\" in monitoring-advice also empties the draft before sending."
+  }
+ },
+ {
+  "id": "settings-wizard-invite-silent",
+  "title": "Workspace wizard: \"Invite\" with a wrong address does nothing and says nothing",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/workspace-wizard.tsx:412",
+   "components/workspace-wizard.tsx:477"
+  ],
+  "now": "`addInvite` returns without a word when the address does not match the pattern. The button is active as soon as something is typed. When the last step is reached the typed text is not used.",
+  "impact": "People with \"ada@company\" or two addresses in the field press the button repeatedly and see no reason. The invitation is missing later.",
+  "fix": "Show \"This is not an e-mail address\" at the field with aria-invalid and aria-describedby, and accept several addresses separated by commas or spaces if that is wanted.",
+  "checked": "addInvite (:410-415), the Enter handler (:466-471), and the button's disabled condition.",
+  "confidence": "certain",
+  "tryIt": "Create a workspace → step \"Spaces\": type \"ada@company\" and press \"Invite\".",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-wizard-invite-silent",
+   "verdict": "confirmed",
+   "reason": "workspace-wizard.tsx:410-415 returns silently when the pattern does not match, for Enter (:466-471) and for the button, which is active with any text (:477). The typed text is local state of the step, and setupOf (:104-118) sends only draft.invites, so even a valid address that was typed but not added is lost without a word."
+  }
+ },
+ {
+  "id": "settings-link-rules-nothing-marked",
+  "title": "Link rules: \"Please fix the marked rules first\" although no rule is marked",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/settings/user/link-rules.tsx:85",
+   "components/settings/user/link-rules.tsx:157"
+  ],
+  "now": "A new, untouched rule hides its problems on purpose (no pattern, template \"https://\"). It still counts as invalid when saving, so the message refers to marks that do not exist. The problems of other rules are not tied to their fields, and the focus does not move.",
+  "impact": "With several rules one has to guess which one is meant.",
+  "fix": "After a failed save show the problems of all rules, focus the first one with a problem and set aria-invalid and aria-describedby on its field.",
+  "checked": "The submit handler (:81-86), the condition of the list (:157), grep for aria-invalid (none).",
+  "confidence": "certain",
+  "tryIt": "Settings → Automatic links: press \"Add rule\" and then \"Save\" without typing anything.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-link-rules-nothing-marked",
+   "verdict": "confirmed",
+   "reason": "link-rules.tsx:84-85 refers to \"the marked rules\"; :157 hides the problems while pattern is empty and template is \"https://\", yet `valid` (:52-53) still counts that rule. No aria-invalid in the file, and the problem list is not tied to its fields."
+  }
+ },
+ {
+  "id": "settings-display-name-empty-ignored",
+  "title": "An emptied display name is ignored without a word and the field stays empty",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/account-security.tsx:52"
+  ],
+  "now": "`save` returns for an empty value. The field stays empty, no message appears and the old name remains valid. In the tags list an emptied name is put back.",
+  "impact": "The page shows an empty name that is not stored. After a reload the old one is back.",
+  "fix": "Put the old name back on leaving the field, or say \"A name is needed\" next to it.",
+  "checked": "ProfileNameRow: `required` has no effect because there is no form, and useEffect resets only when `name` changes.",
+  "confidence": "certain",
+  "tryIt": "Settings → Account & security: empty the display name and press Tab.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-display-name-empty-ignored",
+   "verdict": "confirmed",
+   "reason": "account-security.tsx:51-53 `if (!next || next === name) return;` leaves the field empty without a message. `required` (:65) does nothing, because the input is not in a form."
+  }
+ },
+ {
+  "id": "settings-markdown-export-200-pages",
+  "title": "Markdown export: the page list ends after 200 entries without saying so",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/markdown-export-settings.tsx:91"
+  ],
+  "now": "The choices are cut with `.slice(0, 200)`. There is neither a count nor \"more\", nor the hint to search.",
+  "impact": "On larger instances an administrator does not find a page in the list and thinks it cannot be exported.",
+  "fix": "Add \"200 of 1,340 shown – search for more\" below the list.",
+  "checked": "`shown` and its rendering. No text about the rest.",
+  "confidence": "certain",
+  "tryIt": "An instance with more than 200 pages: Settings → Instance → Markdown & Git export → choose pages, scroll to the end.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-markdown-export-200-pages",
+   "verdict": "confirmed",
+   "reason": "markdown-export-settings.tsx:91 `.slice(0, 200)`; the list (:182-196) says nothing about the rest. A search field stands above it (:178-180), so the page can be found by name, which fits low. backup-catalog.tsx:341-344 already has the \"x of y shown\" line to copy."
+  }
+ },
+ {
+  "id": "settings-saves-without-feedback",
+  "title": "Some settings save at once without \"Saved\", others with it",
+  "kind": "inconsistency",
+  "category": "consistency",
+  "severity": "low",
+  "where": [
+   "components/settings/user/meetings.tsx:253",
+   "components/settings/user/groups.tsx:225",
+   "components/plugin-settings.tsx:41",
+   "components/admin-contacts-ldap.tsx:65",
+   "components/settings/admin/modules-default.tsx:156"
+  ],
+  "now": "Meetings, members of a group, block extensions and Flowlets store at once and show nothing. Most other sections show \"Saving …\" and \"Saved\". \"Contacts from the directory\" and \"Chat in new workspaces\" use a plain checkbox where the other rows have the switch.",
+  "impact": "One does not know whether the change is stored, or whether a button is missing somewhere.",
+  "fix": "Use useSaveState and SaveState in these sections too, and the shared Switch for on and off.",
+  "checked": "grep for SaveState in the files: none in meetings, plugin-settings and flowlet-settings; in groups only for the group's name.",
+  "confidence": "certain",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-saves-without-feedback",
+   "verdict": "confirmed",
+   "reason": "meetings.tsx:253 and its other rows call save, which reports only errors; groups.tsx:225-233 stores on change without a state; the act handlers of plugin-settings and flowlet-settings likewise. admin-contacts-ldap.tsx:65 and modules-default.tsx:156 use a plain checkbox; the latter does show SaveState, so only the control differs there."
+  }
+ },
+ {
+  "id": "settings-token-rights-only-tooltip",
+  "title": "What \"AI and transcription\" and \"Marketplace check\" allow a token is only in a tooltip",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "low",
+  "where": [
+   "components/integration-settings.tsx:287",
+   "components/integration-settings.tsx:292"
+  ],
+  "now": "The explanations (counts against the AI limits, never really imports) are `title` attributes on the label.",
+  "impact": "On phones and with the keyboard the text cannot be read, and these are permissions of an access token.",
+  "fix": "Show it as small text below the checkbox, as in the other forms.",
+  "checked": "Both labels. No visible text and no aria-describedby.",
+  "confidence": "certain",
+  "tryIt": "Settings → API & AI assistants on a phone.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-token-rights-only-tooltip",
+   "verdict": "confirmed",
+   "reason": "integration-settings.tsx:287 and :292: the explanation of the rights exists only as `title` on the label, so it does not appear on touch or with the keyboard."
+  }
+ },
+ {
+  "id": "settings-restart-promises-reload",
+  "title": "After \"Restart now\" the German text promises that the page reloads by itself, but it does not",
+  "kind": "bug",
+  "category": "wording",
+  "severity": "low",
+  "where": [
+   "components/settings/admin/backup-catalog.tsx:480"
+  ],
+  "now": "German: \"Die Seite lädt danach neu\". English: \"Reload the page afterwards\". The code sets only `restarting` and never reloads.",
+  "impact": "German administrators wait in front of a page that keeps saying the server is restarting.",
+  "fix": "Wait for the server and reload, as the restart in Monitoring does with its own reload, or say in German \"Lade die Seite danach neu\".",
+  "checked": "The handler (:492-503): no timer and no location.reload.",
+  "confidence": "certain",
+  "tryIt": "Stage a restore and press \"Restart now\" in German.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-restart-promises-reload",
+   "verdict": "confirmed",
+   "reason": "backup-catalog.tsx:478-480: German says the page reloads afterwards, English tells one to reload it; the handler (:492-503) only sets `restarting`. For the fix: the restart in Monitoring (monitoring-litestream.tsx) says the page connects again by itself, and I found no reload of its own there to copy, so correcting the German text is the safe fix."
+  }
+ },
+ {
+  "id": "public-expired-links-dead-end",
+  "title": "An expired reset link shows the full password form first, and refused links offer no way on",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "app/reset/page.tsx:12",
+   "components/reset-password.tsx:73",
+   "components/email-change-link.tsx:58",
+   "components/account-link.tsx:54",
+   "components/serial-unsubscribe.tsx:46",
+   "app/welcome/page.tsx:20"
+  ],
+  "now": "/reset does not look at the token: with an expired or used link one thinks of a password, types it twice and is then told 'Der Link ist abgelaufen. Bitte fordere einen neuen an.' There is no button for that; the form stays and refuses again. /welcome checks its token when the page opens. The pages for a changed address, reactivation and unsubscribe show only 'Dieser Link ist unvollständig.' without any link when the token is missing, and after a refusal the same button again.",
+  "impact": "People who are locked out anyway end in a dead end and have to know that /login > 'Vergessen?' is the next step.",
+  "fix": "Check the token in app/reset/page.tsx without using it up (as welcomeAccount() does) and show 'Link abgelaufen' with 'Neuen Link anfordern' (/login opened with mode forgot; only when the instance sends e-mail, otherwise ask the administrators) and 'Zur Anmeldung'. Give the other three a 'Zur Anmeldung' or 'Zu Flowplan' button in the refused and incomplete state.",
+  "checked": "Read app/reset/page.tsx (passes the token on unchecked), app/welcome/page.tsx (welcomeAccount at load), lib/local-auth.ts:775, lib/email-change.ts:183, lib/dormant-accounts.ts:193 and the four components.",
+  "confidence": "certain",
+  "tryIt": "Open /reset?token=abc: the complete form appears. Type a password twice, send: the error, and no link to a new e-mail.",
+  "area": "public",
+  "verifier": {
+   "id": "public-expired-links-dead-end",
+   "verdict": "changed",
+   "reason": "app/reset/page.tsx:12 passes the token on unchecked while app/welcome checks it first (welcomeAccount, lib/account-create.ts:203); components/reset-password.tsx leaves the form in place under the error; email-change-link, account-link and the unsubscribe page render nothing below the text without a token. resetPassword (lib/local-auth.ts) refuses the dead token only after the password was typed twice.",
+   "corrected": "Core and severity medium are right, but one fix does not fit all: /reset without a token already offers \"Zur Anmeldung\"; /reset?confirmed=1 is the confirmation link of a new account and needs a new confirmation mail, not \"Passwort vergessen\"; recipients on the unsubscribe page have no account, so tell them to open the whole link again or write to the sender. Checking the token before rendering must only read it, not use it up. tests/browser/auth-screens.spec.ts opens /reset with random tokens and expects the form and its error texts, so that spec has to use a real token then."
+  }
+ },
+ {
+  "id": "public-raw-fetch-errors",
+  "title": "Offline, public pages show the browser's English error ('Failed to fetch') in place of a sentence",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/login.tsx:91",
+   "components/share-password-form.tsx:20",
+   "components/form-client.tsx:80",
+   "components/ticket-client.tsx:65",
+   "components/serial-unsubscribe.tsx:20",
+   "components/shared-interactions.tsx:97",
+   "components/public-calendar-grid.tsx:75",
+   "components/appointments/ask.ts:11",
+   "components/scheduling/invitation-answer.tsx:26",
+   "components/scheduling/guest-meeting.tsx:44",
+   "components/displays/share-screen.tsx:19",
+   "components/setup-restore.tsx:99",
+   "components/two-factor.tsx:35",
+   "components/publication-copy.tsx:32"
+  ],
+  "now": "These call fetch themselves and put (e as Error).message on the page: 'Failed to fetch', 'Load failed' or 'NetworkError when attempting to fetch resource.' shared-interactions and public-calendar-grid also call response.json() without a catch, so an error page of a proxy reads 'Unexpected token <'. publication-copy has no catch at all: 'In meinen Arbeitsbereich kopieren' stays on loading for ever. A form with a file goes this way; the same form without a file has the friendly text.",
+  "impact": "Visitors on a train or with a restarting server read a technical sentence in the wrong language and do not know whether their answer arrived.",
+  "fix": "One small helper for pages outside the app, with the two sentences authRequest() in components/auth-screen.tsx:101 already has ('Du bist offline …' / 'Der Server ist gerade nicht erreichbar …') and a guarded json(); use it in all of these. collect-client.tsx and report-form.tsx already do it right.",
+  "checked": "window.fetch is only patched in workspace-app.tsx and lib/offline-app.ts, neither of which runs on public pages; read each of the listed calls to where the message is shown.",
+  "confidence": "certain",
+  "tryIt": "Open a public form with a file question, choose a file, set the network to offline in the developer tools and send: 'Failed to fetch'. The same on /login with a password.",
+  "area": "public",
+  "verifier": {
+   "id": "public-raw-fetch-errors",
+   "verdict": "changed",
+   "reason": "Unguarded fetch/json in components/login.tsx:91, share-password-form, ticket-client, serial-unsubscribe, shared-interactions, public-calendar-grid, invitation-answer, guest-meeting, setup-restore, two-factor and publication-copy. lib/error-kinds.ts and authRequest (components/auth-screen.tsx:101) already have the sentences; auth-screens.spec.ts proves them for reset, welcome and e-mail change.",
+   "corrected": "The core is right, but \"the same form without a file has the friendly text\" is wrong: api() (components/ui.tsx:700) also awaits fetch without a catch, so offline every public form shows the browser's raw \"Failed to fetch\"; api() only covers an answer that is not JSON (~722-729). In share-screen only opening shows the raw text, starting to share has its own sentence. Two extra bugs in the same places: guest-meeting poll() turns a network error into \"refused\" until the next poll succeeds, and publication-copy load() has no catch, so it says loading for ever. Best fixed in api() and one shared public helper on lib/error-kinds.ts."
+  }
+ },
+ {
+  "id": "public-booking-load-failed-free",
+  "title": "Booking: when the times cannot be loaded, the page says nothing is free and to come back later",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/appointments/slot-picker.tsx:63",
+   "components/appointments/slot-picker.tsx:118",
+   "components/appointments/slot-picker.tsx:120",
+   "components/appointments/slot-picker.tsx:101"
+  ],
+  "now": "If the first request fails, setFirst() still runs: heading 'Keine freien Zeiten', text 'Hier ist gerade nichts frei. Schau später noch einmal vorbei.' and below it the error. There is no button to try again. When one turns to another month, all days are disabled until its times arrive, without any word that they are loading.",
+  "impact": "A visitor with a short network failure believes that the person has no time and leaves; the host loses a booking. A month that is still loading looks fully booked.",
+  "fix": "Keep the three states apart: failed (sentence plus 'Erneut versuchen', no 'nothing free'), loading (the existing 'Freie Zeiten werden geladen …' as status for the month too), empty.",
+  "checked": "Traced fetchMonth(): returns null on failure, the loop breaks, setFirst(found) follows; the text at line 120 depends only on !shown. onMonthChange has no pending state. Used by booking-client.tsx and booking-manage.tsx.",
+  "confidence": "certain",
+  "tryIt": "Open /book/<page>/<type>, block /api/book/*slots* in the developer tools and reload: 'Keine freien Zeiten' above the error. With a slow network turn to the next month: every day is grey, no text.",
+  "area": "public",
+  "verifier": {
+   "id": "public-booking-load-failed-free",
+   "verdict": "confirmed",
+   "reason": "components/appointments slot-picker.tsx: fetchMonth returns null on an error, the loop breaks and setFirst(found) runs; \"Keine freien Zeiten\"/\"Hier ist gerade nichts frei\" depend only on there being nothing shown, with the error below it. There is no retry button (only turning the month asks again), and days that are not loaded are simply disabled."
+  }
+ },
+ {
+  "id": "public-no-script",
+  "title": "Without JavaScript (or before it has loaded) the sign-in is empty and forms put the answers into the address",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "app/globals.css:49874",
+   "components/login.tsx:823",
+   "components/form-flow.tsx:247",
+   "components/survey-runner.tsx:168",
+   "components/ticket-client.tsx:57",
+   "components/form-suggest-input.tsx:142"
+  ],
+  "now": "The ways to sign in are visibility:hidden until the script has run, and there is no <noscript> anywhere: only heading and footer remain. Public forms and surveys are rendered on the server and can be filled in, but the <form> has no method and no action: sending loads the page again as GET, with the text answers in the address (?flowplan-question-…=…) and everything typed gone. The same with the ticket reply (typed text gone).",
+  "impact": "With a script blocker, a failed download or a slow phone people see an empty sign-in, or lose their answers without a word; the answers then stand in the browser history and the server's log. The credential forms already have an answer to this (/api/auth/no-script).",
+  "fix": "<noscript> with one sentence on the sign-in and on forms ('Flowplan braucht JavaScript …'); method=\"post\" and the same no-script answer for FormFlow, SurveyRunner and ticket reply; keep their button disabled until the page is live.",
+  "checked": "grep noscript in app, components and lib: only code of the clipper. .login-ways[data-pending] is removed in an effect. FormFlow renders on the server for anonymous forms (loaded: !enabled); text questions have a name attribute.",
+  "confidence": "certain",
+  "tryIt": "Switch JavaScript off in the developer tools. /login: heading and footer only. A public form: type an answer, send: the page is empty again and the address contains the answer.",
+  "area": "public",
+  "verifier": {
+   "id": "public-no-script",
+   "verdict": "changed",
+   "reason": "app/globals.css:49873-49876 keeps .login-ways[data-pending] invisible until the script ran; there is no <noscript> element; the forms in form-flow.tsx, survey-runner.tsx and ticket-client.tsx have neither method nor action.",
+   "corrected": "The core is right, severity low is right. Only one-line text questions of ordinary forms have a name (form-suggest-input.tsx) and so land in the address after a submit without script; survey text fields, textareas and the ticket reply have no name, their text is just lost (survey radios give q=on). The register/first-account form is visible without script and posts to /api/auth/no-script. A <noscript> sentence plus method=\"post\" on the public forms is enough."
+  }
+ },
+ {
+  "id": "public-empty-views",
+  "title": "Published database views without records show an empty area",
+  "kind": "inconsistency",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/public-page.tsx:688",
+   "components/public-page.tsx:721",
+   "components/public-page.tsx:739",
+   "components/public-page.tsx:679"
+  ],
+  "now": "Table, list, gallery and board of a published database render nothing (the table only its header) when no record is there or the filter leaves none. The app has a sentence for this.",
+  "impact": "A visitor cannot tell whether the page is broken, still loading or empty.",
+  "fix": "One line 'Hier sind noch keine Einträge.' (or 'Zu diesem Filter gibt es keine Einträge.') for records.length === 0 above the switch of the view types, so every type has it.",
+  "checked": "Read the whole switch of the view types: these four map over records without a branch for none.",
+  "confidence": "certain",
+  "tryIt": "Publish a database with a list view whose filter matches nothing and open the link.",
+  "area": "public",
+  "verifier": {
+   "id": "public-empty-views",
+   "verdict": "changed",
+   "reason": "components/public-views.tsx: the table renders only its header, list and gallery render nothing, and no \"no entries\" text exists in the file.",
+   "corrected": "Right for table, list and gallery, and also for the feed (an empty .public-feed), which is missing in the list. Wrong for the board: it renders its columns with a 0, because empty groups are hidden by default only for table, list and gallery (lib/database-groups.ts:144-151). The timeline already says \"Keine Einträge.\" (public-timeline.tsx:319). So add the line to those four, not above the whole switch. The checklist was not checked."
+  }
+ },
+ {
+  "id": "public-ticket-reply-silent",
+  "title": "Customer portal: a sent reply is not confirmed",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/ticket-client.tsx:72",
+   "components/ticket-client.tsx:90"
+  ],
+  "now": "After 'Antwort senden' the field is emptied and the message appears in the list above. No status is announced, and the button that had the focus is disabled because the field is empty.",
+  "impact": "With a screen reader one hears nothing and does not know whether the message went out; with a long conversation on a phone the new message may be outside the screen. The rule: what was created is shown or confirmed.",
+  "fix": "<p role=\"status\">'Deine Antwort ist beim Team.' under the form, and the focus back in the text field.",
+  "checked": "Read the component completely: only the error has a role; the button is disabled while !body.trim().",
+  "confidence": "certain",
+  "tryIt": "Open a ticket link, write a reply with the keyboard, Enter on the button: focus and announcement are gone.",
+  "area": "public",
+  "verifier": {
+   "id": "public-ticket-reply-silent",
+   "verdict": "confirmed",
+   "reason": "components/ticket-client.tsx: after sending only setTicket and setBody(\"\") run; only the error has a role. The button is disabled as soon as the text is empty and the textarea while sending, so the focus is lost too."
+  }
+ },
+ {
+  "id": "public-plugin-settings-save-silent",
+  "title": "Plugin settings: saving says nothing, and an emptied number becomes 0",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/plugin-settings.tsx:222",
+   "components/plugin-settings.tsx:226"
+  ],
+  "now": "'Einstellungen speichern' sends the values without any confirmation or busy state. A number field calls Number('') when it is emptied: the field jumps to 0, and typing 5 gives 05.",
+  "impact": "One presses twice or leaves unsure; a value one wanted to take out is stored as 0.",
+  "fix": "'Gespeichert' as the other settings show it, disabled while saving; keep the text of a number field and store it with readNumber/NumberTextInput, empty as 'not set' (the default applies).",
+  "checked": "Read the form and its onSubmit; no success state in the file; value={String(draft[key] ?? …)} with Number(e.target.value).",
+  "confidence": "certain",
+  "tryIt": "Settings > plugins > one with a number setting: delete the number.",
+  "area": "public",
+  "verifier": {
+   "id": "public-plugin-settings-save-silent",
+   "verdict": "changed",
+   "reason": "components/plugin-settings.tsx:56-63 has no success or busy state; line 226 stores Number(value), so an emptied number field becomes 0.",
+   "corrected": "Both are right, but \"typing 5 gives 05\" is not: the value is written back as String(draft), so the field shows 5. What does follow from the code: \"-\" becomes 0, so a negative number probably cannot be typed from an empty field (a browser has to show it). Keep the text as the draft and turn it into a number on saving; check that validatePluginSettings (lib/plugins.ts:336) accepts a missing value for \"not set\"."
+  }
+ },
+ {
+  "id": "public-extension-first-connect",
+  "title": "Browser extension: connecting asks for https:// although it adds it itself, and shows an English error for an empty address",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "extensions/browser/popup.html:20",
+   "extensions/browser/popup.js:101",
+   "extensions/browser/api.js:15"
+  ],
+  "now": "The address field is type=url and required, so 'flowplan.example.org' is refused by the browser before normalizeInstance(), which would add https://. 'Instanz öffnen, um ein Token anzulegen' with an empty field shows 'Failed to construct 'URL': Invalid URL' (Firefox: another English text).",
+  "impact": "The first contact with the extension: most people type the address without https:// and get a refusal, or a technical sentence in English.",
+  "fix": "type=\"text\" inputmode=\"url\" autocapitalize=\"none\"; catch new URL() in normalizeInstance() and throw a text of its own in _locales ('Gib die Adresse deiner Instanz ein, z. B. flowplan.example.org.').",
+  "checked": "open-instance is a plain button and does not run the form's validation; status(error.message) shows the text as it is; no try around new URL in api.js:18.",
+  "confidence": "certain",
+  "tryIt": "Install the extension, open the popup: click 'Instanz öffnen …' with an empty field. Then type flowplan.example.org and a token and press connect.",
+  "area": "public",
+  "verifier": {
+   "id": "public-extension-first-connect",
+   "verdict": "confirmed",
+   "reason": "extensions/browser/popup.html:20 is type=\"url\" required, so an address without https:// is refused by the browser before normalizeInstance (api.js:15-21), which would add it; the \"open instance\" button runs normalizeInstance outside the form, where an empty field throws the raw URL error shown by status(error.message). The placeholder shows https://, so low is right."
+  }
+ }
+]

@@ -1,0 +1,556 @@
+[
+ {
+  "id": "canvas-swatch-names",
+  "title": "Colours are read as hex codes, and on the board the chosen one is not marked for screen readers",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:3877",
+   "components/whiteboard/whiteboard.tsx:3888",
+   "components/whiteboard/whiteboard.tsx:3903",
+   "components/whiteboard/whiteboard.tsx:5973",
+   "components/whiteboard/rack-panels.tsx:374",
+   "components/whiteboard/timeline-item.tsx:404",
+   "components/ink/ink-toolbar.tsx:155",
+   "components/ink/ink-panel.tsx:299",
+   "components/ink/ink-selection-bar.tsx:166",
+   "components/ink/shape-editor.tsx:249",
+   "components/ink/shape-editor.tsx:268",
+   "components/ink/shape-panel.tsx:185",
+   "components/ink/text-style-bar.tsx:238",
+   "components/ink/color-picker.tsx:192",
+   "components/office/sheet/toolbar.tsx:133",
+   "components/office/sheet/toolbar.tsx:345",
+   "components/office/sheet/rules-panel.tsx:357"
+  ],
+  "now": "The name is 'Colour #F4C7C3', in the rack panel only '#e03131'. On the board's style bar, the sticky colours, the sheet's palettes and the ink shape's fill the current colour is shown by a ring only (class active or data-active), without aria-pressed or aria-checked.",
+  "impact": "Screen reader and voice control users cannot tell red from yellow or say 'click yellow'; the tooltip is no help for colour-blind people either (WCAG 4.1.2, 1.4.1).",
+  "fix": "One table with the names of the shared palettes (names exist for comment pins, sticky notes in ai-panel.tsx, tape, and for text documents in document/toolbar.tsx TEXT_COLORS); the hex code only for own colours. aria-pressed where it is missing.",
+  "tryIt": "Select a sticky note, Tab through the style bar with a screen reader: 'Colour #ffe066, button', twelve times, without 'selected'.",
+  "checked": "Searched all colour buttons in the area for their aria-label and state and read each place; document/toolbar.tsx and slides/tools.tsx use names.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-swatch-names",
+   "verdict": "changed",
+   "reason": "Colours are named by their hex value, e.g. whiteboard.tsx:3984 `Textfarbe ${c}`, table-tools.tsx:136 `Hintergrund ${c}`, rack-panels.tsx:376, shape-panel.tsx:185, slides/tools.tsx swatch(c, c).",
+   "corrected": "Bug, medium for the names (all places). The missing state applies only to: the board style bar's fill, line and text swatches (whiteboard.tsx about 3877-3990), the sticky tool's colours (about 5973-5984), the sheet palettes (only data-active, sheet/toolbar.tsx about 133 and 345), the fill in shape-editor.tsx:268, and slides/tools.tsx (only data-on). A state is already there in table-tools.tsx:131, rack-panels.tsx:371-376, timeline-item, ink-toolbar, ink-selection-bar, the line colour in shape-editor, text-style-bar, color-picker and rules-panel."
+  }
+ },
+ {
+  "id": "canvas-radiogroup-arrows",
+  "title": "Groups announced as radio buttons or tabs do not react to arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/export-dialog.tsx:137",
+   "components/whiteboard/template-gallery.tsx:91",
+   "components/whiteboard/template-gallery.tsx:118",
+   "components/whiteboard/media-search.tsx:75",
+   "components/whiteboard/shape-library.tsx:146",
+   "components/whiteboard/board-comment.tsx:108",
+   "components/whiteboard/rack-panels.tsx:367",
+   "components/whiteboard/rack-panels.tsx:1290",
+   "components/whiteboard/timeline-item.tsx:397",
+   "components/whiteboard/table-tools.tsx:124",
+   "components/whiteboard/ai-panel.tsx:492",
+   "components/ink/ink-toolbar.tsx:101",
+   "components/ink/ink-panel.tsx:215",
+   "components/ink/text-style-bar.tsx:49",
+   "components/ink/shape-panel.tsx:182",
+   "components/notebook/notebook-overview.tsx:519",
+   "components/notebook/sticker-panel.tsx:155",
+   "components/notebook/notebook-view.tsx:1157",
+   "components/notebook/notebook-presentation.tsx:358",
+   "components/sheet-viewer-dialog.tsx:346",
+   "components/icon-library-picker.tsx:47"
+  ],
+  "now": "They carry role radiogroup or tablist, but every option is its own tab stop and arrow keys do nothing.",
+  "impact": "A screen reader says 'radio button, 1 of 6, use the arrow keys', which does not work; keyboard users tab through every colour.",
+  "fix": "Use what exists: Segmented (components/ink/panel-parts.tsx: one tab stop, arrows) or the roving pattern of components/office/sheet/tabs.tsx; or pull their key handling into one small hook for radio and tab rows.",
+  "tryIt": "Board, Export, Tab to 'PNG', press Arrow Right: nothing happens.",
+  "checked": "Listed all radiogroup and tablist roles in the area and looked in each file for a key handler. Dialogs with native radios (paper dialog templates) are fine.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-radiogroup-arrows",
+   "verdict": "changed",
+   "reason": "Without any arrow keys: export-dialog.tsx:137,147,158; template-gallery.tsx:91,118; media-search.tsx:75,159; shape-library.tsx:146; rack-panels.tsx:367,1290; timeline-item.tsx:397; table-tools.tsx:124; ink-toolbar.tsx:101; ink-panel.tsx:215; text-style-bar.tsx:49; shape-panel.tsx:182; notebook-overview.tsx:519; sticker-panel.tsx:155; notebook-view.tsx:1157; notebook-presentation.tsx:358; sheet-viewer-dialog.tsx:346; icon-library-picker.tsx:47. ink/panel-parts.tsx:11-57 (Segmented) and office/sheet/tabs.tsx do it.",
+   "corrected": "Inconsistency, low, rather than a bug: every option is reachable with Tab and works with Enter and Space, so no WCAG criterion fails; what is missing is the behaviour the roles promise. ai-panel.tsx:492 does not belong in the list, because it holds native radio inputs, which take arrows by themselves. The onKeyDown in board-comment.tsx:111-117 handles only Escape, so that one stays. In notebook-presentation.tsx the arrows turn the sheet, and on the board (table-tools, timeline-item) arrows move the selection unless the handler stops them; a shared component must stop them."
+  }
+ },
+ {
+  "id": "canvas-toggle-label-and-pressed",
+  "title": "Toggles change their name and aria-pressed at the same time",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:4208",
+   "components/whiteboard/whiteboard.tsx:4678",
+   "components/whiteboard/frames-panel.tsx:254",
+   "components/whiteboard/pdf-board-page.tsx:305",
+   "components/ink/shape-panel.tsx:239",
+   "components/notebook/sheet-tapes.tsx:112",
+   "components/notebook/notebook-overview.tsx:476",
+   "components/drawio-editor.tsx:291"
+  ],
+  "now": "'Reveal' with aria-pressed=true, 'Hide annotations' pressed, 'Exit full screen' pressed, 'Restore size' pressed, 'Hide ruler' pressed.",
+  "impact": "A screen reader reads 'Hide annotations, selected', which says the opposite of what is on screen.",
+  "fix": "One of the two: a name that changes and no aria-pressed (fits the rule that an entry names the action).",
+  "tryIt": "Board with a sticky note, 'Hide' in the style bar, then read the button: 'Reveal, pressed'.",
+  "checked": "Read each place; both the changing label and aria-pressed are set on the same element.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-toggle-label-and-pressed",
+   "verdict": "confirmed",
+   "reason": "Label and aria-pressed change together: whiteboard.tsx about 4208 (Reveal/Hide with pressed), 4674-4680 (full screen) and 4685-4690 (comments); frames-panel.tsx:254-255; pdf-board-page.tsx:305-306; sheet-tapes.tsx:112; notebook-overview.tsx:476-477; ink/shape-panel.tsx:241-243 (ruler); drawio-editor.tsx:287 and 296-298 (\"Restore size\", pressed). A screen reader then says for example \"Hide ruler, pressed\". The dark canvas switch (4655-4667) with one fixed name shows the right way. In frames-panel the state is even reversed: pressed together with \"Hide from the presentation\". Low is right."
+  }
+ },
+ {
+  "id": "canvas-swatch-forced-colors",
+  "title": "In Windows contrast themes all colour swatches look the same",
+  "kind": "improvement",
+  "category": "contrast-visual",
+  "severity": "low",
+  "where": [
+   "app/globals.css:18893",
+   "app/globals.css:29860",
+   "app/office-sheet.css:147",
+   "app/office-slides.css:125"
+  ],
+  "now": "Swatches are buttons whose colour is a background. In forced colours the browser replaces backgrounds, and only the block handle in the whole CSS has forced-color-adjust. So pens, notes, cell and slide colours show the same empty circles, and the names are hex codes.",
+  "impact": "Users of contrast themes cannot choose a colour.",
+  "fix": "forced-color-adjust: none on .wb-swatch, .ink-swatch, .sheet-swatch and .os-swatch (their border stays visible).",
+  "tryIt": "Chrome developer tools, Rendering, 'forced-colors: active', open a board and select a note.",
+  "checked": "Searched all CSS files for forced-color (one hit) and read the four rules.",
+  "confidence": "likely",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-swatch-forced-colors",
+   "verdict": "confirmed",
+   "reason": "The only forced-color-adjust in app/*.css is globals.css:15278, for something else. The swatches show their colour only as a background: .wb-swatch (globals.css:18893), .ink-swatch (29860, background var(--swatch)), .sheet-swatch (office-sheet.css:146), .os-swatch (office-slides.css:124), also .office-doc-swatch (office-document.css:153). In forced colours the system replaces those backgrounds, so all look alike. The chosen one in sheets and slides is marked only by a box-shadow, which is dropped too; .wb-swatch and .ink-swatch keep an outline. Improvement, low, fits; a browser with forced colours would show the exact picture."
+  }
+ },
+ {
+  "id": "canvas-minimap-slider",
+  "title": "The board's minimap says it is a slider for the zoom, but moves the view",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/minimap.tsx:81"
+  ],
+  "now": "role=\"slider\" with the zoom as value ('Zoom 80 %'); the arrow keys pan the board, and the value never changes.",
+  "impact": "A screen reader announces a zoom slider that does not react.",
+  "fix": "role=\"application\" or \"group\" with aria-roledescription, without aria-valuenow; the label already explains the arrow keys.",
+  "tryIt": "Open the minimap, focus it, press Arrow Right with a screen reader: 'Zoom 80 %' stays.",
+  "checked": "Read minimap.tsx completely.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-minimap-slider",
+   "verdict": "confirmed",
+   "reason": "whiteboard/minimap.tsx:81-88: role=\"slider\" with aria-valuenow and aria-valuetext of the zoom, while the arrow keys pan the view (key(), 63-73), so a screen reader hears an unchanged \"Zoom 100 %\" after each arrow. aria-valuemin and -max are missing, so the default range 0-100 does not fit a zoom above 100 % either. The label itself explains the arrows correctly. Low is right; role=\"application\" or a group with a described position would fit."
+  }
+ },
+ {
+  "id": "talk-toggle-names-inverted",
+  "title": "Toggles in calls and mail say the opposite of their state: the label changes and aria-pressed as well",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "high",
+  "where": [
+   "components/calls/call-panel.tsx:444",
+   "components/calls/call-panel.tsx:450",
+   "components/calls/call-panel.tsx:456",
+   "components/calls/call-panel.tsx:463",
+   "components/calls/call-panel.tsx:716",
+   "components/calls/call-pip.tsx:198",
+   "components/calls/call-pip.tsx:208",
+   "components/calls/call-view-controls.tsx:43",
+   "components/calls/call-view-controls.tsx:58",
+   "components/calls/call-stage.tsx:253",
+   "components/calls/call-stage.tsx:264",
+   "components/calls/call-people.tsx:152",
+   "components/calls/call-features.tsx:118",
+   "components/calls/call-extras.tsx:346",
+   "components/calls/device-check.tsx:225",
+   "components/mail/mail-reader.tsx:278",
+   "components/meeting-block.tsx:1161"
+  ],
+  "now": "With the microphone live the button is named \"Mute\" and has aria-pressed=\"true\"; muted it is \"Unmute\", not pressed. A screen reader reads \"Mute, pressed\" while the person can be heard. Camera, screen, sound, layout, pin, spotlight, captions, \"Unflag (S)\", \"Hide hidden lines\" and the device check (\"Muted\", not pressed) do the same.",
+  "impact": "Blind people cannot tell whether their microphone or camera is on in a call. axe does not see it, since the name and the state are each valid.",
+  "fix": "One rule for all: either keep the name fixed (\"Microphone\", \"Camera\") with aria-pressed, or let the name change and drop aria-pressed. The styling already uses the class `on`, so dropping aria-pressed is the smallest change.",
+  "checked": "Read each button's aria-pressed next to its aria-label. In the same files the picture-in-picture button (call-view-controls.tsx:69) and call-vote (call-extras.tsx:338) do it right with a fixed name.",
+  "confidence": "certain",
+  "tryIt": "Join a call with VoiceOver or NVDA on, focus the microphone button while it is live: \"Mute, toggle button, pressed\".",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-toggle-names-inverted",
+   "verdict": "changed",
+   "reason": "Name and aria-pressed both change in call-panel.tsx:444-466 and 716, call-pip.tsx:198/208, call-view-controls.tsx:43/58, call-stage.tsx:253/264, call-people.tsx:152, call-features.tsx:118, call-extras.tsx:346, device-check.tsx:225, mail-reader.tsx:~278 ('Unflag' + pressed), meeting-block.tsx:1161. So a reader says 'Mute, pressed' or 'Unflag, pressed'.",
+   "corrected": "The defect is right (bug, names-states). Medium rather than high: sighted users are not affected and the action works, though for microphone and camera it is a privacy risk and may be done first. The fix is not free: app/call-view.css:140 styles .call-tile-action[aria-pressed=\"true\"], ui-kit's IconButton draws its state through `pressed`, and tests/browser/calls-media.spec.ts:259-267, meetings.spec.ts:97 and meeting-block-ui.spec.ts:219/229 assert aria-pressed or the changing names. Decide per button: fixed name plus aria-pressed, or changing name without it (then keep the look by a class), and change the specs with it."
+  }
+ },
+ {
+  "id": "talk-row-action-names",
+  "title": "Repeated buttons in lists do not say whom or what they act on",
+  "kind": "inconsistency",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/calls/waiting-room.tsx:47",
+   "components/calls/call-guests.tsx:165",
+   "components/scheduling/meeting-view.tsx:482",
+   "components/scheduling/meeting-view.tsx:493",
+   "components/scheduling/meeting-view.tsx:572",
+   "components/scheduling/invitation-answer.tsx:94",
+   "components/chat/channel-settings.tsx:601",
+   "components/chat/channel-settings.tsx:606",
+   "components/chat/channel-settings.tsx:978",
+   "components/calls/call-extras.tsx:346",
+   "components/calls/call-extras.tsx:351",
+   "components/mail/organise-ui.tsx:387",
+   "components/mail/mail-settings.tsx:234",
+   "components/record-mail.tsx:116",
+   "components/inbound-mail-settings.tsx:283",
+   "components/inbound-mail-settings.tsx:329"
+  ],
+  "now": "\"Admit\" and \"Refuse\" for each guest, \"Remove\", \"Your vote\" for every proposed time, \"Take this time\", \"Make admin\", \"Regenerate\", \"Delete rule\", \"Attach\", \"Approve\" have the same name in every row. Beside them others do it right, e.g. \"Remove <name> from the channel\" (channel-settings.tsx:614).",
+  "impact": "In a screen reader's list of buttons or by voice control one cannot tell the rows apart; with \"Your vote\" one does not hear for which time one votes. axe accepts it since the names exist.",
+  "fix": "aria-label with the row's name as in channel-settings.tsx:614, or aria-describedby to the name's id. For the votes put the time into the label.",
+  "checked": "Read each list. SettingsRow links its label to a control only when `htmlFor` is given (settings-dialog.tsx:222), which these rows do not do.",
+  "confidence": "certain",
+  "tryIt": "Let two guests knock and open the screen reader's list of buttons.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-row-action-names",
+   "verdict": "confirmed",
+   "reason": "Checked each: waiting-room.tsx:47-52, call-guests.tsx:165, meeting-view.tsx:482/493/572, invitation-answer.tsx:94, channel-settings.tsx:601/606 (beside the named one at 614), channel-settings.tsx:978-985 (Regenerate/Revoke), call-extras.tsx:346/351, organise-ui.tsx:387, mail-settings.tsx:234, record-mail.tsx:116, inbound-mail-settings.tsx:283/329 carry no name of the row. components/settings-dialog.tsx:242-250: SettingsRow is a plain div and labels only with htmlFor. The votes are the ones that matter most: a select per time named only 'Your vote'."
+  }
+ },
+ {
+  "id": "talk-meeting-tabs",
+  "title": "The tabs of a meeting block are tabs in name only",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/meeting-block.tsx:1060",
+   "components/meeting-block.tsx:1073",
+   "components/settings/settings-tabs.tsx:85",
+   "components/calls/call-tabs.tsx:109"
+  ],
+  "now": "role=\"tablist\" has no name, no arrow keys and no tabpanel or aria-controls, and the button \"Ask this meeting\", which is not a tab, stands inside it. Settings and the call panel have complete tabs.",
+  "impact": "Screen readers say \"tab 1 of 3, use the arrow keys\", and the arrow keys do nothing.",
+  "fix": "Take over the key handler of call-tabs.tsx, name the list, link the panels and put the button after the list.",
+  "checked": "Read the block's tabs and the two others.",
+  "confidence": "certain",
+  "tryIt": "Focus \"Summary\" in a meeting block and press Right.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-meeting-tabs",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:1060-1077: role=tablist without a name, tabs without id, aria-controls, roving tabindex or arrow keys, no role=tabpanel in the block, and the 'Ask this meeting' toggle is a child of the tablist. components/settings-tabs.tsx:85 and calls/call-tabs.tsx:109 are complete. The tabs can be used with Tab and Enter, so low fits. For the panel: the document's own content (NodeViewContent) is what the tab shows, so aria-controls must point at that."
+  }
+ },
+ {
+  "id": "settings-file-pickers-no-keyboard",
+  "title": "File pickers cannot be reached with the keyboard (restore, import, limits file, settings file)",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/setup-restore.tsx:257",
+   "components/settings/user/data.tsx:48",
+   "components/settings/user/slack-import.tsx:124",
+   "components/settings/admin/storage.tsx:354",
+   "components/settings/admin/limits-file.tsx:209",
+   "components/settings/admin/settings-file.tsx:146",
+   "components/citation-dialog.tsx:169"
+  ],
+  "now": "The button is a `<label className=\"button file-label\">` around `<input type=\"file\" hidden>`. The label has no tabindex, and an input with `hidden` cannot take focus. Tab skips the control.",
+  "impact": "Without a mouse nobody can restore a backup during first setup, restore the instance, import ZIP or JSON, import a Slack export, or open a limits or settings file. At first setup there is no other way to use a file.",
+  "fix": "Use a real `<button>` that clicks the input through a ref, as themes.tsx, brand-assets.tsx:92 and onboarding-import.tsx do. The alternative is the pattern of components/cover-picker.tsx:407 (visually hidden, focusable input, `.file-pick:has(> input:focus-visible)` in globals.css:14176). Best as one shared FileButton (data.tsx:46 already has the shape).",
+  "checked": "All `file-label` uses in components, the CSS for `.file-label` (globals.css:5931, 34872, 43487: only width, cursor and layout, no focus rule), and global key handlers (none). clipper-settings.tsx:105 has tabIndex and Enter/Space on the label, so it works.",
+  "confidence": "certain",
+  "tryIt": "Settings → Import & export: press Tab through the page. The focus goes past \"Choose ZIP\" and \"Choose JSON backup\". The same on the first-setup page under \"Restore from a backup\" → File.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-file-pickers-no-keyboard",
+   "verdict": "confirmed",
+   "reason": "All seven places are `<label className=\"button file-label\">` around `<input type=\"file\" hidden>` without tabIndex (setup-restore.tsx:257, settings/user/data.tsx:46-66, slack-import.tsx:124, admin/storage.tsx:354, limits-file.tsx:209, settings-file.tsx:146, citation-dialog.tsx:169). `.file-label` in globals.css:5931/11806/34872/43487 sets only width, cursor and layout, nothing un-hides the input. clipper-settings.tsx:105 shows the working variant (tabIndex plus Enter/Space). Note on the impact: limits file, settings file and citation import also accept pasted text, and first setup also offers S3/SFTP; ZIP/JSON import, Slack and the restore upload have no other way. High stays right for those."
+  }
+ },
+ {
+  "id": "settings-radio-and-tab-groups-without-arrows",
+  "title": "Home-made radio and tab groups do not react to the arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/settings/user/look-pickers.tsx:43",
+   "components/settings/user/look-pickers.tsx:110",
+   "components/settings/user/workspace-look.tsx:257",
+   "components/messenger-settings.tsx:399",
+   "components/integration-settings.tsx:106",
+   "components/setup-restore.tsx:220"
+  ],
+  "now": "Accent colour, background, logo colour and the kind of Telegram connection are buttons with role=radio. The MCP clients and the source of a backup (File, S3, SFTP) are buttons with role=tab. None has arrow keys or a single tab stop, and the tabs have no tabpanel.",
+  "impact": "Screen readers announce \"radio button 3 of 12\" or \"tab\", but the keys that belong to them do nothing. With the accent colour one needs up to 13 tab stops to get past.",
+  "fix": "Use native radios as in the other settings (appearance.tsx) and the existing tab component (settings-tabs.tsx) for the tabs, or add roving tabindex and arrow keys.",
+  "checked": "grep for onKeyDown and Arrow in the listed files: none. appearance.tsx uses native radios, and settings-tabs.tsx implements the pattern.",
+  "confidence": "certain",
+  "tryIt": "Settings → Workspace → look: Tab to an accent colour and press the right arrow. Nothing happens.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-radio-and-tab-groups-without-arrows",
+   "verdict": "confirmed",
+   "reason": "look-pickers.tsx:43-70 and :110-116, workspace-look.tsx:257-280 and messenger-settings.tsx:399 are role=radio buttons with onClick only; integration-settings.tsx:106-118 and setup-restore.tsx:220-240 are role=tab buttons with neither tabpanel nor key handler. No global handler covers these roles (grep for radiogroup and [role=tab]). 1 default + 11 swatches + own colour makes the 13 tab stops. settings-tabs.tsx, new-page-dialog.tsx:223 and ink/panel-parts.tsx:8 already have the pattern to reuse."
+  }
+ },
+ {
+  "id": "settings-hide-switches-only-named-place",
+  "title": "Switches for \"Hide in the sidebar\" are only called \"My tasks\" or \"Journal\", although on means hidden",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/settings/user/workspace-library.tsx:76",
+   "components/settings/user/workspace-library.tsx:80"
+  ],
+  "now": "The sentence \"Hide in the sidebar – for every member:\" stands as a loose paragraph above the switches. Its id `library-places` is referenced nowhere. The switches carry only the name of the place, and `checked` means hidden.",
+  "impact": "A screen reader says \"Journal, switch, on\" when the journal is hidden. Sighted people who look at one row only also read it the wrong way round.",
+  "fix": "Name the action in the label (\"Hide journal\"), or turn the switch round so that on means visible. At least connect the sentence with role=group and aria-labelledby.",
+  "checked": "SwitchRow and Switch in settings-ui.tsx (the name is the label only), grep for library-places (one place).",
+  "confidence": "certain",
+  "tryIt": "Settings → Workspace: hide the journal in the sidebar and read the switch with a screen reader.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-hide-switches-only-named-place",
+   "verdict": "confirmed",
+   "reason": "workspace-library.tsx:76-78 is a loose paragraph whose id `library-places` appears nowhere else (grep: only the class in globals.css:51565); :79-88 labels the switches with the place alone and `checked={nav.hidden.includes(place)}`. The descriptions (:18-21) name places and do not say hide either. The confirm dialog in the same file does have a legend. The fix must adapt tests/browser/workspace-library.spec.ts:98, which expects the switch \"Meine Aufgaben\" to be checked."
+  }
+ },
+ {
+  "id": "settings-same-names-in-every-row",
+  "title": "Row buttons have the same name in every row",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/plugin-settings.tsx:140",
+   "components/flowlet-settings.tsx:241",
+   "components/settings/admin/flowlets.tsx:87",
+   "components/inbound-mail-settings.tsx:283",
+   "components/settings/admin/mail.tsx:182",
+   "components/settings/admin/banners.tsx:252",
+   "components/app-unlocks.tsx:71",
+   "components/settings/admin/monitoring-advice.tsx:113",
+   "components/settings/admin/security-center.tsx:1047",
+   "components/settings/admin/security-center.tsx:1068"
+  ],
+  "now": "\"Remove extension\", \"Remove Flowlet\", \"Block\", \"Edit inbound address\", \"Send again\", \"Revoke\" and \"Hide\" repeat for each row without the object. Other lists name it (\"Revoke token Home Assistant\", \"Delete room Berlin\"). Several of the matching questions do not name it either.",
+  "impact": "With a list of buttons or by voice control the rows cannot be told apart, and these are mostly deleting actions.",
+  "fix": "Add the object's name to aria-label as in the tokens, rooms and backup lists, and to the text of the question.",
+  "checked": "aria-label or visible text of each listed button. No aria-describedby on the row title.",
+  "confidence": "certain",
+  "tryIt": "Settings → Block extensions with two extensions: open the screen reader's list of buttons.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-same-names-in-every-row",
+   "verdict": "changed",
+   "reason": "Verified in plugin-settings.tsx:140, flowlet-settings.tsx:241, admin/flowlets.tsx:87-93, inbound-mail-settings.tsx:283-307, admin/mail.tsx:176-187 (send again, resolved, discard), banners.tsx:252ff, app-unlocks.tsx:71, monitoring-advice.tsx:113, security-center.tsx:1047/1068. Tokens, rooms, spaces (spaces.tsx:123) and backups (backup-catalog.tsx:324) name the object.",
+   "corrected": "Inconsistency, low, not a bug: the label says what the button does and the row or section gives the context, so WCAG 2.4.6 is not broken; other lists simply do it better. Exceptions: the buttons in plugin-settings and flowlet-settings sit in a section named after the object, and the questions at security-center.tsx:1047/1068 already name it. The questions for inbound addresses (inbound-mail-settings.tsx:293, :305) and for discarding an e-mail (mail.tsx:162-165) do not."
+  }
+ },
+ {
+  "id": "settings-colour-swatches-hex-names",
+  "title": "Colour swatches are named by their hex code",
+  "kind": "improvement",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/settings/user/look-pickers.tsx:63",
+   "components/settings/user/workspace-look.tsx:271"
+  ],
+  "now": "aria-label and tooltip are \"#0e7490\". Tag and block colours have names elsewhere in the app.",
+  "impact": "A screen reader spells out a code, and nobody can say or remember which colour is meant.",
+  "fix": "Give the eleven swatches names (indigo, blue, teal …) in both languages, and keep the code in the tooltip.",
+  "checked": "SWATCHES (:14) and both loops. An automatic check is satisfied because a name exists.",
+  "confidence": "certain",
+  "tryIt": "Settings → Workspace → look: hover over an accent colour.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-colour-swatches-hex-names",
+   "verdict": "confirmed",
+   "reason": "look-pickers.tsx:14 lists 11 hex values, :63-64 uses them as aria-label and title; the same in workspace-look.tsx:271-272."
+  }
+ },
+ {
+  "id": "settings-corner-presets-state",
+  "title": "Theme editor: the chosen corner style is only visible, not announced",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/settings/user/theme-editor.tsx:231"
+  ],
+  "now": "\"Sharp\", \"Medium\" and \"Round\" mark the active one only with the class `active`. There is no aria-pressed.",
+  "impact": "Screen reader users cannot tell which one is active.",
+  "fix": "Add aria-pressed, or use the segmented radios of the appearance page (\"Corners\" there has them).",
+  "checked": "The buttons (:233-242) and appearance.tsx:896 (radiogroup with native radios for the same setting).",
+  "confidence": "certain",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-corner-presets-state",
+   "verdict": "confirmed",
+   "reason": "theme-editor.tsx:231-242: role=group with buttons that show the choice only through the class `active`, without aria-pressed. appearance.tsx:897-917 has native radios for the same choice."
+  }
+ },
+ {
+  "id": "settings-native-selects",
+  "title": "Filters in Threats, Reports and Monitoring use the browser's own select, all other lists the shared one",
+  "kind": "inconsistency",
+  "category": "consistency",
+  "severity": "low",
+  "where": [
+   "components/settings/admin/security-center.tsx:335",
+   "components/settings/admin/security-center.tsx:931",
+   "components/settings/admin/security-center.tsx:1163",
+   "components/settings/admin/reports.tsx:137",
+   "components/settings/admin/reports.tsx:145",
+   "components/settings/admin/monitoring-errors.tsx:157",
+   "components/settings/admin/monitoring-parts.tsx:74"
+  ],
+  "now": "These lists look and behave differently from those in Users, Activity log and AI. On Windows and Linux every arrow key starts a new request.",
+  "impact": "Two kinds of lists in one area. In the event filter an older answer can also arrive after the newer one, because nothing guards against it (security-center.tsx:896).",
+  "fix": "Use components/select.tsx here as well, and ignore outdated answers in the event filter.",
+  "checked": "grep for `<select` in components/settings (all other places use the shared Select), and the event filter's `load`.",
+  "confidence": "certain",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-native-selects",
+   "verdict": "confirmed",
+   "reason": "Native `<select>` at security-center.tsx:335, :931, :1163, reports.tsx:137/145, monitoring-errors.tsx:157 and monitoring-parts.tsx:74, while ai-statistics.tsx:58 and others use the shared Select. The events loader (security-center.tsx:895-908) has no guard against an older answer arriving later. monitoring-errors.tsx:157 only sorts what is loaded, so it starts no request. Same cause as the select part of settings-chat-retention-saves-at-once."
+  }
+ },
+ {
+  "id": "public-restore-file-keyboard",
+  "title": "File buttons made of a label with a hidden input cannot be reached by keyboard (first set-up restore, instance restore, 10 more)",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/setup-restore.tsx:257",
+   "components/settings/admin/storage.tsx:354",
+   "components/settings/admin/settings-file.tsx:146",
+   "components/settings/admin/limits-file.tsx:209",
+   "components/settings/user/data.tsx:48",
+   "components/settings/user/slack-import.tsx:124",
+   "components/marketplace.tsx:559",
+   "components/marketplace.tsx:701",
+   "components/saved-templates.tsx:317",
+   "components/icon-image-picker.tsx:61",
+   "components/clipper-settings.tsx:104",
+   "components/citation-dialog.tsx:169",
+   "app/globals.css:5931"
+  ],
+  "now": "The 'button' is a <label class=\"button file-label\"> around <input type=\"file\" hidden>. `hidden` is display:none, so the input is not in the tab order, and a label is never focusable. Tab jumps over it.",
+  "impact": "Someone without a mouse cannot restore a new instance from a backup (the only control of that screen for a file), nor restore a running instance, import settings, limits, own data, Slack exports, templates or citations. A screen reader reads plain text, not a button. axe does not see it because the hidden input is ignored. WCAG 2.1.1.",
+  "fix": "One shared file button: a real <button> that calls ref.click() on the hidden input, as FormFiles does in components/form-questions.tsx (picker ref), used at all twelve places. Or class sr-only in place of `hidden` plus :focus-within ring, as collect-client.tsx does with .collect-pick. A small test over the sources can forbid `type=\"file\" hidden` inside a label.",
+  "checked": "A script over all <input type=\"file\"> in components: exactly these 12 are `hidden` inside a <label> without a ref-driven button next to them. .file-label (app/globals.css:5931) sets only width and cursor; no rule makes [hidden] visible. study/import.tsx, collect-client.tsx and form-questions.tsx are done right.",
+  "confidence": "certain",
+  "tryIt": "Fresh instance, /login (first account) > 'Aus Sicherung wiederherstellen'. Press Tab through the form: the focus goes from the key field past 'Sicherung auswählen' to the next control; Enter or Space never opens the file dialog.",
+  "area": "public",
+  "verifier": {
+   "id": "public-restore-file-keyboard",
+   "verdict": "changed",
+   "reason": "Searched every <input type=\"file\"> in components: 12 are `hidden` inside a <label> and none is opened through a ref, so there is no focusable element (components/setup-restore.tsx:257, storage:354, settings-file:146, limits-file:209, data:48, slack-import:124, marketplace.tsx:559 and :701, saved-templates:317, icon-image-picker:61, citation-dialog.tsx:169). No CSS makes [hidden] visible. The 12th, components/clipper-settings.tsx:104-113, has tabIndex 0 and an Enter/Space handler that clicks the input.",
+   "corrected": "11 broken places, not 12: clipper-settings.tsx works by keyboard and only lacks role=button. Severity high stays right, because a first-time restore from a local file has no other keyboard route (S3/SFTP only help when the backup is there). The pattern to copy already exists: brand-assets.tsx:78-90 (real button plus ref) and FormFiles in form-questions.tsx. Keep the input in the DOM with its name, since specs use setInputFiles on it."
+  }
+ },
+ {
+  "id": "public-invitation-poll-names",
+  "title": "Meeting invitation: every vote field is called 'Deine Stimme' without the time, and an old error stays beside 'gespeichert'",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/scheduling/invitation-answer.tsx:94",
+   "components/scheduling/invitation-answer.tsx:88",
+   "components/scheduling/invitation-answer.tsx:42"
+  ],
+  "now": "The table of proposed times has no header cells and each <select> the same aria-label. respond() and vote() never clear `error`, and a second vote sets the same text in the status again.",
+  "impact": "In a screen reader's list of form fields there are five times 'Deine Stimme'; one cannot tell which time one is voting for. After one failed and one successful answer the page says both 'Failed …' and 'Deine Stimme ist gespeichert.' The second vote is not announced because the text does not change. WCAG 1.3.1, 4.1.2.",
+  "fix": "aria-label with the time ('Deine Stimme für Di., 5. Januar, 10:00'), first cell as <th scope=\"row\">; clear error and saved at the start of each request.",
+  "checked": "Read the whole component; setError(null) does not occur in it.",
+  "confidence": "certain",
+  "tryIt": "Open the answer link of a meeting poll and list the form fields in a screen reader. Then go offline, vote, go online, vote again: error and confirmation stand together.",
+  "area": "public",
+  "verifier": {
+   "id": "public-invitation-poll-names",
+   "verdict": "confirmed",
+   "reason": "components/invitation-answer.tsx: every select has the same aria-label \"Deine Stimme\", the date is a <td> rather than <th scope=row>, the error is not cleared on the next try, and the same saved text set again is not announced again."
+  }
+ },
+ {
+  "id": "public-radio-buttons-arrows",
+  "title": "Scales and stars are called radio buttons but do not react to arrow keys",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/form-questions.tsx:121",
+   "components/survey-runner.tsx:395",
+   "components/survey-runner.tsx:417",
+   "components/cell-input.tsx:298",
+   "components/share-target.tsx:124"
+  ],
+  "now": "<button role=\"radio\"> in a role=\"radiogroup\", without arrow keys and each with its own tab stop. An NPS question is eleven stops.",
+  "impact": "A screen reader says 'radio button, 3 of 11, use the arrow keys', and the arrow keys do nothing (or leave the group). Everyone with a keyboard presses Tab eleven times per question. axe checks only the roles.",
+  "fix": "One shared component for choices of numbers and stars: roving tabindex with arrows, Home and End; or real <input type=\"radio\"> as the other questions use, styled as buttons. Clicking the chosen one again to clear it can stay.",
+  "checked": "Read all five places; no onKeyDown in any of them, and no shared helper for role=radio in the repository.",
+  "confidence": "certain",
+  "tryIt": "Public survey with an NPS question: Tab to 0, press the right arrow: nothing. Eleven times Tab to get past.",
+  "area": "public",
+  "verifier": {
+   "id": "public-radio-buttons-arrows",
+   "verdict": "changed",
+   "reason": "The named places have <button role=\"radio\"> without a key handler (components/form-questions.tsx, survey-runner.tsx twice, clip-recorder, messenger-settings). Arrow keys exist locally in components/new-page-dialog.tsx:219-240.",
+   "corrected": "Right, but it is app-wide, not a matter of the public pages: 40 component files use role=\"radio\", and about 29 of them have no arrow key handling at all (media-library, inbox, home-editor, look-pickers, ink-toolbar, whiteboard/export-dialog and others; by search, not each checked). Make the handler in new-page-dialog.tsx a shared helper with one tab stop and use it everywhere; for the public forms real radio inputs are the simpler fix. Merge with the same finding of other areas."
+  }
+ },
+ {
+  "id": "public-password-label-name",
+  "title": "Password fields are called 'Passwort Zeichen anzeigen' on most pages",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/reset-password.tsx:79",
+   "components/welcome-password.tsx:85",
+   "components/link-account.tsx:96",
+   "components/share-password-form.tsx:40",
+   "components/setup-restore.tsx:246",
+   "components/two-factor.tsx:340",
+   "components/password-input.tsx:20"
+  ],
+  "now": "The label wraps PasswordInput, whose eye button is then part of the label's text. The sign-in uses htmlFor for exactly this reason (see the comment there about 'Vergessen?').",
+  "impact": "Screen readers read 'Neues Passwort Zeichen anzeigen Mindestens 10 Zeichen, Eingabefeld'; voice control does not find 'Neues Passwort' exactly.",
+  "fix": "Label with htmlFor and the field beside it as in login.tsx:624-649, the hint through aria-describedby. Best as one small PasswordField component for all these pages.",
+  "checked": "The name of a labelled control is computed from the label's content, including the aria-label of the nested button; axe is content because a name exists.",
+  "confidence": "certain",
+  "tryIt": "/reset?token=abc, developer tools > Accessibility > the first field: name 'Neues Passwort Zeichen anzeigen Mindestens 10 Zeichen.'",
+  "area": "public",
+  "verifier": {
+   "id": "public-password-label-name",
+   "verdict": "confirmed",
+   "reason": "components/password-input.tsx puts a button with an aria-label next to the input inside the wrapping label, so its text joins the field's name; components/login.tsx uses htmlFor for exactly that reason and says so in a comment. Read with the wrapping label: reset, welcome, link-account, share-password-form, setup-restore, two-factor. Specs that use getByLabel(\"Passwort\", exact) (collect-links.spec.ts:127) stay valid with htmlFor."
+  }
+ }
+]

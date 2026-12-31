@@ -1,0 +1,580 @@
+[
+ {
+  "id": "settings-assistant-apply-under-the-focus",
+  "title": "Feature assistant: \"Show proposal\" turns into \"Apply\" under the focus, so a second Enter applies the proposal unseen",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/feature-assistant.tsx:388",
+   "components/feature-assistant.tsx:843",
+   "components/feature-assistant.tsx:628"
+  ],
+  "now": "The same button changes its label and action when the proposal opens. The focus stays on it, and the proposal has no focused heading and is not announced. The question steps do focus their heading.",
+  "impact": "With a double click or a second Enter all proposed features are switched, for new accounts too, before anyone read the proposal. Screen reader users do not learn that the content above has changed.",
+  "fix": "Focus the heading of the proposal when it appears, as for the questions, and give the two buttons different keys so the focused element is not reused.",
+  "checked": "`primary` (:388-392), the one button in FeatureAssistantActions (:843), and ProposalView (no ref, no focus) against QuestionTiles.",
+  "confidence": "certain",
+  "tryIt": "Settings → Features → Open assistant: go to the last question with the keyboard, put the focus on \"Show proposal\" and press Enter twice quickly.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-assistant-apply-under-the-focus",
+   "verdict": "changed",
+   "reason": "feature-assistant.tsx:388-392 swaps label and action on one button without a key (:843), and showProposal (:269-292) only sets state. The questions focus their heading (:463), ProposalView (:628) focuses nothing. Person mode saves at once (:327-338); in instance mode the default target is \"default\" (:230), and apply asks only for target \"off\" (:347-361).",
+   "corrected": "Core right, bug, medium. Two details: the proposal does have a status line (`role=\"status\" aria-live=\"polite\"`, :656), but it is mounted together with its text, so its announcement is unreliable; and a second Enter is not always unguarded, because switching off for the whole instance asks with confirmDanger first. Unguarded are the person's own features and the default for new accounts."
+  }
+ },
+ {
+  "id": "settings-inline-forms-no-focus",
+  "title": "Forms that open inside a section do not take the focus, and the button that opened them disappears",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/messenger-settings.tsx:121",
+   "components/messenger-settings.tsx:148",
+   "components/issue-sync-settings.tsx:121",
+   "components/git-settings.tsx:235",
+   "components/inbound-mail-settings.tsx:283",
+   "components/settings/admin/banners.tsx:129",
+   "components/settings/admin/maintenance.tsx:130",
+   "components/settings/admin/displays/shared.tsx:205",
+   "components/settings/user/themes.tsx:131",
+   "components/ai-provider-fields.tsx:152",
+   "components/settings/user/link-rules.tsx:106",
+   "components/account-security.tsx:149",
+   "components/settings/admin/users.tsx:1482"
+  ],
+  "now": "\"Connect a chat app\", \"Connect GitHub …\", \"Add access token\", the pencil of an inbound address, \"New banner\", \"Announce maintenance\", \"Continue\" when pairing a display, the theme editor and \"Replace\" for the AI key all swap the button for a form without moving the focus. On Cancel the form goes away and the focus is not given back either (also for \"Change password\" and \"Change name\", which do focus their field on opening).",
+  "impact": "Keyboard and screen reader users land on the page body and have to search the form from the top, twice per change. The house rule says that after creating something the caret is where one writes next.",
+  "fix": "Focus the first field when the form appears and return the focus to the button when it closes. A small shared hook would do for all places.",
+  "checked": "grep for autoFocus and .focus( in all listed files: none for these forms. Each trigger is rendered only while the form is closed, except \"Add rule\" and the pencil of the inbound address, which stay but do not move the focus.",
+  "confidence": "certain",
+  "tryIt": "Settings → Notifications → Chat apps: Tab to \"ntfy\" and press Enter. The form is there and the focus is on the page body.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-inline-forms-no-focus",
+   "verdict": "confirmed",
+   "reason": "No autoFocus, focus() or scrollIntoView in messenger-settings, issue-sync-settings, git-settings, inbound-mail-settings, banners, maintenance, displays/shared, themes, theme-editor and link-rules (grep). The opening button is removed at issue-sync-settings.tsx:148, banners.tsx:129, maintenance.tsx:118-124 and themes.tsx:131 (the whole section is replaced). ai-provider-fields.tsx:152 replaces the button by an input without focus. account-security.tsx:132 focuses on opening, but Cancel (:153) unmounts the form with no return; the same in users.tsx:1482. In messenger-settings the Change button at :121 stays rendered, so there the focus is kept but does not move to the form."
+  }
+ },
+ {
+  "id": "settings-anchor-does-not-move-focus",
+  "title": "Opening a setting from the search or a link scrolls to it but leaves the focus behind",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/settings/shell.tsx:262"
+  ],
+  "now": "Without an anchor the section's heading gets the focus. With an anchor the effect only calls scrollIntoView. The search result or tile that was activated is gone, so the focus falls to the body. After about three seconds of slow loading the search for the target also gives up silently.",
+  "impact": "Keyboard users start at the top of the page again, although the setting is in view. Screen readers say nothing about where one is.",
+  "fix": "Focus the target (tabindex -1 on the group's heading or the row, or its first control) after scrolling, and the section heading as a fallback.",
+  "checked": "The effect (:262-280), settings-ui.tsx (groups and rows have an id but no tabindex), and the search results in settings/start.tsx:171.",
+  "confidence": "certain",
+  "tryIt": "Settings: type \"two-factor\" in the search and press Enter, then press Tab. The focus is not at the two-factor row.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-anchor-does-not-move-focus",
+   "verdict": "confirmed",
+   "reason": "settings/shell.tsx:262-281: without an anchor heading.focus, with an anchor only scrollIntoView, 20 tries at 150 ms and then silence. The start page's Enter and its tiles only set location.hash (start.tsx:167-173), so the focused element is unmounted."
+  }
+ },
+ {
+  "id": "settings-move-buttons-lose-focus",
+  "title": "Moving a tag, property, space or room with the arrow buttons takes the focus away from the button",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/settings/user/tags.tsx:290",
+   "components/settings/user/tags.tsx:592",
+   "components/settings/user/spaces.tsx:125",
+   "components/settings/admin/rooms.tsx:103",
+   "components/settings/admin/displays/edit.tsx:302"
+  ],
+  "now": "In tags, properties and spaces both arrows are disabled while saving (`disabled={busy || …}`). The pressed button loses the focus and does not get it back. In rooms and display contents this happens when the item reaches the top or bottom. The new position is announced only for spaces (spaces.tsx:157).",
+  "impact": "With the keyboard one can move by one place only and must then go back to the button. Screen reader users do not hear that anything happened.",
+  "fix": "Use `aria-disabled` instead of `disabled` and ignore the press while saving. At the edge put the focus on the other arrow. Announce \"X moved to position 2 of 7\" everywhere, as spaces do.",
+  "checked": "`run` in tags.tsx:81-92 (busy during saving and reloading), the disabled conditions, `move` in rooms.tsx:53, and the aria-live regions (only in spaces.tsx). There is no global focus rescue.",
+  "confidence": "likely",
+  "tryIt": "Settings → Tags & properties: Tab to \"Move … down\" and press Enter twice. The second press does nothing.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-move-buttons-lose-focus",
+   "verdict": "confirmed",
+   "reason": "tags.tsx:290/293 and :592 and spaces.tsx:125/135 use `disabled={busy || ...}`, so the pressed button is disabled during the save and loses the focus. rooms.tsx:103 and displays/edit.tsx:302/305 disable only at the first or last position. An aria-live note exists only at spaces.tsx:157."
+  }
+ },
+ {
+  "id": "settings-incident-page-no-focus",
+  "title": "Opening an incident does not move the focus to its heading",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/settings/admin/security-center.tsx:567"
+  ],
+  "now": "The effect that focuses `incident-title` depends only on `[id]`. It runs while the incident is still loading and the heading does not exist, and it does not run again. The report page does it right with `[id, d?.id]` (reports.tsx:261).",
+  "impact": "After opening an incident from the list the focus is on the body. The intended behaviour never happens on the first opening.",
+  "fix": "Add the loaded incident's id to the dependencies.",
+  "checked": "The effect, the early return for `!d` without the heading, and the heading at :627.",
+  "confidence": "certain",
+  "tryIt": "Settings → Instance → Threats & incidents: open an incident with Enter and check document.activeElement.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-incident-page-no-focus",
+   "verdict": "confirmed",
+   "reason": "security-center.tsx:565-567 focuses the heading in an effect that depends on `[id]` alone, but while `d` is missing an early return renders no heading, so there is nothing to focus and the effect does not run again. reports.tsx:259-261 uses `[id, d?.id]`, which works."
+  }
+ },
+ {
+  "id": "settings-progress-announced-constantly",
+  "title": "Progress of uploads and transfers is read out at every step",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/settings/user/slack-import.tsx:141",
+   "components/onboarding-import.tsx:149",
+   "components/setup-restore.tsx:361",
+   "components/settings/admin/instance-move.tsx:270",
+   "components/app-offline-offer.tsx:48"
+  ],
+  "now": "The whole block with percent, bytes and file counts is in a role=status region that changes several times a second (once per second for the instance move). The `<progress>` elements in slack-import and onboarding-import have no name.",
+  "impact": "A screen reader talks without a pause during a long upload and covers everything else.",
+  "fix": "Announce only the phase (\"Uploading\", \"Checking\", \"Done\") in the live region and show the numbers outside it, as the SFTP backup and the backup list do.",
+  "checked": "The listed blocks and their update sources (XHR progress, 1 s polling). Good examples: RunProgress in sftp-backup.tsx, JobRow in backup-catalog.tsx.",
+  "confidence": "certain",
+  "tryIt": "Import a large ZIP under Settings → Import & export with a screen reader on.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-progress-announced-constantly",
+   "verdict": "confirmed",
+   "reason": "Changing numbers inside a role=status region: slack-import.tsx:141-151, onboarding-import.tsx:148-158, setup-restore.tsx:360-370 (fed by every upload progress event, :79), instance-move.tsx:269-284, app-offline-offer.tsx:47-51 (page by page). The `<progress>` elements in the first two have no name. sftp-backup.tsx:503-526 and backup-catalog.tsx:430-450 keep only the phase in the live region, so the pattern exists."
+  }
+ },
+ {
+  "id": "settings-field-errors-not-tied",
+  "title": "Form errors are not connected to their field, and the focus stays on the button",
+  "kind": "improvement",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/account-security.tsx:94",
+   "components/sso-wizard.tsx:405",
+   "components/sso-wizard.tsx:455",
+   "components/backup-target-wizard.tsx:437",
+   "components/domain-wizard.tsx:223",
+   "components/e2ee.tsx:265"
+  ],
+  "now": "\"The two new passwords differ\" and the lists of problems in the wizards stand below the form, without aria-invalid or aria-describedby and without moving the focus. In the SSO wizard, leaving the first field sets `touched` for the whole step, so all other empty fields are reported as missing before one gets to them.",
+  "impact": "One has to work out which field is meant. In the SSO wizard the form complains while it is being filled in.",
+  "fix": "Mark the field and put the text below it, focus the first wrong one on submit, and keep `touched` per field in the SSO wizard.",
+  "checked": "The submit handlers and the error elements, and the container's onBlur in sso-wizard.tsx:405. No aria-invalid in these files.",
+  "confidence": "certain",
+  "tryIt": "Settings → Instance → Sign-in & SSO → set up a provider: click into the first field and press Tab.",
+  "area": "settings",
+  "verifier": {
+   "id": "settings-field-errors-not-tied",
+   "verdict": "confirmed",
+   "reason": "No aria-invalid in account-security, sso-wizard, backup-target-wizard, domain-wizard and e2ee (grep; 34 other component files use it). sso-wizard.tsx:405 sets touched for the whole step on any blur, and :366 plus :452-458 then lists all problems. Improvement is right, because the texts name the field. domain-wizard has a single field, so only the tie is missing there."
+  }
+ },
+ {
+  "id": "public-page-titles",
+  "title": "Public pages without a title of their own: forms, tickets, bookings, meetings, records of a published database",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "app/forms/[token]/page.tsx:17",
+   "app/ticket/[token]/page.tsx:9",
+   "app/book/m/[token]/page.tsx:8",
+   "app/book/link/[token]/page.tsx:11",
+   "app/book/not-found.tsx:10",
+   "app/collect/not-found.tsx:9",
+   "app/collect/[token]/page.tsx:24",
+   "app/meet/[token]/page.tsx:7",
+   "app/meet/r/[token]/page.tsx:6",
+   "app/share-screen/[[...code]]/page.tsx:8",
+   "lib/publication-meta.ts:81"
+  ],
+  "now": "/forms/<token> exports no metadata and /ticket/<token> none with a title: the tab says only 'Flowplan'. Managing a booking, a one-time booking link and the closed pages of /book and /collect have the fixed title 'Flowplan'. The meeting pages say 'Meeting' and /share-screen the English 'Share screen' in every language. publicationMetadata() never gets ?row=, so every record of a published database has the title of the database. Password and expired pages of /share have no title.",
+  "impact": "The title is the first thing a screen reader reads and all that tabs, history and bookmarks show. A form sent to customers, the one public page used most, is called 'Flowplan' and not what it is. Link previews of a form carry no name either. WCAG 2.4.2.",
+  "fix": "generateMetadata for forms (form title, only when the reader may see it; otherwise 'Formular'), tickets ('Deine Anfrage'), bookings ('Dein Termin'), meetings and share-screen through serverT(); the closed pages take their heading. Pass searchParams.row to publicationMetadata() and use recordTitle.",
+  "checked": "Read every page.tsx, not-found.tsx and layout.tsx of these routes and lib/publication-meta.ts; searched for title in app/**; document.title is set nowhere on these pages; the root layout's default title is the app name.",
+  "confidence": "certain",
+  "tryIt": "Open a public form, a ticket link or a record of a published database (/share/<token>?row=<id>) and read the browser tab: 'Flowplan', or the name of the database for every record.",
+  "area": "public",
+  "verifier": {
+   "id": "public-page-titles",
+   "verdict": "confirmed",
+   "reason": "app/forms/[token]/page.tsx exports no metadata; app/ticket/page.tsx:9 has metadata without a title; fixed \"Flowplan\" in book/m:8, book/link:11, book/not-found:10, collect/not-found:9; share-screen:8 and the meet pages have a generic title. share/[token]/page.tsx and share/[token]/[pageId]/page.tsx call publicationMetadata without the row, and lib/publication-meta.ts returns the base without a title when publicPage throws (password, expired). Fix note: for ?row= use the record's title only if visitors may read it, as public-page.tsx does for its crumb. Shares one title helper with public-branding-hardcoded."
+  }
+ },
+ {
+  "id": "public-survey-required",
+  "title": "Surveys mark required questions only with a star that screen readers do not hear",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/survey-runner.tsx:249",
+   "components/form-questions.tsx:69"
+  ],
+  "now": "The legend of a survey question has <span aria-hidden> *</span> and nothing else. The same question in an ordinary form also has a hidden '(Pflichtfeld)'.",
+  "impact": "A blind person learns that a question is required only after 'Weiter' refuses. Forms and surveys, the same thing to them, behave differently. WCAG 3.3.2 / 1.3.1.",
+  "fix": "Take the sr-only '(Pflichtfeld)' of form-questions.tsx:70 into the survey's legend, best as one shared component for both legends.",
+  "checked": "Read Item and Answer in survey-runner.tsx: no input there has required or aria-required; form-questions.tsx:66-73 has both parts.",
+  "confidence": "certain",
+  "tryIt": "Public survey with a required question, screen reader on, move to the question: only its name is read.",
+  "area": "public",
+  "verifier": {
+   "id": "public-survey-required",
+   "verdict": "confirmed",
+   "reason": "components/survey-runner.tsx ~247-250 renders only an aria-hidden star; no required/aria-required and no hidden text in the file. components/form-questions.tsx:66-73 has both, so the pattern is there. Same legend markup as public-question-description: fix together."
+  }
+ },
+ {
+  "id": "public-form-page-change-focus",
+  "title": "Forms and surveys with several pages: 'Weiter' and 'Zurück' leave the focus on the button below the new questions",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/form-flow.tsx:210",
+   "components/survey-runner.tsx:112",
+   "components/survey-runner.tsx:181"
+  ],
+  "now": "Both scroll to the top but do not move the focus. It stays on the button at the end of the form, or falls to the page when 'Zurück' disappears on page 1. In surveys 'Zurück' does not scroll up either (forms do).",
+  "impact": "With a screen reader nothing says that a new page is there, and one stands behind all of its questions. With the keyboard the next Tab goes to the footer; one has to go back through the page. After 'Zurück' in a long survey a sighted person sees the end of the previous page. WCAG 2.4.3.",
+  "fix": "Focus the heading of the page (or, without one, 'Seite 2 von 4' as a heading with tabIndex -1) after a change of pageKey, as the survey already does after its welcome screen (#716) and collect-client.tsx between its steps. Let 'Zurück' of the survey use the same function as 'Weiter'.",
+  "checked": "Read go(), next() and the buttons in both files: only window.scrollTo; the heading focus in survey-runner.tsx:76 runs only for `welcomed`. No live region names the page; 'Seite x von y' is plain text.",
+  "confidence": "certain",
+  "tryIt": "Public form with a page break: fill page 1 with the keyboard, Enter on 'Weiter', then Tab. The focus lands after the form and not in the first question of page 2.",
+  "area": "public",
+  "verifier": {
+   "id": "public-form-page-change-focus",
+   "verdict": "confirmed",
+   "reason": "components/form-flow.tsx go() only sets the page key and calls scrollTo; components/survey-runner.tsx next() scrolls, its back button only sets the page key (no scroll either); the heading is focused only for the welcome screen (survey-runner.tsx:73-76). The submit button is the same element on every page, so the focus stays at the bottom."
+  }
+ },
+ {
+  "id": "public-auth-step-focus",
+  "title": "Sign-in pages change their content without moving the focus or saying what is there now",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/login.tsx:422",
+   "components/login.tsx:758",
+   "components/reset-password.tsx:64",
+   "components/email-change-link.tsx:54",
+   "components/account-link.tsx:50",
+   "components/serial-unsubscribe.tsx:46"
+  ],
+  "now": "'Vergessen?', 'Konto erstellen' and 'Anmelden' replace the form: the pressed button is gone, the focus falls to the page and only the heading changes. The same after registering ('Fast geschafft', confirm the e-mail), after setting a new password, after confirming or cancelling a new address, reactivating and unsubscribing: the button that was pressed is removed and the result is a new h1 nobody announces.",
+  "impact": "A screen reader user presses 'Abmelden' or 'Passwort festlegen' and hears nothing at all. A keyboard user starts again at the top of the page. WCAG 2.4.3 and 4.1.3.",
+  "fix": "In AuthScreen and login.tsx: tabIndex -1 on the h1 and focus it whenever the screen's step changes (not on first load); for forgot/register put the cursor in the e-mail field as openForm() already does. One place in auth-screen.tsx covers all pages.",
+  "checked": "Read all of these components: only the authenticator code field has autoFocus and only openForm() moves the focus; the sr-only status in login.tsx:668 speaks only while signing in; .login-notice is role=status but is not used for these results.",
+  "confidence": "certain",
+  "tryIt": "/login with e-mail set up: Tab to 'Vergessen?', Enter, Tab. The focus starts at the top of the page (document.activeElement is body). Or open an unsubscribe link with a screen reader and press 'Abmelden': silence.",
+  "area": "public",
+  "verifier": {
+   "id": "public-auth-step-focus",
+   "verdict": "confirmed",
+   "reason": "components/login.tsx switchTo only sets the mode; only openForm focuses the e-mail field and only the TOTP code has autoFocus. reset-password, email-change-link, account-link and serial-unsubscribe swap their content without focus() or a status. The h1 of AuthScreen has no tabIndex. Fix note: login.tsx renders its own h1 through AuthLayout, not AuthScreen, so two places need it. The notice after asking for a reset link is already role=status."
+  }
+ },
+ {
+  "id": "public-booking-focus",
+  "title": "Appointment page: 'Verschieben', 'Absagen', 'Zurück' and 'Andere Zeit wählen' drop the focus",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/appointments/booking-manage.tsx:115",
+   "components/appointments/booking-manage.tsx:119",
+   "components/appointments/booking-manage.tsx:126",
+   "components/appointments/booking-manage.tsx:132",
+   "components/appointments/booking-client.tsx:78",
+   "components/appointments/booking-client.tsx:177"
+  ],
+  "now": "Each of these replaces the area with the pressed button. 'Termin wirklich absagen?' appears as an h3 that gets no focus and is not announced. In the booking itself the heading gets the focus when one goes on, but not on the way back to the times (step !== \"time\").",
+  "impact": "Keyboard users start at the top of the page after every click; with a screen reader the question whether to cancel is never heard. WCAG 2.4.3.",
+  "fix": "Focus the heading of the new part on every change of mode (h3 with tabIndex -1 for the question, the day heading for the times) and the opening button again after 'Behalten'/'Zurück'. The effect in booking-client.tsx:76 is the pattern; let it also run for the way back, just not on first load.",
+  "checked": "booking-manage.tsx calls heading.focus() only in change(), after the server answered; setMode() does nothing else. booking-client.tsx:78 excludes the time step.",
+  "confidence": "certain",
+  "tryIt": "Open the link from a booking e-mail (/book/m/<token>), Tab to 'Absagen', Enter, Tab: the focus is at the top of the page, not at 'Ja, absagen'.",
+  "area": "public",
+  "verifier": {
+   "id": "public-booking-focus",
+   "verdict": "confirmed",
+   "reason": "booking-manage.tsx calls heading.focus() only in change(); setMode swaps the blocks without focus and the h3 has no tabIndex. booking-client.tsx:76-78 leaves the step \"time\" out. Fix note: after \"Verschieben\" the day heading exists only once the times are loaded, so focus the block's own heading. Same cause type as public-form-page-change-focus, public-auth-step-focus and public-shared-edit-focus."
+  }
+ },
+ {
+  "id": "public-calendar-move-dialog",
+  "title": "Shared calendar: 'Verschieben' opens a dialog in name only",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/public-calendar-grid.tsx:192",
+   "components/public-calendar-grid.tsx:180",
+   "app/globals.css:7178"
+  ],
+  "now": "The button puts a <form role=\"dialog\"> below the whole month. It gets no focus, does not close with Escape, does not give the focus back after 'Abbrechen' or 'Verschieben', and nothing confirms the move. On a small window it is outside the visible area.",
+  "impact": "After the click nothing seems to happen. With the keyboard one has to go through all the following days to reach the date; a screen reader never learns of the form. This button is the keyboard's only alternative to dragging.",
+  "fix": "Use the shared Modal (components/ui.tsx), which already brings focus, Escape, return and the bottom sheet on phones, or a Radix popover at the entry; after moving announce('… verschoben') and focus the entry's button.",
+  "checked": "Read the component completely: no effect or ref for the form, setMoving(null) only; .public-calendar-dialog is a normal box in the flow.",
+  "confidence": "certain",
+  "tryIt": "Share a calendar view with the right to edit, open the link, Tab to the arrows of an entry in the first week, Enter: the focus stays, the form appears under the month; Escape does nothing.",
+  "area": "public",
+  "verifier": {
+   "id": "public-calendar-move-dialog",
+   "verdict": "confirmed",
+   "reason": "components/public-calendar-grid.tsx:192 is <form role=\"dialog\"> in the flow after the grid without focus, Escape, focus return or a confirmation; globals.css:7178 makes it a normal box. Choosing the same day returns silently. Fix note: tests/browser/public-guest-edits.spec.ts ~94-99 finds the dialog and its \"Verschieben\" button by role and name; keep both when it becomes a Modal."
+  }
+ },
+ {
+  "id": "public-site-skip-link",
+  "title": "Published sites with a side bar have no way past the page tree",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/public-page.tsx:428",
+   "components/public-site-nav.tsx:191",
+   "components/workspace-app.tsx:7550",
+   "app/globals.css:38402"
+  ],
+  "now": "On every page of a publication the title, the search field and the whole tree of pages come before the text in the tab order. No public page has a skip link; the class .skip-link exists and is used only in the app.",
+  "impact": "With 40 pages one presses Tab about 40 times on every page before the first link of the text. The nav is also inside <main>, so the landmark jump of a screen reader does not help. WCAG 2.4.1.",
+  "fix": "'Zum Inhalt springen' as the first element of the page with the existing .skip-link, to the h1 (id, tabIndex -1), and move PublicSiteNav out of <main>.",
+  "checked": "Searched skip-link and similar in components and app: one use, workspace-app.tsx. Read PublishedPage: <main> > <header> > PublicSiteNav > content. The tree's links are normal tab stops.",
+  "confidence": "certain",
+  "tryIt": "Publish a page with many sub-pages and the side bar, open it at 1280 px and press Tab until the focus reaches the text.",
+  "area": "public",
+  "verifier": {
+   "id": "public-site-skip-link",
+   "verdict": "changed",
+   "reason": "The only skip link is in components/workspace-app.tsx:7550; PublicSiteNav is rendered inside main > header of components/public-page.tsx, and app/public-site.css places it fixed at the left edge from 1024 px.",
+   "corrected": "No skip link: right. But collapsed branches are not in the tab order (only the top level and the open branch, each parent plus its caret button), and below 1024 px the navigation is a drawer behind one button. The page has headings, so WCAG 2.4.1 is arguably met; the harm is for sighted keyboard users. Severity low rather than medium. The skip link (.skip-link, globals.css:38402) is enough; moving the navigation out of main touches header and drawer layout and is a separate choice."
+  }
+ },
+ {
+  "id": "public-shared-edit-focus",
+  "title": "Editing through a share link: focus is lost on start, save and cancel, and messages stand far below the button",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/shared-interactions.tsx:155",
+   "components/shared-interactions.tsx:248",
+   "components/shared-canvas.tsx:1"
+  ],
+  "now": "'Inhalt bearbeiten' is removed when the form appears, and the whole form is removed on saving or cancelling; the focus is not moved. Errors and 'Änderungen gespeichert' are rendered at the end of the section, below the guest comments.",
+  "impact": "After each step a keyboard user starts at the top of the page. After a failed save the error may be outside the screen, below a long list of comments, and the button seems to do nothing. After starting, one does not know that the form is there.",
+  "fix": "Focus the title field (or the editor) on start and 'Inhalt bearbeiten' after closing; put the error inside the form next to 'Änderungen speichern'.",
+  "checked": "Read the component; no focus() in it; error and status are the last children of the section. shared-canvas.tsx replaces its start button in the same way.",
+  "confidence": "certain",
+  "tryIt": "Link with the right to edit and several comments: Enter on 'Inhalt bearbeiten', then Tab. Then go offline and save: look for the message.",
+  "area": "public",
+  "verifier": {
+   "id": "public-shared-edit-focus",
+   "verdict": "confirmed",
+   "reason": "components/shared-interactions.tsx has no focus() call and the button pressed is unmounted; error and status are the last children, below comments and forms (announced through role alert/status, but far from the editor on screen). components/shared-canvas.tsx has the same gap: the \"bearbeiten\" button disappears once editing starts and nothing takes the focus; its error is placed next to the button, which is right."
+  }
+ },
+ {
+  "id": "public-collect-refused-silent",
+  "title": "Collecting files: a refused or failed file is not announced",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/collect-client.tsx:367",
+   "components/collect-client.tsx:171",
+   "components/collect-client.tsx:144"
+  ],
+  "now": "The status line for screen readers says only how many files arrived. A file that is too large, of a wrong type or failed gets a red icon and a small text in its row, without role or announcement.",
+  "impact": "A blind person chooses three files, hears '2 Dateien angekommen' and presses 'Fertig'; the third was never sent. WCAG 4.1.3.",
+  "fix": "Add the refused and failed ones to the same status ('… 1 Datei nicht angenommen: plan.exe – …') as soon as a file is refused, also when nothing was sent yet; keep the row text, connected to the file name.",
+  "checked": "The status renders `arrived` only when sent > 0 && !sending; the item's error is a plain <small> in the list; no announce() in the file.",
+  "confidence": "certain",
+  "tryIt": "Link for collecting files with a size limit, choose one file above it: visually red, the live region stays empty.",
+  "area": "public",
+  "verifier": {
+   "id": "public-collect-refused-silent",
+   "verdict": "confirmed",
+   "reason": "components/collect-client.tsx: the status text is `sent > 0 && !sending ? arrived : \"\"` and the reason of a refused file stands only in a <small> of its row, so with only refused files nothing is announced."
+  }
+ },
+ {
+  "id": "public-question-description",
+  "title": "The explanation under a question is not connected to its field",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/form-questions.tsx:64",
+   "components/form-questions.tsx:75",
+   "components/survey-runner.tsx:246",
+   "components/survey-runner.tsx:251"
+  ],
+  "now": "aria-describedby of the fieldset names only the error. The description is a paragraph between legend and field, the number of choices ('Höchstens 3 auswählen') a <small> after the options.",
+  "impact": "With Tab from field to field a screen reader reads name and field, never the explanation ('bitte die Kundennummer von der Rechnung'), so people answer wrongly. WCAG 1.3.1 / 3.3.2.",
+  "fix": "id on the description and on the hint of the choices; aria-describedby = description + error on the fieldset and, since not every reader reads a group's description, on single text fields too. Same helper for both files.",
+  "checked": "Read both renderers; no id on .question-description; no other aria-describedby except errors.",
+  "confidence": "certain",
+  "tryIt": "Form with a description at a question, screen reader on, Tab into the field: only the name is read.",
+  "area": "public",
+  "verifier": {
+   "id": "public-question-description",
+   "verdict": "confirmed",
+   "reason": "components/form-questions.tsx:64 and components/survey-runner.tsx put only the error into aria-describedby; the description has no id, the min/max hint is a <small> at the end of the group, and FormSuggestInput has only an aria-label. Same component as public-survey-required."
+  }
+ },
+ {
+  "id": "public-survey-slider-midpoint",
+  "title": "Survey slider: the middle looks chosen but counts as no answer",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/survey-runner.tsx:445",
+   "components/survey-runner.tsx:448"
+  ],
+  "now": "Before one touches it the slider stands in the middle, the number beside it says '–'. Clicking the middle does not change the value, so nothing is stored. A screen reader reads '50'.",
+  "impact": "Who wants to answer with the middle has to move away and back. If the question is required, 'Weiter' refuses although the slider shows a value; if not, the answer is missing without notice.",
+  "fix": "Take the value as it stands on click, Enter or Space (as 'Reihenfolge so übernehmen' does for rankings), aria-valuetext 'noch keine Antwort' until then, and a paler thumb.",
+  "checked": "value={current ?? middle}; only onChange stores, and a range input fires no change when its value stays the same.",
+  "confidence": "certain",
+  "tryIt": "Survey with a required slider 0 to 100: click exactly on the thumb, 'Weiter': 'required' although the slider stands at 50.",
+  "area": "public",
+  "verifier": {
+   "id": "public-survey-slider-midpoint",
+   "verdict": "confirmed",
+   "reason": "components/survey-runner.tsx: the range has value={current ?? (min+max)/2}, the answer is stored only in onChange and the output shows a dash, so leaving the thumb at the middle counts as no answer and pressing it there fires no change."
+  }
+ },
+ {
+  "id": "public-form-autocomplete",
+  "title": "Fields for the visitor's own name, e-mail and phone have no autocomplete",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/survey-runner.tsx:315",
+   "components/cell-input.tsx:558",
+   "components/shared-interactions.tsx:343"
+  ],
+  "now": "E-mail and phone questions of forms and surveys have the type but no autocomplete; 'Dein Name' of a guest comment has none. Booking, meeting and share-screen pages do have it.",
+  "impact": "Browsers and password managers fill in less reliably, on phones above all; people with motor or cognitive disabilities depend on it. WCAG 1.3.5 asks for it where the field is about the person filling it in.",
+  "fix": "autoComplete=\"email\" / \"tel\" for these question types when the form is public (not in the app's table cells, where they are about somebody else), autoComplete=\"name\" in the guest comment.",
+  "checked": "grep autoComplete in the three files: none on these inputs; compared with booking-client.tsx, guest-meeting.tsx, share-screen.tsx.",
+  "confidence": "certain",
+  "tryIt": "Public form with an e-mail question: inspect the input, no autocomplete attribute.",
+  "area": "public",
+  "verifier": {
+   "id": "public-form-autocomplete",
+   "verdict": "confirmed",
+   "reason": "No autoComplete in components/survey-runner.tsx ~310-322, components/cell-input.tsx (input from ~538 to ~575) or on \"Dein Name\" in components/shared-interactions.tsx, while booking, collect and share-screen set it. Fix note: cell-input is also used inside the app, so set it only for public forms and only for the visitor's own e-mail or phone question."
+  }
+ },
+ {
+  "id": "public-share-screen-name-focus",
+  "title": "Sharing a screen: after the code the cursor is not in 'Dein Name'",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/displays/share-screen.tsx:184",
+   "components/displays/share-screen.tsx:196"
+  ],
+  "now": "Both steps render label > input in the same place, so React keeps the element and autoFocus of the second field never runs. After a click on 'Weiter' the focus stays on the button; after Enter it stays in the same field, which now means something else.",
+  "impact": "One has to click into the field in front of a waiting room; a screen reader does not say that the field now asks for the name.",
+  "fix": "key=\"code\" and key=\"name\" on the two inputs (or labels), so the second is new and gets the focus; login.tsx:795 does it this way.",
+  "checked": "The two fragments are the branches of one ternary without keys, with identical element types.",
+  "confidence": "certain",
+  "tryIt": "/share-screen: type a valid code of a display, click 'Weiter', start typing: nothing arrives in 'Dein Name'.",
+  "area": "public",
+  "verifier": {
+   "id": "public-share-screen-name-focus",
+   "verdict": "confirmed",
+   "reason": "components/share-screen.tsx: both branches are fragments without a key with the same label > span + input, so React reuses the input and autoFocus does not run; the button pressed is disabled while busy, so the focus may be lost. A key on each step or a focus() fixes it. Same cause type as public-auth-step-focus."
+  }
+ },
+ {
+  "id": "public-collect-dialog-messages",
+  "title": "Links for collecting files: messages are there only for screen readers",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/collect-dialog.tsx:173",
+   "components/collect-dialog.tsx:159",
+   "components/collect-dialog.tsx:103",
+   "components/collect-dialog.tsx:75"
+  ],
+  "now": "All messages go into one sr-only status: 'Link erstellt und kopiert.', 'Der Link hat eine neue Adresse.', 'Gespeichert.', 'Link gelöscht.' and the hint of the copy button when the browser refuses the clipboard.",
+  "impact": "Sighted people do not learn that the new link is already in the clipboard, and when copying is refused the button seems to do nothing. The rule: what was created is shown or confirmed.",
+  "fix": "Show the message under the list (class muted small, role=status) or use the toast the app uses elsewhere; the refusal of the clipboard always visible, as in the other dialogs that pass onRefused to a visible text.",
+  "checked": "`message` is rendered once, in the sr-only paragraph.",
+  "confidence": "certain",
+  "tryIt": "Folder > collect files > create a link: only the row appears, no word that it was copied. Over plain http press 'Kopieren'.",
+  "area": "public",
+  "verifier": {
+   "id": "public-collect-dialog-messages",
+   "verdict": "changed",
+   "reason": "components/collect-dialog.tsx:173 is the only place for the messages and is sr-only.",
+   "corrected": "The sentence is hidden, but the button is not silent: when copying is refused, CopyButton (components/confirm-button.tsx:115-155) first selects the visible address and then calls onRefused, and on success the button itself shows \"Kopiert\". What is really invisible: the explanation that the text is selected to copy by hand, and that creating a link already copied it. Severity low. Fix: show the status line, or leave out onRefused so the button's own notice appears."
+  }
+ },
+ {
+  "id": "public-publication-copy",
+  "title": "'In meinen Arbeitsbereich kopieren' replaces its button, loses the focus and cannot be closed",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/publication-copy.tsx:57"
+  ],
+  "now": "The click swaps the button for a loading text and then for a form with workspace and space. The focus is lost, there is no 'Abbrechen', and changing the workspace loads without a sign.",
+  "impact": "Keyboard and screen reader users lose their place; who opened it by mistake has to reload the page.",
+  "fix": "Open it as a Modal (focus, Escape, sheet on phones) with 'Abbrechen' and 'Kopieren'.",
+  "checked": "setOpen(false) does not occur in the file, nor any focus().",
+  "confidence": "certain",
+  "tryIt": "Publication that allows copying, signed in: Enter on the button, then Tab and Escape.",
+  "area": "public",
+  "verifier": {
+   "id": "public-publication-copy",
+   "verdict": "confirmed",
+   "reason": "components/publication-copy.tsx: setOpen(false) and focus() do not occur, so the opened panel cannot be closed and takes no focus; changing the workspace calls load() without any sign of it. load() without a catch is the same point as in public-raw-fetch-errors. Fix note: tests/browser/publication-copy.spec.ts and auth-screens.spec.ts (.publication-copy .button.primary), and opening by ?copy=1 after signing in, have to go along."
+  }
+ },
+ {
+  "id": "public-extension-toast-timeout",
+  "title": "Browser extension: the message with 'In Flowplan öffnen' disappears after 4.5 seconds, also while the focus is in it",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "extensions/browser/api.js:156"
+  ],
+  "now": "The message in the web page stays while the mouse is over it; keyboard focus does not hold it.",
+  "impact": "Who uses the keyboard cannot reach the link in time, and if they do it vanishes under the focus. WCAG 2.2.1.",
+  "fix": "Also stop the timer on focusin and start it again on focusout; Escape closes it. With a link a longer time, for example 10 s.",
+  "checked": "Read pageToast(): only mouseenter and mouseleave touch the timer.",
+  "confidence": "certain",
+  "tryIt": "Save a page with the shortcut and try to reach 'In Flowplan öffnen' with Tab.",
+  "area": "public",
+  "verifier": {
+   "id": "public-extension-toast-timeout",
+   "verdict": "confirmed",
+   "reason": "extensions/browser/api.js ~152-158: the page message closes after 4500 ms and only mouseenter/mouseleave stop the timer, so keyboard focus on its link does not. No test covers it."
+  }
+ }
+]

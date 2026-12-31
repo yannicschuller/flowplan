@@ -1,0 +1,296 @@
+[
+ {
+  "id": "editor-viewer-rename-keys",
+  "title": "Renaming an image inside the viewer: 0, 1, +, -, _ and the arrow keys go to the zoom instead of the name field",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/expand-viewer.tsx:236",
+   "components/expand-viewer.tsx:306",
+   "components/expand-viewer.tsx:455"
+  ],
+  "now": "The viewer listens for keydown on document with capture and takes +, =, -, _, 0, 1, ArrowLeft/Right and Tab from everywhere; it only skips Ctrl/Meta/Alt. Its own Rename button opens the promptText dialog above it, so these characters zoom the picture and never reach the field. The arrows do not move the caret, and Tab is thrown back into the viewer.",
+  "impact": "Everyone who renames a picture in the viewer: file names with digits, hyphens or underscores cannot be typed.",
+  "fix": "In keys.current return early when event.target lies in an input, textarea or contenteditable, or in a dialog other than dialog.current.",
+  "checked": "keys.current and its listener (capture on document), renameFileAsk -> promptText in file-rename.ts, the PDF viewer for comparison (it only takes Escape). Escape is fine.",
+  "confidence": "certain",
+  "tryIt": "Open a page with an uploaded image, expand it, click Rename, type \"IMG-10_a\". The -, 1, 0 and _ are missing and the picture zooms.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-viewer-rename-keys",
+   "verdict": "confirmed",
+   "reason": "components/expand-viewer.tsx keys handler (~236-300) is registered with capture on document (:306) and handles +, =, -, _, 0, 1 and the arrows wherever the event comes from; it only skips Ctrl/Meta/Alt. Rename (:455, renameFileAsk -> promptText in confirm-dialog.tsx) opens a field above the viewer, so those characters and the caret arrows are taken from the field. Tab with the focus outside the viewer is also redirected to the viewer's first control and pulled back by the prompt's trap, so the prompt's buttons are not reachable with Tab. Escape is fine (confirm-dialog hears it on window capture). An early return for fields and for a dialog above the viewer fixes it. bug/high is right."
+  }
+ },
+ {
+  "id": "dbviews-30",
+  "title": "Timeline: the link handle can be focused but only works with a pointer",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/database-timeline.tsx:1137"
+  ],
+  "now": "Every bar has a button \"Abhängigkeit von … auf einen anderen Eintrag ziehen\" with pointer handlers only. Enter and Space do nothing.",
+  "impact": "One more dead Tab stop per bar; the way to add a dependency by keyboard (the record's property) is not named.",
+  "fix": "tabIndex -1 and aria-hidden for the handle, or let Enter open a choice of the record to wait for.",
+  "tryIt": "Timeline with a dependency property: Tab to the round handle at a bar, press Enter.",
+  "checked": "Handlers of the button; timeline.link is called only by finishLink (line 787).",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-30",
+   "verdict": "confirmed",
+   "reason": "components/database-timeline.tsx:1136-1147: a button with pointer handlers only. timeline.link is sent only by finishLink (:777-787), which needs a matching pointer. app/globals.css:5403 even shows the handle on :focus-visible, so it looks usable. The keyboard way is the record's dependency relation property. Low fits. tabIndex -1 with aria-hidden is safe because that way exists."
+  }
+ },
+ {
+  "id": "dbviews-43",
+  "title": "Calendar week and day view: 24 Tab stops per day",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/database-calendar.tsx:1142",
+   "components/database-chart.tsx:179"
+  ],
+  "now": "Every hour of every day is a button in the Tab order, 168 in a week, before one reaches the records after them. The database charts make every point a Tab stop; components/charts.tsx has one stop and arrow keys.",
+  "impact": "Reaching Friday's meeting with the keyboard takes over 100 Tab presses.",
+  "fix": "One Tab stop per grid and arrow keys between the hours (roving tabindex); the charts as in charts.tsx.",
+  "tryIt": "Calendar, week, press Tab from \"Heute\" until the first record on Wednesday.",
+  "checked": "Hour buttons, no tabIndex handling; tabIndex 0 on every chart point.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-43",
+   "verdict": "changed",
+   "reason": "components/database-calendar.tsx:1142-1164 renders a button for every hour with no tabIndex. components/database-chart.tsx:177-188 gives every point tabIndex 0. components/charts.tsx:270 has one stop with arrow keys.",
+   "corrected": "Improvement, low. The hours and records are nested per day (24 hours of a day, then that day's records, :1187ff), so one passes 72 stops before a Wednesday record in a week starting on Monday and 120 before a Friday one, not all 168 before any record. Without editing rights the hours are disabled and not in the Tab order. The charts part is right (up to 100 points are drawn). In the database charts a point is also a button that opens its records, so the arrow-key version must keep Enter."
+  }
+ },
+ {
+  "id": "daily-journal-heatmap",
+  "title": "The journal's year overview has up to 365 Tab stops and 10 px targets on phones",
+  "kind": "improvement",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/journal-view.tsx:537",
+   "app/globals.css:22723",
+   "app/globals.css:23549"
+  ],
+  "now": "Every day with an entry is its own button. With a daily journal that is up to 365 presses of Tab before what comes after. On phones the last half year is laid out in 27 columns with 3 px between them, about 10 px a day. The word count is only in the title, not in the accessible name.",
+  "impact": "Keyboard users cannot get past it in reasonable time; on a phone one hits the wrong day.",
+  "fix": "One Tab stop with arrow keys (by day and week), Home and End, as components/calendar-grid.tsx does. On phones open the calendar of the month at a tap instead of the single day. Put the word count into the name.",
+  "checked": "Read Heatmap (no tabIndex, no onKeyDown) and its CSS (repeat(7), columns minmax(0,1fr), gap 3px, first 182 cells hidden on phones).",
+  "tryIt": "Journal overview of a journal with many entries: put the focus before the squares and press Tab repeatedly.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-journal-heatmap",
+   "verdict": "confirmed",
+   "reason": "components/journal-view.tsx Heatmap (~:510-555): one <button> per day with an entry, no tabIndex and no key handler; the word count is only in title, the aria-label says only \"Open <date>\". app/globals.css:22723-22740 lays them out as minmax(0,1fr) columns with 3 px gaps; on a narrow page the first 182 cells are hidden (:23549), which leaves 27 columns, about 10 px each at 360 px. Notes: on phones there are therefore at most about 183 Tab stops, not 365. The squares are below the 24 px of WCAG 2.5.8, but the same days can be opened from the day list or the calendar on the same page (the exception for an equivalent control), so improvement is the fitting kind. What a tap does on phones is the maintainer's choice."
+  }
+ },
+ {
+  "id": "canvas-sheet-tab-trap",
+  "title": "Spreadsheet editor: Tab and Shift+Tab never leave the grid, which takes the focus on opening",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/office/sheet-editor.tsx:265",
+   "components/office/sheet-editor.tsx:344",
+   "components/office/sheet-editor.tsx:506",
+   "node_modules/@ironcalc/workbook/dist/ironcalc.js:22618",
+   "node_modules/@ironcalc/workbook/dist/ironcalc.js:22635"
+  ],
+  "now": "The grid is focused when a spreadsheet opens. The library turns Tab into 'one cell right' and Shift+Tab into 'one cell left', with preventDefault. The editor's own key handler adds no way out, and neither Escape nor any other key leaves the grid. Only Ctrl/Cmd+F happens to move the focus into the find bar.",
+  "impact": "Keyboard users cannot reach the toolbar, the sheet tabs, the sums, the back button or the rest of the page (WCAG 2.1.2, keyboard trap). Also for people who may only read the file.",
+  "fix": "In `keys` of sheet-editor.tsx let one key leave the grid (for example F6 or Escape twice: focus the toolbar, Shift+F6 the sheet tabs), name it in the grid's label or a hint on focus and in docs/content/docs/keyboard-shortcuts.md.",
+  "tryIt": "Open an .xlsx for editing, do not touch the mouse, press Tab and Shift+Tab several times: the selected cell moves, the focus stays in the grid. Escape changes nothing.",
+  "checked": "Read the library's key handler (Tab in the plain and the Shift branch, both prevented), the editor's keys and shortcuts functions and grid.focus() on mount; searched components/office and docs for F6, Tab and any other exit. The text document is no full trap: outside lists and tables Shift+Tab still leaves it.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-sheet-tab-trap",
+   "verdict": "confirmed",
+   "reason": "components/office/sheet/sheet-editor.tsx focuses the grid on mount (about 265). The grid library prevents Tab and Shift+Tab and moves the cell, independent of canEdit, and also stops Escape. The editor's own `keys` handler (sheet-editor.tsx:344ff) has no way out, there is no F6 in components or lib, and docs keyboard-shortcuts.md says nothing. WCAG 2.1.2. The only exit is undocumented: Ctrl/Cmd+F opens the find bar, and Tab works from there. The fix must sit before the read-only return in `keys`, so it also works for readers."
+  }
+ },
+ {
+  "id": "canvas-notebook-present-keys",
+  "title": "Notebook presentation: Enter and Space turn the sheet instead of pressing the focused button",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/notebook/notebook-presentation.tsx:205",
+   "components/notebook/notebook-presentation.tsx:219"
+  ],
+  "now": "A capture listener on window prevents Enter, Space and Backspace for every target and calls go(). So previous, next, the three pointer tools, links on the sheet and 'End presentation' cannot be pressed with the keyboard. Followers are worse off: the keys do nothing and 'Stop following' cannot be pressed at all, only Escape works.",
+  "impact": "Whoever tabs to 'End presentation' and presses Enter shows the next sheet to the audience instead.",
+  "fix": "The line from the sister, components/presentation.tsx: for Enter and Space return when the target is inside 'button, a'.",
+  "tryIt": "Notebook, More actions, Present; press Tab to the X button, press Enter: the next sheet appears, the presentation stays open.",
+  "checked": "Read the key effect completely and compared it with components/presentation.tsx:157 and components/office/slides/present.tsx:114, which both exempt buttons.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-notebook-present-keys",
+   "verdict": "confirmed",
+   "reason": "components/notebook/notebook-presentation.tsx:200-228 listens on window in the capture phase and prevents Enter, Space and Backspace for every target, so focused buttons of its bar (355-372) do nothing or turn the sheet. While following, go() returns early (189-190), but the keys are still prevented. presentation.tsx (about 157) and office/slides/present.tsx (about 114) exempt buttons. tryIt correction: Present is a toolbar button, not in More actions."
+  }
+ },
+ {
+  "id": "canvas-notebook-pointer-only",
+  "title": "Notebook: text boxes, links, stickers and tape need tapping and dragging",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/ink/ink-layer.tsx:885",
+   "components/notebook/sheet-links.tsx:125",
+   "components/notebook/sheet-links.tsx:117",
+   "components/notebook/notebook-dialogs.tsx:267",
+   "components/notebook/sheet-tapes.tsx:103"
+  ],
+  "now": "A typed text box opens only at a tapped place; an existing text or picture is chosen only by tapping (Ctrl+A selects all). A new link lands at a fixed spot at the top left and can only be moved and resized by dragging (the hint says so); its resize handle is a span hidden from assistive technology. Tape is stuck only by dragging. Handwriting itself is exempt, these are not.",
+  "impact": "Keyboard users cannot write typed text into a notebook or move a link off the spot where all new ones land. People who cannot drag cannot use links at all (WCAG 2.1.1, 2.5.7).",
+  "fix": "Text tool: Enter opens a text box in the middle of the visible sheet. Links: arrow keys on the badge move it, with Shift they resize it, as the text box handles already do (ink-layer.tsx:1048 keyTextHandle).",
+  "tryIt": "Notebook, choose the text tool with T, press Enter: nothing. Add a link through the sheet menu, then try to move it with the keyboard.",
+  "checked": "Searched all callers of openText (one, the tap), read sheet-links.tsx and sheet-tapes.tsx completely (keys only reveal a tape, 121-123) and useInkShortcuts.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-notebook-pointer-only",
+   "verdict": "changed",
+   "reason": "A text box opens only from a tap (ink-layer.tsx:885, 951), strokes and pictures are picked by tap, tape is made by dragging (sheet-tapes.tsx about 68-103), and a link moves or resizes only by dragging with an aria-hidden handle (sheet-links.tsx:117,125).",
+   "corrected": "Bug, medium, for text, selection and tape. Links are only partly affected: a new link is created in a dialog, lands at a fixed spot (x 48, below the others, notebook-view.tsx:501-511), is a real <a href>, and its edit button takes the focus; only its place and size need dragging. Date and time stamps (sticker-panel.tsx stamp()) also put text on a sheet without a pointer."
+  }
+ },
+ {
+  "id": "canvas-overview-tools-pointer-only",
+  "title": "Notebook overview: the menu and bookmark of a sheet cannot be reached with the keyboard",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/notebook/notebook-overview.tsx:475",
+   "components/notebook/notebook-overview.tsx:489",
+   "components/notebook/notebook-overview.tsx:437"
+  ],
+  "now": "The sheets form a grid with one tab stop (tabIndex follows the focus), but the two tools of each sheet always have tabIndex -1 and no key opens them; the context menu event is prevented.",
+  "impact": "Renaming, starting a chapter, adding a link, a new sheet after this one and inserting a PDF are out of reach here for keyboard users.",
+  "fix": "tabIndex={i === focus ? 0 : -1} for both tools, and open the menu on the context menu key and Shift+F10.",
+  "tryIt": "Notebook, open the overview, move to a sheet with the arrow keys, press Tab: the focus jumps past the bookmark and the three dots.",
+  "checked": "Read the cell markup and the grid's key handler; the selection bar covers duplicate, bookmark, move, paper, PDF and delete, not the five actions above. The strip at the side of the notebook has the full menu.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-overview-tools-pointer-only",
+   "verdict": "changed",
+   "reason": "notebook-overview.tsx:475-505 gives the cell tools tabIndex -1, the cell prevents the context menu (about 437ff), and onCellKey has no key for them.",
+   "corrected": "Bug, low instead of medium: nothing is out of reach entirely. The bookmark is in the bar of Select mode, and the side strip has the same sheet menu with focusable buttons (notebook-view.tsx about 1258-1272). Only the way inside the overview is missing."
+  }
+ },
+ {
+  "id": "canvas-html-preview-keyboard-scroll",
+  "title": "HTML file preview cannot be scrolled with the keyboard",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/html-viewer-dialog.tsx:110",
+   "components/html-viewer-dialog.tsx:118"
+  ],
+  "now": "Whenever the frame gets the focus and scripts are off, the focus is moved back to the dialog at once. The comment explains this for a click; it also happens when somebody tabs into the frame.",
+  "impact": "Keyboard users only ever see the first screen of an HTML file, and Tab starts again at the top each time it reaches the frame (WCAG 2.1.1). Scrolling from outside is impossible because the frame has its own origin.",
+  "fix": "Take the focus back only after a pointer press (remember the last input, components/input-modality.ts knows it); reached with Tab, let the frame keep the focus and show the note about leaving it that already exists for running scripts.",
+  "tryIt": "Open a long .html attachment in the viewer, press Tab until the frame would be next, then Page Down: nothing scrolls.",
+  "checked": "Read the blur effect and its comment, the sandbox attributes and the key handler of the viewer (Escape only).",
+  "confidence": "likely",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-html-preview-keyboard-scroll",
+   "verdict": "confirmed",
+   "reason": "html-viewer-dialog.tsx (about 100-130): on window blur it gives the focus back to the box whenever the iframe became active and scripts are off, no matter whether a click or Tab moved it there; the comment speaks only of a click. The iframe is sandbox=\"\" (about 211), so the page cannot be scrolled by keyboard. Workaround: starting the scripts lets the frame keep the focus. A browser could settle the last detail (whether the box itself scrolls with arrows)."
+  }
+ },
+ {
+  "id": "canvas-pdf-silent",
+  "title": "PDF pages are bare canvases for a screen reader: no page number, no text",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/pdf-annotations.tsx:119",
+   "components/pdf-panel.tsx:1",
+   "components/pdf-pages.tsx:197",
+   "components/notebook/paper.tsx:59",
+   "components/pdf-viewer.tsx:102"
+  ],
+  "now": "The viewer, the side panel, the PDF block with all pages and PDF sheets of a notebook draw each page into a <canvas> without a name or text. pdf.js can deliver the text, and pdfPagesText() already does for flashcards, but the viewers do not use it. The text cannot be selected or searched either.",
+  "impact": "With a screen reader an opened PDF is empty; the download is the only way (WCAG 1.1.1).",
+  "fix": "Give each page wrapper role=\"group\" with 'Page 3 of 10' and put the text of the visible page into it for screen readers (pdfPagesText(src, n, n)); a text layer that can be selected would be the larger step.",
+  "tryIt": "Open a PDF with VoiceOver or NVDA and read through the dialog: only the toolbar is read. In the inspector: .pdf-page-wrap holds a canvas without a label.",
+  "checked": "Searched the components for getTextContent and TextLayer (only pdf-viewer.tsx:102, used by the flashcards) and read ViewerPage, pdf-pages.tsx and PdfBackground.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-pdf-silent",
+   "verdict": "changed",
+   "reason": "The page canvas in pdf-annotations.tsx (ViewerPage, about 118-119) has no name and no text. pdfPagesText already exists (pdf-viewer.tsx:96-113) but is used only for flashcards (study/ai-cards.tsx:145).",
+   "corrected": "Bug, medium, for the viewer and the side panel. Two places are better than stated: the pages of a PDF block are buttons named \"Open page i of n in the PDF viewer: name\" (pdf-pages.tsx:95,193), and the notebook's PDF canvas is aria-hidden inside a named sheet. What is missing everywhere is the text of the page, not the name in every place."
+  }
+ },
+ {
+  "id": "canvas-ink-text-hidden",
+  "title": "Typed text in notebooks and PDF annotations is never read out",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/ink/ink-layer.tsx:1118",
+   "components/notebook/notebook-view.tsx:1350",
+   "components/notebook/notebook-presentation.tsx:344",
+   "components/notebook/public-notebook.tsx:33",
+   "components/notebook/public-notebook.tsx:50"
+  ],
+  "now": "All ink of a sheet is one svg with role=\"img\" and the label 'Handwriting on sheet 3'. An image hides its contents, so typed text boxes, which are real text, are not announced. Published notebooks have only the sheet's name.",
+  "impact": "A screen reader user learns nothing of a notebook, even where everything was typed (WCAG 1.1.1).",
+  "fix": "The overview already builds the text of a sheet for its search (typed text plus recognised handwriting, notebook-overview.tsx `texts`). Put the same text into an sr-only description of the layer, also on the published page.",
+  "tryIt": "Write a text box in a notebook, inspect .ink-strokes: role=img, the text sits below it as svg text and is not in the accessibility tree.",
+  "checked": "Read the svg markup and every caller that passes `label`; found the text built for the search in notebook-overview.tsx.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-ink-text-hidden",
+   "verdict": "confirmed",
+   "reason": "ink-layer.tsx (about 1115-1123) wraps all strokes in an svg with role=\"img\" and an aria-label, so the typed text that InkTextItem renders as <text> (197, 222-225) is presentational for screen readers. public-notebook.tsx:33,50 does the same for readers of a share. The text is available as data (notebook-overview.tsx:105 uses it for the search)."
+  }
+ },
+ {
+  "id": "canvas-sheet-silent",
+  "title": "Spreadsheet editor: a screen reader hears neither the cell nor its value",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/office/sheet-editor.tsx:460",
+   "components/office/sheet/tabs.tsx:131"
+  ],
+  "now": "The grid is a canvas of the library without a role, and the library has no live region or grid semantics. The editor adds names for the fields only; the cell field above shows the address but is not announced, and the sum is aria-live=\"off\".",
+  "impact": "Moving through cells is silent, so the editor cannot be used with a screen reader. The read-only preview (sheet-viewer-dialog.tsx) is a real table and works.",
+  "fix": "An sr-only live region in Editor that says address and shown value on every move ('B3: 12.5', 'B4: empty'); view.selection() and the change subscription are there. Name the grid and point to the preview as the readable version.",
+  "tryIt": "Open an .xlsx for editing with VoiceOver or NVDA and press the arrow keys: silence.",
+  "checked": "Searched components/office/sheet*, sheet-editor.tsx and the library's bundle for role grid, gridcell and aria-live (none except find bar and the sum).",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-sheet-silent",
+   "verdict": "confirmed",
+   "reason": "The grid library has no grid or gridcell role and no live region. In components/office/sheet the only status is the find bar's (find-bar.tsx:115), and tabs.tsx:131 is aria-live=\"off\". The name box (sheet-editor.tsx about 668-715) shows the address of the cell without announcing it, so moving through cells says nothing."
+  }
+ }
+]

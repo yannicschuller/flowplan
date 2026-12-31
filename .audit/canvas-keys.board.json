@@ -1,0 +1,225 @@
+[
+ {
+  "id": "shell-graph-touch",
+  "title": "Graph: no zoom on touch screens or by keyboard, and hundreds of Tab stops",
+  "kind": "bug",
+  "category": "touch",
+  "severity": "medium",
+  "where": [
+   "components/page-graph.tsx:4",
+   "components/page-graph.tsx:405",
+   "components/page-graph.tsx:274",
+   "components/page-graph.tsx:316",
+   "app/globals.css:26224"
+  ],
+  "now": "The file's comment promises \"scroll or pinch to zoom\", but only a wheel listener exists. The canvas has touch-action: none, so the browser does not zoom or scroll either; a second finger just restarts the panning from its own point and the picture jumps. There are no zoom buttons and no keys. Every dot has tabIndex 0, and focusing one outside the visible part does not bring it into view.",
+  "impact": "On a phone or tablet the graph cannot be enlarged, and names only show from a zoom of 0.9 on or for a few pages, so a larger graph is unreadable there. With the keyboard one tabs through hundreds of dots, many of them not visible.",
+  "fix": "Handle two pointers for pinch zoom (the whiteboard has the same gesture), add zoom in, zoom out and \"fit\" buttons, one Tab stop with arrow keys between dots, and move the view to a dot when it gets the focus.",
+  "checked": "All handlers of the svg and its effects, the CSS of .graph-canvas, and a search for touch, pointers and zoom buttons in page-graph.tsx and graph-options.tsx.",
+  "confidence": "certain",
+  "tryIt": "Open Graph on a phone and spread two fingers: the picture jumps instead of growing. On a computer press Tab repeatedly in a graph of 100 pages.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-graph-touch",
+   "verdict": "changed",
+   "reason": "components/page-graph.tsx:4 promises pinch zoom, but zoom is only in a wheel listener (~274ff). A second pointerdown resets the drag (405ff) and touch-action: none (app/globals.css:26224) blocks the browser's own zoom. Every dot is a Tab stop (316ff).",
+   "corrected": "Bug/medium holds for the missing pinch zoom and zoom buttons. The point about hidden names is narrower: up to 300 dots (CROWDED = 300) every page with a link is always named; only larger graphs show 60 names until the zoom passes 0.9, and only there does the missing zoom hide names on touch."
+  }
+ },
+ {
+  "id": "canvas-board-swallows-keys",
+  "title": "Whiteboard: the board takes Space, Enter, Tab, arrows, letters and Delete away from its own buttons, menus and dialogs",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:3146",
+   "components/whiteboard/whiteboard.tsx:3189",
+   "components/whiteboard/whiteboard.tsx:3270",
+   "components/whiteboard/whiteboard.tsx:3273",
+   "components/whiteboard/whiteboard.tsx:4963",
+   "components/whiteboard/mindmap.tsx:875",
+   "components/whiteboard/whiteboard.tsx:6163",
+   "components/whiteboard/whiteboard.tsx:6225",
+   "components/whiteboard/export-dialog.tsx:119",
+   "components/whiteboard/template-gallery.tsx:90",
+   "components/whiteboard/media-search.tsx:74",
+   "components/whiteboard/crop-dialog.tsx:72",
+   "components/whiteboard/embed-dialog.tsx:35",
+   "components/whiteboard/ai-panel.tsx:377",
+   "components/whiteboard/relation-graph.tsx:220",
+   "components/whiteboard/diagram-panels.tsx:157",
+   "components/whiteboard/timeline-item.tsx:253",
+   "components/whiteboard/text-style-tools.tsx:108",
+   "components/whiteboard/pdf-pages-dialog.tsx:102",
+   "components/whiteboard/rack-panels.tsx:1289"
+  ],
+  "now": "onKeyDown sits on the .whiteboard container and only lets input, textarea, select and contenteditable through. Toolbars, menus, panels and all Modals of the board are React children, so their key events bubble to it, through the portal too. Space on any button is prevented (it starts panning). With one selected element Enter opens its text editor instead of pressing the focused button. Tab with a selected note, shape, text, card, emoji or image adds a new connected note, and the focus never moves. Arrows move the element, letters are typed into it, and Delete deletes it while a toolbar button has the focus. While a board is presented, Space on 'End presentation' goes to the next frame.",
+  "impact": "Keyboard and switch users cannot work the style bar, the actions menu or the board's dialogs. With a note selected, Tab is a trap that also changes the board for everyone (WCAG 2.1.1, 2.1.2).",
+  "fix": "At the top of onKeyDown (before the presenting, extras and mind-map branches) return when the event comes from outside container.current (a portal) or from a button, link, menu item, radio, tab or slider, and keep only the Mod shortcuts and Escape for those. presentation.tsx already does this ('Buttons of the controls keep Enter and Space').",
+  "tryIt": "Open a whiteboard, click a sticky note, press Shift+F10 or Tab from the page into the board: Tab adds a new note each time. Or select a note, click the 'Export' action, put the focus on a format button in the dialog and press Tab: a new note with a connector appears behind the dialog. Focus the undo button and press Space: nothing happens, the board shows the panning hand.",
+  "checked": "Read the whole handler (3146-3330) and mind.onKeyDown; the container's props at 4946-4963; Modal in components/ui.tsx has no onKeyDown and does not stop propagation. Only board-color-picker, mindmap.tsx:1465, board-comment.tsx:274 and frames-panel.tsx:292 stop the keys themselves.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-board-swallows-keys",
+   "verdict": "confirmed",
+   "reason": "components/whiteboard/whiteboard.tsx:3146-3156 lets only input/textarea/select/contenteditable through. After that Space is always prevented (3189-3193), and Enter, Tab, arrows, Delete and letters are taken while something is selected (about 3216-3300). While presenting, Space and arrows change the frame (3158-3167). The handler sits on the container (4963), and all Modals (6163, 6225, board-extras.tsx:792-828, DiagramPanels, boardAi.dialogs) are React children, so their keys bubble through the portal; Modal in components/ui.tsx has no onKeyDown. Only some places stop keys themselves (useMenuKeys menus, shape-library.tsx:191, rack-panels.tsx:593/645, rack-card.tsx:192, flowlet-item.tsx:92, board-color-picker.tsx:86/90, minimap.tsx:67). mindmap.tsx:809-905 does the same for a selected topic. Fix caveat: a clicked button keeps the focus, and tests/browser/whiteboard.spec.ts (about 518-522) presses a tool letter after clicking a switch. So for controls inside the board release only Space, Enter and Tab (plus arrows in radios, tabs and sliders); for targets outside container.current (portals) return for every key. Same cause as part of canvas-embed-buttons-pointer and canvas-rack-table-rows."
+  }
+ },
+ {
+  "id": "canvas-board-pointer-only",
+  "title": "Whiteboard: a single element cannot be selected or placed with the keyboard",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:5048",
+   "components/whiteboard/whiteboard.tsx:2378",
+   "components/whiteboard/board-extras.tsx:389"
+  ],
+  "now": "Elements are <g> groups with onPointerDown only. The keyboard knows Ctrl/Cmd+A (everything), nothing that steps from one element to the next. The board search flies to a match but does not select it. The tools for notes, text, shapes, frames and comments wait for a press on the canvas; only the '+' panel, library shapes, rack devices and embeds place something without a pointer. Mind maps, by contrast, work fully with keys.",
+  "impact": "Keyboard and screen reader users can neither edit an existing note nor create one, so they cannot use a board that is not a mind map (WCAG 2.1.1).",
+  "fix": "Smallest steps with what exists: when the search closes or Enter is pressed in it, select the current match; Enter or Space with a creation tool chosen places the element in the middle of the view (center() is there) and opens its text; a key on the focused board (for example Ctrl+Arrow) selects the next element in reading order.",
+  "tryIt": "Focus the board with Tab, press N for a note, then Enter: nothing is created. Press Ctrl+F, search for a note, Escape: the view shows it, but nothing is selected and Enter does nothing.",
+  "checked": "Read onItemDown, create(), onKeyDown, the search in board-extras.tsx (only flyTo, closeSearch focuses the board) and searched for every setSelection call.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-board-pointer-only",
+   "verdict": "changed",
+   "reason": "Elements are selected only in onItemDown (whiteboard.tsx:5048) and drawn only in create() from the pointer (2378). Ctrl+A is the only selection by key. closeSearch (board-extras.tsx:396-401) focuses the board without selecting the match.",
+   "corrected": "Bug, high, but \"nor create one\" is overstated. Without a pointer one can paste text as an element (onPaste, whiteboard.tsx about 3515-3535), place elements from the + panel (emoji, cards, library, embeds) and, with a note or shape selected, add a connected one with Tab (addBranch, about 3263-3272). Ctrl+A plus Enter edits an only element, and element links select theirs (jump(), board-extras.tsx:195-214). What is missing is choosing one particular element. Fix caveat: Enter in the board search already means next match (board-search.tsx:55, docs whiteboards.md:143), so select the match when the search closes, not on Enter."
+  }
+ },
+ {
+  "id": "canvas-board-comments-pointer-only",
+  "title": "Whiteboard comments can only be opened with a pointer",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "high",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:2994",
+   "components/whiteboard/board-comment.tsx:490",
+   "components/whiteboard/whiteboard.tsx:3273"
+  ],
+  "now": "A comment pin opens in the pointer-up handler (a press without moving) or by double click. The preview card that also opens it has tabIndex -1 and shows on hover only. Enter on a selected pin does nothing, and there is no list of the board's comments.",
+  "impact": "Without a mouse or finger nobody can read, answer or resolve board comments; a screen reader does not learn that there are any.",
+  "fix": "Enter on a selected comment calls setCommentOpen(id); add the pins as real buttons in the overlay layer (as the vote badges at whiteboard.tsx:5480 already are) with 'Comment by …, n replies' as name.",
+  "tryIt": "Open a board with a comment, try to open it with keys only (Tab, Ctrl+A, Enter).",
+  "checked": "Searched all uses of setCommentOpen; read onUp, the hover card and the Enter branch (textEditable is false for comments).",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-board-comments-pointer-only",
+   "verdict": "confirmed",
+   "reason": "setCommentOpen is called only from the pointer: whiteboard.tsx:2502 (creating), 2995 (pointer up), 3116 (double click) and 5453 (hover card with tabIndex -1, board-comment.tsx:490). The Enter branch does nothing for a comment, and there is no list of comments. The board search finds a comment's text and shows a snippet, but the thread cannot be opened, answered or resolved from there. Creating a comment also needs a pointer."
+  }
+ },
+ {
+  "id": "canvas-embed-buttons-pointer",
+  "title": "Buttons inside board elements (load embed, turn PDF page, play video) ignore Enter and Space",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/whiteboard/board-extras.tsx:241",
+   "components/whiteboard/embed-item.tsx:91",
+   "components/whiteboard/embed-item.tsx:110",
+   "components/whiteboard/pdf-board-page.tsx:304",
+   "components/whiteboard/pdf-board-page.tsx:314",
+   "components/whiteboard/link-card.tsx:114",
+   "components/whiteboard/rich-text.tsx:94",
+   "components/whiteboard/rich-text.tsx:197"
+  ],
+  "now": "Load, close, previous and next page, annotations and play are real, named, focusable buttons, but their action runs only in onPointerDownCapture. Links to another element are <span role=\"link\"> without tabIndex. Only the flowlet's 'Use' button (flowlet-item.tsx:99) has an onClick.",
+  "impact": "The buttons can be focused and announce themselves, but do nothing; embeds, PDFs and videos on a board stay closed to keyboard users.",
+  "fix": "Add one onClick on the board next to the pointer handler that handles clicks with event.detail === 0 (keyboard, assistive technology) through the same function; give the element links tabIndex 0 and Enter.",
+  "tryIt": "Put a YouTube link on a board as an embed, click an empty spot, press Tab until 'Load YouTube' has the focus, press Enter: nothing loads.",
+  "checked": "Read onPointerDownCapture (241-284), each button's markup and searched for onClick or a click handler for data-wb-embed, data-wb-pdf and data-wb-play. Even with a handler, Space would be lost to canvas-board-swallows-keys.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-embed-buttons-pointer",
+   "verdict": "confirmed",
+   "reason": "board-extras.tsx:241-284 handles data-wb-embed, -pdf, -play and -item only on pointer down (called from whiteboard.tsx:2266-2271); there is no click handler for them. The controls are real buttons (embed-item.tsx:91,110, pdf-board-page.tsx:300-312 and 314, link-card.tsx:114), so Enter and Space fire a click that nobody handles. The span role=link in rich-text.tsx:94,197 has no tabIndex. flowlet-item.tsx:99 has a real onClick and works. Space and Enter also depend on canvas-board-swallows-keys being fixed."
+  }
+ },
+ {
+  "id": "canvas-size-by-keyboard",
+  "title": "Resizing, turning and re-attaching exist only as drag handles",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:3705",
+   "components/whiteboard/whiteboard.tsx:5135",
+   "components/ink/ink-picture.tsx:221",
+   "components/ink/shape-editor.tsx:221",
+   "components/ink/ink-layer.tsx:722",
+   "components/office/slides/canvas.tsx:407"
+  ],
+  "now": "On boards, for pictures and shapes in ink, for a lasso selection and on slides an element can be moved with arrow keys, but its size, its rotation, a picture's crop and the ends of a line or connector can only be changed by dragging small handles. No field for width, height or angle exists. The spreadsheet's charts do it right: Shift+arrows resize them.",
+  "impact": "Not possible with the keyboard and hard with a tremor or a head pointer (WCAG 2.1.1, 2.5.7).",
+  "fix": "Same key as in components/office/sheet/chart-layer.tsx: Shift+Alt+arrows (Shift+arrows is a big move elsewhere) resize the selection; or two number fields in the style bar. Turning in steps of 15 degrees as an entry under 'Arrange'.",
+  "tryIt": "Edit a presentation, Tab to a text box in the element list, press Shift+arrows: it moves by a larger step; nothing changes its size.",
+  "checked": "Read the key handlers of whiteboard.tsx, slides-editor.tsx, use-ink-editor.ts (selection and pickedKey) and the handle markup in each place; compared with chart-layer.tsx `keys`.",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-size-by-keyboard",
+   "verdict": "changed",
+   "reason": "The handles take only the pointer: whiteboard.tsx:3696-3707 and 5131-5139, ink-picture.tsx:215-236, shape-editor.tsx:219-235, slides/canvas.tsx:407-411. There are no fields for width, height or angle. chart-layer.tsx:251-280 shows a working key pattern (arrows move, Shift+arrows resize).",
+   "corrected": "Medium, bug in what is missing, but the fix is new interface and needs the maintainer's yes. Exceptions to name: racks and devices have height fields (rack-panels.tsx:686,688,798), and a board picture's crop works with arrow keys (crop-dialog.tsx:91, docs whiteboards.md:111); only the crop of ink pictures is drag only. Key caveat on boards: Shift+arrows already moves by a larger step, Alt+arrows adds a connected shape, and mind-map topics use Alt+arrows including Shift. Shift+Alt+arrows is free only outside mind maps."
+  }
+ },
+ {
+  "id": "canvas-board-screenreader",
+  "title": "Whiteboard: a screen reader gets one empty group named 'Whiteboard'",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/whiteboard/whiteboard.tsx:4950",
+   "components/whiteboard/whiteboard.tsx:5048",
+   "components/whiteboard/whiteboard.tsx:6147"
+  ],
+  "now": "Except for mind maps, elements have no role and no name; what they are (note, frame, connector from A to B), what is selected and what a key did is not said. The hint of an empty board is aria-hidden.",
+  "impact": "Texts on notes may be found as loose fragments in creation order, without frames or connections; selecting and moving happens in silence.",
+  "fix": "Take over the pattern of mindmap.tsx:1186-1207: aria-activedescendant on the board, a role and a name per element ('Note: …, in frame …'), and its live region for selecting, moving and deleting. A hidden list like the one of the slides editor (components/office/slides/canvas.tsx, 'Elements of the slide') would be the smallest version and would also solve choosing by keyboard.",
+  "tryIt": "Open a board with notes in a frame, read it with VoiceOver; press Ctrl+A and an arrow key: nothing is announced.",
+  "checked": "Read the container's props, the rendering of elements, mindmap.tsx itemProps and boardProps, and searched for live regions in the board (mind map, facilitation and save state only).",
+  "confidence": "certain",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-board-screenreader",
+   "verdict": "changed",
+   "reason": "The container is role=group \"Whiteboard\" (whiteboard.tsx:4949-4951) and the element <g> have no role or name except mind-map topics (mind.itemProps).",
+   "corrected": "Bug, medium, but not an empty board: the texts of elements are read as loose fragments, vote badges are named buttons (whiteboard.tsx:5478-5488), the frames panel lists the frames, and the search count, save status, presenter and facilitation messages are live regions. Missing are what kind of element it is, its name, connections and the selection. Best solved together with canvas-board-pointer-only (elements that can be focused need names)."
+  }
+ },
+ {
+  "id": "canvas-rack-table-rows",
+  "title": "Ports and cables: a click shows the device behind the dialog, and every row is its own tab stop",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "low",
+  "where": [
+   "components/whiteboard/rack-panels.tsx:1280",
+   "components/whiteboard/rack-panels.tsx:1346",
+   "components/whiteboard/rack-panels.tsx:1395"
+  ],
+  "now": "go() selects the device and moves the board to it, but closes the dialog only in the phone layout. On a computer the modal, up to 1040 px wide, stays in the middle over exactly the place shown. The rows are <tr tabIndex=0> with a click handler: up to 2000 tab stops, no role or hint that they do something, and Space does nothing.",
+  "impact": "The click seems to do nothing. Keyboard users need hundreds of Tabs to reach 'Export as CSV' below.",
+  "fix": "Close the dialog in every layout after go(). Put a real button with the device's name into the row instead of the focusable row.",
+  "tryIt": "Board with a rack, View and actions, 'Ports and cables', click a row: only the dimmed board behind moves.",
+  "checked": "Read go(), the table and the dialog's CSS; the docs (whiteboard-racks.md, 'Ports und Kabel im Überblick') promise that a click shows the device on the board.",
+  "confidence": "likely",
+  "area": "canvas",
+  "verifier": {
+   "id": "canvas-rack-table-rows",
+   "verdict": "confirmed",
+   "reason": "rack-panels.tsx:1276-1283 go() closes the dialog only when the board is docked, so on a desktop the element is shown behind an open modal. Rows are <tr tabIndex=0> (1334, 1374) with Enter only and no role, up to 2000 tab stops. docs whiteboard-racks.md:55 promises that a click shows the device or cable on the board; the spec (whiteboard-racks.spec.ts:261-262) only opens the dialog. Enter also bubbles to the board (canvas-board-swallows-keys)."
+  }
+ }
+]

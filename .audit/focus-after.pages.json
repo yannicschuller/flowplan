@@ -1,0 +1,416 @@
+[
+ {
+  "id": "shell-focusbar-live",
+  "title": "Focus mode reads the word count aloud while one writes",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/focus-bar.tsx:76",
+   "components/focus-bar.tsx:43"
+  ],
+  "now": "The whole bar (word count, words of this session, the goal field, the progress bar, the ✕) lies in one element with role=\"status\". The count is updated every 800 ms.",
+  "impact": "With a screen reader every pause in typing announces the new numbers, in the mode made for writing without distraction. Changes in the goal field are announced as well.",
+  "fix": "role=\"group\" with the same label for the bar, and a visually quiet role=\"status\" only around \"Goal reached\".",
+  "checked": "focus-bar.tsx completely: the interval, the render and what stands inside the status element. An element with role=status is a polite live region by default; nothing switches it off.",
+  "confidence": "certain",
+  "tryIt": "Screen reader on, open a document, start Focus mode from the command palette, type a few words and pause: \"N words, +N in this session\" is read each time.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-focusbar-live",
+   "verdict": "confirmed",
+   "reason": "components/focus-bar.tsx:76 puts role=\"status\" on the whole bar, and its numbers are refreshed by a setInterval of 800 ms (:43). Every change of the word count or timer is announced while writing. Fix: take the role off the bar and announce only that the goal was reached."
+  }
+ },
+ {
+  "id": "shell-focus-lost-close",
+  "title": "Closing a toast or the focus bar with the keyboard drops the focus",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/toast.tsx:231",
+   "components/toast.tsx:168",
+   "components/focus-bar.tsx:109",
+   "components/workspace-app.tsx:7544"
+  ],
+  "now": "The toast's action button puts the focus back on the page (run(), with a comment why), the ✕ beside it only removes the toast. The ✕ of focus mode removes its bar in the same way.",
+  "impact": "After pressing ✕ with the keyboard the focus is on the body.",
+  "fix": "Use the same lines as run() for the toast's ✕ (hadFocus, then focus main). In focus mode focus main or the editor in onClose.",
+  "checked": "toast.tsx run() and the ✕ handler, focus-bar.tsx and its onClose in workspace-app.tsx (only setFocusMode(false)).",
+  "confidence": "certain",
+  "tryIt": "Delete a page, Tab to the toast's ✕, Enter: document.activeElement is the body.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-focus-lost-close",
+   "verdict": "confirmed",
+   "reason": "components/toast.tsx: run() (:168) gives the focus back to the main area, but the close button (:231) only calls dismissToast. The focus bar's close button only sets setFocusMode(false) (workspace-app.tsx:7544), and the bar disappears with the focused button. Both leave the focus on body. The fix for the toast is to use the same return as run(), only when the focus was in the toast."
+  }
+ },
+ {
+  "id": "parts-smooth-scroll-motion",
+  "title": "Some jumps scroll smoothly although movement is reduced",
+  "kind": "bug",
+  "category": "other",
+  "severity": "low",
+  "where": [
+   "components/form-flow.tsx:25",
+   "components/form-flow.tsx:212",
+   "components/page-blocks-view.tsx:55",
+   "components/page-blocks-view.tsx:64",
+   "components/sidebar-calendar.tsx:244",
+   "components/survey-runner.tsx:113",
+   "components/meeting-block.tsx:327"
+  ],
+  "now": "These call scrollIntoView or scrollTo with behavior \"smooth\" without asking. The global CSS rule for reduced motion does not reach scrolling started by script.",
+  "impact": "People who switched off movement in the system or in Flowplan still get long scrolling, for example in public forms and from a table of contents.",
+  "fix": "Use the helper in lib/motion.ts (prefersReducedMotion at line 40, the scroll helper at line 270).",
+  "checked": "Listed all uses of behavior: \"smooth\" and looked in each file for a reduced-motion check. All CSS animations are covered by app/globals.css:10815.",
+  "confidence": "certain",
+  "tryIt": "DevTools, Rendering, prefers-reduced-motion: reduce. Click an entry of a table of contents block on a long page.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-smooth-scroll-motion",
+   "verdict": "confirmed",
+   "reason": "Listed every behavior: 'smooth'. form-flow.tsx:25 and 212, page-blocks-view.tsx:55 and 64, sidebar-calendar.tsx:244, survey-runner.tsx:113 and meeting-block.tsx:327 pass it unconditionally, and none of these files imports prefersReducedMotion. All other places check it (comment-margin.tsx:164, inline-comments.tsx:346, my-tasks.tsx:2314, home/widgets.tsx:474, lib/motion.ts:271). globals.css:10815 sets scroll-behavior: auto, which an explicit behavior in script overrides. Flowplan's own 'Animations: Reduced/Off' setting is unknown to the browser in any case. Low is right. Use prefersReducedMotion() for the behaviour; reveal() (lib/motion.ts:260) also flashes the element, so it is not a drop-in."
+  }
+ },
+ {
+  "id": "parts-date-error-tied",
+  "title": "The error of a date field is not connected with the field",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/date-input.tsx:362"
+  ],
+  "now": "The message is announced once as an alert, but the invalid input does not point to it with aria-describedby.",
+  "impact": "Coming back to the field, a screen reader says 'invalid' without the reason.",
+  "fix": "Give the message an id and set aria-describedby on the inputs while it shows.",
+  "checked": "Read date-input.tsx completely; aria-invalid is set and no describedby refers to the message.",
+  "confidence": "certain",
+  "tryIt": "Type 31.02.2026 into a date field, leave it, go back and inspect the input.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-date-error-tied",
+   "verdict": "changed",
+   "reason": "components/date-input.tsx:220 and 240 set aria-invalid, the message at 362 is a role=alert span without an id, and no aria-describedby exists in the file. confirm-dialog.tsx does it right (aria-describedby='confirm-prompt-problem').",
+   "corrected": "Bug, low, core right, but the given way to see it does not work. The field is a native type=date, which hands out an empty value for 31.02.2026, so no error appears. The error comes from a time that the clock change skips or repeats, or from a failed save. To see it: add a time to a date and enter 29.03.2026 02:30 with time zone Europe/Berlin, leave the field, return and inspect both inputs. The invalid date and time inputs should both point to the message."
+  }
+ },
+ {
+  "id": "editor-live-timers",
+  "title": "Running timers are inside live regions: a screen reader speaks the time every second while recording",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/meeting-block.tsx:924",
+   "components/voice-recorder.tsx:180",
+   "components/clip-recorder.tsx:217"
+  ],
+  "now": "The elapsed time sits in an aria-live=\"polite\" element and changes every second.",
+  "impact": "Screen reader users hear a new time each second during a meeting or voice note, over everything else; with the microphone on it may be recorded too.",
+  "fix": "Take aria-live off the time (role=\"timer\" is silent by default) and keep a separate role=\"status\" for the phase only (recording, paused, uploading, no connection).",
+  "checked": "The three elements and the state that updates them once per second.",
+  "confidence": "certain",
+  "tryIt": "Start a voice note with VoiceOver or NVDA on.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-live-timers",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:924 wraps .meeting-timer in aria-live=\"polite\"; components/voice-recorder.tsx:180 and components/clip-recorder.tsx:217 put aria-live on the running time itself. The text changes every second, so it is announced again and again. bug/medium is right."
+  }
+ },
+ {
+  "id": "editor-study-next-card-silent",
+  "title": "The next flashcard's question is neither announced nor focused",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/study/focus-core.tsx:347",
+   "components/study/focus-core.tsx:307",
+   "components/study/focus-core.tsx:803"
+  ],
+  "now": "Only the answer, card actions and undo are written to the live region. After a rating the focused element (the answer or a rating button) is removed, the focus falls to body, and nothing says that a new card is there. Only typed cards get the focus, in their field. The first card is silent too: the focus is on the dialog, which reads its name.",
+  "impact": "Screen reader users press 3 and hear nothing. They must search for the question of every card.",
+  "fix": "When a card is shown, put its question into the announcement (\"Card 2 of 14: …\", as the answer is) and focus the card's region.",
+  "checked": "All setAnnounce and focus calls in the file and the effects on reviewId and revealed.",
+  "confidence": "certain",
+  "tryIt": "With a screen reader start a session, Space for the answer, 3 to rate: silence.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-study-next-card-silent",
+   "verdict": "confirmed",
+   "reason": "components/study/focus-core.tsx:347ff sets the live text (:241, :805) on revealing only, and the focus goes to a field for typed cards only. After rating, the focused button or back side unmounts and the region's label changes silently, so neither the new card nor the lost focus is noticed. The optional read-aloud does not replace it."
+  }
+ },
+ {
+  "id": "editor-leave-text-undocumented",
+  "title": "Tab never leaves the text and nothing says how to get out",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "lib/document-schema.ts:1017",
+   "components/editor.tsx:1385",
+   "components/keyboard-shortcuts.tsx:128"
+  ],
+  "now": "Tab and Shift+Tab are always taken for indenting. The way out is Escape (selects the block), Escape again, then Tab. It is in neither the field's label nor the keyboard shortcuts dialog, and in a record Escape closes the record instead (see editor-record-escape).",
+  "impact": "Keyboard users seem to be stuck in the text (WCAG 2.1.2 asks that an unusual way out is told).",
+  "fix": "Add \"Leave the text: Esc, Esc, Tab\" to the Editor group of the shortcuts and as aria-description on the text field.",
+  "checked": "The Tab shortcuts, lib/block-escape.ts, and the whole Editor list in keyboard-shortcuts.tsx.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-leave-text-undocumented",
+   "verdict": "confirmed",
+   "reason": "lib/document-schema.ts:1017 keeps Tab in the text always; the field's label says only 'Dokumentinhalt', the editor group of components/keyboard-shortcuts.tsx:124-153 has no Escape entry, and docs/content/docs/keyboard-shortcuts.md:110 describes Escape only as choosing the block and ending the choice. The block choice's label (document-block-controls.tsx:2925-2934) names the keys but not the way out either. WCAG 2.1.2 asks for telling the way out when it is not Tab."
+  }
+ },
+ {
+  "id": "editor-find-focus",
+  "title": "Find on page: the focus is lost on closing, and Escape works in the field only",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/find-in-page.tsx:217",
+   "components/find-in-page.tsx:237",
+   "components/workspace-app.tsx:10194",
+   "components/find-in-page.tsx:22"
+  ],
+  "now": "Closing only sets open to false, so the focus goes to body and not to the match or back to the text. After clicking the up or down button Escape does nothing, as the handler is on the input. The search always covers .app-shell .main; with a record open as a dialog that is the page behind it.",
+  "impact": "Keyboard users lose their place; people looking for a word in a record find the matches in the table behind.",
+  "fix": "Remember the focused element and return to it, move the key handler to the bar, and search the topmost open dialog when there is one.",
+  "checked": "The component completely and its use in workspace-app.tsx. Not checked in a browser: whether the record's focus trap also takes the focus from the find field.",
+  "confidence": "certain",
+  "tryIt": "Ctrl+F, search, click the down arrow, press Escape: the bar stays. Then close it with X and type: nothing arrives in the text.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-find-focus",
+   "verdict": "confirmed",
+   "reason": "components/find-in-page.tsx: Escape is handled in the input's onKeyDown only, the bar has no key handler, and onClose (workspace-app.tsx:10194) only sets open to false, so the focused input unmounts and the focus falls to body. findRoot() (:22) always takes '.app-shell .main'. The shortcut also runs with a record dialog open (workspace-app.tsx:3448-3452 has no dialog check, unlike :3404 and :3428), so the bar opens outside the modal dialog and the browser's own search is prevented. Fix: searching the dialog is not enough, the bar must also be rendered inside it (layerHost), or the dialog's focus trap takes the field away; that last part should be seen in a browser."
+  }
+ },
+ {
+  "id": "editor-suggestion-lists-focus",
+  "title": "Rows that vanish after a click lose the focus, and their buttons all have the same name",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/editor.tsx:4629",
+   "components/version-changes.tsx:195",
+   "components/version-changes.tsx:40",
+   "components/ai-results.tsx:422",
+   "components/ai-results.tsx:428"
+  ],
+  "now": "In the list of suggestions every row has \"Accept\" and \"Reject\"; the row disappears with the focused button. In \"Changes\" of a version every paragraph has \"Restore\"; after one the comparison is loaded again, and focus and scroll position are gone. In the AI results every checkbox is called \"Accept\" and every X \"Discard\".",
+  "impact": "Screen reader users cannot tell the rows apart; keyboard users start from the top after each decision.",
+  "fix": "Put the text into the name as ai-cards.tsx:427 does (\"Take: …\"), and move the focus to the next row (or to the heading for the last one). Keep the old comparison on screen while the new one loads.",
+  "checked": "The markup of the three lists and what happens to the state after each action.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-suggestion-lists-focus",
+   "verdict": "confirmed",
+   "reason": "components/ai-results.tsx:422/428 names every row's controls only 'Annehmen' and 'Verwerfen'; editor.tsx:4629-4634 the same, and apply() (:4592) removes the row with the focused button without moving the focus. version-changes.tsx: restore() raises reload, the effect sets result to null, so the whole list with its identical 'Wiederherstellen' buttons unmounts and focus and place are lost. study/ai-cards.tsx:427 is the good example."
+  }
+ },
+ {
+  "id": "editor-reduced-motion-jumps",
+  "title": "Some jumps scroll smoothly even with reduced motion",
+  "kind": "bug",
+  "category": "contrast-visual",
+  "severity": "low",
+  "where": [
+   "components/meeting-block.tsx:327",
+   "components/page-blocks-view.tsx:55",
+   "components/page-blocks-view.tsx:64"
+  ],
+  "now": "scrollIntoView({ behavior: \"smooth\" }) without asking for the setting; the document outline asks prefersReducedMotion().",
+  "impact": "People who switched motion off get long scrolling movements when they follow a source or a table of contents block.",
+  "fix": "behavior: prefersReducedMotion() ? \"auto\" : \"smooth\".",
+  "checked": "The three calls; CSS cannot override an explicit smooth.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-reduced-motion-jumps",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:327 and components/page-blocks-view.tsx:55 and :64 pass behavior: \"smooth\" without prefersReducedMotion (lib/motion.ts:40). The global rule scroll-behavior: auto (app/globals.css:10823) does not override an explicit behavior in the call. Same pattern in form-flow.tsx:25 and :212, survey-runner.tsx:113 and sidebar-calendar.tsx:244. bug/low is right."
+  }
+ },
+ {
+  "id": "database-busy-controls-lose-focus",
+  "title": "Moving a record with Alt + arrow works only once: controls disabled while saving lose the focus",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "medium",
+  "where": [
+   "components/database-view.tsx:3666",
+   "components/database-view.tsx:3690",
+   "components/database-view.tsx:3640",
+   "components/database-view.tsx:7684",
+   "components/database-view.tsx:5045",
+   "components/database-view.tsx:6226",
+   "components/record-layout-editor.tsx:55"
+  ],
+  "now": "The handle gets disabled={orderBusy} while the move is saved. A focused button that becomes disabled loses the focus. For the Space lift the code brings it back (\"The handle was disabled while saving\"), for Alt + arrow it does not. The same happens with folding a group, folding all groups, every control in the view settings (fieldset disabled={schemaBusy}) and the record layout.",
+  "impact": "Keyboard users move a record by one place and then have to find its handle again. In the view settings each change throws them out of the form.",
+  "fix": "Use aria-disabled plus an ignored click while saving (as cell-input.tsx:738 explains) instead of disabled, or restore the focus after saving in one shared helper. At least reuse the restore of the Space lift for Alt + arrow.",
+  "checked": "Followed moveTo → submitMove → setOrderBusy and the restore in the lift path. The code comments confirm the effect. The only browser test presses Alt+ArrowUp once.",
+  "confidence": "likely",
+  "tryIt": "Table in manual order with three records: focus the handle of the last one, press Alt + arrow up twice. The record moves once; the second press does nothing.",
+  "area": "database",
+  "verifier": {
+   "id": "database-busy-controls-lose-focus",
+   "verdict": "changed",
+   "reason": "components/database-view.tsx:3666 orderHandle disabled={orderBusy}; submitMove sets orderBusy for every move. The Space path puts the focus back (3640-3647, comment 'The handle was disabled while saving'), the Alt+arrow path (3690ff) does not. components/cell-input.tsx:738 comments on the same effect. Specs press Alt+ArrowUp only once (workspace.spec.ts:1747, 2532).",
+   "corrected": "Bug, medium. Right: a second Alt+arrow does nothing because the handle lost the focus while saving. Too strong: that the view settings throw people out of the form; the browser keeps the place for the next Tab and the dialog traps the focus, but the control itself is no longer focused (arrows and Space dead, screen reader position lost). Same cause as database-subtask-focus: one fix for both (aria-disabled plus ignoring the action while busy, or a shared restore). The exact browser behaviour should be seen once in Chromium."
+  }
+ },
+ {
+  "id": "database-record-page-focus",
+  "title": "Opening a record as a page and going back loses the keyboard position",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "medium",
+  "where": [
+   "components/database-view.tsx:10383",
+   "components/database-view.tsx:1826",
+   "components/database-view.tsx:6092"
+  ],
+  "now": "The view is unmounted and replaced by section.record-page. The code restores the scroll position but sets no focus, neither on the record nor on the row after going back. The side panel and the dialog do return to the row.",
+  "impact": "Screen readers announce nothing on opening, and after going back one starts at the top of a possibly long table.",
+  "fix": "Focus the record's title or section (tabIndex -1) on opening, and on return the row or card via lastOpened, as onCloseAutoFocus of the dialog does.",
+  "checked": "Read the render branch, the scroll effect and components/side-panel.tsx, which handles both. No focus call for pageRecord found.",
+  "confidence": "likely",
+  "tryIt": "Set \"Open records as\" to page, open a record from the table with Enter, go back with Escape or the browser's back, press Tab.",
+  "area": "database",
+  "verifier": {
+   "id": "database-record-page-focus",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:6092 unmounts the view for a record opened as a page (!record && !pageRecord); section.record-page (10383ff) has no tabIndex and no focus call, and the effect at 1826-1838 only restores the scroll position. No other focus call for it found in database-view.tsx or workspace-app.tsx. The dialog (10402ff) and side-panel.tsx:133-139 do it. After opening, the focused row is gone, so the focus falls on body; likely exactly as described, medium fits."
+  }
+ },
+ {
+  "id": "database-list-focus-on-handle",
+  "title": "In the list view, closing a record puts the focus on the move handle instead of the record",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/database-view.tsx:10404",
+   "components/database-view.tsx:5497"
+  ],
+  "now": "onCloseAutoFocus looks for .row-title-link or .row-open, else the first button of the row. .row-open is used nowhere, and in the list the first button is \"Move record: …\".",
+  "impact": "Enter after closing opens the position dialog instead of the record; the screen reader announces \"Move record\".",
+  "fix": "Give the opening buttons of list, feed and cards the class row-open (or a data attribute), so that the selector finds them.",
+  "checked": "Searched for row-open in all tsx files (only the selector) and read listRow. The table and cards work.",
+  "confidence": "certain",
+  "tryIt": "List view with edit rights: open a record with Enter, press Escape. The focus ring is on the handle.",
+  "area": "database",
+  "verifier": {
+   "id": "database-list-focus-on-handle",
+   "verdict": "changed",
+   "reason": "components/database-view.tsx:10403-10407 looks for '.row-title-link, .row-open' and otherwise takes the first button; listRow (5497ff) renders orderHandle first, so the handle gets the focus. No element has the class row-open (grep: only this selector and center-page.spec.ts:164).",
+   "corrected": "Bug, low, and only for people who may change the view (only they get the handle). The proposed fix, giving the list button the class row-open, would break the look: app/globals.css:3993-4001 sets .row-open to opacity 0 and shows it only on tr:hover/focus, so the list entries would become invisible. Use a data attribute or button:not(.row-order-handle) in the selector instead, or remove the dead .row-open CSS first."
+  }
+ },
+ {
+  "id": "database-subtask-focus",
+  "title": "After adding a subtask the caret is gone",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/record-subtasks.tsx:92"
+  ],
+  "now": "The input gets disabled={busy} while the subtask is created and so loses the focus. Nothing sets it back.",
+  "impact": "Several subtasks in a row need a click into the field each time. The rule is that after creating something the caret is where one writes next.",
+  "fix": "Do not disable the input while saving (ignore a second submit instead), or focus it again after success.",
+  "checked": "Read the form; no ref and no focus call. The phone's quick add returns the focus for \"Save and next\".",
+  "confidence": "likely",
+  "tryIt": "Record with subtasks: type a title, press Enter, go on typing. The second title goes nowhere.",
+  "area": "database",
+  "verifier": {
+   "id": "database-subtask-focus",
+   "verdict": "confirmed",
+   "reason": "components/record-subtasks.tsx:92ff: the new sub-record field is disabled={busy} while saving and there is no ref or focus call afterwards, so the caret is gone after each Enter. Low. Same cause as database-busy-controls-lose-focus (a control disabled while it has the focus): merge the two."
+  }
+ },
+ {
+  "id": "database-cell-enter-focus",
+  "title": "Enter in a cell saves and drops the focus",
+  "kind": "bug",
+  "category": "keyboard",
+  "severity": "low",
+  "where": [
+   "components/inline-cell-editor.tsx:74",
+   "components/cell-input.tsx:247",
+   "components/database-view.tsx:3731",
+   "components/link-cell.tsx:187"
+  ],
+  "now": "Escape in the cell editor puts the focus on the row. Enter blurs the field, updateCell closes the editor, and the focus ends on body. The link cell, whose pencil is reachable with Tab, wants to return to the pencil, but the component that remembers it is unmounted.",
+  "impact": "After each saved value the keyboard starts at the top of the page again.",
+  "fix": "On Enter, focus the row (or the pencil) as Escape does, before the editor closes.",
+  "checked": "Read InlineCellEditor, enterSaves, updateCell and the focusPencil logic.",
+  "confidence": "certain",
+  "tryIt": "Table with a link property that has a value: Tab to the pencil, Enter, change the link, Enter, then Tab.",
+  "area": "database",
+  "verifier": {
+   "id": "database-cell-enter-focus",
+   "verdict": "confirmed",
+   "reason": "components/inline-cell-editor.tsx:74-82 focuses the row only on Escape; Enter goes through enterSaves (components/cell-input.tsx:247-259), which blurs, and updateCell (database-view.tsx:3731) closes the cell, so the focus falls on body. LinkInput's own focusPencil lives in the editor that is unmounted. Low: in practice mostly the link cell, since other cells open only by mouse."
+  }
+ },
+ {
+  "id": "database-search-focus-and-status",
+  "title": "Closing the search loses the focus, and results are not announced on desktop",
+  "kind": "bug",
+  "category": "focus",
+  "severity": "low",
+  "where": [
+   "components/database-toolbar.tsx:1008",
+   "components/database-toolbar.tsx:1019",
+   "components/database-view.tsx:7480",
+   "components/database-view.tsx:5964"
+  ],
+  "now": "\"Clear search\" and a second Escape fold the field back into its chip. The focused element is removed and the chip does not get the focus. While typing, no text says how many records are left; the phone's search sheet has such a line with role=\"status\", the desktop has none, and the empty state is silent too.",
+  "impact": "Keyboard users lose their place, and screen reader users do not learn whether the search found anything.",
+  "fix": "Focus the chip after folding. Add a hidden status line \"12 records\" for search and filters on desktop, the same text as on phones.",
+  "checked": "Read SearchChip (fold, blur) and searched the desktop branch for role=\"status\".",
+  "confidence": "certain",
+  "tryIt": "Focus \"Search\", Enter, type a word, press Escape twice, then Tab.",
+  "area": "database",
+  "verifier": {
+   "id": "database-search-focus-and-status",
+   "verdict": "confirmed",
+   "reason": "components/database-toolbar.tsx:1008-1017 (Escape folds and blurs) and 1019-1026 (the clear button folds the field) leave the focus nowhere; the folded button is a different element and is not focused. The number of hits has role=\"status\" only on phones (database-view.tsx:5964); on the desktop neither the count nor EmptyState is announced. Low."
+  }
+ },
+ {
+  "id": "database-reply-reason-hidden",
+  "title": "Why \"Reply to requester\" is disabled can only be read by hovering",
+  "kind": "improvement",
+  "category": "names-states",
+  "severity": "low",
+  "where": [
+   "components/record-comment-box.tsx:62"
+  ],
+  "now": "The button is disabled, and the reason (no outgoing mail, or the address has not written yet) stands only in its title. A disabled button cannot be focused, and phones show no title.",
+  "impact": "On phones and with the keyboard the button is dead without an explanation.",
+  "fix": "Show the reason as a small line under the switch when the button cannot be taken, or use aria-disabled with a notice on press, as the AI buttons do.",
+  "checked": "Read the component; the texts noMail and unknown are used in title only.",
+  "confidence": "certain",
+  "tryIt": "Record from an inbound address on an instance without SMTP, phone width: tap \"Reply to requester\".",
+  "area": "database",
+  "verifier": {
+   "id": "database-reply-reason-hidden",
+   "verdict": "confirmed",
+   "reason": "components/record-comment-box.tsx (about 62-72): the 'reply by mail' choice is disabled and its reason stands only in the title attribute; the noMail/unknown reasons are used nowhere else, so touch and keyboard users never get it. Improvement, low; show the reason as text beside it."
+  }
+ }
+]

@@ -1,0 +1,324 @@
+[
+ {
+  "id": "daily-guest-wait-refused",
+  "title": "A waiting guest is told \"You were not let in\" when only the connection failed",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/scheduling/guest-meeting.tsx:99",
+   "components/scheduling/guest-meeting.tsx:239",
+   "components/scheduling/guest-meeting.tsx:142"
+  ],
+  "now": "poll() runs every 3 s. Every failure other than 404 sets the state to \"refused\", so a network failure or a 502 shows \"You were not let in.\" as an alert. The next good poll changes the state back, but `error` is never cleared and stays on the page. The first load likewise puts the heading \"This link no longer works\" over any failure.",
+  "impact": "An outside guest believes the host refused them and leaves; on a phone changing networks this happens easily.",
+  "fix": "Take only the server's own answer (state refused, or 403/410) as a refusal. For a network failure or a 5xx keep the last state and show \"No connection, trying again\"; clear the error after a good poll. On the first load tell an invalid link (404/410) from a failed request and offer a retry.",
+  "checked": "Read ask(), poll() and its catch, the interval, and the block that renders `state === \"refused\"`; setError(null) is only called in knock().",
+  "tryIt": "Open a guest link, enter a name and wait. Switch the network off for 4 s: \"You were not let in.\" appears. Switch it on: the waiting room is back, the error text remains.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-guest-wait-refused",
+   "verdict": "confirmed",
+   "reason": "components/scheduling/guest-meeting.tsx:90 sets state \"refused\" for every error that is not a 404, so also for 429, 5xx and a lost connection, and :236 then shows that one was not let in. setError(null) is only at :123 (knock). A real refusal is a 403 (lib/scheduling/guests.ts:249-251), so the fix can tell them apart: 403 = refused, 404 = ended, anything else = keep the state and try again. Also: during a running call the same failed poll makes `sharing` false (:154), so the shared page disappears."
+  }
+ },
+ {
+  "id": "daily-remote-no-way-out",
+  "title": "The presentation remote covers the app without a way back, and traps while it cannot load",
+  "kind": "bug",
+  "category": "dialogs-menus",
+  "severity": "medium",
+  "where": [
+   "components/displays/present-remote.tsx:249",
+   "components/displays/present-remote.tsx:25",
+   "components/displays/present-host.tsx:34"
+  ],
+  "now": "On a computer the remote opens over the whole app as role=dialog and makes .app-shell inert. It has no close button and Escape and the browser's Back do nothing: the only way back is \"Stop\", which ends the presentation in the room. Before the first answer it shows only \"Loading ...\" or, after any failure other than 404/410 (also 401, 403, 500), \"No connection. Still trying ...\" without any button. The choice dialog's \"Go on controlling\" shows that leaving and coming back is meant to work.",
+  "impact": "The presenter cannot look something up in Flowplan without ending the presentation. With a failing server the app is unusable until the page is reloaded.",
+  "fix": "Add a close button at the top left (\"Back to the app\", the presentation goes on; \"Go on controlling\" leads back) and Escape for the same; show it in the loading and offline state too. Show other errors than a lost connection with their text.",
+  "checked": "Read PresentHost and PresentRemote completely: onClose is only called after stop() or in the ended state; no Escape handler and no useBackLayer; the keydown listener handles only slide keys; isEnded covers 410 and 404 only.",
+  "tryIt": "With a display that is on: page menu, Show on a display, choose it. Try Escape, Back or a close button: nothing. Block /api/displays/present/*/alive before choosing: \"No connection\" with no button, the app beneath takes no click.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-remote-no-way-out",
+   "verdict": "changed",
+   "reason": "components/displays/present-remote.tsx: onClose is only called after a successful stop (:233) or in the ended state (:244); the `!info` branch (:249-253) is text only; the key handler ignores Escape and there is no useBackLayer. components/displays/present-host.tsx:34 makes the app inert meanwhile.",
+   "corrected": "Bug, medium, but the fix as written would end the presentation. It is kept alive only by the remote's own ping (present-remote.tsx:20 ALIVE_MS 25 s, timer at :66; the server drops it after PRESENTER_MS, lib/displays/present-store.ts:21-22, about two minutes). Closing the remote without stopping therefore stops the presentation shortly afterwards. The host has to keep pinging after the remote is closed (for example with a small bar \"Presenting, go on controlling\"), and the loading/offline branch needs a way out of its own. Browser Back today moves the app underneath without being seen."
+  }
+ },
+ {
+  "id": "daily-load-failure",
+  "title": "Failed loading looks like an empty result, loads forever or hides the section",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/home/home.tsx:88",
+   "components/journal-parts.tsx:1089",
+   "components/journal-parts.tsx:1331",
+   "components/home/widgets.tsx:1812",
+   "components/rooms/room-picker.tsx:52",
+   "components/rooms/rooms-day.tsx:41",
+   "components/appointments/slot-picker.tsx:120",
+   "components/appointments/team-page.tsx:46",
+   "components/calendar-connections.tsx:118",
+   "components/calendar-subscribe.tsx:37",
+   "components/calendar-sync-dialog.tsx:101",
+   "components/scheduling/meeting-view.tsx:258",
+   "components/scheduling/freebusy-setting.tsx:21",
+   "components/media-duplicates.tsx:106",
+   "components/appointments/booking-manage.tsx:34"
+  ],
+  "now": "LoadState exists for this, but these places do without. Forever loading: home widgets on a first failure (skeleton), the journal review (\"Being put together\"), the room picker (disabled, \"Loading ...\"), the team booking page, the meetings list. False empty: the public slot picker says \"No free times ... Please look again later\", the time tracking search \"Nothing found\", the journal's day bar shows no events, Rooms shows an empty list. Hidden: the calendar connections and the busy setting disappear. The calendar subscription offers \"Create link\" as if there were none, and that click invalidates the existing link without the usual warning. The rest shows the error but has no retry.",
+  "impact": "Visitors of a booking page go away although times are free; people think data is missing or wait for something that never comes.",
+  "fix": "Use LoadState/LoadFailed with a retry in each of these places and show an empty text only after a successful answer. In calendar-subscribe do not offer a new link before the state is known.",
+  "checked": "Read the catch of each request and what is rendered for the state it leaves behind; compared with all-calendars, time-report, folder-view, media-library and library search, which use LoadState or SearchFailed.",
+  "tryIt": "In the developer tools block /api/home/data and reload the home page; block the slots request on a public booking page and reload: \"No free times\". Block /api/rooms/available and open a record's Room property.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-load-failure",
+   "verdict": "changed",
+   "reason": "True as described: journal day bar (components/journal-parts.tsx:1331 catch to setEvents([])), TrackSearch (components/home/widgets.tsx:1812 catch to setResults([])), components/calendar-connections.tsx:118 and components/scheduling/freebusy-setting.tsx:21 (catch to null, the section disappears), components/calendar-subscribe.tsx:37 (empty catch, `active` stays false). calendar-sync-dialog, media-duplicates and booking-manage show the error without a retry.",
+   "corrected": "Bug, medium, for most places, with corrections: (1) the meetings list does use LoadState with a retry (meeting-view.tsx ~217-228); :258 is only a leftover second \"Loading …\" that also stays below the failure message. (2) The public slot picker shows the wrong \"Nothing is free here right now\" (slot-picker.tsx:120) and the error as role=alert below it, and asks again when the month changes. (3) Home widgets are asked again every 5 minutes and on return to the tab, so they are silent but not stuck forever. (4) Room picker, rooms day, journal review and team page do report the error (toast or notice) but stay in the wrong state (\"Loading …\", empty list, \"Compiling …\")."
+  }
+ },
+ {
+  "id": "daily-media-picker-documents",
+  "title": "Media picker says the library is empty under \"Documents\" while it has some",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/media-picker.tsx:57",
+   "components/media-picker.tsx:176",
+   "components/chat/chat-composer.tsx:550",
+   "components/editor.tsx:42"
+  ],
+  "now": "\"Documents\" loads all kinds and filters the loaded page on the client. A page is 60 files, newest first. When the newest 60 are pictures, nothing is left and the text says \"The media library is still empty.\" (or \"No file matches this search.\"), with a \"Load more\" button below it that may also seem to do nothing.",
+  "impact": "People with many pictures do not find their PDFs and upload them again.",
+  "fix": "Filter on the server: let /api/media take the document kinds together (kindSql already has them one by one). Until then load further pages until something is shown, and never show the empty text while items.length < total.",
+  "checked": "Read `kind`, `shown` and the empty text; MEDIA_PAGE = 60 in lib/media-library.ts:48, the server slices after sorting by date.",
+  "tryIt": "In a workspace whose newest 60 files are pictures and an older one is a PDF: Insert from the media library, choose Documents: \"The media library is still empty.\" and \"Load more\".",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-media-picker-documents",
+   "verdict": "confirmed",
+   "reason": "components/media-picker.tsx:57-58: for the filter \"documents\" the server is asked for kind \"all\" and pdf/other/model are filtered in the browser out of the page received. The server gives 60 items at a time (lib/media-library.ts:48 and :210), so with 60 newer images the list is empty and the empty text shows although documents exist. The fix belongs in the server's kind filter (kindSql at :61)."
+  }
+ },
+ {
+  "id": "daily-actions-false-toast",
+  "title": "After a failed \"Take over\" the meeting also says there were no new tasks",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/scheduling/meeting-view.tsx:660"
+  ],
+  "now": "command() reports an error and returns null. The handler goes on, counts 0 and shows \"No new open tasks.\" beside the error. If opening the minutes of a series fails, it even goes on with the other page. With one task it reads \"1 Aufgaben übernommen\".",
+  "impact": "The error is contradicted by a message that everything is fine.",
+  "fix": "Return when `result` (or `opened`) is null; a singular form for one.",
+  "checked": "Read command() and the click handler.",
+  "tryIt": "Meeting with minutes: block /api/command in the developer tools, press Take over: error and \"No new open tasks.\"",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-actions-false-toast",
+   "verdict": "confirmed",
+   "reason": "components/scheduling/meeting-view.tsx ~:655-664: command() shows its error and returns null; the handler goes on, counts 0 and shows \"No new open tasks.\". When opening the minutes of a series fails it falls back to m.pageId and goes on with that page. There is no singular form for one task. Low, bug."
+  }
+ },
+ {
+  "id": "daily-silent-limits",
+  "title": "The home editor drops a choice silently at its limit",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/home/home-editor.tsx:884",
+   "components/home/home-editor.tsx:1097"
+  ],
+  "now": "In the database widget (\"Properties (at most 3)\") a fourth tick takes the first one away (slice(-3)). In the calendar widget ticking an eleventh database view does nothing at all: the box stays empty without a word.",
+  "impact": "It looks as if the box were broken, or a property is missing from the widget and one does not know why.",
+  "fix": "Disable the remaining boxes at the limit and say so in the legend (\"at most 10\"), the same in both.",
+  "checked": "Read both onChange handlers; no message in either case and no hint about ten calendars in the form.",
+  "tryIt": "Home, Edit, database widget: tick four properties one after the other and watch the first.",
+  "confidence": "certain",
+  "area": "daily",
+  "verifier": {
+   "id": "daily-silent-limits",
+   "verdict": "confirmed",
+   "reason": "components/home/home-editor.tsx:884 `[...properties, p.id].slice(-3)` silently drops the first property at the fourth tick (the legend at least says \"at most 3\"). :1097 returns `chosen` unchanged from the eleventh database view on, with no hint about ten anywhere in the form; a third limit, slice(0, 30) for all calendars, is silent too. Calendars by iCal link do not count towards the ten (:1076), so a hint must say \"at most 10 database views\". Low."
+  }
+ },
+ {
+  "id": "talk-guest-refused-on-hiccup",
+  "title": "Guests read \"You were not let in\" after any network hiccup",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/scheduling/guest-meeting.tsx:90",
+   "components/scheduling/guest-meeting.tsx:236",
+   "components/scheduling/guest-meeting.tsx:154"
+  ],
+  "now": "The waiting page asks every 3 s. Every error that is not a 404, including a dropped connection or a 502, sets the state to \"refused\" and shows \"You were not let in\" as an alert. A page shown to the guests disappears during the call as well. The next good answer brings the state back.",
+  "impact": "A guest in the waiting room or in the call is told that they were turned away and probably leaves.",
+  "fix": "Only 401/403 mean refused and 404 ended. For errors without a status and for 5xx keep the state and show \"Connection lost, trying again\" as role=\"status\".",
+  "checked": "Read poll(), ask() (the error carries the HTTP status, a failed fetch has none) and the render.",
+  "confidence": "certain",
+  "tryIt": "Open a guest link, knock, switch the network off for five seconds.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-guest-refused-on-hiccup",
+   "verdict": "confirmed",
+   "reason": "components/scheduling/guest-meeting.tsx:~88-98: the poll's catch sets 'refused' for every error that is not 404, while the server marks a real refusal by 403 (lib/scheduling/guests.ts:251). So offline for one poll reads as a refusal. In addition a successful poll never clears `error`, so the old line stays after recovery, and any failure of the first request says 'This link no longer works'."
+  }
+ },
+ {
+  "id": "talk-pins-not-loaded",
+  "title": "The pin button counts all pinned messages but shows only those already loaded",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/chat/chat-conversation.tsx:485",
+   "components/chat/chat-conversation.tsx:526",
+   "components/chat/chat-conversation.tsx:576"
+  ],
+  "now": "The list under the button is built from the loaded messages (about the last 50), while the button shows the number of all pins. If a pinned message is older, it is missing; if all are older, the button turns to aria-expanded=true and nothing appears.",
+  "impact": "Pins are there for old, important messages, and exactly these cannot be found.",
+  "fix": "Load the pinned messages by id when the list opens (the server already sends their ids) and show them with the usual loading state. The link chatHash(channel, id) can stay.",
+  "checked": "Read where conv.pinned and conv.messages come from and the render condition `pinnedMessages.length > 0`.",
+  "confidence": "certain",
+  "tryIt": "Pin a message, write 60 more, reload, click the pin: nothing opens although it says 1.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-pins-not-loaded",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-conversation.tsx:485 filters conv.messages by conv.pinned, the button counts conv.pinned.length (:526), the list appears only with pinnedMessages.length > 0 (:576). lib/chat.ts:1455 sends only pinnedIds and components/chat/use-conversation.ts:46/75 stores just the ids; nothing loads the messages. A new request or an answer with the pinned messages is needed."
+  }
+ },
+ {
+  "id": "talk-send-later-past",
+  "title": "\"Send later\" with a time in the past does nothing and says nothing",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/chat/chat-composer.tsx:231",
+   "components/mail/organise-ui.tsx:55"
+  ],
+  "now": "In chat, sending with an empty or past time only moves the focus back to the text field. Mail says \"Please choose a time in the future\" in the same case.",
+  "impact": "The person presses Send again and again, or leaves and believes it is scheduled (WCAG 3.3.1). It happens easily when the text took longer than the chosen time.",
+  "fix": "Show mail's sentence at the time field (role=\"alert\", aria-invalid) and focus that field.",
+  "checked": "Read send() and mail's TimeDialog.",
+  "confidence": "certain",
+  "tryIt": "Composer, clock, set yesterday (type it), press Enter.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-send-later-past",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-composer.tsx:231 'if (later !== null && schedule && !(at > Date.now())) return field.current?.focus()': no message, no aria-invalid. The input's min (~l.503) is not checked since there is no form submit. Mail's TimeDialog (components/mail/organise-ui.tsx:55) says 'Please choose a time in the future.' The text itself is not lost."
+  }
+ },
+ {
+  "id": "talk-quiet-hours-same",
+  "title": "Quiet hours with the same start and end are switched off without a word",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/chat/chat-dialogs.tsx:379"
+  ],
+  "now": "With the switch on and from equal to to (or one field empty) the dialog sends quiet: null and closes as if saved.",
+  "impact": "Someone who sets 00:00 to 00:00 for \"all day\" gets no quiet hours at all.",
+  "fix": "Say at the fields that start and end must differ and keep the dialog open.",
+  "checked": "Read save() of StatusDialog.",
+  "confidence": "certain",
+  "tryIt": "Status dialog, quiet hours on, 08:00 to 08:00, Save, open again: it is off.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-quiet-hours-same",
+   "verdict": "confirmed",
+   "reason": "components/chat/chat-dialogs.tsx:376-379: quiet is null when from === to or one field is empty (minutesOf returns null), although quietOn is true, and onClose() follows. No message."
+  }
+ },
+ {
+  "id": "talk-notif-email-no-smtp",
+  "title": "Notification kinds offer e-mail although the instance cannot send any",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/notification-settings.tsx:157",
+   "components/notification-settings.tsx:168",
+   "components/settings/user/notifications.tsx:56"
+  ],
+  "now": "The e-mail column with its switches is always shown. Only the text above says \"if the instance can send e-mail\", without saying whether it can. The chat-app column is hidden when it is not available, and the weekly digest on the same screen gets boot.instance.mail.",
+  "impact": "Someone switches e-mail on, relies on it and never gets one. The rule is never to promise what the instance cannot do.",
+  "fix": "Pass mail={!!boot.instance?.mail} to NotificationSettings and leave the column out as for messenger, or disable it with \"This instance does not send e-mail\".",
+  "checked": "Read both components and the props handed over.",
+  "confidence": "certain",
+  "tryIt": "An instance without SMTP, Settings, Notifications, Kinds.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-notif-email-no-smtp",
+   "verdict": "confirmed",
+   "reason": "components/notification-settings.tsx:157 always lists 'email', :168 filters only messenger; components/settings/user/notifications.tsx:56-68 does not pass boot.instance.mail although WeeklyDigestSettings (:48) gets it. The description does say '– if the instance can send e-mail', so it is a hedge and not a plain promise: low is right. Hiding the column works with the grid (data-columns={channels.length}); the stored choice must stay untouched, and 'changed' (:~155) must still consider only shown channels."
+  }
+ },
+ {
+  "id": "talk-meeting-list-states",
+  "title": "Meetings: \"Loading\" stays under an error, and \"No new open tasks\" after a failure",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/scheduling/meeting-view.tsx:261",
+   "components/scheduling/meeting-view.tsx:660",
+   "components/scheduling/meeting-view.tsx:662"
+  ],
+  "now": "If the list fails to load, `items` stays null, so \"Loading …\" is shown together with the error and \"Try again\". If taking over the tasks fails, an error appears and next to it the toast \"No new open tasks.\", since the result is null. One task gives \"1 action items taken over.\"",
+  "impact": "Two contradicting messages; the second suggests that the minutes contain no tasks.",
+  "fix": "Show \"Loading\" only without an error. Return early when `command` gives null. Add the singular.",
+  "checked": "Read the list's render and command(), which returns null after reportError.",
+  "confidence": "certain",
+  "tryIt": "Offline, open Meetings.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-meeting-list-states",
+   "verdict": "confirmed",
+   "reason": "components/scheduling/meeting-view.tsx:261 shows 'Loading …' whenever items === null, also under LoadState's error with its retry (~l.217) and under the skeleton. :660-662: command() returns null after reportError, n becomes 0 and 'No new open tasks.' follows the error; n = 1 gives '1 action items taken over.' The last point is also in talk-plurals: fix once."
+  }
+ },
+ {
+  "id": "talk-call-chat-read-only-while-loading",
+  "title": "The call's chat says \"You can only read here\" while it loads or after a failed load",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/calls/call-conversation-chat.tsx:84",
+   "components/calls/call-conversation-chat.tsx:95",
+   "components/calls/call-conversation-chat.tsx:31"
+  ],
+  "now": "The field appears only once `page` is there. Until then, and for good if the request fails (the catch is empty), the sentence about missing rights is shown.",
+  "impact": "People think they may not write in the call, and nothing offers to try again.",
+  "fix": "Show the loading state while `page` is null and LoadFailed with a retry after an error; the sentence only when the page is loaded and mayPost is false.",
+  "checked": "Read load() and the condition.",
+  "confidence": "certain",
+  "tryIt": "Throttle the network, open Chat in a channel's call.",
+  "area": "talk",
+  "verifier": {
+   "id": "talk-call-chat-read-only-while-loading",
+   "verdict": "changed",
+   "reason": "components/calls/call-conversation-chat.tsx: the form shows only when mayWrite && page?.channel.mayPost, otherwise 'You can only read here.' (~l.95), also while page is null; load()'s catch (l.31) is empty.",
+   "corrected": "Bug, low. Right while loading and after a failed first load. Not for good, though: the comment in the catch says the next signal tries again, and CHAT_CHANGED_EVENT with this channel (or without a list) reloads it. Fix: show the sentence only when the page is there, and a loading or retry state before."
+  }
+ }
+]

@@ -1,0 +1,472 @@
+[
+ {
+  "id": "shell-dialog-load-fail",
+  "title": "Two dialogs stay empty or locked when their content cannot be loaded",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/move-page-dialog.tsx:91",
+   "components/move-page-dialog.tsx:282",
+   "components/space-publish-dialog.tsx:67",
+   "components/space-publish-dialog.tsx:120"
+  ],
+  "now": "Move page, another workspace chosen: the request for its spaces and pages has no catch, so on failure the picker stays disabled for ever and nothing is said. Publish space on the web: the body is drawn only once the state is there, so the dialog is an empty box while loading, and after a failure it stays empty with a message but no way to try again.",
+  "impact": "With a weak connection people sit in front of a dead dialog and do not know whether to wait.",
+  "fix": "Use LoadState / LoadFailed (components/load-state.tsx) in both, with onRetry, as the trash and collections do.",
+  "checked": "Both files completely; `disabled={!place || !page}` on the picker; api() rejects on failure and the only global rejection handler ignores such errors.",
+  "confidence": "certain",
+  "tryIt": "Dev tools: block /api/bootstrap?workspace=*. Page menu, Move, choose another workspace: the field stays grey. Block /api/command and open a space's \"Publish on the web …\": empty dialog.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-dialog-load-fail",
+   "verdict": "confirmed",
+   "reason": "components/move-page-dialog.tsx:91 calls api(...).then(...) without catch, and the picker is disabled while there is no place (~282), so a failed load leaves it disabled without a word. components/space-publish-dialog.tsx:67 only reports the error and renders everything under `state &&` (:120), so the dialog is empty while loading and after a failure. LoadState/LoadFailed (components/load-state.tsx:72, 139) are the shared answer. In the move dialog, choosing the workspace again or Cancel still works, so medium is right."
+  }
+ },
+ {
+  "id": "shell-offline-offer-result",
+  "title": "\"Work offline\": a failed copy counts as switched on, and the reason vanishes after five seconds",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/offline-offer.tsx:79",
+   "components/offline-offer.tsx:223"
+  ],
+  "now": "enable() treats every answer alike. Also for \"too little storage\", \"signed out\" and \"not every page could be stored\" it sets done, removes the buttons, stores the answer \"enabled\", and the card closes after 5 seconds.",
+  "impact": "Who reads slowly or looks away believes the pages are available offline. The message asks for something to be done (free up storage, sign in again) and is gone.",
+  "fix": "Only for a complete copy call answer(\"enabled\") and close by itself. Otherwise leave the card with its message and the buttons (or \"Try again\").",
+  "checked": "enable(), the result texts, OfflineOfferPrompt's onAnswered with the timeout, enableOffline in components/offline.ts:258 (returns the status, throws only for other errors).",
+  "confidence": "certain",
+  "tryIt": "Chrome dev tools, Application, Storage: simulate a tiny quota, press \"Use offline\": the message appears and the card is gone after 5 seconds.",
+  "area": "shell",
+  "verifier": {
+   "id": "shell-offline-offer-result",
+   "verdict": "changed",
+   "reason": "components/offline.ts:258ff writes the marker before the refresh, so offline use is really on even when the copy fails. The statuses are in offline.ts:509 and 929-933. components/offline-offer.tsx:79ff builds the message and closes it by a timer (~:223).",
+   "corrected": "Still bug/low, but the defect is different: the offer does not claim something false, and it would not come back later anyway because offline use is on. For 'storage' and 'signed-out' the message with something to do vanishes after 5 seconds and has no 'Erneut versuchen'. Fix: close by itself only when the copy is complete (or 'incomplete', which says the rest follows by itself); otherwise keep the card with its message and a retry."
+  }
+ },
+ {
+  "id": "parts-media-documents-empty",
+  "title": "Media picker says the library is empty although documents exist",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/media-picker.tsx:58",
+   "components/media-picker.tsx:179"
+  ],
+  "now": "The filter 'Documents' loads all kinds and filters only the pages already loaded (60 items each). If the newest 60 files are images it shows 'The media library is still empty.' with 'Load more' below it. An empty 'Images' filter shows the same sentence. A failed load has no way to try again.",
+  "impact": "People think their PDFs are gone and upload them again.",
+  "fix": "Ask the server for documents only, and use a text for an empty filter ('No documents yet'). Offer 'Try again' after an error.",
+  "checked": "Read media-picker.tsx and MEDIA_PAGE = 60 in lib/media-library.ts:48. The filtering happens after loading.",
+  "confidence": "certain",
+  "tryIt": "Upload one PDF and then 60 images. In a page choose 'From media library' and then 'Documents'.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-media-documents-empty",
+   "verdict": "confirmed",
+   "reason": "components/media-picker.tsx:58 sends kind 'all' for documents and filters only the loaded items on the client. The page size is 60 (lib/media-library.ts:48). The empty text at line 179 looks only at query, so it says 'The media library is still empty.' for both an empty Images filter and a Documents page without hits, with 'Load more' below because items.length < total. After an error only the alert shows; there is no retry button. Bug and medium are right. The API has kinds pdf, model and other but none for documents (MediaKind, lib/media-library.ts:10), so the fix needs a combined kind on the server."
+  }
+ },
+ {
+  "id": "parts-mention-no-results",
+  "title": "The mention dialog shows nothing when nothing is found",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/mention-picker.tsx:398"
+  ],
+  "now": "The list of pages, records and people is simply empty when nothing matches, while the server search still runs and when it failed. There is no text and no announcement. The second step (properties) says 'No matching property', and the option, move and slash pickers have such a text too.",
+  "impact": "One cannot tell 'nothing there' from 'still searching' or 'offline'. Screen reader users hear nothing.",
+  "fix": "Show and announce 'Searching …', 'Nothing found' and the error with a way to try again.",
+  "checked": "Read mention-picker.tsx: every group renders only with hits, there is no else branch, and RecordReferences returns null without hits.",
+  "confidence": "certain",
+  "tryIt": "In a page open the mention dialog from the menu and type 'zzzz': an empty dialog.",
+  "area": "parts",
+  "verifier": {
+   "id": "parts-mention-no-results",
+   "verdict": "confirmed",
+   "reason": "components/mention-picker.tsx:398: every group renders only with hits (own, people, dates, pages, files), RecordReferences returns null with a query and no hits (about line 604), and there is no text for an empty order. useRecordReferences and useFileReferences swallow errors with setHits([]) and expose no loading state (lines 533-587). The properties step (525-526) and move-target-picker.tsx:195 and 231 do say 'nothing found'. Bug and medium are right."
+  }
+ },
+ {
+  "id": "editor-embed-double-submit",
+  "title": "\"Embed content\" shows nothing while it loads and inserts the link twice on a second click",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/editor.tsx:5333",
+   "components/editor.tsx:5359",
+   "components/editor.tsx:5412"
+  ],
+  "now": "For links that are not a known player the form waits for /api/embed, which fetches the page. The button stays active and nothing changes; every further click starts another request and each answer inserts a card. An error comes as a toast only, not at the field.",
+  "impact": "Everyone embedding a slow site.",
+  "fix": "A busy state as in the other dialogs: disable the button, show \"Loading …\", ignore a second submit, and show the error under the field.",
+  "checked": "The whole onSubmit and the button; no state guards it.",
+  "confidence": "certain",
+  "tryIt": "Slow down the network, embed https://example.org and click Embed three times: three cards.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-embed-double-submit",
+   "verdict": "changed",
+   "reason": "components/editor.tsx:5333-5412 awaits /api/embed without a busy state; every submit starts another request and each answer inserts a card, and closing the dialog meanwhile does not stop the insertion. But onError -> notifyError -> reportError (workspace-app.tsx:1829) shows the message inside the open dialog: activeDialog() in components/ui.tsx:390-409, registered by every Modal (:246-253).",
+   "corrected": "bug/medium stays for the missing busy state, the double insertion and the insertion after closing. The error is not a toast, it already shows as an alert in the dialog, so only disabling and 'Loading ...' plus ignoring late answers are needed."
+  }
+ },
+ {
+  "id": "editor-print-does-nothing",
+  "title": "\"Print\" does nothing while the name field for a print preset is open",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "medium",
+  "where": [
+   "components/print-dialog.tsx:383",
+   "components/print-dialog.tsx:486",
+   "components/print-dialog.tsx:490"
+  ],
+  "now": "onSubmit calls print() only when no name field (save as preset, rename) is open. The primary button stays enabled and a click has no effect and no message.",
+  "impact": "Whoever opened \"Save as preset\" and then wants to print after all.",
+  "fix": "Print anyway and close the name field, or disable the button while naming.",
+  "checked": "The form handler, both submit buttons and where naming is set.",
+  "confidence": "certain",
+  "tryIt": "Ctrl+P on a page, open the field for a new preset, click Print.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-print-does-nothing",
+   "verdict": "confirmed",
+   "reason": "components/print-dialog.tsx:381-384 runs print() only when !naming; the primary button (:486, :490) is disabled only by busy, so with the name field open (:181-219) a click on Print or Download PDF does nothing and says nothing. Either disable it while naming or print anyway with the current options, as the options do not depend on the name."
+  }
+ },
+ {
+  "id": "editor-encrypted-file-fail",
+  "title": "Encrypted folder pages: downloading a file fails without a word",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/encrypted-editor.tsx:127",
+   "components/encrypted-editor.tsx:122"
+  ],
+  "now": "The download button runs fetchPlain().then(…) without a catch and without a busy state. Offline, with a missing key or a 404 nothing happens. A picture that cannot be decrypted only gets the class \"failed\", without text.",
+  "impact": "People think the button is broken; for large files there is no sign that decrypting runs.",
+  "fix": "Disable the button while it works and report errors as encrypted-folder.tsx does; give the failed picture a short text.",
+  "checked": "The node view and fetchPlain (it throws on a bad status or a missing key).",
+  "confidence": "certain",
+  "tryIt": "Open an encrypted page with a file, go offline, click the file.",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-encrypted-file-fail",
+   "verdict": "confirmed",
+   "reason": "components/encrypted-editor.tsx:129-136 calls fetchPlain().then(...) without catch, busy state or message; the only global rejection handler looks at ChunkLoadError (lib/stale-copy.ts:160). A failed picture only gets the class 'failed' (:123), which is a dashed border (app/globals.css:42956). The editor has an onError prop to use."
+  }
+ },
+ {
+  "id": "editor-meeting-ask-silent",
+  "title": "\"Ask this meeting\" gives no sign that it is working",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/meeting-block.tsx:604",
+   "components/meeting-block.tsx:1079"
+  ],
+  "now": "After sending only the button is disabled. There is no \"thinking\" text until the first word arrives, the answer is in no live region, and the old answer stays under the new question until then. The question field has only a placeholder.",
+  "impact": "It looks as if nothing happened; screen reader users never learn that the answer is there.",
+  "fix": "The thinking line and live region of the AI chat (ai-ask.tsx), clear the old answer on sending, and an aria-label on the field.",
+  "checked": "ask() and the panel, against ai-ask.tsx and ai-summary.tsx.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-meeting-ask-silent",
+   "verdict": "confirmed",
+   "reason": "components/meeting-block.tsx:604 ask() keeps the old answer while asking and shows no 'thinking' line; the input (:1079) has only a placeholder as its name, and the answer (.meeting-answer) is in no live region. bug/medium is right."
+  }
+ },
+ {
+  "id": "editor-study-stats-error",
+  "title": "Study statistics: once loading failed, the error stays until the screen is left",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/study/stats.tsx:45",
+   "components/study/stats.tsx:251"
+  ],
+  "now": "useStudyStats sets the error but never clears it. When a later load works (after a session the version counts up) the panel still shows the error. There is no \"Try again\", although the deck list above uses LoadFailed with a retry.",
+  "impact": "After a short loss of connection the statistics seem broken.",
+  "fix": "Clear the error when loading starts or succeeds, and use LoadFailed with onRetry as in study/screen.tsx.",
+  "checked": "The hook (then only calls setStats) and the panel, which checks error first.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-study-stats-error",
+   "verdict": "confirmed",
+   "reason": "components/study/stats.tsx:43-59 never resets error, and the panel checks error first (:251), so after one failure it stays even when a later load (new version) succeeds; there is no retry. study/screen.tsx:160 already uses LoadFailed for the same case."
+  }
+ },
+ {
+  "id": "editor-comments-empty-filter",
+  "title": "Text comments: a filter without a match shows an empty panel",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/inline-comments.tsx:839"
+  ],
+  "now": "The empty text appears only when the page has no threads at all. With \"Open\" and only resolved threads the list is blank.",
+  "impact": "It looks as if the comments were lost or still loading.",
+  "fix": "A line per filter as in comment-hub.tsx:231 (\"No open comments.\").",
+  "checked": "The condition (!threads.length) against the filtered list above it.",
+  "confidence": "certain",
+  "tryIt": "Resolve the only text comment of a page and choose the filter \"Open\".",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-comments-empty-filter",
+   "verdict": "confirmed",
+   "reason": "components/inline-comments.tsx: the list is filtered by open/resolved/all, but the empty text shows only for !threads.length (~:839), so with only resolved threads the panel under 'Open threads' is blank. comment-hub.tsx:231-250 has the text per filter and 'Show all'."
+  }
+ },
+ {
+  "id": "editor-query-options-fail",
+  "title": "Query block: when the choices fail to load, the lists are simply empty",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/query-block-view.tsx:424"
+  ],
+  "now": "api(\"/api/query-block/options\").catch(() => {}): offline the settings show empty lists for tags, spaces and properties, as if there were none.",
+  "impact": "People think their tags are gone.",
+  "fix": "LoadFailed with a retry in the settings.",
+  "checked": "The request and that options stays unset without any message.",
+  "confidence": "certain",
+  "area": "editor",
+  "verifier": {
+   "id": "editor-query-options-fail",
+   "verdict": "confirmed",
+   "reason": "components/query-block-view.tsx:424-427 swallows the error; options stays null, so the collection list is empty (:566-568 uses options?.collections ?? []) and the condition builder silently becomes the raw text field (:576). Nothing says that loading failed and nothing retries. bug/low is right."
+  }
+ },
+ {
+  "id": "database-empty-state-personal-filter",
+  "title": "With one's own filter the empty view says \"Add your first record\"",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/database-view.tsx:7487",
+   "components/database-view.tsx:1377",
+   "components/database-view.tsx:1611"
+  ],
+  "now": "The empty state looks at the search and the view's saved filters only (appliedQuery || activeFilterCount). If a personal filter hides every record, it shows the text and button for an empty database.",
+  "impact": "People think all records are gone, and the way back (remove my filter) is missing.",
+  "fix": "Include personalActive in the three conditions and offer \"Remove my filters\" as the action.",
+  "checked": "Read EmptyState, activeFilterCount and personalActive, which exists but is not used here.",
+  "confidence": "certain",
+  "tryIt": "Database with records, add a personal filter that matches nothing: \"No records\" with the button \"Add your first record\" appears.",
+  "area": "database",
+  "verifier": {
+   "id": "database-empty-state-personal-filter",
+   "verdict": "confirmed",
+   "reason": "components/database-view.tsx:7487-7508 decides with appliedQuery || activeFilterCount; activeFilterCount (1377) counts only the view's saved filters, personalActive (1611) is not used there. Personal filters exist only where the view cannot be changed (1571: !viewEditable && personalTarget), so viewers read 'This database has no records yet.' and people in reading mode who may edit records are asked to add their first record. The fix (include personalActive, and offer to reset the personal filters) is safe."
+  }
+ },
+ {
+  "id": "database-filter-count-partial",
+  "title": "In large databases the filter says \"12 of 200 records\", although there are thousands",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/database-toolbar.tsx:341",
+   "components/database-filter-editor.tsx:686",
+   "components/database-view.tsx:5993",
+   "components/database-view.tsx:7614"
+  ],
+  "now": "The preview counts only the records loaded in the browser. The property partial (rowsPaged) is passed down to both editors, but only the value suggestions use it, not the count.",
+  "impact": "The number decides whether one trusts a filter, and here it is wrong without any hint.",
+  "fix": "With partial, leave the count out, say \"of the loaded records\", or ask the server for it as the view itself does.",
+  "checked": "Followed partial through both files (used only for rows of the value field) and the source of rows (data.rows).",
+  "confidence": "certain",
+  "tryIt": "Database above the paging threshold, open a filter chip: the total is the number of loaded records, the table's footer shows the real one.",
+  "area": "database",
+  "verifier": {
+   "id": "database-filter-count-partial",
+   "verdict": "confirmed",
+   "reason": "components/database-toolbar.tsx:341 and components/database-filter-editor.tsx:686 count over rows.length; the 'partial' flag is respected only for the values (toolbar 433/456, editor 551), not for the count. rows is data.rows, i.e. only the loaded window (database-view.tsx:5993, 7614). Applies to databases above the paging threshold (10,000 records, lib/row-delta.ts:171)."
+  }
+ },
+ {
+  "id": "database-load-errors-look-empty",
+  "title": "Failed loading looks like an empty result, or offers no second try",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/record-transfer.tsx:123",
+   "components/record-transfer.tsx:184",
+   "components/record-activity.tsx:182",
+   "components/record-history.tsx:218",
+   "components/record-git.tsx:18"
+  ],
+  "now": "If the list of target databases cannot be loaded, \"Move record\" says \"There is no other database you may write to.\" A search in it without a hit shows an empty area. The record's activity and history say that loading failed, but have no \"Try again\"; commits and pull requests vanish without a word.",
+  "impact": "With a short connection problem people believe that they lack rights or that nothing happened.",
+  "fix": "Keep the error apart from the empty list and use LoadState with onRetry, as the record's document does. Add \"No matching database\" to the search.",
+  "checked": "Read the catch branches (setTargets([]), setLinks([]), setFailed(true)) and what is rendered for them.",
+  "confidence": "certain",
+  "tryIt": "Block /api/transfer-targets in DevTools and open \"Move to …\".",
+  "area": "database",
+  "verifier": {
+   "id": "database-load-errors-look-empty",
+   "verdict": "confirmed",
+   "reason": "components/record-transfer.tsx:123 turns a failed load into [] and shows 'There is no other database you may write to.'; the search with no hit shows an empty list without text; record-activity.tsx:182 and record-history.tsx:218 show an error without a retry; record-git.tsx:18 sets null and disappears. One more place: record-time.tsx:57-62, a failed (re)load sets null and the whole time section vanishes. Low."
+  }
+ },
+ {
+  "id": "database-layout-editor-unsaved",
+  "title": "The record layout keeps showing a choice that was not saved",
+  "kind": "bug",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/record-layout-editor.tsx:32"
+  ],
+  "now": "change() sets the draft, waits for save() and does nothing with a failure. The editor then shows the new layout although the database has the old one, and it does not take over a layout changed by somebody else meanwhile, so the next choice overwrites it.",
+  "impact": "People think the layout applies to all, until they reopen the record.",
+  "fix": "Go back to the stored layout when save() returns nothing, and follow the stored layout while nothing is being saved.",
+  "checked": "Read the component; the draft is only initialised once, and act() returns null on an error.",
+  "confidence": "certain",
+  "tryIt": "Open \"Adjust layout\", go offline or block /api/command, switch \"Open records as\": the select stays on the new value after the error.",
+  "area": "database",
+  "verifier": {
+   "id": "database-layout-editor-unsaved",
+   "verdict": "confirmed",
+   "reason": "components/record-layout-editor.tsx:32-45 initialises the draft once and ignores the result of the save; act() in database-view.tsx (about 2925-2937, called at 10014) reports the error and returns null, so the editor keeps showing a layout that was not stored, and a change by someone else is overwritten by the next one. Low."
+  }
+ },
+ {
+  "id": "dbviews-20",
+  "title": "Read-only workflow shows buttons and key hints that do nothing",
+  "kind": "bug",
+  "category": "names-states",
+  "severity": "medium",
+  "where": [
+   "components/workflow/workflow-view.tsx:239",
+   "components/workflow/workflow-view.tsx:254",
+   "components/workflow/workflow-view.tsx:283",
+   "components/workflow/canvas.tsx:176"
+  ],
+  "now": "For people without editing rights, for versions and on phones the graph gets onSelect={NOOP}. The phone list still shows every node as a button; the canvas still describes each node with \"Enter öffnet die Einstellungen, Pfeiltasten verschieben, Entf löscht\". On phones a node link in the activation dialog only closes the dialog (live.current is null there).",
+  "impact": "On a phone every node looks tappable and nothing happens. Screen reader users are told about keys that do not work.",
+  "fix": "Without onSelect render plain rows, pass a description for read-only (or none) in ariaLabelConfig, and on phones do not show the issue as a link.",
+  "tryIt": "Open a workflow on a phone and tap a node.",
+  "checked": "Both ReadOnlyGraph uses, NOOP, live.current?.select, the default description of @xyflow/react.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-20",
+   "verdict": "changed",
+   "reason": "components/workflow/workflow-view.tsx:239 and :254 pass onSelect={NOOP} to the read-only graph, and ListView renders buttons for the nodes on phones. In dialogs.tsx:122 a node link picks and closes, and live.current is null on phones, so nothing is selected. The installed @xyflow/react (dist/esm/index.js:91-95) swaps the two description keys of ariaLabelConfig.",
+   "corrected": "Bug, medium, for the dead buttons and the node links on phones. The described key hint is wrong in detail: because of the swapped keys in the installed xyflow, a screen reader hears only 'Enter öffnet die Einstellungen', not the arrows and Entf. That sentence is still false in read-only. In addition, in the editor the full list of keys is never read for the same reason. Runs pass a real onSelect and must keep their buttons."
+  }
+ },
+ {
+  "id": "dbviews-25",
+  "title": "Study preferences: an error while saving appears behind the dialog",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/database-study.tsx:358"
+  ],
+  "now": "onSave catches the error and calls setError, which shows it on the study page. The dialog stays open on top of it without a message and without a busy state.",
+  "impact": "Offline or without rights one presses \"Speichern\" and nothing seems to happen.",
+  "fix": "Show the error inside the dialog (role=alert) and disable Save while it runs, as the deck settings do.",
+  "tryIt": "Open the study preferences, go offline, press \"Speichern\".",
+  "checked": "onSave handler, setError's place in the page, StudyPrefs has no error prop; api() only throws.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-25",
+   "verdict": "confirmed",
+   "reason": "components/database-study.tsx:358-365: a failed study.prefs only calls setError, and that error is drawn on the page behind the dialog (:196). StudyPrefs (:842-891) has neither an error nor a busy state, so the open dialog shows nothing, and the page behind a modal is hidden from screen readers."
+  }
+ },
+ {
+  "id": "dbviews-34",
+  "title": "Long lists are cut without a word",
+  "kind": "bug",
+  "category": "states",
+  "severity": "medium",
+  "where": [
+   "components/import-wizard.tsx:1555",
+   "components/database-checklist.tsx:277",
+   "components/workflow/runs.tsx:81"
+  ],
+  "now": "The parent page of an import offers the first 300 pages only. Pasting a list into the checklist keeps the first 50 lines (PASTE_MAX). Workflow runs show the last 100, although the API can load older ones (`before`).",
+  "impact": "Whoever pastes 80 tasks loses 30 without noticing. In a large space the wanted parent page is simply missing.",
+  "fix": "Checklist: say how many were added and how many were not, or take them all. Pages: use the page picker with search. Runs: \"Ältere laden\".",
+  "tryIt": "Copy 60 lines and paste them into \"Hinzufügen\" of a checklist: 50 records, no message.",
+  "checked": "The three limits and that no text follows them; `before` in lib/workflows/store.ts listRuns.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-34",
+   "verdict": "confirmed",
+   "reason": "components/import-wizard.tsx:1555 pages.slice(0, 300) without a note. components/database-checklist.tsx:37 PASTE_MAX = 50 and :277 lines.slice(0, PASTE_MAX) after preventDefault, with no message (the limit is deliberate by its comment, the silence is not). components/workflow/runs.tsx:81 asks for limit=100 and has no way to load more, although listRuns in lib/workflows/store.ts:485-488 supports `before`. The checklist is the weightiest of the three. For the runs, search and filters on the server still reach older ones."
+  }
+ },
+ {
+  "id": "dbviews-35",
+  "title": "Save buttons that are disabled without saying why",
+  "kind": "bug",
+  "category": "forms",
+  "severity": "low",
+  "where": [
+   "components/database-form.tsx:655",
+   "components/form-logic-editor.tsx:136",
+   "components/database-sprints.tsx:272",
+   "components/workflow/start.tsx:175"
+  ],
+  "now": "Form design: Save is disabled for an invalid redirect address; the message stands at the field further up, not tied to it (no aria-invalid, no aria-describedby). \"Sprint starten\" is grey while another sprint runs, with no reason. The workflow assistant puts the reason into the title of a disabled button, which touch and keyboard never show.",
+  "impact": "One presses a grey button at the end of a long dialog and has to search for the cause.",
+  "fix": "Leave the button enabled and show and focus the error on pressing, or write the reason beside the button. Tie the message to its field.",
+  "tryIt": "Form design: enter \"example\" as redirect address and scroll down to Save. Sprints: two planned sprints, start one, look at the other.",
+  "checked": "The disabled conditions and the texts around them.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-35",
+   "verdict": "changed",
+   "reason": "components/database-form.tsx:655 disables Save for an invalid redirect or lists. components/form-logic-editor.tsx:154 sets aria-invalid={badRedirect} on the field, and the message follows at :158-165 without an id or role. components/database-sprints.tsx:272 disables 'Starten' while another sprint is active, with no reason. components/workflow/start.tsx:220-221 puts the reason into the title of a disabled button.",
+   "corrected": "Bug, low. The three disabled buttons are as described, but the redirect field does have aria-invalid. Missing are only aria-describedby and a role on the message. The survey builder uses the same component and shows its reason as the text of `problem`, which can serve as the pattern: write the reason beside the button."
+  }
+ },
+ {
+  "id": "dbviews-37",
+  "title": "Issue sync: \"Zuordnung speichern\" gives no sign that it saved",
+  "kind": "inconsistency",
+  "category": "states",
+  "severity": "low",
+  "where": [
+   "components/issue-sync-database.tsx:621"
+  ],
+  "now": "After saving the dialog looks as before: no message, no toast, the button stays enabled. The other tool dialogs close after saving.",
+  "impact": "One presses again or leaves the dialog unsure whether the mapping counts.",
+  "fix": "A short status \"Gespeichert\" or a toast.",
+  "tryIt": "Connected database, change a mapping, press \"Zuordnung speichern\".",
+  "checked": "save() and work(): only error messages are set.",
+  "confidence": "certain",
+  "area": "dbviews",
+  "verifier": {
+   "id": "dbviews-37",
+   "verdict": "confirmed",
+   "reason": "components/issue-sync-database.tsx:163-180 work() only sets busy and error messages, and :316-325 save() adds nothing on success. On the first 'Verbinden' the badge changes (:327-333). For 'Zuordnung speichern' (:620-622) nothing visible changes apart from the short disabled state. Low fits."
+  }
+ }
+]
