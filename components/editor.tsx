@@ -2224,8 +2224,9 @@ function DocumentEditor({
         wrote();
       } else if (editable && !dirty.current) note?.clear();
       // Caught up by the live channel already (its "ready"): nothing to check.
-      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : "saved-offline";
-      checkPending.current = status === "syncing";
+      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : dirty.current ? "saved-offline" : "saved";
+      // Opened offline: checked with the server once it is back.
+      checkPending.current = status === "syncing" || !navigator.onLine;
       onStatus(status);
       // Changes this device kept under an older generation (#943).
       if (editable && created.current && !draftRef.current) void rescueOlderGenerations(userId, pageId, rowId, generation);
