@@ -10,6 +10,7 @@ import { PaperPlaneRight } from "@phosphor-icons/react";
 import type { ChannelSummary } from "@/lib/chat";
 import type { ChatMessage } from "@/lib/chat-client";
 import { useT } from "../i18n";
+import { LoadState } from "../load-state";
 import { api, reportError } from "../ui";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 import { ChatText, NO_REFS, type ChatRefs } from "../chat/chat-text";
@@ -23,14 +24,21 @@ type Page = { channel: ChannelSummary; messages: ChatMessage[]; refs: ChatRefs }
 export function ConversationCallChat({ channelId, self, mayWrite }: { channelId: string; self: { id: string; name: string }; mayWrite: boolean }) {
   const t = useT();
   const [page, setPage] = useState<Page | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLOListElement | null>(null);
+  const asked = useRef(0);
   const load = useCallback(async () => {
+    const request = ++asked.current;
     try {
-      setPage(await api<Page>(`/api/chat/messages?channel=${encodeURIComponent(channelId)}&limit=${SHOWN}`));
-    } catch {
-      // The next signal tries again.
+      const next = await api<Page>(`/api/chat/messages?channel=${encodeURIComponent(channelId)}&limit=${SHOWN}`);
+      if (request !== asked.current) return;
+      setPage(next);
+      setFailed(null);
+    } catch (e) {
+      // Shown only while nothing is there; the next signal tries again too.
+      if (request === asked.current) setFailed(e);
     }
   }, [channelId]);
   useEffect(() => {
@@ -82,7 +90,18 @@ export function ConversationCallChat({ channelId, self, mayWrite }: { channelId:
           ))}
         </ol>
       </div>
-      {mayWrite && page?.channel.mayPost ? (
+      {!page ? (
+        <LoadState
+          error={failed}
+          onRetry={() => {
+            setFailed(null);
+            void load();
+          }}
+          size="sm"
+        >
+          <p className="call-hint subtle">{t("Lädt …", "Loading …")}</p>
+        </LoadState>
+      ) : mayWrite && page.channel.mayPost ? (
         <form
           className="call-chat-form"
           onSubmit={(e) => {

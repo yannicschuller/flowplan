@@ -276,6 +276,9 @@ export function FormFlow({
     // the browser's own bubbles are off (noValidate).
     <form
       ref={invalid.root}
+      // Without the page's script the answers go nowhere, not into the address.
+      method="post"
+      action="/api/auth/no-script"
       noValidate
       className="form-flow"
       onSubmit={async (e) => {

@@ -2,10 +2,12 @@
 // Administration → Räume (#1472, lib/rooms/admin.ts, /api/rooms/admin): the
 // instance's meeting rooms – name, seats, equipment, where they are, which
 // workspaces book them, the check-in and booking at the display.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, CalendarBlank, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import type { AdminRoom } from "@/lib/rooms/types";
 import { useAfterMove } from "../../focus-after";
+import { LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { equipmentLabel, roomDetails, seats } from "../../rooms/room-data";
@@ -31,24 +33,17 @@ export default function RoomsSection() {
   const t = useT();
   const docs = useDocs();
   const { onError } = useAdmin();
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const [data, setData] = useState<Data | null>(null);
+  const { data, error, reload, set: setData } = useLoad(() => api<Data>("/api/rooms/admin"), { onError });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [calendarRoom, setCalendarRoom] = useState<string | null>(null);
   const [saveState, run] = useSaveState();
   const moved = useAfterMove();
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Data>("/api/rooms/admin"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  if (!data) return <AdminLoading />;
+  if (!data)
+    return (
+      <LoadState error={error} onRetry={reload}>
+        <AdminLoading />
+      </LoadState>
+    );
   const post = (body: Record<string, unknown>) =>
     run(async () => {
       setData(await api<Data>("/api/rooms/admin", body));

@@ -15,7 +15,12 @@
   function normalizeInstance(input) {
     let value = String(input || "").trim();
     if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
-    const url = new URL(value);
+    let url;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new Error(msg("errorAddress"));
+    }
     if (url.protocol !== "https:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) throw new Error(msg("errorHttps"));
     return url.origin;
   }

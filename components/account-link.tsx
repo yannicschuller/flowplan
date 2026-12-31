@@ -12,6 +12,8 @@ export default function AccountLink({ token, keep, ...frame }: AuthFrame & { tok
   const t = useT();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
+    // The link itself was refused: pressing again would not help.
+    [refused, setRefused] = useState(false),
     [done, setDone] = useState(false);
   const go = async () => {
     setBusy(true);
@@ -21,6 +23,7 @@ export default function AccountLink({ token, keep, ...frame }: AuthFrame & { tok
       setDone(true);
     } catch (e) {
       setMessage((e as Error).message);
+      setRefused((e as { status?: number }).status === 400);
     } finally {
       setBusy(false);
     }
@@ -47,23 +50,21 @@ export default function AccountLink({ token, keep, ...frame }: AuthFrame & { tok
           );
   return (
     <AuthScreen {...frame} screen="reactivate" title={title} intro={<p>{intro}</p>}>
-      {done ? (
+      {message && (
+        <div role="alert" className="error">
+          {message}
+        </div>
+      )}
+      {done || !token || refused ? (
         <a className="button primary wide" href="/">
-          {t("Anmelden", "Sign in")}
+          {done ? t("Anmelden", "Sign in") : t("Zur Anmeldung", "Go to sign-in")}
         </a>
-      ) : token ? (
-        <>
-          {message && (
-            <div role="alert" className="error">
-              {message}
-            </div>
-          )}
-          <button type="button" className="button primary wide" disabled={busy} onClick={() => void go()}>
-            {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
-            {keep ? t("Konto behalten", "Keep account") : t("Konto reaktivieren", "Reactivate account")}
-          </button>
-        </>
-      ) : null}
+      ) : (
+        <button type="button" className="button primary wide" disabled={busy} onClick={() => void go()}>
+          {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
+          {keep ? t("Konto behalten", "Keep account") : t("Konto reaktivieren", "Reactivate account")}
+        </button>
+      )}
     </AuthScreen>
   );
 }

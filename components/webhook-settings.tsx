@@ -5,14 +5,15 @@
 // records and a test message. The section lists the webhooks; each one has
 // its own page (#settings/webhooks/<id>, a new one #settings/webhooks/new).
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Copy, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
 import { ConfirmButton, CopyButton } from "./confirm-button";
 import { useLocale, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 import { Select } from "./select";
-import { CONTROL, DangerZone, EmptyState, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow } from "./settings-ui";
+import { useLoad } from "./use-load";
+import { CONTROL, DangerZone, EmptyState, GroupLoading, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow } from "./settings-ui";
 import { FreshSecret } from "./integration-settings";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { LANGUAGES, LOCALES, type Locale } from "@/lib/i18n";
@@ -136,18 +137,9 @@ export function WebhookSettings({
 }) {
   const t = useT();
   const locale = useLocale();
-  const [hooks, setHooks] = useState<Hook[] | null>(null),
-    [tests, setTests] = useState<Record<string, string>>({}),
+  const { data: hooks, error, reload: load } = useLoad(async () => (await api<{ webhooks: Hook[] }>(`/api/webhooks?workspace=${workspaceId}`)).webhooks, { key: workspaceId, onError });
+  const [tests, setTests] = useState<Record<string, string>>({}),
     [secret, setSecret] = useState("");
-  const load = useCallback(async () => {
-    try {
-      const r = await api<{ webhooks: Hook[] }>(`/api/webhooks?workspace=${workspaceId}`);
-      setHooks(r.webhooks);
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [workspaceId, onError]);
-  useEffect(() => void load(), [load]);
   // The secret belongs to the webhook just created; it goes with the next page.
   useEffect(() => {
     if (view) setSecret("");
@@ -170,12 +162,7 @@ export function WebhookSettings({
   };
 
   if (view) {
-    if (!hooks)
-      return (
-        <p className="settings-loading" role="status">
-          {t("Wird geladen …", "Loading …")}
-        </p>
-      );
+    if (!hooks) return <GroupLoading error={error} onRetry={load} />;
     const hook = view === "new" ? null : hooks.find((h) => h.id === view);
     if (hook === undefined)
       return (
@@ -226,9 +213,7 @@ export function WebhookSettings({
         </div>
       )}
       {!hooks ? (
-        <p className="setting-note settings-loading" role="status">
-          {t("Wird geladen …", "Loading …")}
-        </p>
+        <GroupLoading error={error} onRetry={load} />
       ) : !hooks.length ? (
         <div className="setting-row wide">
           <EmptyState

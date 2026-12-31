@@ -1,5 +1,5 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
+import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { useT } from "./i18n";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
@@ -88,11 +88,7 @@ export function PublicCalendarGrid({
     setError("");
     try {
       const query = new URLSearchParams({ pageId, rowId: entry.rowId });
-      const current = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store",
-      });
-      const data = await current.json();
-      if (!current.ok) throw new Error(serverMessage(data.error));
+      const data = await serverJson<{ version: number; cells: Record<string, unknown> }>(t, `/api/share/${token}?${query}`, { cache: "no-store" });
       const offset = between(entry.start, day);
       const keep = (value: unknown) =>
         typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)
@@ -103,19 +99,7 @@ export function PublicCalendarGrid({
       };
       if (endField && data.cells[endField])
         cells[endField] = keep(data.cells[endField]);
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "cells",
-          pageId,
-          rowId: entry.rowId,
-          version: data.version,
-          cells,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error));
+      await serverJson(t, `/api/share/${token}`, jsonPost({ action: "cells", pageId, rowId: entry.rowId, version: data.version, cells }));
       announce(t(`„${entry.title}“ verschoben`, `Moved “${entry.title}”`));
       moved.current = entry.rowId;
       setMoving(null);

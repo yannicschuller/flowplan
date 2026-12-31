@@ -14,6 +14,8 @@ import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
 import { loadView } from "./load-view";
+import { LoadState, useRetryBackOnline } from "./load-state";
+import { useLoad } from "./use-load";
 import {
   CalendarBlank,
   CaretLeft,
@@ -1060,8 +1062,12 @@ export function JournalReview({
   // The review of the period it was loaded for: after a switch of the
   // period the previous one's numbers never show under the new label, not
   // even for the render before the effect below starts the new load.
-  const [loaded, setLoaded] = useState<{ from: string; to: string; review: Review } | null>(null);
-  const review = loaded?.from === range.from && loaded.to === range.to ? loaded.review : null;
+  const {
+    data: review,
+    error: failed,
+    reload,
+    set: setReview,
+  } = useLoad(() => api<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`), { key: `${pageId}:${range.from}:${range.to}` });
   // "Mit KI zusammenfassen" (#170): the period as an AI review, shown here
   // as a preview until it is saved or discarded.
   const ai = useAiAvailability("summarize", pageId);
@@ -1080,7 +1086,7 @@ export function JournalReview({
         ...(again ? { again: true } : {}),
       });
       if (result.existing) {
-        setLoaded((l) => (l ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
+        setReview((r) => ({ ...r, summaryId: result.id }));
         return;
       }
       await onChanged?.();
@@ -1091,16 +1097,6 @@ export function JournalReview({
       setCreating(false);
     }
   };
-  useEffect(() => {
-    let live = true;
-    setLoaded(null);
-    api<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`)
-      .then((r) => live && setLoaded({ from: range.from, to: range.to, review: r }))
-      .catch((e) => onError(message(e)));
-    return () => {
-      live = false;
-    };
-  }, [pageId, range.from, range.to, onError]);
   const label =
     mode === "week"
       ? t(`Woche vom ${longDate.format(utc(range.from))} bis ${longDate.format(utc(range.to))}`, `Week from ${longDate.format(utc(range.from))} to ${longDate.format(utc(range.to))}`)
@@ -1138,7 +1134,9 @@ export function JournalReview({
         </button>
       </div>
       {!review ? (
-        <p className="muted">{t("Wird zusammengestellt …", "Compiling …")}</p>
+        <LoadState error={failed} onRetry={() => void reload()} size="sm">
+          <p className="muted">{t("Wird zusammengestellt …", "Compiling …")}</p>
+        </LoadState>
       ) : !review.days.length ? (
         <div className="sd-empty journal-review-empty">
           <CalendarBlank size={28} aria-hidden />
@@ -1238,7 +1236,7 @@ export function JournalReview({
               editable={editable}
               existingId={review.aiSummaryId || null}
               onSaved={async (id) => {
-                setLoaded((l) => (l ? { ...l, review: { ...l.review, aiSummaryId: id } } : l));
+                setReview((r) => ({ ...r, aiSummaryId: id }));
                 await onChanged?.();
               }}
               onOpen={onOpen}
@@ -1321,12 +1319,17 @@ export function JournalDayBar({
   );
   const [events, setEvents] = useState<DayEvent[] | null>(null);
   const [calendarError, setCalendarError] = useState("");
+  const [eventsFailed, setEventsFailed] = useState(false);
+  const [round, setRound] = useState(0);
+  const retryEvents = () => setRound((n) => n + 1);
+  useRetryBackOnline(() => eventsFailed && retryEvents(), eventsFailed);
   useEffect(() => {
     setValues(entry.values);
     setPlace(entry.place);
     setCoords(entry.lat !== null && entry.lon !== null ? { lat: entry.lat, lon: entry.lon } : null);
   }, [entry]);
   useEffect(() => {
+    setEventsFailed(false);
     if (!options.events) return setEvents([]);
     let live = true;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -1338,11 +1341,16 @@ export function JournalDayBar({
         setEvents(r.events);
         setCalendarError(r.calendarError);
       })
-      .catch(() => live && setEvents([]));
+      .catch((e) => {
+        if (!live) return;
+        setEvents([]);
+        // A day the server does not have yet (written offline) has none.
+        setEventsFailed((e as { status?: number }).status !== 404);
+      });
     return () => {
       live = false;
     };
-  }, [pageId, options.events]);
+  }, [pageId, options.events, round]);
   const save = useCallback(
     async (patch: Partial<Omit<DayEntry, "values">> & { values?: Record<string, number | boolean | null> }) => {
       try {
@@ -1379,7 +1387,7 @@ export function JournalDayBar({
   const eventTime = (event: DayEvent) =>
     event.timed ? formatTimeOfDay(new Date(event.start), LOCALE_TAG) : t("Ganztägig", "All day");
   // Nothing switched on and no appointments: no bar at all.
-  if (!trackers.length && !options.place && !(events?.length || calendarError)) return null;
+  if (!trackers.length && !options.place && !(events?.length || calendarError || eventsFailed)) return null;
   return (
     <div className="journal-daybar">
       {trackers.length > 0 && (
@@ -1486,7 +1494,7 @@ export function JournalDayBar({
         )}
       </div>
       )}
-      {(events?.length || calendarError) ? (
+      {(events?.length || calendarError || eventsFailed) ? (
         <div className="journal-daybar-events">
           <CalendarBlank size={15} aria-hidden="true" />
           <ul aria-label={t("Termine", "Events||calendar")}>
@@ -1503,6 +1511,14 @@ export function JournalDayBar({
               </li>
             ))}
             {calendarError && <li className="muted">{calendarError}</li>}
+            {eventsFailed && (
+              <li className="muted">
+                {t("Die Termine konnten nicht geladen werden.", "The events could not be loaded.")}{" "}
+                <button type="button" className="text-button" onClick={retryEvents}>
+                  {t("Erneut versuchen", "Try again")}
+                </button>
+              </li>
+            )}
           </ul>
         </div>
       ) : null}

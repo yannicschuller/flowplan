@@ -340,7 +340,9 @@ export function FilterChipBody({
   );
   const valid = filterGroupSchema.safeParse(draft).success;
   const clear = () => change({ kind: "group", join: "and", rules: [] });
-  const status = t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
+  const status = partial
+    ? t(`${preview} von ${rows.length} geladenen Einträgen`, `${preview} of ${rows.length} loaded records`)
+    : t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
   const footer = phone && (
     <div className="phone-sheet-footer">
       <span className="phone-sheet-footer-text" role="status">

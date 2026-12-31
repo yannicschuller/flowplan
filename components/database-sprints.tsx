@@ -102,6 +102,7 @@ export function DatabaseSprints({
     return Number.isFinite(v) && v > 0 ? v : 0;
   };
   const open = sprints.filter((s) => s.state !== "closed");
+  const running = open.find((s) => s.state === "active");
   const closedIds = new Set(sprints.filter((s) => s.state === "closed").map((s) => s.id));
   const backlog = rows.filter((r) => !sprintOf(r) || (closedIds.has(sprintOf(r)) && !isDone(rule, r.cells)));
   const date = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(localeTag(locale), { day: "2-digit", month: "short" });
@@ -274,11 +275,16 @@ export function DatabaseSprints({
                   {date(s.start)} – {date(s.end)} · {sum(finished)}/{sum(items)} {unit} {t("erledigt", "done")}
                 </p>
                 {s.goal && <p className="sprint-goal">{s.goal}</p>}
+                {editable && s.state === "planned" && running && (
+                  <p className="muted" id={`sprint-waits-${s.id}`}>
+                    {t(`Lässt sich starten, sobald „${running.name}“ abgeschlossen ist.`, `Can be started once “${running.name}” is completed.`)}
+                  </p>
+                )}
               </div>
               {editable && (
                 <div className="sprint-actions">
                   {s.state === "planned" && (
-                    <button className="button compact" disabled={busy || sprints.some((x) => x.state === "active")} onClick={() => void run({ action: "sprint.start", sprintId: s.id })}>
+                    <button className="button compact" disabled={busy || !!running} aria-describedby={running ? `sprint-waits-${s.id}` : undefined} onClick={() => void run({ action: "sprint.start", sprintId: s.id })}>
                       <Play /> {t("Starten", "Start||action")}
                     </button>
                   )}

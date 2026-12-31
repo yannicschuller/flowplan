@@ -163,6 +163,8 @@ export function SurveyRunner({
           <PageHeading ref={pageHeading} title={current?.title} at={at} count={pages.length} />
           <form
             ref={invalid.root}
+            method="post"
+            action="/api/auth/no-script"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();

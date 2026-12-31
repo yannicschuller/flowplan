@@ -5,9 +5,11 @@
 // key, the signing keys, the Expo fallback, Web Push and the deliveries of
 // 24 hours. "Erreichbarkeit prüfen" checks again at once (otherwise the
 // checks are a minute old at most).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowClockwise, ArrowsClockwise, PaperPlaneTilt } from "@phosphor-icons/react";
 import type { PushStatus } from "@/lib/push-status";
+import { LoadState } from "../../load-state";
+import { useLoad } from "../../use-load";
 import { ConfirmButton } from "../../confirm-button";
 import { useT } from "../../i18n";
 import { api, Modal } from "../../ui";
@@ -39,28 +41,28 @@ export default function PushSection() {
   const t = useT();
   const docs = useDocs();
   const { onError } = useAdmin();
-  const [status, setStatus] = useState<PushStatus | null>(null);
+  const { data: status, error, reload, set: setStatus } = useLoad(() => api<PushStatus>("/api/admin/push"), { onError });
   const [checking, setChecking] = useState(false);
   const [rotating, setRotating] = useState<null | "ask" | "busy">(null);
   const [immediate, setImmediate] = useState(false);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async (check = false) => {
-    if (check) setChecking(true);
+  const check = async () => {
+    setChecking(true);
     try {
-      setStatus(await api<PushStatus>("/api/admin/push", check ? { action: "check" } : undefined));
+      setStatus(await api<PushStatus>("/api/admin/push", { action: "check" }));
       return true;
     } catch (e) {
-      errorRef.current((e as Error).message);
+      onError((e as Error).message);
       return false;
     } finally {
-      if (check) setChecking(false);
+      setChecking(false);
     }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  if (!status) return <AdminLoading />;
+  };
+  if (!status)
+    return (
+      <LoadState error={error} onRetry={reload}>
+        <AdminLoading />
+      </LoadState>
+    );
 
   const r = status.relay;
   const guide = docs("configuration-ai-push", "push-relay-und-ende-zu-ende-verschluesselung", "push-relay-and-end-to-end-encryption");
@@ -91,7 +93,7 @@ export default function PushSection() {
         );
 
   const checkButton = (
-    <ConfirmButton className="button compact" onClick={() => load(true)} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked||verified")}>
+    <ConfirmButton className="button compact" onClick={check} disabled={checking || !r.enabled} icon={<ArrowClockwise size={15} aria-hidden />} done={t("Geprüft", "Checked||verified")}>
       {t("Erreichbarkeit prüfen", "Check now")}
     </ConfirmButton>
   );
@@ -390,9 +392,9 @@ export default function PushSection() {
                   await api("/api/admin/operations", { action: "pushRelay.rotate", immediate });
                   setRotating(null);
                   setImmediate(false);
-                  await load();
+                  await reload();
                 } catch (e) {
-                  errorRef.current((e as Error).message);
+                  onError((e as Error).message);
                   setRotating("ask");
                 }
               }}

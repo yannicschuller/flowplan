@@ -412,3 +412,21 @@ test("the message in the page waits for the keyboard", (t) => {
   shadow.querySelector(".toast")!.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
   assert.equal(shown(), 0);
 });
+
+// #2027: the first connect. Typed without https:// the browser's own check
+// refused it, and what is no address came as "Invalid URL".
+test("the instance's address: without https://, and a sentence for what is none", async () => {
+  const window = new Window({ url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/popup.html" });
+  const host = window as unknown as { chrome: unknown; eval: (code: string) => unknown; FlowplanApi: { normalizeInstance: (input: string) => string } };
+  host.chrome = { i18n: { getMessage: (key: string) => key } };
+  host.eval(readFileSync("extensions/browser/api.js", "utf8"));
+  const { normalizeInstance } = host.FlowplanApi;
+  assert.equal(normalizeInstance(" flowplan.example.org "), "https://flowplan.example.org");
+  assert.equal(normalizeInstance("https://flowplan.example.org/#page=1"), "https://flowplan.example.org");
+  assert.equal(normalizeInstance("http://localhost:3000"), "http://localhost:3000");
+  assert.throws(() => normalizeInstance("http://flowplan.example.org"), /errorHttps/);
+  for (const none of ["", "meine instanz", "https://"]) assert.throws(() => normalizeInstance(none), /errorAddress/);
+  window.document.body.innerHTML = readFileSync("extensions/browser/popup.html", "utf8");
+  assert.equal(window.document.getElementById("instance")!.getAttribute("type"), "text");
+  await window.happyDOM.close();
+});

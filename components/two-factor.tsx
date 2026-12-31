@@ -1,5 +1,4 @@
 "use client";
-import { serverMessage } from "@/lib/server-message";
 // Two-factor sign-in with an authenticator app (lib/two-factor.ts):
 // Settings → Konto & Sicherheit (as a setting row), and the screen an instance shows when
 // it requires a second factor that the account does not have yet.
@@ -24,26 +23,13 @@ import { SettingRow, StatusBadge } from "./settings-ui";
 import type { TwoFactorStatus } from "@/lib/two-factor";
 import type { StepUpMethods } from "@/lib/step-up";
 import { PasswordInput } from "./password-input";
-import { StepUpDialog, type Confirm } from "./sign-in-methods";
+import { post, StepUpDialog, type Confirm } from "./sign-in-methods";
 
 type Setup = {
   secret: string;
   uri: string;
   qr: { size: number; path: string } | null;
 };
-async function post<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(
-      serverMessage((data as { error?: string }).error) || response.statusText,
-    );
-  return data as T;
-}
 // The confirmation field takes the password, a six-digit code from the app
 // or a recovery code (passwords have at least ten characters).
 const confirmation = (value: string) => {

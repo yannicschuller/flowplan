@@ -683,7 +683,9 @@ export default function DatabaseFilterEditor({
           : t("Bedingungen und Gruppen kombinieren. Änderungen werden mit „Anwenden“ gespeichert.", "Combine conditions and groups. Changes are saved with “Apply”.")}
       </p>
       <div className="filter-preview" role="status">
-        {rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
+        {partial
+          ? t(`${preview} von ${rows.length} geladenen Einträgen passen`, `${preview} of ${rows.length} loaded records match`)
+          : rows.length === 1 ? t(`${preview} von 1 Eintrag passt`, `${preview} of 1 record matches`) : t(`${preview} von ${rows.length} Einträgen passen`, `${preview} of ${rows.length} records match`)} · {counted(t, "conditions", count)}
       </div>
       {stale && (
         <div className="filter-conflict" role="alert">

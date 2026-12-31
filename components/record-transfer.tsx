@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowSquareOut, BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { LoadState } from "./load-state";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { openAsItems } from "./open-as-menu";
@@ -109,19 +110,27 @@ export function TransferDialog({
 }) {
   const t = useT();
   const [targets, setTargets] = useState<Target[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [target, setTarget] = useState("");
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState(canMove ? initialMode : "copy");
   const [addMissing, setAddMissing] = useState(true);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
+    let live = true;
+    setFailed(null);
     void api<Target[]>(`/api/transfer-targets?page=${pageId}`)
       .then((list) => {
+        if (!live) return;
         setTargets(list);
         if (list.length === 1) setTarget(list[0].id);
       })
-      .catch(() => setTargets([]));
-  }, [pageId]);
+      .catch((e) => live && setFailed(e));
+    return () => {
+      live = false;
+    };
+  }, [pageId, attempt]);
   // Sorted by space, then title; twins named apart (#520).
   const entries = useDatabaseEntries(targets || NONE);
   const icons = useMemo(() => new Map((targets || []).map((x) => [x.id, x.icon])), [targets]);
@@ -170,13 +179,18 @@ export function TransferDialog({
         {targets && targets.length > 6 && (
           <input type="search" aria-label={t("Datenbank suchen", "Search database||find")} placeholder={t("Datenbank suchen …", "Search database …")} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
-        <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")}>
-          {!targets ? (
+        {!targets && (
+          <LoadState size="sm" error={failed} onRetry={() => setAttempt((x) => x + 1)}>
             <p className="muted">{t("Wird geladen …", "Loading …")}</p>
-          ) : !targets.length ? (
-            <p className="muted">{t("Es gibt keine andere Datenbank, in die du schreiben darfst.", "There is no other database you may write to.")}</p>
-          ) : (
-            shown.map((x) => (
+          </LoadState>
+        )}
+        {targets && !shown.length && (
+          <p className="muted" role="status">
+            {targets.length ? t("Keine passende Datenbank.", "No matching database.") : t("Es gibt keine andere Datenbank, in die du schreiben darfst.", "There is no other database you may write to.")}
+          </p>
+        )}
+        <div className="transfer-targets" role="radiogroup" aria-label={t("Ziel-Datenbank", "Target database")} hidden={!shown.length}>
+          {shown.map((x) => (
               <label key={x.id} className="transfer-target" data-active={target === x.id}>
                 <input type="radio" name="transfer-target" aria-description={x.space || undefined} checked={target === x.id} onChange={() => setTarget(x.id)} />
                 <PageIcon name={shownPageIcon(icons.get(x.id), "database")} size={16} />
@@ -185,8 +199,7 @@ export function TransferDialog({
                   {x.space && <small aria-hidden="true">{x.space}</small>}
                 </span>
               </label>
-            ))
-          )}
+            ))}
         </div>
         <label className="checkbox-label">
           <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} />

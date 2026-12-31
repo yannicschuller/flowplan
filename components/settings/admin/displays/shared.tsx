@@ -3,7 +3,7 @@
 // member paired themselves (../../user/displays.tsx, #1516) share: loading
 // and changing them, pairing with the code a screen shows (also from its QR
 // code), and the list. `view.own` tells the two apart.
-import { useCallback, useEffect, useId, useRef, useState, type Ref } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type Ref } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import type { AdminDisplay, AdminDisplays } from "@/lib/displays/admin";
 import type { PendingDisplay } from "@/lib/displays/pairing";
@@ -15,6 +15,7 @@ import { useT } from "../../../i18n";
 import { Select } from "../../../select";
 import { SaveState, SettingRow, StatusBadge, useSaveState } from "../../../settings-ui";
 import { api } from "../../../ui";
+import { RefreshSignal } from "../../../use-load";
 import { useUserSettings } from "../../user-context";
 import { itemName, kindNames, pairingWorkspace, platformNames, roomOpenTo, showingName, typeNames } from "./names";
 
@@ -24,6 +25,7 @@ export function useDisplays(endpoint: string, onError: (message: string) => void
   const [view, setView] = useState<AdminDisplays | null>(null);
   const errorRef = useRef(onError);
   errorRef.current = onError;
+  const signal = useContext(RefreshSignal);
   const load = useCallback(async () => {
     try {
       setView(await api<AdminDisplays>(endpoint));
@@ -33,7 +35,7 @@ export function useDisplays(endpoint: string, onError: (message: string) => void
   }, [endpoint]);
   useEffect(() => {
     void load();
-  }, [load, fresh]);
+  }, [load, fresh, signal]);
   // Who is online changes without anybody clicking here.
   useEffect(() => {
     const timer = setInterval(() => document.visibilityState === "visible" && void load(), 30_000);

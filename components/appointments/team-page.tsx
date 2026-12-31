@@ -2,7 +2,7 @@
 // One team booking page (#1656, lib/appointments/team.ts) for who manages
 // it: the same settings as a member's own page, who can be booked, and the
 // team's bookings to hand over. Never when somebody is busy.
-import { useCallback, useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { CaretLeft, Trash } from "@phosphor-icons/react";
 import type { TeamAppointments, TeamMember } from "@/lib/appointments/team";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -11,7 +11,9 @@ import { useT } from "../i18n";
 import { browserZone, formatWhen } from "../scheduling/meeting-format";
 import { Select } from "../select";
 import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../settings-ui";
+import { LoadState } from "../load-state";
 import { api } from "../ui";
+import { useLoad } from "../use-load";
 import { EmbedSettings } from "./embed-settings";
 import { HostChange } from "./host-change";
 import { OneTimeLinks } from "./one-time-links";
@@ -21,19 +23,9 @@ import { TypeEditor } from "./type-editor";
 
 export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string; me: string; workspaceId: string; onBack: () => void; onError: (message: string) => void }) {
   const t = useT();
-  const [data, setData] = useState<TeamAppointments | null>(null);
+  const { data, error, reload: load } = useLoad(() => api<TeamAppointments>(`/api/scheduling/appointments?team=${encodeURIComponent(id)}`), { key: id, onError });
   const [editing, setEditing] = useState<{ id: string; fresh?: boolean } | null>(null);
   const [status, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setData(await api<TeamAppointments>(`/api/scheduling/appointments?team=${encodeURIComponent(id)}`));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [id, onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   const back = (
     <button type="button" className="button booking-team-back" onClick={onBack}>
       <CaretLeft size={16} aria-hidden /> {t("Zu deiner Buchungsseite", "To your booking page")}
@@ -43,7 +35,9 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
     return (
       <>
         {back}
-        <p className="setting-note">{t("Lädt …", "Loading …")}</p>
+        <LoadState error={error} onRetry={() => void load()} size="sm">
+          <p className="setting-note">{t("Lädt …", "Loading …")}</p>
+        </LoadState>
       </>
     );
   const open = data.types.find((x) => x.id === editing?.id) ?? null;

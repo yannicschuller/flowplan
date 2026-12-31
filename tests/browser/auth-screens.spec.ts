@@ -50,6 +50,18 @@ function welcomeToken() {
   }
   return token;
 }
+// The token of a password link an administrator made.
+function resetToken() {
+  const db = database();
+  const token = randomBytes(24).toString("hex");
+  try {
+    const { user_id } = db.prepare("SELECT user_id FROM auth_tokens WHERE id=?").get(sha(welcomeToken())) as { user_id: string };
+    db.prepare("INSERT INTO auth_tokens(id,user_id,kind,expires) VALUES(?,?,'reset',?)").run(sha(token), user_id, Date.now() + 600000);
+  } finally {
+    db.close();
+  }
+  return token;
+}
 // A signed-in administrator with a password and no second factor yet.
 async function adminWithoutSecondFactor(page: Page) {
   const db = database();
@@ -107,7 +119,15 @@ test.describe("pages before signing in", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     try {
+      // A link that is over says so at once, not after the typing (#2027).
       await page.goto(`${origin}/reset?token=${randomBytes(16).toString("hex")}`);
+      await expect(page.getByRole("heading", { name: "Link abgelaufen" })).toBeVisible();
+      await expect(page.locator("input[name=password]")).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toBeVisible();
+      await expectAuthLayout(page, "reset", wide);
+
+      const reset = resetToken();
+      await page.goto(`${origin}/reset?token=${reset}`);
       await expect(page.getByRole("heading", { name: "Neues Passwort" })).toBeVisible();
       await expect(page.locator("input[name=password]")).toHaveAttribute("autocomplete", "new-password");
       await expectAuthLayout(page, "reset", wide);
@@ -130,7 +150,7 @@ test.describe("pages before signing in", () => {
       await expectAuthLayout(page, "passkey-add", wide);
 
       // The language switch works on these pages too.
-      await page.goto(`${origin}/reset?token=x`);
+      await page.goto(`${origin}/reset?token=${reset}`);
       await page.locator("footer.login-footer .language-switch").click();
       await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
       await expect(page.getByRole("heading", { name: "New password" })).toBeVisible();
@@ -184,7 +204,8 @@ test.describe("pages before signing in", () => {
     try {
       // The server not answering (connection reset).
       await page.route("**/api/auth/reset", (route) => route.abort("connectionreset"));
-      await page.goto(`${origin}/reset?token=${randomBytes(16).toString("hex")}`);
+      const reset = resetToken();
+      await page.goto(`${origin}/reset?token=${reset}`);
       await page.locator("input[name=password]").fill("ein-langes-passwort");
       await page.locator("input[name=repeat]").fill("ein-langes-passwort");
       const set = page.getByRole("button", { name: "Passwort festlegen" });
@@ -203,10 +224,14 @@ test.describe("pages before signing in", () => {
       await set.click();
       await expect(page.locator(".login-column [role=alert]")).toHaveText("Fehler auf dem Server (502). Versuch es gleich noch einmal.");
       await expect(set).toBeEnabled();
-      // The server's own refusal is shown as before.
+      // The server's own refusal is shown as before: the link ran out.
       await page.unroute("**/api/auth/reset");
+      const db = database();
+      db.prepare("UPDATE auth_tokens SET expires=1 WHERE id=?").run(sha(reset));
+      db.close();
       await set.click();
-      await expect(page.locator(".login-column [role=alert]")).not.toHaveText(/nicht erreichbar|offline|502/);
+      await expect(page.locator(".login-column [role=alert]")).toContainText("abgelaufen");
+      await expect(page.locator(".login-column").getByRole("link", { name: "Zur Anmeldung" })).toBeVisible();
       await expect(set).toBeEnabled();
 
       await page.route("**/api/auth/welcome", (route) => route.abort("internetdisconnected"));

@@ -9,10 +9,14 @@ import { PasswordInput } from "./password-input";
 
 // `confirmed`: the confirmation link of a new account, opened in another
 // browser than the one that signed up – its owner chooses the password now.
-export default function ResetPassword({ token, confirmed = false, ...frame }: AuthFrame & { token: string; confirmed?: boolean }) {
+// That address is confirmed already, so "Vergessen?" sends a new link here
+// too. `token`: "" once the link no longer works; `newLink`: this instance
+// can send another.
+export default function ResetPassword({ token, confirmed = false, newLink = false, ...frame }: AuthFrame & { token: string; confirmed?: boolean; newLink?: boolean }) {
   const t = useT();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
+    [refused, setRefused] = useState(false),
     [done, setDone] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -24,11 +28,13 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
     }
     setBusy(true);
     setMessage("");
+    setRefused(false);
     try {
       await authRequest(t, "reset", { token, password });
       setDone(true);
     } catch (e) {
       setMessage((e as Error).message);
+      setRefused((e as { status?: number }).status === 400);
     } finally {
       setBusy(false);
     }
@@ -37,9 +43,23 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
     ? confirmed
       ? t("Passwort festgelegt.", "Password set.")
       : t("Passwort geändert.", "Password changed.")
-    : confirmed
-      ? t("Adresse bestätigt – Passwort festlegen", "Address confirmed – set your password")
-      : t("Neues Passwort", "New password");
+    : !token
+      ? t("Link abgelaufen", "Link expired")
+      : confirmed
+        ? t("Adresse bestätigt – Passwort festlegen", "Address confirmed – set your password")
+        : t("Neues Passwort", "New password");
+  const waysOn = (
+    <>
+      {newLink && (
+        <a className="button wide" href="/login?forgot=1">
+          {t("Neuen Link anfordern", "Request a new link")}
+        </a>
+      )}
+      <a className="button wide" href="/login">
+        {t("Zur Anmeldung", "Go to sign-in")}
+      </a>
+    </>
+  );
   return (
     <AuthScreen
       {...frame}
@@ -49,7 +69,10 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
         done ? (
           <p>{t("Melde dich jetzt mit dem neuen Passwort an.", "Sign in with the new password now.")}</p>
         ) : !token ? (
-          <p>{t("Dieser Link ist unvollständig.", "This link is incomplete.")}</p>
+          <p>
+            {t("Dieser Link ist abgelaufen, wurde schon benutzt oder ist unvollständig.", "This link has expired, was used already or is incomplete.")}
+            {!newLink && ` ${t("Bitte die Administration um einen neuen.", "Ask the administrators for a new one.")}`}
+          </p>
         ) : confirmed ? (
           <p>
             {t(
@@ -66,9 +89,7 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
           {t("Zur Anmeldung", "Go to sign-in")}
         </a>
       ) : !token ? (
-        <a className="button wide" href="/login">
-          {t("Zur Anmeldung", "Go to sign-in")}
-        </a>
+        waysOn
       ) : (
         <form method="post" action="/api/auth/no-script" className="login-form" onSubmit={submit}>
           {message && (
@@ -89,6 +110,7 @@ export default function ResetPassword({ token, confirmed = false, ...frame }: Au
             {busy ? <SpinnerGap className="spin" aria-hidden /> : null}
             {t("Passwort festlegen", "Set password")}
           </button>
+          {refused && waysOn}
         </form>
       )}
     </AuthScreen>

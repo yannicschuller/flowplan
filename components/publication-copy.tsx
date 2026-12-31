@@ -1,7 +1,8 @@
 "use client";
 import { useT } from "./i18n";
+import { LoadState } from "./load-state";
 import { Select } from "./select";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, Modal } from "./ui";
 import type { Bootstrap } from "@/lib/types";
 
@@ -20,6 +21,7 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
     // Reading a workspace's spaces.
     [loading, setLoading] = useState(false),
     [error, setError] = useState(""),
+    [failed, setFailed] = useState<unknown>(null),
     // Copied, with pages a copy cannot hold left out (#1414): said before
     // the copy opens.
     [done, setDone] = useState<{ id: string; skipped: { title: string; kind: string }[] } | null>(null);
@@ -29,26 +31,25 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
     void load();
     // Once, when the page opens.
   }, []);
+  const asked = useRef(0);
   async function load(workspaceId?: string) {
+    const request = ++asked.current;
     setError("");
+    setFailed(null);
     setLoading(true);
-    const response = await fetch(
-      `/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`,
-    ).catch(() => null);
+    let next: Bootstrap;
+    try {
+      next = await api<Bootstrap>(`/api/bootstrap${workspaceId ? `?workspace=${workspaceId}` : ""}`);
+    } catch (e) {
+      if (request !== asked.current) return;
+      setLoading(false);
+      if ((e as { status?: number }).status === 401) setSignedOut(true);
+      else if (boot) setError((e as Error).message);
+      else setFailed(e);
+      return;
+    }
+    if (request !== asked.current) return;
     setLoading(false);
-    if (!response) {
-      setError(t("Der Server ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.", "The server cannot be reached right now. Please try again in a moment."));
-      return;
-    }
-    if (response.status === 401) {
-      setSignedOut(true);
-      return;
-    }
-    if (!response.ok) {
-      setError(t("Arbeitsbereiche konnten nicht geladen werden. Lade die Seite neu.", "Workspaces could not be loaded. Reload the page."));
-      return;
-    }
-    const next = (await response.json()) as Bootstrap;
     setBoot(next);
     setWorkspace(next.workspace.id);
     setSpace(
@@ -164,11 +165,11 @@ export function PublicationCopy({ token, appHref, autoOpen = false }: { token: s
             </div>
           </form>
         ) : (
-          !error && (
+          <LoadState size="sm" error={failed} onRetry={() => void load()}>
             <p role="status" className="muted">
               {t("Arbeitsbereiche werden geladen …", "Loading workspaces …")}
             </p>
-          )
+          </LoadState>
         )}
         {error && (
           <p role="alert" className="error">

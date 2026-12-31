@@ -86,6 +86,7 @@ On your device the **remote** opens, with the current and the next slide, the sp
 - **Pointer:** move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.
 - **Zoom in** enlarges the place you point at.
 - **Control with a phone** shows a QR code that opens the same remote on your phone. It obeys only you.
+- {since=0.17.2} **Back to Flowplan** leaves the remote, the presentation goes on. **You are presenting.** then stands at the bottom; **Go on controlling** opens the remote again.
 
 The display shows the page with your read rights, and **never the speaker notes**. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.
 

@@ -212,7 +212,7 @@ import { PageCommentField } from "./page-comment-field";
 import { loadView } from "@/components/load-view";
 import { ViewBoundary } from "@/components/view-fallback";
 import { FlowletEditorHost } from "@/components/flowlet-editor-host";
-import { showOnDisplay } from "@/components/displays/show-on-display";
+import { showOnDisplay, usePresenting } from "@/components/displays/show-on-display";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import { MenuSwitch } from "./menu-switch";
@@ -3645,6 +3645,7 @@ export default function WorkspaceApp({
   };
   // On a display of the workspace (#1479), where one is opened for it.
   const presentDisplays = !!boot.instance?.presentDisplays;
+  const presentingOnDisplay = usePresenting();
   const splitShown = !!tabs.side;
   // The tab bars: from two tabs on, or with two frames (#279). Only the
   // frames on screen count: a narrow window hides the right one, and its
@@ -11741,7 +11742,7 @@ export default function WorkspaceApp({
         onClose={() => setOpenAsMenu(null)}
       />
     )}
-    {presentDisplays && <PresentHost available />}
+    {(presentDisplays || presentingOnDisplay) && <PresentHost available={presentDisplays} />}
     {presenting && (
       <Presentation
         html={presenting.html}

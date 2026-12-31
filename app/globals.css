@@ -33556,6 +33556,9 @@ h3 .block-reactions {
   max-height: 280px;
   overflow: auto;
 }
+.transfer-targets[hidden] {
+  display: none;
+}
 .transfer-target {
   position: relative;
   display: flex;
@@ -34489,6 +34492,9 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   text-align: center;
 }
 /* With chat apps (lib/messengers.ts): a fourth column. */
+.notif-matrix[data-columns="2"] :is(.notif-head, .notif-kind) {
+  grid-template-columns: minmax(0, 1fr) repeat(2, 96px);
+}
 .notif-matrix[data-columns="4"] :is(.notif-head, .notif-kind) {
   grid-template-columns: minmax(0, 1fr) repeat(4, 84px);
 }
@@ -34587,6 +34593,15 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   gap: 6px;
   min-height: 38px;
   color: var(--text);
+}
+.api-token-option {
+  display: grid;
+  flex: 1 1 260px;
+}
+.api-token-option small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
 }
 .api-token-badges {
   display: inline-flex;
@@ -34890,7 +34905,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .notif-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .notif-matrix[data-columns="4"] .notif-kind {
+  .notif-matrix:is([data-columns="2"], [data-columns="4"]) .notif-kind {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .notif-kind > .setting-text {
@@ -34959,7 +34974,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   .notif-kind {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .notif-matrix[data-columns="4"] .notif-kind {
+  .notif-matrix:is([data-columns="2"], [data-columns="4"]) .notif-kind {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .notif-kind > .setting-text {
@@ -42944,8 +42959,16 @@ html.split-resizing.split-resizing-stacked * {
   border-radius: var(--radius-sm);
 }
 .e2ee-file.failed {
-  min-height: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border: 1px dashed var(--border);
+  color: var(--muted);
+}
+.e2ee-file.failed p {
+  margin: 0;
 }
 .e2ee-file-download {
   padding: 6px 10px;

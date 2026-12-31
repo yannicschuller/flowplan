@@ -2,10 +2,11 @@
 // What every section of the (user) settings needs: the bootstrap, saving,
 // errors and – for workspace owners – the workspace's invitations, groups,
 // grants and SSO mappings (/api/settings), loaded once for all sections.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import type { ThemeChoice } from "@/lib/theme";
 import type { Bootstrap } from "@/lib/types";
 import { api } from "../ui";
+import { useLoad } from "../use-load";
 import type { SsoMappingRow } from "../sso-mappings";
 
 export type InviteLinkRow = {
@@ -61,6 +62,8 @@ type Ctx = UserSettingsProps & {
   owner: boolean;
   // /api/settings of the workspace; null until loaded and for non-owners.
   workspace: WorkspaceSettingsData | null;
+  // Why it could not be loaded: a list that is not there is not an empty one.
+  workspaceError: unknown;
   reload: () => Promise<void>;
   // A workspace command, then a reload; false when it failed (the error is
   // shown already).
@@ -72,16 +75,11 @@ const UserSettingsContext = createContext<Ctx | null>(null);
 export function UserSettingsProvider({ children, ...props }: UserSettingsProps & { children: ReactNode }) {
   const { boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace } = props;
   const owner = boot.workspace.role === "owner";
-  const [workspace, setWorkspace] = useState<WorkspaceSettingsData | null>(null);
-  const reload = useCallback(async () => {
-    if (owner) setWorkspace(await api(`/api/settings?workspace=${boot.workspace.id}`));
-  }, [owner, boot.workspace.id]);
-  // The callbacks of the app may change identity on every render.
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  useEffect(() => {
-    void reload().catch((e) => errorRef.current((e as Error).message));
-  }, [reload]);
+  const {
+    data: workspace,
+    error: workspaceError,
+    reload,
+  } = useLoad<WorkspaceSettingsData | null>(async () => (owner ? await api<WorkspaceSettingsData>(`/api/settings?workspace=${boot.workspace.id}`) : null), { key: `${boot.workspace.id} ${owner}`, onError });
   const act = useCallback(
     async (b: Record<string, unknown>) => {
       try {
@@ -98,8 +96,8 @@ export function UserSettingsProvider({ children, ...props }: UserSettingsProps &
   // One value per change, not per render: a render of the app above
   // re-renders no section that reads this.
   const value = useMemo(
-    () => ({ boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, reload, act }),
-    [boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, reload, act],
+    () => ({ boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, workspaceError, reload, act }),
+    [boot, mutate, onError, onRefresh, onWorkspaceExit, theme, setTheme, describePlace, owner, workspace, workspaceError, reload, act],
   );
   return <UserSettingsContext.Provider value={value}>{children}</UserSettingsContext.Provider>;
 }

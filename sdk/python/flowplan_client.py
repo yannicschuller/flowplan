@@ -4138,7 +4138,7 @@ CommandChatRetentionResult = TypedDict("CommandChatRetentionResult", {
     "retentionDays": Required[Optional[int]],
 }, total=False)
 
-# Pin a chat message to its conversation. Who may post there pins (`on: false` unpins); at most 50 per conversation. GET /api/chat/messages lists them in `pinned`.
+# Pin a chat message to its conversation. Who may post there pins (`on: false` unpins); at most 50 per conversation. GET /api/chat/messages lists their IDs in `pinned`, GET /api/chat/pins has the messages.
 CommandChatPin = TypedDict("CommandChatPin", {
     "action": Required[Literal["chat.pin"]],
     "messageId": Required[str],
@@ -4760,6 +4760,10 @@ ChatMessagesQuery = TypedDict("ChatMessagesQuery", {
     "limit": int,  # At most this many (1–100)
 }, total=False)
 
+ChatPinsQuery = TypedDict("ChatPinsQuery", {
+    "channel": Required[str],  # Conversation ID
+}, total=False)
+
 ChatThreadQuery = TypedDict("ChatThreadQuery", {
     "message": Required[str],  # Message ID
 }, total=False)
@@ -5006,7 +5010,7 @@ MediaDuplicatesQuery = TypedDict("MediaDuplicatesQuery", {
 
 MediaQuery = TypedDict("MediaQuery", {
     "workspace": Required[str],  # Workspace ID
-    "kind": Literal["all", "image", "video", "audio", "pdf", "model", "other"],  # Only this kind
+    "kind": Literal["all", "image", "video", "audio", "pdf", "model", "document", "other"],  # Only this kind; `document`: everything but images, videos and audio
     "q": str,  # Name contains
     "page": str,  # Only the files of this page (usage still counts the whole workspace)
     "offset": int,  # Paging offset
@@ -5822,6 +5826,10 @@ class FlowplanClient:
     def chat_messages(self, query: "ChatMessagesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Messages of a chat conversation — Oldest first: the latest `limit` (default 50, at most 100), older ones with `before` (a `seq`; `hasOlder`), newer ones with `after` (`hasNewer`). Replies of threads only when also sent to the channel. `refs`: the people and pages the texts name (`<@id>`, `<#page:id>`) – a page's title only when you may open it, else null. In encrypted spaces `cipher` instead of `text`. Answered with `Cache-Control: no-store`. (GET /api/chat/messages)"""
         return self._json("GET", "/api/chat/messages", query=dict(query) if query else None, headers=headers)
+
+    def chat_pins(self, query: "ChatPinsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The pinned messages of a chat conversation — Since 0.17.2. The messages `pinned` of `GET /api/chat/messages` names, wherever in the history or in a thread they are, oldest first. Answered with `Cache-Control: no-store`. (GET /api/chat/pins)"""
+        return self._json("GET", "/api/chat/pins", query=dict(query) if query else None, headers=headers)
 
     def chat_thread(self, query: "ChatThreadQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """A chat thread — A message (or a reply's thread) with all its replies. Answered with `Cache-Control: no-store`. (GET /api/chat/thread)"""

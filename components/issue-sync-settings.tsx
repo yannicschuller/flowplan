@@ -1,6 +1,6 @@
 "use client";
 import { formatDateTime } from "@/lib/clock";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
@@ -9,9 +9,11 @@ import { useInlineForm } from "./focus-after";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
+import { LoadFailed } from "./load-state";
 import { Select } from "./select";
 import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { api } from "./ui";
+import { useLoad } from "./use-load";
 
 type MapState = { lastPull?: number; lastPush?: number; error?: string | null; pulled?: number; pushed?: number; conflicts?: number };
 type Connection = {
@@ -50,18 +52,17 @@ const when = (at?: number | null) => (at ? formatDateTime(new Date(at), LOCALE_T
 // administrators only; others see nothing.
 export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: string; onError: (message: string) => void }) {
   const t = useT();
-  const [overview, setOverview] = useState<Overview | null>(null);
+  const { data: overview, error, reload: load } = useLoad(() => api<Overview>(`/api/issue-sync?workspace=${workspaceId}`), { key: workspaceId, onError: (message) => onError(serverMessage(message)) });
   const [draft, setDraft] = useState<Draft | null>(null);
   const inline = useInlineForm(draft && (draft.id ?? "new"));
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState("");
-  const load = () =>
-    api<Overview>(`/api/issue-sync?workspace=${workspaceId}`)
-      .then(setOverview)
-      .catch(() => setOverview(null));
-  useEffect(() => {
-    void load();
-  }, [workspaceId]);
+  if (error)
+    return (
+      <SettingGroup id="issues" title={t("Issues aus GitHub, GitLab und Forgejo/Gitea", "GitHub, GitLab and Forgejo/Gitea issues")}>
+        <LoadFailed size="sm" error={error} onRetry={load} />
+      </SettingGroup>
+    );
   if (!overview?.available) return null;
   const work = async (fn: () => Promise<unknown>) => {
     setBusy(true);

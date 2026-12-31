@@ -7518,21 +7518,23 @@ function DatabaseViewBody({
         // "Add your first record" is a button.
         <EmptyState
           className="database-empty"
-          icon={appliedQuery || activeFilterCount ? <Funnel /> : <Rows />}
+          icon={appliedQuery || activeFilterCount || personalActive ? <Funnel /> : <Rows />}
           title={t("Keine Einträge", "No records")}
           text={
-            appliedQuery || activeFilterCount
+            appliedQuery || activeFilterCount || personalActive
               ? t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")
               : editable
                 ? undefined
                 : t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")
           }
           action={
-            appliedQuery || activeFilterCount ? (
+            appliedQuery || activeFilterCount || personalActive ? (
               query ? (
                 <Button onClick={() => setQuery("")}>{t("Suche leeren", "Clear search")}</Button>
               ) : activeFilterCount && viewEditable ? (
                 <Button onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>{t("Filter entfernen", "Remove filters")}</Button>
+              ) : personalActive ? (
+                <Button onClick={() => changePersonal(EMPTY_PERSONAL)}>{t("Eigene Filter entfernen", "Remove your filters")}</Button>
               ) : undefined
             ) : editable ? (
               <Button variant="primary" size="sm" onClick={() => void createRow()}>
@@ -9912,6 +9914,7 @@ function DatabaseViewBody({
         const recordMailShown = !!selected && !selectedCreating && recordMailAddresses.length > 0 && mailAvailable();
         const recordComments = selected && commentsShown && (
           <RecordActivity
+            key={`activity-${selected.id}`}
             pageId={page.id}
             rowId={selected.id}
             refreshKey={selected.version}

@@ -264,6 +264,8 @@ async function renderPublishedPage({
             (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity) ||
             a.position - b.position,
         );
+  // Table, list, gallery and feed; the other views say it themselves.
+  const none = !records.length && <p className="muted">{t("Keine Einträge.", "No records.")}</p>;
   // Images are shown only when the publication serves them.
   const publicImage = async (url: unknown) => {
     const fid = typeof url === "string" ? imageFileId(url) : undefined;
@@ -634,6 +636,7 @@ async function renderPublishedPage({
         />
       ) : d && !record && activeView?.type === "feed" ? (
         <div className="public-feed">
+          {none}
           {await mapAsync(records.slice(0, 50), async (r) => {
             const body = String(
               (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", r.id))?.html || r.content || "",
@@ -693,6 +696,7 @@ async function renderPublishedPage({
         />
       ) : d && !record && activeView?.type === "gallery" ? (
         <div className="gallery gallery-size-medium public-gallery">
+          {none}
           {await mapAsync(records, async (r) => {
             const image =
               await publicImage(r.cover) ||
@@ -727,6 +731,7 @@ async function renderPublishedPage({
         </div>
       ) : d && !record && activeView?.type === "list" ? (
         <div className="record-list public-list">
+          {none}
           {records.map((r) => (
             <a
               key={r.id}
@@ -780,6 +785,7 @@ async function renderPublishedPage({
               ))}
             </tbody>
           </table>
+          {none}
         </div>
       ) : (
         <>

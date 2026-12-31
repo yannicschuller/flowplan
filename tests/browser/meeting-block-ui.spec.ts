@@ -376,3 +376,33 @@ test("a meeting as a full page: Tab stays in it, Escape and back make it small a
   await page.keyboard.press("Escape");
   await expect(block).not.toHaveClass(/meeting-expanded/);
 });
+
+test("asking the meeting shows that it reads, and never the last answer below a new question", async ({ page }) => {
+  const { block } = await openMeeting(page);
+  let asked = 0,
+    release = () => {};
+  const answers = ["Das Budget ist **freigegeben** [S1].", "Herr Mayr."];
+  await page.route("**/api/meetings/*/ask", async (route) => {
+    asked++;
+    await new Promise<void>((done) => (release = done));
+    await route.fulfill({ contentType: "text/plain; charset=utf-8", headers: { "X-Flowplan-Segments": Buffer.from('["s2"]').toString("base64") }, body: answers.shift()! });
+  });
+  await block.getByRole("button", { name: "Frag diese Besprechung" }).click();
+  const field = block.getByRole("textbox", { name: "Frage zur Besprechung" });
+  const thinking = block.getByText("Liest das Transkript …");
+  await field.fill("Was ist mit dem Budget?");
+  await field.press("Enter");
+  await expect(thinking).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  release();
+  const answer = block.locator(".meeting-answer");
+  await expect(answer).toContainText("Das Budget ist freigegeben");
+  await expect(thinking).toHaveCount(0);
+  await field.fill("Wer war dabei?");
+  await field.press("Enter");
+  await expect(thinking).toBeVisible();
+  await expect(answer).toHaveCount(0);
+  await expect.poll(() => asked).toBe(2);
+  release();
+  await expect(answer).toHaveText("Herr Mayr.");
+});

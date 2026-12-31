@@ -15201,7 +15201,7 @@
    "paragraphs": [
     "Unter Einstellungen → Benachrichtigungen:",
     "– Push aktivieren – der Browser fragt nach der Erlaubnis. Das gilt pro Gerät.",
-    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit drei beschrifteten Schaltern.",
+    "– In der Karte Benachrichtigungsarten je Art die Schalter Posteingang, Push und E-Mail (wenn die Instanz E-Mails verschickt) setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit beschrifteten Schaltern.",
     "– Mit Testbenachrichtigung senden prüfen, ob alles ankommt (siehe unten).",
     "Push-Nachrichten öffnen die betroffene Seite. Auf dem Sperrbildschirm erscheinen keine Dokumentinhalte.",
     "> iPhone und iPad (ab iOS 16.4): Flowplan in Safari über HTTPS öffnen, Zum Home-Bildschirm hinzufügen und aus diesem Symbol starten. Erst dort lässt sich Push aktivieren.",
@@ -17929,6 +17929,7 @@
     "– Zeiger: Fahr mit der Maus oder dem Finger über die Folie. Bei Textfolien sitzt er ungefähr, weil der Fernseher sie größer setzt.",
     "– Vergrößern zoomt an die Stelle, auf die du zeigst.",
     "– Mit dem Handy steuern zeigt einen QR-Code, der dieselbe Fernbedienung auf deinem Handy öffnet. Sie gehorcht nur dir.",
+    "– {since=0.17.2} Zurück zu Flowplan verlässt die Fernbedienung, die Präsentation läuft weiter. Unten steht dann Du präsentierst gerade.; Weiter steuern öffnet die Fernbedienung wieder.",
     "Der Bildschirm zeigt die Seite mit deinen Leserechten, Sprechernotizen nie. Formeln erscheinen dort als Text, Mermaid-Diagramme und Videos nur mit Namen. Seiten aus verschlüsselten Bereichen, hinter einer Journal-PIN oder mit Seitenschutz lassen sich nicht zeigen.",
     "Die Präsentation endet mit Beenden, wenn du dich abmeldest, den Zugriff auf die Seite verlierst oder deine Fernbedienung zwei Minuten lang nicht erreichbar ist."
    ]
@@ -22471,7 +22472,7 @@
    "heading": "Läufe und Versionen",
    "anchor": "laeufe-und-versionen",
    "paragraphs": [
-    "Der Reiter Läufe listet jeden Lauf mit Status, Dauer und Version; filtern nach fehlgeschlagen, wartend, offen und Tests, suchen nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
+    "Der Reiter Läufe listet die neuesten 100 Läufe mit Status, Dauer und Version; ältere findest du über die Filter (fehlgeschlagen, wartend, offen, Tests) und die Suche nach Fehlern. Ein Lauf öffnet die Fläche in seiner Version mit der Zeitleiste der Schritte (Versuche, Wartezeiten, Fehler). Wiederholen ab fehlgeschlagenem Knoten und Abbrechen stehen dort.",
     "Ein- und Ausgaben eines Laufs sieht nur die Person, als die er lief; Kolleginnen sehen Status und Fehler und debuggen mit einem eigenen Testlauf.",
     "Versionen zeigt aktivierte Versionen und Entwurfsstände in einer Zeitleiste, vergleicht zwei Stände und stellt einen als Entwurf wieder her."
    ]
@@ -38093,7 +38094,7 @@
    "paragraphs": [
     "Under Settings → Notifications:",
     "– Enable push – the browser asks for permission. This applies per device.",
-    "– In the card Notification kinds, set the switches Inbox, Push and E-mail per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.",
+    "– In the card Notification kinds, set the switches Inbox, Push and E-mail (if the instance sends any) per kind – every change is saved at once. On a phone every kind is a card of its own with labelled switches.",
     "– Use Send test notification to check that everything arrives (see below).",
     "Push notifications open the page concerned. No document content appears on the lock screen.",
     "> iPhone and iPad (iOS 16.4 or later): open Flowplan in Safari over HTTPS, Add to Home Screen and start it from that icon. Only there can push be enabled.",
@@ -40820,6 +40821,7 @@
     "– Pointer: move the mouse or a finger over the slide. On text slides its place is approximate, because the TV sets them larger.",
     "– Zoom in enlarges the place you point at.",
     "– Control with a phone shows a QR code that opens the same remote on your phone. It obeys only you.",
+    "– {since=0.17.2} Back to Flowplan leaves the remote, the presentation goes on. You are presenting. then stands at the bottom; Go on controlling opens the remote again.",
     "The display shows the page with your read rights, and never the speaker notes. Formulas appear there as text, Mermaid diagrams and videos only by name. Pages of encrypted spaces, behind a journal PIN or with page protection can't be shown.",
     "The presentation ends with Stop, when you sign out, when you lose access to the page, or when your remote can't be reached for two minutes."
    ]
@@ -45351,7 +45353,7 @@
    "heading": "Runs and versions",
    "anchor": "runs-and-versions",
    "paragraphs": [
-    "The Runs tab lists every run with status, duration and version; filter by failed, waiting, open and tests, search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
+    "The Runs tab lists the latest 100 runs with status, duration and version; find older ones with the filters (failed, waiting, open, tests) and the search for errors. A run opens the canvas in its version with the timeline of its steps (attempts, waits, errors). Retry from the failed node and Cancel are there.",
     "Inputs and outputs of a run are only shown to the person it ran as; colleagues see status and errors and debug with a test run of their own.",
     "Versions shows activated versions and draft states in one timeline, compares two of them and restores one as the draft."
    ]

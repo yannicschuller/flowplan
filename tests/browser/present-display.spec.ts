@@ -97,6 +97,29 @@ test("present a page on a display, control it, and hand it over", async ({ brows
     await code.getByRole("button", { name: "Close" }).click();
     await expect(code).toHaveCount(0);
   }
+  // Left without ending: the app is free again, the presentation goes on, and
+  // the bar, also after a reload, keeps it alive and leads back.
+  const goOn = page.getByRole("button", { name: "Go on controlling" });
+  await page.getByRole("button", { name: "Back to Flowplan" }).click();
+  await expect(page.locator(".present-remote")).toHaveCount(0);
+  expect(await page.evaluate(() => document.querySelector<HTMLElement>(".app-shell")?.inert)).toBe(false);
+  await goOn.click();
+  await expect(current.getByText("Where we stand")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(goOn).toBeVisible();
+  const pinged = page.waitForRequest((r) => r.url().endsWith(`/api/displays/present/${shown.id}/alive`));
+  await page.reload();
+  await pinged;
+  // While it cannot load it says so, with a way out.
+  await expect(goOn).toBeVisible({ timeout: 30_000 });
+  await page.route("**/api/displays/present/*/alive", (route) => route.fulfill({ status: 500, json: { error: "kaputt" } }));
+  await goOn.click();
+  await expect(page.locator(".present-remote .load-failed")).toContainText("Something went wrong on the server.");
+  await page.getByRole("button", { name: "Back to Flowplan" }).click();
+  await page.unroute("**/api/displays/present/*/alive");
+  await goOn.click();
+  await expect(current.getByText("Where we stand")).toBeVisible();
+  expect((await display.get("state")).present.id).toBe(shown.id);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(current.getByText("12 new customers")).toBeVisible();
   await expect.poll(async () => (await display.get("state")).present.index).toBe(1);

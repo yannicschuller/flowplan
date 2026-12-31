@@ -476,7 +476,7 @@ function PendingRow({
       description={
         <span role="status">
           {restarting
-            ? t("Der Server startet neu. Die Seite lädt danach neu; alle müssen sich wieder anmelden.", "The server is restarting. Reload the page afterwards; everyone has to sign in again.")
+            ? t("Der Server startet neu. Lade die Seite danach neu; alle müssen sich wieder anmelden.", "The server is restarting. Reload the page afterwards; everyone has to sign in again.")
             : t(
                 `Sicherung vom ${date}. Beim nächsten Neustart ersetzt sie den jetzigen Stand, der als „pre-restore-…“ im Datenordner bleibt.`,
                 `Backup from ${date}. On the next restart it replaces the current state, which stays in the data folder as “pre-restore-…”.`,

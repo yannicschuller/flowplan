@@ -6,11 +6,12 @@
 // am …", "wird verschickt am …"), "Ich bin da" and a preview of the e-mail
 // that renders it without sending.
 import { clockOptions } from "@/lib/clock";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useT } from "./i18n";
 import { api, Modal } from "./ui";
 import { Select } from "./select";
-import { CONTROL, SettingGroup, SettingRow, StatusBadge, Switch } from "./settings-ui";
+import { useLoad } from "./use-load";
+import { CONTROL, GroupLoading, SettingGroup, SettingRow, StatusBadge, Switch } from "./settings-ui";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import {
   DEADMAN_DEFAULT_PERIOD,
@@ -33,21 +34,11 @@ const addresses = (text: string) =>
 
 export function DeadManSwitchSettings({ onError }: { onError: (message: string) => void }) {
   const t = useT();
-  const [data, setData] = useState<DeadmanOverview | null>(null),
-    [editing, setEditing] = useState<string | null>(null),
+  const { data, error, reload: load } = useLoad(() => api<DeadmanOverview>("/api/deadman"), { onError });
+  const [editing, setEditing] = useState<string | null>(null),
     [draft, setDraft] = useState<Draft | null>(null),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState<DeadmanPreview | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<DeadmanOverview>("/api/deadman"));
-    } catch (e) {
-      onError((e as Error).message);
-    }
-  }, [onError]);
-  useEffect(() => {
-    void load();
-  }, [load]);
   const act = async (input: Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -64,11 +55,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
   if (!data)
     return (
       <SettingGroup id="deadman" title={t("Nachricht bei Inaktivität", "Inactivity message")}>
-        <SettingRow label={t("Status", "Status")}>
-          <span className="settings-loading" role="status">
-            {t("Wird geladen …", "Loading …")}
-          </span>
-        </SettingRow>
+        <GroupLoading error={error} onRetry={load} />
       </SettingGroup>
     );
   const startEdit = (w: DeadmanWorkspace) => {

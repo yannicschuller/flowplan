@@ -92,7 +92,7 @@ Unter **Einstellungen → Benachrichtigungen**:
 ::: steps
 
 1. **Push aktivieren** – der Browser fragt nach der Erlaubnis. Das gilt pro Gerät.
-2. In der Karte **Benachrichtigungsarten** je Art die Schalter **Posteingang**, **Push** und **E-Mail** setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit drei beschrifteten Schaltern.
+2. In der Karte **Benachrichtigungsarten** je Art die Schalter **Posteingang**, **Push** und **E-Mail** (wenn die Instanz E-Mails verschickt) setzen – jede Änderung wird sofort gespeichert. Auf dem Handy steht jede Art als eigene Karte mit beschrifteten Schaltern.
 3. Mit **Testbenachrichtigung senden** prüfen, ob alles ankommt (siehe [unten](#testbenachrichtigung)).
 
 :::

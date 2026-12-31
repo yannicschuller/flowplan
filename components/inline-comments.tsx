@@ -11,7 +11,10 @@ import type { Transaction } from "@tiptap/pm/state";
 import { ChatCircle, X, Plus } from "@phosphor-icons/react";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { leaveTo } from "@/lib/history-nav";
+import { classifyError, describeError } from "@/lib/error-kinds";
 import { api, Modal } from "./ui";
+import { SlowLoad } from "./load-state";
+import { Button, EmptyState } from "./ui-kit";
 import EmojiPicker from "./emoji-picker";
 import { readCommentDrafts, saveCommentDrafts } from "@/lib/comment-drafts";
 import { flushOpenDocuments } from "@/lib/document-flush";
@@ -159,6 +162,8 @@ export function InlineComments({
     [deleting, setDeleting] = useState<InlineMessage | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    // Why the threads did not come; the next load that works clears it.
+    [loadError, setLoadError] = useState(""),
     [hint, setHint] = useState(false),
     [revision, setRevision] = useState(0);
   // Text comments in the margin (#387): the person's setting and the room.
@@ -181,11 +186,13 @@ export function InlineComments({
       const controller = new AbortController();
       inflight.current = controller;
       const timeout = setTimeout(() => controller.abort(), 8000);
+      let refused = false;
       try {
         const response = await fetch(
           `/api/threads?page=${pageId}${rowId ? `&row=${rowId}` : ""}${active ? `&thread=${active}` : ""}`,
           { cache: "no-store", signal: controller.signal },
         );
+        refused = response.status === 403 || response.status === 404;
         const data = await response.json();
         if (!response.ok)
           throw new Error(
@@ -194,6 +201,7 @@ export function InlineComments({
         if (mounted.current && inflight.current === controller) {
           setThreads(data);
           setLoadedActive(active);
+          setLoadError("");
         }
       } catch (e) {
         if (
@@ -201,8 +209,9 @@ export function InlineComments({
           inflight.current === controller &&
           !controller.signal.aborted
         ) {
-          setThreads([]);
-          setError((e as Error).message);
+          // Not theirs to read (any more); otherwise what is shown stays.
+          if (refused) setThreads([]);
+          setLoadError(describeError(classifyError(e), t).title);
         }
       } finally {
         clearTimeout(timeout);
@@ -653,11 +662,20 @@ export function InlineComments({
       setBusy(false);
     }
   }
-  const errorLine = error && (
+  const errorLine = (error || loadError) && (
     <p className="inline-comment-error" role="alert">
-      {error}
+      {error || loadError}
+      {!error && (
+        <>
+          {" "}
+          <button type="button" className="text-button" onClick={() => void refresh(true)}>
+            {t("Erneut versuchen", "Try again")}
+          </button>
+        </>
+      )}
     </p>
   );
+  const inFilter = threads.filter((thread) => filter === "all" || (filter === "resolved" ? thread.resolved : !thread.resolved));
   const renderDraft = (compact: boolean) =>
     draft && (
       <InlineCommentDraft
@@ -810,13 +828,7 @@ export function InlineComments({
                   <option value="all">{t("Alle Threads", "All threads")}</option>
                 </Select>
               </label>
-              {threads
-                .filter(
-                  (thread) =>
-                    filter === "all" ||
-                    (filter === "resolved" ? thread.resolved : !thread.resolved),
-                )
-                .map((thread) => (
+              {inFilter.map((thread) => (
                   <button
                     className="inline-thread-link"
                     key={thread.id}
@@ -836,7 +848,27 @@ export function InlineComments({
                     </small>
                   </button>
                 ))}
-              {!threads.length && !draft && !hint && (
+              {loadedActive === undefined && !loadError && (
+                <>
+                  <SlowLoad onRetry={() => void refresh(true)} />
+                  <p className="muted" role="status">
+                    {t("Wird geladen …", "Loading …")}
+                  </p>
+                </>
+              )}
+              {threads.length > 0 && !inFilter.length && (
+                <EmptyState
+                  size="sm"
+                  icon={<ChatCircle />}
+                  title={filter === "resolved" ? t("Keine erledigten Kommentare.", "No resolved comments.") : t("Keine offenen Kommentare.", "No open comments.")}
+                  action={
+                    <Button size="sm" onClick={() => setFilter("all")}>
+                      {t("Alle anzeigen", "Show all")}
+                    </Button>
+                  }
+                />
+              )}
+              {!threads.length && loadedActive !== undefined && !loadError && !draft && !hint && (
                 <p className="muted">
                   {t("Noch keine Textkommentare. Markiere Text oder einen Block und klicke auf „Neu“.", "No text comments yet. Select text or a block and click “New”.")}
                 </p>

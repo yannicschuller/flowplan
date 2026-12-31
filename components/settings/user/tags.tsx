@@ -10,13 +10,15 @@
 // Several tags at once (#1874): a search, a box per tag, and merging and
 // deleting the chosen ones – or all unused – in dialogs (tag-bulk.tsx). A
 // workspace has up to 1000 tags: the list shows ROWS of them at a time.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, ArrowsLeftRight, MagnifyingGlass, PencilSimple, Plus, Smiley, Tag as TagIcon, Trash, X } from "@phosphor-icons/react";
 import { useAfterMove } from "../../focus-after";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
+import { LoadState } from "../../load-state";
 import { Modal, api } from "../../ui";
+import { useLoad } from "../../use-load";
 import { EmptyState, SettingGroup } from "../../settings-ui";
 import { PropertyDialog, TagChip, TYPE_ICONS, typeLabel } from "../../page-properties";
 import { ScopeBadge } from "../../meta-scope";
@@ -399,22 +401,16 @@ function ScopeDialog({
   const { kind, item } = target;
   const [to, setTo] = useState<string>(item.spaceId ? "" : (spaces[0]?.id ?? "")),
     [resolve, setResolve] = useState<"block" | "copy" | "remove">("copy"),
-    [merge, setMerge] = useState(false),
-    [check, setCheck] = useState<{ to: string; usage: Usage[]; clashes: { id: string; spaceName: string }[] } | null>(null);
+    [merge, setMerge] = useState(false);
   const toSpace = to || null;
   const unchanged = (item.spaceId ?? null) === toSpace;
-  const current = check && check.to === to ? check : null;
-  // Where it is used outside the chosen target (nothing changes yet).
-  useEffect(() => {
-    if (unchanged) return;
-    let live = true;
-    void api<{ usage: Usage[]; clashes: { id: string; spaceName: string }[] }>("/api/command", { action: "meta.usage", workspaceId, kind, id: item.id, spaceId: toSpace })
-      .then((r) => live && setCheck({ to, ...r }))
-      .catch(() => live && setCheck({ to, usage: [], clashes: [] }));
-    return () => {
-      live = false;
-    };
-  }, [unchanged, workspaceId, kind, item.id, toSpace, to]);
+  // Where it is used outside the chosen target (nothing changes yet). Without
+  // an answer nothing is said about it, and nothing can be changed.
+  const { data, error, reload } = useLoad(
+    async () => (unchanged ? { usage: [], clashes: [] } : await api<{ usage: Usage[]; clashes: { id: string; spaceName: string }[] }>("/api/command", { action: "meta.usage", workspaceId, kind, id: item.id, spaceId: toSpace })),
+    { key: to },
+  );
+  const current = unchanged ? null : data;
   const where = (n: Usage) =>
     [
       n.pages ? (n.pages === 1 ? t("1 Seite", "1 page") : t(`${n.pages} Seiten`, `${n.pages} pages`)) : "",
@@ -452,7 +448,11 @@ function ScopeDialog({
             ))}
           </Select>
         </label>
-        {!unchanged && !current && <p className="muted">{t("Wird geprüft …", "Checking …")}</p>}
+        {!unchanged && !current && (
+          <LoadState size="sm" error={error} name={t("Konnte nicht geprüft werden", "Could not be checked")} onRetry={reload}>
+            <p className="muted">{t("Wird geprüft …", "Checking …")}</p>
+          </LoadState>
+        )}
         {current && current.usage.length > 0 && (
           <div className="scope-usage">
             <p>{t("Außerhalb des Zielbereichs verwendet:", "Used outside the target space:")}</p>
