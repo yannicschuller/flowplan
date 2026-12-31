@@ -339,9 +339,8 @@ test("the packages get a manifest per browser", async () => {
 test("the popup reopens the setup for a refused token in every language", async () => {
   const { GET } = await import("../app/api/clipper/[action]/handler");
   const readOnly = (await createApiToken(anna, { name: "Popup lesen", scope: "read" })).token;
-  const body = readFileSync("extensions/browser/popup.html", "utf8")
-    .match(/<body>([\s\S]*)<\/body>/)![1]
-    .replace(/<script[^>]*><\/script>/g, "");
+  // Its scripts do not run from innerHTML; they are run below.
+  const body = readFileSync("extensions/browser/popup.html", "utf8");
   const origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
   async function popup(token: string, locale: string) {
     const window = new Window({ url: `${origin}/popup.html` });
