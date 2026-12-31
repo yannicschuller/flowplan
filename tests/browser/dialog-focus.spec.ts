@@ -69,6 +69,26 @@ test("a dialog opened from a menu entry gives the focus back to the menu's butto
   await expect(button).toBeFocused();
 });
 
+test("a dialog whose field has the focus from the start gives it back to the text", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "⌘K on a keyboard");
+  const { create } = await signedIn(page);
+  await page.goto(`/#page=${await create("document", `Fokus ${Date.now()}`)}`);
+  const text = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(text).toBeVisible({ timeout: 20_000 });
+  await text.click();
+  await page.keyboard.type("Vorher");
+  const search = page.getByLabel("Suchen oder Befehl");
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(search).toBeFocused({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await page.keyboard.type(" und nachher");
+  await expect(text).toContainText("Vorher und nachher");
+});
+
 test("with its opener gone, a dialog gives the focus to the place before it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard focus");
   const { create } = await signedIn(page);
