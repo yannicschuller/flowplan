@@ -138,6 +138,12 @@ Im Menü **…** eines geöffneten Eintrags oder per Rechtsklick auf eine Zeile 
 
 Vorhandener Text wird nie überschrieben, ausgefüllte Eigenschaften bleiben; nur leere Eigenschaften erhalten die Werte der Vorlage. Der vorherige Inhalt bleibt als Version erhalten, und **Rückgängig** im Hinweis stellt ihn wieder her. Dafür braucht es Bearbeitungsrechte am Eintrag; Workflow-Regeln der Datenbank gelten auch hier. Automatisch geht das mit einer [Automation](/projects-and-tickets#automationen).
 
+## Datenbank duplizieren {since=0.17.2}
+
+**Duplizieren** im `…`-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Datensatz- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.
+
+Nicht übernommen wird, was die Datenbank teilt oder verbindet: Freigabelinks, Veröffentlichungen, Berechtigungen, Webhooks, Git- und Issue-Abgleich, Kalender, E-Mail-Eingang sowie Automationen, die Personen benachrichtigen oder Aufgaben anlegen. Das Formular ist zunächst ausgeschaltet, und KI-Eigenschaften aktualisieren sich nicht mehr von selbst. Einträge und Eigenschaften, die du nicht siehst, fehlen in der Kopie.
+
 ## Öffentliche Vorlagengalerie
 
 Unter `/templates` stehen die eingebauten Vorlagen und alle Vorlagen mit der Sichtbarkeit **Öffentliche Galerie** auch ohne Konto bereit, nach Kategorien gefiltert, jeweils mit Vorschau. **In meinem Arbeitsbereich verwenden** öffnet nach der Anmeldung den Dialog **Neue Seite** mit der Vorlage – Name prüfen oder überschreiben, dann **Seite erstellen**. Nur Admins können eigene Vorlagen in die Galerie geben.

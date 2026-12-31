@@ -2043,6 +2043,8 @@ export const commandActions: ActionDoc[] = [
   {
     action: "page.duplicate",
     summary: "Duplicate a page with its sub-pages",
+    description:
+      "The copy of a database keeps its properties, views, records, record templates, PDF templates and (since 0.17.2, #1992) its settings, not what shares or connects it: links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, automations that notify people or create tasks. Copied automations act as the caller. Records and properties the caller cannot see are left out.",
     input: z.object({ action: z.literal("page.duplicate"), pageId: uuid }),
   },
   {

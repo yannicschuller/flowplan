@@ -20502,6 +20502,16 @@
   {
    "slug": "templates",
    "page": "Vorlagen",
+   "heading": "Datenbank duplizieren",
+   "anchor": "datenbank-duplizieren",
+   "paragraphs": [
+    "Duplizieren im …-Menü einer Datenbank kopiert Eigenschaften, Ansichten, Einträge, Datensatz- und PDF-Vorlagen samt den Einstellungen: wann ein Eintrag erledigt ist, Fälligkeit, Statusregeln, Sprints, SLA, Vokabular, Lernkarten, kompakter Kopf und gesperrte Kommentare. Automationen kommen mit, wenn sie nur Einträge der Datenbank ändern oder anlegen; sie handeln dann mit deinen Rechten.",
+    "Nicht übernommen wird, was die Datenbank teilt oder verbindet: Freigabelinks, Veröffentlichungen, Berechtigungen, Webhooks, Git- und Issue-Abgleich, Kalender, E-Mail-Eingang sowie Automationen, die Personen benachrichtigen oder Aufgaben anlegen. Das Formular ist zunächst ausgeschaltet, und KI-Eigenschaften aktualisieren sich nicht mehr von selbst. Einträge und Eigenschaften, die du nicht siehst, fehlen in der Kopie."
+   ]
+  },
+  {
+   "slug": "templates",
+   "page": "Vorlagen",
    "heading": "Öffentliche Vorlagengalerie",
    "anchor": "oeffentliche-vorlagengalerie",
    "paragraphs": [
@@ -43322,6 +43332,16 @@
     "– Apply only if the content is empty – if the record already has text, Flowplan says so and changes nothing.",
     "– Append below – the template's text goes below the existing text.",
     "Existing text is never overwritten and filled properties stay; only empty properties get the template's values. The previous content is kept as a version, and Undo in the notice brings it back. This needs edit rights on the record; the database's workflow rules apply as well. To do this automatically, use an automation."
+   ]
+  },
+  {
+   "slug": "templates",
+   "page": "Templates",
+   "heading": "Duplicate a database",
+   "anchor": "duplicate-a-database",
+   "paragraphs": [
+    "Duplicate in a database's … menu copies its properties, views, records, record templates and PDF templates along with its settings: when a record is done, the due date, status rules, sprints, SLA, vocabulary, flashcards, compact header and locked comments. Automations come along when they only change or create records of the database; they then act with your rights.",
+    "The copy does not take over what shares or connects the database: share links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, and automations that notify people or create tasks. Its form starts switched off, and AI properties stop updating by themselves. Records and properties you cannot see are left out."
    ]
   },
   {

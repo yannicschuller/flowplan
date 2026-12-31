@@ -138,6 +138,12 @@ In the **…** menu of an open record, or by right-clicking a row, choose **Appl
 
 Existing text is never overwritten and filled properties stay; only empty properties get the template's values. The previous content is kept as a version, and **Undo** in the notice brings it back. This needs edit rights on the record; the database's workflow rules apply as well. To do this automatically, use an [automation](/projects-and-tickets#automations).
 
+## Duplicate a database {since=0.17.2}
+
+**Duplicate** in a database's `…` menu copies its properties, views, records, record templates and PDF templates along with its settings: when a record is done, the due date, status rules, sprints, SLA, vocabulary, flashcards, compact header and locked comments. Automations come along when they only change or create records of the database; they then act with your rights.
+
+The copy does not take over what shares or connects the database: share links, publications, permissions, webhooks, Git and issue sync, calendars, inbound e-mail, and automations that notify people or create tasks. Its form starts switched off, and AI properties stop updating by themselves. Records and properties you cannot see are left out.
+
 ## Public template gallery
 
 Under `/templates`, the built-in templates and all templates with the visibility **Public gallery** are available even without an account, filtered by category, each with a preview. **Use in my workspace** opens the **New page** dialog with the template after signing in – check or overwrite the name, then **Create page**. Only administrators can add their own templates to the gallery.
