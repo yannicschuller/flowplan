@@ -38,7 +38,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 
 Alle Kürzel dieser Tabelle außer <kbd>Esc</kbd> und <kbd>⌘</kbd> <kbd>Z</kbd> lassen sich ändern, siehe [Eigene Tastenkürzel](#eigene-tastenkuerzel).
 
-Reiter, Farben, Filter und Skalen sind je ein Halt für <kbd>Tab</kbd>; darin wählen die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd>. Wo eine Wahl sofort speichert, bestätigst du sie mit <kbd>Enter</kbd>. {since=0.17.2}
+Reiter, Farben, Filter und Skalen sind je ein Halt für <kbd>Tab</kbd>; darin wählen die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd>. Wo eine Wahl sofort speichert, bestätigst du sie mit <kbd>Enter</kbd>. {since=0.18.0}
 
 > [!DESKTOP]
 > In der Desktop-App wechselt <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> bzw. <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>P</kbd> zum nächsten [Profil](/desktop-app#mehrere-instanzen-profile), sobald mehr als eines gespeichert ist.
@@ -69,7 +69,7 @@ Das Suchfeld oben filtert nach Aktion oder Tasten; <kbd>Strg</kbd>, <kbd>Ctrl</k
 
 - **Konflikte** zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (**Trotzdem verwenden** nimmt sie ihr weg). Kollidiert sie mit einem Kürzel des Editors (etwa <kbd>⌘</kbd> <kbd>B</kbd> für Fett) oder behält der Browser sie meist für sich (etwa <kbd>⌘</kbd> <kbd>W</kbd>), steht ein Hinweis darunter.
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.
-- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.17.2}
+- **Kürzel aus einer Taste** lassen sich [ausschalten](/settings#kuerzel-aus-einer-taste). {since=0.18.0}
 - Fest sind die Kürzel von Editor, Seitenbaum, Präsentation und geteilter Ansicht; die Übersicht listet sie.
 
 Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer; mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
@@ -128,7 +128,7 @@ Markdown-Kürzel wie `##`, `-`, `[]` oder ` ``` ` stehen unter [Markdown im Edit
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Zwischen Seiten bewegen |
 | <kbd>→</kbd> / <kbd>←</kbd> | Unterseiten öffnen oder schließen, auch die Jahres- und Monatsordner eines [Journals](/journal#in-der-seitenleiste) |
 | <kbd>Enter</kbd> | Seite öffnen |
-| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Seite nach oben oder unten verschieben {since=0.17.2} |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Seite nach oben oder unten verschieben {since=0.18.0} |
 | <kbd>⇧</kbd>-Klick | Mehrere Seiten auswählen |
 | <kbd>⌘</kbd>-Klick / mittlere Maustaste | In neuem [Tab](/tabs-and-split-view#tabs) öffnen {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-Klick | In der [geteilten Ansicht](#geteilte-ansicht) öffnen {since=0.9.6} |
@@ -207,7 +207,7 @@ Im Browser gehören ++⌘ W++, ++⌃ Tab++ und ++⌘ 1++ … ++⌘ 9++ den Tabs 
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Rückgängig / Wiederholen |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Ausgewähltes Gerät im Rack um eine HE verschieben (mit <kbd>⇧</kbd> um fünf) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Höhe des ausgewählten Geräts um eine HE ändern |
-| <kbd>Enter</kbd> | Ausgewähltes Element öffnen; [mehr zur Tastatur](/whiteboard-diagrams#board-mit-der-tastatur) {since=0.17.2} |
+| <kbd>Enter</kbd> | Ausgewähltes Element öffnen; [mehr zur Tastatur](/whiteboard-diagrams#board-mit-der-tastatur) {since=0.18.0} |
 
 ## Datenbanken
 
@@ -223,7 +223,7 @@ Auf dem Griff ⋮⋮ eines Eintrags (Tabelle, Liste, Feed, Board, Galerie, Sprin
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Eintrag sofort eine Stelle nach oben/unten |
 | <kbd>Enter</kbd> | (nicht angehoben) Dialog **Eintrag verschieben** öffnen |
 
-### In einer Tabelle {since=0.17.2}
+### In einer Tabelle {since=0.18.0}
 
 Die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd> bewegen dich zwischen den Zellen, mit <kbd>⌘</kbd> <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum ersten oder letzten Eintrag. <kbd>Enter</kbd> oder <kbd>F2</kbd> bearbeitet die Zelle, die <kbd>Leertaste</kbd> hakt eine Checkbox ab.
 

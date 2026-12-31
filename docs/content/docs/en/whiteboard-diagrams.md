@@ -29,7 +29,7 @@ Drag a topic with the mouse or a pen: its subtopics come along. Onto another top
 
 People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels.
 
-## Board by keyboard {since=0.17.2}
+## Board by keyboard {since=0.18.0}
 
 While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>):
 
@@ -44,7 +44,7 @@ While the board itself has the focus (on Windows and Linux, use <kbd>Ctrl</kbd> 
 
 Screen readers read out the kind, text, frame and connections of the selected element. Drawn strokes are skipped.
 
-## Size and connections without dragging {since=0.17.2}
+## Size and connections without dragging {since=0.18.0}
 
 The **…** button (**More**) in the bar of a selected element changes what otherwise only the handles do:
 

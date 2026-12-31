@@ -72,7 +72,7 @@ Pages as on paper, with paragraph styles, fonts, lists, tables, pictures, links,
 
 ### Spreadsheets
 
-Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. **Functions** suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. <kbd>Tab</kbd> goes from cell to cell, <kbd>Esc</kbd> and then <kbd>Tab</kbd> leaves the grid. A screen reader reads the chosen cell and its value. {since=0.17.2}
+Several sheets, formulas, number formats, fonts, colours, borders, merged cells, frozen rows and columns. **Functions** suggests the most common ones. You write formulas in your language, in English, German, French, Spanish or Italian, otherwise in English; in the file they are stored so that Excel understands them in any language. <kbd>Tab</kbd> goes from cell to cell, <kbd>Esc</kbd> and then <kbd>Tab</kbd> leaves the grid. A screen reader reads the chosen cell and its value. {since=0.18.0}
 
 The **Data** menu holds:
 

@@ -38,7 +38,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 
 Every shortcut in this table except <kbd>Esc</kbd> and <kbd>⌘</kbd> <kbd>Z</kbd> can be changed, see [Your own shortcuts](#your-own-shortcuts).
 
-Tabs, colours, filters and scales are one stop each for <kbd>Tab</kbd>; inside, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> choose. Where a choice saves right away, confirm it with <kbd>Enter</kbd>. {since=0.17.2}
+Tabs, colours, filters and scales are one stop each for <kbd>Tab</kbd>; inside, the arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> choose. Where a choice saves right away, confirm it with <kbd>Enter</kbd>. {since=0.18.0}
 
 > [!DESKTOP]
 > In the desktop app, <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> switches to the next [profile](/desktop-app#several-instances-profiles) once more than one is saved.
@@ -68,7 +68,7 @@ Two letters one after the other, first <kbd>G</kbd>, then the second, take you t
 The search field filters by action or keys; <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> and <kbd>⌘</kbd> count as the same key, as do <kbd>Shift</kbd>/<kbd>⇧</kbd> and <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>; <kbd>Esc</kbd> clears the field first.
 
 - The arrow resets an action to its default, **×** removes its shortcut, **Reset all** restores every default. Your own are marked **Custom**.
-- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.17.2}
+- **Single-key shortcuts** can be [switched off](/settings#single-key-shortcuts). {since=0.18.0}
 - The shortcuts of the editor, page tree, presentations and split view are fixed.
 
 For **Open workspace 1–9**, **Open favourite 1–9** and **Tab 1–9 (desktop app)**, hold the new keys and press any digit. {since=0.14.1}
@@ -127,7 +127,7 @@ Markdown shortcuts such as `##`, `-`, `[]` or ` ``` ` are listed under [Markdown
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move between pages |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand or collapse sub-pages, also the year and month folders of a [journal](/journal#in-the-sidebar) |
 | <kbd>Enter</kbd> | Open the page |
-| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the page up or down {since=0.17.2} |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the page up or down {since=0.18.0} |
 | <kbd>⇧</kbd>-click | Select several pages |
 | <kbd>⌘</kbd>-click / middle mouse button | Open in a new [tab](/tabs-and-split-view#tabs) {since=0.9.6} |
 | <kbd>⌘</kbd> <kbd>⇧</kbd>-click | Open in the [split view](#split-view) {since=0.9.6} |
@@ -206,7 +206,7 @@ In a browser, ++⌘ W++, ++⌃ Tab++ and ++⌘ 1++ … ++⌘ 9++ belong to the b
 | <kbd>⌘</kbd> <kbd>Z</kbd> / <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> | Undo / redo |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Move the selected device in its rack by one unit (with <kbd>⇧</kbd> by five) |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Change the selected device's height by one unit |
-| <kbd>Enter</kbd> | Open the selected element; [more on the keyboard](/whiteboard-diagrams#board-by-keyboard) {since=0.17.2} |
+| <kbd>Enter</kbd> | Open the selected element; [more on the keyboard](/whiteboard-diagrams#board-by-keyboard) {since=0.18.0} |
 
 ## Databases
 
@@ -222,7 +222,7 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
 
-### In a table {since=0.17.2}
+### In a table {since=0.18.0}
 
 The arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move between the cells, <kbd>⌘</kbd> <kbd>Home</kbd>/<kbd>End</kbd> to the first or last record. <kbd>Enter</kbd> or <kbd>F2</kbd> edits the cell, <kbd>Space</kbd> ticks a checkbox.
 

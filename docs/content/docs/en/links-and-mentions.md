@@ -34,7 +34,7 @@ A sentence can show a property's current value. Find the record with `@`, press 
 
 When the record changes, the text follows; a click opens the record. Everyone sees the value with their own permissions; whoever may not read it sees **Not available**, as does everybody on published pages and share links. Exports contain the value you see; backups and Git keep the reference. Files, encrypted spaces, comments, chat and whiteboards are left out.
 
-In a record's own text, `@` also finds the record's properties, under **This record**, once you start typing. Or type `{{Property name}}`: it becomes the value, and undo gives the text back. Unknown names stay. [Templates](/templates#placeholders) use `{{…}}` differently. {since=0.17.2}
+In a record's own text, `@` also finds the record's properties, under **This record**, once you start typing. Or type `{{Property name}}`: it becomes the value, and undo gives the text back. Unknown names stay. [Templates](/templates#placeholders) use `{{…}}` differently. {since=0.18.0}
 
 Terms that explain themselves without a link: [Vocabulary](/vocabulary). {since=0.17.0}
 
@@ -111,13 +111,13 @@ A click opens the page (for a record, the record in its dialog), scrolls to the 
 
 The network icon at the bottom of the sidebar (or `> graph` in the quick search) shows all pages as dots and their links as lines. Database records appear once a link connects them. Large dots have many connections; colours tell documents, databases, records, whiteboards and journals apart.
 
-- Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> shows everything. {since=0.17.2}
+- Drag to pan, scroll, use two fingers or the buttons at the bottom left to zoom, click to open a page or record. With the keyboard, arrow keys go from dot to dot, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>0</kbd> shows everything. {since=0.18.0}
 - Hovering highlights a page and its neighbours; **Highlight** marks pages by title.
 - **Connect sub-pages** also shows the page hierarchy (dashed), **Pages without connections** shows or hides single pages.
 - **Journal days** controls the days of [journals](/journal): **hide**, **one dot per month** (default; it gathers the links of all its days, a click opens the journal) or **show each day**.
 - Links to pages and records (also from a record's text), embedded pages and whiteboards, linked databases and synced blocks count as connections. The graph only shows what you may see.
 
-### Only certain spaces or databases {since=0.17.2}
+### Only certain spaces or databases {since=0.18.0}
 
 - **Show** narrows the graph to spaces (with their sub-spaces) and databases, several at once. A chosen database also shows records without links while **Pages without connections** is on. **Include what is directly linked** adds their neighbours.
 - **Connect relations** draws relations between records as bent dash-dotted lines, such as from character to place. Choose both databases, or include what is directly linked.

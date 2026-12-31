@@ -73,7 +73,7 @@ Sticky notes, shapes and texts know a few formats right in the text:
 | `1. item` | Numbered list; <kbd>Enter</kbd> continues, an empty line ends it |
 | `**bold**`, `*italic*`, `__underline__` | Emphasis, while typing ++⌘ B++, ++⌘ I++, ++⌘ U++ |
 | `[text](https://…)` | Link – or **Insert a link into the text** in the bar |
-| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom [**Size …**](/whiteboard-diagrams#size-and-connections-without-dragging) {since=0.17.2} |
+| **More** (**…** next to the lists) | Size of the marked text (small to extra large), an emoji or icon at the caret, the element's font (standard, serif, mono, handwriting) and a cover picture on sticky notes {since=0.14.2}; at the bottom [**Size …**](/whiteboard-diagrams#size-and-connections-without-dragging) {since=0.18.0} |
 
 Links may only point to `https://`, `http://` and `mailto:` or to an element of the same board (see below); other addresses stay plain text. Web links open in a new tab. In addition, every element can carry a **link** of its own (chain icon in the bar); a small icon at its corner leads there.
 
@@ -140,7 +140,7 @@ Exports show a card with the provider and link instead of the player; YouTube an
 - Undo ++⌘ Z++, redo ++⇧ ⌘ Z++; on iPhone and iPad also the system's undo gestures. {since=0.16.0}
 - **Dark canvas** (in the **…** menu of the bottom bar, **View and actions**, only in dark mode): in dark mode the board sits on a dark canvas. Black strokes, text and outlines appear light, light notes and shapes toned down with readable text; images, embeds and PDFs stay as they are. Only the display changes: stored colours stay, others see their own setting, exports are always light. Also under **Settings → Appearance & language → Whiteboard canvas**. {since=0.11.0} It offers the same three choices as the theme: **Follow device** (dark in dark mode), **Light** and **Dark** – dark in light mode too; the **…** menu then shows **Dark canvas** as well. {since=0.16.0}
 - **Minimap** (in the **…** menu of the bottom bar, **View and actions**): a small overview of all elements with the visible part. Click or drag to go there; focused, it moves the view with the arrow keys.
-- **Search the board** (++⌘ F++ on the board, or in the **…** menu at the bottom): searches every text, comment and card. <kbd>Enter</kbd> and ++⇧ Enter++ (or the arrows) jump to the next or previous highlighted match; <kbd>Esc</kbd> closes it and selects the match {since=0.17.2}.
+- **Search the board** (++⌘ F++ on the board, or in the **…** menu at the bottom): searches every text, comment and card. <kbd>Enter</kbd> and ++⇧ Enter++ (or the arrows) jump to the next or previous highlighted match; <kbd>Esc</kbd> closes it and selects the match {since=0.18.0}.
 
 Zoomed far out, the dot grid stays visible: it shows only every 5th (later every 25th) dot, fading smoothly between steps. {since=0.13.4}
 

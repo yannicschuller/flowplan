@@ -20,7 +20,7 @@ Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste. 
 
 :::
 
-**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher {since=0.16.0}, ebenso ++Esc++ und ✕. {since=0.17.2} Dann bleibt es beim ruhigen Start. {since=0.17.0} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
+**Einführung überspringen** beendet sie; nach dem ersten Schritt fragt es vorher {since=0.16.0}, ebenso ++Esc++ und ✕. {since=0.18.0} Dann bleibt es beim ruhigen Start. {since=0.17.0} Später öffnet **Einstellungen → Darstellung & Sprache → Editor → Einführung ansehen** {since=0.14.1} (oder „Einführung“ in der Suche mit ++⌘/Strg K++) sie wieder. Konten, die es schon vor der Einführung gab, sehen sie nicht automatisch.
 
 > [!TIP]
 > Du ziehst von Notion, AFFiNE, Obsidian, Evernote, Confluence oder Google Docs um? Das geht in der Einführung (Schritt **Woher kommst du?**) und jederzeit unter **Einstellungen → Import & Export**. Was mitkommt und wie du am besten vorgehst, steht unter [Umzug zu Flowplan](/migrate).
@@ -77,7 +77,7 @@ Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreic
 
 **App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.16.0}
 
-## Kürzel aus einer Taste {since=0.17.2}
+## Kürzel aus einer Taste {since=0.18.0}
 
 Bei Spracheingabe oder nach einem Vertipper kann ein einzelner Buchstabe etwas auslösen, etwa <kbd>E</kbd> in der [Mail](/mail-client). Schalte dann in der [Übersicht der Tastenkürzel](/keyboard-shortcuts#eigene-tastenkuerzel) unter **Überall** den Schalter **Kürzel aus einer Taste** aus: Buchstaben, Ziffern und Satzzeichen allein lösen außerhalb von Textfeldern nichts mehr aus, auch nicht <kbd>G</kbd>, dann <kbd>T</kbd>. Kombinationen mit <kbd>Strg</kbd>, <kbd>⌘</kbd> oder <kbd>Alt</kbd>, die Leertaste, <kbd>Enter</kbd>, <kbd>Esc</kbd>, die Pfeiltasten und <kbd>Entf</kbd> wirken weiter. Das gilt für dich auf allen Geräten.
 

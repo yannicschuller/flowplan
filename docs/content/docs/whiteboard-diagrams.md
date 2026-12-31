@@ -29,7 +29,7 @@ Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Au
 
 Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus Vorlagen und aus Mermaid bleiben normale Formen ohne Ebenen.
 
-## Board mit der Tastatur {since=0.17.2}
+## Board mit der Tastatur {since=0.18.0}
 
 Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux <kbd>Strg</kbd> statt <kbd>⌘</kbd>):
 
@@ -44,7 +44,7 @@ Solange das Board selbst den Fokus hat, gilt (unter Windows und Linux <kbd>Strg<
 
 Screenreader lesen Art, Text, Rahmen und Verbindungen des ausgewählten Elements vor. Gezeichnete Striche überspringt die Auswahl.
 
-## Größe und Verbindungen ohne Ziehen {since=0.17.2}
+## Größe und Verbindungen ohne Ziehen {since=0.18.0}
 
 Der Knopf **…** (**Mehr**) in der Leiste eines ausgewählten Elements ändert, was sonst nur die Griffe tun:
 

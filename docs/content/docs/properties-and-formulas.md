@@ -19,7 +19,7 @@ Das **Zeitformat** einer Datumseigenschaft steht auf **Automatisch**: Uhrzeiten 
 
 Eine neue Eigenschaft legst du in jeder Ansicht über **⋯ → Eigenschaft hinzufügen …** an, in Tabellen auch mit **+** am Ende der Spaltenköpfe. {since=0.13.0}
 
-Im offenen Eintrag: **Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.17.2}
+Im offenen Eintrag: **Layout anpassen → + Eigenschaft**; zum Ändern auf den Griff (`⋮⋮`) klicken, dann **Eigenschaft bearbeiten …**. {since=0.18.0}
 
 Eine Zahl kann eine eigene **Einheit** haben (bis 12 Zeichen, etwa kg, m, h oder m²), die hinter jedem Wert steht – „12,5 kg“, auch bei Summe, Durchschnitt, Minimum und Maximum. Du tippst nur die Zahl; „12 kg“ beim Einfügen oder im CSV-Import wird zu 12. Werte bleiben Zahlen, Sortieren, Filter und Summen funktionieren weiter, CSV-Export und API liefern die reine Zahl. Bei Währung und Prozent gibt es keine Einheit. {since=0.11.6}
 

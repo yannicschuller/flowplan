@@ -67,7 +67,7 @@ Month, week and day by a date field.
 - A click on an hour creates an appointment, **All day +** an all-day record.
 - Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}
 - The **week start** (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.
-- Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day. Arrow keys change the hour, <kbd>Enter</kbd> creates an appointment. {since=0.17.2}
+- Keyboard: ++Alt ↑/↓++ moves by 15 minutes, ++Alt ←/→++ by one day. Arrow keys change the hour, <kbd>Enter</kbd> creates an appointment. {since=0.18.0}
 - **On a phone** {since=0.11.0}: the icon beside the month (**Calendar options**) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and **+ New**. The week shows three days at a time and swipes sideways.
 
 ### Subscribe to a calendar

@@ -74,7 +74,7 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Priority | `!hoch`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | an option of a “Priority” select (or one with priority options) |
 | Linked record | `>094 - Højkant`, `>Højkant`, `>Project: 094 - Højkant` | a record of a relation that you may read {since=0.13.0} |
 
-Korean works too: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.17.2}
+Korean works too: `내일 15시`, `다음 주 월요일`, `12월 5일`. {since=0.18.0}
 
 A day without a time (`tomorrow`) also fills the end date of the calendar or timeline view with that day: an all-day entry, in calendar sync too. {since=0.14.1}
 

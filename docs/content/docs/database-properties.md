@@ -67,7 +67,7 @@ In den Einstellungen einer Eigenschaft schaltest du **Pflichtfeld – Darf nicht
 - **Beim Einschalten** zeigen die Einstellungen, wie viele Einträge noch keinen Wert haben. Sie bleiben unverändert, bis du sie ausfüllst.
 - **In Formularen** ist ein Pflichtfeld automatisch eine Pflichtfrage.
 
-**Nur in manchen Einträgen** {since=0.17.2}: **Nur wenn …** unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei [Filtern](/views). „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.
+**Nur in manchen Einträgen** {since=0.18.0}: **Nur wenn …** unter dem Schalter nimmt Bedingungen auf andere Eigenschaften, kombiniert mit Und, Oder und Gruppen wie bei [Filtern](/views). „Menge“ ist dann nur Pflicht, wenn der Typ „Preis“ ist.
 
 - Macht eine andere Änderung eine leere Eigenschaft zur Pflicht, wird sie trotzdem gespeichert; die Eigenschaft steht als **Wert fehlt** da.
 - Formulare fragen sie als Pflichtfrage, solange die Antworten passen.

@@ -72,7 +72,7 @@ Seiten wie auf Papier, mit Absatzformaten, Schriften, Listen, Tabellen, Bildern,
 
 ### Tabellen
 
-Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. **Funktionen** schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. <kbd>Tab</kbd> geht von Zelle zu Zelle, <kbd>Esc</kbd> und dann <kbd>Tab</kbd> verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.17.2}
+Mehrere Blätter, Formeln, Zahlenformate, Schrift, Farben, Rahmen, verbundene Zellen, fixierte Zeilen und Spalten. **Funktionen** schlägt die häufigsten vor. Formeln schreibst du in deiner Sprache, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch, sonst auf Englisch; in der Datei stehen sie so, dass Excel sie in jeder Sprache versteht. <kbd>Tab</kbd> geht von Zelle zu Zelle, <kbd>Esc</kbd> und dann <kbd>Tab</kbd> verlässt die Tabelle. Ein Screenreader liest die gewählte Zelle und ihren Wert vor. {since=0.18.0}
 
 Im Menü **Daten** stehen:
 

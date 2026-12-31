@@ -52,7 +52,7 @@ Every question, text block and page break can **Only show if …** an earlier an
 
 Under **After sending**, **Confirmation by e-mail** and **Notify the team** – in the form editor and in a survey's settings:
 
-- **Then redirect to**: an `https://` address the thank-you page leads to after 0–60 seconds (default 3). **Stay here** stops that. With the [customer portal](#customer-portal) the address is a button. {since=0.17.2}
+- **Then redirect to**: an `https://` address the thank-you page leads to after 0–60 seconds (default 3). **Stay here** stops that. With the [customer portal](#customer-portal) the address is a button. {since=0.18.0}
 - **Placeholders**: `{Name of the question}` inserts the answer to that question – in the title and text after submitting, in the redirect (there only after the domain name, e.g. `https://example.com/thanks?name={Name}`) and in the e-mail. Unknown names stay as they are; people, relations and files are not inserted.
 - **Confirmation by e-mail to the people answering**: subject and text are up to you. The e-mail contains the text and the answered questions as a list – without hidden and internal properties – and, with the [customer portal](#customer-portal), the link to the request (then only this one e-mail is sent). It goes to the first answered e-mail question; in forms that are not anonymous, otherwise to the signed-in account's address. Anonymous forms only write when the person types their address. E-mail must be set up ([Configuration](/en/configuration)); at most 5 e-mails per hour go to an address, 10 per sender and 300 per form.
 - **Notify the team**: the chosen members get a notification of the kind “Guest comments and guest records” for each new answer – if they may see the record.

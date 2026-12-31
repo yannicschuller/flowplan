@@ -20,7 +20,7 @@ After creating an account, Flowplan walks you through the essentials once. There
 
 :::
 
-**Skip introduction** ends it; after the first step it asks first {since=0.16.0}, as do ++Esc++ and ✕. {since=0.17.2} You then keep the calm start. {since=0.17.0} Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
+**Skip introduction** ends it; after the first step it asks first {since=0.16.0}, as do ++Esc++ and ✕. {since=0.18.0} You then keep the calm start. {since=0.17.0} Later, **Settings → Appearance & language → Editor → Show introduction** {since=0.14.1} (or "introduction" in the search with ++⌘/Ctrl K++) opens it again. Accounts that existed before the introduction was added do not see it automatically.
 
 > [!TIP]
 > Moving from Notion, AFFiNE, Obsidian, Evernote, Confluence or Google Docs? You can do it in the introduction (step **Where are you coming from?**) and at any time under **Settings → Import & export**. What comes along and how best to go about it is in [Moving to Flowplan](/migrate).
@@ -77,7 +77,7 @@ Hidden places stay reachable through the [quick search](/search-and-notification
 
 **Install the app:** in the browser, a small card at the bottom of the sidebar leads to **Settings → Offline & devices → Apps**. **×** closes it until your next visit; after three closes, or with **“Install the app” hint in the sidebar** off, it stays away. Not in the apps. {since=0.16.0}
 
-## Single-key shortcuts {since=0.17.2}
+## Single-key shortcuts {since=0.18.0}
 
 With speech input or a slip, a single letter can trigger something, such as <kbd>E</kbd> in [Mail](/mail-client). Then switch off **Single-key shortcuts** in the [shortcut overview](/keyboard-shortcuts#your-own-shortcuts) under **Everywhere**: letters, digits and punctuation alone then do nothing outside text fields, nor does <kbd>G</kbd>, then <kbd>T</kbd>. Combinations with <kbd>Ctrl</kbd>, <kbd>⌘</kbd> or <kbd>Alt</kbd>, the space bar, <kbd>Enter</kbd>, <kbd>Esc</kbd>, the arrow keys and <kbd>Delete</kbd> keep working. Applies on all devices.
 

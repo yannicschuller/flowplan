@@ -8,7 +8,7 @@ Open 3D models, CAD and 2D drawings, HTML files and spreadsheets right in Flowpl
 
 ## Full width or compact {since=0.14.0}
 
-Newly uploaded files – PDFs, 3D and CAD files, HTML files, spreadsheets, presentations and text documents – take the full width of a document, with the same border, corners and spacing as pictures, so a page stays calm and uniform. If you prefer the small card, choose **Compact** in the file's block menu; choosing **Compact** again makes it wide again. For PDFs this is under **Display**, together with **All pages**: all pages one below the other, see [Images and files](/media-and-files#images-files-and-embeds). {since=0.17.2} Files that were in a document before stay compact.
+Newly uploaded files – PDFs, 3D and CAD files, HTML files, spreadsheets, presentations and text documents – take the full width of a document, with the same border, corners and spacing as pictures, so a page stays calm and uniform. If you prefer the small card, choose **Compact** in the file's block menu; choosing **Compact** again makes it wide again. For PDFs this is under **Display**, together with **All pages**: all pages one below the other, see [Images and files](/media-and-files#images-files-and-embeds). {since=0.18.0} Files that were in a document before stay compact.
 
 ## Expand images and diagrams {since=0.14.2}
 
@@ -46,7 +46,7 @@ Flowplan opens technical drawings in **DXF** and **DWG** format (AutoCAD and man
 
 ## HTML files {since=0.11.0}
 
-Open an **HTML file** with **Open preview** – in documents, **Media**, files properties and published pages. The preview is isolated: **scripts and external content are switched off**, and the page cannot reach your data; embedded pictures and its own styles are shown. **Run scripts** runs them isolated, without network; `FLOWPLAN_HTML_PREVIEW_SCRIPTS=0` hides it. {since=0.11.1} **Always allow for this file** remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under **Settings → Security check → HTML files with scripts**. This never applies to share links, published pages or instances with scripts switched off. <kbd>Tab</kbd> takes you into the preview, where the arrow keys scroll it; <kbd>⇧</kbd> <kbd>Tab</kbd> leads back. {since=0.17.2} Up to 5 MB (`FLOWPLAN_HTML_PREVIEW_MB`); a download opened in a browser is not protected.
+Open an **HTML file** with **Open preview** – in documents, **Media**, files properties and published pages. The preview is isolated: **scripts and external content are switched off**, and the page cannot reach your data; embedded pictures and its own styles are shown. **Run scripts** runs them isolated, without network; `FLOWPLAN_HTML_PREVIEW_SCRIPTS=0` hides it. {since=0.11.1} **Always allow for this file** remembers that in your account: the file then opens with its scripts running on all your devices (just as isolated), while others are still asked. If the file changes, Flowplan asks again; untick the box to forget it. You see and clear your list under **Settings → Security check → HTML files with scripts**. This never applies to share links, published pages or instances with scripts switched off. <kbd>Tab</kbd> takes you into the preview, where the arrow keys scroll it; <kbd>⇧</kbd> <kbd>Tab</kbd> leads back. {since=0.18.0} Up to 5 MB (`FLOWPLAN_HTML_PREVIEW_MB`); a download opened in a browser is not protected.
 
 ## Spreadsheets {since=0.11.0}
 
