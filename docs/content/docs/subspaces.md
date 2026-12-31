@@ -21,7 +21,7 @@ In der Seitenleiste steht ein Unterbereich als Ordner mit der Zahl seiner Seiten
 
 Gibst du einem Unterbereich unter **⋯ → Bereich bearbeiten …** ein Symbol oder eine Farbe, steht es überall statt des Ordners: in der Seitenleiste, im Tab, im Kopf seiner Übersichtsseite und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber. {since=0.13.2}
 
-Zeig einen Unterbereich in seinen Einstellungen unter **Lesen und Bibliothek** als [Bibliothek](/library#regale-in-einem-bereich-sammeln), und ein Klick auf seinen Namen öffnet sein Regal statt der Übersichtsseite. So sammelst du viele Regale in einem Bereich. {since=0.17.2}
+Zeig einen Unterbereich in seinen Einstellungen unter **Lesen und Bibliothek** als [Bibliothek](/library#regale-in-einem-bereich-sammeln), und ein Klick auf seinen Namen öffnet sein Regal statt der Übersichtsseite. So sammelst du viele Regale in einem Bereich. {since=0.18.0}
 
 > [!TIP]
 > Ein Unterbereich in einem Unterbereich öffnet sich mit einem Klick auf seinen Namen als eigene Übersichtsseite. Wie einen Ordner auf- und zuklappen kannst du ihn in der Seitenleiste mit dem Pfeil davor – dann stehen seine Seiten und Unterbereiche direkt darunter.
@@ -39,7 +39,7 @@ Das Menü öffnest du mit einem Rechtsklick auf den Unterbereich, mit **⋯** an
 - **Link kopieren**, [Offline behalten](/what-works-offline#offline-behalten), **Als Markdown exportieren …** und **Im Web veröffentlichen …** ([einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)) {since=0.16.0}
 - **Löschen** (für alle, die ihn verwalten), mit derselben Rückfrage wie unten
 
-## In einen anderen Bereich verschieben {since=0.17.2}
+## In einen anderen Bereich verschieben {since=0.18.0}
 
 Unter **⋯ → Bereich bearbeiten … → Allgemein → Übergeordneter Bereich** legst du einen Bereich in einen anderen, einen Unterbereich in einen anderen übergeordneten Bereich oder mit **Kein übergeordneter Bereich** auf die oberste Ebene. Seiten und Unterbereiche ziehen mit. Zur Wahl stehen nur Bereiche, in denen du bearbeiten darfst und in die er passt: höchstens drei Ebenen tief, nicht verschlüsselt, nicht er selbst und nichts darunter. Verschieben darf, wer den Bereich verwaltet und sieht; aus einem privaten Bereich hinaus nur, wer auch diesen verwaltet.
 

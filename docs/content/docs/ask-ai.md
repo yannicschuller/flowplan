@@ -71,7 +71,7 @@ Angezeigt wird nur, was du lesen darfst – keine privaten Bereiche anderer, kei
 
 Unter einer Seite klappt der Pfeil vor **Verwandte Seiten · 3** die Liste zu und wieder auf, wie bei **Nicht verlinkte Erwähnungen**. Offen ist der Standard; Flowplan merkt sich deine Wahl für alle Seiten in deinem Konto, auf allen Geräten. Unter den Eigenschaften eines Eintrags gilt die Wahl je Datenbank. {since=0.15.0}
 
-## Rückverweise filtern und ordnen {since=0.17.2}
+## Rückverweise filtern und ordnen {since=0.18.0}
 
 Unter **Einstellungen → Darstellung & Sprache → Verwandte Seiten und Rückverweise** legst du fest, was **Verwandte Seiten**, **Verlinkt von** (bei Einträgen **Verknüpft von**) und **Nicht verlinkte Erwähnungen** zeigen. Die Wahl gilt für dein Konto auf allen Geräten; ohne Änderung bleibt alles wie bisher.
 

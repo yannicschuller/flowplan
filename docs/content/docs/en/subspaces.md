@@ -21,7 +21,7 @@ In the sidebar a sub-space shows as a folder with the number of its pages, its p
 
 Give a sub-space an icon or a colour under **⋯ → Edit space …** and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}
 
-Show a sub-space as a [library](/library#gather-shelves-in-one-space) in its settings under **Reading and library**, and a click on its name opens its shelf instead of the overview page. That way you gather many shelves in one space. {since=0.17.2}
+Show a sub-space as a [library](/library#gather-shelves-in-one-space) in its settings under **Reading and library**, and a click on its name opens its shelf instead of the overview page. That way you gather many shelves in one space. {since=0.18.0}
 
 > [!TIP]
 > A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below.
@@ -39,7 +39,7 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 - **Copy link**, [Keep offline](/what-works-offline#keep-offline), **Export as Markdown …** and **Publish on the web …** ([publish a whole space](/publishing#publish-a-whole-space)) {since=0.16.0}
 - **Delete** (for whoever manages it), with the same question as below
 
-## Move into another space {since=0.17.2}
+## Move into another space {since=0.18.0}
 
 Under **⋯ → Edit space … → General → Parent space** you put a space into another one, a sub-space into another parent, or with **No parent space** at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.
 

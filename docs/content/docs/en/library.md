@@ -12,7 +12,7 @@ For knowledge with hundreds of pages – handbooks, policies, documentation – 
 
 For documentation with hundreds of pages, show a space as a **library**: `…` next to the space → **Edit space …** → **Show as library**. There is no second structure: the pages at the top of the space are the **books**, their sub-pages the **chapters**, and theirs the **pages**.
 
-- **Sidebar:** the space stays collapsed. A click on its name opens the library, the arrow in front of it expands and collapses the page tree, to reorder pages. {since=0.17.2}
+- **Sidebar:** the space stays collapsed. A click on its name opens the library, the arrow in front of it expands and collapses the page tree, to reorder pages. {since=0.18.0}
 - **Overview:** every book is a tile with icon, cover, number of pages and last edit, in the order of the page tree. A click shows the table of contents with collapsible chapters, **Start reading** and **Continue reading** (the page of the book you opened last).
 - **Reading:** above every page you see its book and chapter and arrows to the previous and next page in reading order; at the bottom **Next** leads on.
 - **Search:** the library's search field searches only this space.
@@ -20,7 +20,7 @@ For documentation with hundreds of pages, show a space as a **library**: `…` n
 
 You see only pages you may see; journal days are not part of the library. Through the API, `space.update` with `library` switches the view, and `GET /api/spaces/{spaceId}/library` returns the books and chapters.
 
-## Gather shelves in one space {since=0.17.2}
+## Gather shelves in one space {since=0.18.0}
 
 A [sub-space](/subspaces) can be a library too. That way many shelves sit together inside one space in the sidebar, for example "Libraries":
 
@@ -84,7 +84,7 @@ Below each hit you see its way: shelf › book › chapter. For titles, whole an
 
 You find only what you would find anyway: the library uses the search index and the same permission checks as the normal search.
 
-## Book or shelf in a page {since=0.17.2}
+## Book or shelf in a page {since=0.18.0}
 
 `/shelf` or `/book` inserts the block **Book or shelf** into a page: the library's navigation inside the text, for example at the top of every page of a chapter or on a start page. The gear at the top right of the block opens two settings:
 

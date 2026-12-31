@@ -14,7 +14,7 @@ Ein Link auf eine Seite, einen Eintrag oder einen Block (aus `/Seite`, `@` oder 
 
 Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter **Verlinkt von** (Seiten) bzw. **Verknüpft von** (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.
 
-Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste ein und aus, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Das gilt für alle Seiten und Geräte. {since=0.15.0} [Filtern, gruppieren, als Block](/ask-ai#rueckverweise-filtern-und-ordnen) {since=0.17.2}
+Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste ein und aus, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Das gilt für alle Seiten und Geräte. {since=0.15.0} [Filtern, gruppieren, als Block](/ask-ai#rueckverweise-filtern-und-ordnen) {since=0.18.0}
 
 Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.
 
@@ -34,7 +34,7 @@ Ein Satz kann den aktuellen Wert einer Eigenschaft zeigen. Such den Eintrag mit 
 
 Ändert sich der Eintrag, folgt der Text. Ein Klick öffnet den Eintrag. Jede Person sieht den Wert mit ihren Rechten; wer ihn nicht lesen darf, sieht **Nicht verfügbar**, ebenso alle auf veröffentlichten Seiten und über Freigabelinks. Exporte enthalten den Wert, den du gerade siehst; Sicherungen und Git behalten den Verweis. Nicht dabei sind Dateien, verschlüsselte Bereiche, Kommentare, Chat und Whiteboards.
 
-Im Text eines Eintrags findet `@` auch dessen eigene Eigenschaften, unter **Dieser Eintrag**, sobald du zu tippen beginnst. Oder tipp `{{Name der Eigenschaft}}`: Daraus wird der Wert, Rückgängig holt den Text zurück. Unbekannte Namen bleiben stehen. [Vorlagen](/templates#platzhalter) nutzen `{{…}}` anders. {since=0.17.2}
+Im Text eines Eintrags findet `@` auch dessen eigene Eigenschaften, unter **Dieser Eintrag**, sobald du zu tippen beginnst. Oder tipp `{{Name der Eigenschaft}}`: Daraus wird der Wert, Rückgängig holt den Text zurück. Unbekannte Namen bleiben stehen. [Vorlagen](/templates#platzhalter) nutzen `{{…}}` anders. {since=0.18.0}
 
 Begriffe, die sich von selbst erklären, ohne verlinkt zu sein: [Vokabular](/vocabulary). {since=0.17.0}
 
@@ -117,7 +117,7 @@ Das Netz-Symbol unten in der Seitenleiste (oder `> graph` in der Schnellsuche) z
 - **Journaltage** steuert die Tage von [Journalen](/journal): **ausblenden**, **je Monat ein Punkt** (Standard; der Punkt sammelt die Links aller Tage des Monats, ein Klick öffnet das Journal) oder **einzeln zeigen**.
 - Als Verbindung zählen Links auf Seiten und Einträge (auch aus dem Text eines Eintrags), eingebettete Seiten und Whiteboards, verknüpfte Datenbanken und synchronisierte Blöcke. Der Graph zeigt nur, was du sehen darfst.
 
-### Nur bestimmte Bereiche oder Datenbanken {since=0.17.2}
+### Nur bestimmte Bereiche oder Datenbanken {since=0.18.0}
 
 - **Zeigen** grenzt den Graph auf Bereiche (samt Unterbereichen) und Datenbanken ein, auch mehrere zugleich. Eine gewählte Datenbank zeigt auch Einträge ohne Links, solange **Seiten ohne Verbindung** an ist. **Direkt Verlinktes mitzeigen** ergänzt, was daran hängt.
 - **Relationen verbinden** zeichnet Relationen zwischen Einträgen als gebogene Strichpunktlinien, etwa von einer Figur zu ihrem Ort. Wähl dafür beide Datenbanken oder nimm direkt Verlinktes dazu.

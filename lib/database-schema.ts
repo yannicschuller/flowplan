@@ -77,7 +77,7 @@ export const field = z.object({
       "Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.",
     ),
   // "Bei den Unterseiten zeigen" (#2013, lib/linked-sub-pages.ts).
-  showWithSubPages: z.boolean().optional().describe("Since 0.17.2, relations: also list the linked records below the record's sub-pages"),
+  showWithSubPages: z.boolean().optional().describe("Since 0.18.0, relations: also list the linked records below the record's sub-pages"),
   relationField: z.string().optional(),
   rollupField: z.string().optional(),
   aggregate: z.enum(rollupAggregates).optional(),
@@ -123,7 +123,7 @@ export const field = z.object({
   requiredWhen: filterGroupSchema
     .optional()
     .describe(
-      "Since 0.17.2 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save.",
+      "Since 0.18.0 (#1953), with `required: true`: the property is required only in the records that match these conditions, a filter group as in a view's `filterGroup`. `field` is another property of the same database whose value is stored in the record (not formulas, rollups and other computed ones); such conditions, and those without a value, are left out. A rule on a property you may not see is not sent to you, does not apply to your changes and stays as it is when you save.",
     ),
   // "Als Symbol" (#1079, lib/cell-links.ts): URL properties and formulas
   // with the format "Link" show an icon instead of the address.
@@ -180,7 +180,7 @@ export const view = z
       .string()
       .uuid()
       .optional()
-      .describe("Since 0.17.2 (#2004): the record template (`rowTemplates`) that \"New\" uses in this view instead of the database's default template. A template that no longer exists counts as none."),
+      .describe("Since 0.18.0 (#2004): the record template (`rowTemplates`) that \"New\" uses in this view instead of the database's default template. A template that no longer exists counts as none."),
     tree: z.boolean().optional(),
     wip: z
       .record(z.string().max(2000), z.object({ max: z.number().int().min(1).max(999), lock: z.boolean().optional() }))

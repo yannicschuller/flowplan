@@ -53,7 +53,7 @@ A record can hold pages of its own, such as notes and flowcharts:
 - **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record.
 - **Every page type** {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in its document lands there too.
 - **Adjust layout → Position of sub-pages** {since=0.11.4}: **Above the content** shows them right below the properties, before the document – everywhere, shared records too.
-- **Linked records too** {since=0.17.2}: switch on **Show with the sub-pages** in a [relation's](/properties-and-formulas#relations) settings. Its records then follow the sub-pages, foldable under the property's name. They stay in their database with their own permissions; the relation decides what is listed. **Only unlinked** in the [sub-page list](/pages-and-spaces) counts too.
+- **Linked records too** {since=0.18.0}: switch on **Show with the sub-pages** in a [relation's](/properties-and-formulas#relations) settings. Its records then follow the sub-pages, foldable under the property's name. They stay in their database with their own permissions; the relation decides what is listed. **Only unlinked** in the [sub-page list](/pages-and-spaces) counts too.
 - Move existing pages there with **Page actions → Move** (database as parent, then **Below record**) or drag them onto the record's sub-pages or the record in the sidebar, several at once too.
 - In the **sidebar**, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.
 - Sub-pages follow the **record's permissions**: a private record hides them too, a read-only one makes them read-only for editors. Adding or moving pages there needs edit rights on the record.
@@ -123,7 +123,7 @@ Every view has its own settings:
 
 - **Filters** with AND/OR groups; for date fields also relative periods ("this week", "last 30 days") that update every day. On people, the value **Me** stands for whoever views the view – so “My tickets” shows everyone their own. {since=0.14.3}
 - **Moving dates:** “before Today” shows everything overdue; “Today minus N days” or “Start of the week” work too. {since=0.17.1}
-- **Rollups of records:** choose them from a list, as for a relation. {since=0.17.2}
+- **Rollups of records:** choose them from a list, as for a relation. {since=0.18.0}
 - **Dates and time zone:** on **Created at**, **Edited at** and dates with a time, date comparisons count the day in the filter's time zone (your browser's at first, changeable). Dates without a time stay calendar days. Automation conditions work the same.
 - **Sorting** by several properties. People and sprints sort by name, relations by the linked record's title.
 - **Grouping** by almost any property (not files or checklists), up to five levels in tables and lists; boards show the second as rows (swimlanes).
