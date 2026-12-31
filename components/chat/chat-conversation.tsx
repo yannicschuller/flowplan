@@ -200,7 +200,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   const bottom = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastTop = useRef(0);
-  const anchor = useRef<{ first?: string; at: ReturnType<typeof reading> } | null>(null);
+  const anchor = useRef<{ answers: number; at: ReturnType<typeof reading> } | null>(null);
   // Newer messages were still to load; something was written meanwhile.
   const behind = useRef(false);
   const toEnd = useRef(false);
@@ -223,7 +223,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     behind.current = conv.hasNewer;
     if (anchor.current) {
       // Newer messages came before the older ones: the place is still to keep.
-      if (conv.messages[0]?.id === anchor.current.first) return;
+      if (conv.olderAnswers === anchor.current.answers) return;
       // By the message, not by the list's height: newer ones can come along,
       // and a browser may have kept the place already.
       const { at } = anchor.current;
@@ -253,7 +253,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       return;
     }
     if (atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [conv.messages, conv.loaded, conv.hasNewer, channelId, target, newSince]);
+  }, [conv.messages, conv.loaded, conv.hasNewer, conv.olderAnswers, channelId, target, newSince]);
   // Pictures and link previews get their height only once they are there,
   // the box a smaller one with the keyboard: the end stays in view then too.
   const count = conv.messages.length;
@@ -269,23 +269,19 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   }, [conv.loaded, channelId, count]);
   // Older pages while the top is near.
   const [olderComing, setOlderComing] = useState(false);
+  useEffect(() => setOlderComing(false), [conv.olderAnswers, conv.loaded]);
   const live = useLiveWhen(conv.loaded && !olderComing);
-  const first = useRef<string | undefined>(undefined);
-  first.current = conv.messages[0]?.id;
+  const answers = useRef(0);
+  answers.current = conv.olderAnswers;
   useEffect(() => {
     const el = top.current,
       box = list.current;
     if (!el || !box || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting || !conv.hasOlder) return;
-        anchor.current = { first: first.current, at: reading(box) };
+        if (!entry.isIntersecting || !conv.loadOlder()) return;
+        anchor.current = { answers: answers.current, at: reading(box) };
         setOlderComing(true);
-        void conv.loadOlder().then(() => {
-          setOlderComing(false);
-          // Nothing came: no place to keep.
-          requestAnimationFrame(() => (anchor.current = null));
-        });
       },
       { root: box, rootMargin: "300px 0px 0px 0px" },
     );
