@@ -10245,7 +10245,7 @@
     "– Konflikte zeigt die Übersicht an: Gehört die Kombination schon zu einer anderen Aktion, fragt sie nach (Trotzdem verwenden nimmt sie der anderen Aktion weg). Kollidiert sie mit einem Kürzel des Editors (etwa ⌘ B für Fett) oder behält der Browser sie meist für sich (etwa ⌘ W), steht ein Hinweis darunter.",
     "– Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, × entfernt ihr Kürzel ganz, Alle zurücksetzen stellt alle Vorgaben wieder her. Eigene Kürzel sind mit Eigene markiert.",
     "– Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.",
-    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}",
+    "Bei Arbeitsbereich 1–9 öffnen, Favorit 1–9 öffnen und Tab 1–9 (Desktop-App) änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens ⌘, ⌃ oder ⌥ muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ⌃ ⇧ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}",
     "Beim Ändern wird ein Buchstabe oder eine Ziffer zur Tastenfolge, wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}",
     "In der iPad-App mit Hardware-Tastatur listet das iPad die Kürzel mit ⌘, ⌃ oder ⌥ – auch deine eigenen –, wenn du ⌘ hältst.",
     "Die Übersicht zeigt die Tasten so, wie sie auf deinem Gerät heißen: auf dem Mac ⌘ und ⌥, sonst Ctrl und Alt. Über die API speichert der Befehl shortcuts.save dieselben Einstellungen (siehe API und Webhooks)."
@@ -10427,6 +10427,15 @@
   {
    "slug": "keyboard-shortcuts",
    "page": "Tastenkürzel",
+   "heading": "In einer Tabelle",
+   "anchor": "in-einer-tabelle",
+   "paragraphs": [
+    "Die Pfeiltasten, Pos1 und Ende bewegen dich zwischen den Zellen, mit ⌘ Pos1/Ende zum ersten oder letzten Eintrag. Enter oder F2 bearbeitet die Zelle, die Leertaste hakt eine Checkbox ab."
+   ]
+  },
+  {
+   "slug": "keyboard-shortcuts",
+   "page": "Tastenkürzel",
    "heading": "Im geöffneten Eintrag",
    "anchor": "im-geoeffneten-eintrag",
    "paragraphs": [
@@ -10476,7 +10485,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "Auf der Fläche eines Workflows: Tab zwischen Knoten, Pfeiltasten verschieben, Enter öffnet das Panel, A hängt einen Knoten an, C verbindet, Entf löscht, Strg+D dupliziert, L wechselt zur Liste, F passt die Ansicht ein. Die Übersicht steht unter Workflows → Tastatur."
+    "Alle Tasten auf der Fläche eines Workflows stehen unter Workflows → Tastatur."
    ]
   },
   {
@@ -33131,9 +33140,9 @@
    "anchor": "your-own-shortcuts",
    "paragraphs": [
     "? (outside text fields), ⌘ /, Keyboard shortcuts in the help menu of the ? at the bottom of the sidebar {since=0.13.0} or Show keyboard shortcuts under Settings → Appearance & language → Editor open the overview. Under Everywhere, every action has a Change button: press the new combination after it – Esc cancels. The combination applies at once and for your account on all devices and browsers.",
-    "The search field at the top of the overview filters as you type, by action name or by keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
+    "The search field at the top filters by action name or keys – Ctrl, Cmd and ⌘ count as the same key, as do Shift/⇧ and Alt/Option/⌥; Esc clears the field first.",
     "– The arrow resets an action to its default, × removes its shortcut altogether, Reset all restores every default. Your own shortcuts are marked Custom.",
-    "– The shortcuts of the editor, page tree, presentations and split view are fixed and listed for reference.",
+    "– The shortcuts of the editor, page tree, presentations and split view are fixed.",
     "For Open workspace 1–9, Open favourite 1–9 and Tab 1–9 (desktop app), hold the new keys and press any digit. {since=0.14.1}",
     "When changing a shortcut, a letter or digit becomes a key sequence if you press a second key right away; otherwise it counts on its own. {since=0.14.0}",
     "In the iPad app with a hardware keyboard, holding ⌘ lists the shortcuts with ⌘, ⌃ or ⌥, your own included.",
@@ -33316,6 +33325,15 @@
   {
    "slug": "keyboard-shortcuts",
    "page": "Keyboard shortcuts",
+   "heading": "In a table",
+   "anchor": "in-a-table",
+   "paragraphs": [
+    "The arrow keys, Home and End move between the cells, ⌘ Home/End to the first or last record. Enter or F2 edits the cell, Space ticks a checkbox."
+   ]
+  },
+  {
+   "slug": "keyboard-shortcuts",
+   "page": "Keyboard shortcuts",
    "heading": "In an open record",
    "anchor": "in-an-open-record",
    "paragraphs": [
@@ -33365,7 +33383,7 @@
    "heading": "Workflows",
    "anchor": "workflows",
    "paragraphs": [
-    "On a workflow's canvas: Tab between nodes, arrow keys move, Enter opens the panel, A appends a node, C connects, Delete deletes, Ctrl+D duplicates, L switches to the list, F fits the view. The overview is under Workflows → Keyboard."
+    "All keys on a workflow's canvas are listed under Workflows → Keyboard."
    ]
   },
   {

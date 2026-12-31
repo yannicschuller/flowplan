@@ -11,7 +11,7 @@
 // Keys as in the other cell editors: Enter in a field saves and closes,
 // Escape closes without saving, Tab past the last control (Shift+Tab before
 // the first) saves and goes on from the cell. A click elsewhere saves and
-// closes. The focus goes back to the row after Enter and Escape.
+// closes. The focus goes back to the cell after Enter and Escape (#2033).
 //
 // On phones (SHEET_MEDIA, the table a view shows there on request, #1013)
 // the popover is a sheet along the bottom edge with the property's name on
@@ -124,18 +124,12 @@ export function CellPopover({
     if (placed) box.current?.querySelector<HTMLElement>("input, button, select")?.focus({ preventScroll: true });
   }, [placed]);
   useEffect(() => () => clearTimeout(blurTimer.current), []);
-  const row = () => anchor.current?.closest<HTMLElement>("tr") ?? null;
   // Back keeps what was typed, as a press elsewhere does.
   useBackLayer(true, () => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && box.current?.contains(active)) active.blur();
     close();
   });
-  // Back to the row (it takes ↑/↓ and Enter, components/database-view.tsx).
-  const toRow = () => {
-    const r = row();
-    if (r) requestAnimationFrame(() => r.isConnected && r.focus({ preventScroll: true }));
-  };
   // The control before or after the cell in the page, for Tab.
   const besideCell = (back: boolean) => {
     const cell = anchor.current?.closest("td") ?? anchor.current;
@@ -145,7 +139,7 @@ export function CellPopover({
     return back ? all.filter((el) => !after.includes(el)).at(-1) ?? null : after[0] ?? null;
   };
   const keyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // The table's keys (↑/↓ between rows, Enter opens the record) and the
+    // The table's keys (arrows between the cells, Enter edits one) and the
     // page's shortcuts stay out of the editor.
     e.stopPropagation();
     if (e.nativeEvent.isComposing) return;
@@ -153,15 +147,16 @@ export function CellPopover({
     if (e.key === "Escape") {
       e.preventDefault();
       discarded.current = true;
+      const cell = anchor.current?.closest("td");
       close();
-      toRow();
+      if (cell) requestAnimationFrame(() => document.activeElement === document.body && cell.focus({ preventScroll: true }));
     } else if (e.key === "Enter" && target instanceof HTMLInputElement) {
       e.preventDefault();
       // A date that cannot be read stays open with its message.
       if (box.current?.querySelector('[aria-invalid="true"]')) return;
       // Leaving the editor saves it (its blur); then it closes.
-      const r = row();
-      if (r) r.focus({ preventScroll: true });
+      const cell = anchor.current?.closest("td");
+      if (cell) cell.focus({ preventScroll: true });
       else target.blur();
       close();
     } else if (e.key === "Tab") {

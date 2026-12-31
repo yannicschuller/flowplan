@@ -71,7 +71,7 @@ Das Suchfeld oben in der Übersicht filtert nach Aktion oder Tasten – <kbd>Str
 - Der Pfeil setzt eine Aktion auf ihre Vorgabe zurück, **×** entfernt ihr Kürzel ganz, **Alle zurücksetzen** stellt alle Vorgaben wieder her. Eigene Kürzel sind mit **Eigene** markiert.
 - Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.
 
-Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}
+Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. {since=0.14.1}
 
 Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}
 
@@ -221,6 +221,10 @@ Auf dem Griff ⋮⋮ eines Eintrags (Tabelle, Liste, Feed, Board, Galerie, Sprin
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Eintrag sofort eine Stelle nach oben/unten |
 | <kbd>Enter</kbd> | (nicht angehoben) Dialog **Eintrag verschieben** öffnen |
 
+### In einer Tabelle {since=0.17.2}
+
+Die Pfeiltasten, <kbd>Pos1</kbd> und <kbd>Ende</kbd> bewegen dich zwischen den Zellen, mit <kbd>⌘</kbd> <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum ersten oder letzten Eintrag. <kbd>Enter</kbd> oder <kbd>F2</kbd> bearbeitet die Zelle, die <kbd>Leertaste</kbd> hakt eine Checkbox ab.
+
 ### Im geöffneten Eintrag {since=0.15.0}
 
 | Kürzel | Wirkung |
@@ -258,7 +262,7 @@ In einer Text-Eigenschaft (Tabellenzelle, Eintrag; siehe [Formatierter Text](/da
 
 ## Workflows
 
-Auf der Fläche eines [Workflows](/workflows): <kbd>Tab</kbd> zwischen Knoten, Pfeiltasten verschieben, <kbd>Enter</kbd> öffnet das Panel, <kbd>A</kbd> hängt einen Knoten an, <kbd>C</kbd> verbindet, <kbd>Entf</kbd> löscht, <kbd>Strg</kbd>+<kbd>D</kbd> dupliziert, <kbd>L</kbd> wechselt zur Liste, <kbd>F</kbd> passt die Ansicht ein. Die Übersicht steht unter [Workflows → Tastatur](/workflows#tastatur).
+Alle Tasten auf der Fläche eines Workflows stehen unter [Workflows → Tastatur](/workflows#tastatur).
 
 ## In dieser Dokumentation
 
