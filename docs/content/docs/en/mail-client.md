@@ -67,7 +67,7 @@ Right-clicking a mail in the list (on phones long press, then **More**; context 
 
 On phones, long-press a mail, tap others. Below: **Move**, **More**, **Delete**. Back ends the selection.
 
-See also: [Website icons](/mail-privacy#website-icons-beside-messages).
+See also: [new mail while locked](/mail-privacy#new-mail-checked-by-the-server), [Website icons](/mail-privacy#website-icons-beside-messages).
 
 ## Conversations {since=0.16.0}
 

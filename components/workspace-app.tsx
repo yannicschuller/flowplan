@@ -415,7 +415,7 @@ import { Archive, ArrowsClockwise, ArrowsDownUp, BellRinging, Books, Broom, Chat
 import { ARRANGE_BLOCKS_EVENT } from "@/lib/block-arrange";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { parseMailHash, samePlace, type MailPlace } from "@/lib/mail-app/route";
-import { useMailUnread } from "@/lib/mail-unread";
+import { useMailUnread, useServerMailUnread } from "@/lib/mail-unread";
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { useActivityReport } from "./activity-report";
 import { parseMeetingHash, parseMeetingJoinHash } from "./scheduling/meeting-format";
@@ -4283,7 +4283,9 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (mailOff) void (window as { FlowplanApp?: { mailWatch?: { unwatchAll?(): Promise<unknown> } } }).FlowplanApp?.mailWatch?.unwatchAll?.();
   }, [mailOff]);
-  // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts).
+  // Unread mail in the inboxes, once the mail client is unlocked (lib/mail-unread.ts);
+  // while locked the server's count of accounts it checks (#1981).
+  useServerMailUnread((mailShown && mailBoot?.fetch) || null);
   const mailUnread = useMailUnread();
   const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown, mail: mailShown }), [chatShown, calendarShown, tasksTabShown, mailShown]);
   // What the mail client gets from the workspace (components/mail/use-mail.ts):

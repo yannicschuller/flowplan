@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Mail: Auf Wunsch sieht der Server je Konto nach neuen Mails, auch solange Mail gesperrt ist, und speichert neue Anhänge in deinem privaten Bereich. Standard: aus.",
+  "en": "Mail: if you want, the server checks an account for new mail, even while Mail is locked, and saves new attachments in your private space. Off by default.",
+  "fr": "Mail : si vous le souhaitez, le serveur vérifie les nouveaux e-mails d’un compte, même lorsque le mail est verrouillé, et enregistre les nouvelles pièces jointes dans votre espace privé. Désactivé par défaut.",
+  "zh": "邮件：您可以让服务器检查某个账户的新邮件，即使邮件已锁定，并将新附件保存到您的私人空间。默认关闭。",
+  "issues": [
+    1981
+  ]
+}

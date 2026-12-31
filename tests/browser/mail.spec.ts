@@ -1200,3 +1200,74 @@ test("mail: an account collapsed to its chosen folders, the open one always ther
     mailClientOff();
   }
 });
+
+// The server's side runs in tests/mail-fetch.test.ts: here its answers are
+// given, since this server does not know the fake mail server's certificate.
+test("mail: checked by the server – off by default, the sign-in of one account handed over, its count at the locked tab (#1981)", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The settings are the same dialog on the phone.");
+  test.setTimeout(180_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-fetch.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    type Body = { action: string; accountId: string; host?: string; user?: string; password?: string; on?: boolean; workspaceId?: string };
+    const sent: Body[] = [];
+    let account: { accountId: string; state: string; unread: number; checkedAt: number; attachments: boolean; note: string | null; folder: object | null } | null = null;
+    await page.route("**/api/mail/fetch", async (route) => {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON() as Body;
+        sent.push(body);
+        if (body.action === "on") account = { accountId: body.accountId, state: "ok", unread: 7, checkedAt: Date.now(), attachments: false, note: null, folder: null };
+        if (body.action === "attachments" && account) account = { ...account, attachments: !!body.on, folder: body.on ? { id: "f", title: "Mail-Anhänge" } : null };
+        if (body.action === "off") account = null;
+      }
+      await route.fulfill({ json: { accounts: account ? [account] : [] } });
+    });
+    // The workspace's own answer names the same accounts.
+    await page.route("**/api/bootstrap*", async (route) => {
+      const response = await route.fetch();
+      if (response.status() !== 200) return route.fulfill({ response });
+      const boot = await response.json();
+      if (boot.instance?.mailClient?.fetch) boot.instance.mailClient.fetch = account ? [{ accountId: account.accountId, unread: account.unread, checkedAt: account.checkedAt }] : [];
+      await route.fulfill({ response, json: boot });
+    });
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
+    await page.getByRole("button", { name: "Mail-Einstellungen" }).first().click();
+    const settings = page.getByRole("dialog", { name: "Mail-Einstellungen" });
+    const check = settings.getByLabel("Auf dem Server nach neuen Mails sehen");
+    const attachments = settings.getByLabel("Anhänge auf dem Server speichern");
+    await expect(check).toBeEnabled();
+    await expect(check).not.toBeChecked();
+    await expect(attachments).toHaveCount(0);
+    await expect(settings.getByText("Er und wer ihn betreibt können das Postfach dann lesen.")).toBeVisible();
+    expect(sent).toEqual([]);
+    await check.click();
+    await expect(check).toBeChecked();
+    expect(sent.map(({ action, host: h, user, password }) => ({ action, host: h, user, password }))).toEqual([{ action: "on", host, user: `anna@${host}`, password: PASSWORD }]);
+    await attachments.click();
+    await expect(attachments).toBeChecked();
+    await expect(settings.getByText("Ordner „Mail-Anhänge“")).toBeVisible();
+    expect(sent.at(-1)).toMatchObject({ action: "attachments", on: true });
+
+    // Locked, the browser's own last count stays; a newer check replaces it.
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    const tab = page.getByRole("tab", { name: "Mail" });
+    await expect(tab).toContainText(/, \d ungelesen/);
+    const before = await tab.textContent();
+    // The lock sits in the mail tab's sidebar.
+    await tab.click();
+    await page.getByRole("button", { name: "Mail sperren" }).click();
+    await expect(page.getByRole("heading", { name: "Mail entsperren" })).toBeVisible();
+    // The open tab shows no count of its own.
+    await page.getByRole("tab", { name: "Seiten" }).click();
+    await expect(tab).toHaveText(before!);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});

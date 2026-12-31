@@ -53,6 +53,15 @@ const exact: Record<string, string> = {
   "Der Server kann sich hier nicht selbst neu starten. Bitte den Container oder Dienst neu starten.": "The server cannot restart itself here. Please restart the container or service.",
   // The mail client (docs/specs/mail.md, lib/mail-client-config.ts, lib/mail-vault-server.ts).
   "Der Mail-Client ist für dieses Konto nicht verfügbar.": "The mail client is not available for this account.",
+  // Mail checked by the server (#1981, lib/mail-fetch.ts).
+  "Der Mailserver hat die Anmeldung abgelehnt.": "The mail server refused the sign-in.",
+  "Das Zertifikat des Mailservers wurde abgelehnt.": "The mail server's certificate was refused.",
+  "Der Flowplan-Server darf sich mit diesem Mailserver nicht verbinden.": "The Flowplan server may not connect to this mail server.",
+  "Der Mailserver ist vom Flowplan-Server aus nicht erreichbar.": "The Flowplan server cannot reach the mail server.",
+  "Das Mail-Limit ist gerade ausgeschöpft. Bitte später erneut versuchen.": "The mail limit is used up right now. Please try again later.",
+  "Der Mail-Abruf auf dem Server ist auf dieser Instanz ausgeschaltet.": "Checking mail on the server is switched off on this instance.",
+  "Mehr Mailkonten kann der Server nicht abrufen.": "The server cannot check more mail accounts.",
+  "Schalte zuerst den Mail-Abruf auf dem Server ein.": "Switch on checking for new mail on the server first.",
   "Website-Symbole neben Mails sind bei dir ausgeschaltet.": "Website icons beside messages are switched off for you.",
   "KI für Mail ist auf dieser Instanz ausgeschaltet.": "AI for mail is switched off on this instance.",
   "Der Mail-Tresor ist zu groß.": "The mail vault is too large.",

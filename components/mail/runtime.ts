@@ -51,7 +51,8 @@ import { refreshAccessToken, needsRefresh, type TokenSet } from "@/lib/mail/oaut
 import { desktopMailWatch, forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
 import { appMailWatch } from "@/lib/mail-app/app-watch";
 import { RelayError } from "@/lib/mail/transport";
-import { setMailUnread } from "@/lib/mail-unread";
+import { forgetAllServerFetch, forgetServerFetch } from "./server-fetch";
+import { rememberMailUnread, setMailUnread } from "@/lib/mail-unread";
 import {
   emptyContents,
   normalizeAccount,
@@ -344,11 +345,12 @@ export class MailRuntime {
     if (this.snapshot.unread[key] === count) return;
     this.set({ unread: { ...this.snapshot.unread, [key]: count } });
   }
-  // The badge: unread in every account's inbox.
-  inboxUnread() {
-    let total = 0;
-    for (const account of this.snapshot.accounts) total += this.snapshot.unread[unreadKey(account.id, INBOX)] ?? 0;
-    return this.snapshot.phase === "unlocked" ? total : 0;
+  // The badge: unread in every account's inbox; null while locked or before
+  // the first inbox is counted (the server's count shows, lib/mail-unread.ts).
+  inboxUnread(): number | null {
+    if (this.snapshot.phase !== "unlocked") return null;
+    const counts = this.snapshot.accounts.map((account) => this.snapshot.unread[unreadKey(account.id, INBOX)]).filter((n) => n !== undefined);
+    return counts.length ? counts.reduce((sum, n) => sum + n, 0) : null;
   }
   account(id: string) {
     return this.snapshot.accounts.find((a) => a.id === id) ?? null;
@@ -550,6 +552,8 @@ export class MailRuntime {
     // The desktop app forgets the sign-ins it watched (docs/specs/mail.md "Desktop watch").
     await forgetDesktopMailWatch();
     void appMailWatch()?.unwatchAll().catch(() => undefined);
+    // The server deleted the sign-ins it had with the vault (#1981).
+    forgetAllServerFetch();
     await this.clearDeviceCache();
     this.lock();
     this.body = null;
@@ -786,6 +790,8 @@ export class MailRuntime {
     await sharesPost({ action: "create", id, data: await encryptShare(key, id, account), key: await sealMailboxKey(key, identity.publicKey, id) });
     await this.loadShares(false);
     await this.update((c) => ({ ...c, accounts: c.accounts.filter((a) => a.id !== accountId) }));
+    // The server checks only accounts of one person (#1981).
+    await this.endServerFetch(accountId);
     return id;
   }
   async shareCandidates(): Promise<ShareCandidates> {
@@ -887,6 +893,11 @@ export class MailRuntime {
   // waiting to be sent go out first (they were confirmed already).
   lock() {
     this.sendQueue.flush();
+    if (this.snapshot.phase === "unlocked")
+      for (const { id } of this.snapshot.accounts) {
+        const unread = this.snapshot.unread[unreadKey(id, INBOX)];
+        if (unread !== undefined) rememberMailUnread(id, unread);
+      }
     this.generation++;
     this.watchAbort?.abort();
     this.watchAbort = null;
@@ -1015,7 +1026,12 @@ export class MailRuntime {
     await desktopMailWatch()?.disable(id).catch(() => undefined);
     // Not awaited: an app that does not answer must not hold this up.
     void appMailWatch()?.unwatch(id).catch(() => undefined);
+    await this.endServerFetch(id);
     await this.forgetAccount(id);
+  }
+  // Fails without a connection: the next unlock switches it off.
+  private async endServerFetch(id: string) {
+    if (this.boot.fetch) await forgetServerFetch(id).catch(() => undefined);
   }
   // The account's connection, device cache and folders go.
   private async forgetAccount(id: string) {

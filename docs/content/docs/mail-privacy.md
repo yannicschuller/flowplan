@@ -14,8 +14,8 @@ Browser können nicht selbst mit einem Mailserver sprechen. Flowplan leitet die 
 
 | | Für den Server sichtbar |
 | --- | --- |
-| Inhalt der Mails, Betreff, Absender, Empfänger, Anhänge | nein |
-| Passwörter und Anmeldetoken der Mailkonten | nein |
+| Inhalt der Mails, Betreff, Absender, Empfänger, Anhänge | nein, außer die Person lässt [den Server nachsehen](#neue-mails-die-der-server-abruft) |
+| Passwörter und Anmeldetoken der Mailkonten | nein, mit derselben Ausnahme |
 | Dass eine Person den Mail-Client nutzt | ja |
 | Wann eine Verbindung besteht und wie viele Bytes fließen | ja |
 | Mit welchem Mailserver (Hostname) verbunden wird | ja, beim Verbindungsaufbau – im Arbeitsspeicher, nicht pro Person gespeichert |
@@ -38,6 +38,32 @@ In der App für iPhone, iPad und Android (neuer als 1.6.2) schaltest du in den M
 - **Wann sie verschwindet:** wenn du den Haken wegnimmst, das Konto entfernst, den Tresor löschst, dich abmeldest oder das Profil entfernst.
 - **Neues Passwort oder Microsoft:** Die App bekommt die neue Anmeldung, wenn du Mail öffnest und entsperrst. Eine Microsoft-Anmeldung gilt nur etwa einen Tag; danach ruht die Prüfung bis dahin.
 - **Nicht möglich** sind Mailserver mit privater Adresse und mehr als 10 Postfächer pro Gerät.
+
+## Neue Mails, die der Server abruft {since=0.17.2}
+
+Solange Mail gesperrt ist, kann niemand außer dir deine Konten öffnen, deshalb steht am Mail-Tab dann keine Zahl. Möchtest du eine, setze in den Mail-Einstellungen je Konto den Haken bei **Auf dem Server nach neuen Mails sehen** (Standard: aus). Der Server sieht dann etwa alle fünf Minuten im Posteingang nach, und der Tab zeigt die ungelesenen Mails auch, solange Mail gesperrt ist. Sobald du entsperrst, zählt dein Browser wieder selbst.
+
+> [!WARNING]
+> Für dieses eine Konto gibst du damit die Verschlüsselung auf. Der Server bekommt die Anmeldung und könnte damit das ganze Postfach lesen, ebenso wer den Server betreibt. Alle anderen Konten bleiben verschlüsselt im Tresor.
+
+- **Was der Server bekommt:** Mailserver, Benutzername und Passwort des Kontos, aus deinem entsperrten Tresor.
+- **Was er liest:** die Zahl der ungelesenen Mails im Posteingang. Er markiert nichts als gelesen, speichert keine Mails, Betreffs oder Absender und schreibt nichts davon ins Protokoll.
+- **Wie er die Anmeldung aufbewahrt:** verschlüsselt mit dem Schlüssel der Instanz, in der Datenbank und damit auch in Sicherungen. Keine Seite und keine API zeigt sie wieder an, auch dir oder einem Admin nicht.
+- **Wie er sich verbindet:** verschlüsselt, mit geprüftem Zertifikat und nur mit Servern, die das [Relay](#grenzen-des-relays) erlaubt. Diese Daten zählen zu deinem Tageslimit.
+- **Wann die Anmeldung gelöscht wird:** wenn du den Haken wegnimmst, das Konto entfernst oder teilst oder den Tresor löschst, und wenn dein Flowplan-Konto gesperrt, zusammengeführt oder gelöscht wird. Frühere Sicherungen enthalten sie noch. Ändere im Zweifel das Passwort oder widerrufe das App-Passwort beim Anbieter.
+- **Wann es pausiert:** Lehnt der Mailserver die Anmeldung ab, etwa nach einem Passwortwechsel, steht das in den Mail-Einstellungen. Ändere das Passwort im Konto, dann geht es weiter. Ist der Server nicht erreichbar, versucht er es erneut, mit immer größerem Abstand.
+
+Einschalten kannst nur du, in deinem Browser; Admins und API-Tokens können es nicht. Nicht möglich ist es für **geteilte Postfächer** und für Konten mit **Mit Microsoft anmelden**: Microsoft beendet eine solche Anmeldung nach etwa einem Tag und ändert sie bei jeder Nutzung.
+
+Admins verbieten es für die ganze Instanz mit `FLOWPLAN_MAIL_FETCH=off` ([Konfiguration](/configuration#betrieb)); der Server löscht dann die Anmeldungen, die er hat. Schalten sie den Mail-Client in den Einstellungen aus, pausiert der Abruf nur.
+
+### Anhänge speichern
+
+Darunter kannst du **Anhänge auf dem Server speichern** ankreuzen. Der Server legt dann die Anhänge der Mails, die ab da im Posteingang ankommen, als Dateien im Ordner **Mail-Anhänge** in deinem privaten Bereich ab, in dem Arbeitsbereich, in dem du gerade bist. Den Ordner siehst nur du. Teilst du ihn oder seinen Bereich, kommen die nächsten Anhänge in einen neuen privaten Ordner.
+
+- Die Dateien zählen zu deinem Speicher, und es gilt die Größengrenze für hochgeladene Dateien. Ist ein Anhang zu groß, fehlt er; ist dein Speicher voll, warten neue Anhänge, bis Platz ist. Beides zeigen die Mail-Einstellungen.
+- Jede Datei wird einmal gespeichert. Bilder, die zum Text gehören, etwa Logos in Signaturen, bleiben weg.
+- Schaltest du es aus, bleiben die Dateien. Es sind normale Dateien, nicht verschlüsselt wie der Mail-Tresor.
 
 ## Website-Symbole neben Mails {since=0.17.1}
 

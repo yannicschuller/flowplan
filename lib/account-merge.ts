@@ -320,6 +320,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "mail_vault.user_id": "move",
   // Website icons beside mail (#1903): keyed to the source, fetched again.
   "mail_icons.user_id": "drop",
+  // Mail fetched by the server (#1981): the sign-in is sealed for the source
+  // and was handed over by it, so it ends; switched on again by the target.
+  "mail_fetch.user_id": "drop",
   // Shared mailboxes (lib/mail-shares.ts): ownership, access and the sealed
   // keys move along (a sealed key is not bound to the account id); where
   // both had one, the target's stays.

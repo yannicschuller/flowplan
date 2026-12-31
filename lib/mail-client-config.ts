@@ -9,11 +9,17 @@ import { HttpError } from "./auth";
 import { instanceSettings, type InstanceSettings } from "./instance-settings";
 import { rulesOf, type HostRule } from "./mail-relay-filter";
 import { ISPDB_ORIGIN } from "./mail/autoconfig";
+import { all } from "./db";
 import type { Identity } from "./types";
 
 export const MAIL_RELAY_PATH = "/api/mail/relay";
 
 export const mailClientForcedOff = (env: Record<string, string | undefined> = process.env) => (env.FLOWPLAN_MAIL_CLIENT || "").trim().toLowerCase() === "off";
+
+// "Neue Mails auf dem Server abrufen" (#1981, lib/mail-fetch.ts), which each
+// person switches on per account: FLOWPLAN_MAIL_FETCH=off forbids it for the
+// instance, FLOWPLAN_MAIL_CLIENT=off with the whole mail client.
+export const mailFetchForcedOff = (env: Record<string, string | undefined> = process.env) => mailClientForcedOff(env) || (env.FLOWPLAN_MAIL_FETCH || "").trim().toLowerCase() === "off";
 
 export type MailClientPolicy = {
   ai: boolean;
@@ -71,13 +77,23 @@ export type MailClientBoot = {
   // The relay's limits, to explain a refusal.
   connections: number;
   dailyMb: number;
+  // The accounts this person lets the server check for new mail (#1981),
+  // with the unread mail of the last check, shown while mail is locked.
+  // null: not allowed on this instance.
+  fetch: MailFetchCount[] | null;
 };
-export async function mailClientBoot(user: Pick<Identity, "demo" | "twoFactorSetup" | "apiScope">): Promise<MailClientBoot | null> {
+export type MailFetchCount = { accountId: string; unread: number; checkedAt: number };
+// A paused account (its sign-in was refused) no longer counts.
+export async function mailFetchCounts(userId: string): Promise<MailFetchCount[]> {
+  const rows = await all<{ account_id: string; unread: number; checked_at: number | null }>("SELECT account_id,unread,checked_at FROM mail_fetch WHERE user_id=? AND state<>'auth' ORDER BY account_id", userId);
+  return rows.map((r) => ({ accountId: r.account_id, unread: Number(r.unread), checkedAt: Number(r.checked_at ?? 0) }));
+}
+export async function mailClientBoot(user: Pick<Identity, "demo" | "twoFactorSetup" | "apiScope"> & { id?: string }): Promise<MailClientBoot | null> {
   if (!mailClientAllowedFor(user)) return null;
   const settings = await instanceSettings();
   const policy = mailClientPolicyOf(settings);
   if (!policy) return null;
-  return { relay: MAIL_RELAY_PATH, ai: policy.ai, share: policy.share, serial: policy.serial, oauth: policy.oauth, connections: policy.connections, dailyMb: settings.mailRelayDailyMb };
+  return { relay: MAIL_RELAY_PATH, ai: policy.ai, share: policy.share, serial: policy.serial, oauth: policy.oauth, connections: policy.connections, dailyMb: settings.mailRelayDailyMb, fetch: mailFetchForcedOff() || !user.id ? null : await mailFetchCounts(user.id) };
 }
 
 // For the vault API and anything else of the mail client: 404 while it is
