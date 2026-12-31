@@ -227,7 +227,16 @@ export function snapshotPath(id: string) {
   const path = resolve(snapshotDir(), `move-snapshot-${id}.sqlite`);
   return existsSync(path) ? path : null;
 }
+// One at a time: the one made last is the one that stays, and a target that
+// asked again (its first request was cut off) must not lose the copy it waits
+// for to the one it gave up on.
+const making = globalThis as unknown as { flowplanMoveSnapshot?: Promise<unknown> };
 export async function createSnapshot() {
+  const mine = (making.flowplanMoveSnapshot ?? Promise.resolve()).then(snapshotNow);
+  making.flowplanMoveSnapshot = mine.catch(() => {});
+  return await mine;
+}
+async function snapshotNow() {
   mkdirSync(snapshotDir(), { recursive: true });
   const id = randomUUID(),
     name = `move-snapshot-${id}.sqlite`,
