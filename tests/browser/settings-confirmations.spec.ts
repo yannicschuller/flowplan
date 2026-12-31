@@ -53,6 +53,14 @@ test("journal settings confirmations show as a neutral notice in the dialog", as
   await expect(dialog).toBeVisible();
   await page.waitForTimeout(500);
   expect(await template()).toContain("Dankbar für");
+  // Trackers put together but not saved: closing asks first.
+  await dialog.getByRole("tab", { name: "Tracker" }).click();
+  await dialog.getByRole("button", { name: "Sport" }).click();
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  await page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(dialog.getByText("Nicht gespeichert", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Tracker speichern" }).click();
+  await expect(dialog.getByText("Nicht gespeichert", { exact: true })).toHaveCount(0);
   // The PIN notice ("… Freigaben … widerrufen") stays until it is dismissed
   // or the dialog closes, not 5 seconds.
   await dialog.getByRole("tab", { name: "Sperre" }).click();

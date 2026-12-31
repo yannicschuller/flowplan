@@ -285,6 +285,7 @@ export function JournalSettingsDialog({
       // The draft takes the saved trackers as the server wrote them (its
       // order of keys too), so "Nicht gespeichert" goes away.
       if (body.trackers) setTrackers(next.trackers);
+      if (body.icsUrl !== undefined) setIcs(next.icsUrl || "");
       await onChanged();
       if (done) showNotice(done);
       return true;
@@ -424,6 +425,7 @@ export function JournalSettingsDialog({
     <SettingsDialog
       title={t("Journal einrichten", "Set up journal")}
       onClose={onClose}
+      dirty={trackersChanged || ics !== (current.icsUrl || "") || dayPattern.trim() !== dayTitleCustom}
       className="journal-settings"
       sections={tabs}
       section={tab}

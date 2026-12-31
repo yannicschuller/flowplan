@@ -77,6 +77,13 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
     await dialog.getByLabel("Name", { exact: true }).fill("projekt-alpha");
     await dialog.getByLabel("Beschreibung").fill("Alles zum Projekt Alpha.");
+    // Another section and back keeps what was typed; closing asks first.
+    await tabs.filter({ hasText: "Rechte" }).click();
+    await o.page.keyboard.press("Escape");
+    await o.page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await tabs.filter({ hasText: "Allgemein" }).click();
+    await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("projekt-alpha");
+    await expect(dialog.getByLabel("Beschreibung")).toHaveValue("Alles zum Projekt Alpha.");
     await dialog.getByRole("button", { name: "Speichern" }).click();
     await expect(dialog.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
@@ -133,6 +140,18 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     expect(await his.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+
+    // A new channel in an encrypted space takes no topic, so it asks for none.
+    const safe = (await command({ action: "space.create", workspaceId: wid, name: "Tresor", private: true })).id as string;
+    db.prepare("UPDATE spaces SET encrypted=1 WHERE id=?").run(safe);
+    await o.page.goto(`${origin}/#chat`);
+    await o.page.reload();
+    await o.page.locator(".chat-overview").getByRole("button", { name: "Neuer Kanal" }).click({ timeout: 60_000 });
+    const created = o.page.getByRole("dialog", { name: "Neuer Kanal" });
+    await created.getByLabel("Bereich").selectOption(space.id);
+    await expect(created.getByLabel("Thema (optional)")).toBeVisible();
+    await created.getByLabel("Bereich").selectOption(safe);
+    await expect(created.getByLabel("Thema (optional)")).toHaveCount(0);
     expect(o.errors).toEqual([]);
     expect(b.errors).toEqual([]);
   } finally {

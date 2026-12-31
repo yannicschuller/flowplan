@@ -12,7 +12,7 @@ import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft,
 import { CopyButton } from "../confirm-button";
 import { useT } from "../i18n";
 import { loadView } from "../load-view";
-import { Avatar, api, reportError } from "../ui";
+import { ApiError, Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { LoadState } from "../load-state";
 import { ListSkeleton } from "../skeleton";
@@ -303,7 +303,7 @@ function MeetingDetailView({
 }) {
   const t = useT();
   const [m, setM] = useState<MeetingDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const [editing, setEditing] = useState(false);
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
@@ -311,9 +311,12 @@ function MeetingDetailView({
   const load = useCallback(async () => {
     try {
       setM(await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
-      setError(null);
+      setFailed(null);
     } catch (e) {
-      setError((e as Error).message);
+      setFailed(e);
+      // Cancelled, or no longer open to this person. Anything else is a
+      // refresh that failed: the meeting stays, with what is being edited.
+      if (e instanceof ApiError && !e.transient && (e.status === 403 || e.status === 404)) setM(null);
     }
   }, [id]);
   useEffect(() => {
@@ -346,8 +349,19 @@ function MeetingDetailView({
       return null;
     }
   };
-  if (error) return <p className="loading-content">{error}</p>;
-  if (!m) return <p className="muted">{t("Lädt …", "Loading …")}</p>;
+  if (!m)
+    return (
+      <LoadState
+        size="sm"
+        error={failed}
+        onRetry={() => {
+          setFailed(null);
+          void load();
+        }}
+      >
+        <p className="muted">{t("Lädt …", "Loading …")}</p>
+      </LoadState>
+    );
   const when = m.next ?? m.startsAt;
   // The server checks the switches of the meeting's own workspace (and the
   // instance): the open workspace's switches don't apply to a meeting of

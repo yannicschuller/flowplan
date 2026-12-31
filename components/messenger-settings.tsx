@@ -248,7 +248,7 @@ function ConnectForm({
   onLinked: (next: MessengerOverview) => void;
 }) {
   const t = useT();
-  const [fields, setFields] = useState<Fields>({ auth: "none" });
+  const [fields, setFields] = useState<Fields>({ auth: "none", ...existing?.fields });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const set = (key: string) => (e: { target: { value: string } }) => setFields((current) => ({ ...current, [key]: e.target.value }));
@@ -335,7 +335,7 @@ function ConnectForm({
             <label>
               {t("Zugriffstoken", "Access token")}
               <input type="password" autoComplete="off" placeholder="tk_…" value={fields.token || ""} onChange={set("token")} />
-              {kept && <small>{kept}</small>}
+              {kept && existing?.fields.auth === "token" && <small>{kept}</small>}
             </label>
           )}
           {fields.auth === "basic" && (
@@ -347,7 +347,7 @@ function ConnectForm({
               <label>
                 {t("Passwort", "Password")}
                 <input type="password" autoComplete="new-password" value={fields.password || ""} onChange={set("password")} />
-                {kept && <small>{kept}</small>}
+                {kept && existing?.fields.auth === "basic" && <small>{kept}</small>}
               </label>
             </>
           )}

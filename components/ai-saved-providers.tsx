@@ -15,6 +15,7 @@ import { MenuContent } from "./menu-sheet";
 import { DialogFooter } from "./settings-dialog";
 import { SaveState, SettingRow, StatusBadge, useSaveState } from "./settings-ui";
 import { api, Modal } from "./ui";
+import { useChanged } from "./use-changed";
 
 type Entry = { id: string; name: string; provider: Provider; key: KeyInfo; rev: string };
 export type ProvidersView = { max: number; active: { id: string | null; name: string; rev: string }; others: Entry[] };
@@ -196,10 +197,11 @@ function ProviderDialog({ entry, own, modelsUrl, onClose, onSave }: { entry: Ent
   const [name, setName] = useState(entry?.name ?? ""),
     [provider, setProvider] = useState<Provider>(entry?.provider ?? blankProvider("openai")),
     [keyChange, setKeyChange] = useState<KeyChange>({});
+  const changed = useChanged([name, provider, keyChange]);
   const [status, run] = useSaveState();
   const saving = status.state === "saving";
   return (
-    <Modal open onClose={() => !saving && onClose()} title={entry ? t("Anbieter bearbeiten", "Edit provider") : t("Anbieter hinzufügen", "Add provider")} className="ws-sheet">
+    <Modal open dirty={changed && !saving} onClose={() => !saving && onClose()} title={entry ? t("Anbieter bearbeiten", "Edit provider") : t("Anbieter hinzufügen", "Add provider")} className="ws-sheet">
       <form
         onSubmit={(e) => {
           e.preventDefault();

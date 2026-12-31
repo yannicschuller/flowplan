@@ -166,3 +166,63 @@ test("the meeting view fits the screen on desktop and phone", async ({ page, bro
     await orgContext.close();
   }
 });
+
+test("editing a meeting: a failed refresh keeps the dialog, closing asks, a repeat that ends too early says so", async ({ page, browser }) => {
+  const { org, orgContext, boot } = await organiser(page, browser);
+  try {
+    const title = `Umplanung ${randomUUID().slice(0, 6)}`;
+    const r = await org.request.post("/api/command", {
+      data: { action: "scheduling.create", workspaceId: boot.workspace.id, spaceId: null, title, start: "2035-03-06T10:00", duration: 45, timeZone: "Europe/Berlin" },
+      headers: { origin },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id } = await r.json();
+    // The first load fails: it says so and offers another try.
+    const detail = (url: URL) => url.pathname === "/api/scheduling/meeting";
+    let status = 500;
+    await org.route(detail, (route) => (status ? route.fulfill({ status, json: { error: "Nein" } }) : route.fallback()));
+    await org.goto(`${origin}/#meeting/${id}`);
+    const again = org.locator(".meeting-detail").getByRole("button", { name: "Erneut versuchen" });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    status = 0;
+    await again.click();
+    await expect(org.getByRole("heading", { level: 1, name: title })).toBeVisible();
+
+    const edit = org.locator(".mv-footer").getByRole("button", { name: "Bearbeiten" });
+    const dialog = org.getByRole("dialog", { name: "Meeting bearbeiten" });
+    await edit.click();
+    // Nothing changed: Escape closes.
+    await expect(dialog.getByLabel("Titel")).toHaveValue(title);
+    await org.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await edit.click();
+    await dialog.getByLabel("Titel").fill("Neuer Titel");
+    status = 500;
+    const refused = org.waitForResponse((x) => detail(new URL(x.url())) && x.status() === 500);
+    await org.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:calls-changed", { detail: null })));
+    await refused;
+    status = 0;
+    const answered = org.waitForResponse((x) => detail(new URL(x.url())) && x.ok());
+    await org.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:calls-changed", { detail: null })));
+    await answered;
+    await expect(dialog.getByLabel("Titel")).toHaveValue("Neuer Titel");
+
+    // The wizard's check of the repeat counts here too.
+    await dialog.getByLabel("Wiederholen", { exact: true }).selectOption("weekly");
+    await dialog.getByLabel("Bis (Datum)").fill("2035-02-01");
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText("Das Ende der Wiederholung liegt vor dem ersten Termin.");
+
+    const question = org.getByRole("alertdialog", { name: /^Verwerfen\?/ });
+    await dialog.getByLabel("Titel").press("Escape");
+    await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(dialog.getByLabel("Titel")).toHaveValue("Neuer Titel");
+    await dialog.getByLabel("Titel").press("Escape");
+    await question.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(org.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  } finally {
+    await orgContext.close();
+  }
+});

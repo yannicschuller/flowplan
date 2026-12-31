@@ -14,6 +14,7 @@ import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } 
 import { isSettingsOverview } from "@/lib/settings-back";
 import { useSettingsBack } from "./settings-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
+import { leavesUnsaved, mayLeave } from "@/lib/leave-guard";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
@@ -2840,6 +2841,7 @@ export default function WorkspaceApp({
       // A book or chapter of a library opens as its overview (#329); its
       // own text in the editor with "&edit=1" or a link into it.
       const overview = !target || Object.keys(target).length === 1 ? overviewHash(bootRef.current.pages, bootRef.current.spaces, id) : null;
+      if (leavesUnsaved(`page=${id}`) && !(await mayLeave(`page=${id}`))) return;
       if (overview) {
         // Come by its address: that entry gives way, Back skips it.
         if (location.hash === pageLocationHash({ pageId: id })) location.replace(`#${overview}`);
@@ -3138,6 +3140,7 @@ export default function WorkspaceApp({
     // A command picked after the "+" of the tab bar: the screen opens in
     // the new tab, not in the one in front.
     if (toPlace(s)) return;
+    if (leavesUnsaved(s)) return void mayLeave(s).then((leave) => leave && go(s, keepNav));
     screenRef.current = s;
     transitionView(
       () => {
@@ -5061,6 +5064,7 @@ export default function WorkspaceApp({
   // workspace's pages to pick one; a switch from elsewhere (a notification,
   // a link, Settings, a moved page) closes it as any navigation does.
   async function switchWorkspace(id: string, { fromSidebar = false } = {}) {
+    if (leavesUnsaved("home") && !(await mayLeave("home"))) return;
     const version = ++navigationVersion.current;
     latestSwitch.current = version;
     navigationPending.current = true;

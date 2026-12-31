@@ -40,6 +40,7 @@ import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormTextInput } from "./form-text-input";
 import { FormSpamSettings, type BlockedAnswers } from "./form-spam-settings";
+import { useChanged } from "./use-changed";
 import { plainRichAnswers, type RichTarget } from "@/lib/form-rich-text";
 type Form = {
   token: string;
@@ -82,6 +83,7 @@ export default function DatabaseForm({
     [qr, setQr] = useState(false),
     [builder, setBuilder] = useState(false),
     [draft, setDraft] = useState(config),
+    designed = useChanged(draft, design),
     [busy, setBusy] = useState(false);
   const [sharingPending, setSharingPending] = useState<Partial<
     Record<"enabled" | "internal" | "anonymous", boolean>
@@ -244,7 +246,7 @@ export default function DatabaseForm({
         )}
       </div>
       {sent ? (
-        <FormThanks heading="h3" title={texts.successTitle} message={texts.successMessage} fields={fields} values={sent} redirect={formRedirect(config)} preview>
+        <FormThanks heading="h3" title={texts.successTitle} message={texts.successMessage} fields={fields} values={sent} redirect={formRedirect(config)} stay={config.portal} preview>
           <button className="button" onClick={() => setSent(null)}>
             {t("Weitere Antwort", "Another answer")}
           </button>
@@ -370,6 +372,7 @@ export default function DatabaseForm({
       <Modal sheet
         open={design}
         onClose={() => setDesign(false)}
+        dirty={designed && !busy}
         title={t("Formular gestalten", "Design form")}
       >
         <form
@@ -650,6 +653,7 @@ export default function DatabaseForm({
             value={draft}
             members={members}
             anonymous={!!form?.anonymous}
+            portal={config.portal}
             onChange={(patch) => setDraft({ ...draft, ...patch })}
           />
           <button className="button primary" disabled={busy || listsInvalid || !validRedirect(draft.redirectUrl)}>

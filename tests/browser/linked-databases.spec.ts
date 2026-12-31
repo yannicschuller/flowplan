@@ -350,3 +350,33 @@ test("linked configuration conflicts retain drafts, source locks enforce rights 
   await page.goto("/#home");
   await f.command({ action: "page.delete", pageId: f.host.id });
 });
+
+test("an embed keeps what is open in it over failed refreshes, not over a refusal", async ({ page }, info) => {
+  const f = await fixture(page, `refresh ${info.project.name} ${Date.now()}`);
+  const { htmlState, escaped } = await import("../../lib/document-server");
+  const block = crypto.randomUUID();
+  const views = escaped(JSON.stringify((await f.read(f.source.id)).database.views));
+  const html = `<p>Oben.</p><div data-linked-database="${block}" data-linked-source="${f.source.id}" data-linked-version="1" data-linked-views="${views}">Linked</div><p>Unten.</p>`;
+  await f.command({ action: "document.sync", pageId: f.host.id, generation: (await f.read(f.host.id)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
+  let status = 0,
+    failed = 0;
+  await page.context().route(`**/api/pages/${f.host.id}/linked/${block}*`, (route) => {
+    if (!status) return route.fallback();
+    failed++;
+    return route.fulfill(status === 502 ? { status, contentType: "text/html", body: "<h1>Bad Gateway</h1>" } : { status, json: { error: "Datenquelle nicht verfügbar." } });
+  });
+  await page.goto(`/#page=${f.host.id}`);
+  const embed = page.locator(".linked-database");
+  await embed.getByRole("button", { name: "Eintrag öffnen: Alpha" }).click({ timeout: 30_000 });
+  const record = page.getByRole("dialog", { name: /^Eintrag „/ });
+  const title = record.getByRole("textbox", { name: "Titel des Eintrags" });
+  await title.fill("Alpha halb");
+  status = 502;
+  await expect.poll(() => failed, { timeout: 15_000 }).toBeGreaterThan(1);
+  await expect(title).toHaveValue("Alpha halb");
+  await expect(page.locator(".load-failed")).toHaveCount(0);
+  // The access is gone: nothing of it stays.
+  status = 403;
+  await expect(record).toHaveCount(0, { timeout: 15_000 });
+  await expect(embed.locator(".load-failed")).toBeVisible();
+});

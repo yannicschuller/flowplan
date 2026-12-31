@@ -14,6 +14,7 @@ import { confirmDanger } from "../../confirm-dialog";
 import { formatMoment, formatWhen } from "../../scheduling/meeting-format";
 import { Select } from "../../select";
 import { DialogFooter, Segmented, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
+import { useReportDirty } from "../../settings-draft";
 import { SaveState, useSaveState } from "../../settings-ui";
 import { Modal, api } from "../../ui";
 
@@ -54,13 +55,15 @@ export function RoomCalendarDialog({ room, onChange, onClose }: { room: AdminRoo
   const t = useT();
   const [again, setAgain] = useState(false);
   const connected = room.calendar && !again;
+  const [typed, setTyped] = useState(false);
   return (
-    <Modal open onClose={onClose} title={t(`Externer Kalender: ${room.name}`, `External calendar: ${room.name}`)} className="room-dialog">
+    <Modal open onClose={onClose} dirty={typed} title={t(`Externer Kalender: ${room.name}`, `External calendar: ${room.name}`)} className="room-dialog">
       {connected ? (
         <Connected room={room} calendar={room.calendar!} onChange={onChange} onAgain={() => setAgain(true)} onClose={onClose} />
       ) : (
         <Connect
           room={room}
+          onTyped={setTyped}
           onCancel={room.calendar ? () => setAgain(false) : onClose}
           onDone={(rooms) => {
             setAgain(false);
@@ -171,10 +174,11 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
   );
 }
 
-function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => void; onDone: (rooms: AdminRoom[]) => void }) {
+function Connect({ room, onTyped, onCancel, onDone }: { room: AdminRoom; onTyped: (typed: boolean) => void; onCancel: () => void; onDone: (rooms: AdminRoom[]) => void }) {
   const t = useT();
   const [kind, setKind] = useState<"caldav" | "ics">(room.calendar?.kind ?? "caldav");
   const [account, setAccount] = useState({ url: "", username: "", password: "" });
+  useReportDirty(!!(account.url || account.username || account.password), onTyped);
   const [found, setFound] = useState<Found[] | null>(null);
   const [calendar, setCalendar] = useState("");
   const [writes, setWrites] = useState(room.calendar?.writes ?? true);

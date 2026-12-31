@@ -345,8 +345,10 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
         </p>
     </div>
   ) : null;
+  // Without a saved mapping the entries stay for the next opening.
+  const unsaved = !busy && manage && !!status?.map && JSON.stringify([connectionId, entered, config]) !== JSON.stringify([status.map.connectionId, status.map.repos, { ...defaults(fields), ...status.map.config }]);
   return (
-    <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal">
+    <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Issues synchronisieren", "Sync issues")} subtitle={page.title} wide className="issue-sync-modal" dirty={unsaved}>
       {!status ? (
         <p className={message ? "error" : "muted"} role={message ? "alert" : "status"}>
           {message || t("Wird geladen …", "Loading …")}

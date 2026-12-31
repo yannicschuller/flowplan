@@ -91,6 +91,7 @@ import { emptyOrganise, type OrganiseState } from "@/lib/mail-app/organise";
 import { setMailKnown, type MailCardOpen } from "@/lib/mail-known";
 import type { MailSharePerson, SharedMailboxInfo } from "@/lib/mail-shares";
 import type { ShareInbox } from "@/lib/mail-share-inbox";
+import type { ComposeDraft } from "./mail-compose";
 import { applyTeamOp, emptyTeamInbox, normalizeTeamInbox, pruneTeamInbox, type TeamInbox, type TeamOp, type TeamView } from "@/lib/mail-app/team-inbox";
 
 export type Phase = "loading" | "error" | "none" | "locked" | "unlocked";
@@ -139,7 +140,8 @@ export type MailSnapshot = {
   // Asked for from elsewhere (the sidebar, a shortcut), done by the mail
   // screen once it shows.
   // "passkey": the settings, at the passkey (the lock screen's hint).
-  intent: { kind: "compose" | "settings" | "passkey"; at: number } | null;
+  // "compose" with a draft: that one is opened again.
+  intent: { kind: "compose" | "settings" | "passkey"; at: number; draft?: ComposeDraft } | null;
   // Unlocked with the passphrase or the recovery key: offer a passkey for
   // next time (components/mail/passkey-offer.tsx), until answered.
   passkeyOffer: boolean;
@@ -359,8 +361,8 @@ export class MailRuntime {
     return this.snapshot.phase === "unlocked" && !!this.key;
   }
 
-  request(kind: "compose" | "settings" | "passkey") {
-    this.set({ intent: { kind, at: Date.now() } });
+  request(kind: "compose" | "settings" | "passkey", draft?: ComposeDraft) {
+    this.set({ intent: { kind, at: Date.now(), draft } });
   }
   takeIntent() {
     const intent = this.snapshot.intent;
@@ -1795,10 +1797,11 @@ export class MailRuntime {
 
   // A draft in the account's Drafts folder (APPEND), with its Bcc kept for
   // opening it again; the previous version of the same draft is removed
-  // once the new one is stored. Returns where it is now.
+  // once the new one is stored. Returns where it is now (null: stored, but
+  // the server does not say where); throws when it is not stored.
   async saveDraft(accountId: string, message: OutgoingMessage, previous: { folder: string; uid: number } | null) {
     const drafts = this.folderOf(accountId, "drafts");
-    if (!drafts) return null;
+    if (!drafts) throw new Error(this.snapshot.folders[accountId]?.length ? "no-drafts" : "no-folders");
     const built = buildMessage({ ...message, date: new Date() }, { keepBcc: true });
     const appended = await this.exclusive(accountId, (client) => client.append(drafts.path, built.raw, { flags: ["\\Draft", "\\Seen"] }));
     if (previous) await this.discardDraft(accountId, previous).catch(() => undefined);

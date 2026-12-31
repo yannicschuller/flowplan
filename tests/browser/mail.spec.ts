@@ -689,7 +689,15 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await editor.getByLabel("Als gelesen markieren").check();
     await editor.getByLabel("Label (optional)").fill("Werbung");
     await editor.getByLabel("Verschieben nach").selectOption({ label: "Archiv" });
+    // Escape asks about the rule put together here; untouched, it leads back to the rules.
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog", { name: /^Verwerfen\?/ }).getByRole("button", { name: "Weiter bearbeiten" }).click();
+    await expect(editor.getByLabel("Label (optional)")).toHaveValue("Werbung");
     await editor.getByRole("button", { name: "Regel speichern" }).click();
+    await expect(rules).toContainText("newsletter.test");
+    await rules.getByRole("button", { name: "Bearbeiten" }).click();
+    await expect(page.getByLabel("Verschieben nach").locator("option:checked")).toHaveText("Archiv");
+    await page.keyboard.press("Escape");
     await expect(rules).toContainText("newsletter.test");
     await rules.getByRole("button", { name: "Auf vorhandene Mails anwenden" }).click();
     await expect(rules.getByText("Die Regel hat 2 Mails bearbeitet.")).toBeVisible({ timeout: 30_000 });
@@ -708,6 +716,80 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await expect(page.getByText("1 Treffer")).toBeVisible({ timeout: 30_000 });
     await expect(list.locator(".mail-row", { hasText: "Tipps für den Jahreswechsel" })).toBeVisible();
     expect(errors, errors.join("\n")).toEqual([]);
+  } finally {
+    await fake.close();
+    mailClientOff();
+  }
+});
+
+test("mail: what could not be stored or sent is offered again; an open mail is never replaced unsaved", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.skip(info.project.name !== "desktop", "The same editor on phones.");
+  test.setTimeout(240_000);
+  const { hasOpenssl } = await import("../helpers/mail-net");
+  test.skip(!hasOpenssl, "openssl makes the fake server's certificate.");
+  const host = "mail-unsaved.flowplan.test";
+  const fake = await startFake(host);
+  try {
+    await signedInPerson(page);
+    await setUpMail(page, host, fake.caPem);
+    await expect(page.locator(".mail-list .mail-row")).toHaveCount(3, { timeout: 60_000 });
+    const compose = page.getByTestId("mail-compose");
+    const text = compose.getByLabel("Text der Mail");
+    const write = async (body: string) => {
+      await page.locator(".mail-list-head").getByRole("button", { name: "Verfassen" }).click();
+      await compose.getByLabel("An", { exact: true }).fill("jonas@team.test");
+      await text.fill(body);
+    };
+    const stored = (body: string) => fake.mailboxes.get("Drafts")!.messages.some((m) => !m.flags.includes("\\Deleted") && m.raw.toString().includes(body));
+    const again = page.getByRole("button", { name: "Entwurf öffnen" });
+
+    // The server takes no draft: the closed mail is offered again, also on another page.
+    fake.refuseAppend = true;
+    await write("Erster Text");
+    await text.press("Escape");
+    await expect(compose).toBeHidden();
+    await expect(page.getByText("Entwurf konnte nicht gespeichert werden.")).toBeVisible({ timeout: 20_000 });
+    await page.evaluate(() => (location.hash = "home"));
+    await expect(page.locator(".mail-list")).toHaveCount(0);
+    await again.click();
+    await expect(text).toHaveValue("Erster Text", { timeout: 20_000 });
+    fake.refuseAppend = false;
+    // Closed without another change: it is stored now.
+    await text.press("Escape");
+    await expect.poll(() => stored("Erster Text"), { timeout: 20_000 }).toBe(true);
+
+    // Closed while an autosave is on its way that then fails: it is stored after all.
+    const appends = () => fake.log.filter((line) => / APPEND /.test(line)).length;
+    const before = appends();
+    let refuse = () => {};
+    fake.refuseAppend = new Promise<void>((done) => (refuse = done));
+    await write("Noch ein Text");
+    await expect.poll(appends, { timeout: 20_000 }).toBeGreaterThan(before);
+    await text.press("Escape");
+    await expect(compose).toBeHidden();
+    fake.refuseAppend = false;
+    refuse();
+    await expect.poll(() => stored("Noch ein Text"), { timeout: 20_000 }).toBe(true);
+
+    // Sending taken back while the next mail is open: that one is stored first.
+    await write("Zweiter Text");
+    await text.press("Control+Enter");
+    await write("Dritter Text");
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(text).toHaveValue("Zweiter Text");
+    await expect.poll(() => stored("Dritter Text"), { timeout: 20_000 }).toBe(true);
+
+    // A mail that fails to send does not take the place of the open one.
+    (fake as { password: string }).password = "geändert";
+    await text.press("Control+Enter");
+    await write("Vierter Text");
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    await expect(text).toHaveValue("Vierter Text");
+    await again.click();
+    await expect(text).toHaveValue("Zweiter Text");
+    await expect.poll(() => stored("Vierter Text"), { timeout: 20_000 }).toBe(true);
+    expect(fake.sent).toHaveLength(0);
   } finally {
     await fake.close();
     mailClientOff();

@@ -55,15 +55,18 @@ export default function SecurityCenterSection() {
   const d = live.data;
   const incidentId = useIncidentRoute();
   // Every action answers with the fresh overview; `done` is said after it
-  // worked ("Adresse für 24 Stunden gesperrt").
+  // worked ("Adresse für 24 Stunden gesperrt"). False when it was declined
+  // or refused.
   const act = async (body: Record<string, unknown>, question?: Question, done?: string) => {
-    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
+    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return false;
     setBusy(true);
     try {
       live.setData(await api<Overview>(URL, body));
       if (done) showToast({ text: done });
+      return true;
     } catch (e) {
       onError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -134,7 +137,7 @@ export default function SecurityCenterSection() {
   );
 }
 
-type Act = (body: Record<string, unknown>, question?: Question, done?: string) => Promise<void>;
+type Act = (body: Record<string, unknown>, question?: Question, done?: string) => Promise<boolean>;
 
 /* ---------- At a glance ---------- */
 
@@ -569,8 +572,9 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
   }, [id]);
   // Actions answer with the overview; the page then loads the incident again.
   const actHere: Act = async (body, question, done) => {
-    await act(body, question, done);
+    const worked = await act(body, question, done);
     setVersion((v) => v + 1);
+    return worked;
   };
   const back = (
     <a className="security-back" href="#settings/instance/threats/incidents">
@@ -1151,7 +1155,10 @@ function Blocks({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
         className="security-block-form"
         onSubmit={(e) => {
           e.preventDefault();
-          void act({ action: "block.add", kind: "network", value: network, hours: hours ? Number(hours) : null, reason }).then(() => setNetwork(""));
+          void act(
+            { action: "block.add", kind: "network", value: network, hours: hours ? Number(hours) : null, reason },
+            t(`Das ganze Netz ${network.trim()} sperren? Das trifft alle Personen darin.`, `Block the whole network ${network.trim()}? This affects everyone in it.`),
+          ).then((worked) => worked && setNetwork(""));
         }}
       >
         <label>

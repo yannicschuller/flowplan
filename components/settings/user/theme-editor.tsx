@@ -9,6 +9,8 @@ import { useMemo, useState } from "react";
 import { useT } from "../../i18n";
 import { Select } from "../../select";
 import { Switch } from "../../settings-ui";
+import { useChanged } from "../../use-changed";
+import { useLeaveGuard } from "../../use-leave-guard";
 import { BUNDLED_FONTS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, WORKSPACE_FONT, bundledFont, customFontId, type FontSlot } from "@/lib/theme-fonts";
 import { COLOR_ROLES, SWITCH_DEFAULTS, contrastProblems, switchesOf, withWorkspaceFonts, type ColorRole, type ThemeFile, type ThemeSwitches, type ThemeTokens } from "@/lib/ui-theme";
 import type { ThemeFont, WorkspaceLook } from "@/lib/workspace-theme";
@@ -66,6 +68,8 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, look, bus
   const t = useT();
   const [theme, setTheme] = useState<ThemeFile>(() => structuredClone(initial));
   const [scope, setScope] = useState<EditorScope>(savedIn ?? scopes?.[0] ?? "user");
+  const changed = useChanged(theme);
+  useLeaveGuard(changed && !busy);
   const tokens = theme.tokens;
   const setTokens = (change: (draft: ThemeTokens) => void) =>
     setTheme((prev) => {

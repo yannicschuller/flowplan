@@ -327,6 +327,13 @@ test("the editor for wave 2: switch cases, nested conditions, chips with filters
   await dialog.getByRole("button", { name: "Probelauf starten" }).click();
   await expect(page.locator(".wf-testbar")).toContainText("erfolgreich", { timeout: 30_000 });
 
+  // Discarding the draft asks first.
+  await page.getByRole("button", { name: "Verwerfen", exact: true }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("Zurück zur aktiven Version?");
+  await question.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await expect(page.locator(".react-flow__node", { hasText: "Unterscheiden" })).toHaveCount(1);
+
   // Versions: the activated one, opened with its difference; restored as the draft.
   await page.getByRole("tab", { name: "Versionen" }).click();
   await page.getByRole("button", { name: /Version 1 · aktiv/ }).click();

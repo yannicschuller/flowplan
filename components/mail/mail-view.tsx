@@ -20,7 +20,7 @@ import { chooseRange, chosenRows, mailGroups, NOTHING, pruneChosen, rowChosen, t
 import { isMacPlatform } from "@/lib/keymap";
 import { INBOX, mailHash, UNIFIED, type MailPlace } from "@/lib/mail-app/route";
 import type { DevicePrefs } from "@/lib/mail-app/prefs";
-import { LOCALE_TAG } from "@/lib/locale-tag";
+import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT } from "../i18n";
 import { showToast } from "../toast";
 import { Button, EmptyState, IconButton } from "../ui-kit";
@@ -73,6 +73,34 @@ function useOrganiser(runtime: MailRuntime): Organiser | null {
 }
 // The team inbox of a conversation in a shared mailbox (./team-inbox.tsx).
 const TeamPanel = lazy(() => loadView(() => import("./team-inbox")));
+
+// What a mail being sent was written as, for putting it back.
+const sendDrafts = new WeakMap<SendJob, ComposeDraft>();
+// Mails that are nowhere but here: closed and not stored, or not sent while
+// another one is open. The toast opens the last one again, from any page;
+// after it come the ones before.
+type Adrift = { draft: ComposeDraft; text: string; detail?: string; open: (draft: ComposeDraft) => void };
+const adrift: Adrift[] = [];
+function offerDraft(mail?: Adrift) {
+  if (mail) adrift.push(mail);
+  const last = adrift.at(-1);
+  if (!last) return;
+  showToast({
+    text: last.text,
+    detail: last.detail,
+    tone: "error",
+    duration: 24 * 3_600_000,
+    stays: true,
+    action: {
+      label: tr("Entwurf öffnen", "Open draft"),
+      run: () => {
+        adrift.splice(adrift.indexOf(last), 1);
+        last.open(last.draft);
+        offerDraft();
+      },
+    },
+  });
+}
 
 export default function MailView({ ctx, place }: { ctx: MailContext; place: MailPlace }) {
   return (
@@ -325,7 +353,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   const org = useOrganiser(runtime);
   const [scheduledOpen, setScheduledOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [sendLater, setSendLater] = useState<{ draft: ComposeDraft; message: OutgoingMessage; account: MailAccount } | null>(null);
+  const [sendLater, setSendLater] = useState<{ draft: ComposeDraft; message: OutgoingMessage; account: MailAccount; planned: () => void } | null>(null);
   const [snoozing, setSnoozing] = useState<ListedEnvelope[] | null>(null);
   const [extra, setExtra] = useState<ListedEnvelope | null>(null);
   // A row's context menu, and the row link to focus again when it closes.
@@ -386,25 +414,41 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   useEffect(() => {
     if (!snapshot.intent) return;
     const intent = runtime.takeIntent();
-    if (intent?.kind === "compose") setCompose((c) => c ?? blankDraft(runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null));
+    const back = intent?.draft;
+    if (back) setCompose({ ...back, unsaved: true });
+    else if (intent?.kind === "compose") setCompose((c) => c ?? blankDraft(runtime.account(unified ? accounts[0]?.id ?? "" : place.account) ?? accounts[0] ?? null));
     else if (intent?.kind === "settings") setSettingsOpen(true);
     else if (intent?.kind === "passkey") setSettingsOpen("passkey");
   }, [snapshot.intent, runtime, unified, place.account, accounts]);
 
-  // Sending: the undo toast, and the draft back on "Rückgängig" or failure.
-  const sendDrafts = useRef(new WeakMap<SendJob, ComposeDraft>());
+  // A draft back in the editor, also after leaving Mail. What is open there
+  // is stored first (mail-compose.tsx).
+  const openDraft = useCallback(
+    (draft: ComposeDraft) => {
+      runtime.request("compose", draft);
+      if (!/^#mail(\/|$)/.test(location.hash)) ctx.navigate(mailHash());
+    },
+    [runtime, ctx],
+  );
+  // Sending: the undo toast, and the draft back on "Rückgängig" or failure –
+  // offered while another one is being written, or on another page.
+  const composing = useRef(false);
+  composing.current = !!compose;
   useEffect(() => {
-    runtime.onSent = () => showToast({ text: t("Gesendet.", "Sent.") });
-    runtime.onSendFailed = (job, error) => {
-      showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
-      const draft = sendDrafts.current.get(job);
-      if (draft) setCompose(draft);
+    const failed = (here: boolean) => (job: SendJob, error: unknown) => {
+      const text = mailErrorText(error, t, ctx.boot);
+      const draft = sendDrafts.get(job);
+      if (draft && (!here || composing.current)) return offerDraft({ draft, text, open: openDraft });
+      showToast({ text, tone: "error" });
+      if (draft) openDraft(draft);
     };
+    runtime.onSent = () => showToast({ text: t("Gesendet.", "Sent.") });
+    runtime.onSendFailed = failed(true);
     return () => {
       runtime.onSent = null;
-      runtime.onSendFailed = (_job, error) => showToast({ text: mailErrorText(error, t, ctx.boot), tone: "error" });
+      runtime.onSendFailed = failed(false);
     };
-  }, [runtime, t, ctx.boot]);
+  }, [runtime, t, ctx.boot, openDraft]);
   // Notices of organising: sent later, back from snoozing, no answer.
   useEffect(() => {
     if (!org) return;
@@ -415,8 +459,9 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   }, [org, t]);
   const schedule = async (at: number) => {
     if (!sendLater || !org) return;
-    const { draft, message, account } = sendLater;
+    const { draft, message, account, planned } = sendLater;
     await org.schedule({ accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 }, at);
+    planned();
     setCompose(null);
     setSendLater(null);
     showToast({
@@ -426,7 +471,7 @@ function MailWorkspace({ place }: { place: MailPlace }) {
   };
   const onSend = (draft: ComposeDraft, message: OutgoingMessage, account: MailAccount) => {
     const job: SendJob = { accountId: account.id, message, draft: draft.saved, answered: draft.answered, remindDays: draft.remindDays ?? 0 };
-    sendDrafts.current.set(job, draft);
+    sendDrafts.set(job, draft);
     setCompose(null);
     const seconds = snapshot.settings.undoSeconds;
     const id = runtime.send(job);
@@ -439,7 +484,8 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           label: t("Rückgängig", "Undo"),
           run: () => {
             const back = runtime.sendQueue.cancel(id);
-            if (back) setCompose(sendDrafts.current.get(back) ?? null);
+            const draft = back && sendDrafts.get(back);
+            if (draft) openDraft(draft);
           },
         },
       });
@@ -1040,7 +1086,18 @@ function MailWorkspace({ place }: { place: MailPlace }) {
           onSnooze={org ? (messages) => setSnoozing(messages) : undefined}
         />
       )}
-      {compose && <MailCompose key={compose.key} initial={compose} onClose={() => setCompose(null)} onSend={onSend} onSchedule={org ? (draft, message, account) => setSendLater({ draft, message, account }) : undefined} />}
+      {compose && (
+        <MailCompose
+          key={compose.key}
+          initial={compose}
+          onClose={() => setCompose(null)}
+          onLost={(draft, error) =>
+            offerDraft({ draft, text: t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved."), detail: error ? mailErrorText(error, t, ctx.boot) : undefined, open: openDraft })
+          }
+          onSend={onSend}
+          onSchedule={org ? (draft, message, account, planned) => setSendLater({ draft, message, account, planned }) : undefined}
+        />
+      )}
       {link && link.action === "card" && <MailCardDialog envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {link && link.action !== "card" && <MailLinkDialog action={link.action} envelope={link.envelope} mail={link.mail} onClose={() => setLink(null)} />}
       {settingsOpen && (

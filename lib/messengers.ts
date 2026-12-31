@@ -292,12 +292,29 @@ function targetDetail(t: TargetRow, bot: Bot | null): string {
       return `${c.room} · ${hostOf(c.homeserver)}`;
   }
 }
+// What the form for changing a connection starts with (connectMessenger's
+// input without its secrets); a default server stays an empty field.
+function targetFields(t: TargetRow): Record<string, string> {
+  const c = parseConfig(t.config);
+  const own = (url: string | undefined, standard: string) => (url && url !== standard ? url : "");
+  switch (t.service) {
+    case "telegram":
+      return { chatId: c.chatId ?? "", apiUrl: own(c.apiUrl, TELEGRAM_API) };
+    case "gotify":
+      return { server: c.server ?? "" };
+    case "ntfy":
+      return { server: own(c.server, NTFY_DEFAULT), topic: c.topic ?? "", auth: c.user ? "basic" : t.secret ? "token" : "none", user: c.user ?? "" };
+    case "matrix":
+      return { homeserver: c.homeserver ?? "", room: c.room ?? "" };
+  }
+}
 function targetView(t: TargetRow, config: Awaited<ReturnType<typeof messengerConfig>>): MessengerTarget {
   return {
     id: t.id,
     service: t.service,
     mode: t.mode,
     detail: targetDetail(t, config.bot),
+    fields: targetFields(t),
     secretHint: t.secret_hint,
     hasSecret: !!t.secret,
     enabled: !!t.enabled,

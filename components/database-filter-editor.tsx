@@ -19,6 +19,7 @@ import {
 } from "@/lib/relative-dates";
 import { MovingDate } from "./moving-date";
 import { isMovingDate, movingDate } from "@/lib/moving-dates";
+import { useReportDirty } from "./settings-draft";
 import { useFilterClock } from "./use-filter-clock";
 import { browserZone } from "@/lib/date-values";
 import { hasClockFormulas } from "@/lib/formula";
@@ -451,6 +452,7 @@ export default function DatabaseFilterEditor({
   editable,
   onSave,
   onClose,
+  onDirty,
   me,
   start,
   partial,
@@ -469,6 +471,7 @@ export default function DatabaseFilterEditor({
   editable: boolean;
   onSave: (group: FilterGroup, version: number) => Promise<unknown>;
   onClose: () => void;
+  onDirty?: (dirty: boolean) => void;
   // The reader: "Ich" in person filters (lib/me-filter.ts).
   me?: string;
   // Opens with a new condition on this property (#1793).
@@ -489,6 +492,9 @@ export default function DatabaseFilterEditor({
       setBaseVersion(version);
     }
   }, [remote, version, dirty]);
+  // The condition it opened with is no change of theirs yet.
+  const [opened] = useState(() => JSON.stringify(draft));
+  useReportDirty(dirty && !busy && JSON.stringify(draft) !== opened, onDirty);
   const stale = dirty && version !== baseVersion;
   const draftValidation = filterGroupSchema.safeParse(draft);
   const count = filterCount(draft),
