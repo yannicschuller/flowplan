@@ -22729,6 +22729,10 @@ th[data-field-drop] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
+/* Only the streak or only the counts (#2015). */
+.journal-stats.half {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .journal-stat {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -22757,37 +22761,8 @@ th[data-field-drop] {
   font-size: var(--text-sm);
   color: var(--muted);
 }
-.journal-stat:first-child span {
+.journal-stat:has(svg) span {
   grid-column: 2;
-}
-.journal-heatmap {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(7, auto);
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-  padding: 2px 0 4px;
-}
-.journal-heatmap > * {
-  width: 100%;
-  aspect-ratio: 1;
-  min-width: 0;
-  border-radius: 25%;
-  background: var(--hover);
-  padding: 0;
-  border: 0;
-}
-.journal-heatmap > .future {
-  background: transparent;
-}
-.journal-heatmap button.level-1 { background: color-mix(in srgb, var(--blue) 30%, var(--bg)); }
-.journal-heatmap button.level-2 { background: color-mix(in srgb, var(--blue) 52%, var(--bg)); }
-.journal-heatmap button.level-3 { background: color-mix(in srgb, var(--blue) 75%, var(--bg)); }
-.journal-heatmap button.level-4 { background: var(--blue); }
-.journal-heatmap button:hover {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
 }
 .journal-memories h2,
 .journal-trends h2,
@@ -23584,10 +23559,6 @@ th[data-field-drop] {
 @container main (max-width: 700px) {
   .journal-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* Half a year on phones (whole weeks, so the rows stay aligned). */
-  .journal-heatmap > :nth-child(-n + 182) {
-    display: none;
   }
   .journal-trend {
     grid-template-columns: 1fr;
@@ -47615,6 +47586,34 @@ svg.page-mark {
   border-radius: var(--radius-lg);
   background: var(--bg);
   box-shadow: var(--shadow);
+}
+/* All days as squares above a day page (#2015): a quiet row until unfolded. */
+.journal-day-overview {
+  margin: 0 0 14px;
+}
+.journal-day-overview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.journal-day-overview-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .journal-day-overview-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+@media (max-width: 600px) {
+  .journal-day-overview-toggle {
+    min-height: var(--control-touch);
+  }
 }
 /* The shared month grid (components/calendar-grid.tsx, #1137) with the
    journal's marks: days with an entry tinted, a past day without one

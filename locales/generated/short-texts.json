@@ -946,6 +946,9 @@
   "wrong: {0}": [
     "falsch: {0}"
   ],
+  "Year {0}": [
+    "Jahr {0}"
+  ],
   "Zero {0} = {1}": [
     "Nullstelle {0} = {1}"
   ]

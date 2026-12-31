@@ -710,7 +710,7 @@ type PageData = DatabaseData & {
     journalId: string;
     date: string;
     trackers: JournalSettings["trackers"];
-    options?: { place: boolean; events: boolean; completed?: boolean };
+    options?: { place: boolean; events: boolean; completed?: boolean; dayOverview?: boolean };
     entry: DayEntry;
   };
   // Behind a journal PIN that was not entered yet – or a protected page
@@ -9359,6 +9359,7 @@ export default function WorkspaceApp({
                       onOpen={(id) => void openPage(id)}
                       onToday={() => void openJournalToday(data.journalDay!.journalId)}
                       onCreate={editable && canCreate ? (date) => void openJournalDate(data.journalDay!.journalId, date) : undefined}
+                      overview={data.journalDay.options?.dayOverview}
                     />
                   )}
                   {/* "Seitensymbol" (#214, app/page-icon-inline.css): the large
@@ -9554,6 +9555,8 @@ export default function WorkspaceApp({
                       spaceId={data.page.space_id}
                       days={data.journal.days}
                       settings={data.journal.settings}
+                      properties={contextOf(boot.taxonomy?.properties ?? [], data.page.space_id)}
+                      members={boot.members}
                       editable={editable}
                       onOpen={(id) => void openPage(id)}
                       onCreateDay={canCreate ? (date) => void openJournalDate(data.page.id, date) : undefined}
