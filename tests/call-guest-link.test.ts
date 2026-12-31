@@ -97,6 +97,13 @@ test("guests wait, are let in, join only this call – and the link ends with it
   assert.equal(joined.call.id, call.id);
   const people = (await store.callViewOf(call.id))!.people;
   assert.deepEqual(people.map((p) => [p.name, !!p.guest]), [["Mara", false], ["Gina bGast/b", true]]);
+  // Their connection to the media server broke: a fresh token, for this call only.
+  assert.deepEqual(await guestCall.guestToken(auth, call.id, gc), { kind: "mesh" });
+  await fails(() => guestCall.guestToken(auth, call.id, id()), 409);
+  // Back by itself after a gap: into this call and from the same tab, no other.
+  assert.equal((await guestCall.guestJoin(auth, gc, Date.now(), { call: call.id })).call.id, call.id);
+  await fails(() => guestCall.guestJoin(auth, id(), Date.now(), { call: call.id }), 409);
+  await fails(() => guestCall.guestJoin(auth, gc, Date.now(), { call: id() }), 404);
   // Audio, video and screen – no chat, no pointer.
   await guestCall.guestMedia(auth, call.id, gc, { mic: true, cam: true, screen: false });
   await fails(() => guestCall.guestSignal(auth, call.id, gc, { kind: "chat", text: "hi" }), 403);

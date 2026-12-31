@@ -15787,6 +15787,7 @@
   "Recompute": "重新計算",
   "Recompute automatically when the properties used change": "當使用的屬性發生變化時自動重新計算",
   "Recomputes the values of all records (in the background).": "重新計算所有記錄的值（在背景進行）。",
+  "Reconnecting …": "正在重新連線 …",
   "record": "筆記錄",
   "Record": "記錄",
   "Record “{0}”": "記錄「{0}」",

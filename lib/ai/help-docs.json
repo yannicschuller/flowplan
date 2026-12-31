@@ -2121,6 +2121,17 @@
   {
    "slug": "call-effects-and-privacy",
    "page": "Im Anruf: Effekte und Datenschutz",
+   "heading": "Wenn die Verbindung abreißt",
+   "anchor": "wenn-die-verbindung-abreisst",
+   "paragraphs": [
+    "– Der Server ist kurz weg (ein Update, eine Störung im Netz): Der Anruf geht weiter. Ihr hört und seht euch wie zuvor, denn Ton und Bild laufen nicht über den Flowplan-Server; nur Chat, Reaktionen und neue Personen warten. Dauert es länger als ein paar Sekunden, steht im Anruf Verbindung wird wiederhergestellt …. Ist der Server zurück, holt der Anruf alles von selbst nach.",
+    "– Er bleibt weg: Nach anderthalb Minuten endet der Anruf auf diesem Gerät, mit Mikrofon und Kamera aus.",
+    "– Mikrofon abgesteckt: Es geht mit dem Standardmikrofon weiter; gibt es keins, bist du stumm. Eine abgesteckte Kamera geht aus, eine andere schaltet sich nicht von selbst ein. Beides steht als Hinweis im Anruf."
+   ]
+  },
+  {
+   "slug": "call-effects-and-privacy",
+   "page": "Im Anruf: Effekte und Datenschutz",
    "heading": "Wie groß ein Anruf werden kann",
    "anchor": "wie-gross-ein-anruf-werden-kann",
    "paragraphs": [
@@ -20788,7 +20799,7 @@
    "paragraphs": [
     "– Versionshinweise lesen. Was sich geändert hat, steht in den Releases auf GitHub und unter Was ist neu. Achte besonders auf Breaking Changes: Sie nennen, was du vor oder nach dem Update anpassen musst.",
     "– Sichern. Beim Start bringt Flowplan die Datenbank selbst auf den neuen Stand. Zurück geht es danach nur mit einer Sicherung von vorher – siehe Vorher sichern.",
-    "– Zeitpunkt wählen. Mit SQLite ist Flowplan für die Sekunden des Neustarts nicht erreichbar."
+    "– Zeitpunkt wählen. Mit SQLite ist Flowplan für die Sekunden des Neustarts nicht erreichbar. Laufende Anrufe gehen dabei weiter. {since=0.18.0}"
    ]
   },
   {
@@ -25009,6 +25020,17 @@
    "paragraphs": [
     "A shared screen shows large, the people small beside it; several sit side by side or one below the other (The view in a call). {since=0.14.0}",
     "Whoever shares decides whether the others point at it: below their own picture is the switch Others may point, off at first. When it is on, whoever may speak points at it with the mouse – everyone sees the pointer with a name – and draws with the mouse button held; the strokes fade after a few seconds. The person sharing sees pointers and strokes in their own preview, not on the real screen. With the switch off, the server refuses the pointers too. Controlling someone else's computer is not possible, on purpose. {since=0.14.0}"
+   ]
+  },
+  {
+   "slug": "call-effects-and-privacy",
+   "page": "In a call: effects and privacy",
+   "heading": "When the connection drops",
+   "anchor": "when-the-connection-drops",
+   "paragraphs": [
+    "– The server is away for a moment (an update, a network problem): the call goes on. You hear and see each other as before, because sound and picture do not run through the Flowplan server; only the chat, reactions and new people wait. When it takes longer than a few seconds, the call says Reconnecting …. Once the server is back, the call catches up by itself.",
+    "– It stays away: after a minute and a half the call ends on this device, with microphone and camera off.",
+    "– Microphone unplugged: the default microphone takes over; without one you are muted. An unplugged camera goes off, and no other one switches itself on. The call tells you about both."
    ]
   },
   {
@@ -43676,7 +43698,7 @@
    "paragraphs": [
     "– Read the release notes. What changed is in the releases on GitHub and under What's new. Look out for breaking changes in particular: they say what you have to adjust before or after the update.",
     "– Back up. On start, Flowplan brings the database up to date by itself. After that, the only way back is a backup from before – see Back up first.",
-    "– Pick a moment. With SQLite, Flowplan is unreachable for the seconds of the restart."
+    "– Pick a moment. With SQLite, Flowplan is unreachable for the seconds of the restart. Running calls go on meanwhile. {since=0.18.0}"
    ]
   },
   {

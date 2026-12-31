@@ -15787,6 +15787,7 @@
   "Recompute": "重新计算",
   "Recompute automatically when the properties used change": "当使用的属性发生变化时自动重新计算",
   "Recomputes the values of all records (in the background).": "重新计算所有记录的值（在后台进行）。",
+  "Reconnecting …": "正在重新连接 …",
   "record": "条记录",
   "Record": "记录",
   "Record “{0}”": "记录“{0}”",

@@ -16,12 +16,16 @@
 // others know it by its own peer id, the call screen shows it under its
 // person. When the main device leaves, an added one takes over ("promoted",
 // promoteHere below).
+//
+// The event stream ends with a restart of the server, its proxy's error page
+// or a lost network, while the media goes on: "The event stream" below opens
+// it again.
 import { callLoad, callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
 import type { CallContext, CallRight } from "@/lib/calls/rights";
 import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant } from "@/lib/calls/store";
 import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
 import { desktopApp } from "@/lib/native-app";
-import { api } from "../ui";
+import { api, ApiError, isTransient } from "../ui";
 import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/lib/calls/video-effects";
 import {
   camera,
@@ -142,6 +146,8 @@ export type SessionView = {
   suggestAudioOnly: boolean;
   talking: boolean;
   pointersAllowed: boolean;
+  // The server has been away for a moment; what runs here goes on.
+  reconnecting: boolean;
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -164,6 +170,16 @@ const STARTING_MS = 200;
 // A microphone that is gone again this soon after the default one took over
 // is not replaced once more.
 const GONE_AGAIN_MS = 5000;
+// How long the call waits for a server that is away: longer than an update
+// takes, shorter than the server keeps the place (lib/calls/store.ts AWAY_MS).
+const RECONNECT_MS = 90_000;
+// Said only when it takes longer than the browser's own next try.
+const RECONNECTING_SHOWN_MS = 4000;
+// No timer ran for longer than this (a tab in the background has one a
+// minute): the computer was asleep, and the call counts as left since then.
+const ASLEEP_MS = 75_000;
+// The server itself says no; anything else is worth another try.
+const refused = (e: unknown) => e instanceof ApiError && !e.transient && [400, 401, 403, 404, 409, 428].includes(e.status);
 const POINTER_MS = 2500;
 // A stroke drawn on a shared screen stays a little longer, fading.
 const MARK_MS = 4000;
@@ -350,6 +366,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     suggestAudioOnly: false,
     talking: false,
     pointersAllowed: false,
+    reconnecting: false,
   };
   let notice: Notice | null = null;
   // Listeners of the events this module leaves to others (captions, requests).
@@ -376,6 +393,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   let speech = false;
   // The event stream stands: what this tab tells the call comes back to it.
   let streaming = false;
+  // Since when the event stream is away (0: it stands), and the media state
+  // the server was not told meanwhile.
+  let awaySince = 0;
+  let mediaDue = false;
   const timers = new Set<number>();
 
   const set = (change: Partial<SessionView>) => {
@@ -407,6 +428,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }, ms);
     timers.add(timer);
   };
+  // Longer with every try, and not everybody's at the same moment.
+  const pause = (tries: number, most: number) => new Promise<void>((resolve) => later(resolve, Math.min(most, 1000 * 2 ** tries) * (0.5 + Math.random())));
 
   // While a device starts: a second click does nothing (`starts`), and its
   // button shows it when it takes longer.
@@ -463,7 +486,31 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       screenPreview: tracks.screen ? new MediaStream([tracks.screen]) : null,
     });
     await transport?.setLocal(tracks);
-    if (callId && !ended) await post("media", { media: media() });
+    if (!callId || ended) return;
+    mediaDue = !!awaySince;
+    if (mediaDue) return;
+    try {
+      await post("media", { media: media() });
+    } catch (e) {
+      if (!isTransient(e)) throw e;
+      mediaDue = true;
+      later(() => {
+        if (mediaDue && !awaySince) void tellMedia();
+      }, 3000);
+    }
+  };
+  // What was switched on or off while the server was away. Refused by now
+  // (three screens already, the call grew to audio only): off here as well.
+  const tellMedia = async (): Promise<void> => {
+    try {
+      await publishMedia();
+    } catch (e) {
+      if (tracks.screen) stopScreen();
+      else if (tracks.camera) stopCamera();
+      else return;
+      fail(e);
+      await tellMedia();
+    }
   };
   const stopEffects = () => {
     effects?.stop();
@@ -656,7 +703,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     if (statsTimer) window.clearInterval(statsTimer);
     statsTimer = 0;
     window.removeEventListener("pagehide", onPageHide);
-    set({ status, error, starting: { mic: false, cam: false, screen: false }, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
+    set({ status, error, starting: { mic: false, cam: false, screen: false }, reconnecting: false, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
     onEnd();
   }
   // The others see at once that this tab is gone.
@@ -727,9 +774,15 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         listener(data);
       } catch {}
     switch (data.type) {
-      case "state":
-        void applyState(data.call as CallView);
+      case "state": {
+        const call = data.call as CallView;
+        if (resync) {
+          resync = false;
+          caughtUp(call);
+        }
+        void applyState(call);
         return;
+      }
       case "signal": {
         const from = String(data.from);
         const kind = String(data.kind);
@@ -757,10 +810,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         return;
       // The person's main device left or dropped out: this one takes over.
       case "promoted":
-        if (view.added && !promoting)
-          promoting = promoteHere()
-            .catch(fail)
-            .finally(() => (promoting = null));
+        promote();
         return;
       // Another person's added device took over from their main one: the
       // connection to their main device starts over (it reached the old one).
@@ -859,34 +909,191 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // (the same tracks); microphone and sound stay as they were, the screen
   // asks. Signals that arrive meanwhile wait for the new transport.
   let promoting: Promise<void> | null = null;
+  const promote = () => {
+    if (view.added && !promoting)
+      promoting = promoteHere()
+        .catch(fail)
+        .finally(() => (promoting = null));
+  };
   let waiting: { from: string; data: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null } }[] | null = null;
   async function promoteHere() {
+    const kind = transport?.kind;
+    if (ended || !callId || !kind) return;
+    await renew({ peer: self.id, added: false, handedOver: true, promoted: !view.sound || (view.speaker && !view.mic) }, async () => (kind === "livekit" ? await post<MediaAccess>("token", {}) : { kind: "mesh" }));
+  }
+  // Another connection to the others in place of the one so far.
+  async function renew(change: Partial<SessionView>, access: () => Promise<MediaAccess | undefined>) {
     const old = transport;
-    if (ended || !callId || !old) return;
     const buffer: NonNullable<typeof waiting> = [];
     waiting = buffer;
     transport = null;
-    set({ peer: self.id, added: false, handedOver: true, promoted: !view.sound || (view.speaker && !view.mic) });
+    set(change);
     hushed = true;
     try {
-      old.close();
+      old?.close();
     } finally {
       hushed = false;
     }
     try {
-      const access: MediaAccess = old.kind === "livekit" ? await post<MediaAccess>("token", {}) : { kind: "mesh" };
+      const to = await access();
       if (ended) return;
-      const next = await connect(access, self.id);
+      const next = await connect(to, view.peer);
       if (ended) return next.close();
       transport = next;
       next.setMode(view.mode);
+      if (view.audioOnly) next.setReceiveVideo?.(false);
+      if (view.lowered) next.setLowered?.(true);
       if (view.call) await applyState(view.call);
+      waiting = null;
       for (const s of buffer.splice(0)) next.receive(s.from, s.data);
       // The new transport's stream ids go out with the media state.
       await publishMedia();
     } finally {
       waiting = null;
     }
+  }
+
+  // ---- The event stream ----
+  //
+  // "ready", the call as it is, then what happens. When it breaks off, the
+  // browser tries again by itself – but gives up for good at any answer that
+  // is no stream, such as a proxy's error page while the server restarts.
+  // Then it is opened again here with growing pauses; microphone, camera and
+  // the connections to the others go on. Only the server's own "no" ends the
+  // call, or RECONNECT_MS without it.
+  const streamUrl = () => `${base}/stream?call=${encodeURIComponent(callId!)}&client=${encodeURIComponent(client)}${extraQuery}`;
+  // Resolves once it stands (true) or was closed for good before (false).
+  function openStream(): Promise<boolean> {
+    source?.close();
+    const s = new EventSource(streamUrl());
+    source = s;
+    return new Promise((resolve) => {
+      s.onmessage = (e) => {
+        if (source !== s) return;
+        try {
+          const data = JSON.parse(e.data) as Record<string, unknown>;
+          if (data.type !== "ready") return onEvent(data);
+          resolve(true);
+          back();
+        } catch {}
+      };
+      s.onerror = () => {
+        if (source !== s || ended) return;
+        away();
+        if (s.readyState !== EventSource.CLOSED) return;
+        resolve(false);
+        void regain();
+      };
+    });
+  }
+  // The last time a timer ran, and the sleep the computer woke up from.
+  let lastRun = Date.now();
+  let slept: { since: number; until: number } | null = null;
+  const awake = () => {
+    const now = Date.now();
+    if (now - lastRun > ASLEEP_MS) slept = { since: lastRun, until: now };
+    lastRun = now;
+    return now;
+  };
+  function away() {
+    if (awaySince) return;
+    const now = awake();
+    awaySince = slept && now - slept.until < RECONNECT_MS ? slept.since : now;
+    later(() => {
+      if (awaySince && !view.reconnecting) set({ reconnecting: true });
+    }, RECONNECTING_SHOWN_MS);
+  }
+  let resync = false;
+  function back() {
+    if (!awaySince) return;
+    awaySince = 0;
+    resync = true;
+    if (view.reconnecting) set({ reconnecting: false });
+    if (mediaDue) void tellMedia();
+  }
+  // The first state after a gap: what happened meanwhile and is not in it.
+  function caughtUp(call: CallView) {
+    // The person's main device left: this one took over.
+    const me = call.people.find((p) => p.id === self.id);
+    if (view.added && me && !me.devices?.some((d) => d.peer === view.peer)) promote();
+    // Somebody came back with another tab: their old connection is dead.
+    const before = new Map(devicePeers(view.call?.people ?? [], view.peer).map((d) => [d.id, d]));
+    for (const d of devicePeers(call.people, view.peer)) {
+      const was = before.get(d.id);
+      if (was && (was.person.joinedAt !== d.person.joinedAt || (was.media.camStream && d.media.camStream && was.media.camStream !== d.media.camStream))) transport?.forget?.(d.id);
+    }
+  }
+  const overdue = () => !!awaySince && Date.now() - awaySince > RECONNECT_MS;
+  function giveUp() {
+    const id = callId;
+    finish("ended");
+    if (id) void sayLeft(id);
+  }
+  // Is this tab still in the call? The status of the server's answer (200:
+  // yes), or 0 when it was not the server that answered.
+  async function ask(): Promise<number> {
+    const abort = new AbortController();
+    later(() => abort.abort(), 10_000);
+    try {
+      const r = await fetch(streamUrl(), { cache: "no-store", headers: { Accept: "text/event-stream" }, signal: abort.signal });
+      const type = r.headers.get("Content-Type") ?? "";
+      if (r.ok) return type.includes("event-stream") ? 200 : 0;
+      return type.includes("json") && [401, 403, 404, 409].includes(r.status) ? r.status : 0;
+    } catch {
+      return 0;
+    } finally {
+      abort.abort();
+    }
+  }
+  let regaining = false;
+  async function regain() {
+    if (regaining) return;
+    regaining = true;
+    try {
+      for (let tries = 0; !ended; tries++) {
+        if (overdue()) return giveUp();
+        const answer = await ask();
+        if (ended) return;
+        if (answer === 409 ? await rejoin() : answer === 200 && (await openStream())) return;
+        if (answer && answer !== 200 && answer !== 409) return finish("ended");
+        await pause(tries, 5000);
+      }
+    } finally {
+      regaining = false;
+    }
+  }
+  // The server let this tab go (unseen for too long): back into the same
+  // call without asking, once, and what runs here goes on. True when that is
+  // settled either way. Who moved the call to another device, was sent out or
+  // has a recording to agree to first does not come back by itself.
+  let rejoinedAt = 0;
+  async function rejoin(): Promise<boolean> {
+    if (rejoinedAt && Date.now() - rejoinedAt < RECONNECT_MS) {
+      finish("ended");
+      return true;
+    }
+    let joined: Joined;
+    try {
+      joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, call: callId, ...(how ? { device: view.added ? "add" : "ask" } : {}) });
+    } catch (e) {
+      if (!ended && !refused(e)) return false;
+      finish((e as ApiError).data?.code === "already_in_call" ? "replaced" : "ended");
+      return true;
+    }
+    if (ended) {
+      void sayLeft(joined.call.id);
+      return true;
+    }
+    rejoinedAt = Date.now();
+    iceServers = joined.ice.iceServers as RTCIceServer[];
+    const me = joined.call.people.find((p) => p.id === self.id);
+    let stands = false;
+    await renew({ call: joined.call, right: joined.right, peer: joined.me.device ?? self.id, added: !!joined.me.added, room: me?.room ?? 0, turn: joined.ice.turn }, async () => {
+      // As on joining: the stream first, then the connections.
+      stands = await openStream();
+      return joined.media;
+    }).catch(fail);
+    return stands;
   }
 
   // The connections' quality, every few seconds (lib/calls/quality.ts):
@@ -950,6 +1157,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // Closed while the answer was on its way: the server has this tab in the call.
       if (ended) return void sayLeft(joined.call.id);
       callId = joined.call.id;
+      lastRun = Date.now();
       window.addEventListener("pagehide", onPageHide);
       // The id the others know this tab by (older servers: the account's).
       const peer = joined.me?.device ?? self.id;
@@ -964,34 +1172,19 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
       // wait for each other).
-      const s = new EventSource(`${base}/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}${extraQuery}`);
-      source = s;
-      let ready: () => void = () => {};
-      const listening = new Promise<void>((resolve) => (ready = resolve));
-      let fresher = false;
-      s.onmessage = (e) => {
-        try {
-          const data = JSON.parse(e.data) as Record<string, unknown>;
-          if (data.type === "ready") return ready();
-          if (data.type === "state") fresher = true;
-          onEvent(data);
-        } catch {}
-      };
-      await Promise.race([listening, new Promise((resolve) => window.setTimeout(resolve, 10_000))]);
+      await Promise.race([openStream(), new Promise((resolve) => window.setTimeout(resolve, 10_000))]);
       if (ended) return;
       // A state that came over the stream meanwhile is newer than the join's.
-      if (!fresher) await applyState(joined.call);
+      if (!view.call) await applyState(joined.call);
       streaming = true;
       // Known before the stream stood: told now, or the state it brings
       // about (captions become possible) would never reach this tab.
       if (speech) await post("media", { media: media() }).catch(() => {});
       if (ended) return;
-      // Closed for good (not in the call any more): the call is over here.
-      s.onerror = () => {
-        if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
-      };
       if (!statsTimer)
         statsTimer = window.setInterval(() => {
+          awake();
+          if (overdue()) return giveUp();
           checkStalled();
           void measure().catch(() => {});
         }, STATS_MS);

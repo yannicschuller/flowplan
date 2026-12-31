@@ -15787,6 +15787,7 @@
   "Recompute": "Oblicz ponownie",
   "Recompute automatically when the properties used change": "Oblicz automatycznie, gdy użyte właściwości ulegną zmianie",
   "Recomputes the values of all records (in the background).": "Ponownie oblicza wartości wszystkich rekordów (w tle).",
+  "Reconnecting …": "Ponowne łączenie …",
   "record": "rekord",
   "Record": "Rekord",
   "Record “{0}”": "Rekord „{0}”",

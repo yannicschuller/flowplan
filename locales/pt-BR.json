@@ -15787,6 +15787,7 @@
   "Recompute": "Recalcular",
   "Recompute automatically when the properties used change": "Recalcular automaticamente quando as propriedades usadas mudarem",
   "Recomputes the values of all records (in the background).": "Recalcula os valores de todos os registros (em segundo plano).",
+  "Reconnecting …": "Reconectando …",
   "record": "registro",
   "Record": "Registro",
   "Record “{0}”": "Registro “{0}”",

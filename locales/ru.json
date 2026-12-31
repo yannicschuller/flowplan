@@ -15787,6 +15787,7 @@
   "Recompute": "Пересчитать",
   "Recompute automatically when the properties used change": "Автоматически пересчитывать при изменении используемых свойств",
   "Recomputes the values of all records (in the background).": "Пересчитывает значения всех записей (в фоновом режиме).",
+  "Reconnecting …": "Повторное подключение …",
   "record": "запись",
   "Record": "Запись",
   "Record “{0}”": "Запись «{0}»",

@@ -15787,6 +15787,7 @@
   "Recompute": "फिर से गणना करें",
   "Recompute automatically when the properties used change": "उपयोग की गई प्रॉपर्टी बदलने पर अपने-आप फिर से गणना करें",
   "Recomputes the values of all records (in the background).": "सभी रिकॉर्ड के मानों की फिर से गणना करता है (बैकग्राउंड में)।",
+  "Reconnecting …": "फिर से कनेक्ट हो रहा है …",
   "record": "रिकॉर्ड",
   "Record": "रिकॉर्ड",
   "Record “{0}”": "रिकॉर्ड “{0}”",

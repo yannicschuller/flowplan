@@ -15787,6 +15787,7 @@
   "Recompute": "Neu berechnen",
   "Recompute automatically when the properties used change": "Automatisch neu berechnen, wenn sich verwendete Eigenschaften ändern",
   "Recomputes the values of all records (in the background).": "Berechnet die Werte aller Einträge neu (im Hintergrund).",
+  "Reconnecting …": "Verbindung wird wiederhergestellt …",
   "record": "Eintrag",
   "Record": "Eintrag",
   "Record “{0}”": "Eintrag „{0}“",

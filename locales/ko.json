@@ -15787,6 +15787,7 @@
   "Recompute": "다시 계산",
   "Recompute automatically when the properties used change": "사용된 속성이 바뀌면 자동으로 다시 계산",
   "Recomputes the values of all records (in the background).": "모든 레코드의 값을 다시 계산합니다(백그라운드에서 실행).",
+  "Reconnecting …": "다시 연결하는 중 …",
   "record": "개의 레코드",
   "Record": "레코드",
   "Record “{0}”": "레코드 “{0}”",

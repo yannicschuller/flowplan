@@ -400,3 +400,218 @@ test("the notices of a lost device are said in words", async () => {
     assert.ok(!de.includes("device:") && !en.includes("device:") && de !== en, code);
   }
 });
+
+// ---- The server away ----
+// The server restarts: its proxy answers with an error page, the browser
+// gives the stream up.
+const restart = async () => {
+  server.stream = 502;
+  Source.last.fail(true);
+  await settle();
+};
+
+test("a server restart does not end the call: what runs goes on, and the state comes back", async () => {
+  const { session, view, ends } = await inCall({ mic: true, cam: true });
+  const tracks = running();
+  await restart();
+  assert.equal(view().reconnecting, false, "a short gap says nothing");
+  await tick(40_000);
+  assert.equal(view().status, "joined");
+  assert.equal(view().reconnecting, true);
+  assert.deepEqual(running(), tracks);
+  assert.ok(Connection.all.every((c) => !c.closed));
+  // Tried with growing pauses, not in a tight loop.
+  assert.ok(sent("stream").length > 4 && sent("stream").length < 25, String(sent("stream").length));
+  server.stream = 200;
+  server.call = callOf([person(ME), person(EVA), person("00000000-0000-4000-8000-000000000003")]);
+  await tick(10_000);
+  assert.equal(view().reconnecting, false);
+  assert.equal(Source.last.readyState, 1);
+  assert.equal(view().call!.people.length, 3, "who came meanwhile is there");
+  assert.deepEqual(running(), tracks);
+  assert.equal(ends(), 0);
+  assert.equal(sent("leave").length, 0);
+  assert.equal(sent("join").length, 1);
+  await session.leave();
+  assert.deepEqual(running(), []);
+});
+
+test("the browser's own new try is not even mentioned", async () => {
+  const { session, view } = await inCall();
+  Source.last.fail(false);
+  await tick(3000);
+  Source.last.readyState = 1;
+  Source.last.say({ type: "ready" });
+  await tick(10_000);
+  assert.equal(view().reconnecting, false);
+  assert.equal(view().status, "joined");
+  assert.equal(Source.all.length, 1);
+  await session.leave();
+});
+
+test("only the server's own answer ends the call, a proxy's page does not", async () => {
+  for (const status of [401, 403, 404]) {
+    const { view } = await inCall({ mic: true, cam: false });
+    server.answer.stream = () => html(status);
+    await restart();
+    await tick(5000);
+    assert.equal(view().status, "joined", `${status} from a proxy`);
+    server.answer.stream = () => no(status);
+    await tick(10_000);
+    assert.equal(view().status, "ended", `${status} from the server`);
+    assert.deepEqual(running(), []);
+    server.answer = {};
+    server.stream = 200;
+  }
+});
+
+test("a server that does not come back ends the call, with everything off", async () => {
+  const { view, ends } = await inCall({ mic: true, cam: true });
+  await restart();
+  await tick(80_000);
+  assert.equal(view().status, "joined");
+  await tick(20_000);
+  assert.equal(view().status, "ended");
+  assert.equal(ends(), 1);
+  assert.deepEqual(running(), []);
+  assert.equal(sent("leave").length, 1);
+  const asks = sent("stream").length;
+  await tick(60_000);
+  assert.equal(sent("stream").length, asks, "nothing goes on afterwards");
+});
+
+test("taken out while it was away, the tab comes back once by itself, with the same microphone", async () => {
+  const { session, view } = await inCall({ mic: true, cam: false });
+  const tracks = running(),
+    connections = Connection.all.length;
+  await restart();
+  await tick(5000);
+  server.answer.stream = () => no(409);
+  server.answer.join = () => {
+    delete server.answer.stream;
+    server.stream = 200;
+    return Response.json(joinedAs());
+  };
+  await tick(10_000);
+  assert.equal(view().status, "joined");
+  assert.equal(view().reconnecting, false);
+  const again = sent("join");
+  assert.equal(again.length, 2);
+  assert.equal(again[1].call, CALL, "only this call, never a new one");
+  assert.equal(again[1].client, again[0].client);
+  assert.equal(again[1].device, "ask");
+  assert.deepEqual(running(), tracks);
+  assert.equal(asked, 1, "the microphone was not opened again");
+  assert.ok(Connection.all.length > connections, "connected anew: the others dropped this tab");
+  assert.ok(Connection.all.slice(0, connections).every((c) => c.closed));
+  assert.equal((sent("media").at(-1)!.media as Json).mic, true, "the server forgot it");
+  // Out again right away: that is an answer.
+  server.answer.stream = () => no(409);
+  Source.last.fail(true);
+  await tick(5000);
+  assert.equal(view().status, "ended");
+  assert.equal(sent("join").length, 2);
+  assert.deepEqual(running(), []);
+  void session;
+});
+
+test("who moved the call to another device, or whose call is over, does not come back", async () => {
+  for (const [answer, status] of [
+    [() => no(409, { code: "already_in_call", options: ["add", "transfer"] }), "replaced"],
+    [() => no(404), "ended"],
+    [() => no(403), "ended"],
+    [() => no(428), "ended"],
+  ] as const) {
+    const { view } = await inCall({ mic: true, cam: false });
+    server.answer.stream = () => no(409);
+    server.answer.join = answer;
+    Source.last.fail(true);
+    await settle();
+    assert.equal(view().status, status);
+    assert.deepEqual(running(), []);
+    server.answer = {};
+  }
+  // The server is hardly up: the next try joins.
+  const { session, view } = await inCall();
+  server.answer.stream = () => no(409);
+  server.answer.join = () => html(502);
+  Source.last.fail(true);
+  await settle();
+  assert.equal(view().status, "joined");
+  server.answer = {};
+  await tick(5000);
+  assert.equal(view().reconnecting, false);
+  await session.leave();
+});
+
+test("muted while the server is away: it hears so once it is back", async () => {
+  const { session, view } = await inCall({ mic: true, cam: false });
+  await restart();
+  const before = sent("media").length;
+  await session.toggleMic();
+  await session.toggleScreen();
+  assert.equal(view().mic, false);
+  assert.equal(view().screen, true);
+  assert.equal(session.notice(), null);
+  assert.equal(sent("media").length, before);
+  // Three share already by then: it stops here too, and says why.
+  server.answer.media = (body) => ((body.media as Json).screen ? no(409) : Response.json({ ok: true }));
+  server.stream = 200;
+  await tick(10_000);
+  assert.equal(view().screen, false);
+  assert.deepEqual(running(), []);
+  assert.ok(session.notice()?.text);
+  assert.deepEqual([(sent("media").at(-1)!.media as Json).mic, (sent("media").at(-1)!.media as Json).screen], [false, false]);
+  // A single failed request, the stream never noticed: told again.
+  server.answer.media = () => html(502);
+  await session.toggleMic();
+  assert.equal(view().mic, true);
+  server.answer = {};
+  const told = sent("media").length;
+  await tick(5000);
+  assert.equal(sent("media").length, told + 1);
+  await session.leave();
+});
+
+test("a computer that slept through the call does not walk back into it", async () => {
+  const { view } = await inCall({ mic: true, cam: false });
+  await tick(4000);
+  mock.timers.setTime(Date.now() + 3600_000);
+  server.answer.stream = () => no(409);
+  await tick(2000);
+  Source.last.fail(true);
+  await settle();
+  assert.equal(view().status, "ended");
+  assert.equal(sent("join").length, 1);
+  assert.deepEqual(running(), []);
+});
+
+test("what happened while the stream was away is caught up on", async () => {
+  // An added device whose main one left meanwhile is the main one now.
+  const device = "00000000-0000-4000-8000-0000000000d1";
+  server.call = callOf([person(ME, { devices: [{ peer: device, media: {}, hand: null, joinedAt: 2 }] }), person(EVA, { media: { camStream: "tab-1" } })]);
+  server.answer.join = () => Response.json(joinedAs({ me: { speaker: true, moderator: false, id: ME, name: "Mara", device, added: true } }));
+  const { session, view } = await inCall();
+  assert.deepEqual([view().peer, view().added], [device, true]);
+  await restart();
+  server.call = callOf([person(ME), person(EVA, { media: { camStream: "tab-1" } })]);
+  server.stream = 200;
+  await tick(5000);
+  assert.deepEqual([view().peer, view().added], [ME, false]);
+  await tick(1000);
+  // Somebody reloaded meanwhile: a new connection, the old one is dead.
+  const connection = Connection.all.at(-1)!,
+    count = Connection.all.length;
+  await restart();
+  server.call = callOf([person(ME), person(EVA, { media: { camStream: "tab-2" } })]);
+  server.stream = 200;
+  await tick(5000);
+  assert.equal(connection.closed, true);
+  assert.equal(Connection.all.length, count + 1);
+  // Nothing changed: nothing is made anew.
+  await restart();
+  server.stream = 200;
+  await tick(5000);
+  assert.equal(Connection.all.length, count + 1);
+  await session.leave();
+});

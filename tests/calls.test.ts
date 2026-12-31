@@ -13,7 +13,7 @@ process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.TURN_URLS;
 delete process.env.TURN_SECRET;
 delete process.env.STUN_URLS;
-const { id, run, one } = await import("../lib/db");
+const { id, run, one, all } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { storedWorkspaceModules, setWorkspaceModules } = await import("../lib/workspace-modules");
@@ -22,6 +22,8 @@ const { callMode, CAMERA_QUALITY, CALL_MAX_PEOPLE, callHasRoom, videoAllowed } =
 const { mediaDirections, sdpSends, refusal, overBudget, signalSchema, SIGNAL_BUDGET } = await import("../lib/calls/signal");
 const { iceConfig, iceUrls, turnCredentials, turnTtl, DEFAULT_STUN, isGoogleStun, googleStunUsed } = await import("../lib/calls/turn");
 const store = await import("../lib/calls/store");
+// The process has just started: whoever is unseen gets time to come back.
+const started = Date.now();
 const { watchCall } = await import("../lib/calls/hub");
 
 async function user(name: string): Promise<Identity> {
@@ -287,7 +289,7 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   assert.deepEqual((await store.callState(vera, context)).call!.people.map((p) => p.id).sort(), [mara.id, ben.id].sort());
 
   // A tab that went quiet drops out; the last one leaving ends the call.
-  await run("UPDATE call_members SET seen_at=? WHERE call_id=? AND user_id=?", Date.now() - store.STALE_MS - 1000, callId, ben.id);
+  await run("UPDATE call_members SET seen_at=? WHERE call_id=? AND user_id=?", Date.now() - 10 * 60_000, callId, ben.id);
   assert.equal((await store.callState(vera, context)).call!.people.length, 1);
   await store.leaveCall(mara, callId, mc2);
   assert.equal((await store.callState(vera, context)).call, null);
@@ -295,6 +297,64 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   assert.equal(await one("SELECT 1 FROM call_members WHERE call_id=?", callId), undefined);
   assert.ok(bTab.of("ended").length >= 1);
   for (const t of [mTab, bTab, gTab]) t.stop();
+});
+
+test("after a restart nobody is put out before they could come back; who was gone long before is", async () => {
+  // Seen until 30 s ago, the server away for a minute: they stay until STALE_MS after its start.
+  const at = 1_000_000_000;
+  assert.equal(store.staleBefore(at + 5000, at), at - 150_000);
+  assert.equal(store.staleBefore(at + store.STALE_MS - 1, at), at - 150_000);
+  assert.equal(store.staleBefore(at + store.STALE_MS, at), at);
+  assert.equal(store.staleBefore(at + 3600_000, at), at + 3600_000 - store.STALE_MS);
+
+  const [mc, bc, vc] = [client(), client(), client()];
+  const callId = (await store.joinCall(mara, context, mc)).call.id;
+  await store.joinCall(ben, context, bc);
+  await store.joinCall(vera, context, vc);
+  const there = async () => (await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=?", callId)).map((m) => m.user_id).sort();
+  await run("UPDATE call_members SET seen_at=? WHERE call_id=?", started - 100_000, callId);
+  await run("UPDATE call_members SET seen_at=? WHERE call_id=? AND user_id=?", started - 10 * 60_000, callId, vera.id);
+  // The first one back: Ben is still on his way, Vera had left without a word.
+  assert.equal(await store.keepalive(mara, callId, mc, started + 30_000), true);
+  assert.deepEqual(await there(), [mara.id, ben.id].sort());
+  // He never came: out as usual.
+  await store.keepalive(mara, callId, mc, started + 200_000);
+  assert.deepEqual(await there(), [mara.id]);
+
+  // Coming back by itself: only into this call, never a new one.
+  assert.equal((await store.joinCall(ben, context, bc, Date.now(), { device: "ask", call: callId })).call.id, callId);
+  await store.leaveCall(ben, callId, bc);
+  await store.leaveCall(mara, callId, mc);
+  await fails(() => store.joinCall(ben, context, bc, Date.now(), { device: "ask", call: callId }), 404);
+  assert.equal(await one("SELECT 1 FROM calls WHERE context_id=?", page), undefined);
+  const next = (await store.joinCall(mara, context, mc)).call.id;
+  await fails(() => store.joinCall(ben, context, bc, Date.now(), { device: "ask", call: callId }), 404);
+  await store.leaveCall(mara, next, mc);
+});
+
+test("an opened event stream first says how the call is now", async () => {
+  const [mc, bc] = [client(), client()];
+  const callId = (await store.joinCall(mara, context, mc)).call.id;
+  await store.joinCall(ben, context, bc);
+  const heard: { type: string; call?: { people: unknown[] } }[] = [];
+  const read = (chunk: string) => void heard.push(JSON.parse(chunk.replace(/^data: /, "")));
+  const stop = store.followCall(callId, mara.id, mc, read);
+  await store.callViewOf(callId);
+  for (let i = 0; i < 200 && heard.length < 2; i++) await new Promise((done) => setImmediate(done));
+  assert.deepEqual(
+    heard.map((e) => [e.type, e.call?.people.length]),
+    [
+      ["ready", undefined],
+      ["state", 2],
+    ],
+  );
+  await store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: false });
+  assert.equal(heard.at(-1)!.type, "state");
+  stop();
+  const count = heard.length;
+  await store.leaveCall(ben, callId, bc);
+  assert.equal(heard.length, count, "a closed stream hears nothing more");
+  await store.leaveCall(mara, callId, mc);
 });
 
 test("a full call, audio only from 7, and ringing only people with access", async () => {

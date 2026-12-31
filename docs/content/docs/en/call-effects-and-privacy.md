@@ -1,5 +1,5 @@
 ---
-keywords: call, effects, blur background, background blur, virtual background, background image, own picture, person detection, MediaPipe, studio effects, noise suppression, RNNoise, background noise, share sound, tab audio, share screen, pointer, mark, number of people, size, 720p, audio only, privacy, security, encryption, DTLS-SRTP, IP address, STUN, TURN, coturn, Google STUN, STUN_URLS, media server
+keywords: connection lost, reconnecting, server restart, microphone unplugged, call, effects, blur background, background blur, virtual background, background image, own picture, person detection, MediaPipe, studio effects, noise suppression, RNNoise, background noise, share sound, tab audio, share screen, pointer, mark, number of people, size, 720p, audio only, privacy, security, encryption, DTLS-SRTP, IP address, STUN, TURN, coturn, Google STUN, STUN_URLS, media server
 ---
 
 # In a call: effects and privacy
@@ -32,6 +32,12 @@ Up to **three people** share at once (in breakout rooms, per room); each shared 
 A shared screen shows large, the people small beside it; several sit side by side or one below the other ([The view in a call](/calls#the-view-in-a-call)). {since=0.14.0}
 
 Whoever shares decides whether the others point at it: below their own picture is the switch **Others may point**, off at first. When it is on, whoever may speak points at it with the mouse – everyone sees the pointer with a name – and draws with the mouse button held; the strokes fade after a few seconds. The person sharing sees pointers and strokes in their own preview, not on the real screen. With the switch off, the server refuses the pointers too. Controlling someone else's computer is not possible, on purpose. {since=0.14.0}
+
+## When the connection drops {since=0.18.0}
+
+- **The server is away for a moment** (an update, a network problem): the call goes on. You hear and see each other as before, because sound and picture do not run through the Flowplan server; only the chat, reactions and new people wait. When it takes longer than a few seconds, the call says **Reconnecting …**. Once the server is back, the call catches up by itself.
+- **It stays away:** after a minute and a half the call ends on this device, with microphone and camera off.
+- **Microphone unplugged:** the default microphone takes over; without one you are muted. An unplugged **camera** goes off, and no other one switches itself on. The call tells you about both.
 
 ## How big a call can get {since=0.14.0}
 

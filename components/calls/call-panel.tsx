@@ -707,7 +707,9 @@ function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession 
   return (
     <div className="call-bar" role="region" aria-label={t("Anruf", "Call")}>
       <PhoneCall size={18} aria-hidden />
-      <span className="call-bar-label">{t(`Im Anruf · ${people}`, `In the call · ${people}`)}</span>
+      <span className="call-bar-label" role={view.reconnecting ? "status" : undefined}>
+        {view.reconnecting ? t("Verbindung wird wiederhergestellt …", "Reconnecting …") : t(`Im Anruf · ${people}`, `In the call · ${people}`)}
+      </span>
       {view.call?.recording?.status === "recording" && (
         <span className="call-bar-rec" title={t("Wird aufgezeichnet", "Recording||running")}>
           <Record size={14} weight="fill" className="call-rec-dot" aria-hidden /> {t("Wird aufgezeichnet", "Recording||running")}
