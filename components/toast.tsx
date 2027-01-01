@@ -153,7 +153,7 @@ export function Toaster() {
         if (!sheets.has(sheet)) {
           sheets.add(sheet);
           watch?.observe(sheet);
-          layers.observe(sheet, { attributes: true, attributeFilter: ["data-state"] });
+          layers?.observe(sheet, { attributes: true, attributeFilter: ["data-state"] });
         }
       }
       el.style.setProperty("--toast-lift", `${Math.round(lift)}px`);
@@ -161,15 +161,15 @@ export function Toaster() {
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
     // Sheets open, close and change their height while the toast stands.
     const sheets = new Set<HTMLElement>();
-    const layers = new MutationObserver(place);
-    layers.observe(document.body, { childList: true });
+    const layers = typeof MutationObserver === "undefined" ? null : new MutationObserver(place);
+    layers?.observe(document.body, { childList: true });
     place();
     document.querySelectorAll("[data-toast-above]").forEach((field) => watch?.observe(field));
     window.addEventListener("resize", place);
     window.visualViewport?.addEventListener("resize", place);
     return () => {
       watch?.disconnect();
-      layers.disconnect();
+      layers?.disconnect();
       window.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("resize", place);
     };
