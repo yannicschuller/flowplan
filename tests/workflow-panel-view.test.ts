@@ -41,6 +41,10 @@ test("too little room for both: a little smaller, else the opened step stays who
   assert.ok(seen(to, card(0), 537, 486) && seen(to, card(320), 537, 486));
   const middle = (v: View) => (at(v, card(0)).top + at(v, card(0)).bottom) / 2;
   assert.ok(Math.abs(middle(to) - middle(from)) < 0.01, "it shrinks in place, not towards a corner");
+  // The last step is opened (the canvas hands over the one before it): the same, towards the other side.
+  const last = viewBesidePanel(from, canvas, panel, card(320), card(0));
+  assert.ok(last.zoom < 1.1 && last.zoom >= 1.1 * 0.8, String(last.zoom));
+  assert.ok(seen(last, card(0), 537, 486) && seen(last, card(320), 537, 486));
   // Far apart or zoomed in: the size stays, the opened step is whole and the next one looks in.
   const far = viewBesidePanel({ x: 0, y: 0, zoom: 1 }, { width: 340, height: 400 }, { left: 340, width: 360 }, card(100), card(400));
   assert.equal(far.zoom, 1);

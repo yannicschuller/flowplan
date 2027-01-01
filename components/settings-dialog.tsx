@@ -42,8 +42,9 @@
 //     Speichern (children): at a group's foot or as the dialog's `footer`;
 //     render it only while something changed, or always for a form that
 //     saves as a whole.
-import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { CaretRight, type Icon } from "@phosphor-icons/react";
+import { fadeAtEnd } from "./scroll-fade";
 import { Modal } from "./ui";
 import { SaveState, type SaveStatus } from "./settings-ui";
 import { useT } from "./i18n";
@@ -93,6 +94,11 @@ export function SettingsDialog<K extends string>({
   const t = useT();
   const id = useId();
   const tabs = useRef<HTMLDivElement>(null);
+  // Not an effect: the dialog puts its content in the page after the first one.
+  const nav = useCallback((el: HTMLDivElement | null) => {
+    tabs.current = el;
+    return fadeAtEnd(el);
+  }, []);
   const layout = !!sections?.length;
   // A section starts at its top.
   useEffect(() => {
@@ -111,7 +117,7 @@ export function SettingsDialog<K extends string>({
   };
   const body = layout ? (
     <div className="sd-layout">
-      <div className="sd-nav" role="tablist" aria-orientation="vertical" aria-label={navLabel ?? t("Bereiche der Einstellungen", "Settings sections")} ref={tabs} onKeyDown={onTabKey}>
+      <div className="sd-nav" role="tablist" aria-orientation="vertical" aria-label={navLabel ?? t("Bereiche der Einstellungen", "Settings sections")} ref={nav} onKeyDown={onTabKey}>
         {sections!.map((s) => {
           const Icon = s.icon;
           return (

@@ -144,7 +144,7 @@ export function PrototypePlayer({
         <p className="wb-player-empty">{t("Erstelle Rahmen als Bildschirme und verknüpfe Elemente mit „Bei Klick“.", "Add frames as screens and link elements with “On click”.")}</p>
       )}
       <p className="wb-player-help" aria-hidden="true">
-        {t("Klicke auf verknüpfte Elemente · ← zurück · Esc beendet", "Click linked elements · ← back · Esc closes")}
+        {t("Wähle verknüpfte Elemente · ← zurück · Esc beendet", "Choose linked elements · ← back · Esc closes")}
       </p>
     </div>
   );

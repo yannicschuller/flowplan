@@ -114,9 +114,10 @@ export function SlackImportRow() {
       anchor="slack"
       wide={step.kind === "preview"}
       label={t("Slack-Export importieren", "Import a Slack export")}
+      // Non-breaking hyphens: no line ends with "e-".
       description={t(
-        "Der ZIP-Export eines Slack-Workspaces wird zum Chat: Kanäle werden Kanäle im gewählten Bereich, private Kanäle bleiben privat, Direkt- und Gruppennachrichten werden Direktnachrichten, wenn alle Beteiligten zugeordnet sind. Personen werden über ihre E-Mail-Adresse Mitgliedern zugeordnet; wer kein Konto hat, erscheint als „Name (Slack)“. Threads, Reaktionen, Zeiten und Formatierung bleiben, Dateien kommen als Links. Ein zweiter Import bringt nur Neues. Nur für Eigentümer des Arbeitsbereichs, höchstens 500 MB (vom Betreiber einstellbar).",
-        "A Slack workspace's ZIP export becomes chat: channels become channels in the chosen space, private channels stay private, direct and group messages become direct messages when everyone in them is matched. People are matched to members by e-mail address; whoever has no account shows as “Name (Slack)”. Threads, reactions, times and formatting are kept, files come as links. A second import brings in only what is new. Workspace owners only, at most 500 MB (adjustable by the operator).",
+        "Der ZIP-Export eines Slack-Workspaces wird zum Chat: Kanäle werden Kanäle im gewählten Bereich, private Kanäle bleiben privat, Direkt- und Gruppennachrichten werden Direktnachrichten, wenn alle Beteiligten zugeordnet sind. Personen werden über ihre E‑Mail-Adresse Mitgliedern zugeordnet; wer kein Konto hat, erscheint als „Name (Slack)“. Threads, Reaktionen, Zeiten und Formatierung bleiben, Dateien kommen als Links. Ein zweiter Import bringt nur Neues. Nur für Eigentümer des Arbeitsbereichs, höchstens 500 MB (vom Betreiber einstellbar).",
+        "A Slack workspace's ZIP export becomes chat: channels become channels in the chosen space, private channels stay private, direct and group messages become direct messages when everyone in them is matched. People are matched to members by e‑mail address; whoever has no account shows as “Name (Slack)”. Threads, reactions, times and formatting are kept, files come as links. A second import brings in only what is new. Workspace owners only, at most 500 MB (adjustable by the operator).",
       )}
     >
       <div className="ws-stack slack-import">

@@ -194,7 +194,7 @@ import { loadView } from "./load-view";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, UserPlus, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, DotsThree, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, UserPlus, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { captureFieldKey, captureSearchKey, filterCaptureTargets, stepCaptureTarget } from "@/lib/capture-target-keys";
 import { MoveToButton, useMoveMenu, type MoveItem } from "./move-to-menu";
@@ -2485,7 +2485,8 @@ export function MyTasks({
     );
     return (
       <ChipPopover
-        icon={<Tray size={15} />}
+        // The same icon as its entry in the list below.
+        icon={<PageIcon name={!target || target.kind === "page" ? pageTargetIcon : shownPageIcon(target.icon, target.kind)} size={15} />}
         label={targetName(target)}
         name={t(`Ziel: ${targetName(target)}`, `Goes to: ${targetName(target)}`)}
         active={!!target && target.kind !== "page"}

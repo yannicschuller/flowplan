@@ -572,6 +572,9 @@ test("mail: a conversation in one row – older mails folded, quotes behind …,
     await expect(folded).toHaveCount(1);
     await expect(folded).toContainText("Lena Hoffmann");
     const newest = thread.locator(".mail-thread-item-open").last();
+    // Folded or open, the senders stand below each other.
+    const senders = await thread.locator(".mail-thread-from, .mail-thread-sender").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().x)));
+    expect(new Set(senders).size).toBe(1);
     await expect(newest.locator(".mail-text")).toContainText("Dienstag um 10 Uhr passt.", { timeout: 30_000 });
     await expect(newest.locator(".mail-text")).not.toContainText("ich schaue es mir an");
     await newest.getByRole("button", { name: "Zitierten Text zeigen" }).click();
@@ -712,7 +715,12 @@ test("mail: unsubscribe, invitation card, snooze, send later, filter rules, sear
     await list.locator(".mail-row", { hasText: "Retro am Donnerstag" }).locator("a").click();
     await page.getByRole("button", { name: "Weitere Aktionen" }).click();
     await page.getByRole("menuitem", { name: "Zurückstellen …" }).click();
-    await page.getByRole("dialog", { name: "Zurückstellen bis …" }).getByRole("button", { name: /^Morgen früh/ }).click();
+    const until = page.getByRole("dialog", { name: "Zurückstellen bis …" });
+    await expect(until).toBeVisible();
+    // The button is as tall as the field beside it.
+    const row = await until.locator(".mail-time-custom :is(input, button)").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)));
+    expect(Math.abs(row[0] - row[1])).toBeLessThanOrEqual(1);
+    await until.getByRole("button", { name: /^Morgen früh/ }).click();
     await expect(list.locator(".mail-row", { hasText: "Retro am Donnerstag" })).toHaveCount(0);
     // "Zurückgestellt" in modified UTF-7 (the fake server has no UTF8=ACCEPT).
     const snoozedBox = () => [...fake.mailboxes.values()].find((b) => b.path.endsWith("ckgestellt"));
@@ -921,6 +929,15 @@ test("mail: a saved draft opens in the editor again, is saved over and sent (#14
     await page.evaluate((hash) => (location.hash = hash), `${folderHash}/${firstUid}`);
     await expect(page.locator("#mail-reader-subject")).toHaveText("Budget 2027");
     const edit = page.getByRole("button", { name: /^Bearbeiten/ });
+    await expect(edit).toBeEnabled();
+    // On a phone it starts where the subject does, and "Weitere Aktionen"
+    // stays at the end of the bar, whatever does not fit before it.
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect.poll(async () => Math.round((await edit.boundingBox())!.x - (await page.locator("#mail-reader-subject").boundingBox())!.x)).toBe(0);
+    const dots = (await page.getByRole("toolbar", { name: "Aktionen für diese Mail" }).getByRole("button", { name: "Weitere Aktionen" }).boundingBox())!;
+    expect(dots.x + dots.width).toBeLessThanOrEqual(375);
+    await page.setViewportSize(wide);
     await expect(edit).toBeEnabled();
     await page.locator("#mail-reader-subject").focus();
     await page.keyboard.press("Enter");

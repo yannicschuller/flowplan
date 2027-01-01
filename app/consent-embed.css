@@ -205,10 +205,30 @@
   }
 }
 .nextcloud-embed-live .pdf-inline {
+  position: relative;
   margin: 0;
   border: 0;
   border-top: 1px solid var(--border);
   border-radius: 0;
+}
+/* The bar has the file's name: the viewer's button needs no row of its own.
+   It lies at the page's corner, on one axis with the bar's ×. */
+.nextcloud-embed-live .pdf-inline-head {
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 7px;
+  z-index: 1;
+}
+.nextcloud-embed-live .pdf-inline-open:not(:hover) {
+  background: var(--surface);
+}
+.nextcloud-embed-live .pdf-inline-failed {
+  padding-inline-end: var(--control-touch);
+}
+@media (pointer: coarse) {
+  .nextcloud-embed-live .pdf-inline-head {
+    inset-inline-end: 3px;
+  }
 }
 .nextcloud-embed-image {
   display: block;

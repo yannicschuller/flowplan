@@ -34,6 +34,7 @@ async function start(page: Page, capped = false) {
     event("2", TEAM, "Klausur", "2031-03-13", "2031-03-14"),
     event("3", HOME, "Zahnarzt", "2031-03-12T14:00:00Z", "2031-03-12T15:00:00Z"),
     event("4", HOME, "April-Termin", "2031-04-16", "2031-04-16"),
+    event("5", TEAM, "Jour fixe", "2031-03-11T09:00:00Z", "2031-03-11T09:45:00Z"),
   ];
   await page.route("**/api/home/calendars", (route) => {
     const body = route.request().postDataJSON() as Asked;
@@ -102,6 +103,19 @@ test("all calendars: month and week, one hidden and remembered, a click opens th
   await expect(screen.locator(".calendar-hours-column")).toHaveCount(7);
   await expect(screen.locator(".calendar-time-event").filter({ hasText: "Kick-off" })).toBeVisible();
   await expect.poll(() => asked.at(-1)).toMatchObject({ from: "2031-03-10", to: "2031-03-16" });
+  // Nothing to edit here, so the text has the whole card; in 45 minutes both
+  // lines are there in full height.
+  const text = await screen.locator(".calendar-time-event").filter({ hasText: "Jour fixe" }).evaluate((card) => {
+    const edge = card.getBoundingClientRect();
+    return [...card.querySelectorAll(".calendar-time-body > :is(strong, span)")].map((el) => ({ free: edge.right - el.getBoundingClientRect().right, inside: el.getBoundingClientRect().bottom <= edge.bottom + 0.5, cut: el.scrollHeight - el.clientHeight }));
+  });
+  expect(text).toHaveLength(2);
+  for (const line of text) {
+    expect(line.free, JSON.stringify(text)).toBeLessThan(12);
+    expect(line.inside && line.cut <= 1, JSON.stringify(text)).toBe(true);
+  }
+  // The calendars' boxes are as large as every other.
+  expect((await screen.getByRole("checkbox", { name: "Team" }).boundingBox())!.width).toBe(16);
 
   await page.reload();
   await expect(screen.locator(".calendar-hours-column")).toHaveCount(7);

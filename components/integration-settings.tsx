@@ -297,16 +297,19 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
               <option value="365">{t("1 Jahr", "1 year")}</option>
             </Select>
           </label>
-          {aiShown && (
-          <label className="api-token-ai" title={t("KI-Funktionen, Transkription und Besprechungsnotizen – zählen gegen dieselben KI-Grenzen wie die Oberfläche", "AI features, transcription and meeting notes – count against the same AI limits as the interface")}>
-            <input type="checkbox" checked={ai && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setAi(e.target.checked)} />
-            {t("KI und Transkription", "AI and transcription")}
-          </label>
-          )}
-          <label className="api-token-ai" title={t("Prüft Marketplace-Pakete wie ein Import und nimmt alles wieder zurück – importiert nie wirklich", "Checks marketplace packages like an import and undoes everything – never really imports")}>
-            <input type="checkbox" checked={marketplaceCheck && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setMarketplaceCheck(e.target.checked)} />
-            {t("Marketplace-Prüfung", "Marketplace check")}
-          </label>
+          {/* One group: the two wrap together. */}
+          <div className="api-token-checks">
+            {aiShown && (
+              <label className="api-token-ai" title={t("KI-Funktionen, Transkription und Besprechungsnotizen – zählen gegen dieselben KI-Grenzen wie die Oberfläche", "AI features, transcription and meeting notes – count against the same AI limits as the interface")}>
+                <input type="checkbox" checked={ai && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setAi(e.target.checked)} />
+                {t("KI und Transkription", "AI and transcription")}
+              </label>
+            )}
+            <label className="api-token-ai" title={t("Prüft Marketplace-Pakete wie ein Import und nimmt alles wieder zurück – importiert nie wirklich", "Checks marketplace packages like an import and undoes everything – never really imports")}>
+              <input type="checkbox" checked={marketplaceCheck && scope !== "clipper"} disabled={scope === "clipper"} onChange={(e) => setMarketplaceCheck(e.target.checked)} />
+              {t("Marketplace-Prüfung", "Marketplace check")}
+            </label>
+          </div>
           <button className="button primary" disabled={busy}>
             {t("Token erstellen", "Create token")}
           </button>

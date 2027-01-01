@@ -1021,7 +1021,7 @@ const folderScenes: Scene[] = [
     id: "folder-move",
     group: "Dialogs",
     title: "Move files to another folder",
-    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css"],
+    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css", "app/move-target-picker.css"],
     steps: async (page, ctx) => {
       const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
       await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
@@ -2669,6 +2669,10 @@ const loadingScenes: Scene[] = [
     covers: ["components/document-preview.tsx", "app/page-loading.css", "components/document-block-controls.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#home");
+      // Held before the app has hydrated, its own code never comes and the
+      // start page stays (React puts its props on what it has taken over).
+      await page.waitForFunction(() => Object.keys(document.querySelector(".sidebar") ?? {}).some((key) => key.startsWith("__reactProps$")));
+      await ctx.settle();
       await page.route("**/_next/static/chunks/**", () => {});
       await page.evaluate((target) => (location.hash = target), `page=${ctx.ids.documentId}`);
       await page.locator("[data-document-preview]").first().waitFor({ timeout: 20_000 });
@@ -3219,7 +3223,7 @@ const pages: Scene[] = [
     id: "meetings-plan-when",
     group: "Dialogs",
     title: "Meetings – plan a meeting: when",
-    covers: ["components/scheduling/meeting-wizard.tsx"],
+    covers: ["components/scheduling/meeting-wizard.tsx", "app/step-dialog.css"],
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
@@ -3584,7 +3588,7 @@ const pages: Scene[] = [
     id: "sidebar-tab-tasks-target",
     group: "Pages",
     title: "Sidebar – Tasks tab with the destination menu open",
-    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx"],
+    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx", "app/home-tasks-widget.css"],
     steps: async (page, ctx) => {
       // Into this browser's bootstrap only, as in "sidebar-tabs-all".
       const id = await ctx.fixture({ title: "Tasks tab" });
@@ -4358,7 +4362,13 @@ const pages: Scene[] = [
       await button(page, "Back up now").click();
       const verify = page.getByRole("button", { name: /^Verify flowplan-/ }).first();
       await verify.waitFor({ timeout: 30_000 });
-      await verify.click();
+      // The instance checks one backup at a time. Loaded anew, the page knows
+      // the check of the scene's other size, and the button waits for its end.
+      for (let tries = 0; tries < 5; tries++) {
+        await page.reload();
+        const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/admin/backups") && r.request().method() === "POST"), verify.click()]);
+        if (answer.ok()) break;
+      }
       await page.locator(".backup-job.ok, .backup-job.error").first().waitFor({ timeout: 30_000 });
     },
   },
@@ -5618,7 +5628,8 @@ const editorScenes: Scene[] = [
       await withBootstrap(page, ctx, id, { commentMargin: false });
       await editor(page).locator("p").first().waitFor();
       await selectText(page, "We ship the new version in the autumn.");
-      await page.keyboard.press("ControlOrMeta+Alt+m");
+      // Not by its keys: they would say that the phone has a keyboard.
+      await page.locator(".tiptap.document-editor").evaluate((el) => el.dispatchEvent(new CustomEvent("comment-create")));
       await page.getByLabel("Comment on the passage", { exact: true }).fill("Does the date still work?");
       await button(page, "Send comment").click();
       await page.locator(".inline-comment-message").waitFor();
@@ -8907,7 +8918,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Title card (toggled)",
     path: (c) => `#page=${c.ids.whiteboardId}`,
-    covers: ["components/whiteboard/title-card.tsx"],
+    covers: ["components/whiteboard/title-card.tsx", "app/whiteboard-title-card.css"],
     steps: async (page) => {
       await page.locator(".wb-canvas").first().waitFor({ timeout: 20_000 });
       await page.locator(".wb-title-card-toggle").click();
@@ -9517,7 +9528,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "New workspace: spaces & members",
     path: "#home",
-    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx"],
+    covers: ["components/workspace-wizard.tsx", "components/step-dialog.tsx", "app/workspace-wizard.css"],
     steps: async (page, ctx) => {
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
@@ -10456,7 +10467,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
     devices: ["desktop"],
-    covers: ["components/workflow/flowlet-config.tsx", "components/workflow/canvas.tsx"],
+    covers: ["components/workflow/flowlet-config.tsx", "components/workflow/canvas.tsx", "components/workflow/model.ts"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
       await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
@@ -10632,7 +10643,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "app/notebook-panels.css"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();
@@ -10854,12 +10865,12 @@ const pickTags = async (page: Page) => {
 // The files whose look a section page shows, where the file's name does
 // not lead to the section's scene (scripts/gallery/pr-scenes.ts).
 const SECTION_COVERS: Record<string, string[]> = {
-  "admin-threats": ["components/settings/admin/security-center.tsx"],
+  "admin-threats": ["components/settings/admin/security-center.tsx", "components/settings/settings-tabs.tsx"],
   "admin-mail": ["components/settings/admin/mail.tsx"],
   "admin-push": ["components/settings/admin/push.tsx"],
   "admin-messengers": ["components/settings/admin/messengers.tsx"],
   "admin-maintenance": ["components/settings/admin/maintenance.tsx", "components/settings/admin/banners.tsx"],
-  "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "components/settings/admin/live.tsx", "app/admin-monitoring.css"],
+  "admin-monitoring": ["components/settings/admin/monitoring.tsx", "components/settings/admin/monitoring-errors.tsx", "components/settings/admin/monitoring-parts.tsx", "components/settings/admin/monitoring-advice.tsx", "components/settings/admin/live.tsx", "app/admin-monitoring.css"],
   "admin-general": ["components/settings/admin/branding.tsx", "components/settings/admin/parts.tsx", "components/settings/admin/update-check-now.tsx", "components/settings/diagnostics-copy.tsx", "app/branding.css", "components/settings/admin/settings-file.tsx", "components/settings/admin/modules-default.tsx"],
   "admin-limits": ["components/settings/admin/limits-file.tsx"],
   "admin-reports": ["components/settings/admin/reports.tsx"],
@@ -10876,7 +10887,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   // #1374: "Theme" and the whiteboard canvas's three choices; storage
   // without the AI when it is off; the API section; the feature assistant.
   "settings-appearance": ["components/settings/user/appearance.tsx", "components/settings/user/look-pickers.tsx", "components/select.tsx", "components/settings/user/sidebar-tools-settings.tsx"],
-  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
+  "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx", "app/settings-usage.css"],
   "settings-api": ["components/integration-settings.tsx", "components/connected-apps.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
@@ -12573,8 +12584,9 @@ const designSystemScenes: Scene[] = [
 // account and settings dialogs need the e2e build's fake mail server
 // (scripts/gallery/mail-seed.ts) and the real clock (its certificate is
 // made at run time).
-// The mail client (off by default) only for these scenes.
-const MAIL_ON = { mailClient: true, mailClientAi: true };
+// The mail client (off by default) only for these scenes, which run side by
+// side on one account: with the usual 4 connections some got "Too many".
+const MAIL_ON = { mailClient: true, mailClientAi: true, mailRelayConnections: 50 };
 const MAIL_FILES = ["components/mail/mail-view.tsx", "components/mail/mail-sidebar.tsx", "components/mail/runtime.ts", "components/mail/use-mail.ts", "components/mail/folder-icon.tsx", "app/mail.css"];
 // A contact for the CRM scenes (#1439, #1440): a record with an e-mail
 // property and a mail attached on purpose (its card, lib/mail-card.ts).

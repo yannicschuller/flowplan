@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 
 test("published pages show metadata and can be copied into a workspace", async ({
   page,
@@ -24,6 +24,9 @@ test("published pages show metadata and can be copied into a workspace", async (
     spaceId: boot.spaces[0].id,
     title,
   });
+  const { htmlState } = await import("../../lib/document-server");
+  const generation = (await (await page.request.get(`/api/pages/${p.id}`)).json()).generation;
+  await command({ action: "document.sync", pageId: p.id, generation, update: Buffer.from(htmlState("<blockquote><p>Ein Zitat</p></blockquote>")).toString("base64") });
   await command({ action: "page.publish", pageId: p.id, enabled: true });
   const token = (await (await page.request.get(`/api/pages/${p.id}`)).json())
     .page.public_token;
@@ -45,6 +48,18 @@ test("published pages show metadata and can be copied into a workspace", async (
   await anonymous.close();
 
   await page.goto(`/share/${token}`);
+  if (testInfo.project.name === "desktop") {
+    // The dates and the button beside them stand on one line.
+    const middle = async (of: Locator) => {
+      const box = (await of.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const copy = page.getByRole("button", { name: "In meinen Arbeitsbereich kopieren" });
+    expect(Math.abs((await middle(copy)) - (await middle(page.getByText(/Zuletzt geändert/))))).toBeLessThan(3);
+  } else {
+    // A page one only reads has no handles beside a quote, and no room for them.
+    await expect(page.locator("blockquote", { hasText: "Ein Zitat" })).toHaveCSS("padding-left", "22px");
+  }
   await page
     .getByRole("button", { name: "In meinen Arbeitsbereich kopieren" })
     .click();

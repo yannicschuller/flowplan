@@ -602,6 +602,9 @@ test("phones get one tool bar, a tool sheet and one actions menu, nothing clippe
   // The page opens with the whole board and its tools in view.
   expect(await fits(".wb-dock")).toEqual({ overflow: 0, inside: true });
   await expect(dock.getByRole("button")).toHaveCount(7);
+  // The line before "Weitere Werkzeuge" stands free between the two buttons.
+  const [before, more] = await dock.getByRole("button").evaluateAll((all) => all.slice(-2).map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+  expect(more.left - before.right).toBeGreaterThanOrEqual(4);
   await expect(wb.getByRole("button", { name: "Als PNG exportieren" })).toHaveCount(0);
   await expect(wb.locator(".wb-empty")).toContainText("Unten ein Werkzeug wählen");
   const hint = (await wb.locator(".wb-empty span").boundingBox())!;

@@ -221,6 +221,7 @@
   padding: 0;
   color: var(--secondary);
   font-size: var(--text-sm);
+  font-weight: 500;
 }
 .collect-types small {
   flex-basis: 100%;
@@ -245,4 +246,26 @@
 }
 .collect-limits > .sh-grid-2 {
   margin-top: var(--space-2);
+}
+/* The form is longer than most windows: its buttons stay at the dialog's foot
+   as other dialogs' do (app/globals.css), here inside the form's box. */
+.collect-form > .sh-form-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--dialog-foot, var(--modal-pad-bottom)));
+  z-index: 2;
+  margin-top: var(--space-4);
+  margin-bottom: -14px;
+  padding-bottom: max(14px, var(--safe-bottom, 0px));
+  background: var(--surface);
+}
+.collect-form > .sh-form-actions::before {
+  content: "";
+  position: absolute;
+  inset: -24px 0 auto;
+  height: 24px;
+  background: linear-gradient(to top, var(--surface) 8px, transparent);
+  pointer-events: none;
+}
+.modal:has(> .collect-root > .collect-form) {
+  scroll-padding-bottom: calc(var(--dialog-foot, var(--modal-pad-bottom)) + var(--control-touch) + var(--space-3));
 }

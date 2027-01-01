@@ -1232,10 +1232,18 @@ td {
 .tile .in-tile {
   font-size: var(--text-s);
 }
+/* The value in the middle whatever is below it, so neighbouring tiles have
+   theirs on one height. */
 .number {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+}
+.number::before {
+  content: "";
+}
+.number::before,
+.number .under {
+  flex: 1 1 0;
 }
 .number .value {
   overflow: hidden;
@@ -1300,6 +1308,8 @@ td {
 }
 .cell:first-child {
   flex-grow: 1.8;
+}
+.body .cell:first-child {
   font-weight: 600;
 }
 .cell.end {

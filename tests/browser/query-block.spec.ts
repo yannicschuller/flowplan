@@ -44,6 +44,9 @@ test("a query block from the slash menu shows matching pages, live and after a r
   // Nothing chosen yet: no "0 Treffer", and the settings say the same (#1646).
   await expect(block.locator(".query-block-count")).toHaveCount(0);
   await expect(settings.locator(".collection-empty")).toContainText("Füge mindestens eine hinzu");
+  // Its buttons directly below, without an empty list between them.
+  const note = (await settings.locator(".collection-empty").boundingBox())!;
+  expect((await settings.locator(".collection-group-actions").first().boundingBox())!.y - note.y - note.height).toBeLessThan(20);
   // The heading (#1344): one compact line, and a space typed between two
   // words stays (it was trimmed away on every keystroke).
   const heading = settings.getByRole("textbox", { name: "Überschrift", exact: true });

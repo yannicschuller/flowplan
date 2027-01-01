@@ -291,6 +291,8 @@ test("the date sheet: quick choices as chips, the time and the reminder in one s
   await expect.poll(async () => String((await cells(db.id, db.rows[0]))?.due)).toContain(`${tomorrow}T09:00`);
   await expect(sheet.getByRole("combobox", { name: "Fällig: Stunde" }).or(sheet.getByRole("button", { name: /Fällig: Stunde/ })).first()).toBeVisible();
   await expect(sheet.getByRole("combobox", { name: "Erinnerung für Fällig" }).or(sheet.getByRole("button", { name: /Erinnerung für Fällig/ })).first()).toBeVisible();
+  // The lines between the rows are straight, also where a row is a button.
+  expect(await sheet.locator(".phone-rows > *").evaluateAll((rows) => rows.filter((row) => parseFloat(getComputedStyle(row).borderTopLeftRadius) > 0).map((row) => row.textContent))).toEqual([]);
   // A day of the month, then no date at all.
   await chips.getByRole("button", { name: "Kein Datum" }).tap();
   await expect.poll(async () => (await cells(db.id, db.rows[0]))?.due ?? "").toBe("");

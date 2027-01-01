@@ -401,6 +401,10 @@
   gap: 6px;
   min-width: 0;
 }
+/* Farther from each other than each word from its own plus. */
+.collection-group-actions {
+  column-gap: 16px;
+}
 .collection-not {
   margin: 0;
   display: inline-flex;
@@ -412,7 +416,9 @@
 .collection-group-head .icon-button {
   margin-left: auto;
 }
-.collection-items {
+/* In a query block the document's lists and paragraphs have margins of their
+   own: these rules are stronger. */
+.collection-group > .collection-items {
   display: grid;
   gap: 6px;
   margin: 0;
@@ -441,7 +447,7 @@
 .collection-number {
   width: 72px;
 }
-.collection-empty {
+.collection-group > .collection-empty {
   margin: 0;
   font-size: var(--text-md);
 }

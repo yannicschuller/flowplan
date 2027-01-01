@@ -6,10 +6,12 @@
 // (`view.own`, #1516) has no kind, no room and no presenting.
 import { useId, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, CalendarBlank, PencilSimple, PlayCircle, Plus, SlidersHorizontal, Trash, WarningCircle, Wrench } from "@phosphor-icons/react";
+import { isoWeekdayOrder } from "@/lib/date-grid";
 import type { AdminDisplay, AdminDisplayItem, AdminDisplays } from "@/lib/displays/admin";
 import type { DisplayWindow } from "@/lib/displays/schedule";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { LANGUAGES, LOCALES } from "@/lib/i18n";
+import { WEEK_START } from "@/lib/locale-tag";
 import { ConfirmButton } from "../../../confirm-button";
 import { useT } from "../../../i18n";
 import { NumberInput } from "../../../number-field";
@@ -343,16 +345,16 @@ function WindowFields({ value, label, onChange }: { value: DisplayWindow; label:
   return (
     <div className="display-window" role="group" aria-label={label}>
       <span className="sla-days">
-        {days.map((day, i) => (
-          <label key={i} className="sla-day">
+        {isoWeekdayOrder(WEEK_START).map((day) => (
+          <label key={day} className="sla-day">
             <input
               type="checkbox"
-              checked={value.days.includes(i + 1)}
+              checked={value.days.includes(day)}
               // At least one day: a window without any would never apply.
-              disabled={value.days.length === 1 && value.days[0] === i + 1}
-              onChange={(e) => onChange({ days: e.target.checked ? [...value.days, i + 1].sort((a, b) => a - b) : value.days.filter((d) => d !== i + 1) })}
+              disabled={value.days.length === 1 && value.days[0] === day}
+              onChange={(e) => onChange({ days: e.target.checked ? [...value.days, day].sort((a, b) => a - b) : value.days.filter((d) => d !== day) })}
             />
-            <span>{day}</span>
+            <span>{days[day - 1]}</span>
           </label>
         ))}
       </span>

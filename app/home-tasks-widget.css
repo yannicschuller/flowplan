@@ -57,14 +57,18 @@
   gap: 2px 8px;
   padding: 6px 2px;
 }
+/* Centred on the text's first line (line-height 1.5), like a record's box. */
 .my-tasks-compact .my-tasks-group li:not(.my-record) > input[type="checkbox"] {
   grid-row: 1;
   grid-column: 1;
+  align-self: start;
+  margin-block: calc((1.5em - 16px) / 2);
   margin-right: 0;
 }
 /* The finger-sized box there (app/globals.css), the text where it was. */
 @container main (max-width: 700px) {
   .my-tasks-compact .my-tasks-group li:not(.my-record) > input[type="checkbox"] {
+    margin-block: -1px -4px;
     margin-right: -4px;
   }
 }
@@ -99,9 +103,10 @@
    where a task's text starts, below it the database where a task's page
    starts and, on the same line, its status, people and date, ending where a
    task's date ends. The title and database stay one button over both lines
-   that lays them into the row's columns (subgrid). */
+   that lays them into the row's columns (subgrid). The database keeps room
+   for its name (in the sidebar only its icon was left): what follows wraps. */
 .my-tasks-compact .my-tasks-group li.my-record {
-  grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-move);
+  grid-template-columns: auto minmax(72px, 1fr) auto auto var(--my-task-move);
   gap: 2px 8px;
   padding: 6px 2px;
   font-size: inherit;
@@ -127,8 +132,11 @@
 .my-tasks-compact .my-tasks-group li.my-record > .my-record-main > :is(.my-record-db, .my-record-where) {
   grid-row: 2;
   grid-column: 1;
+  /* Beside the first line of chips, as high as an avatar. */
+  align-self: start;
   justify-self: start;
   min-width: 0;
+  min-height: 23px;
 }
 .my-tasks-compact .my-tasks-group li.my-record > .my-record-meta {
   grid-row: 2;
@@ -146,10 +154,4 @@
   margin: 6px 0 0;
   color: var(--muted);
   font-size: var(--text-sm);
-}
-/* A phone: the database keeps its room, as in My tasks (app/globals.css). */
-@container main (max-width: 480px) {
-  .my-tasks-compact .my-tasks-group li.my-record:has(.my-record-status) {
-    grid-template-columns: auto minmax(72px, 1fr) auto auto var(--my-task-move);
-  }
 }

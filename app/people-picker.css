@@ -13,7 +13,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  /* As high as a text field of one line. */
+  min-height: 41px;
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -200,6 +201,9 @@ label.people-picker-label {
   margin: 0;
 }
 @media (pointer: coarse) {
+  .people-picker-field {
+    min-height: var(--control-touch);
+  }
   .people-picker-chip {
     height: var(--control-touch);
     padding: 0 0 0 8px;

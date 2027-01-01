@@ -46,6 +46,20 @@ test("a switch that is off is seen on every ground, in every background a worksp
         assert.ok(ratio >= 3, `${preset.id}, ${mode}: --switch-off on --${ground} ${ratio.toFixed(2)}`);
       }
   assert.match(css, /\n\.switch \{[^}]*background: var\(--switch-off\);/);
+  // The switch of the dialogs' rows is a checkbox of its own.
+  const dialogs = stylesheets().find(([file]) => file.endsWith("settings-dialog.css"))![1];
+  assert.match(dialogs, /\ninput\.sd-switch \{[^}]*var\(--switch-off\);/);
+});
+
+test("the number of the chosen mask keeps 4.5:1 on its colour, light and dark", () => {
+  const study = stylesheets().find(([file]) => file === "study.css")![1];
+  const palette = stylesheets().find(([file]) => file === "palette.css")![1];
+  const grounds = [...study.matchAll(/--occlusion-asked: (#\w{6});/g)].map((m) => m[1]);
+  assert.equal(grounds.length, 2);
+  for (const rule of [/\.occlusion-edit-mask\.selected \.occlusion-number \{[^}]*fill: var\(--([\w-]+)\);/, /\.occlusion-list li\.selected \.occlusion-badge \{[^}]*\bcolor: var\(--([\w-]+)\);/]) {
+    const ink = token(palette, rule.exec(study)![1]);
+    for (const ground of grounds) assert.ok(contrast(ink, ground) >= 4.5, `${ink} on ${ground} ${contrast(ink, ground).toFixed(2)}`);
+  }
 });
 
 test("no style sheet uses the undefined --red or --background, nor a fallback for --danger (#678)", () => {

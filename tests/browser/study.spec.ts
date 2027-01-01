@@ -143,6 +143,18 @@ test("the template “Lernkarten-Datenbank” is a deck at once", async ({ page 
   const focus = page.getByRole("dialog", { name: /^Lernen: / });
   await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();
   await expect(focus.locator(".study-ratings button")).toHaveCount(4);
+  // "Vorlesen" stands in the middle of the first line beside it, at both sides' text sizes.
+  const beside = await focus.locator(".study-speak + .study-text").evaluateAll((texts) =>
+    texts.map((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const line = range.getClientRects()[0];
+      const button = text.previousElementSibling!.querySelector("button")!.getBoundingClientRect();
+      return Math.abs(line.top + line.height / 2 - (button.top + button.height / 2));
+    }),
+  );
+  expect(beside.length).toBeGreaterThan(0);
+  expect(Math.max(...beside)).toBeLessThan(2);
   await page.keyboard.press("Escape");
   await expect(focus).toBeHidden();
 });

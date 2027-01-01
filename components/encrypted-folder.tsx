@@ -280,7 +280,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
     const disabled = them.some((f) => f.broken);
     return fileMenu(t, {
       ...(many
-        ? { many: many.length }
+        ? { many: true }
         : {
             open: { run: () => void open(file), disabled },
             versions: { run: () => setVersions(file), disabled },
@@ -448,7 +448,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
         title={t("Aktionen", "Actions")}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          setMenu({ x: box.right - 8, y: box.bottom, item: file, element: e.currentTarget.closest("li")! });
+          setMenu({ x: box.right - 8, y: box.bottom, above: box.top, item: file, element: e.currentTarget.closest("li")! });
         }}
       >
         <DotsThree size={18} weight="bold" />
@@ -586,7 +586,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
             </button>
           )}
           <button type="button" className="text-button" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "copy", files: chosen })}>
-            {t("Kopieren …", "Copy …")}
+            {t("In Ordner kopieren …", "Copy to folder …")}
           </button>
           <button type="button" className="text-button" onClick={() => void download(chosen)}>
             {selected.size > 1 ? t("Als ZIP herunterladen", "Download as ZIP") : t("Herunterladen", "Download")}
@@ -698,7 +698,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
           }}
         />
       )}
-      {menu && <ContextMenu x={menu.x} y={menu.y} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item)} onClose={() => setMenu(null)} />}
+      {menu && <ContextMenu x={menu.x} y={menu.y} above={menu.above} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item)} onClose={() => setMenu(null)} />}
     </section>
   );
 }

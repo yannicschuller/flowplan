@@ -486,7 +486,8 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
-.sheet-letters {
+.sheet-letters,
+.sheet-letter-colours {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

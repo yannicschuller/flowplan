@@ -155,6 +155,9 @@ test("conditional formatting: a rule is made, changed, undone and there after a 
   await data(page, /^Bedingte Formatierung/);
   await page.getByRole("button", { name: "Neue Regel" }).click();
   await expect(page.getByRole("textbox", { name: "Zellbereich", exact: true })).toHaveValue("A1:A2");
+  // The two colours stay side by side.
+  const colours = await page.locator(".sheet-letters .sheet-color").evaluateAll((all) => all.map((b) => b.getBoundingClientRect().top));
+  expect(colours).toEqual([colours[0], colours[0]]);
   // Without a value it says so and stays.
   await page.getByRole("button", { name: "Regel speichern" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Hier fehlt noch ein Wert." })).toBeVisible();

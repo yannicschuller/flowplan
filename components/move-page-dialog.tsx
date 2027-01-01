@@ -211,18 +211,25 @@ export function MovePageDialog({
   };
   if (resolve)
     return (
-      <Modal open={open} sheet onClose={onClose} title={t("Tags und Eigenschaften mitnehmen", "Bring tags and properties along")}>
-        <div className="move-page-dialog">
-          <p className="muted">{moveIntro(t, targetName)}</p>
-          <MetaResolution items={resolve} target={targetName} choices={choices} onChoose={(key, choice) => setChoices((all) => ({ ...all, [key]: choice }))} />
-          <div className="modal-actions">
+      <Modal
+        open={open}
+        sheet
+        onClose={onClose}
+        title={t("Tags und Eigenschaften mitnehmen", "Bring tags and properties along")}
+        footer={
+          <>
             <button type="button" className="button" disabled={busy} onClick={() => setResolve(null)}>
               {t("Zurück", "Back")}
             </button>
             <button type="button" className="button primary" disabled={busy} onClick={() => void move(planFrom(resolve, choices))}>
               {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
             </button>
-          </div>
+          </>
+        }
+      >
+        <div className="move-page-dialog">
+          <p className="muted">{moveIntro(t, targetName)}</p>
+          <MetaResolution items={resolve} target={targetName} choices={choices} onChoose={(key, choice) => setChoices((all) => ({ ...all, [key]: choice }))} />
         </div>
       </Modal>
     );
@@ -239,6 +246,16 @@ export function MovePageDialog({
         search.current?.focus();
       }}
       onEscapeKeyDown={searchHoldsEscape}
+      footer={
+        <>
+          <button type="button" className="button" onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+          <button type="button" className="button primary" disabled={busy || !spaceReady || !page || refusedHere} onClick={() => void submit()}>
+            {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
+          </button>
+        </>
+      }
     >
       <div className="move-page-dialog">
         {writable.length > 1 && (
@@ -314,18 +331,6 @@ export function MovePageDialog({
             {t("Die Seite und ihre Unterseiten wechseln den Arbeitsbereich. Rechte für Gruppen und Personen, die dort nicht Mitglied sind, entfallen; Datenbanken mit Relationen zu zurückbleibenden Datenbanken lassen sich erst nach dem Lösen der Relation verschieben.", "The page and its sub-pages change workspace. Permissions for groups and people who are not members there are dropped; databases with relations to databases staying behind can only be moved after removing the relation.")}
           </p>
         )}
-        <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <button
-            className="button primary"
-            disabled={busy || !spaceReady || !page || refusedHere}
-            onClick={() => void submit()}
-          >
-            {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
-          </button>
-        </div>
       </div>
     </Modal>
   );

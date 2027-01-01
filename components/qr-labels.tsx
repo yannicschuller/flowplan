@@ -314,7 +314,9 @@ export default function QrLabelsDialog({
           {sheets[0] && <div className="qrl-root">{sheet(sheets[0], 0, true)}</div>}
         </div>
       </div>
-      <div className="qr-labels-status" role="status">
+      {/* The count stands in the footer: as the last line of the content it
+          ended right on the footer's line. */}
+      <div className="qr-labels-status" aria-live="polite">
         {problem ? (
           <p className="print-problem">{problemText}</p>
         ) : tooLong ? (
@@ -326,15 +328,7 @@ export default function QrLabelsDialog({
           </p>
         ) : !labels.length ? (
           <p className="print-problem">{t("Keine Einträge für Etiketten.", "No records for labels.")}</p>
-        ) : (
-          <p className="print-note">
-            {count === 1
-              ? t("1 Etikett auf 1 Bogen", "1 label on 1 sheet")
-              : sheets.length === 1
-                ? t(`${count} Etiketten auf 1 Bogen`, `${count} labels on 1 sheet`)
-                : t(`${count} Etiketten auf ${sheets.length} Bögen`, `${count} labels on ${sheets.length} sheets`)}
-          </p>
-        )}
+        ) : null}
         {rows.length > MAX_LABELS && (
           <p className="print-problem">
             {t(
@@ -358,7 +352,19 @@ export default function QrLabelsDialog({
           "In the print dialog choose “Actual size” (100 %) and turn headers and footers off so the labels line up exactly.",
         )}
       </p>
-      <DialogFooter>
+      <DialogFooter
+        text={
+          <span role="status">
+            {!ready
+              ? null
+              : count === 1
+                ? t("1 Etikett auf 1 Bogen", "1 label on 1 sheet")
+                : sheets.length === 1
+                  ? t(`${count} Etiketten auf 1 Bogen`, `${count} labels on 1 sheet`)
+                  : t(`${count} Etiketten auf ${sheets.length} Bögen`, `${count} labels on ${sheets.length} sheets`)}
+          </span>
+        }
+      >
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>

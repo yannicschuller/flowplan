@@ -146,6 +146,14 @@ test("a contact's mails live from the mailbox, attached on purpose, in the histo
     await history.getByRole("button", { name: "Speichern" }).click();
     await expect(history.getByText("Rückruf wegen Zeitplan")).toBeVisible();
     await expect(history.locator(".history-summary")).toContainText("Letzter Kontakt");
+    // One list: a mail's icon and text stand in the call's columns, the call's
+    // pencil on its first line.
+    const call = history.locator(".history-manual").first(),
+      live = history.locator("button.record-mail-open").first();
+    const left = (of: typeof call, selector: string) => of.locator(selector).first().evaluate((el) => el.getBoundingClientRect().left);
+    expect(Math.abs((await left(call, "strong")) - (await left(live, "strong")))).toBeLessThan(1);
+    const middle = (selector: string) => call.locator(selector).first().evaluate((el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
+    expect(Math.abs((await middle(".history-actions svg")) - (await middle("strong")))).toBeLessThanOrEqual(1.5);
     // "Bearbeiten" once more on the entry being edited keeps the text; another form asks first.
     const edit = history.getByRole("button", { name: /^Anruf vom .+ bearbeiten$/ });
     await edit.click();

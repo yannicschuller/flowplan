@@ -120,6 +120,8 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(own.getByText("Noch keine Terminart")).toBeVisible();
     await own.getByRole("button", { name: "Terminart hinzufügen" }).click();
     await dialog.getByLabel("Name", { exact: true }).fill("Kennenlernen");
+    // On phones the fields of a card have one width.
+    if (phone) expect((await dialog.getByLabel("Name", { exact: true }).boundingBox())!.width).toBeCloseTo((await dialog.getByLabel("Beschreibung", { exact: true }).boundingBox())!.width, 0);
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(dialog).toContainText("Gespeichert");
     await own.keyboard.press("Escape");
@@ -157,6 +159,10 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(guest.locator(".dp-day:focus")).not.toHaveAttribute("data-date", firstDay!);
     await expect(grid.locator(".booking-day").first()).toBeVisible({ timeout: 15_000 });
     await guest.keyboard.press("Enter");
+    // The chosen day is drawn as large as the free ones, with the same gap around it.
+    await expect(grid.locator(".booking-day.selected")).toBeVisible();
+    const drawn = await grid.evaluate((el) => [".booking-day.selected", ".booking-day:not(.selected)"].map((day) => el.querySelector(day)!.clientWidth));
+    expect(drawn[0]).toBe(drawn[1]);
     await picture(guest, "3-times");
     const chosenDay = times.getByRole("heading");
     const dayName = (await chosenDay.textContent())!;

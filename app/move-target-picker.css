@@ -44,6 +44,8 @@
 .move-target-list {
   position: relative;
   display: grid;
+  /* Rows as high as their two lines: in a full list they scroll, not shrink. */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 1px;
   max-height: min(360px, 45vh);
@@ -56,6 +58,7 @@
 }
 .move-target-group {
   display: grid;
+  grid-auto-rows: max-content;
   gap: 1px;
 }
 .move-target-group + .move-target-group {

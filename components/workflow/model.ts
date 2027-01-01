@@ -257,7 +257,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.record.sla":
     case "action.record.create":
     case "action.record.find":
-      return c.database ? `„${page(c.database)}“` : t("Datenbank wählen", "Choose a database");
+      return c.database ? t(`„${page(c.database)}“`, `“${page(c.database)}”`) : t("Datenbank wählen", "Choose a database");
     case "trigger.page.created":
     case "trigger.page.changed":
     case "trigger.page.moved":
@@ -268,7 +268,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.flowlet.event":
       return c.event ? `${c.event} · ${scope(c.scope)}` : t("Ereignis des Flowlets wählen", "Choose the Flowlet’s event");
     case "action.flowlet.run":
-      return c.action ? `${c.action}${c.database ? ` · „${page(c.database)}“` : ""}` : t("Aktion wählen", "Choose an action");
+      return c.action ? `${c.action}${c.database ? ` · ${t(`„${page(c.database)}“`, `“${page(c.database)}”`)}` : ""}` : t("Aktion wählen", "Choose an action");
     case "trigger.schedule": {
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
       const zone = (typeof c.timeZone === "string" && c.timeZone) || ctx.timeZone || "UTC";
@@ -364,7 +364,7 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.booking.cancelled":
       return `${c.team ? t("Team-Buchungsseite", "Team booking page") : t("deine Buchungsseite", "your booking page")}${(c.types as unknown[])?.length ? ` · ${(c.types as unknown[]).length === 1 ? t("1 Terminart", "1 appointment type") : t(`${(c.types as unknown[]).length} Terminarten`, `${(c.types as unknown[]).length} appointment types`)}` : ""}`;
     case "trigger.journal.day":
-      return c.journal ? `„${page(c.journal)}“` : t("jedes Journal", "any journal");
+      return c.journal ? t(`„${page(c.journal)}“`, `“${page(c.journal)}”`) : t("jedes Journal", "any journal");
     case "action.journal.read":
     case "action.journal.append": {
       if (!c.journal) return t("Journal wählen", "Choose a journal");

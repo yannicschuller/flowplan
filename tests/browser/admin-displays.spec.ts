@@ -134,7 +134,7 @@ test("a display is paired from its QR code, gets content and a message, and is r
   await screen.dispose();
 });
 
-test("times: windows and playlists by time of day are saved", async ({ page, playwright }) => {
+test("times: windows and playlists by time of day are saved", async ({ page, playwright }, info) => {
   setDisplays(true);
   const screen = await playwright.request.newContext({ baseURL: origin() });
   await signInAdmin(page);
@@ -146,6 +146,8 @@ test("times: windows and playlists by time of day are saved", async ({ page, pla
   await pair.getByLabel("Name").fill("Küche");
   await pair.getByRole("button", { name: "Koppeln" }).click();
   const dialog = page.getByRole("dialog", { name: "Küche" });
+  // On a phone the row of tabs goes on at the right, and says so.
+  if (info.project.name === "mobile") await expect(dialog.getByRole("tablist")).toHaveAttribute("data-more-end", "");
   await dialog.getByRole("tab", { name: "Zeiten" }).click();
   await dialog.getByLabel("Immer an").uncheck();
   const window = dialog.getByRole("group", { name: "Zeitfenster 1" });

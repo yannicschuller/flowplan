@@ -175,6 +175,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* With a subtitle the "…" is the subtitle's, in its size and colour. */
+  .modal:not(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading h2:has(> .modal-subtitle) {
+    display: flex;
+    align-items: baseline;
+  }
+  .modal:not(.my-task-move-modal, .my-task-repeat-dialog) > .modal-heading h2 > :is(.modal-title, .modal-subtitle) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modal-heading h2 > .modal-title {
+    flex: none;
+    max-width: 100%;
+  }
   :is(.modal, .menu-sheet) > .modal-heading > .icon-button {
     flex: none;
   }
@@ -887,6 +901,10 @@ label.hit-check {
     min-height: 44px;
     margin-top: 0;
   }
+  /* At the left: the round outline button lies over the right end. */
+  .subpages > .text-button > svg:last-child {
+    margin-left: 0;
+  }
   /* A record: icon and cover above the title, the time of a date. */
   .row-title-tools {
     margin-bottom: 10px;
@@ -949,8 +967,9 @@ label.hit-check {
     width: 23px;
     font-size: var(--text-xs);
   }
-  /* A quote's handle and the one of the text in it stand side by side. */
-  .document-editor blockquote {
+  /* A quote's handle and the one of the text in it stand side by side; a
+     page one only reads has none. */
+  :where(.with-block-handles) .document-editor blockquote {
     padding-left: 42px;
   }
   /* Database: views, tools and chips. */
@@ -997,6 +1016,9 @@ label.hit-check {
   }
   .row-selection-controls {
     gap: 0;
+  }
+  .selection-cell > .row-selection-controls {
+    width: var(--selection-column);
   }
   .row-order-handle {
     width: 44px;

@@ -273,7 +273,7 @@
 body:has(.modal.present-remote-code) .modal-overlay {
   z-index: calc(var(--z-presentation) + 1);
 }
-.present-remote-code svg {
+.present-remote-code svg[role="img"] {
   display: block;
   width: min(260px, 100%);
   margin: var(--space-3) auto;

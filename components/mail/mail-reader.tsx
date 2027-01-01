@@ -282,20 +282,22 @@ export function MailReader({
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
         />
-        <IconButton
-          label={t("Weitere Aktionen", "More actions")}
-          icon={<DotsThree size={18} weight="bold" />}
-          aria-haspopup="menu"
-          aria-expanded={!!menu}
-          // A press on it while its menu is open closes the menu, not more.
-          onPointerDown={() => void (wasOpen.current = !!menu)}
-          onClick={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            const from = e.currentTarget;
-            if (!(wasOpen.current && e.detail)) setMenu({ x: box.right - 230, y: box.bottom + 4, from });
-            wasOpen.current = false;
-          }}
-        />
+        <span className="bar-end">
+          <IconButton
+            label={t("Weitere Aktionen", "More actions")}
+            icon={<DotsThree size={18} weight="bold" />}
+            aria-haspopup="menu"
+            aria-expanded={!!menu}
+            // A press on it while its menu is open closes the menu, not more.
+            onPointerDown={() => void (wasOpen.current = !!menu)}
+            onClick={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              const from = e.currentTarget;
+              if (!(wasOpen.current && e.detail)) setMenu({ x: box.right - 230, y: box.bottom + 4, from });
+              wasOpen.current = false;
+            }}
+          />
+        </span>
         {menu &&
           createPortal(
             <MailRowMenu

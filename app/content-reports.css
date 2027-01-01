@@ -90,6 +90,9 @@
 .content-report-body {
   padding: 0 var(--card-inset) 20px;
 }
+.content-report-body > p:last-child {
+  margin-bottom: 0;
+}
 .content-report-filters {
   display: flex;
   flex-wrap: wrap;

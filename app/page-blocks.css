@@ -95,6 +95,7 @@ div.page-list-block:empty {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  margin: 0;
   color: var(--muted);
 }
 .page-list-settings label.page-list-check {

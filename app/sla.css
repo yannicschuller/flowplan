@@ -72,8 +72,11 @@
   font-weight: 600;
 }
 .sla-caption {
-  color: var(--secondary);
-  font-size: var(--text-sm);
+  display: block;
+  font-weight: 500;
+}
+.sla-holidays > .sla-caption {
+  margin-bottom: 4px;
 }
 .sla-days {
   display: flex;
@@ -106,6 +109,25 @@
   color: var(--secondary);
   font-weight: 600;
 }
+/* For a finger: seven equal targets in one row, each up to the middle of the
+   gap. */
+@media (pointer: coarse) {
+  .sla-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 60px));
+    gap: 0;
+    margin-inline: -2px;
+  }
+  .sla-day {
+    padding-inline: 2px;
+  }
+  .sla-day span {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--control-touch);
+    padding-inline: 0;
+  }
+}
 .sla-day input:checked + span {
   border-color: var(--blue);
   background: var(--blue-light);
@@ -128,6 +150,15 @@
 .sla-settings fieldset > .automation-row > label {
   margin-bottom: 0;
 }
+/* As high as the fields beside it. */
+.sla-settings .automation-row > .button {
+  line-height: 1.5;
+}
+@media (max-width: 767.98px) {
+  .sla-settings .automation-row > .button {
+    min-height: var(--control-touch);
+  }
+}
 .sla-settings fieldset > :is(.automation-row, .sla-days, .sla-targets) {
   margin-bottom: 8px;
 }
@@ -144,6 +175,9 @@
   margin: 6px 0;
   padding: 0;
   list-style: none;
+}
+.sla-holiday-list:empty {
+  display: none;
 }
 .sla-holiday-list li {
   display: inline-flex;

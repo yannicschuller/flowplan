@@ -175,15 +175,24 @@ html:has(.booking-embed-clear) {
 .booking-calendar .booking-day {
   font-weight: 600;
 }
-/* Free days stand apart: the tint ends before the cell does. */
-.booking-calendar .booking-day:not(.selected) {
+/* The days stand apart, today and the chosen one too: the tint ends before the
+   cell does. */
+.booking-calendar .dp-day {
   border: 2px solid transparent;
+}
+.booking-calendar .dp-day.today:not(.selected) {
+  border-color: transparent;
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.booking-calendar .booking-day:not(.selected) {
   background: var(--blue-light) padding-box;
   color: var(--accent-strong);
 }
 /* The light tint of every .selected (app/globals.css) is the free days' here. */
 .booking-calendar .booking-day.selected {
-  background: var(--blue) !important;
+  border-color: transparent !important;
+  background: var(--blue) padding-box !important;
   color: var(--on-accent) !important;
 }
 .booking-calendar .dp-day:focus-visible {
@@ -272,7 +281,8 @@ html:has(.booking-embed-clear) {
 .booking-error {
   color: var(--danger);
 }
-.booking-warning {
+.booking-warning,
+.setting-rows > .setting-note.booking-warning {
   color: var(--warn-text);
 }
 .booking-warning:has(> svg) {

@@ -1969,10 +1969,15 @@ function UserDrawer({
               </li>
               {plan.removed.length > 0 && (
                 <li>
-                  {t(
-                    "Diese Arbeitsbereiche hatten nur diese Person als Mitglied und werden mit allen Inhalten gelöscht:",
-                    "These workspaces had only this person as a member and are deleted with all content:",
-                  )}{" "}
+                  {plan.removed.length === 1
+                    ? t(
+                        "Dieser Arbeitsbereich hatte nur diese Person als Mitglied und wird mit allen Inhalten gelöscht:",
+                        "This workspace had only this person as a member and is deleted with all content:",
+                      )
+                    : t(
+                        "Diese Arbeitsbereiche hatten nur diese Person als Mitglied und werden mit allen Inhalten gelöscht:",
+                        "These workspaces had only this person as a member and are deleted with all content:",
+                      )}{" "}
                   <strong>{plan.removed.map((w) => w.name).join(", ")}</strong>
                 </li>
               )}

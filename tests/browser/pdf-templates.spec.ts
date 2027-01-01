@@ -42,6 +42,12 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await expect(editor.getByRole("button", { name: "Speichern" })).toBeDisabled();
   await editor.getByLabel("Name").fill("Servicebericht");
   const source = editor.getByLabel("Typst-Quelltext");
+  // The source is as close to its label as the name to its own.
+  const close = await editor.evaluate((dialog) => {
+    const labels = [...dialog.querySelectorAll(".pdf-template-form .pdf-template-field > span:not(.fp-select)")];
+    return [labels[0], labels.at(-1)!].map((label) => (label.nextElementSibling ?? dialog.querySelector(".pdf-template-source"))!.getBoundingClientRect().top - label.getBoundingClientRect().bottom);
+  });
+  expect(Math.abs(close[0] - close[1]), String(close)).toBeLessThanOrEqual(1);
   // A mistake: the message names its line.
   await source.fill(`#import "/flowplan.typ": *\n= Bericht\n#nichtda`);
   await expect(editor.getByRole("alert")).toContainText("Zeile 3", { timeout: 30_000 });

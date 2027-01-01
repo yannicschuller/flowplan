@@ -56,8 +56,8 @@ test("a file has one menu in every place", () => {
     if (can.trash) binLast(menu, name);
   }
   // Several chosen ones; a single rarer entry needs no level of its own.
-  const many = fileMenu(de, { many: 3, download: { run, disabled: true }, move: run, copyTo: run, trash: run });
-  assert.deepEqual(labels(many), ["3 Dateien als ZIP herunterladen", "Verschieben …", "In Ordner kopieren …", "In den Papierkorb"]);
+  const many = fileMenu(de, { many: true, download: { run, disabled: true }, move: run, copyTo: run, trash: run });
+  assert.deepEqual(labels(many), ["Als ZIP herunterladen", "Verschieben …", "In Ordner kopieren …", "In den Papierkorb"]);
   assert.ok(many[0] !== "separator" && many[0].disabled);
   binLast(many, "several files");
 });

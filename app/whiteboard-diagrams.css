@@ -98,6 +98,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 2px;
+  /* A line where the list goes on, as on .wb-card-list. */
+  background:
+    linear-gradient(var(--modal-bg, var(--bg)), var(--modal-bg, var(--bg))) top / 100% 1px no-repeat local,
+    linear-gradient(var(--modal-bg, var(--bg)), var(--modal-bg, var(--bg))) bottom / 100% 1px no-repeat local,
+    linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat scroll,
+    linear-gradient(var(--border), var(--border)) bottom / 100% 1px no-repeat scroll;
 }
 .wb-lib-results h2 {
   margin: 10px 0 6px;
@@ -109,7 +115,8 @@
 }
 .wb-lib-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  /* 78 px: the longest word ("Preparation") stays whole in a phone's text. */
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
   gap: 4px;
 }
 .wb-lib-shape {
@@ -119,7 +126,7 @@
   justify-content: flex-start;
   gap: 4px;
   min-height: 78px;
-  padding: 6px 4px;
+  padding: 6px 0;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
@@ -166,9 +173,6 @@
 /* Phones: the same content as a sheet. */
 .wb-lib-sheet .wb-lib-results {
   max-height: 52dvh;
-}
-.wb-lib-sheet .wb-lib-grid {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
 }
 .wb-lib-sheet .wb-lib-sets {
   margin: 8px 0 4px;

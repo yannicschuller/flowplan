@@ -72,6 +72,15 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
     return range.getBoundingClientRect().left - icon.right;
   });
   expect(gap).toBeLessThanOrEqual(6);
+  // The box for all records stands on the line of the names.
+  const level = await table.locator("thead").evaluate((head) => {
+    const middle = (selector: string) => {
+      const r = head.querySelector(selector)!.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    return middle(".selection-cell input[type=checkbox]") - middle("th[data-field-id] .th-name");
+  });
+  expect(Math.abs(level)).toBeLessThanOrEqual(1);
 
   // The record's content heading: versions and placeholders side by side.
   await table.locator("tbody tr[data-row-id]").first().getByRole("button", { name: /^Eintrag öffnen/ }).click();

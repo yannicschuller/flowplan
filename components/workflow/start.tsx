@@ -154,7 +154,7 @@ const decodeGap = (gap: string) => gap.slice(2).replace(/_([0-9a-f]+)_/g, (_, he
 function unresolvedGaps(list: Unresolved[], mapped: Record<string, string>, t: (de: string, en: string) => string): Gap[] {
   const out: Gap[] = [];
   for (const u of list) {
-    const name = u.title ? `„${u.title}“` : t("(ohne Titel)", "(untitled)");
+    const name = u.title ? t(`„${u.title}“`, `“${u.title}”`) : t("(ohne Titel)", "(untitled)");
     if (u.kind === "database") out.push({ id: encodeGap(u.id), kind: "database", label: t(`Datenbank ${name}`, `Database ${name}`), optional: true });
     else if (u.kind === "page") out.push({ id: encodeGap(u.id), kind: "page", label: t(`Seite ${name}`, `Page ${name}`), optional: true });
     else if (u.kind === "person") out.push({ id: encodeGap(u.id), kind: "person", label: t(`Person ${name}`, `Person ${name}`), optional: true });

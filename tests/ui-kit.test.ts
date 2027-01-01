@@ -137,7 +137,7 @@ test("DialogHeader draws the Modal's heading markup; SheetHeader adds the grab h
   const heading = html(h(DialogHeader, { title: "Settings", subtitle: "Sheet 3", onClose: () => {}, stuck: true, actions: h("button", null, "x") }));
   assert.equal(
     heading,
-    '<div class="modal-heading" data-stuck="true"><h2>Settings<span class="modal-subtitle" title="Sheet 3">Sheet 3</span></h2>' +
+    '<div class="modal-heading" data-stuck="true"><h2><span class="modal-title">Settings</span><span class="modal-subtitle" title="Sheet 3">Sheet 3</span></h2>' +
       '<button type="button" class="icon-button" aria-label="Schließen">' +
       heading.match(/<svg[\s\S]*?<\/svg>/)![0] +
       '</button><div class="modal-heading-actions"><button>x</button></div></div>',

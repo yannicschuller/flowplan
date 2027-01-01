@@ -383,13 +383,14 @@
 }
 .comment.comment-system strong {
   display: inline;
+  margin-right: 6px;
   font-weight: 400;
   font-size: var(--text-xs);
   color: var(--muted);
 }
+/* The time goes to the next line as a whole. */
 .comment.comment-system small {
-  display: inline;
-  margin-left: 6px;
+  display: inline-block;
   color: var(--muted);
 }
 .comment.comment-system .comment-kind {
@@ -560,6 +561,10 @@
   gap: 9px;
   margin-top: 4px;
 }
+/* The avatar in the middle of the field's first line. */
+.page-comment-compose > :first-child {
+  margin-top: 6px;
+}
 .page-comment-compose > :last-child {
   flex: 1;
   min-width: 0;
@@ -704,6 +709,18 @@ form.inline-comment-reply.compact > .text-button {
   justify-self: start;
 }
 @media (max-width: 700px) {
+  /* The text on one line with the larger tools; the folded field is as high,
+     a height a finger hits. */
+  .page-comment-field.compact textarea {
+    height: 46px;
+    padding-block: 10px;
+  }
+  .page-comment-compose > :first-child {
+    margin-top: 11px;
+  }
+  .comment-composer.compact .comment-input {
+    padding-block: 10px;
+  }
   .comment-inline-tools button {
     width: 36px;
     height: 40px;

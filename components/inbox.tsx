@@ -262,7 +262,8 @@ export function Inbox(props: InboxProps) {
           ) : (
             <strong>{i.line.title}</strong>
           )}
-          {i.line.place && <span className="inbox-place"> · {i.line.place}</span>}
+          {/* The dot stays with the title: a wrapped line never starts with it. */}
+          {i.line.place && <span className="inbox-place">{"\u00a0"}· {i.line.place}</span>}
         </span>
         {(i.line.detail || severity) && (
           <span className="inbox-detail">
@@ -410,7 +411,7 @@ export function Inbox(props: InboxProps) {
             <span className="inbox-text">
               <span className="inbox-line">
                 <strong>{title}</strong>
-                {first.line.place && <span className="inbox-place"> · {first.line.place}</span>}
+                {first.line.place && <span className="inbox-place">{"\u00a0"}· {first.line.place}</span>}
               </span>
               <span className="inbox-detail">
                 {first.line.severity && (
