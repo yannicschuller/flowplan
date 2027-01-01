@@ -108,11 +108,6 @@ export async function placeholderForUpload(fileId: string, mime: string, pageId:
     console.error("Platzhalter konnte nicht berechnet werden:", (error as Error).message);
     return null;
   }
-  return await storedPlaceholder(fileId);
-}
-
-/** What a file has already: an upload answered with one that was there. */
-export async function storedPlaceholder(fileId: string): Promise<PlaceholderInfo | null> {
   const row = await one<FileRow>("SELECT width,height,thumbhash FROM files WHERE id=?", fileId);
   return row ? info(row) : null;
 }

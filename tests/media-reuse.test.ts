@@ -307,18 +307,24 @@ test("an upload equal to a readable file of the workspace reuses it; otherwise a
   assert.equal(copy.reused, undefined);
 });
 
-test("a picture uploaded again comes with its size and blurred picture too: its place is kept while it loads", async () => {
-  const bytes = readFileSync(join(import.meta.dirname, "fixtures", "images", "photo.jpg"));
+test("a picture uploaded again answers with its size and blurred picture too", async () => {
+  const landscape = readFileSync(join(process.cwd(), "tests/fixtures/images/landscape.jpg"));
   const send = async (pageId: string) => {
     const path = join(uploads, `incoming-${randomUUID()}`);
-    writeFileSync(path, bytes);
-    return (await acceptUpload(owner, fields({ pageId }), { name: "foto.jpg", type: "image/jpeg", path, size: bytes.length, head: bytes.subarray(0, 64) })) as { id: string; reused?: boolean; placeholder?: { w: number; h: number; hash?: string } };
+    writeFileSync(path, landscape);
+    return (await acceptUpload(owner, fields({ pageId }), { name: "Landschaft.jpg", type: "image/jpeg", path, size: landscape.length, head: landscape.subarray(0, 64) })) as {
+      id: string;
+      reused?: boolean;
+      placeholder?: { w: number; h: number; hash?: string };
+    };
   };
-  const made = await send(await page("Foto eins"));
-  const again = await send(await page("Foto zwei"));
-  assert.deepEqual([again.id, again.reused], [made.id, true]);
-  assert.deepEqual([made.placeholder?.w, made.placeholder?.h], [64, 48]);
-  assert.deepEqual(again.placeholder, made.placeholder);
+  const first = await send(await page("Bild eins"));
+  const again = await send(await page("Bild zwei"));
+  assert.equal(again.id, first.id);
+  assert.equal(again.reused, true);
+  assert.equal(first.placeholder?.w, 900);
+  assert.ok(first.placeholder?.hash);
+  assert.deepEqual(again.placeholder, first.placeholder);
 });
 
 test("media.toRecord and media.toPage use the existing file", async () => {

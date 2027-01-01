@@ -157,7 +157,7 @@ jobs:
   shard:
     # Desktop and phone, split over 12 runners (public repository: GitHub's
     # runners cost nothing; 4 took up to 30 min, 8 about 15 – the slowest
-    # shard deciding). Each runner takes the one build of the job "build".
+    # shard deciding, so scripts/test-split.mjs gives each about the same time). Each runner takes the one build of the job "build".
     # On each runner Playwright starts 2 servers of the build, one per
     # worker, each with its own port (3000, 3001) and data directory
     # (/tmp/flowplan-inline-e2e.ciw0, …w1): the specs share the demo account
@@ -204,8 +204,14 @@ jobs:
         run: |
           repeat=""
           if [ "$NIGHTLY" = true ]; then repeat="--repeat-each=2"; fi
-          npx playwright test $(ls tests/browser/*.spec.ts | grep -v -e '/e2ee\.spec\.ts$' -e '/mobile-drawer-smooth\.spec\.ts$') \
-            --shard="$SHARD/$SHARDS" --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
+          files=$(node scripts/test-split.mjs browser "$SHARD/$SHARDS")
+          # shellcheck disable=SC2086 # one argument per file
+          npx playwright test $files --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
+      # For scripts/test-times.json.
+      - name: Time per spec file
+        if: ${{ !cancelled() && env.NIGHTLY != 'true' }}
+        continue-on-error: true
+        run: node scripts/test-split.mjs times browser "$RUNNER_TEMP/reports/browser-${{ matrix.shard }}.json"
       - name: Failed specs in the summary
         if: failure()
         run: node scripts/playwright-summary.mjs "$RUNNER_TEMP/reports/browser-${{ matrix.shard }}.json" "Browser specs, shard ${{ matrix.shard }}/$SHARDS" >> "$GITHUB_STEP_SUMMARY"

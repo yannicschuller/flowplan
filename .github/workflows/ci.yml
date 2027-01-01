@@ -3,7 +3,8 @@
 # of the standalone server (health, security defaults, persistence) and the
 # accessibility and performance budgets. The browser specs run in browser.yml.
 #
-# The tests are split over runners (node --test-shard): one runner took
+# The tests are split over runners by how long they take
+# (scripts/test-split.mjs): one runner took
 # 9–11 min for them on SQLite and 15–19 min on PostgreSQL, with the build
 # and the budgets after them on the same runner. On PostgreSQL only the test
 # files that reach the database run (scripts/db-tests.mjs), and the
@@ -40,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,14 +53,20 @@ jobs:
           cache: npm
       - run: npm ci
       # Every test file is a process of its own with its own data folder
-      # (tests/helpers/cleanup.mjs); the shards split the files between
-      # runners. Six at a time instead of the default three (cores - 1): many
+      # (tests/helpers/cleanup.mjs); scripts/test-split.mjs
+      # splits the files between runners by their time. Six at a time instead of the default three (cores - 1): many
       # wait for their database or a child process, and the whole suite took
       # 8.6–9.2 min instead of 10.7 min locally, three times in a row without
       # a failure.
-      - run: npm test
+      - name: Unit tests
+        run: |
+          TEST_FILES=$(node scripts/test-split.mjs unit "$SHARD")
+          export TEST_FILES
+          npm test
         env:
-          TEST_FLAGS: --test-shard=${{ matrix.shard }}/2 --test-concurrency=6
+          SHARD: ${{ matrix.shard }}/3
+          TEST_KIND: unit
+          TEST_FLAGS: --test-concurrency=6 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/test-times-reporter.mjs --test-reporter-destination=stdout
 
   build:
     runs-on: ubuntu-latest
@@ -194,7 +201,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         # PostgreSQL 16 with pgvector (the semantic search's tests run with
@@ -248,9 +255,15 @@ jobs:
           pg_dump --version
           psql "$DATABASE_URL" -tAc "SHOW server_version_num"
           test "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -ge 16
-      - run: npm run test:db
+      - name: Tests on PostgreSQL
+        run: |
+          TEST_FILES=$(node scripts/test-split.mjs db "$SHARD")
+          export TEST_FILES
+          npm run test:db
         env:
-          TEST_FLAGS: --test-shard=${{ matrix.shard }}/2
+          SHARD: ${{ matrix.shard }}/4
+          TEST_KIND: db
+          TEST_FLAGS: --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./scripts/test-times-reporter.mjs --test-reporter-destination=stdout
       - name: Leftover test schemas
         if: always()
         run: node --import tsx tests/helpers/postgres-backend.ts --drop-all
