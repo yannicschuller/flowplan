@@ -4897,6 +4897,7 @@
     "Dateien Anhänge und Bilder direkt am Eintrag",
     "Relation, Rollup Verknüpfung mit Einträgen einer anderen Datenbank und Berechnungen darüber",
     "Formel Berechneter Wert aus anderen Eigenschaften",
+    "Knopf {since=0.18.0} Startet Automationen",
     "Erstellt am/von, Bearbeitet am/von Werden automatisch gepflegt",
     "Relationen, Rollups und Formeln sind unter Eigenschaften, Formeln und Rollups beschrieben."
    ]
@@ -4907,7 +4908,7 @@
    "heading": "Mehrere Personen",
    "anchor": "mehrere-personen",
    "paragraphs": [
-    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll – etwa ein Ticket, an dem zwei arbeiten. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
+    "Schalte in den Einstellungen einer Personen-Eigenschaft Mehrere Personen ein, wenn ein Eintrag mehr als eine Person haben soll. Du wählst die Mitglieder dann als Chips. Tabelle, Karten und Eintrag zeigen alle Personen; ein Board nach dieser Eigenschaft zeigt den Eintrag bei jeder seiner Personen. Filter wie „enthält“ und „ist leer“, CSV, API und MCP arbeiten mit der ganzen Liste. Benachrichtigt eine Regel oder ein Workflow „die Personen der Eigenschaft“, sobald sie sich ändert, hören nur die neu Eingetragenen davon. Schaltest du die Einstellung wieder aus, sagt Flowplan vorher, wie viele Einträge mehr als eine Person haben – sie behalten jeweils die erste."
    ]
   },
   {
@@ -4916,7 +4917,7 @@
    "heading": "Eigenschaften im Eintrag",
    "anchor": "eigenschaften-im-eintrag",
    "paragraphs": [
-    "Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden wie gewohnt gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort Kalender, Datum entfernen und + Uhrzeit. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.",
+    "Im geöffneten Eintrag (Seitenansicht, ganze Seite, Telefon) steht jede Eigenschaft als kompakte Zeile: Symbol des Typs, Name und der Wert als Text oder Chips; leere Werte heißen „Leer“. Ein Klick oder Tipp auf den Wert öffnet seinen Editor als kleines Feld, auf dem Telefon als Blatt von unten (Tastatur: mit Tab zum Wert, Enter oder Leertaste). Escape oder ein Klick daneben schließt ihn, Änderungen werden gespeichert. Auswahl und Mehrfachauswahl öffnen direkt die Suche der Optionen, Relationen Suche und Liste der Einträge, ein Datum bietet dort Kalender, Datum entfernen und + Uhrzeit. Häkchen, Sterne und Checklisten ändern sich weiter mit einem Tipp; Links (Web, E-Mail, Telefon, Dateien, verknüpfte Einträge) öffnen sich beim Klick, der Rest der Zeile bearbeitet. Berechnete Werte und Eigenschaften, die du nicht ändern darfst, stehen ohne Editor da.",
     "Wiederholung steht unter dem ersten Datum, Wiederkehrende Aufgabe nur in Datenbanken mit Erledigt-Status oder -Häkchen. Ohne Regel zählen beide als leere Eigenschaften und verschwinden mit Leere Eigenschaften ausblenden, bis du die leeren Eigenschaften einblendest. {since=0.11.6} Ohne Regel bekommen sie keine eigene Zeile: Tippe auf das erste Datum des Eintrags und wähle im Menü + Wiederholung oder + Wiederkehrende Aufgabe. Haben mehrere Datumsfelder eine Erinnerung, nennt jede ihr Datum, z. B. „Erinnerung (Fällig)“."
    ]
   },
@@ -4926,7 +4927,7 @@
    "heading": "Eigenschaften im Eintrag einklappen",
    "anchor": "eigenschaften-im-eintrag-einklappen",
    "paragraphs": [
-    "Unter dem Titel eines Eintrags klappt der Pfeil Eigenschaften die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben – gerade auf dem Telefon.",
+    "Unter dem Titel eines Eintrags klappt der Pfeil Eigenschaften die Eigenschaften zu einer Zeile zusammen: die zwei bis drei wichtigsten Werte als kleine Chips (zuerst der Status, dann Auswahl, Datum und Person) und „+4 Eigenschaften“. Ein Tipp auf die Zeile klappt sie wieder auf. Der Inhalt des Eintrags rückt so nach oben.",
     "– Die Wahl gilt für alle Einträge der Datenbank und wird in deinem Konto gespeichert, getrennt für Telefon und Computer: Wer auf dem Telefon einklappt, sieht am Computer weiter alles.",
     "– Ohne eigene Wahl sind die Eigenschaften am Computer aufgeklappt, auf dem Telefon eingeklappt, sobald der Eintrag mehr als vier Eigenschaften zeigt. Ein gerade angelegter Eintrag öffnet immer aufgeklappt.",
     "– Einklappen ändert keine Werte und keine Rechte und gilt nur für dich. Drucken und Exporte zeigen immer alle Eigenschaften – außer du schaltest sie in den Druckoptionen ab.",
@@ -17321,12 +17322,12 @@
    "anchor": "automationen",
    "paragraphs": [
     "Regeln → Automationen erledigt wiederkehrende Handgriffe nach dem Muster Wenn … nur wenn … dann …:",
-    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
+    "– Wenn: ein Eintrag erstellt wird, ein Eintrag über ein Formular kommt, sich eine Eigenschaft ändert (wahlweise auf einen bestimmten Wert), ein Knopf gedrückt wird {since=0.18.0}, ein Datum überschritten ist, eine SLA-Frist gefährdet oder verpasst ist oder es nach Zeitplan so weit ist.",
     "– Nur wenn (optional): Bedingungen wie „Priorität ist Hoch“, „Zuständig ist leer“ oder „Fällig vor Heute“. {since=0.17.1}",
     "– Dann: Eigenschaften setzen, benachrichtigen, eine Vorlage anwenden oder eine Aufgabe erstellen.",
     "– Werte für Eigenschaften können fest sein oder heute, jetzt, die auslösende Person oder der Ersteller lauten.",
     "– Benachrichtigt werden können die Person in einer Personen-Eigenschaft, der Ersteller, die auslösende Person oder ein bestimmtes Mitglied.",
-    "– Vorlage anwenden setzt eine Eintragsvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist (vorhandener Text bleibt dann unberührt) oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an – auch wenn der Status später hin- und herwechselt.",
+    "– Vorlage anwenden setzt eine Eintragsvorlage auf den auslösenden Eintrag – mit ausgefüllten Platzhaltern. Wahlweise nur wenn der Inhalt leer ist oder unten anhängen. Leere Eigenschaften erhalten die Werte der Vorlage. Jede Regel wendet eine Vorlage pro Eintrag nur einmal an, auch bei späterem Statuswechsel.",
     "Vorschläge legen die üblichen Regeln mit einem Klick an:",
     "– „Wenn Status → Erledigt, Datum setzen“,",
     "– „Wenn die Fälligkeit überschritten ist, benachrichtigen“,",
@@ -17494,7 +17495,7 @@
    "heading": "Eigenschaften bearbeiten",
    "anchor": "eigenschaften-bearbeiten",
    "paragraphs": [
-    "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 27 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
+    "Ein Klick auf den Spaltenkopf oder Ansicht und Eigenschaften öffnet den Eigenschaftsdialog: Name, Typ (einer von 28 Eigenschaftstypen), Optionen und Format. Typwechsel übernehmen vorhandene Werte, soweit sie passen. Formate für Zahlen umfassen Währungen, Prozent, Dezimalstellen und Tausendertrennzeichen und gelten auch für Formeln mit Zahlenergebnis; Datumsfelder zeigen kurz, lang oder ISO und optional Uhrzeiten. Unter dem Feld blendet + Uhrzeit ein Uhrzeitfeld ein, das mit 09:00 beginnt (ohne Datum für heute); Uhrzeit entfernen macht wieder einen ganztägigen Termin daraus, Datum entfernen löscht Datum und Uhrzeit. {since=0.9.8}",
     "Das Zeitformat einer Datumseigenschaft steht auf Automatisch: Uhrzeiten folgen dem Uhrzeitformat der Person, die sie liest. 24 Stunden oder 12 Stunden legen es für alle fest. Eine Formel mit dem Format Datum zeigt ihr Ergebnis wie eine Datumseigenschaft, und ein Kalender kann Einträge danach platzieren, nur lesend; Exporte und API behalten den ISO-Wert. {since=0.16.0}",
     "Jetzt daneben setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone ein – einmalig. {since=0.13.2}",
     "Eine neue Eigenschaft legst du in jeder Ansicht über ⋯ → Eigenschaft hinzufügen … an, in Tabellen auch mit + am Ende der Spaltenköpfe. {since=0.13.0}",
@@ -22387,6 +22388,7 @@
     "Eintrag erledigt ⚡ trigger.record.done Ein Eintrag wird erledigt. out record, actor",
     "Datum erreicht trigger.record.date Ein Datum eines Eintrags ist erreicht oder überfällig. out record, date",
     "SLA gefährdet oder verpasst trigger.record.sla Eine SLA-Frist eines Eintrags ist gefährdet oder verpasst. out record, level, target",
+    "Knopf gedrückt ⚡ trigger.record.button Jemand drückt einen Knopf. {since=0.18.0} out record, actor",
     "Formularantwort ⚡ trigger.form.submitted Jemand schickt das Formular einer Datenbank ab. out record, answers, respondent",
     "Zeitplan trigger.schedule Täglich, wöchentlich oder monatlich zu einer Uhrzeit. out slot",
     "Neue Seite trigger.page.created Eine Seite wird erstellt. out page, actor",
@@ -22662,6 +22664,22 @@
    "paragraphs": [
     "Mit /Workflow-Knopf kommt ein Knopf in ein Dokument, der einen Workflow mit dem Auslöser Manuell starten startet. Hat der Auslöser Eingabefelder, zeigt der Knopf ein kleines Formular. Nach dem Klick steht dort Gestartet – Bearbeitende des Workflows sehen den Weg zu den Läufen.",
     "Wer drücken darf, legt der Auslöser fest: standardmäßig die Bearbeitenden des Workflows, umschaltbar auf alle Mitglieder, die die Seite mit dem Knopf sehen. Gäste und Freigabelinks sehen den Knopf nie. Der Lauf läuft immer als die ausführende Person; die klickende Person steht als „Gestartet von“ im Lauf."
+   ]
+  },
+  {
+   "slug": "workflows",
+   "page": "Workflows",
+   "heading": "Knopf-Eigenschaft in Datenbanken",
+   "anchor": "knopf-eigenschaft-in-datenbanken",
+   "paragraphs": [
+    "Mit dem Eigenschaftstyp Knopf startest du eine Automation von Hand, für genau einen Eintrag. Das hilft, wenn Einträge erst erfasst, später geprüft und dann freigegeben werden:",
+    "– In der Datenbank eine Eigenschaft vom Typ Knopf anlegen, zum Beispiel „Freigeben“. Die Beschriftung ist optional; ohne sie steht der Name auf dem Knopf.",
+    "– In den Einstellungen der Eigenschaft Automation einrichten wählen. Die neue Regel hat den Knopf schon als Auslöser.",
+    "– Bedingung und Aktion festlegen: nur wenn „Geprüft“ angehakt ist, dann Status auf „Freigegeben“ setzen.",
+    "– Den Eintrag prüfen und Freigeben drücken.",
+    "Der Knopf steht in Tabellen, auf Karten, in Listen und im Eintrag. Danach sagt Flowplan kurz, ob etwas ausgeführt wurde oder die Bedingungen nicht zutrafen. Ein Knopf kann mehrere Regeln und Workflows (Auslöser Knopf gedrückt) starten; sie laufen mit den Rechten der Person, für die sie eingerichtet sind.",
+    "Wer drücken darf: wer den Eintrag bearbeiten darf. In den Einstellungen der Eigenschaft schränkst du das unter Sichtbarkeit → Drücken auf Besitzer oder Gruppen ein. Jeder Druck steht in der Aktivität des Eintrags. Ohne Verbindung ist der Knopf gesperrt.",
+    "Ein Knopf hat keinen Wert: Er fehlt in Filtern, Sortierung, Formeln, Formularen und Exporten, und Freigabelinks und veröffentlichte Seiten zeigen ihn nie. Andere Eigenschaften lassen sich nicht in einen Knopf umwandeln."
    ]
   },
   {
@@ -27956,6 +27974,7 @@
     "Files Attachments and images right on the record",
     "Relation, rollup A link to records of another database and calculations over them",
     "Formula A value calculated from other properties",
+    "Button {since=0.18.0} Starts automations",
     "Created time/by, edited time/by Maintained automatically",
     "Relations, rollups and formulas are described under Properties, formulas and rollups."
    ]
@@ -27966,7 +27985,7 @@
    "heading": "Several people",
    "anchor": "several-people",
    "paragraphs": [
-    "Turn on Several people in a person property's settings when a record should have more than one person – a ticket two people work on, say. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off again, Flowplan first tells you how many records have more than one person – each keeps its first."
+    "Turn on Several people in a person property's settings when a record should have more than one person. You then pick members as chips. Tables, cards and the record show everyone; a board grouped by this property shows the record under each of its people. Filters such as \"contains\" and \"is empty\", CSV, the API and MCP work with the whole list. When a rule or workflow notifies \"the people of the property\" as it changes, only the people newly added hear about it. If you turn the setting off, Flowplan first tells you how many records have more than one person – each keeps its first."
    ]
   },
   {
@@ -27975,7 +27994,7 @@
    "heading": "Properties in a record",
    "anchor": "properties-in-a-record",
    "paragraphs": [
-    "An opened record (side peek, full page, phone) shows each property as a compact row: the type's icon, the name and the value as text or chips; empty values say \"Empty\". Click or tap a value to open its editor – a small panel, or a sheet from the bottom on phones (keyboard: Tab to the value, Enter or Space). Escape or a click elsewhere closes it, and changes save as before. Select and multi-select open the option search directly, relations open search and the list of records, a date offers Calendar, Remove date and + Time there. Checkboxes, stars and checklists still change with one tap; links (web, email, phone, files, linked records) open on click, the rest of the row edits. Computed values and properties you may not change are shown without an editor.",
+    "An opened record (side peek, full page, phone) shows each property as a compact row: the type's icon, the name and the value as text or chips; empty values say \"Empty\". Click or tap a value to open its editor – a small panel, or a sheet from the bottom on phones (keyboard: Tab to the value, Enter or Space). Escape or a click elsewhere closes it, and changes are saved. Select and multi-select open the option search, relations open search and the list of records, a date offers Calendar, Remove date and + Time. Checkboxes, stars and checklists change with one tap; links (web, email, phone, files, linked records) open on click, the rest of the row edits. Computed values and properties you may not change are shown without an editor.",
     "Recurrence appears below the first date, Repeating task only in databases with a done status or checkbox. Without a rule, both count as empty properties and hide with Hide empty properties until you show the empty properties. {since=0.11.6} Without a rule they get no row of their own: tap the record's first date and choose + Recurrence or + Repeating task in its menu. When several dates have a reminder, each names its date, e.g. “Reminder (Due)”."
    ]
   },
@@ -40376,12 +40395,12 @@
    "anchor": "automations",
    "paragraphs": [
     "Rules → Automations takes care of recurring steps in the form When … only if … then …:",
-    "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
+    "– When: a record is created, a record arrives through a form, a property changes (optionally to a certain value), a button is pressed {since=0.18.0}, a date has passed, an SLA deadline is at risk or missed, or it is time according to a schedule (see Scheduled automations).",
     "– Only if (optional): conditions such as “Priority is High”, “Assignee is empty” or “Due before Today”. {since=0.17.1}",
     "– Then: set properties, notify, apply a template or create a task (see Creating tasks).",
     "– Values for properties can be fixed, or today, now, the person who triggered it or the creator.",
     "– You can notify the person in a person property, the creator, the person who triggered it or a specific member.",
-    "– Apply template puts a record template on the triggering record – with its placeholders filled in. Either only if the content is empty (existing text then stays untouched) or append below. Empty properties get the template's values. Each rule applies a template to a record only once – even if the status later goes back and forth.",
+    "– Apply template puts a record template on the triggering record – with its placeholders filled in. Either only if the content is empty or append below. Empty properties get the template's values. Each rule applies a template to a record only once, whatever the status does.",
     "Suggestions add the usual rules in one click:",
     "– “When Status → Done, set a date”,",
     "– “When the due date has passed, notify”,",
@@ -40549,7 +40568,7 @@
    "heading": "Edit properties",
    "anchor": "edit-properties",
    "paragraphs": [
-    "A click on the column header or View and properties opens the property dialog: name, type (one of 27 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
+    "A click on the column header or View and properties opens the property dialog: name, type (one of 28 property types), options and format. Changing the type keeps existing values as far as they fit. Number formats cover currencies, percent, decimal places and thousands separators and also apply to numeric formulas; date fields show short, long or ISO dates and optionally times. Below the field, + Time shows a time field that starts at 09:00 (on today if there is no date yet); Remove time makes it an all-day date again, and Remove date clears both date and time. {since=0.9.8}",
     "A date's Time format Automatic follows the reader's time format; 24 hours or 12 hours applies to everyone. A formula with Format Date shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}",
     "Now beside them fills in today's date and current time in your time zone, once. {since=0.13.2}",
     "You add a new property in any view with ⋯ → Add property …, in tables also with + at the end of the column headers. {since=0.13.0}",
@@ -45440,6 +45459,7 @@
     "Record done ⚡ trigger.record.done A record becomes done. out record, actor",
     "Date reached trigger.record.date A date of a record is reached or overdue. out record, date",
     "SLA at risk or missed trigger.record.sla A record's SLA deadline is at risk or missed. out record, level, target",
+    "Button pressed ⚡ trigger.record.button Someone presses a button. {since=0.18.0} out record, actor",
     "Form answer ⚡ trigger.form.submitted Someone submits a database's form. out record, answers, respondent",
     "Schedule trigger.schedule Daily, weekly or monthly at a time. out slot",
     "New page trigger.page.created A page is created. out page, actor",
@@ -45706,6 +45726,22 @@
    "paragraphs": [
     "/Workflow button puts a button into a document that starts a workflow with the trigger Start manually. If the trigger has input fields, the button shows a small form. After the click it says Started – editors of the workflow see the way to the runs.",
     "The trigger decides who may press it: by default the editors of the workflow, switchable to all members who see the page with the button. Guests and share links never see the button. The run always runs as the workflow's runner; the person who clicked is recorded as “Started by”."
+   ]
+  },
+  {
+   "slug": "workflows",
+   "page": "Workflows",
+   "heading": "Button property in databases",
+   "anchor": "button-property-in-databases",
+   "paragraphs": [
+    "A property of the type Button starts an automation by hand, for exactly one record. For example, check records first and approve them later:",
+    "– Add a Button property, for example “Approve”.",
+    "– Choose Set up automation in its settings. The new rule already has the button as its trigger.",
+    "– Set condition and action: only if “Checked” is ticked, then set the status to “Approved”.",
+    "– Check the record and press Approve.",
+    "The button is in tables, on cards, in lists and in the record. Flowplan then says whether something ran. One button can start several rules and workflows (trigger Button pressed).",
+    "Who may press it: whoever may edit the record. Under Visibility → Press in the property's settings you narrow that down to owners or groups. Every press is in the record's activity. Offline the button is disabled.",
+    "A button has no value: filters, sorting, formulas, forms and exports leave it out, share links and published pages never show it. Other properties cannot become a button."
    ]
   },
   {

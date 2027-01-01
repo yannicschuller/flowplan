@@ -32232,6 +32232,93 @@ h3 .block-reactions {
   right: 8px;
   bottom: 8px;
 }
+/* A button property (#2087, components/record-button.tsx): a quiet button
+   in cells, on cards and in the record; a long label is cut. */
+.record-button-wrap {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+.button.record-button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.button.record-button svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--secondary);
+}
+.record-button[aria-busy="true"] {
+  opacity: 0.6;
+}
+.record-button-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-buttons {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.record-list-item > .record-buttons {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin: 0 var(--space-3) 0 var(--space-1);
+}
+/* Cards: at the bottom left, in room the card keeps for them. */
+.record-card-wrap > .record-buttons {
+  position: absolute;
+  right: 40px;
+  bottom: var(--space-2);
+  left: var(--space-3);
+}
+.record-card-wrap.has-record-buttons.has-row-timer > .record-buttons {
+  right: 108px;
+}
+.record-card-wrap.has-record-buttons > .record-card {
+  padding-bottom: 42px;
+}
+.record-card-wrap[data-drag="source"] > .record-buttons {
+  visibility: hidden;
+}
+/* On phones as high as a finger needs, on cards too. */
+@media (max-width: 600px) {
+  .record-card-wrap > .record-buttons .record-button {
+    min-height: var(--control-touch);
+    padding-inline: var(--space-3);
+  }
+  .record-card-wrap.has-record-buttons > .record-card {
+    padding-bottom: 60px;
+  }
+}
+.button-field-uses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: 18px;
+}
+.button-field-uses :is(ul, p) {
+  margin: 0;
+}
+.button-field-uses ul {
+  padding: 0;
+  list-style: none;
+}
+.button-field-uses li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+}
 /* While a card is dragged (#1039): the button travels in the preview's copy
    of the card (addTimerCopy, components/row-timer.tsx), at the place the
    original had (--timer-right/--timer-bottom), and the placeholder left

@@ -8,7 +8,7 @@ import type { Field, Row } from "./types";
 
 export type RecordRights = { editable: boolean; readOnlyFields?: Iterable<string> };
 type Some = Pick<Field, "id" | "type">;
-const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step"]);
+const COMPUTED = new Set<Field["type"]>(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time", "sla", "last_contact", "next_step", "button"]);
 
 export const recordWritable = (who: RecordRights, row: Pick<Row, "role"> | undefined) => who.editable && !!row && row.role !== "viewer";
 // Several records are changed all or none (rows.bulk, rows.transfer).

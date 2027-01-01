@@ -73,7 +73,7 @@ export const dateAggregates = new Set<RollupAggregate>([
 export const percentAggregate = (a?: string) =>
   a?.startsWith("percent_") || false;
 export function allowedAggregates(field?: Field): RollupAggregate[] {
-  if (!field) return ["count"];
+  if (!field || field.type === "button") return ["count"];
   return rollupAggregates.filter(
     (a) =>
       (!numericAggregates.has(a) &&

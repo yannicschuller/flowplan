@@ -10,7 +10,7 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { loadView } from "./load-view";
 import dynamic from "next/dynamic";
-import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash, Lightning } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, reportError } from "./ui";
 import { LoadFailed, SlowLoad } from "./load-state";
@@ -306,6 +306,11 @@ function ActivityLine({ entry: e }: { entry: ActivityEntry }) {
     case "reply_received":
       icon = <ArrowBendUpLeft size={14} aria-hidden />;
       what = t("hat per E-Mail geantwortet", "answered by e-mail");
+      break;
+    // A button property (#2087).
+    case "pressed":
+      icon = <Lightning size={14} aria-hidden />;
+      what = t(`hat „${e.field?.name}“ gedrückt`, `pressed “${e.field?.name}”`);
       break;
   }
   return (

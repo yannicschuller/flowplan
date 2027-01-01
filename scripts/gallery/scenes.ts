@@ -465,6 +465,39 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// Records checked first, then approved with a button property (#2087).
+async function buttonExample(ctx: SceneContext) {
+  const db = await ctx.fixture({ kind: "database", title: "Expenses" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "checked", name: "Checked", type: "checkbox" },
+      { id: "status", name: "Status", type: "select", options: ["New", "Approved"], optionColors: { New: "gray", Approved: "green" } },
+      { id: "approve", name: "Approve", type: "button" },
+    ],
+    views: [
+      { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true, phoneFields: ["status", "approve"] },
+      { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
+    ],
+  });
+  const rule = {
+    id: "approve",
+    name: "Approve checked records",
+    enabled: true,
+    trigger: { type: "button", field: "approve" },
+    conditions: [{ field: "checked", op: "eq", value: "true" }],
+    actions: [{ type: "set", field: "status", value: "Approved" }],
+  };
+  await ctx.command({ action: "database.settings", pageId: db, settings: { automations: [rule] } });
+  const rows: string[] = [];
+  for (const [title, checked, status] of [["Train to Hamburg", true, "New"], ["Hotel, two nights", false, "New"], ["Team lunch", true, "Approved"]] as const)
+    rows.push((await ctx.command({ action: "row.create", pageId: db, cells: { title, checked, status } })).id);
+  return { db, rows };
+}
 // A price list whose quantity is required only for prices (#1953), with the
 // settings of that property open.
 async function openRequiredWhen(page: Page, ctx: SceneContext) {
@@ -8232,7 +8265,8 @@ const databaseScenes: Scene[] = [
       await record.waitFor();
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
-      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+      // From its top, so no button of the properties is cut in half.
+      await record.locator(".record-feed").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
   },
   // Time entries of a record: the newest five (#1773), and an owner adding
@@ -8309,6 +8343,54 @@ const databaseScenes: Scene[] = [
       await openMore(page, "Rules");
       await menu(page).getByRole("menuitem", { name: /^SLA \(deadlines\)/ }).click();
       await waitDialog(page, /^SLA ·/);
+    },
+  },
+  {
+    id: "button-property-table",
+    group: "Databases",
+    title: "Button property – table",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}`);
+      await page.locator(".record-button").nth(2).waitFor();
+    },
+  },
+  {
+    id: "button-property-board",
+    group: "Databases",
+    title: "Button property – board",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}&view=board`);
+      await page.locator(".record-card-wrap .record-button").nth(2).waitFor();
+    },
+  },
+  {
+    id: "button-property-record",
+    group: "Databases",
+    title: "Button property – record",
+    covers: ["components/record-button.tsx"],
+    steps: async (page, ctx) => {
+      const { db, rows } = await buttonExample(ctx);
+      await ctx.open(`#page=${db}&row=${rows[0]}`);
+      await dialog(page, RECORD).locator(".record-button").waitFor();
+    },
+  },
+  {
+    id: "button-property-settings",
+    group: "Databases",
+    title: "Button property – settings",
+    covers: ["components/button-field-settings.tsx"],
+    steps: async (page, ctx) => {
+      const { db } = await buttonExample(ctx);
+      // Phones: as a table, whose heads open the settings.
+      if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+      await ctx.open(`#page=${db}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Approve" }).click();
+      await waitDialog(page, "Edit property");
+      await page.locator(".button-field-uses li").waitFor();
     },
   },
   // Flowlets (#1318): the example task list in a page, bound to a database

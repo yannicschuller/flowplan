@@ -11,6 +11,7 @@
 // Pure and client-safe.
 import { BUILTINS, FIELD_PREFIX, placeholderTarget, type Builtin } from "./record-placeholders";
 import { readRestricted } from "./field-access-rules";
+import { isButton } from "./record-button";
 import type { Field, FieldType } from "./types";
 
 export type RulePlaceholder =
@@ -51,7 +52,7 @@ export function rulePlaceholders(fields: Field[], options: { scheduled: boolean;
   const out: RulePlaceholder[] = [];
   if (!options.scheduled)
     for (const field of fields) {
-      if (readRestricted(field.access)) continue;
+      if (readRestricted(field.access) || isButton(field)) continue;
       const token = fieldToken(field, fields);
       if (token) out.push({ kind: "field", id: `field:${field.id}`, name: field.name, type: field.type, token });
     }

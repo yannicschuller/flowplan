@@ -32,6 +32,7 @@ export function FieldAccessEditor({
 }) {
   const t = useT();
   const access = draft.access || {};
+  const button = draft.type === "button";
   const set = (kind: "read" | "write", rule: AccessRule | undefined) => {
     const next: FieldAccess = { ...access, [kind]: rule };
     if (!next.read || next.read === "all") delete next.read;
@@ -46,9 +47,10 @@ export function FieldAccessEditor({
     const locked = disabled || !owner || (kind === "read" && isTitle);
     return (
       <Fragment key={kind}>
-        <SettingsRow label={kind === "read" ? t("Sehen", "Read") : t("Bearbeiten", "Edit")}>
+        {/* Of a button (#2087): who may press it. */}
+        <SettingsRow label={kind === "read" ? t("Sehen", "Read") : button ? t("Drücken", "Press||a button") : t("Bearbeiten", "Edit")}>
           <Select
-            aria-label={kind === "read" ? t("Wer sieht diese Eigenschaft?", "Who can see this property?") : t("Wer bearbeitet diese Eigenschaft?", "Who can edit this property?")}
+            aria-label={kind === "read" ? t("Wer sieht diese Eigenschaft?", "Who can see this property?") : button ? t("Wer darf diesen Knopf drücken?", "Who can press this button?") : t("Wer bearbeitet diese Eigenschaft?", "Who can edit this property?")}
             value={choice}
             disabled={locked}
             onChange={(e) => {
@@ -97,6 +99,11 @@ export function FieldAccessEditor({
             ? t("Die Titeleigenschaft sehen alle mit Zugriff auf die Datenbank.", "Everyone with access to the database sees the title property.")
             : !owner
               ? t("Nur Besitzer der Datenbank ändern die Sichtbarkeit.", "Only owners of the database change the visibility.")
+              : button
+                ? t(
+                    "Den Knopf drückt, wer den Eintrag bearbeiten darf; hier schränkst du das ein. Besitzer dürfen immer. Öffentliche Links und veröffentlichte Seiten zeigen Knöpfe nie.",
+                    "Whoever may edit the record can press the button; here you narrow that down. Owners always can. Public links and published pages never show buttons.",
+                  )
               : t(
                   "Besitzer sehen und bearbeiten immer alles. Was jemand nicht sehen darf, fehlt für ihn auch in Suche, Exporten, KI und Formeln; öffentliche Links und Formulare zeigen solche Eigenschaften nie.",
                   "Owners always see and edit everything. What someone may not see is also missing for them in search, exports, AI and formulas; public links and forms never show such properties.",
