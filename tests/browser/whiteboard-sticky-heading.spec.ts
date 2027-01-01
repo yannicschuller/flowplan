@@ -116,6 +116,17 @@ test("'Mehr': a larger word, a symbol, handwriting and a cover picture", async (
   await expect(note.locator(".wb-size-l")).toHaveText("schneller");
   await expect(note.locator(".wb-inline-icon svg")).toHaveCount(1);
 
+  // The whole note: its parts differ in size, so none is marked; then one is.
+  const size = (name: string) => menu.getByRole("button", { name, exact: true });
+  await more.click();
+  await expect(size("Serif")).toBeVisible();
+  for (const name of ["Klein", "Normal", "Groß", "Sehr groß"]) await expect(size(name)).toHaveAttribute("aria-pressed", "false");
+  await size("Normal").click();
+  await more.click();
+  await expect(size("Normal")).toHaveAttribute("aria-pressed", "true");
+  await expect(size("Klein")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+
   // Handwriting for the whole note.
   await more.click();
   await menu.getByRole("button", { name: "Handschrift", exact: true }).click();
