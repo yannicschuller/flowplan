@@ -1376,6 +1376,45 @@ export type Health = {
   [key: string]: unknown;
 };
 
+export type ServerErrors = {
+  /** Flowplan's version, null when not known */
+  version: string | null;
+  hours: number;
+  errors: ({
+    /** The same for the same kind of error; can change with a new build */
+    id: string;
+    kind: "request" | "worker" | "job";
+    /** The route's pattern, or `worker …` / `job …` */
+    route: string;
+    /** The action of `/api/command` or the MCP tool */
+    command: string | null;
+    name: string;
+    message: string;
+    status: number;
+    count: number;
+    first: string;
+    last: string;
+    frames: {
+      file: string;
+      function: string;
+      line: number;
+    }[];
+  })[];
+  upstream: ({
+    /** Route and command, or the worker or job */
+    place: string;
+    /** `ai`, `calendar`, `smtp` … */
+    service: string;
+    /** Only the fixed address of a public service; null for every other host, which may be somebody's own server */
+    host: string | null;
+    status: number;
+    message: string;
+    count: number;
+    first: string;
+    last: string;
+  })[];
+};
+
 /** The backend part of the installation details for bug reports. Everyone signed in gets version, channel, build and build date; administrators (a browser session of the admin group – API tokens never carry admin rights) also Node.js, the install method, the database, the storage and the mode. Never host names, addresses or secrets. */
 export type Diagnostics = {
   /** `admin`: the instance details are included */
@@ -7887,6 +7926,11 @@ export class FlowplanClient {
   /** Prometheus metrics — Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off. (GET /api/metrics) */
   async metrics(options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/metrics`, {}, options);
+  }
+
+  /** Collected server errors — Since 0.18.0. For an outside monitoring tool, only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token; 404 when it is unset. The server errors (`errors`) and the failures of third-party services (`upstream`) seen in the last `hours`, newest first, at most 100 of each; `count` within these hours, `first` and `last` overall (at most 14 days are kept). Messages come as templates: quoted values, names of files and servers, paths and numbers are replaced. Nothing about people or workspaces. Answered with `Cache-Control: no-store`. (GET /api/server-errors) */
+  async serverErrors(query?: { hours?: number }, options?: RequestOptions): Promise<ServerErrors> {
+    return this.json<ServerErrors>("GET", `/api/server-errors`, { query }, options);
   }
 
   /** Workspaces, spaces, pages and members — `workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs. (GET /api/bootstrap) */

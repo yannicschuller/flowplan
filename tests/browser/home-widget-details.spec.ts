@@ -65,7 +65,7 @@ test("In deinem Arbeitsbereich: a property chosen in the settings shows below th
   // Nobody's start page changes by itself.
   await expect(page.locator(".home-page-value")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Anpassen" }).click();
+  await page.getByRole("button", { name: "Anpassen", exact: true }).click();
   await page.getByRole("button", { name: "Die Welt einstellen" }).click();
   const settings = page.getByRole("dialog", { name: "In deinem Arbeitsbereich einstellen" });
   const choice = settings.getByRole("combobox", { name: "Eigenschaft unter dem Namen" });

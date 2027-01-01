@@ -3785,7 +3785,7 @@
     "FLOWPLAN_MAIL_FETCH erlaubt {since=0.18.0} off verbietet, dass Personen den Server ihre Mailkonten abrufen lassen (sonst entscheidet jede Person je Konto), und löscht die dafür gespeicherten Anmeldungen.",
     "FLOWPLAN_METRICS an off schaltet die Nutzungsstatistik der Überwachung aus: Anfragen, Fehler und Antwortzeiten je Minute, aktive Personen je Stunde, Speicherverlauf und KI-Tokens. Erfasst werden nur Zahlen – keine IP-Adressen, Pfade oder Namen; Minuten bleiben 48 Stunden, Stunden 35 Tage, Tage 400 Tage. Mit off wird nichts erfasst, und der Schalter Nutzungsstatistik erfassen unter Einstellungen → Instanz → Überwachung → Statistik ist gesperrt. /api/metrics hängt davon nicht ab.",
     "FLOWPLAN_LOG_FILE an off: kein Server-Log in /app/data/logs/ (Flowplans und Litestreams Ausgabe, geschwärzt, je etwa 2.000 Zeilen). Die Neustarts stehen dann ohne Log-Zeilen da; wann und warum bleibt. {since=0.10.0}",
-    "FLOWPLAN_METRICS_TOKEN leer Mindestens 16 Zeichen; aktiviert /api/metrics im Prometheus-Format. Als Authorization: Bearer … mitgeschickt, liefert /api/health damit auch die Details (siehe Healthcheck).",
+    "FLOWPLAN_METRICS_TOKEN leer Mindestens 16 Zeichen; aktiviert /api/metrics im Prometheus-Format. Als Authorization: Bearer … mitgeschickt, liefert /api/health damit auch die Details (siehe Healthcheck). Es öffnet auch /api/server-errors mit den gesammelten Serverfehlern (siehe Serverfehler abfragen). {since=0.18.0}",
     "FLOWPLAN_PUBLIC_API_DOCS false true macht /api/openapi.json und /api/docs ohne Anmeldung lesbar; Besucher sehen darin nur die Hauptversion (0.x). Sonst nur für Angemeldete und API-Tokens.",
     "FLOWPLAN_UPDATE_CHECK an off (oder false) schaltet die Suche nach neuen Versionen ab – für Instanzen ohne Internet und für solche, die ihr Betreiber automatisch aktualisiert (etwa eine gehostete Instanz). Sonst fragt der Server {since=0.12.4} höchstens einmal am Tag bei GitHub nach dem neuesten Release, ohne Angaben zur Instanz (keine Version, Adresse, Kennung oder Cookies), und zeigt den Admins der Instanz in den Einstellungen einen Hinweis (Updates). Die Antwort bleibt einen Tag gespeichert, auch über Neustarts und für alle Server eines Clusters; ist GitHub nicht erreichbar, bleibt es still. Eine Beta (:beta) hört nur von stabilen Versionen, die neuer sind als die, auf der sie gebaut ist. Die Variable gewinnt gegen den Schalter Nach neuen Versionen suchen unter Einstellungen → Instanz → Name & Version.",
     "FLOWPLAN_MARKETPLACE_URL https://marketplace.flowplan.org Adresse des Flowplan Marketplace (Standard https://marketplace.flowplan.org); off schaltet ihn ab. Vorlagen tauscht nur der Browser damit aus; die Instanz selbst fragt dort nur auf Wunsch nach neuen Versionen von Flowlets. Siehe Marketplace.",
@@ -14415,7 +14415,7 @@
     "credentials: <FLOWPLAN_METRICS_TOKEN>",
     "static_configs:",
     "- targets: [\"flowplan:3000\"]",
-    "Ohne gesetztes Token ist der Endpunkt abgeschaltet. Dasselbe Token schaltet die Details von /api/health frei (siehe oben).",
+    "Ohne gesetztes Token ist der Endpunkt abgeschaltet. Dasselbe Token schaltet die Details von /api/health frei (siehe oben) und öffnet /api/server-errors mit den gesammelten Serverfehlern. {since=0.18.0}",
     "> Für Lasttests: FLOWPLAN_METRICS_LOOP=1 misst zusätzlich die Verzögerung und Auslastung der Node-Event-Loop und die Zeit in SQLite und hängt sie an /api/metrics an. Die Werte gelten jeweils seit der letzten Abfrage – gedacht für einen einzelnen Abrufer wie das Lasttest-Skript, nicht für einen gemeinsam genutzten Prometheus. Standardmäßig aus."
    ]
   },
@@ -16211,6 +16211,20 @@
     "curl -H \"Authorization: Bearer $FLOWPLAN_METRICS_TOKEN\" https://flowplan.example.com/api/health",
     "Persönliche API-Tokens schalten die Details nicht frei.",
     "Für Kubernetes und Load Balancer gibt es zusätzlich /api/health/live (der Prozess antwortet) und /api/health/ready (Datenbank und im Cluster Redis und Bucket erreichbar; 503 beim Herunterfahren), siehe Cluster-Modus."
+   ]
+  },
+  {
+   "slug": "operations",
+   "page": "Betrieb und Fehlersuche",
+   "heading": "Serverfehler abfragen",
+   "anchor": "serverfehler-abfragen",
+   "paragraphs": [
+    "Mit FLOWPLAN_METRICS_TOKEN liefert /api/server-errors die gesammelten Serverfehler und die Fehler bei Fremddiensten als JSON, für ein Überwachungswerkzeug außerhalb von Flowplan. Nur lesend:",
+    "curl -H \"Authorization: Bearer $FLOWPLAN_METRICS_TOKEN\" \"https://flowplan.example.com/api/server-errors?hours=24\"",
+    "– hours: ganze Stunden von 1 bis 336 (14 Tage), ohne Angabe 24.",
+    "– errors: je Art eines Fehlers Route, Befehl, Fehlername, Meldung, Status, Anzahl, zuerst, zuletzt und die obersten Stellen im Code.",
+    "– upstream: je Fremddienst Stelle, Dienst, Status, Meldung, Anzahl, zuerst und zuletzt. host steht nur bei bekannten öffentlichen Diensten, sonst null: Es könnte ein eigener Server sein.",
+    "Jede Liste hat höchstens 100 Einträge, die neuesten zuerst. count zählt den gewählten Zeitraum, first und last gelten insgesamt. Personen, Arbeitsbereiche und Anfrage-IDs stehen nicht darin; in den Meldungen ersetzt Flowplan zitierte Texte, Dateinamen, Adressen und Zahlen durch Platzhalter."
    ]
   },
   {
@@ -26893,7 +26907,7 @@
     "FLOWPLAN_MAIL_FETCH allowed {since=0.18.0} off forbids people to let the server check their mail accounts (default: each person decides per account) and deletes the sign-ins stored for it.",
     "FLOWPLAN_METRICS on off switches off the usage statistics of the monitoring: requests, errors and response times per minute, active people per hour, storage history and AI tokens. Only numbers are collected – no IP addresses, paths or names; minutes are kept 48 hours, hours 35 days, days 400 days. With off nothing is collected, and the switch Collect usage statistics under Settings → Instance → Monitoring → Statistics is locked. /api/metrics does not depend on it.",
     "FLOWPLAN_LOG_FILE on off: no server log in /app/data/logs/ (Flowplan's and Litestream's output, redacted, about 2,000 lines each). Restarts are then listed without log lines; when and why stays. {since=0.10.0}",
-    "FLOWPLAN_METRICS_TOKEN empty At least 16 characters; enables /api/metrics in Prometheus format. Sent as Authorization: Bearer …, it also unlocks the details of /api/health (see Health check).",
+    "FLOWPLAN_METRICS_TOKEN empty At least 16 characters; enables /api/metrics in Prometheus format. Sent as Authorization: Bearer …, it also unlocks the details of /api/health (see Health check). It also opens /api/server-errors with the collected server errors (see Querying server errors). {since=0.18.0}",
     "FLOWPLAN_PUBLIC_API_DOCS false true makes /api/openapi.json and /api/docs readable without signing in; visitors only see the major version (0.x) there. Otherwise only for signed-in people and API tokens.",
     "FLOWPLAN_UPDATE_CHECK on off (or false) turns off the check for new versions – for instances without internet and for those their operator updates automatically (such as a hosted instance). Otherwise the server {since=0.12.4} asks GitHub for the latest release at most once a day, without any details of the instance (no version, address, id or cookies), and shows the instance's admins a notice in the settings (Updates). The answer is kept for a day, across restarts and for all servers of a cluster; when GitHub cannot be reached, it stays silent. A beta (:beta) only hears of stable versions newer than the one it was built on. The variable wins over the switch Check for new versions under Settings → Instance → Name & version.",
     "FLOWPLAN_MARKETPLACE_URL https://marketplace.flowplan.org Address of the Flowplan Marketplace (default https://marketplace.flowplan.org); off switches it off. Only the browser exchanges templates with it; the instance itself only asks there for new versions of Flowlets, and only when you want it to. See Marketplace.",
@@ -37520,7 +37534,7 @@
     "credentials: <FLOWPLAN_METRICS_TOKEN>",
     "static_configs:",
     "- targets: [\"flowplan:3000\"]",
-    "Without a token the endpoint is switched off. The same token unlocks the details of /api/health (see above).",
+    "Without a token the endpoint is switched off. The same token unlocks the details of /api/health (see above) and /api/server-errors. {since=0.18.0}",
     "> For load tests: FLOWPLAN_METRICS_LOOP=1 also measures the delay and utilisation of the Node event loop and the time spent in SQLite, and adds them to /api/metrics. The values cover the time since the previous scrape – meant for a single scraper such as the load test script, not for a shared Prometheus. Off by default."
    ]
   },
@@ -39316,6 +39330,20 @@
     "curl -H \"Authorization: Bearer $FLOWPLAN_METRICS_TOKEN\" https://flowplan.example.com/api/health",
     "Personal API tokens do not unlock the details.",
     "For Kubernetes and load balancers there are also /api/health/live (the process answers) and /api/health/ready (database and, in a cluster, Redis and the bucket reachable; 503 while shutting down), see Cluster mode."
+   ]
+  },
+  {
+   "slug": "operations",
+   "page": "Operations and troubleshooting",
+   "heading": "Querying server errors",
+   "anchor": "querying-server-errors",
+   "paragraphs": [
+    "With FLOWPLAN_METRICS_TOKEN, /api/server-errors delivers the collected server errors and the errors from external services as JSON, for a monitoring tool outside Flowplan. Read-only:",
+    "curl -H \"Authorization: Bearer $FLOWPLAN_METRICS_TOKEN\" \"https://flowplan.example.com/api/server-errors?hours=24\"",
+    "– hours: whole hours from 1 to 336 (14 days), 24 if left out.",
+    "– errors: per kind of error the route, command, error name, message, status, count, first, last and the top places in the code.",
+    "– upstream: per external service the place, service, status, message, count, first and last. host is there only for well-known public services, otherwise null: it could be somebody's own server.",
+    "Each list has at most 100 entries, newest first. count covers the chosen range, first and last are overall. People, workspaces and request IDs are not included; in the messages, Flowplan replaces quoted texts, file names, addresses and numbers with placeholders."
    ]
   },
   {
