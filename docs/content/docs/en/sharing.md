@@ -67,7 +67,7 @@ In the **Links** tab, **+ New link** creates as many named links as you like, e.
 | **Read, comment and edit** | also change the title, text and visible properties of existing records |
 
 - Links work without an account and can be revoked one by one (**⋯ → Revoke**).
-- When a page goes to the [trash](/pages-and-spaces#trash), its links and its publication end for good, also after restoring. If it or a page below it has a public link, Flowplan asks once first, for several selected pages as well; any other page goes there without a question. {since=0.18.0}
+- When a page goes to the [trash](/pages-and-spaces#trash), its links and its publication end for good, also after restoring. A public form then stays off until you switch it on again; its address stays the same. If it or a page below it has a public link or such a form, Flowplan asks once first, for several selected pages as well; any other page goes there without a question. {since=0.18.0}
 - With **edit** links, guests write along live: changes by members and other guests appear right away, and cursors are visible both ways – guests appear as "Guest · <link name>". They write in the same editor as in the workspace: a toolbar with text style, formatting, lists, alignment, formula, diagram and file; `/` or **+** opens the block menu (headings, lists, quote, callout, code, divider, formulas, Mermaid, file). {since=0.9.6}
 - Optionally they also apply to the sub-pages that exist right now; new sub-pages are not added automatically.
 - Edit links cannot change permissions, members, private relations or files properties. Before every guest edit, Flowplan saves the previous content.

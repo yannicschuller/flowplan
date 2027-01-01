@@ -3258,14 +3258,14 @@ async function runCommand(
       // a page or a selection goes there. Changes nothing.
       case "page.trashCheck": {
         const ids = [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))];
-        const linked = await publicPagesOf(user, ids);
+        const { linked, forms } = await publicPagesOf(user, ids);
         // A read-only page is refused now, not after the question; below
         // another chosen one it goes along (pages.bulk).
-        const locked = linked.length ? await all<{ id: string }>(`SELECT id FROM pages WHERE locked=1 AND id IN (${ids.map(() => "?").join(",")})`, ...ids) : [];
+        const locked = linked.length || forms.length ? await all<{ id: string }>(`SELECT id FROM pages WHERE locked=1 AND id IN (${ids.map(() => "?").join(",")})`, ...ids) : [];
         for (const p of locked)
           if (!(await pageAncestors(p.id)).some((above) => ids.includes(above)))
             throw new HttpError(409, ids.length > 1 ? "Die Auswahl enthält schreibgeschützte Seiten. Hebe zuerst ihren Schreibschutz auf." : "Diese Seite ist schreibgeschützt.");
-        result = { linked };
+        result = { linked, forms };
         break;
       }
       case "page.restore":

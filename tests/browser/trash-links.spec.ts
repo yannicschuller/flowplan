@@ -16,6 +16,11 @@ async function setup(page: Page, tag: string) {
   return {
     create: async (title: string, parentId?: string) =>
       (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${tag}`, ...(parentId ? { parentId } : {}) })).id as string,
+    form: async (title: string) => {
+      const pageId = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${tag}`, kind: "database" })).id as string;
+      await command({ action: "form.update", pageId, enabled: true, internal: false });
+      return pageId;
+    },
     share: (pageId: string) => command({ action: "share.create", pageId, role: "viewer", name: "Link" }),
     gone: async (id: string) => (await page.request.get(`/api/pages/${id}`)).status() === 404,
   };
@@ -23,8 +28,9 @@ async function setup(page: Page, tag: string) {
 
 test("a page with a public link asks before it goes to the trash, any other goes at once", async ({ page }, info) => {
   const tag = `${info.project.name}${Date.now()}`;
-  const { create, share, gone } = await setup(page, tag);
+  const { create, share, form, gone } = await setup(page, tag);
   const shared = await create("Aushang"),
+    signUp = await form("Anmeldung"),
     plain = await create("Notiz");
   await share(shared);
   const trash = async (id: string, title: string) => {
@@ -46,6 +52,11 @@ test("a page with a public link asks before it goes to the trash, any other goes
   await question.getByRole("button", { name: "In den Papierkorb" }).click();
   await expect(page.locator(".toast-undo")).toContainText(`„Aushang ${tag}“ in den Papierkorb gelegt`);
   await expect.poll(() => gone(shared)).toBe(true);
+
+  await trash(signUp, "Anmeldung");
+  await expect(question).toContainText(`„Anmeldung ${tag}“ in den Papierkorb legen? Ihr öffentliches Formular bleibt danach aus, bis du es wieder einschaltest.`);
+  await question.getByRole("button", { name: "In den Papierkorb" }).click();
+  await expect.poll(() => gone(signUp)).toBe(true);
 
   await trash(plain, "Notiz");
   await expect(page.locator(".toast-undo")).toContainText(`„Notiz ${tag}“ in den Papierkorb gelegt`);

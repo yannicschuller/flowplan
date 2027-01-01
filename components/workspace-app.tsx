@@ -5067,7 +5067,7 @@ export default function WorkspaceApp({
     go("home");
   }
   // Before pages go to the trash (page menu, page tree, selection): the
-  // question when public links end with them, asked once for all of them. A
+  // question when public links or forms end with them, asked once for all of them. A
   // page made offline has none, and offline the command itself says so.
   // A second click while the server is asked does nothing.
   const askingTrash = useRef(false);
@@ -5077,9 +5077,9 @@ export default function WorkspaceApp({
     if (!ids.length || deviceOffline()) return true;
     askingTrash.current = true;
     try {
-      const { linked } = await api<{ linked: string[] }>("/api/command", { action: "page.trashCheck", pageIds: ids });
+      const { linked, forms } = await api<{ linked: string[]; forms: string[] }>("/api/command", { action: "page.trashCheck", pageIds: ids });
       const pages = bootRef.current.pages;
-      const question = trashQuestion(pageIds.map((id) => pages.find((p) => p.id === id) ?? { id }), linked);
+      const question = trashQuestion(pageIds.map((id) => pages.find((p) => p.id === id) ?? { id }), linked, forms);
       return !question || (await confirmDanger(question, t("In den Papierkorb", "Move to trash")));
     } catch (e) {
       notifyError(e);

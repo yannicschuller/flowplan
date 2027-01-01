@@ -1748,9 +1748,9 @@ export const commandActions: ActionDoc[] = [
     action: "page.trashCheck",
     summary: "Which public links the trash would end",
     description:
-      "Before page.delete, or pages.bulk with `delete`: which of the pages `pageIds` and the pages below them are published or have an open public link (to the page, to one of its records, or to collect files). The trash ends these for good; page.restore does not bring them back. Changes nothing.",
+      "Before page.delete, or pages.bulk with `delete`: which of the pages `pageIds` and the pages below them are published or have an open public link (to the page, to one of its records, or to collect files). The trash ends these for good; page.restore does not bring them back. `forms`: the pages with an open public form, which the trash switches off; restored, it stays off until someone switches it on again, at the same address. Changes nothing.",
     input: z.object({ action: z.literal("page.trashCheck"), pageIds: z.array(uuid).min(1).max(1000) }),
-    result: z.object({ linked: z.array(uuid) }),
+    result: z.object({ linked: z.array(uuid), forms: z.array(uuid) }),
   },
   {
     action: "page.archive",

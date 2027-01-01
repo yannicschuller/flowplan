@@ -81,6 +81,27 @@ test("a link on a page below counts, one of a page above does not, and the check
   assert.deepEqual(await linked([child]), []);
 });
 
+test("a public form stays off after restoring, at the same address; one for members stays as it is", async () => {
+  const open = await page("Anmeldung", undefined, "database"),
+    members = await page("Intern", undefined, "database"),
+    off = await page("Aus", undefined, "database");
+  const form = async (pageId: string) => await one<{ enabled: number; token: string }>("SELECT enabled,token FROM forms WHERE page_id=?", pageId);
+  await command(owner, { action: "form.update", pageId: open, enabled: true, internal: false });
+  await command(owner, { action: "form.update", pageId: members, enabled: true, internal: true });
+  await command(owner, { action: "form.update", pageId: off, enabled: false, internal: false });
+  const check = (await command(owner, { action: "page.trashCheck", pageIds: [open, members, off] })) as { linked: string[]; forms: string[] };
+  assert.deepEqual(check, { linked: [], forms: [open] });
+  const { token } = (await form(open))!;
+  for (const pageId of [open, members]) {
+    await command(owner, { action: "page.delete", pageId });
+    await command(owner, { action: "page.restore", pageId });
+  }
+  assert.deepEqual({ ...(await form(open)) }, { enabled: 0, token });
+  assert.equal((await form(members))?.enabled, 1);
+  await command(owner, { action: "form.update", pageId: open, enabled: true, internal: false });
+  assert.deepEqual({ ...(await form(open)) }, { enabled: 1, token });
+});
+
 test("a read-only page is refused before the question, not after it", async () => {
   const parent = await page("Sammlung"),
     child = await page("Gesperrt", parent),
@@ -118,6 +139,11 @@ test("the question names the page or the number, and what ends", () => {
   assert.equal(
     trashQuestion(many, ["a", "c"]),
     "3 Seiten in den Papierkorb legen? 2 davon haben einen öffentlichen Link. Diese Links enden endgültig, auch nach dem Wiederherstellen.",
+  );
+  assert.equal(trashQuestion(one, [], ["a"]), "„Plan“ in den Papierkorb legen? Ihr öffentliches Formular bleibt danach aus, bis du es wieder einschaltest.");
+  assert.equal(
+    trashQuestion(many, ["a"], ["b", "x"]),
+    "3 Seiten samt Unterseiten in den Papierkorb legen? 1 davon hat einen öffentlichen Link. Er endet endgültig, auch nach dem Wiederherstellen. 2 davon haben ein öffentliches Formular. Sie bleiben danach aus, bis du sie wieder einschaltest.",
   );
   assert.match(trashQuestion([{ id: "a", title: " " }], ["a"])!, /^„Ohne Titel“ /);
 });

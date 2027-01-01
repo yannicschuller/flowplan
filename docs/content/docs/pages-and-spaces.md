@@ -154,7 +154,7 @@ Rechtsklick auf eine Seite mit Unterseiten (auf dem Smartphone langes Drücken) 
 
 ## Papierkorb
 
-Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Veröffentlichungen, Freigabelinks und (bei Bereichen) Formulare bleiben nach dem Wiederherstellen aus; vor einer Seite mit [öffentlichem Link](/sharing#links-mit-eigenen-berechtigungen) fragt Flowplan nach. {since=0.18.0}
+Gelöschte Seiten und Bereiche landen im **Papierkorb** unten in der Seitenleiste, gelöschte [Datenbankeinträge](/databases) darunter unter **Gelöschte Einträge**. Aus den [Medien](/media-and-files#medien-loeschen) gelöschte Dateien stehen unter **Gelöschte Dateien**. Veröffentlichungen, Freigabelinks und öffentliche Formulare bleiben nach dem Wiederherstellen aus; vor einer Seite mit [öffentlichem Link](/sharing#links-mit-eigenen-berechtigungen) fragt Flowplan nach. {since=0.18.0}
 
 - **Wiederherstellen** holt eine Seite mit den Unterseiten zurück, die mit ihr zusammen gelöscht wurden. Unterseiten, die schon vorher im Papierkorb lagen, bleiben dort – mit ihrer eigenen Frist.
 - **Endgültig löschen** neben einer Seite löscht sie samt ihren Unterseiten im Papierkorb. Der Dialog nennt die Seite und wie viele Unterseiten mitgehen. Dazu brauchst du dasselbe Recht wie zum Löschen: Bearbeiten der Seite. Unterseiten, die du nicht bearbeiten darfst, bleiben einzeln im Papierkorb.

@@ -2511,7 +2511,7 @@ CommandPageDeleteResult = TypedDict("CommandPageDeleteResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Which public links the trash would end. Before page.delete, or pages.bulk with `delete`: which of the pages `pageIds` and the pages below them are published or have an open public link (to the page, to one of its records, or to collect files). The trash ends these for good; page.restore does not bring them back. Changes nothing.
+# Which public links the trash would end. Before page.delete, or pages.bulk with `delete`: which of the pages `pageIds` and the pages below them are published or have an open public link (to the page, to one of its records, or to collect files). The trash ends these for good; page.restore does not bring them back. `forms`: the pages with an open public form, which the trash switches off; restored, it stays off until someone switches it on again, at the same address. Changes nothing.
 CommandPageTrashCheck = TypedDict("CommandPageTrashCheck", {
     "action": Required[Literal["page.trashCheck"]],
     "pageIds": Required[list[str]],
@@ -2519,6 +2519,7 @@ CommandPageTrashCheck = TypedDict("CommandPageTrashCheck", {
 
 CommandPageTrashCheckResult = TypedDict("CommandPageTrashCheckResult", {
     "linked": Required[list[str]],
+    "forms": Required[list[str]],
 }, total=False)
 
 # Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already or read-only (`locked`).
