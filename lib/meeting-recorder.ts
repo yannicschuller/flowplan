@@ -543,7 +543,8 @@ export async function uploadMeetingFiles(
       for (let index = 0; index < count; index++) {
         const params = new URLSearchParams({ session: String(session), track, index: String(index) });
         const body = file.slice(index * UPLOAD_CHUNK, (index + 1) * UPLOAD_CHUNK);
-        await ask(`${url("chunk")}?${params}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body }, ({ loaded }) => shown(sent + Math.min(loaded, body.size)));
+        // All of it is there only with the server's answer, not with the last byte.
+        await ask(`${url("chunk")}?${params}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body }, ({ loaded }) => shown(Math.min(total - 1, sent + Math.min(loaded, body.size))));
         sent += body.size;
         shown(sent);
       }

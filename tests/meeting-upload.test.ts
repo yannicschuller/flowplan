@@ -57,6 +57,18 @@ test("without a connection for good: the error, after the last try", async () =>
   assert.deepEqual(calls, ["start", ...Array(5).fill("chunk0"), "cancel"]);
 });
 
+test("the last piece lost after its last byte: not all of it is there, so it can still be cancelled", async () => {
+  const { send } = server((action, n) => {
+    if (action === "chunk1" && n === 1) throw new TypeError("Failed to fetch");
+  });
+  const shares: number[] = [];
+  let atPause = 0;
+  const whole: typeof progressFetch = (url, init, onProgress) => send(url, init, ({ total }) => onProgress({ loaded: total, total }));
+  await uploadMeetingFiles(input(5 * MB), { send: whole, duration, wait: async () => void (atPause = shares.at(-1)!), onProgress: (share) => shares.push(share) });
+  assert.ok(atPause > 0.9 && atPause < 1);
+  assert.equal(shares.at(-1), 1);
+});
+
 test("cancel ends the request under way and the recording on the server", async () => {
   const control = new AbortController();
   const { send, calls } = server((action, _n, signal) => {
