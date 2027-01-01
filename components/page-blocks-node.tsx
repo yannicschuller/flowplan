@@ -8,7 +8,7 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
-import { LibraryNavBlock, RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText } from "@/lib/page-blocks-node";
+import { LibraryNavBlock, RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, badgeText, discoveryBlockOf } from "@/lib/page-blocks-node";
 import { loadView } from "./load-view";
 import { useEditorEditable } from "./editor-editable";
 import type { Editor } from "@tiptap/core";
@@ -39,12 +39,13 @@ function BlockView(props: NodeViewProps) {
   const { node, editor, extension } = props;
   const editable = useEditorEditable(editor);
   const [startOpen] = useState(takeOpen);
-  const kind = node.type.name === "tocBlock" ? "toc" : node.type.name === "subPages" ? "sub-pages" : node.type.name === "libraryNav" ? "library" : "recent";
+  const kind = node.type.name === "tocBlock" ? "toc" : node.type.name === "subPages" ? "sub-pages" : node.type.name === "libraryNav" ? "library" : (discoveryBlockOf(node.attrs.config) ?? "recent");
   return (
     <NodeViewWrapper className={`page-list-block page-list-${kind}`} contentEditable={false} data-drag-handle="">
       <PageBlockView
         kind={kind}
-        pageId={(extension.options as { pageId: string }).pageId}
+        pageId={(extension.options as BlockOptions).pageId}
+        rowId={(extension.options as BlockOptions).rowId}
         config={String(node.attrs.config || "")}
         editable={editable}
         editor={editor}
@@ -54,8 +55,10 @@ function BlockView(props: NodeViewProps) {
     </NodeViewWrapper>
   );
 }
+// The page or the record (of the database `pageId`) whose text it is.
+type BlockOptions = { pageId: string; rowId?: string };
 const blockView = <T extends typeof TocBlock>(node: T) =>
-  node.extend<{ pageId: string }>({
+  node.extend<BlockOptions>({
     addOptions() {
       return { pageId: "" };
     },
@@ -116,10 +119,10 @@ export const insertPageBlock = (editor: Editor | null | undefined, content: Reco
   if (!editor.chain().focus().insertContent(content).run()) openNext = false;
 };
 
-export const pageBlockNodes = (pageId: string) => [
+export const pageBlockNodes = (pageId: string, rowId?: string) => [
   blockView(TocBlock).configure({ pageId }),
   blockView(SubPagesBlock).configure({ pageId }),
-  blockView(RecentPagesBlock).configure({ pageId }),
+  blockView(RecentPagesBlock).configure({ pageId, rowId }),
   blockView(LibraryNavBlock).configure({ pageId }),
   StatusBadge.extend({
     addNodeView() {

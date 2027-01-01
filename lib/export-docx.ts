@@ -544,7 +544,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
       case "subPages":
       case "recentPages":
       case "libraryNav":
-        return paragraph(run({ text: blockOnly(node.type.name), props: { i: true } }), paragraphProps(null, block));
+        return paragraph(run({ text: blockOnly(node.type.name, node.attrs.config), props: { i: true } }), paragraphProps(null, block));
       case "bibliography": {
         paragraph(run({ text: String(node.attrs.title || ct("Literaturverzeichnis", "References")) }), paragraphProps(null, block, "Heading2"));
         for (const item of citedWorks(cited))

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Flowlets aus dem Marketplace: „Nach Updates suchen“ prüft alle auf einmal, und die neue Version holst du direkt auf der Karte. Eigentümer können auf Wunsch täglich nachsehen lassen.",
+  "en": "Flowlets from the marketplace: “Look for updates” checks all of them at once, and you get the new version right on the card. Owners can have Flowplan check every day if they like.",
+  "fr": "Flowlets du Marketplace : « Chercher des mises à jour » les vérifie tous d’un coup, et la nouvelle version s’obtient directement sur la carte. Les propriétaires peuvent activer une vérification quotidienne.",
+  "zh": "来自 Marketplace 的 Flowlet：“查看更新”可一次检查全部，并直接在卡片上获取新版本。所有者可选择开启每日检查。",
+  "issues": [
+    2035
+  ]
+}

@@ -34,7 +34,8 @@ import git, { type HttpClient } from "isomorphic-git";
 import { z } from "zod";
 import { all, audit, one, run } from "./db";
 import { HttpError } from "./auth";
-import { isGuest, memberRole } from "./permissions";
+import { isGuest, memberRole, spaceRole } from "./permissions";
+import { storedAncestors, storedDescendants } from "./subspaces";
 import { pinnedLookup, privateAddress } from "./safe-fetch";
 import { openSecret, sealSecret } from "./secret-box";
 import { exportMarkdown, readMarkdownExport } from "./markdown-export";
@@ -296,6 +297,26 @@ async function exporter(row: Row): Promise<{ owner: Identity; space: Space } | "
   if (!(await memberRole(owner, space.workspace_id)) || await isGuest(owner, space.workspace_id)) return null;
   if (user.disabled) return "disabled";
   return { owner, space };
+}
+// The spaces above `space` whose Git export takes it along ("Unterbereiche
+// einschließen"), nearest first: what its owner may read goes to their
+// repository – the space itself, or a sub-space with access of its own.
+// `space` may be as it would be after a move (lib/space-move.ts).
+export async function gitExportsTaking(space: Space): Promise<Space[]> {
+  if (!spaceGitEnabled()) return [];
+  const taking: Space[] = [];
+  for (const above of await storedAncestors(space)) {
+    const row = await one<Row>("SELECT * FROM space_git_exports WHERE space_id=? AND subspaces=1", above.id);
+    if (!row || !(await exporter(row))) continue;
+    const owner = { id: row.user_id } as Identity;
+    const reads = async () => {
+      if (await spaceRole(owner, space)) return true;
+      for (const below of await storedDescendants(space.id)) if (below.visibility === "private" && (await spaceRole(owner, below))) return true;
+      return false;
+    };
+    if (await reads()) taking.push(above);
+  }
+  return taking;
 }
 const OWNER_DISABLED = "Das Konto des Besitzers ist deaktiviert – der Export pausiert.";
 // Messages from Git servers may name addresses; the token never shows.

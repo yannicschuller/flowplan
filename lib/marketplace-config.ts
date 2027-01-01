@@ -5,8 +5,10 @@
 // (Administration → Erweiterungen & Domains). Off: no buttons, the
 // receiver ignores messages and the routes answer 404.
 //
-// The instance never contacts the marketplace: the origin only fixes the
-// target origin of postMessage and which messages are accepted.
+// The instance contacts the marketplace only to look for newer versions of
+// Flowlets, when somebody asks for it (lib/flowlet-updates.ts); otherwise the
+// origin only fixes the target origin of postMessage and which messages are
+// accepted.
 import { HttpError } from "./auth";
 import { buildInfo } from "./build-info";
 import { instanceSettings } from "./instance-settings";

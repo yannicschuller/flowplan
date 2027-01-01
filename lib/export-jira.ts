@@ -354,7 +354,7 @@ export function documentJira(html: string, context: TextExportContext): string {
       case "subPages":
       case "recentPages":
       case "libraryNav":
-        return placeholder(blockOnly(node.type.name));
+        return placeholder(blockOnly(node.type.name, node.attrs.config));
       case "drawioBlock":
         return placeholder(ct("draw.io-Diagramm (nur in Flowplan)", "draw.io diagram (only in Flowplan)"));
       case "bibliography":

@@ -76,6 +76,10 @@ export const accessSpace: Area = {
     { name: "without managing it", as: OWNER, body: (c) => ({ ...inWorkspace, spaceId: c.sub, parentId: null }) },
     { name: "into another space", as: OWNERS, before: coOwner, body: (c) => ({ ...inWorkspace, spaceId: open.sub, parentId: c.space }), noMixed: "one space of the content only" },
   ],
+  "space.moveCheck": [
+    managed((c) => ({ spaceId: c.sub, parentId: null }), undefined, { name: "to the top", hidden: OWNER }),
+    { name: "without managing it", as: OWNER, body: (c) => ({ spaceId: c.sub }) },
+  ],
   // Content of the space, not its management: whoever writes there.
   "space.overview": { as: EDITORS, body: (c) => ({ spaceId: c.space, description: "What this is for" }) },
   "space.reorder": {

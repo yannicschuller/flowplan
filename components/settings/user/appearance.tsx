@@ -34,6 +34,7 @@ import { SettingsTabs } from "../settings-tabs";
 import { CONTROL, SaveState, SettingGroup, SettingRow, Switch, SwitchRow, useSaveState } from "../../settings-ui";
 import { setLineNumbersByDefault, useLineNumbersByDefault } from "@/lib/code-block-prefs";
 import { setBlockHandlesAlways, useBlockHandlesAlways } from "@/lib/block-handle-prefs";
+import { DiscoveryListSettings } from "./discovery-lists";
 import { saveOwnDiscoveryPanels, setOwnDiscoveryPanel, useDiscoveryPanelsState } from "@/lib/discovery-panels-prefs";
 import { setEdgeSwipePref, useEdgeSwipeChoosable, useEdgeSwipePref, useForwardSwipeHere } from "@/lib/edge-swipe-pref";
 import { useUserSettings } from "../user-context";
@@ -1060,6 +1061,8 @@ export default function AppearanceSection() {
                 checked={discovery.shown.mentions}
                 onChange={(on) => void runDiscovery(() => setOwnDiscoveryPanel(mutate, "mentions", on))}
               />
+              {/* What the three leave out and how they show the rest (#2011). */}
+              <DiscoveryListSettings />
               <SettingRow
                 anchor="subpage-list"
                 label={t("Unterseiten-Liste", "Sub-page list")}

@@ -2,15 +2,21 @@
 // (Word, PDF, Jira … without the person's lists, lib/page-blocks-server.ts):
 // a note with the block's name. Server only.
 import { ct } from "./content-locale";
+import { discoveryBlockOf } from "./page-blocks-node";
 
-export const blockOnly = (name: string) =>
+// `config`: the node's settings, which tell the lists of #2011 apart.
+export const blockOnly = (name: string, config?: unknown) =>
   name === "tocBlock"
     ? ct("Inhaltsverzeichnis (nur in Flowplan)", "Table of contents (only in Flowplan)")
     : name === "subPages"
       ? ct("Unterseiten (nur in Flowplan)", "Sub-pages (only in Flowplan)")
       : name === "libraryNav"
         ? ct("Buch oder Regal (nur in Flowplan)", "Book or shelf (only in Flowplan)")
-        : ct("Zuletzt geändert (nur in Flowplan)", "Recently updated (only in Flowplan)");
+        : discoveryBlockOf(config) === "backlinks"
+          ? ct("Verlinkt von (nur in Flowplan)", "Linked from (only in Flowplan)")
+          : discoveryBlockOf(config) === "mentions"
+            ? ct("Nicht verlinkte Erwähnungen (nur in Flowplan)", "Unlinked mentions (only in Flowplan)")
+            : ct("Zuletzt geändert (nur in Flowplan)", "Recently updated (only in Flowplan)");
 
 // The text colour of a status badge in Word, PDF and Jira exports (the
 // chips' text colours, app/option-colors.css).

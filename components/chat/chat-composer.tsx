@@ -310,6 +310,7 @@ export function ChatComposer({
   return (
     <div
       data-toast-above
+      data-takes-files
       className={`chat-composer${disabled ? " disabled" : ""}${tools === "all" ? "" : " compact"}`}
       data-dropping={dropping ? "" : undefined}
       onDragOver={(e) => {

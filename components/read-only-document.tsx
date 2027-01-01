@@ -142,7 +142,7 @@ export function ReadOnlyDocument({
     const pageBlockHandles: { destroy(): void }[] = [];
     if (root.querySelector("[data-toc-block],[data-sub-pages],[data-recent-pages],[data-library-nav]"))
       void import("./page-blocks-view").then(({ mountPageBlocks }) => {
-        if (!unmounted) pageBlockHandles.push(mountPageBlocks(root, pageId || "", !shareToken && !!pageId));
+        if (!unmounted) pageBlockHandles.push(mountPageBlocks(root, pageId || "", !shareToken && !!pageId, rowId));
       });
     // Live embeds of pages and sections (#809): the content for whoever reads
     // the page (on share links only pages the link shares); not those

@@ -13,7 +13,14 @@ import { isEncryptedPage } from "./e2ee-server";
 import { escaped } from "./document-server";
 import { ct } from "./content-locale";
 import { filterAsync } from "./each-async";
-import { libraryNavConfig, recentConfig, subPagesConfig, tocLevel, type LibraryNavConfig, type RecentConfig, type SubPagesConfig } from "./page-blocks";
+import { libraryNavConfig, recentConfig, subPagesConfig, tocLevel, type DiscoveryBlock, type LibraryNavConfig, type RecentConfig, type SubPagesConfig } from "./page-blocks";
+import { textBacklinks } from "./text-backlinks";
+import { recordBacklinks } from "./relation-backlinks";
+import { unlinkedMentions } from "./page-graph";
+import { discoveryFilter, userDiscoveryLists } from "./discovery-lists-server";
+import { groupDiscovery } from "./discovery-lists";
+import { requireRow } from "./row-documents";
+import { requireUnlocked } from "./journal-extras";
 import { libraryIndex } from "./library";
 import { libraryPages } from "./library-server";
 import type { Identity, Page } from "./types";
@@ -29,7 +36,23 @@ export type PageListItem = {
   // "Recently updated": who changed the page last.
   editor?: string;
 };
-export type PageListResult = { items: PageListItem[]; library?: LibraryNav };
+export type PageListResult = { items: PageListItem[]; library?: LibraryNav; entries?: DiscoveryBlockEntry[] };
+// "Verlinkt von" and "Nicht verlinkte Erwähnungen" as blocks (#2011): what
+// the lists below the page or record hold for this reader.
+export type DiscoveryBlockEntry = {
+  id: string;
+  rowId?: string;
+  title: string;
+  icon: string;
+  kind: string;
+  pageTitle?: string;
+  space?: { id: string; name: string };
+  // "Verknüpft von" a record: the relation property.
+  field?: string;
+  // Mentions: the sentence, and the alias it uses.
+  snippet?: string;
+  alias?: string;
+};
 
 // The library block (#1980): a shelf's books with their chapters, or one
 // book with its chapters and their pages. In the shapes the library's own
@@ -47,7 +70,9 @@ export type LibraryNav = {
 
 export const pageListParams = z.object({
   page: z.uuid(),
-  kind: z.enum(["sub-pages", "recent", "library"]),
+  // The record whose text holds the block (its database is `page`).
+  row: z.uuid().optional(),
+  kind: z.enum(["sub-pages", "recent", "library", "backlinks", "mentions"]),
   config: z.string().max(2000).optional(),
 });
 
@@ -190,10 +215,20 @@ export async function libraryNav(user: Identity, host: Page, config: LibraryNavC
   };
 }
 
+// The same lists, rights and choices as below the page or record.
+export async function discoveryEntries(user: Identity, host: Page, rowId: string | undefined, list: DiscoveryBlock): Promise<DiscoveryBlockEntry[]> {
+  await requireUnlocked(user, host);
+  if (rowId) await requireRow(user, host.id, rowId);
+  if (list === "mentions") return (await unlinkedMentions(user, host, rowId)).map((m) => ({ ...m, kind: m.rowId ? "record" : "document" }));
+  if (!rowId) return await textBacklinks(user, host, undefined, undefined, { filter: await discoveryFilter(user, host) });
+  return (await recordBacklinks(user, host.id, rowId)).map(({ pageId, ...link }) => ({ ...link, id: pageId, icon: link.icon ?? "", kind: link.kind ?? "record", ...(link.rowId ? {} : { pageTitle: undefined }) }));
+}
+
 // GET /api/page-list: the list of a block on the page `page` (read rights).
 export async function pageList(user: Identity, params: z.infer<typeof pageListParams>): Promise<PageListResult> {
   const host = await requirePage(user, params.page);
   if (await isEncryptedPage(host)) return { items: [] };
+  if (params.kind === "backlinks" || params.kind === "mentions") return { items: [], entries: await discoveryEntries(user, host, params.row, params.kind) };
   if (params.kind === "library") return { items: [], library: await libraryNav(user, host, libraryNavConfig(params.config)) };
   return params.kind === "sub-pages" ? await subPageList(user, host, subPagesConfig(params.config)) : await recentPageList(user, host, recentConfig(params.config));
 }
@@ -250,9 +285,27 @@ const BLOCK = /<div\b[^>]*\bdata-(toc-block|sub-pages|recent-pages|library-nav)=
 const unescape = (value: string) =>
   value.replace(/&(quot|amp|lt|gt|#39|#x27|apos);/g, (_, e: string) => ({ quot: '"', amp: "&", lt: "<", gt: ">", "#39": "'", "#x27": "'", apos: "'" })[e] ?? "");
 
+// "Verlinkt von" or "Nicht verlinkte Erwähnungen" as a list with its
+// heading, grouped as the person has it.
+async function discoveryListHtml(user: Identity, host: Page, rowId: string | undefined, list: DiscoveryBlock) {
+  const entries = await discoveryEntries(user, host, rowId, list);
+  const title = list === "mentions" ? ct("Nicht verlinkte Erwähnungen", "Unlinked mentions") : rowId ? ct("Verknüpft von", "Linked from") : ct("Verlinkt von", "Linked from");
+  const { group } = await userDiscoveryLists(user.id);
+  const groups = groupDiscovery(entries, group, (e) => ({ space: e.space, database: e.rowId ? { id: e.id, name: e.pageTitle || "" } : undefined }));
+  const item = (e: DiscoveryBlockEntry) => {
+    const detail = [group === "database" ? "" : e.pageTitle, e.field, e.snippet].filter(Boolean).join(" · ");
+    return `<a href="/#page=${e.id}${e.rowId ? `&amp;row=${e.rowId}` : ""}">${escaped(e.title || untitled())}</a>${detail ? ` – ${escaped(detail)}` : ""}`;
+  };
+  const items = groups.flatMap((g) =>
+    group === "none" ? g.items.map((e) => ({ depth: 0, html: item(e) })) : [{ depth: 0, html: escaped(g.name || ct("Seiten", "Pages")) }, ...g.items.map((e) => ({ depth: 1, html: item(e) }))],
+  );
+  return `<p><strong>${escaped(title)}</strong></p>${nestedList(items) || empty(ct("Keine Einträge", "No entries"))}`;
+}
+
 // A document's HTML with the knowledge-base blocks as static lists, for
 // the person exporting. The status badge stays (each exporter writes it).
-export async function expandPageBlocks(user: Identity, host: Page, html: string) {
+// `rowId`: the record of the database `host` whose text it is.
+export async function expandPageBlocks(user: Identity, host: Page, html: string, rowId?: string) {
   if (!/data-(toc-block|sub-pages|recent-pages|library-nav)=/.test(html)) return html;
   const parts: string[] = [];
   let last = 0;
@@ -268,6 +321,8 @@ export async function expandPageBlocks(user: Identity, host: Page, html: string)
       } else if (kind === "library-nav") {
         const { found } = await libraryNav(user, host, libraryNavConfig(unescape(raw)));
         parts.push((found && libraryList(found.of, found.books)) || empty(ct("Keine Seiten", "No pages")));
+      } else if (recentConfig(unescape(raw)).list) {
+        parts.push(await discoveryListHtml(user, host, rowId, recentConfig(unescape(raw)).list!));
       } else {
         const { items } = await recentPageList(user, host, recentConfig(unescape(raw)));
         parts.push(
