@@ -510,6 +510,7 @@ export function FocusSession({
     async (rating: StudyRating) => {
       // A second press in the same moment is no answer to the next card.
       if (!shown?.revealed || busy.current || !deck || shownNow.current?.reviewId !== shown.reviewId) return;
+      setNote("");
       const { card, reviewId } = shown;
       const state = timer.current;
       const durationMs = Math.min(MAX_DURATION, Math.round(state.spent + (state.since === null ? 0 : performance.now() - state.since)));
@@ -525,15 +526,15 @@ export function FocusSession({
           { card, rating, reviewId, durationMs, reviewedAt: Date.now() },
           ({ deck: answer, offline }) => {
             if (answer) adopt(answer);
-            // A leech (#811): said once, the card list shows it later.
+            // A leech (#811): said until the next rating (not the next
+            // answer), the card list shows it later.
             const leech = (answer as { review?: { leech?: { suspended: boolean } } } | null)?.review?.leech;
-            setNote(
-              leech
-                ? leech.suspended
+            if (leech)
+              setNote(
+                leech.suspended
                   ? t("Lernbremse: Diese Karte vergisst du immer wieder – sie ist jetzt ausgesetzt. Formuliere sie in der Kartenliste um.", "Leech: you keep forgetting this card – it is suspended now. Rephrase it from the card list.")
-                  : t("Lernbremse: Diese Karte vergisst du immer wieder. Formuliere sie um oder teile sie auf.", "Leech: you keep forgetting this card. Rephrase it or split it up.")
-                : "",
-            );
+                  : t("Lernbremse: Diese Karte vergisst du immer wieder. Formuliere sie um oder teile sie auf.", "Leech: you keep forgetting this card. Rephrase it or split it up."),
+              );
             if (offline) putHistory((h) => h.map((done) => (done.reviewId === reviewId ? { ...done, offline } : done)));
           },
           refusal,

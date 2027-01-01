@@ -211,6 +211,20 @@ test("what is still on its way is left on the device when the page goes away, an
   assert.equal(other.closed(), 1);
 });
 
+test("the note of a leech stays until the next rating, not until the next answer", async (t) => {
+  const view = await session(t, () => deck([card(1), card(2), card(3), card(4)], 4));
+  const note = () => !!view.host.querySelector(".study-focus-note");
+  await view.rate(1);
+  await view.rate(3);
+  await pass();
+  await view.sent[0].answer({ ...deck([], 3), review: { leech: { suspended: false } } } as never);
+  assert.ok(note());
+  await view.sent[1].answer(deck([], 2));
+  assert.ok(note());
+  await view.rate(3);
+  assert.ok(!note());
+});
+
 test("a rating without an answer for a while is left on the device, and only once", async (t) => {
   // The wait, in short.
   const real = globalThis.setTimeout;
