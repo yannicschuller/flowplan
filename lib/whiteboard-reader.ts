@@ -14,6 +14,14 @@ const short = (text: string) => {
   return line.length > 80 ? `${line.slice(0, 78)}…` : line;
 };
 
+// Who wrote a message or presents, in the reader's language when the board
+// has no name for them: it holds none then, or the German word that was
+// stored in its place before 0.18.0.
+const given = (name: string | undefined, before: string) => (name && name !== before ? name : "");
+export const givenAuthor = (name: string | undefined) => given(name, "Unbekannt");
+export const messageAuthor = (t: T, name: string | undefined) => givenAuthor(name) || t("Unbekannt", "Unknown");
+export const presenterName = (t: T, name: string | undefined) => given(name, "Jemand") || t("Jemand", "Someone");
+
 export function itemKind(t: T, item: WhiteboardItem): string {
   switch (item.type) {
     case "sticky":
@@ -56,7 +64,8 @@ export function itemName(t: T, item: WhiteboardItem, byId: Items, card: (item: W
   if (item.type === "comment") {
     const [first, ...replies] = item.messages || [];
     if (!first) return kind;
-    const by = t(`Kommentar von ${first.name}`, `Comment by ${first.name}`);
+    const author = messageAuthor(t, first.name);
+    const by = t(`Kommentar von ${author}`, `Comment by ${author}`);
     const count = replies.length === 1 ? t("1 Antwort", "1 reply") : replies.length ? t(`${replies.length} Antworten`, `${replies.length} replies`) : "";
     return [by, count, item.resolved ? t("Erledigt", "Resolved") : ""].filter(Boolean).join(", ");
   }

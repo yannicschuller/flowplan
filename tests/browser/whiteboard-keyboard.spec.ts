@@ -7,7 +7,7 @@ import { walksBar } from "./toolbar-keys";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function open(page: Page, title: string, items: Record<string, Record<string, unknown>>) {
+async function open(page: Page, title: string, items: Record<string, Record<string, unknown>>, meta: Record<string, unknown> = {}) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, unknown>) => {
@@ -22,6 +22,7 @@ async function open(page: Page, title: string, items: Record<string, Record<stri
   Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
   const before = Y.encodeStateVector(doc);
   Object.entries(items).forEach(([id, item], z) => doc.getMap("items").set(id, new Y.Map<unknown>(Object.entries({ z, w: 200, h: 200, ...item }))));
+  for (const [key, value] of Object.entries(meta)) doc.getMap("meta").set(key, value);
   await command({ action: "whiteboard.sync", pageId: board.id, generation: whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64") });
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
@@ -132,6 +133,27 @@ test("the board's bars are one Tab stop each, the arrow keys go along them", asy
   await style.locator("button").nth(1).click();
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
   await expect.poll(left).toBeGreaterThan(before + 1);
+});
+
+// Boards from before 0.18.0 hold "Unbekannt" and "Jemand" for a missing name.
+test("a missing name is said in the reader's language", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Needs a hardware keyboard.");
+  await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
+  const message = (id: string, name: string) => ({ id, author: "x", name, text: "Hm", at: "2026-01-01T10:00:00.000Z" });
+  const wb = await open(
+    page,
+    `Namen ${Date.now()}`,
+    { pin: { type: "comment", x: 0, y: 0, w: 32, h: 32, messages: [message("m1", "Unbekannt"), message("m2", ""), message("m3", "Anna")] } },
+    { presenter: { userId: "x", name: "Jemand", since: 1 } },
+  );
+  await expect(wb.locator(".wb-presenting")).toContainText("You follow Someone");
+  await wb.getByRole("button", { name: "Unfollow" }).click();
+  await expect(wb.locator(".wb-presenting")).toContainText("Someone is presenting");
+  await expect(wb.locator('[data-item="pin"]')).toHaveAttribute("aria-label", "Comment by Unknown, 2 replies");
+  await wb.focus();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Enter");
+  await expect(wb.locator(".wb-comment-message strong")).toHaveText(["Unknown", "Unknown", "Anna"]);
 });
 
 // The bar of a table started with a separator, a device's had two in a row.

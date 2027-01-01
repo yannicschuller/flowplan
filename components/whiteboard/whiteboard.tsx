@@ -279,7 +279,7 @@ import { isUndoSink } from "@/lib/system-undo";
 import { announce } from "@/lib/announce";
 import { nextMenuIndex } from "@/lib/menu-keys";
 import { controlTakesKey, SURFACE_CONTROLS } from "@/lib/surface-keys";
-import { itemFrame, itemKind, itemName, itemPlace, nextItem } from "@/lib/whiteboard-reader";
+import { itemFrame, itemKind, itemName, itemPlace, nextItem, presenterName } from "@/lib/whiteboard-reader";
 import { useSystemUndo } from "./system-undo";
 import { useBackLayer } from "../use-back-layer";
 import { useHeldUpload } from "../editor-work";
@@ -1839,7 +1839,7 @@ export default function Whiteboard({
         {
           id: messageId,
           author: userId,
-          name: userName || "Unbekannt",
+          name: userName,
           text: text.trim().slice(0, 5000),
           at: Date.now(),
           ...(content ? { content } : {}),
@@ -4766,7 +4766,7 @@ export default function Whiteboard({
                 label: t("Folge mir", "Follow me"),
                 title: t("Folge mir: alle sehen deinen Ausschnitt", "Follow me: everyone sees your view"),
                 icon: <UsersThree size={18} />,
-                run: () => setMetaValue("presenter", { userId, name: userName || "Jemand", since: Date.now() }),
+                run: () => setMetaValue("presenter", { userId, name: userName, since: Date.now() }),
               },
             ]
           : []),
@@ -5678,14 +5678,14 @@ export default function Whiteboard({
               </>
             ) : following ? (
               <>
-                <span>{t("Du folgst", "You follow")}{" "}{presenter.name}</span>
+                <span>{t("Du folgst", "You follow")}{" "}{presenterName(t, presenter.name)}</span>
                 <button type="button" onClick={() => setFollowing(false)}>
                   {t("Nicht mehr folgen", "Unfollow")}
                 </button>
               </>
             ) : (
               <>
-                <span>{presenter.name} {t("präsentiert", "is presenting")}</span>
+                <span>{presenterName(t, presenter.name)} {t("präsentiert", "is presenting")}</span>
                 <button type="button" onClick={() => setFollowing(true)}>
                   {t("Folgen", "Follow")}
                 </button>

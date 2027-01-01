@@ -2,7 +2,8 @@
 // (lib/whiteboard-reader.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itemName, itemPlace, nextItem, readerOrder } from "../lib/whiteboard-reader";
+import { itemName, itemPlace, messageAuthor, nextItem, presenterName, readerOrder } from "../lib/whiteboard-reader";
+import { searchBoard } from "../lib/whiteboard-search";
 import type { WhiteboardItem } from "../lib/whiteboard-model";
 
 const t = (de: string, _en: string) => de;
@@ -29,6 +30,26 @@ test("elements are named by kind and text, lines by their ends, comments by thei
   // Covered texts are not read out, neither on the note nor on its line.
   assert.equal(name("secret"), "Notizzettel: Verdeckt");
   assert.equal(name("hidden"), "Verbindungslinie von „Notizzettel“");
+});
+
+// Before 0.18.0 the board held "Unbekannt" and "Jemand" for a missing name.
+test("a missing name is said in the reader's language, also where the German word is stored", () => {
+  const en = (_de: string, english: string) => english;
+  for (const name of ["", undefined, "Unbekannt"]) {
+    assert.equal(messageAuthor(en, name), "Unknown");
+    assert.equal(messageAuthor(t, name), "Unbekannt");
+  }
+  for (const name of ["", undefined, "Jemand"]) assert.equal(presenterName(en, name), "Someone");
+  // Only exactly that word, and only where it was stored.
+  assert.equal(messageAuthor(en, "Unbekannt, Anna"), "Unbekannt, Anna");
+  assert.equal(messageAuthor(en, "Jemand"), "Jemand");
+  assert.equal(presenterName(en, "Unbekannt"), "Unbekannt");
+  const pin = (name: string) => make("pin", "comment", 0, 0, { messages: [{ id: "1", author: "u", name, text: "Hm", at: 0 }] });
+  assert.equal(itemName(en, pin("Unbekannt"), new Map()), "Comment by Unknown");
+  assert.equal(itemName(en, pin(""), new Map()), "Comment by Unknown");
+  // A name is found, the word in its place is none.
+  assert.equal(searchBoard([pin("Anna")], "anna").length, 1);
+  assert.equal(searchBoard([pin("Unbekannt")], "unbekannt").length, 0);
 });
 
 test("the order goes down the board, each frame with what lies in it", () => {
