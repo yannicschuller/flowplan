@@ -127,6 +127,14 @@ test("right click on a read-only page: copy, but no cut or paste", async ({ page
   await expect(editor).toHaveText("Nur zum Lesen");
   const at = await wordAt(page, "Lesen");
   await page.mouse.dblclick(at.x, at.y);
+  // The browser reports the word to the page a moment later: a right click
+  // within that moment, as no hand does it, would put the caret there.
+  const chosen = () =>
+    editor.evaluate((el) => {
+      const { from, to } = (el as unknown as { editor: { state: { selection: { from: number; to: number } } } }).editor.state.selection;
+      return to - from;
+    });
+  await expect.poll(chosen).toBe("Lesen".length);
   await page.mouse.click(at.x, at.y, { button: "right" });
   const row = page.locator(".text-menu.context").getByRole("group", { name: "Zwischenablage" });
   await expect(row).toBeVisible();

@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
 }
 .ink-selection-bar.has-text {
   flex-direction: column;
@@ -15,7 +16,10 @@
   gap: 4px;
 }
 .ink-selection-bar.has-text > .ink-text-bar {
-  padding-top: 4px;
+  margin-bottom: -4px;
+  padding-block: 4px;
+  overflow: auto hidden;
+  scrollbar-width: none;
   border-top: 1px solid var(--light-12);
 }
 .ink-selection-bar.ink-text-float {

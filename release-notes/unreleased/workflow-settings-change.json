@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Workflows: Geänderte Einstellungen, zum Beispiel die Zeitzone, zählen jetzt als Änderung des Entwurfs und lassen sich aktivieren oder verwerfen.",
+  "en": "Workflows: Changed settings, such as the time zone, now count as a change of the draft and can be activated or discarded.",
+  "fr": "Workflows : les paramètres modifiés, comme le fuseau horaire, comptent maintenant comme une modification du brouillon et peuvent être activés ou abandonnés.",
+  "zh": "工作流：更改的设置（例如时区）现在会计为草稿的更改，可以启用或放弃。",
+  "issues": [2032]
+}

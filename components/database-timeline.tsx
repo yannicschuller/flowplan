@@ -1181,7 +1181,7 @@ export default function DatabaseTimeline({
             key={l.key}
             type="button"
             className={`timeline-unlink${toStart ? " at-start" : " at-end"}`}
-            style={{ left: toStart ? bar!.left - 22 - i * 22 : bar!.left + bar!.width + 4 + i * 22 }}
+            style={{ "--unlink-at": `${toStart ? bar!.left : bar!.left + bar!.width}px`, "--unlink-index": i } as React.CSSProperties}
             aria-label={t(`Abhängigkeit ${titleOf(l.real.from)} → ${name} entfernen`, `Remove dependency ${titleOf(l.real.from)} → ${name}`)}
             title={t(`Abhängigkeit „${titleOf(l.real.from)}“ → „${name}“ entfernen`, `Remove dependency “${titleOf(l.real.from)}” → “${name}”`)}
             disabled={busy}

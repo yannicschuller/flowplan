@@ -183,8 +183,11 @@ test("transitions: chosen for a slide, for all of them, taken back and played", 
   await room(page).focus();
   await page.keyboard.press("Escape");
   await menu.click();
-  await entry("Schieben").click();
+  const kind = (name: string) => page.getByRole("menuitemradio", { name });
+  await kind("Schieben").click();
   await menu.click();
+  await expect(kind("Schieben")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveCount(1);
   await entry("Für alle Folien übernehmen").click();
   await menu.click();
   await expect(entry("Für alle Folien übernehmen")).toHaveAttribute("aria-disabled", "true");
@@ -297,5 +300,20 @@ test("a slide dragged above the first one in a single move goes there", async ({
   await page.mouse.up();
   await expect(slides.nth(0)).toHaveAccessibleName("Folie 1: Zweite Folie");
   await expect(slides.nth(1)).toHaveAccessibleName("Folie 2: Erste Folie");
+  await tidy();
+});
+
+test("on a phone Delete slide is in view beside the scrolling tools", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Phones only.");
+  test.setTimeout(90_000);
+  const { tidy } = await made(page, "Folie weg");
+  await twoSlides(page);
+  // Nothing on the slide is chosen: the bar is the slide's.
+  await room(page).focus();
+  await page.keyboard.press("Escape");
+  const remove = page.getByRole("button", { name: "Folie löschen", exact: true });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await remove.click();
+  await expect(page.locator(".os-slide-button")).toHaveCount(1);
   await tidy();
 });

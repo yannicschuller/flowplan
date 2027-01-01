@@ -105,11 +105,22 @@
   min-width: 44px;
   padding: 0 10px;
 }
-.phone-tool-row {
+/* The tools scroll, the database's ⋯ stays at the right edge. */
+.phone-tool-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  /* The view's further actions (export, import, tools) scroll in from the right. */
+}
+.phone-tool-pinned {
+  flex: none;
+}
+.phone-tool-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  /* The view's further actions (export, import) scroll in from the right. */
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -129,7 +140,7 @@
   color: var(--secondary);
   white-space: nowrap;
 }
-/* The view's further actions (export, import, tools): 44 px for a finger,
+/* The view's further actions (export, import) and the ⋯: 44 px for a finger,
    as the row's own icon buttons. */
 .phone-tool-extra button {
   min-width: 44px;

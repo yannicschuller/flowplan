@@ -155,6 +155,7 @@ test("the document list shows the place chosen in a ⋯ menu, filters, sorts and
 
   // A space's ⋯ menu: "Alle Seiten anzeigen" makes it the place (#1374).
   await tree.locator(`.nav-section[data-space-id="${p.spaceId}"]`).getByRole("button", { name: `Bereich ${p.spaceName} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Alle Seiten anzeigen" }).click();
   await expect(list(page).locator(".doclist-place-name")).toHaveText(p.spaceName);
   await expect(row(page, p.notes)).toBeVisible();
@@ -248,6 +249,7 @@ test("on phones the list is a screen between the drawer and the page", async ({ 
   await list(page).getByRole("button", { name: "Zurück zum Seitenbaum" }).click();
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
   await page.locator(`.sidebar .nav-section[data-space-id="${p.spaceId}"]`).getByRole("button", { name: `Bereich ${p.spaceName} verwalten` }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Alle Seiten anzeigen" }).click();
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
   await expect(list(page).locator(".doclist-place-name")).toHaveText(p.spaceName);

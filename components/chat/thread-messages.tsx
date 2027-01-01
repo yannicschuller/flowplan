@@ -2,8 +2,9 @@
 // A thread's messages: opened at the newest reply (or the linked one), and
 // the end stays in view while one is there – with a reply that comes, a
 // picture that gets its height, the on-screen keyboard.
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { scrollToMessage } from "@/lib/chat-client";
+import { useMessageKeys } from "./message-keys";
 
 export function ThreadMessages({ label, last, writing, goal, children }: {
   label: string;
@@ -14,6 +15,14 @@ export function ThreadMessages({ label, last, writing, goal, children }: {
   children: ReactNode;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const { ref: keys, onKeyDown } = useMessageKeys();
+  const box = useCallback(
+    (node: HTMLDivElement | null) => {
+      list.current = node;
+      return keys(node);
+    },
+    [keys],
+  );
   const atEnd = useRef(true);
   const lastTop = useRef(0);
   const placed = useRef(false);
@@ -46,7 +55,8 @@ export function ThreadMessages({ label, last, writing, goal, children }: {
   return (
     <div
       className="chat-messages chat-thread-messages"
-      ref={list}
+      ref={box}
+      onKeyDown={onKeyDown}
       role="log"
       aria-label={label}
       onScroll={(e) => {

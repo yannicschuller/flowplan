@@ -52,7 +52,7 @@ Die Steuerung sitzt als eine Zeile unten im Anruf; in einer schmalen Spalte und 
 | **Mikrofon an** / **Stummschalten** | Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist. Der Pfeil daneben öffnet **Geräte und Einstellungen** bei **Audio**. {since=0.17.0} |
 | **Kamera an** / **Kamera aus** | Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht. Der Pfeil daneben öffnet **Video und Hintergrund**. {since=0.17.0} |
 | **Bildschirm teilen** | Teilt einen Bildschirm, ein Fenster oder einen Tab – wo der Browser es kann, mit Ton. Bis zu drei Personen teilen gleichzeitig ([Bildschirm mit Ton teilen](/call-effects-and-privacy#bildschirm-mit-ton-teilen)). |
-| **Reagieren** (Smiley) | Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und **Hand heben** / **Hand senken**: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1} |
+| **Reagieren** (Smiley) | Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und **Hand heben** / **Hand senken**: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1} Auf dem Handy öffnen **Reagieren** und **Mehr** von unten. {since=0.18.0} |
 | **Mehr** (⋯) | **Hintergrund weichzeichnen** (oder **Virtueller Hintergrund**) ein und aus ([Hintergrund weichzeichnen](/call-effects-and-privacy#hintergrund-weichzeichnen)), **Nur Ton**, **Geräte und Einstellungen** und **Werkzeuge**. {since=0.14.1} |
 | **Auflegen** (rot, rechts) | Verlässt den Anruf. Geht die letzte Person, ist der Anruf zu Ende. |
 

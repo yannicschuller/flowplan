@@ -53,6 +53,8 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
     const list = ".chat-main .chat-messages";
     await expect(page.getByText("Nachricht 40", { exact: true })).toBeInViewport({ timeout: 60_000 });
     const field = page.locator(".chat-composer textarea").first();
+    const height = () => page.locator(list).evaluate((el) => el.clientHeight);
+    const full = await height();
     for (let round = 0; round < 2; round++) {
       await field.tap();
       // First the bottom bar goes, then iOS moves the page.
@@ -67,7 +69,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 834, height: 1194 }])
       await keyboard(page, 0);
       await expect.poll(() => fromEnd(page, list)).toBeLessThan(3);
     }
-    // Reading further up stays there.
+    // Reading further up stays there. The list has its height back first:
+    // what it grows by afterwards would count as the way to the end.
+    await expect.poll(height).toBe(full);
     await page.locator(list).evaluate((el) => el.scrollTo(0, el.scrollTop - 400));
     await page.waitForTimeout(200);
     const before = await fromEnd(page, list);

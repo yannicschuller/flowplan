@@ -10,7 +10,7 @@ Eine Seite für alle mit dem Link öffentlich machen: [Im Web veröffentlichen](
 
 ## Zugriff im Arbeitsbereich
 
-Seiten erben die Rechte ihres Bereichs und ihrer übergeordneten Seiten; der Reiter **Personen** nennt unter der Liste, wer über den Bereich dazukommt (etwa „Dazu alle 8 Mitglieder des Bereichs Team“, mit **Bereich verwalten** für alle, die das dürfen). Zusätzlich lassen sich einzelnen Personen oder Gruppen Rechte geben:
+Seiten erben die Rechte ihres Bereichs und ihrer übergeordneten Seiten; der Reiter **Personen** nennt unter der Liste, wer über den Bereich dazukommt (etwa „Dazu alle 8 Mitglieder des Bereichs Team“, mit **Bereichseinstellungen …** für alle, die das dürfen). Zusätzlich lassen sich einzelnen Personen oder Gruppen Rechte geben:
 
 | Rolle | Darf |
 | --- | --- |
@@ -50,7 +50,7 @@ Für Menschen ohne Konto – Besucher, Kunden, die Familie außerhalb des Arbeit
 
 - **Links:** **+ Neuer Link**, ein Name, die **Linkberechtigung** **Lesen**, **Lesen und kommentieren** oder **Lesen, kommentieren und bearbeiten**, auf Wunsch **Unterseiten einbeziehen**, **Passwort (optional)** und **Läuft ab am (optional)**, dann **Link erstellen**. Jeder Link hat eine eigene Berechtigung und lässt sich einzeln widerrufen ([Einzelheiten unten](#links-mit-eigenen-berechtigungen)).
 - **Web:** **Im Web veröffentlichen** macht die Seite für alle mit dem öffentlichen Link lesbar, auf Wunsch mit **Passwort** und **Läuft ab** ([Im Web veröffentlichen](/publishing)).
-- **Ein ganzer Bereich:** `⋯` neben dem Bereich → **Im Web veröffentlichen …** macht alle seine Seiten zu einer Website ([Einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)). {since=0.16.0}
+- **Ein ganzer Bereich:** `⋯` neben dem Bereich → **Mehr → Im Web veröffentlichen …** macht alle seine Seiten zu einer Website ([Einen ganzen Bereich veröffentlichen](/publishing#einen-ganzen-bereich-veroeffentlichen)). {since=0.16.0}
 
 Auf Instanzen, die öffentliches Teilen begrenzen, dürfen neue Konten solche Links und Veröffentlichungen erst später anlegen – der Dialog sagt, ab wann ([Wer öffentlich teilen darf](/publishing#wer-auf-dieser-instanz-oeffentlich-teilen-darf)). {since=0.13.0}
 

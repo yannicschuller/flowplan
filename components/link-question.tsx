@@ -5,16 +5,19 @@
 // the viewer); Escape and a click beside it cancel, the focus starts on
 // "Abbrechen" and stays inside, and returns where it was. The link opens
 // in a new tab without the opener or referrer.
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import "@/app/link-question.css";
 import { useT } from "./i18n";
+import { openModal } from "./layer-host";
 import { linkLabel } from "@/lib/pdf-links";
 
 export function LinkQuestion({ url, onClose }: { url: string; onClose: () => void }) {
   const t = useT();
   const id = useId();
+  // In an open dialog (a record): beside it the question took no clicks.
+  const [host] = useState(() => openModal() ?? document.body);
   const box = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -46,7 +49,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
   const label = linkLabel(url);
   const mail = url.startsWith("mailto:");
   return createPortal(
-    <div className="link-question-scrim" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="link-question-scrim" data-layer="" data-sheet-no-drag="" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} className="link-question" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-text`} aria-describedby={`${id}-url`}>
         <p id={`${id}-text`} className="link-question-text">
           {mail ? t(`E-Mail schreiben an ${label}?`, `Write an e-mail to ${label}?`) : t(`Link öffnen: ${label}?`, `Open link: ${label}?`)}
@@ -65,6 +68,6 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
         </div>
       </div>
     </div>,
-    document.body,
+    host,
   );
 }

@@ -9,6 +9,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState, type Keyboard
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/load-view";
 import { ViewerLoading } from "@/components/viewer-state";
+import { ViewerLayer } from "./viewer-layer";
 import { ArrowsOut, CaretLeft, CaretRight, FilePdf, SidebarSimple } from "@phosphor-icons/react";
 import { ContextMenu } from "./context-menu";
 import { LocaleProvider, useLocale, useT } from "./i18n";
@@ -531,16 +532,18 @@ export function PdfViewerHost() {
   return (
     <>
       {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          label={menu.title}
-          onClose={() => setMenu(null)}
-          items={[
-            { icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(menu.src, menu.title) },
-            { icon: <ArrowsOut />, label: t("Im PDF-Viewer öffnen", "Open in the PDF viewer"), run: () => openPdf(menu.src, menu.title) },
-          ]}
-        />
+        <ViewerLayer>
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            label={menu.title}
+            onClose={() => setMenu(null)}
+            items={[
+              { icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(menu.src, menu.title) },
+              { icon: <ArrowsOut />, label: t("Im PDF-Viewer öffnen", "Open in the PDF viewer"), run: () => openPdf(menu.src, menu.title) },
+            ]}
+          />
+        </ViewerLayer>
       )}
       {panel && (
         // The side panel loads beside the page, nothing over it; only when
@@ -550,9 +553,11 @@ export function PdfViewerHost() {
         </Suspense>
       )}
       {open && (
-        <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-          <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} beforeBack={beforeBack} />
-        </Suspense>
+        <ViewerLayer>
+          <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
+            <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} beforeBack={beforeBack} />
+          </Suspense>
+        </ViewerLayer>
       )}
     </>
   );

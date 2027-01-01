@@ -81,6 +81,8 @@ test("a record card as a pin, and the record's way back to it", async ({ page },
     await expect(wb.getByRole("dialog", { name: "Ansicht und Aktionen" })).toHaveCount(0);
   }
   // Nothing selected: the pin on its own.
+  // Off it first: Escape would close the preview the resting pointer brings.
+  await page.mouse.move(5, 5);
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
   await page.screenshot({ path: `${shots}/pin.png` });

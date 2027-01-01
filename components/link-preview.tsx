@@ -3,6 +3,9 @@ import { pdfPageLink } from "@/lib/pdf-clip";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { layerHost, takeEscape } from "./layer-host";
+import { FOCUSABLE } from "./dialog-focus";
 import { api, PageIcon } from "./ui";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { linkTargetInfo } from "./page-link-icons-store";
@@ -95,6 +98,9 @@ export function LinkPreview({
   const contacts = useRef(new Map<string, ContactCardData | null>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const current = useRef<Element | null>(null);
+  // Its card was closed with Escape: not again until it is left.
+  const dismissed = useRef<Element | null>(null);
+  const contactCard = useRef<HTMLDivElement>(null);
   // Read when a card opens, so a new member list (a refreshed bootstrap)
   // does not set the listeners up again: that dropped a card about to open
   // and kept its link as the current one, so hovering it showed nothing.
@@ -104,10 +110,11 @@ export function LinkPreview({
     const clear = () => {
       if (timer.current) clearTimeout(timer.current);
       current.current = null;
+      dismissed.current = null;
       setCard(null);
     };
     const show = (target: Element) => {
-      if (current.current === target) return;
+      if (current.current === target || dismissed.current === target) return;
       if (timer.current) clearTimeout(timer.current);
       current.current = target;
       timer.current = setTimeout(async () => {
@@ -207,11 +214,11 @@ export function LinkPreview({
     };
     const out = (event: Event) => {
       const related = (event as MouseEvent).relatedTarget as Element | null;
-      if (current.current && related && current.current.contains(related))
+      if (related && (current.current ?? dismissed.current)?.contains(related))
         return;
       // A contact card can be entered (its links are clickable).
       if (related?.closest?.(".link-preview.contact-preview")) return;
-      if (previewTarget(event.target as Element | null)) clear();
+      if (previewTarget(event.target as Element | null) || contactCard.current?.contains(event.target as Node)) clear();
     };
     // Links and mentions inside editable text do not react to clicks by
     // themselves: page links open the page, other links a new tab, people
@@ -234,6 +241,7 @@ export function LinkPreview({
       if (target.matches("span[data-mention]")) {
         if (timer.current) clearTimeout(timer.current);
         current.current = null;
+        dismissed.current = null;
         show(target);
         return;
       }
@@ -302,6 +310,43 @@ export function LinkPreview({
       current.current = null;
     };
   }, []);
+  // Escape closes the card (also one the pointer brought) and nothing below
+  // it. Tab goes from the link into a contact's card and out again behind the
+  // link: the card stands elsewhere in the page.
+  useEffect(() => {
+    if (!card) return;
+    const close = () => {
+      const link = current.current as HTMLElement | null;
+      const inside = contactCard.current?.contains(document.activeElement);
+      dismissed.current = link;
+      current.current = null;
+      setCard(null);
+      if (inside) link?.focus({ preventScroll: true });
+    };
+    const untake = takeEscape(close);
+    const tab = (event: KeyboardEvent) => {
+      const box = contactCard.current;
+      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || !box) return;
+      const links = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const at = links.indexOf(document.activeElement as HTMLElement);
+      if (at < 0) {
+        if (event.shiftKey || !links.length || document.activeElement !== current.current) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        links[0].focus({ preventScroll: true });
+      } else if (at === (event.shiftKey ? 0 : links.length - 1)) {
+        // Forwards the browser goes on from the link.
+        if (event.shiftKey) event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      }
+    };
+    window.addEventListener("keydown", tab, true);
+    return () => {
+      untake();
+      window.removeEventListener("keydown", tab, true);
+    };
+  }, [card]);
   // Issue links in view: their status (#654).
   useEffect(() => enableIssueLinks(), []);
   if (!card) return null;
@@ -320,8 +365,11 @@ export function LinkPreview({
       event.preventDefault();
       close();
     };
-    return (
-      <div className="link-preview contact-preview" role="dialog" aria-label={c.name} style={{ top, left }} onMouseLeave={close}>
+    // In the dialog of its link (a record): beside it the card could neither
+    // be clicked nor take the focus.
+    const host = layerHost(current.current);
+    const box = (
+      <div ref={contactCard} className="link-preview contact-preview" role="dialog" aria-label={c.name} style={{ top, left }} onMouseLeave={close}>
         <div className="contact-preview-head">
           <ContactAvatar name={c.name} photo={c.photo} size={40} />
           <span>
@@ -342,6 +390,7 @@ export function LinkPreview({
         </a>
       </div>
     );
+    return host === document.body ? box : createPortal(box, host);
   }
   return (
     <div className="link-preview" role="tooltip" style={{ top, left }}>

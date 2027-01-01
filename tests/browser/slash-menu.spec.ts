@@ -54,11 +54,14 @@ test("typing / opens a small menu at the caret; /h2 and Enter make a heading", a
   await expect(menu.getByRole("option", { selected: true })).toContainText("Überschrift 1");
   await page.keyboard.press("ArrowUp");
   await expect(menu.locator('button[data-active="true"]')).toContainText("Einfach losschreiben");
-  // The active option is announced through aria-activedescendant.
-  expect(await list.getAttribute("aria-activedescendant")).toBe(await menu.locator('button[data-active="true"]').getAttribute("id"));
+  // The text keeps the focus, so the active option is announced from there;
+  // nothing of it stays once the menu has closed.
+  await expect(editor).toHaveAttribute("aria-controls", (await list.getAttribute("id"))!);
+  await expect(editor).toHaveAttribute("aria-activedescendant", (await menu.locator('button[data-active="true"]').getAttribute("id"))!);
   await page.keyboard.type("todo");
   await page.keyboard.press("Enter");
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(1);
+  for (const name of ["aria-controls", "aria-activedescendant", "aria-autocomplete"]) await expect(editor).not.toHaveAttribute(name, /./);
   await page.keyboard.type("Erledigen");
 
   // A slash inside a word closes by itself when nothing matches.

@@ -86,7 +86,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
 
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "Escape") return onClose();
     const view = viewRef.current;
     if (!view || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;

@@ -15,7 +15,7 @@ import { useT } from "./i18n";
 import { api, ApiError, downloadBlob } from "./ui";
 import { InkLayer } from "./ink/ink-layer";
 import { InkToolbar } from "./ink/ink-toolbar";
-import { useMenuPlacement } from "./ink/menu-placement";
+import { InkMenu } from "./ink/ink-menu";
 import { useInkEditor, type InkEditor } from "./ink/use-ink-editor";
 import { convertSelection } from "./ink/convert";
 import { fileSubAddress } from "@/lib/file-address";
@@ -28,7 +28,6 @@ import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { moduleShown } from "@/lib/feature-modules-client";
 import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk } from "@/lib/ink/recognition";
-import { useBackLayer } from "./use-back-layer";
 
 export { useFirstPageSize } from "./pdf-page-size";
 
@@ -340,6 +339,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     setNotice,
     versions,
     showVersions,
+    closeVersions: () => setVersions(null),
     loadVersion,
     save,
     saveOrDiscard,
@@ -355,20 +355,18 @@ export type PdfAnnotations = ReturnType<typeof usePdfAnnotations>;
 export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () => void }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  const placeMenu = useMenuPlacement();
   const { editor, versions } = ann;
-  useBackLayer(!!versions, () => void ann.showVersions());
   return (
     <InkToolbar editor={editor}>
       <span className="ink-status" role="status">
         {ann.saving ? t("Wird gespeichert …", "Saving …") : editor.dirty ? t("Nicht gespeichert", "Not saved") : t("Gespeichert", "Saved")}
       </span>
       <div className="ink-menu-anchor">
-        <button type="button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} aria-expanded={!!versions} onClick={() => void ann.showVersions()}>
+        <button type="button" aria-label={t("Versionen", "Versions")} title={t("Versionen", "Versions")} aria-haspopup="menu" aria-expanded={!!versions} onClick={() => void ann.showVersions()}>
           <ClockCounterClockwise size={19} />
         </button>
         {versions && (
-          <div ref={placeMenu} className="ink-menu ink-versions" role="menu" aria-label={t("Versionen", "Versions")}>
+          <InkMenu label={t("Versionen", "Versions")} className="ink-versions" close={ann.closeVersions}>
             {!versions.length && <span className="ink-menu-hint">{t("Noch keine gespeicherte Version.", "No saved version yet.")}</span>}
             {versions.map((v) => (
               <button key={v.version} type="button" role="menuitem" onClick={() => void ann.loadVersion(v.version)}>
@@ -376,7 +374,7 @@ export function AnnotateBar({ ann, onDone }: { ann: PdfAnnotations; onDone?: () 
                 <span>{[v.by, formatDateTime(new Date(v.at), LOCALE_TAG), t(`${v.items} Elemente`, `${v.items} items`)].filter(Boolean).join(" · ")}</span>
               </button>
             ))}
-          </div>
+          </InkMenu>
         )}
       </div>
       <button type="button" aria-label={t("Speichern", "Save")} title={t("Speichern", "Save") + keyHints.suffix("Mod+S")} disabled={ann.saving || !editor.dirty} onClick={() => void ann.save()}>

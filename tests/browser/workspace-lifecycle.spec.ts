@@ -92,10 +92,10 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     let dialog = page.getByRole("dialog", {
-      name: "Bereich verwalten",
+      name: "Bereichseinstellungen",
       exact: true,
     });
     await dialog.getByLabel("Name", { exact: true }).fill(name + " draft");
@@ -132,7 +132,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog
@@ -178,7 +178,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .click();
     // The "…" menu: the dialog is its first item.
     await page
-      .getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true })
+      .getByRole("menuitem", { name: "Bereichseinstellungen …", exact: true })
       .click();
     await dialog
       .getByRole("button", { name: "Bereich löschen", exact: true })
@@ -244,7 +244,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       .getByRole("button", { name: `${name} verwalten`, exact: true })
       .click();
     await page
-      .getByRole("dialog", { name: "Bereich verwalten", exact: true })
+      .getByRole("dialog", { name: "Bereichseinstellungen", exact: true })
       .getByRole("button", { name: "Bereich löschen", exact: true })
       .click();
     dialog = page.getByRole("dialog", {
