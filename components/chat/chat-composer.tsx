@@ -120,6 +120,9 @@ export function ChatComposer({
     (file, watch) => upload!(file, watch),
     (stored) => setFiles((f) => [...f, stored].slice(0, MAX_FILES)),
   );
+  // How many more fit in: what is on its way, or may go again, has its place.
+  const room = useRef(MAX_FILES);
+  room.current = Math.max(0, MAX_FILES - files.length - uploads.length);
   const uploading = underWay(uploads);
   const busy = sending || uploading;
   // Enter while a file is still on its way: the composer says what it waits for.
@@ -299,7 +302,7 @@ export function ChatComposer({
   const fromDevice = async (list: Iterable<File> | null) => {
     if (!list || !upload) return;
     const all = [...list];
-    const picked = all.slice(0, Math.max(0, MAX_FILES - files.length - uploads.length));
+    const picked = all.slice(0, room.current);
     if (picked.length < all.length) await tooMany();
     queue.add(picked);
   };
@@ -495,7 +498,7 @@ export function ChatComposer({
             </button>
           )}
           {clips && upload && (
-            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Clip aufnehmen", "Record a clip")} title={t("Clip aufnehmen", "Record a clip")} onClick={() => setRecording(true)}>
+            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Clip aufnehmen", "Record a clip")} title={t("Clip aufnehmen", "Record a clip")} onClick={() => (room.current ? setRecording(true) : void tooMany())}>
               <VideoCamera size={16} />
             </button>
           )}
@@ -581,8 +584,8 @@ export function ChatComposer({
           pageId=""
           choose={async (item) => ({ id: item.id, url: `/api/files/${item.id}`, name: item.name, mime: item.mime, size: item.size })}
           onPick={(file) => {
-            if (files.length >= MAX_FILES && !files.some((x) => x.id === file.id)) void tooMany();
-            setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, MAX_FILES));
+            if (!room.current && !files.some((x) => x.id === file.id)) void tooMany();
+            else setFiles((f) => [...f.filter((x) => x.id !== file.id), file]);
             setPicking(false);
           }}
           onClose={() => setPicking(false)}
