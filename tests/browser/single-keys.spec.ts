@@ -25,8 +25,11 @@ test("single-key shortcuts can be switched off and on again", async ({ page }, i
     await page.goto(`${origin}/#home`);
     await expect(page.locator("aside.sidebar")).toBeVisible();
     await body();
-    await page.keyboard.press("?");
-    await expect(dialog).toBeVisible();
+    // Again where the page was not listening yet.
+    await expect(async () => {
+      await page.keyboard.press("?");
+      await expect(dialog).toBeVisible({ timeout: 2000 });
+    }).toPass();
     // Found by the search, too.
     await dialog.getByRole("searchbox").fill("xyzzy");
     await expect(single).toHaveCount(0);
