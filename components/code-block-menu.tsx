@@ -166,7 +166,7 @@ export function CodeBlockMenu({
               <span>{t("Zeilen hervorheben", "Highlight lines")}</span>
               <input
                 type="text"
-                inputMode="numeric"
+                inputMode="text"
                 placeholder={t("z. B. 3-5, 8", "e.g. 3-5, 8")}
                 value={lines}
                 spellCheck={false}

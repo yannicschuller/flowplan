@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { onPhone, recordAction, recordSheet } from "./phone-record";
+import { onPhone, recordAction, recordSheet, recordMore } from "./phone-record";
 
 // The icon of a record opened from a gallery card (#1838), and what reading
 // mode takes away there: icon, cover (#1836) and the trash (#1837).
@@ -48,7 +48,10 @@ test("a record opened from the gallery gets an icon; reading mode hides icon, co
   if (onPhone(page)) {
     const sheet = await recordSheet(page, entry);
     await expect(sheet.getByRole("button", { name: "Lesemodus", exact: true })).toBeVisible();
-    for (const name of ["Symbol ändern", "Cover hinzufügen", "In den Papierkorb"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "In den Papierkorb", exact: true })).toHaveCount(0);
+    await recordMore(page);
+    await expect(sheet.getByRole("button", { name: "QR-Code", exact: true })).toBeVisible();
+    for (const name of ["Symbol ändern", "Cover hinzufügen"]) await expect(sheet.getByRole("button", { name, exact: true })).toHaveCount(0);
     return;
   }
   await expect(entry.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();

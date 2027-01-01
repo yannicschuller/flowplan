@@ -10,13 +10,13 @@
 // caret onto an older line. Keys are taken only while the chip shows and no
 // IME composes (Android keyboards, #916), and a pick waits for a running
 // composition to end before the text changes.
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { useLocale, useT } from "./i18n";
-import { layerHost } from "./layer-host";
+import { layerHost, takeTextEscape } from "./layer-host";
 import { popoverArea } from "./slash-menu";
 import { placeAtCaret } from "@/lib/caret-popover";
 import { dueLabel } from "@/lib/task-due";
@@ -164,6 +164,8 @@ function TaskDateChip({ controller, suggestion, container }: { controller: TaskD
   const date = dueLabel(hit.due);
   const repeat = hit.rule ? taskRepeatText(hit.rule, t) : "";
   const label = [date, repeat].filter(Boolean).join(" · ");
+  // Ahead of the dialog of a record, which would close.
+  useEffect(() => takeTextEscape(() => controller.view, () => !!controller.suggestion), [controller]);
   // Below the words (above when there is no room), placed through the
   // element's style object (strict CSP), as the emoji row.
   useLayoutEffect(() => {

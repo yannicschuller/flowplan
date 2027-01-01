@@ -250,55 +250,58 @@ export function ImageFrame({
             </>
           ) : (
             <>
-              {item.file && (
-                <button type="button" aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} onClick={() => setCropping(true)}>
-                  <Crop size={17} />
+              <div className="ink-bar-scroll">
+                {item.file && (
+                  <button type="button" aria-label={t("Zuschneiden", "Crop")} title={t("Zuschneiden", "Crop")} onClick={() => setCropping(true)}>
+                    <Crop size={17} />
+                  </button>
+                )}
+                <button type="button" aria-label={t("Nach vorne (über die Tinte)", "Bring to front (over the ink)")} title={t("Nach vorne (über die Tinte)", "Bring to front (over the ink)")} onClick={() => change(toFront(items, item.id))}>
+                  <SelectionForeground size={17} />
                 </button>
-              )}
-              <button type="button" aria-label={t("Nach vorne (über die Tinte)", "Bring to front (over the ink)")} title={t("Nach vorne (über die Tinte)", "Bring to front (over the ink)")} onClick={() => change(toFront(items, item.id))}>
-                <SelectionForeground size={17} />
-              </button>
-              <button type="button" aria-label={t("Nach hinten (unter die Tinte)", "Send to back (under the ink)")} title={t("Nach hinten (unter die Tinte)", "Send to back (under the ink)")} onClick={() => change(toBack(items, item.id))}>
-                <SelectionBackground size={17} />
-              </button>
-              <label className="ink-image-alpha" title={t("Deckkraft", "Opacity")}>
-                <DropHalf size={17} aria-hidden="true" />
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={5}
-                  aria-label={t("Deckkraft", "Opacity")}
-                  value={Math.round((alpha ?? item.opacity ?? 1) * 100)}
-                  onChange={(e) => {
-                    const value = Number(e.target.value) / 100;
-                    setAlpha(value);
-                    show({ ...item, opacity: value });
+                <button type="button" aria-label={t("Nach hinten (unter die Tinte)", "Send to back (under the ink)")} title={t("Nach hinten (unter die Tinte)", "Send to back (under the ink)")} onClick={() => change(toBack(items, item.id))}>
+                  <SelectionBackground size={17} />
+                </button>
+                <label className="ink-image-alpha" title={t("Deckkraft", "Opacity")}>
+                  <DropHalf size={17} aria-hidden="true" />
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    aria-label={t("Deckkraft", "Opacity")}
+                    value={Math.round((alpha ?? item.opacity ?? 1) * 100)}
+                    onChange={(e) => {
+                      const value = Number(e.target.value) / 100;
+                      setAlpha(value);
+                      show({ ...item, opacity: value });
+                    }}
+                    onPointerUp={commitAlpha}
+                    onKeyUp={commitAlpha}
+                    onBlur={commitAlpha}
+                  />
+                </label>
+                <button
+                  type="button"
+                  aria-label={t("Duplizieren", "Duplicate")}
+                  title={t("Duplizieren", "Duplicate")}
+                  onClick={() => {
+                    const [copy] = copyItems([item], 16, 16);
+                    change([...items, copy]);
+                    onPick?.(copy.id);
                   }}
-                  onPointerUp={commitAlpha}
-                  onKeyUp={commitAlpha}
-                  onBlur={commitAlpha}
-                />
-              </label>
-              <button
-                type="button"
-                aria-label={t("Duplizieren", "Duplicate")}
-                title={t("Duplizieren", "Duplicate")}
-                onClick={() => {
-                  const [copy] = copyItems([item], 16, 16);
-                  change([...items, copy]);
-                  onPick?.(copy.id);
-                }}
-              >
-                <CopySimple size={17} />
-              </button>
-              {item.file && onAction && (
-                <button type="button" aria-label={t("Als Sticker speichern", "Save as sticker")} title={t("Als Sticker speichern", "Save as sticker")} onClick={() => onAction("sticker", item)}>
-                  <Sticker size={17} />
+                >
+                  <CopySimple size={17} />
                 </button>
-              )}
+                {item.file && onAction && (
+                  <button type="button" aria-label={t("Als Sticker speichern", "Save as sticker")} title={t("Als Sticker speichern", "Save as sticker")} onClick={() => onAction("sticker", item)}>
+                    <Sticker size={17} />
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
+                className="ink-bar-delete"
                 aria-label={t("Löschen", "Delete")}
                 title={t("Löschen", "Delete")}
                 onClick={() => {

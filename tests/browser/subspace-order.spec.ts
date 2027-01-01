@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -82,11 +83,13 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   await row(page, "Beta").click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Aktionen für Beta" });
   await expect(menu).toBeVisible();
-  // An editor of Firma: open, settings, new page, sub-space, moves, folding,
-  // link, export – but deleting is for who manages the sub-space.
-  for (const item of ["Öffnen", "Einstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Alle aufklappen", "Alle zuklappen", "Link kopieren", "Als Markdown exportieren …"])
-    await expect(menu.getByRole("menuitem", { name: item, exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Löschen" })).toHaveCount(0);
+  // An editor of Firma: open, settings, new page, sub-space, moves, link;
+  // folding and export under "Mehr" – but deleting is for who manages the
+  // sub-space.
+  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Link kopieren", "Mehr"]);
+  await menuLevel(page);
+  for (const item of ["Alle aufklappen", "Alle zuklappen", "Als Markdown exportieren …"]) await expect(page.getByRole("menuitem", { name: item, exact: true })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
   await menu.getByRole("menuitem", { name: "Nach oben", exact: true }).click();
   await expect.poll(() => names(page)).toEqual(["Beta", "Alpha", "Gamma"]);
   await expect(page.locator(".sidebar p[role='status']")).toHaveText("„Beta“ steht jetzt an Position 1 von 3.");
@@ -101,10 +104,10 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   await page.keyboard.press("Enter");
   await expect.poll(() => names(page)).toEqual(["Beta", "Gamma", "Alpha"]);
 
-  // "Einstellungen …" opens the sub-space's settings.
+  // "Bereichseinstellungen …" opens the sub-space's settings.
   await row(page, "Alpha").click({ button: "right" });
-  await page.getByRole("menu", { name: "Aktionen für Alpha" }).getByRole("menuitem", { name: "Einstellungen …" }).click();
-  await expect(page.getByRole("dialog", { name: "Unterbereich „Alpha“" })).toBeVisible();
+  await page.getByRole("menu", { name: "Aktionen für Alpha" }).getByRole("menuitem", { name: "Bereichseinstellungen …" }).click();
+  await expect(page.getByRole("dialog", { name: "Bereichseinstellungen" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // A viewer sees the same order and only what they may do.
@@ -118,10 +121,42 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   await row(page, "Beta").click({ button: "right" });
   const viewerMenu = page.getByRole("menu", { name: "Aktionen für Beta" });
   await expect(viewerMenu.getByRole("menuitem", { name: "Öffnen", exact: true })).toBeVisible();
-  for (const item of ["Einstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Löschen"])
+  for (const item of ["Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "In den Papierkorb …"])
     await expect(viewerMenu.getByRole("menuitem", { name: item, exact: true })).toHaveCount(0);
   await viewerMenu.getByRole("menuitem", { name: "Öffnen", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#space/${f.spaces.Beta}$`));
+});
+
+test("a space and a sub-space have the same menu, by right click and by its button", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The menu by right click; phones hold the row.");
+  const f = seed();
+  await signIn(page, f.owner.token);
+  await page.goto("/#home");
+  await expect.poll(() => names(page)).toEqual(["Alpha", "Beta", "Gamma"]);
+  const entries = ["Öffnen", "Bereichseinstellungen …", "Neue Seite", "Unterbereich hinzufügen", "Nach oben", "Nach unten", "Link kopieren", "Mehr", "In den Papierkorb …"];
+  await row(page, "Beta").click({ button: "right" });
+  await expect(page.getByRole("menu", { name: "Aktionen für Beta" }).getByRole("menuitem")).toHaveText(entries);
+  await page.keyboard.press("Escape");
+  const heading = page.locator(`.nav-section[data-space-id="${f.spaces.Firma}"] .space-toggle`);
+  const menu = page.getByRole("menu", { name: "Aktionen für Firma" });
+  await heading.click({ button: "right" });
+  await expect(menu.getByRole("menuitem")).toHaveText(entries);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(heading).toBeFocused();
+  // The button opens it and closes it again.
+  const button = page.getByRole("button", { name: "Bereich Firma verwalten", exact: true });
+  await button.click();
+  await expect(menu).toBeVisible();
+  await button.click();
+  await expect(menu).toHaveCount(0);
+  // What only a space has is under "Mehr"; the trash asks first.
+  await button.click();
+  await menuLevel(page);
+  for (const item of ["Alle Seiten anzeigen", "Archiv", "Inhaltspflege …", "Datei hochladen …"]) await expect(page.getByRole("menuitem", { name: item, exact: true })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await menu.getByRole("menuitem", { name: "In den Papierkorb …", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Bereich in den Papierkorb verschieben" })).toBeVisible();
 });
 
 test("the owner deletes a sub-space from its menu, with the usual confirmation", async ({ page }, info) => {
@@ -131,8 +166,8 @@ test("the owner deletes a sub-space from its menu, with the usual confirmation",
   await page.goto("/#home");
   await expect.poll(() => names(page)).toEqual(["Alpha", "Beta", "Gamma"]);
   await row(page, "Gamma").click({ button: "right" });
-  await page.getByRole("menu", { name: "Aktionen für Gamma" }).getByRole("menuitem", { name: "Löschen", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Unterbereich löschen" });
+  await page.getByRole("menu", { name: "Aktionen für Gamma" }).getByRole("menuitem", { name: "In den Papierkorb …", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Unterbereich in den Papierkorb verschieben" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "In den Papierkorb" })).toBeDisabled();
   await dialog.getByLabel("Bereichsname zur Bestätigung").fill("Gamma");

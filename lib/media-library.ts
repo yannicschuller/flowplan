@@ -32,6 +32,8 @@ export type MediaItem = {
   // This person may rename it (#1138, lib/file-rename-server.ts): the same
   // right as deleting, never in an end-to-end encrypted space.
   canRename?: boolean;
+  // In an end-to-end encrypted space: its address gives only ciphertext.
+  encrypted?: boolean;
   // May get a new version (#1659, lib/file-versions.ts; a file of a
   // recording or a comment is refused there).
   canVersion?: boolean;
@@ -183,7 +185,7 @@ export async function mediaLibrary(
   const offset = Math.max(0, Math.floor(options.offset || 0));
   const entries = await mediaEntries(user, workspaceId, options);
   const unused = entries.filter((e) => e.unused);
-  const pageItems: MediaItem[] = (options.usage === "unused" ? unused : entries).map(({ page: _page, sha256: _sha256, encrypted: _encrypted, ...item }) => item);
+  const pageItems: MediaItem[] = (options.usage === "unused" ? unused : entries).map(({ page: _page, sha256: _sha256, encrypted, ...item }) => (encrypted ? { ...item, encrypted } : item));
   // The media library itself (chat=1) also lists the files uploaded into
   // the conversations this person may read (#951) – never the pickers
   // that put a file on a page.

@@ -134,6 +134,31 @@ test("notebook: add and reorder sheets, write with the pen, reload, change paper
   expect(errors).toEqual([]);
 });
 
+test("the notebook's menus by keyboard: arrows, Escape, and the ink tools keep still", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Keys on the desktop layout.");
+  const { create } = await setup(page);
+  const tools = await openNotebook(page, await create(`Heft Tasten ${Date.now()}`, "notebook"));
+  const controls = page.getByRole("toolbar", { name: "Notizbuch" });
+  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  if (!(await thumbs.isVisible())) await controls.getByRole("button", { name: "Seitenübersicht" }).click();
+  for (const button of [controls.getByRole("button", { name: "Weitere Aktionen" }), thumbs.getByRole("button", { name: "Aktionen für Blatt 1" })]) {
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const items = page.getByRole("menu").locator("[role^='menuitem']:not(:disabled)");
+    await expect(items.first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    // A letter that would choose the eraser on the sheet.
+    await page.keyboard.press("e");
+    await expect(tools.getByRole("radio", { name: "Stift", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
+});
+
 test("a PDF becomes a notebook: one sheet per page, ink on top, exported again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run is enough.");
   const { create } = await setup(page);

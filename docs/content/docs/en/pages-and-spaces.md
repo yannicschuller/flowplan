@@ -32,7 +32,7 @@ Sub-pages listed below a page or record: **Settings → Appearance & language �
 
 ## Page actions
 
-The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. Below come **Appearance** (a submenu), **Edit**, **Share & export**, **View** and **Manage**, {since=0.11.3} on a phone behind **Appearance …** and **More …** {since=0.17.0}:
+The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. It ends with **Appearance**, **More** (**Edit**, **Share & export**, **View**, **Manage**) and **Move to trash**. {since=0.18.0}
 
 {{screenshot:page-menu-desktop}}
 
@@ -63,7 +63,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly: **Open in new tab**, **Open in split view**, **Copy link**, **Add to favourites**, **Share**, **Add sub-page**, **Change icon**, **Duplicate**, **Move**, **Export**, **Read-only** and **Move to trash**. Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions in the same order as `…` on the page; **More** also has **Open in new tab**, **Open in split view** and **Add sub-page**. {since=0.18.0} Actions with a dialog open the page first. If the page is part of a selection of several pages, the actions apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
@@ -96,7 +96,7 @@ The star in the header (on a phone **Favourite** in the `⋯` menu) puts a page 
 
 {{screenshot:space-manager-desktop}}
 
-Via `…` next to a space → **Edit space …** or **Settings → Spaces**:
+Spaces and sub-spaces have the same menu: `…` next to the name, right click or long press; what is rarer is under **More**, **Move to trash …** comes last. {since=0.18.0} **Space settings …** in it or **Settings → Spaces**:
 
 - rename it, give it an emoji or an icon from the icon library {since=0.12.4} and one of nine colours, or an image of your own: **Upload image** next to **Choose icon** crops a PNG, JPEG, WebP or GIF to a small square; only people who can see the space receive it, and **Remove** goes back to the default folder icon,
 - switch the visibility between open (all members) and private,
@@ -112,14 +112,14 @@ Via `…` next to a space → **Edit space …** or **Settings → Spaces**:
 Workspace owners decide in which order the spaces appear in the sidebar – the same for every member:
 
 - **Drag**: grab a space by its header (name and symbol) and drop it above or below another space. A blue line shows where it lands.
-- **Keyboard and phone**: `…` next to the space → **Move up** or **Move down**. Screen readers announce the new position.
+- **Keyboard and phone**: **Move up** or **Move down** in the space's menu. Screen readers announce the new position.
 - **Settings → Spaces** lists the spaces in the same order, with arrows to move them.
 
-Other members see it within a few seconds, without reloading. Wherever spaces are offered for choice – moving, sharing, the browser extension, record to page – the same order applies.
+Other members see it within a few seconds. Wherever spaces are offered for choice, the same order applies.
 
 - New spaces go to the end, a **duplicated** space right after its original.
 - A space restored from the **trash** returns to its old place.
-- A **restore archive** keeps the order of its spaces; on import they go to the end. Older archives without an order keep their previous one.
+- A **restore archive** keeps the order of its spaces; on import they go to the end.
 - Spaces you cannot see – private spaces of others, encrypted spaces without the key – keep their place. Their names appear nowhere; reordering changes nothing about visibility.
 
 ### Collapse and expand the sidebar
@@ -129,7 +129,7 @@ A click on a space's name collapses its pages or expands them again, and the sam
 Flowplan remembers what you expanded and collapsed – in your account, per workspace, the same on all your devices: pages, spaces, favourites, collections and the year and month folders of journals. Others do not see your choice.
 
 - **Open page:** opening a page expands its space and the pages above it so it is visible in the sidebar; nothing else collapses. This only lasts for the visit – after a reload, only what you expanded yourself stays open (plus the way to the page that is open).
-- **Expand all / Collapse all:** in a space's **…** menu, for all pages of the space.
+- **Expand all / Collapse all:** in a space's **…** menu under **More**, for all pages of the space.
 - While filtering the page tree, everything with matches is open.
 - Deleted pages and spaces drop out of what is remembered.
 
@@ -143,7 +143,7 @@ On phones: **Meetings** and **My tasks** as chips, the filter behind the magnifi
 
 ### Focus a branch in the sidebar {since=0.9.8}
 
-With many nested pages the tree gets long. Right-click a page with sub-pages (a long press on a phone) → **Focus in sidebar**, or `⋯` on the open page → **Focus in sidebar**: the page tree then shows only this page and its sub-pages, the page itself at the top and always expanded.
+Right-click a page with sub-pages (a long press on a phone) or `⋯` on the open page → **More → Focus in sidebar**: the page tree then shows only this page and its sub-pages, the page itself at the top and always expanded.
 
 - Above the tree, **←** goes up one level, and the path shows where you are: a click on a page above focuses it, a click on the space shows the whole tree. **×** (or <kbd>Esc</kbd> in the tree) ends the focus.
 - Opening a page outside the branch – via search, a link or back/forward – shows the whole tree again, with a short note and **Focus again**.

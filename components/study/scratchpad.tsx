@@ -18,6 +18,7 @@ import { useInkEditor } from "../ink/use-ink-editor";
 import { emptyInk } from "@/lib/ink/model";
 import type { PageSize } from "@/lib/ink/coords";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useToolbarKeys } from "../toolbar-keys";
 
 const SHEET = "scratch";
 // The pen in the card's text colour (legible on light and dark cards).
@@ -30,6 +31,7 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
   const keyHints = useKeyboardHints();
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
+  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   const editor = useInkEditor(emptyInk(), { active: true });
   const { setTool, setStyle } = editor;
   // One unit is one CSS pixel of the sheet as it is now.
@@ -68,7 +70,7 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
       onClick={stop}
     >
       {size && <InkLayer page={SHEET} size={size} editor={editor} editing label={t("Notizzettel", "Scratchpad")} />}
-      <div className="study-scratchpad-bar ink-ui" role="toolbar" aria-label={t("Notizzettel", "Scratchpad")}>
+      <div ref={toolbarKeys} className="study-scratchpad-bar ink-ui" role="toolbar" aria-label={t("Notizzettel", "Scratchpad")}>
         <button
           type="button"
           className="icon-button"

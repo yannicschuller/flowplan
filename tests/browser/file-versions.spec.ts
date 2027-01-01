@@ -43,12 +43,14 @@ test("a new version from the folder's menu, the list, and restoring", async ({ p
   const file = await upload({ pageId: folder }, "Notiz.txt", "text/plain", Buffer.from("eins"));
   await page.goto(`/#page=${folder}`);
   await page.getByRole("button", { name: "Aktionen für Notiz.txt" }).click();
+  await page.getByRole("menuitem", { name: /^Mehr( …)?$/ }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Neue Version hochladen …" }).click()]);
   await chooser.setFiles({ name: "anders benannt.txt", mimeType: "text/plain", buffer: Buffer.from("zwei") });
   await expect(page.getByText("Neue Version von „Notiz.txt“ gespeichert.")).toBeVisible();
   expect(await content(page, file.url)).toBe("zwei");
 
   await page.getByRole("button", { name: "Aktionen für Notiz.txt" }).click();
+  await page.getByRole("menuitem", { name: /^Mehr( …)?$/ }).click();
   await page.getByRole("menuitem", { name: "Versionen …" }).click();
   const dialog = page.getByRole("dialog", { name: "Versionen" });
   const rows = dialog.getByRole("list", { name: "Versionen, neueste zuerst" }).getByRole("listitem");
@@ -130,6 +132,7 @@ test("annotations stay with their version; a visitor sees the current one only",
   expect((await page.request.post(`/api/files/${pdf.id}/ink`, { headers: { origin }, data: { base: 0, doc: DOC } })).ok()).toBe(true);
   await page.goto(`/#page=${folder}`);
   await page.getByRole("button", { name: "Aktionen für Angebot.pdf" }).click();
+  await page.getByRole("menuitem", { name: /^Mehr( …)?$/ }).click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Neue Version hochladen …" }).click()]);
   await chooser.setFiles({ name: "Angebot.pdf", mimeType: "application/pdf", buffer: samplePdf(["Zwei"]) });
   const dialog = page.getByRole("dialog", { name: "Neue Version hochladen" });

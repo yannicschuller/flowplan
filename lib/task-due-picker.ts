@@ -56,9 +56,11 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   let unmountMonth: (() => void) | null = null;
   let gone = false;
   const rect = anchor.getBoundingClientRect();
+  // Its days are larger for a finger (app/mobile-ux.css).
+  const room = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 330 : 300;
   Object.assign(box.style, {
     position: "fixed",
-    left: `${Math.max(8, Math.min(rect.left, window.innerWidth - 300))}px`,
+    left: `${Math.max(8, Math.min(rect.left, window.innerWidth - room))}px`,
     top: `${rect.bottom + 4}px`,
     zIndex: "1000",
   });

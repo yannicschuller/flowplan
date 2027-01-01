@@ -47,7 +47,9 @@ test("sidebar focuses a branch of the page tree, goes up, keeps it over a reload
     } else {
       await openNav();
       await nav.locator(`.page-nav[data-page-id="${id}"]`).click({ button: "right" });
-      await page.getByRole("menu", { name: `Aktionen für ${pageTitle}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+      await expect(page.getByRole("menu", { name: `Aktionen für ${pageTitle}` })).toBeVisible();
+      await menuLevel(page);
+      await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
     }
   };
   const focusedTree = (title: string) => nav.getByRole("tree", { name: `Seiten unter ${title}` });
@@ -165,7 +167,9 @@ test("each workspace keeps its own focused branch when one switches between them
     const nav = page.locator(".sidebar");
     const focusHere = async (title: string, id: string) => {
       await nav.locator(`.page-nav[data-page-id="${id}"]`).click({ button: "right" });
-      await page.getByRole("menu", { name: `Aktionen für ${title}` }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+      await expect(page.getByRole("menu", { name: `Aktionen für ${title}` })).toBeVisible();
+      await menuLevel(page);
+      await page.getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
     };
     const focusedTree = (title: string) => nav.getByRole("tree", { name: `Seiten unter ${title}` });
     const switchTo = async (name: string) => {

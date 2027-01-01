@@ -87,6 +87,16 @@
     inset: min(0px, calc((100% - var(--control-touch)) / 2)) 0;
   }
 }
+@media (pointer: coarse) {
+  .other-device-call-close {
+    position: relative;
+  }
+  .other-device-call-close::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--control-touch)) / 2));
+  }
+}
 @media (max-width: 767.98px) {
   .call-running-label {
     display: none;

@@ -43,6 +43,24 @@
   gap: var(--space-1);
   margin-inline-start: auto;
 }
+/* Delete stands right after the tools, and stays in view when they scroll. */
+.os-bar-format .os-bar-scroll {
+  flex: 0 1 auto;
+}
+.os-bar-delete {
+  flex-shrink: 0;
+  margin-inline-start: calc(2px - var(--space-2));
+}
+@media (pointer: coarse) {
+  .os-bar.os-bar-format .os-bar-delete {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+    margin-inline-start: 0;
+  }
+  .os-bar .os-bar-delete:not(:disabled) {
+    color: var(--danger);
+  }
+}
 .os-gap {
   width: 1px;
   height: var(--space-5);
@@ -151,6 +169,10 @@
 .os-widths .dropdown-item[data-on] {
   background: var(--blue-light);
   color: var(--accent-strong);
+}
+/* Its tint instead of the check of radio items (app/option-colors.css). */
+.os-widths .dropdown-item[role="menuitemradio"][aria-checked="true"][data-on]::after {
+  content: none;
 }
 .os-shapes {
   display: grid;
@@ -1022,7 +1044,7 @@
     min-width: 40px;
     height: 40px;
   }
-  .os-present-button .ui-button-label,
+  :is(.os-present-button, .os-bar-delete) .ui-button-label,
   .os-zoom {
     display: none;
   }
@@ -1099,6 +1121,18 @@
   /* Writing needs the room above the keyboard. */
   .slides[data-writing] :is(.os-rail, .os-notes) {
     display: none;
+  }
+}
+@media (pointer: coarse) {
+  .os-bar {
+    min-height: 48px;
+  }
+  .os-bar :is(.ui-button, .ui-icon-button, .os-font, .os-size) {
+    min-width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .os-bar :is(.os-font, .os-size) select {
+    height: 100%;
   }
 }
 

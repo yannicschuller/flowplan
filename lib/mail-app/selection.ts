@@ -3,7 +3,7 @@
 // of its mails is – a conversation stays chosen when a reply joins it – and
 // a choice always acts on all mails of its rows, like the row's own menu.
 // Pure, for tests/mail-selection.test.ts.
-import { envelopeKey, type ListedEnvelope, type ThreadRow } from "./inbox";
+import { envelopeKey, folderWithUse, type FolderEntry, type ListedEnvelope, type ThreadRow } from "./inbox";
 
 export type Chosen = ReadonlySet<string>;
 export const NOTHING: Chosen = new Set();
@@ -51,6 +51,16 @@ export function mailGroups(messages: ListedEnvelope[]) {
   }
   return [...by.values()];
 }
+
+// Whether deleting these mails is for good: all of them lie in the trash, or
+// in a mailbox without one (once its folders are known).
+export const finalRemoval = (messages: ListedEnvelope[], folders: Record<string, FolderEntry[]>) =>
+  messages.length > 0 &&
+  messages.every((m) => {
+    const known = folders[m.account] ?? [];
+    const trash = folderWithUse(known, "trash");
+    return known.length > 0 && (!trash || trash.path === m.folder);
+  });
 
 // Where the chosen mails can move together: the folders of their one
 // account, without the one they all are in. Null: from several accounts.

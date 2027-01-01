@@ -21,7 +21,7 @@ test("letting go of the click that opened a menu chooses nothing", async ({ page
   const record = page.getByRole("dialog", { name: /^Eintrag „/ });
   await expect(record.getByLabel("Dokumentinhalt")).toBeVisible({ timeout: 30_000 });
   const more = record.getByRole("button", { name: "Weitere Aktionen" });
-  const entry = page.getByRole("menuitem", { name: "In Seite umwandeln …", exact: true });
+  const entry = page.getByRole("menuitem", { name: "Verschieben nach …", exact: true });
   const press = async () => {
     // At rest: the dialog no longer grows.
     await more.click({ trial: true });
@@ -32,7 +32,7 @@ test("letting go of the click that opened a menu chooses nothing", async ({ page
     await expect(entry).toBeVisible();
     return at;
   };
-  const dialog = page.getByRole("dialog", { name: "In Seite umwandeln" });
+  const dialog = page.getByRole("dialog", { name: "Eintrag verschieben" });
 
   const at = await press();
   // The menu moves so that the entry lies under the pointer.

@@ -81,6 +81,14 @@ test("from a linked message far back one gets to the newest, and a message writt
     await page.goto(`${origin}/#chat/${channel}`);
     await expect(message(160)).toBeInViewport({ timeout: 20_000 });
 
+    // The button back leads there at once; what was not loaded yet is not new.
+    await open();
+    const back = page.locator(".chat-latest-button");
+    await expect(back).toHaveText("Zur neuesten Nachricht");
+    await back.click();
+    await expect(message(160)).toBeInViewport({ timeout: 20_000 });
+    await expect(back).toHaveCount(0);
+
     // Written from the linked message: on to the newest ones, below them.
     await open();
     const field = page.getByRole("textbox", { name: "Nachricht an #Allgemein" });

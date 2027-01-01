@@ -657,7 +657,7 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
     .check();
   await page
     .getByRole("toolbar", { name: "Ausgewählte Einträge" })
-    .getByRole("button", { name: "Löschen", exact: true })
+    .getByRole("button", { name: "In den Papierkorb", exact: true })
     .click();
   await page
     .getByRole("dialog", { name: "Einträge löschen", exact: true })

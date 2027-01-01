@@ -38,16 +38,7 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await menuLevel(page, "Darstellung");
-  // In the submenu "Darstellung"; on phones a level of the sheet
-  // (components/page-menu.tsx Sub).
-  if (!phone) await page.getByRole("menuitem", { name: "Darstellung", exact: true }).click();
   const compact = page.getByRole("menuitemcheckbox", { name: /Kompakter Kopf/ });
-  if (!phone) {
-    // Over to the submenu the way a hand moves: a jump leaves the
-    // submenu's pointer grace area and closes it.
-    const box = (await compact.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-  }
   await compact.click();
 
   await expect(page.locator("article.compact-header")).toBeVisible();

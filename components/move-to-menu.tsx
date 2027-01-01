@@ -157,6 +157,7 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement, chi
           x={state.x}
           y={state.y}
           label={t("Verschieben nach", "Move to")}
+          onlyOpener
           items={choicesOf(state.item, state.chip).flatMap(({ column, icon, label, hint, run }) => [
             ...(column === "pick" ? ["separator" as const] : []),
             { icon, label, hint, run },
