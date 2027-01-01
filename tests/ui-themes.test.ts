@@ -366,6 +366,17 @@ test("a slot \"as the workspace\" (#1882) takes the open workspace's face; every
   assert.doesNotMatch(T.uiThemeCss(mixed), /--font-ui/);
 });
 
+test("a copy does not keep what its source says about itself", () => {
+  for (const e of T.BUILTIN_THEMES) {
+    const copy = T.editableCopy(e);
+    assert.equal(copy.description, undefined, e.id);
+    // Only one language filled in, the other emptied again: still a theme.
+    assert.deepEqual(T.validateTheme({ ...copy, description: { en: "Mine", de: "" } }).tokens, copy.tokens);
+    assert.equal(T.validateTheme({ ...copy, description: { en: "", de: "Meins" } }).description?.de, "Meins");
+  }
+  assert.ok(T.FLOWPLAN_THEME.description?.de);
+});
+
 test("export and import: the file round-trips, without uploaded faces", () => {
   for (const e of T.BUILTIN_THEMES.filter((x) => x.theme)) {
     const text = T.serializeTheme(e.theme!);

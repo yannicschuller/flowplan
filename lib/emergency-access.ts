@@ -195,6 +195,11 @@ export async function emergencySpaces(holderId: string) {
     holderId,
   );
 }
+// Whether somebody accepted to be this person's trusted contact: they read
+// those spaces once access is granted.
+export async function hasEmergencyContact(holderId: string) {
+  return (await emergencyEnabled()) && !!(await one("SELECT 1 FROM emergency_contacts WHERE holder_id=? AND status<>'invited'", holderId));
+}
 const holderIdentity = (holder: Person): Identity => ({ ...holder, groups: [], isAdmin: false });
 
 // Pages of those spaces the holder may read, without journals behind a PIN

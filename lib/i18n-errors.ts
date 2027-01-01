@@ -2828,6 +2828,9 @@ const patterns: [RegExp, string][] = [
   // Workspace groups (#816, lib/workspace-groups.ts).
   [/^Die Gruppe „(.+)“ wird von SCIM verwaltet \(zum Beispiel vom Abrechnungsdienst\)\. Ändere oder lösche sie dort – sonst erstellt SCIM sie gleich wieder\.$/, "The group “$1” is managed by SCIM (for example by the billing service). Change or delete it there – otherwise SCIM creates it again right away."],
   [/^Die Gruppe „(.+)“ kommt aus dem Verzeichnis \(LDAP oder SSO\)\. Ändere sie dort\.$/, "The group “$1” comes from the directory (LDAP or SSO). Change it there."],
+  // New versions of Flowlets (lib/flowlet-updates.ts noticeText).
+  [/^Neue Version im Marketplace: (.+)$/, "New version in the Marketplace: $1"],
+  [/^Neue Versionen im Marketplace: (.+)$/, "New versions in the Marketplace: $1"],
   // The weekly error digest for administrators (lib/error-digest.ts digestText).
   [/^Wöchentliche Fehlerübersicht: 1 Fehlerart neu oder wieder aufgetreten – (.+)\.$/, "Weekly error summary: 1 kind of error new or back – $1."],
   [/^Wöchentliche Fehlerübersicht: (\d+) Fehlerarten neu oder wieder aufgetreten – (.+) und (\d+) weitere\.$/, "Weekly error summary: $1 kinds of errors new or back – $2 and $3 more."],

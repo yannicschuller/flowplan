@@ -14,7 +14,7 @@ Ein Link auf eine Seite, einen Eintrag oder einen Block (aus `/Seite`, `@` oder 
 
 Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter **Verlinkt von** (Seiten) bzw. **Verknüpft von** (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.
 
-Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste zu und wieder auf, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Deine Wahl gilt für alle Seiten und auf allen Geräten. {since=0.15.0}
+Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste ein und aus, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Das gilt für alle Seiten und Geräte. {since=0.15.0} [Filtern, gruppieren, als Block](/ask-ai#rueckverweise-filtern-und-ordnen) {since=0.18.0}
 
 Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Symbol des Ziels: ein Emoji, ein Zeichen oder ein eigenes Bild – ohne eigenes Symbol das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Symbol, ändert es sich in allen Links mit. Das gilt überall, auch in Kommentaren, in der Suche und auf veröffentlichten Seiten. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Symbol hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Symbole mit; Markdown-Exporte enthalten nur den Linktext.
 
@@ -22,7 +22,7 @@ Links sind dünn unterstrichen; Links ins Web tragen hinter dem Text einen klein
 
 ### Seitenlinks als Karte {since=0.14.0}
 
-Ein Seitenlink kann statt als Baustein im Text auch als **Karte** über die ganze Breite erscheinen – mit dem Symbol und dem Titel der Seite, alle Karten gleich hoch und mit gleichem Abstand, etwa für eine Kapitelübersicht. Klick mit der rechten Maustaste auf den Link und wähl **Als Karte**; **Als Chip** macht ihn wieder klein. Für alle Links eines Absatzes findest du dasselbe im Blockmenü unter **Seitenlink anzeigen**. `/Seitenlink als Karte` fügt einen Link gleich als Karte ein. Die Karte öffnet die Seite wie jeder Link und erscheint auch im Lesemodus und auf veröffentlichten Seiten so; Exporte schreiben sie als normalen Link.
+Ein Seitenlink kann statt als Baustein im Text auch als **Karte** über die ganze Breite erscheinen – mit Symbol und Titel der Seite, alle Karten gleich hoch, etwa für eine Kapitelübersicht. Klick mit der rechten Maustaste auf den Link und wähl **Als Karte**; **Als Chip** macht ihn wieder klein. Für alle Links eines Absatzes findest du dasselbe im Blockmenü unter **Seitenlink anzeigen**. `/Seitenlink als Karte` fügt einen Link gleich als Karte ein. Die Karte öffnet die Seite wie jeder Link und erscheint auch im Lesemodus und auf veröffentlichten Seiten so; Exporte schreiben sie als normalen Link.
 
 ### Erwähnungen in Farbe {since=0.14.2}
 
@@ -96,7 +96,7 @@ Ein Klick öffnet die Seite (bei einem Eintrag den Eintrag im Dialog), scrollt z
 
 ## Seiten einbetten {since=0.13.0}
 
-**Seite einbetten** zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie `![[Notiz]]` in Obsidian. Tippe `/einbetten` (oder wähle im Blockmenü **Mehr → Block darunter einfügen** und dann **Seite einbetten**), suche die Seite und wähle unter **Abschnitt** **Ganze Seite** oder eine Überschrift; **Einbetten** fügt den Block ein. Schneller geht es mit `![[Titel]]` oder `![[Titel#Überschrift]]` allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.
+**Seite einbetten** zeigt eine andere Seite oder einen ihrer Abschnitte live im Dokument – wie `![[Notiz]]` in Obsidian. Tippe `/einbetten` (oder im Blockmenü **Mehr → Block darunter einfügen → Seite einbetten**), suche die Seite und wähle unter **Abschnitt** **Ganze Seite** oder eine Überschrift; **Einbetten** fügt den Block ein. Schneller geht es mit `![[Titel]]` oder `![[Titel#Überschrift]]` allein in einer Zeile – getippt oder eingefügt: Gibt es ein Dokument mit diesem Titel, wird daraus die Einbettung.
 
 - **Immer aktuell:** Der Block zeigt den Inhalt, wie er gerade ist. Ändert jemand die Quelle, folgt die Einbettung nach wenigen Sekunden, ohne Neuladen.
 - **Ein Abschnitt** reicht von seiner Überschrift bis zur nächsten Überschrift derselben oder einer höheren Ebene. Benennst du die Überschrift um, bleibt der Abschnitt eingebettet.

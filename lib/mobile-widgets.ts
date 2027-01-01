@@ -320,9 +320,15 @@ export const rank: Record<string, number> = { viewer: 1, editor: 2, owner: 3 };
 // Where the person may capture to: databases (a record) and documents (a
 // sub page, or a task appended to the page).
 export async function captureTargetList(user: Identity) {
-  return (await filterAsync(await readablePages(user, ["database", "document"], 400), async (p) => !p.encrypted && !p.pinLocked && !p.locked && !p.journal_date && rank[await pageRole(user, p) || ""] >= 2))
-    .slice(0, 200)
-    .map(listedPage);
+  const readable = await readablePages(user, ["database", "document"], 400);
+  const titles = new Map(readable.filter((p) => !p.encrypted && !p.pinLocked).map((p) => [p.id, p.title || untitled()]));
+  const targets = (await filterAsync(readable, async (p) => !p.encrypted && !p.pinLocked && !p.locked && !p.journal_date && rank[await pageRole(user, p) || ""] >= 2)).slice(0, 200);
+  const { chapterBook } = await import("./library-capture");
+  // A chapter of a library says its book before the space (#2071).
+  return await mapAsync(targets, async (p) => {
+    const book = await chapterBook(p, (id) => titles.get(id));
+    return { ...listedPage(p), ...(book ? { space: clip(`${clip(book, 24)} · ${p.space_name}`, 40) } : {}) };
+  });
 }
 async function captureData(ctx: Context, config: WidgetConfig<"capture">) {
   const targetId =

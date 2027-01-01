@@ -172,4 +172,16 @@ test("the same in a record of a database (#264)", async ({ page }, info) => {
   await page.keyboard.press("Escape");
   await expect(page.locator(".document-block-marked")).toHaveCount(0);
   await expect(dialog).toBeVisible();
+
+  // ⌘A with a word selected and its menu open: the menu goes with the word,
+  // and Esc ends the choice. It lay over the blocks, and the next Esc closed
+  // the record.
+  await p("Zwei").dblclick({ position: { x: 14, y: 12 } });
+  await expect(page.locator(".text-menu.selection")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect.poll(() => marked(page)).toEqual(["Eins", "Zwei", "Drei"]);
+  await expect(page.locator(".text-menu")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".document-block-marked")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
 });

@@ -33,3 +33,5 @@ export async function recordPart<T>(
   if (answer && part in answer && !answer.failed?.includes(part)) return answer[part] as T;
   return await own();
 }
+// Another choice of what these lists show (#2011): every record asks again.
+export const forgetRecordContexts = () => answers.clear();

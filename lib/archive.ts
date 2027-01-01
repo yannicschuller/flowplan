@@ -575,7 +575,7 @@ async function snapshotFor(user: Identity, wid: string) {
             properties: await (async () => {
               const all = await workspaceProperties(wid);
               const relationNames = new Map(all.map((d) => [d.id, d.name]));
-              return (await filterAsync(all, async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.type === "relation" ? { relationPage: d.relationPage } : {}), ...(d.type === "rollup" ? { relation: relationNames.get(d.relationField ?? ""), rollupField: d.rollupField, aggregate: d.aggregate } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) }));
+              return (await filterAsync(all, async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.type === "relation" ? { relationPage: d.relationPage, ...(d.showWithSubPages ? { showWithSubPages: true } : {}) } : {}), ...(d.type === "rollup" ? { relation: relationNames.get(d.relationField ?? ""), rollupField: d.rollupField, aggregate: d.aggregate } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) }));
             })(),
           },
         }),

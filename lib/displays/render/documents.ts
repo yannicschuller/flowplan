@@ -28,6 +28,7 @@ import { linkedViewsSchema } from "../../linked-views";
 import { parsePageLocation } from "../../page-location";
 import { embedSection } from "../../page-embed-server";
 import { statusColor, statusText, tocLevel } from "../../page-blocks";
+import { discoveryBlockOf } from "../../page-blocks-node";
 import { tabTitle } from "../../tabs-commands";
 import { tabColor, withTabEmoji } from "../../tab-look";
 import { tagMentionText } from "../../tag-mention";
@@ -343,8 +344,11 @@ class Converter {
         return this.unsupported(out, t("Abfrage", "Query"));
       case "subPages":
         return this.unsupported(out, t("Unterseiten", "Sub-pages"));
-      case "recentPages":
+      case "recentPages": {
+        const list = discoveryBlockOf(a.config);
+        if (list) return this.unsupported(out, list === "backlinks" ? t("Verlinkt von", "Linked from") : t("Nicht verlinkte Erwähnungen", "Unlinked mentions"));
         return this.unsupported(out, t("Zuletzt geändert", "Recently changed"));
+      }
       case "libraryNav":
         return this.unsupported(out, t("Buch oder Regal", "Book or shelf"));
       case "tocBlock": {

@@ -203,13 +203,22 @@ export function LinkSettings({
   const { target, error } = useTarget(workspaceId, relation?.relationPage);
   if (type === "relation")
     return (
-      <label>
-        <span>{t("Verknüpfte Datenbank", "Linked database")}</span>
-        <Select aria-label={t("Verknüpfte Datenbank", "Linked database")} required value={config.relationPage ?? ""} onChange={(e) => onConfig({ relationPage: e.target.value })}>
-          <option value="">{t("Auswählen …", "Select …")}</option>
-          <DatabaseOptions groups={groups} selected={config.relationPage} />
-        </Select>
-      </label>
+      <>
+        <label>
+          <span>{t("Verknüpfte Datenbank", "Linked database")}</span>
+          <Select aria-label={t("Verknüpfte Datenbank", "Linked database")} required value={config.relationPage ?? ""} onChange={(e) => onConfig({ ...config, relationPage: e.target.value })}>
+            <option value="">{t("Auswählen …", "Select …")}</option>
+            <DatabaseOptions groups={groups} selected={config.relationPage} />
+          </Select>
+        </label>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={!!config.showWithSubPages} disabled={!config.relationPage} onChange={(e) => onConfig({ ...config, showWithSubPages: e.target.checked })} />
+          <span>
+            {t("Bei den Unterseiten zeigen", "Show with the sub-pages")}
+            <small className="muted">{t("Die verknüpften Einträge stehen dann auch unter den Unterseiten der Seite.", "The linked records are then also listed below the page's sub-pages.")}</small>
+          </span>
+        </label>
+      </>
     );
   if (!relations.length)
     return (

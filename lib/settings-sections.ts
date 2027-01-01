@@ -372,6 +372,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Verwandte Seiten anzeigen", en: "Show related pages" }, keywords: { de: "ähnliche seiten vorschläge", en: "similar pages suggestions" }, anchor: "discovery-related", level: "normal" },
       { title: { de: "„Verlinkt von“ anzeigen", en: "Show “Linked from”" }, keywords: { de: "rückverweise backlinks verknüpft von", en: "backlinks linked from" }, anchor: "discovery-backlinks", level: "normal" },
       { title: { de: "Nicht verlinkte Erwähnungen anzeigen", en: "Show unlinked mentions" }, keywords: { de: "erwähnungen verlinken", en: "mentions link" }, anchor: "discovery-mentions", level: "normal" },
+      { title: { de: "Schon in Eigenschaften Verknüpftes weglassen", en: "Leave out what properties already link" }, keywords: { de: "verlinkt von verknüpft relation doppelt rückverweise backlinks filtern", en: "linked from relation duplicate backlinks filter" }, anchor: "discovery-linked", level: "normal" },
+      { title: { de: "Bereiche in Verlinkt von und Erwähnungen", en: "Spaces in Linked from and mentions" }, keywords: { de: "rückverweise backlinks erwähnungen verwandte seiten bereich ausschließen filtern", en: "backlinks mentions related pages exclude space filter" }, anchor: "discovery-spaces", level: "normal" },
+      { title: { de: "Verlinkt von und Erwähnungen gruppieren", en: "Group Linked from and mentions" }, keywords: { de: "rückverweise backlinks gruppieren bereich datenbank einklappen", en: "backlinks group space database fold" }, anchor: "discovery-group", level: "normal" },
+      { title: { de: "Darstellung nicht verlinkter Erwähnungen", en: "Look of unlinked mentions" }, keywords: { de: "erwähnungen karte link", en: "mentions card link" }, anchor: "discovery-mention-look", level: "normal" },
+      { title: { de: "Platz von Verknüpft von in Einträgen", en: "Place of Linked from in records" }, keywords: { de: "rückverweise backlinks unter eigenschaften unten inhalt eintrag", en: "backlinks below properties bottom content record" }, anchor: "discovery-record-place", level: "normal" },
       {
         title: { de: "Unterseiten-Liste", en: "Sub-page list" },
         keywords: { de: "unterseiten liste unter der seite verlinkt doppelt ausblenden immer zeigen kinder", en: "sub-pages subpages list below the page linked duplicate hide always show children" },
@@ -813,7 +818,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Block-Erweiterungen", en: "Block extensions" },
     description: { de: "Flowlets und eigene Blocktypen von freigegebenen Webadressen.", en: "Flowlets and custom block types from allowed web addresses." },
     keywords: { de: "erweiterungen plugins blöcke flowlets eigene blöcke zip", en: "extensions plugins blocks flowlets custom blocks zip" },
-    entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }],
+    entries: [{ title: { de: "Flowlets", en: "Flowlets" }, keywords: { de: "hochladen zip versionen eigene blöcke", en: "upload zip versions custom blocks" }, anchor: "flowlets" }, { title: { de: "Nach Updates für Flowlets suchen", en: "Look for Flowlet updates" }, keywords: { de: "aktualisieren neue version täglich marketplace", en: "update new version daily marketplace" }, anchor: "flowlet-updates" }],
   },
   {
     id: "data",

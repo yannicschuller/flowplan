@@ -25,7 +25,7 @@ const { check } = await import("../sdk/flowlet-cli/src/check.mjs");
 const manifestOf = (id: string) => JSON.parse(flowletFiles(id).find(([name]) => name === "flowplan-plugin.json")![1].toString("utf8"));
 
 test("each passes `flowlet check`, without hints", () => {
-  assert.deepEqual(extraFlowlets.map((x) => x.id), ["decision-matrix", "eisenhower", "retro-board", "habits", "absences", "budget"]);
+  assert.deepEqual(extraFlowlets.map((x) => x.id), ["decision-matrix", "eisenhower", "retro-board", "habits", "absences", "budget", "custom-calendar"]);
   for (const { id } of extraFlowlets) {
     const dir = mkdtempSync(join(tmpdir(), "official-flowlet-"));
     for (const [name, bytes] of flowletFiles(id)) writeFileSync(join(dir, name), bytes);
@@ -59,6 +59,7 @@ test("the fewest grants, no network, and no text drawn as HTML", () => {
     habits: [],
     absences: ["records.read", "records.subscribe"],
     budget: ["records.read", "records.subscribe"],
+    "custom-calendar": ["records.create", "records.read", "records.subscribe", "records.update"],
   });
   for (const { id } of extraFlowlets)
     for (const [name, bytes] of flowletFiles(id)) {

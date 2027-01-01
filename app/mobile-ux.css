@@ -94,6 +94,8 @@
     position: sticky;
     top: 0;
     z-index: 3;
+    /* A sheet that is a flex column (.ux-drawer) squeezed it to nothing. */
+    flex: none;
     height: var(--sheet-handle-height);
     margin: 0 calc(-20px - var(--safe-right)) 0 calc(-20px - var(--safe-left));
     background: var(--bg);
@@ -745,18 +747,12 @@ label.hit-check {
     inset: min(0px, calc((100% - 44px) / 2));
     z-index: -1;
   }
-  /* The sidebar's favourites (34 px, 4 px apart) and a space's "Bibliothek
-     öffnen" are drawn over the areas of their section's title row above
-     them – "Bibliothek öffnen" also over those of the next title, 4 px
-     below it in a folded space (still under the sticky filter field). A
-     favourite reaches up to half the gap and 44 px down: below the last
-     one into free room, elsewhere the next one is drawn over it. */
-  .favorites-section .favorite-nav,
-  .favorite-nav.library-nav {
+  /* The sidebar's favourites (34 px, 4 px apart) are drawn over the areas
+     of their section's title row above them. A favourite reaches up to half
+     the gap and 44 px down: below the last one into free room, elsewhere
+     the next one is drawn over it. */
+  .favorites-section .favorite-nav {
     position: relative;
-  }
-  .favorite-nav.library-nav {
-    z-index: 1;
   }
   .favorites-section .favorite-nav::after {
     content: "";
@@ -832,10 +828,8 @@ label.hit-check {
     justify-content: center;
     padding-inline: 12px;
   }
-  /* Saved collections in the drawer: the row and its menu; a space shown
-     as a library ("Bibliothek öffnen") likewise. */
-  .collection-nav > .favorite-nav,
-  .favorite-nav.library-nav {
+  /* Saved collections in the drawer: the row and its menu. */
+  .collection-nav > .favorite-nav {
     min-height: 44px;
   }
   /* A table's "Neuer Eintrag" and its calculations below the columns: only as

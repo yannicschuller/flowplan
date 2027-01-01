@@ -31,6 +31,29 @@ export function spaceAncestors<S extends TreeSpace>(spaces: readonly S[], space:
 // The sub-spaces directly in `parentId`, in the order of `spaces`.
 export const childSpaces = <S extends TreeSpace>(spaces: readonly S[], parentId: string): S[] => spaces.filter((s) => s.parent_id === parentId && !s.deleted_at);
 
+// The spaces as the sidebar lists them: each with its sub-spaces right after
+// it. One whose parent is not in the list stands at the top level.
+export function inTreeOrder<S extends TreeSpace>(spaces: readonly S[]): S[] {
+  const out = new Set<S>();
+  const add = (space: S) => {
+    if (out.has(space)) return;
+    out.add(space);
+    for (const child of childSpaces(spaces, space.id)) add(child);
+  };
+  for (const root of rootSpaces(spaces)) add(root);
+  // Parents in a loop have no root; they are not lost.
+  for (const space of spaces) add(space);
+  return [...out];
+}
+
+// The space whose settings say who sees `space`: itself with own access or
+// at the top level, else the nearest one above that is one of the two.
+export function accessSpace<S extends TreeSpace & { visibility?: string }>(spaces: readonly S[], space: S): S {
+  if (space.visibility === "private") return space;
+  const above = spaceAncestors(spaces, space);
+  return above.find((s) => s.visibility === "private") ?? above[above.length - 1] ?? space;
+}
+
 // Every sub-space below `parentId` (children before grandchildren).
 export function spaceDescendants<S extends TreeSpace>(spaces: readonly S[], parentId: string): S[] {
   const out: S[] = [];

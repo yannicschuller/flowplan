@@ -103,3 +103,44 @@ test("the text menu does not cover the formatting toolbar and starts with every 
   expect(lower.top - (above.y + above.height)).toBeLessThan(20);
   expect(overlap(above, (await toolbar.boundingBox())!)).toBe(false);
 });
+
+// The browser tells the page about a double-clicked word a moment later; on a
+// busy computer that came after the menu had looked, and no menu opened.
+test("the text menu opens as well when the browser reports the selection late", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "selecting with a mouse");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Spät gemeldet ${Date.now()}`, kind: "document" });
+  // Each report 400 ms late.
+  await page.addInitScript(() => {
+    const late = new WeakSet<Event>();
+    document.addEventListener(
+      "selectionchange",
+      (event) => {
+        if (late.has(event)) return;
+        event.stopImmediatePropagation();
+        setTimeout(() => {
+          const again = new Event("selectionchange");
+          late.add(again);
+          document.dispatchEvent(again);
+        }, 400);
+      },
+      true,
+    );
+  });
+  await page.goto(`/#page=${created.id}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await expect(editor).toBeVisible({ timeout: 30_000 });
+  await editor.click();
+  await page.keyboard.type("Kurzer Text oben");
+  const menu = page.locator(".text-menu.selection");
+  await selectWord(page, editor.locator("p").first(), "Text");
+  await expect(menu).toBeVisible();
+  await command({ action: "page.delete", pageId: created.id });
+});

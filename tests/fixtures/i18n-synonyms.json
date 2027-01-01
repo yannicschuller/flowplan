@@ -686,6 +686,10 @@
     "Wird importiert …",
     "Wird übernommen …"
   ],
+  "Inbox": [
+    "Eingang",
+    "Posteingang"
+  ],
   "Include comments and earlier versions": [
     "Kommentare und frühere Versionen einschließen",
     "Kommentare und frühere Versionen mitnehmen"

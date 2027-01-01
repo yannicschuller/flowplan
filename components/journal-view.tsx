@@ -1,9 +1,12 @@
 "use client";
 import { useT } from "./i18n";
-import { isAutoDayTitle } from "@/lib/journal-title";
 import { todayRollFailure } from "@/lib/journal-offline";
 import { monthGrid, weekdayOrder } from "@/lib/journal-nav";
 import { LOCALE_TAG, WEEK_START, tr } from "@/lib/locale-tag";
+import { shows } from "@/lib/journal-overview";
+import type { PagePropertyDef } from "@/lib/page-properties";
+import { JournalHeatmap } from "./journal-heatmap";
+import { JournalList, type ListMember } from "./journal-list";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -15,7 +18,6 @@ import {
   GearSix,
   ListBullets,
   Lock,
-  MapPin,
   Notebook,
   SquaresFour,
 } from "@phosphor-icons/react";
@@ -40,6 +42,8 @@ export type JournalDay = {
   image?: string | null;
   words?: number;
   excerpt?: string;
+  // The page properties the list shows (#2015), by id.
+  properties?: Record<string, unknown>;
 };
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 export const shiftDay = (day: string, days: number) => {
@@ -73,12 +77,6 @@ const shortMonth = new Intl.DateTimeFormat(LOCALE_TAG, {
   month: "short",
   timeZone: "UTC",
 });
-function relative(day: string, today: string) {
-  const diff = Math.round((utc(today).getTime() - utc(day).getTime()) / 864e5);
-  if (diff === 0) return tr("Heute", "Today");
-  if (diff === 1) return tr("Gestern", "Yesterday");
-  return tr(`vor ${diff} Tagen`, `${diff} days ago`);
-}
 // Days in a row up to today (or yesterday, while today is still open).
 export function currentStreak(dates: Set<string>, today: string) {
   let day = dates.has(today) ? today : shiftDay(today, -1);
@@ -119,13 +117,7 @@ export function onThisDay(days: JournalDay[], today: string) {
     );
   return found;
 }
-function level(words: number) {
-  if (words <= 0) return 1;
-  if (words < 60) return 1;
-  if (words < 200) return 2;
-  if (words < 500) return 3;
-  return 4;
-}
+const NONE: never[] = [];
 
 export function JournalView({
   pageId,
@@ -133,6 +125,8 @@ export function JournalView({
   spaceId,
   days,
   settings,
+  properties = NONE,
+  members = NONE,
   editable,
   onOpen,
   onCreateDay,
@@ -149,6 +143,9 @@ export function JournalView({
   spaceId?: string;
   days: JournalDay[];
   settings?: JournalSettings;
+  // The page properties of the journal's space, and people's names for them.
+  properties?: PagePropertyDef[];
+  members?: ListMember[];
   editable: boolean;
   // "Alle Tage …" in the page tree: scroll to the days and focus them.
   revealDays?: boolean;
@@ -247,12 +244,7 @@ export function JournalView({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const trackers = settings?.trackers || [];
   const mood = trackers.find((t) => t.kind === "mood");
-  const past = days.filter((d) => d.journal_date !== today);
-  const months = new Map<string, JournalDay[]>();
-  for (const day of past) {
-    const key = day.journal_date.slice(0, 7);
-    months.set(key, [...(months.get(key) || []), day]);
-  }
+  const past = useMemo(() => days.filter((d) => d.journal_date !== today), [days, today]);
   // Days that count for the streak: something written or tracked.
   const written = useMemo(
     () =>
@@ -265,7 +257,11 @@ export function JournalView({
   const streak = currentStreak(writtenDates, today);
   const best = longestStreak([...writtenDates]);
   const totalWords = days.reduce((sum, d) => sum + (d.words || 0), 0);
-  const memories = onThisDay(past, today);
+  const options = settings?.options;
+  const memories = shows(options, "showMemories") ? onThisDay(past, today) : [];
+  const showStreak = shows(options, "showStreak"),
+    showCounts = shows(options, "showCounts"),
+    showHeatmap = shows(options, "showHeatmap");
 
   return (
     <div className="journal">
@@ -399,26 +395,34 @@ export function JournalView({
           </button>
         </div>
       )}
-      {days.length > 0 && (
-        <section className="journal-stats" aria-label={t("Schreibstatistik", "Writing statistics")}>
-          <div className="journal-stat">
-            <Fire size={18} weight={streak ? "fill" : "regular"} className={streak ? "hot" : ""} />
-            <strong>{streak}</strong>
-            <span>{streak === 1 ? t("Tag in Folge", "day in a row") : t("Tage in Folge", "days in a row")}</span>
-          </div>
-          <div className="journal-stat">
-            <strong>{best}</strong>
-            <span>{t("längste Serie", "longest streak")}</span>
-          </div>
-          <div className="journal-stat">
-            <strong>{written.length}</strong>
-            <span>{written.length === 1 ? t("Eintrag", "entry") : t("Einträge", "entries")}</span>
-          </div>
-          <div className="journal-stat">
-            <strong>{totalWords.toLocaleString(LOCALE_TAG)}</strong>
-            <span>{t("Wörter", "words")}</span>
-          </div>
-          <Heatmap days={days} today={today} onOpen={onOpen} />
+      {days.length > 0 && (showStreak || showCounts || showHeatmap) && (
+        <section className={`journal-stats${showStreak !== showCounts ? " half" : ""}`} aria-label={t("Schreibstatistik", "Writing statistics")}>
+          {showStreak && (
+            <>
+              <div className="journal-stat">
+                <Fire size={18} weight={streak ? "fill" : "regular"} className={streak ? "hot" : ""} />
+                <strong>{streak}</strong>
+                <span>{streak === 1 ? t("Tag in Folge", "day in a row") : t("Tage in Folge", "days in a row")}</span>
+              </div>
+              <div className="journal-stat">
+                <strong>{best}</strong>
+                <span>{t("längste Serie", "longest streak")}</span>
+              </div>
+            </>
+          )}
+          {showCounts && (
+            <>
+              <div className="journal-stat">
+                <strong>{written.length}</strong>
+                <span>{written.length === 1 ? t("Eintrag", "entry") : t("Einträge", "entries")}</span>
+              </div>
+              <div className="journal-stat">
+                <strong>{totalWords.toLocaleString(LOCALE_TAG)}</strong>
+                <span>{t("Wörter", "words")}</span>
+              </div>
+            </>
+          )}
+          {showHeatmap && <JournalHeatmap days={days} today={today} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />}
         </section>
       )}
 
@@ -443,53 +447,13 @@ export function JournalView({
         </section>
       )}
 
-      <TrackerTrends days={days} today={today} trackers={trackers} />
+      {shows(options, "showTrends") && <TrackerTrends days={days} today={today} trackers={trackers} />}
 
       <div ref={daysRef} className="journal-days" tabIndex={-1} aria-label={t("Alle Tage", "All days")} role="region">
       {layout === "calendar" ? (
         <JournalCalendar days={days} today={today} mood={mood?.id} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />
       ) : past.length ? (
-        [...months].map(([key, list]) => (
-          <section className="journal-month" key={key}>
-            <h2>{monthName.format(utc(`${key}-01`))}</h2>
-            <ul>
-              {list.map((day) => {
-                const face = mood && typeof day.values?.[mood.id] === "number"
-                  ? moodFaces[(day.values[mood.id] as number) - 1]
-                  : null;
-                return (
-                  <li key={day.id}>
-                    <button type="button" onClick={() => onOpen(day.id)}>
-                      <span className="journal-day-number">
-                        {Number(day.journal_date.slice(8))}
-                      </span>
-                      <span className="journal-day-name">
-                        {weekday.format(utc(day.journal_date))}
-                        {!isAutoDayTitle(day.title, day.journal_date, settings?.options?.dayTitleCustom) && (
-                          <small>{day.title}</small>
-                        )}
-                        {day.excerpt && <span className="journal-day-excerpt">{day.excerpt}</span>}
-                        {day.place && (
-                          <span className="journal-day-place">
-                            <MapPin size={12} /> {day.place}
-                          </span>
-                        )}
-                      </span>
-                      {day.image && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="journal-day-thumb" src={day.image} alt="" loading="lazy" />
-                      )}
-                      <span className="journal-day-when">
-                        {face && <span className="journal-day-mood" title={t("Stimmung", "Mood")}>{face}</span>}
-                        {relative(day.journal_date, today)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
+        <JournalList journalId={pageId} days={past} today={today} settings={settings} properties={properties} members={members} onOpen={onOpen} />
       ) : (
         <p className="journal-empty">
           <CalendarBlank size={18} />
@@ -521,50 +485,12 @@ export function JournalView({
           workspaceId={workspaceId}
           spaceId={spaceId}
           settings={settings}
+          properties={properties}
           todayId={current?.id}
           onClose={() => setSettingsOpen(false)}
           onChanged={onChanged}
           onError={onError}
         />
-      )}
-    </div>
-  );
-}
-
-// A year of days as squares, one column per week (Monday on top).
-function Heatmap({
-  days,
-  today,
-  onOpen,
-}: {
-  days: JournalDay[];
-  today: string;
-  onOpen: (id: string) => void;
-}) {
-  const t = useT();
-  const byDate = new Map(days.map((d) => [d.journal_date, d]));
-  const weekdayIndex = (utc(today).getUTCDay() + 6) % 7;
-  const start = shiftDay(today, -(52 * 7 + weekdayIndex));
-  const cells: { date: string; day?: JournalDay }[] = [];
-  for (let i = 0; i <= 52 * 7 + weekdayIndex; i++) {
-    const date = shiftDay(start, i);
-    cells.push({ date, day: byDate.get(date) });
-  }
-  return (
-    <div className="journal-heatmap" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
-      {cells.map(({ date, day }) =>
-        day ? (
-          <button
-            key={date}
-            type="button"
-            className={`level-${level(day.words || 0)}`}
-            title={t(`${longDate.format(utc(date))} · ${(day.words || 0).toLocaleString(LOCALE_TAG)} Wörter`, `${longDate.format(utc(date))} · ${(day.words || 0).toLocaleString(LOCALE_TAG)} words`)}
-            aria-label={t(`${longDate.format(utc(date))} öffnen`, `Open ${longDate.format(utc(date))}`)}
-            onClick={() => onOpen(day.id)}
-          />
-        ) : (
-          <span key={date} className={date > today ? "future" : ""} title={longDate.format(utc(date))} />
-        ),
       )}
     </div>
   );

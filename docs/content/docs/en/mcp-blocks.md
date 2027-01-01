@@ -35,6 +35,7 @@ Plain Markdown covers headings, lists, tasks, tables, callouts, toggles, tabs, c
 | `::toc{depth=3}` | Table of contents down to heading level 1–4 |
 | `::subpages{depth=1 sort=tree}` | The sub-page list (`depth` 1–3, `sort` `tree`, `title` or `updated`) |
 | `::recent{scope=space limit=10}` | Recently updated pages (`scope` `space` or `workspace`) |
+| `::backlinks`, `::mentions` | [Linked from and Unlinked mentions](/ask-ai#filter-and-arrange-backlinks) of this page {since=0.18.0} |
 | `::library{book=<page ID>}` | A book of the library to navigate, with `shelf=<space ID>` a shelf, without either the page's book; `view=covers` shows cards {since=0.18.0} |
 
 Columns are a container: two to four `:::column` blocks inside `::::columns`, each closed by a line of its own colons. `width` is the share in percent (20–80):

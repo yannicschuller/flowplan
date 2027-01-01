@@ -1397,6 +1397,9 @@ export function DocumentBlockControls({
     headRef.current = head;
     selectingRef.current = true;
     setSelecting(true);
+    // The menu over selected text goes: it would lie over the chosen blocks
+    // and act on text that no longer looks selected.
+    floatingMenuOpened(editor.view.dom, "block");
     // No caret while blocks are chosen: the keys act on the blocks.
     // (The text selection itself stays: the editor keeps track of it, and
     // a later click into the text must not find it changed behind its back.)

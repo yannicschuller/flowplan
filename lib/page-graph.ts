@@ -2,6 +2,7 @@
 // embedded boards and databases) as a graph, and documents that name a page
 // or record without linking it ("unlinked mentions"), which can be turned
 // into a link with one click.
+import { discoveryFilter } from "./discovery-lists-server";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { all, one, sql } from "./db";
@@ -352,7 +353,7 @@ function usableTitle(title: string) {
 }
 type Target = { page: Page; rowId?: string };
 // The matched alias is set when the text names the item by an alias.
-type Mention = { id: string; rowId?: string; pageTitle?: string; title: string; icon: string; snippet: string; alias?: string };
+type Mention = { id: string; rowId?: string; pageTitle?: string; title: string; icon: string; snippet: string; alias?: string; space?: { id: string; name: string } };
 async function recordInfo(page: Page, rowId: string) {
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!row) return { title: "", aliases: [] as string[] };
@@ -384,9 +385,13 @@ function snippetOf(html: string, name: Name) {
   return `${start ? "…" : ""}${paragraph.slice(start, at + length + 60)}${at + length + 60 < paragraph.length ? "…" : ""}`;
 }
 // Documents and record texts that contain the title or an alias of a page
-// or record as text but do not link to it.
+// or record as text but do not link to it – without those the person left
+// out of these lists (#2011, lib/discovery-lists.ts).
 export async function unlinkedMentions(user: Identity, page: Page, rowId?: string) {
   const names = await namesOf({ page, rowId });
+  const filter = names.length ? await discoveryFilter(user, page, rowId) : null;
+  const elsewhere = filter?.spaces.length ? ` AND p.space_id NOT IN ${sql.jsonValues()}` : "";
+  const elsewhereArgs = elsewhere ? [JSON.stringify(filter!.spaces)] : [];
   const targetId = rowId || page.id;
   const found: Mention[] = [];
   const seen = new Set<string>();
@@ -395,10 +400,11 @@ export async function unlinkedMentions(user: Identity, page: Page, rowId?: strin
     const alias = name.alias ? { alias: name.text } : {};
     for (const doc of await all<Page & { html: string }>(
       `SELECT p.*,d.html FROM pages p JOIN documents d ON d.page_id=p.id
-       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND p.id!=? AND p.kind='document'
+       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND p.id!=? AND p.kind='document'${elsewhere}
        AND ${sql.instr("lower(d.html)", "lower(?)")}>0 AND ${sql.instr("d.html", "?")}=0 LIMIT 200`,
       page.workspace_id,
       page.id,
+      ...elsewhereArgs,
       name.text,
       targetId,
     )) {
@@ -413,21 +419,23 @@ export async function unlinkedMentions(user: Identity, page: Page, rowId?: strin
         icon: shownPageIcon(host?.icon || doc.icon, (host || doc).kind),
         snippet,
         ...alias,
+        space: filter?.space(doc),
       });
       if (found.length >= 20) return found;
     }
     // Record texts, as far as the person may read the record.
-    for (const row of await all<RecordSource & { db_title: string; db_icon: string }>(
-      `SELECT r.id,r.page_id,r.cells,r.access,r.created_by,d.html,p.title db_title,p.icon db_icon
+    for (const row of await all<RecordSource & { db_title: string; db_icon: string; space_id: string }>(
+      `SELECT r.id,r.page_id,r.cells,r.access,r.created_by,d.html,p.title db_title,p.icon db_icon,p.space_id
        FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id
-       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND r.id!=?
+       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND r.id!=?${elsewhere}
        AND ${sql.instr("lower(d.html)", "lower(?)")}>0 AND ${sql.instr("d.html", "?")}=0 LIMIT 200`,
       page.workspace_id,
       targetId,
+      ...elsewhereArgs,
       name.text,
       targetId,
     )) {
-      if (seen.has(row.id)) continue;
+      if (seen.has(row.id) || filter?.leavesOut(row, row.id)) continue;
       if (!resolvers.has(row.page_id)) {
         const database = (await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id))!;
         resolvers.set(row.page_id, await pageRole(user, database) && !(await journalLocked(user, database)) ? (await rowRoleResolver(user, database)) : null);
@@ -438,7 +446,7 @@ export async function unlinkedMentions(user: Identity, page: Page, rowId?: strin
       if (!snippet) continue;
       seen.add(row.id);
       const source = (await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id))!;
-      found.push({ id: row.page_id, rowId: row.id, pageTitle: row.db_title, title: await recordTitle(source, row.id) || "Ohne Titel", icon: shownPageIcon(row.db_icon, "database"), snippet, ...alias });
+      found.push({ id: row.page_id, rowId: row.id, pageTitle: row.db_title, title: await recordTitle(source, row.id) || "Ohne Titel", icon: shownPageIcon(row.db_icon, "database"), snippet, ...alias, space: filter?.space(row) });
       if (found.length >= 20) return found;
     }
   }

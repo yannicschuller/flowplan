@@ -21,7 +21,8 @@ import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-l
 import { setUserVocabularyMarks, userVocabularyMarks } from "./user-vocabulary-marks";
 import { hasVocabulary } from "./vocabulary-server";
 import { moveVocabularySpaces, shownVocabularySpaces } from "./vocabulary-spaces";
-import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
+import { discoveryPanelsBoot, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
+import { discoveryFilter, setUserDiscoveryLists, setUserDiscoveryPanels, userDiscoveryLists } from "./discovery-lists-server";
 import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
@@ -138,6 +139,7 @@ import {
   whiteboardData,
 } from "./whiteboard";
 import { journalDate, openJournalDay, rollJournal, rollJournals } from "./journal";
+import { journalDayProperties } from "./journal-day-properties";
 import { journalDayLink, journalZone, pageCounts, removeEmptyJournalDays } from "./journal-days";
 import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
@@ -263,6 +265,7 @@ import {
 import { saveSpaceGitExport, sweepSpaceGitCopies } from "./space-git-export";
 import { reorderChildSpaces, reorderSpaces, SPACE_ORDER, visibleSpaces } from "./space-order";
 import { moveSubspace, saveSpaceOverview, subspaceParent } from "./subspaces";
+import { spaceMoveCheck } from "./space-move";
 import {
   coverSchema,
   appearanceSchema,
@@ -354,6 +357,7 @@ import {
 } from "./database-operations";
 import { versionHtml } from "./version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "./date-values";
+import { cleanShowWithSubPages } from "./linked-sub-pages";
 import { cleanMultiPerson, personCell, personIds } from "./person-values";
 import { convertPersonValues } from "./person-values-server";
 import { copiedPickerFilter } from "./relation-default-filter";
@@ -613,6 +617,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
     // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).
     discoveryFolds: await userDiscoveryFolds(user.id),
+    // How these lists show their entries (#2011, lib/discovery-lists.ts).
+    discoveryLists: await userDiscoveryLists(user.id),
     // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
@@ -959,8 +965,8 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // End-to-end encrypted: the content comes as ciphertext through its own
   // log (lib/e2ee-server.ts); here only what the page shell needs.
   if (await isEncryptedPage(p)) return { ...(await encryptedPageData(user, p)) };
-  // Pages and records whose text links here.
-  const backlinks = await textBacklinks(user, p);
+  // Pages and records whose text links here, as the person chose to see them (#2011).
+  const backlinks = await textBacklinks(user, p, undefined, undefined, { filter: await discoveryFilter(user, p) });
   const hidden = p.kind === "database" ? (await hiddenRowIds(user, p)) : new Set();
   // Formatted comments (#450) as this person sees them: page mentions with
   // the titles they may read, missing files marked (lib/comment-extras.ts).
@@ -1174,7 +1180,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     ...(p.kind === "journal"
       ? {
           journal: {
-            days: await journalDayDetails(user, p.id),
+            days: await journalDaysShown(user, p),
             settings: (({ icsUrl, ...rest }) =>
               role === "viewer" ? rest : { ...rest, icsUrl })(
               await journalSettings(p.id),
@@ -1200,6 +1206,12 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     html: await labelsFor(user, doc?.html || ""),
     generation: doc?.generation || "1",
   };
+}
+// A journal's days with the page properties its list shows (#2015).
+async function journalDaysShown(user: Identity, journal: Page) {
+  const days = await journalDayDetails(user, journal.id);
+  const properties = await journalDayProperties(user, journal, (await journalSettings(journal.id)).options.listProperties);
+  return properties.size ? days.map((day) => (properties.has(day.id) ? { ...day, properties: properties.get(day.id) } : day)) : days;
 }
 // Where page.move (and page.moveCheck) puts a page.
 async function moveDestination(user: Identity, p: Page, b: Record<string, unknown>) {
@@ -1694,6 +1706,10 @@ async function runCommand(
       // lib/discovery-folds.ts).
       case "profile.discoveryFold":
         result = await setUserDiscoveryFold(user, b);
+        break;
+      // What these lists leave out and how they show the rest (#2011, lib/discovery-lists.ts).
+      case "profile.discoveryLists":
+        result = await setUserDiscoveryLists(user, b.discoveryLists);
         break;
       // What "> " typed at the start of a line creates (#230,
       // lib/quote-shortcut-pref.ts).
@@ -2349,6 +2365,10 @@ async function runCommand(
         result = await moveSubspace(user, s, b.parentId === null ? null : uuid.parse(b.parentId));
         break;
       }
+      // Where it may go and who gets or loses access there (lib/space-move.ts).
+      case "space.moveCheck":
+        result = await spaceMoveCheck(user, b);
+        break;
       // The order of the spaces in the sidebar (lib/space-order.ts).
       case "space.reorder":
         result = await reorderSpaces(user, b);
@@ -3817,6 +3837,8 @@ async function runCommand(
         cleanNoTime(fields);
         // "Mehrere Personen" (#535) only on person properties.
         cleanMultiPerson(fields);
+        // "Bei den Unterseiten zeigen" (#2013) only on relations.
+        cleanShowWithSubPages(fields);
         // AI properties: references, output types, who automatic updates run as.
         const aiChanges = await prepareAiFields(user, await write(), fields, d.fields);
         if (
@@ -6353,6 +6375,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads where a space may go (#2014).
+        "space.moveCheck",
         // Only reads what a folder has before an upload into it (#1660).
         "folder.checkTree",
         // Only reads which public links the trash would end (#2063).

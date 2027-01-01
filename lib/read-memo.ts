@@ -79,3 +79,14 @@ export function inReadMemo() {
 export function peekMemo<T>(key: string): T | undefined {
   return current()?.values.get(key) as T | undefined;
 }
+
+// Remembers values looked up in bulk (one query for many pages) under the
+// keys memoized() would use for them one by one – the same lifetime, so a
+// write drops them as well. Keys already remembered keep their value.
+// Without a memo in place nothing happens: the checks then ask themselves.
+export function primeMemo(entries: Iterable<[string, unknown]>) {
+  const memo = current();
+  if (!memo) return false;
+  for (const [key, value] of entries) if (!memo.values.has(key)) memo.values.set(key, value);
+  return true;
+}

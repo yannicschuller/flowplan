@@ -66,6 +66,61 @@ const upload = async (page: Page, workspaceId: string, version: string, flowletI
 };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
+// A file dropped from the computer onto `target`.
+const dropFile = async (page: Page, target: string, name: string) => {
+  const transfer = await page.evaluateHandle((name) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["PK"], name, { type: "application/zip" }));
+    return data;
+  }, name);
+  for (const type of ["dragenter", "dragover", "drop"]) await page.locator(target).first().dispatchEvent(type, { dataTransfer: transfer });
+};
+
+test("a package dropped into Flowplan opens its preview, in a document and in the import too", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const workspaceId = await start(page);
+  const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json();
+  const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" } });
+  const pageId = ((await response.json()) as { id: string }).id;
+  let uploads = 0;
+  page.on("request", (r) => r.url().endsWith("/api/upload") && uploads++);
+  await page.route("**/api/marketplace/import", (route) =>
+    route.fulfill({
+      json: {
+        kind: "flowlet", title: "Task list", summary: { de: "", en: "" }, tags: [], language: "en", minVersion: "0.16.0", license: "MIT", author: "mara", url: null, previews: [], size: 100, creates: { name: "Task list", files: 5 },
+        flowlet: { version: "1.0.0", blocks: [{ label: "Task list", icon: "" }], files: 5, size: 100, publisher: "mara", problem: null, url: null, workspaces: { [workspaceId]: { state: "new", installed: null, wider: [], may: true } }, grants: [] },
+      },
+    }),
+  );
+  const dialog = page.getByRole("dialog", { name: "Flowlet installieren" });
+  const discard = async () => {
+    await expect(dialog.getByRole("button", { name: "Installieren" })).toBeEnabled({ timeout: 30_000 });
+    await dialog.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  // Onto a document one writes in: no attachment, the preview.
+  await page.goto(`/#page=${pageId}`);
+  const editor = page.locator(".ProseMirror[contenteditable=true]").first();
+  await expect(editor).toBeVisible({ timeout: 30_000 });
+  await dropFile(page, ".ProseMirror[contenteditable=true]", "task-list.flowplan-template");
+  await discard();
+  expect(uploads).toBe(0);
+  await expect(editor).not.toContainText("task-list");
+
+  // Into the import: it closes, the preview takes over.
+  await page.goto("/#settings/data");
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
+  await expect(page.locator(".import-wizard-drop")).toBeVisible();
+  await dropFile(page, ".import-wizard-drop", "task-list.flowplan-template");
+  await discard();
+  await expect(page.locator(".import-wizard-drop")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("importing a Flowlet: refused without a trusted signature; a signed update says what is new", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(120_000);
@@ -160,7 +215,7 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   await page.goto("about:blank");
   await page.goto("/#settings/extensions");
   await expect(card.getByText("Marketplace, von mara", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByRole("link", { name: "Nach Updates sehen" })).toHaveAttribute("href", /^https:\/\/marketplace\.flowplan\.org\/t\/task-list(#|$)/);
+  await expect(card.getByRole("link", { name: "Im Marketplace ansehen" })).toHaveAttribute("href", /^https:\/\/marketplace\.flowplan\.org\/t\/task-list(#|$)/);
   await expect(card.getByRole("button", { name: "Im Marketplace veröffentlichen …" })).toHaveCount(0);
   const update = card.locator(".flowlet-version").filter({ hasText: "1.1.0" });
   await expect(update.getByText("Update", { exact: true })).toBeVisible();
@@ -168,5 +223,51 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   await update.getByRole("button", { name: "Aktivieren" }).click();
   await expect(update.getByText("Update", { exact: true })).toHaveCount(0);
   await expect(update.getByText("Aktiv", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("looking for updates finds a new version, and the card gets it", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const workspaceId = await start(page);
+  const flowlet = await upload(page, workspaceId, "1.0.0");
+  const db = database();
+  const from = JSON.stringify({ slug: "task-list", version: 1, publisher: "mara" });
+  try {
+    db.prepare("UPDATE plugins SET marketplace=? WHERE id=?").run(from, flowlet.id);
+    db.prepare("UPDATE plugin_versions SET source='marketplace',signature=? WHERE plugin_id=?").run(from, flowlet.id);
+  } finally {
+    db.close();
+  }
+  // Asking the Marketplace is put in here (the server's part:
+  // tests/flowlet-updates.test.ts); switching the daily check is real.
+  await page.route("**/api/flowlets/updates", (route) =>
+    "daily" in route.request().postDataJSON()
+      ? route.fallback()
+      : route.fulfill({ json: { may: true, daily: true, checkedAt: Date.now(), reached: true, updates: { [flowlet.id]: { version: 2, needs: null } } } }),
+  );
+  let downloads = 0;
+  await page.route("https://marketplace.flowplan.org/api/templates/task-list/download**", (route) => {
+    downloads++;
+    return route.fulfill({ body: Buffer.from("PK"), contentType: "application/zip", headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  await page.route("**/api/marketplace/import", (route) => route.fulfill({ status: 400, json: { error: "Vorschau erreicht." } }));
+  await page.goto("/#settings/extensions");
+  const daily = page.getByRole("switch", { name: "Täglich nachsehen" });
+  await expect(daily).not.toBeChecked({ timeout: 30_000 });
+  await daily.click();
+  await expect(daily).toBeChecked();
+  await page.reload();
+  await expect(daily).toBeChecked({ timeout: 30_000 });
+  const card = page.locator(`#flowlet-${flowlet.id}`);
+  await expect(card.getByText("Neue Version verfügbar")).toHaveCount(0);
+  await page.getByRole("button", { name: "Nach Updates suchen" }).click();
+  await expect(card.getByText("Neue Version verfügbar")).toBeVisible();
+  await noOverflow(page);
+  await card.getByRole("button", { name: "Neue Version holen" }).click();
+  await expect(page.getByText("Vorschau erreicht.")).toBeVisible();
+  expect(downloads).toBe(1);
   expect(errors).toEqual([]);
 });

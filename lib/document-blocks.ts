@@ -8,6 +8,7 @@ import {
 } from "@tiptap/pm/state";
 import { freshLinkedIds } from "./linked-paste";
 import { withoutBlockIds } from "./block-ids";
+import { discoveryBlockOf } from "./page-blocks-node";
 import type { BlockMove } from "./comment-positions";
 import { shownText, shownTextVersion } from "./shown-text";
 import { toggleHeading } from "./document-schema";
@@ -60,6 +61,8 @@ const WITHOUT_HANDLE = ["column", "tab", "meetingSummary", "meetingAgenda", "mee
 // The kind of a block in words ("Aufgabenliste"), for the heading of its
 // menu (#253): a list item by its list, as the list is what one turns into.
 export function blockTypeName(node: Node, parent?: Node | null) {
+  const list = node.type.name === "recentPages" && discoveryBlockOf(node.attrs.config);
+  if (list) return list === "backlinks" ? tr("Verlinkt von", "Linked from") : tr("Nicht verlinkte Erwähnungen", "Unlinked mentions");
   // A heading, and a toggle heading, with its level (#1835).
   if (node.type.name === "heading") return tr(`Überschrift ${node.attrs.level}`, `Heading ${node.attrs.level}`);
   const level = node.type.name === "toggle" ? toggleHeading(node.attrs.heading) : null;

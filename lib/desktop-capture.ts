@@ -64,6 +64,9 @@ import { captureFieldCells, captureFieldsOf, captureRecordsOf, relationPropertie
 import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
 import { captureEntry } from "./capture-entries";
+import { capturesAsPage } from "./library-capture";
+import { subPage } from "./mobile-widget-actions";
+import { requirePage } from "./permissions";
 import { ensureRowDocument } from "./row-documents";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { mapAsync } from "./each-async";
@@ -374,7 +377,7 @@ export async function capturePreview(user: Identity, raw: unknown, acceptLanguag
   const asRecord = page.kind === "database" && !entry;
   const task = input.task || (await ownTaskPage(user, page));
   // A page or the journal's day: "#word" may name one of its headings (#1122).
-  const headings = asRecord ? undefined : entry ? await pageHeadingTitles(page.id, entry.row) : await headingsOf(page, journal, input.today);
+  const headings = asRecord ? undefined : entry ? await pageHeadingTitles(page.id, entry.row) : !journal && (await capturesAsPage(user, page)) ? [] : await headingsOf(page, journal, input.today);
   const context = {
     today: input.today,
     locale: input.locale,
@@ -544,13 +547,15 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     // A new record; an entry (#1930) is appended to like a page.
     const asRecord = page.kind === "database" && !entry;
     const task = input.task || (await ownTaskPage(user, page));
+    // A book or chapter of a library (#2071): a page of its own, with no headings yet.
+    const asPage = !entry && !journal && page.kind === "document" && (await capturesAsPage(user, page));
     if (size) {
       await enforceQuota(page.workspace_id, size);
       await enforceUserStorage(user, size);
     }
     const relations = input.parse && !entry ? await relationProperties(user, page, text) : [];
     // A page or the journal's day (rolled above): "#word" names a heading (#1122).
-    const headings = input.parse && !asRecord ? await pageHeadingTitles(page.id, entry?.row) : undefined;
+    const headings = input.parse && !asRecord ? asPage ? [] : await pageHeadingTitles(page.id, entry?.row) : undefined;
     // "in 2 Stunden" (#1266): from now in the capturing computer's zone.
     const shorthand = { today: input.today, locale: input.locale, zone: input.timeZone && validZone(input.timeZone) ? input.timeZone : undefined, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
     // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps
@@ -656,11 +661,12 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     // content appended as blocks. Files of records belong to their database.
     const rowId = entry?.row.id ?? null;
     if (entry) await ensureRowDocument(entry.row);
-    await storeCaptureFiles(user, prepared, page.id);
+    const into = asPage ? await requirePage(writer, await subPage(writer, page, title, ""), true) : page;
+    await storeCaptureFiles(user, prepared, into.id);
     const schema = rewriteSchema();
     const html = cleanHtml(
       [
-        task ? taskHtml(title, due, assignee) : paragraphs([title, body].filter(Boolean).join("\n\n")),
+        task ? taskHtml(title, due, assignee) : paragraphs(asPage ? body : [title, body].filter(Boolean).join("\n\n")),
         task ? paragraphs(body) : "",
         card,
         !card && link ? `<p><a href="${escaped(link)}">${escaped(link)}</a></p>` : "",
@@ -672,7 +678,9 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     // – or, with "#Heading" (#1122), the one that ends that heading's section.
     let merged = 0;
     let at: number | undefined;
-    const changed = await rewriteDocument(page.id, rowId, writer.id, (doc) => {
+    const changed = await rewriteDocument(into.id, rowId, writer.id, (doc) => {
+      // Nothing but its title: the new page keeps its empty line.
+      if (asPage) return nodes.length ? doc.type.create(doc.attrs, Fragment.fromArray(nodes), doc.marks) : null;
       const next = appendBlocks(doc, nodes, { under: parsed.heading?.word });
       merged = next.merged;
       at = next.at;
@@ -680,16 +688,16 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     });
     if (changed) {
       publish = changed.publish;
-      if (task) await syncDocTasks(writer, page, rowId, changed.ydoc);
+      if (task) await syncDocTasks(writer, into, rowId, changed.ydoc);
     }
-    await recordPageEdit(writer, page.id);
+    await recordPageEdit(writer, into.id);
     // The reminder's note is the task's text, so its row in My tasks finds it.
-    const reminded = reminderAt && task ? await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId, note: title }, reminderAt, zone || undefined) : undefined;
+    const reminded = reminderAt && task ? await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: into.id, rowId, note: title }, reminderAt, zone || undefined) : undefined;
     return {
       kind: "append" as const,
-      pageId: page.id,
+      pageId: into.id,
       rowId: rowId ?? undefined,
-      url: url(page.id, rowId),
+      url: url(into.id, rowId),
       title,
       target: entry ? entry.title : journal ? journal.title : page.title,
       // Joined a list: its last `items` items and the `blocks` after it.
@@ -697,6 +705,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       undo: {
         ...(merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) }),
         ...(at !== undefined ? { at } : {}),
+        ...(asPage ? { page: true } : {}),
       },
       reminder: reminded,
     };
@@ -738,9 +747,25 @@ export const undoSchema = z.discriminatedUnion("kind", [
   // the last items of the list before the `blocks`.
   z
     // `at` (#1122): the blocks start there (under a heading), not at the end.
-    .object({ kind: z.literal("append"), pageId: z.uuid(), rowId: z.uuid().optional(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
-    .refine((v) => v.blocks + (v.items || 0) > 0),
+    .object({ kind: z.literal("append"), pageId: z.uuid(), rowId: z.uuid().optional(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/),
+      // The capture made the page (#2071): it goes to the trash.
+      page: z.boolean().optional() })
+    .refine((v) => v.page || v.blocks + (v.items || 0) > 0),
 ]);
+
+// Whether a page made by a capture (#2071) holds just what was captured –
+// beside the empty paragraph an editor adds after a list.
+async function onlyCaptured(pageId: string, input: { blocks: number; digest: string }) {
+  let same = false;
+  await rewriteDocument(pageId, null, "", (doc) => {
+    const children: PMNode[] = [];
+    doc.forEach((n) => children.push(n));
+    const end = contentEnd(children);
+    same = [children.length, end].some((n) => n === input.blocks && digest(children.slice(0, n)) === input.digest);
+    return null;
+  });
+  return same;
+}
 
 // A record goes to the trash (row.delete – "Rückgängig" in the trash brings
 // it back); appended blocks are removed while they are still the last ones
@@ -762,6 +787,13 @@ export async function captureUndo(user: Identity, raw: unknown) {
   const { page } = input.rowId ? await captureEntry(user, input.pageId, input.rowId) : await captureTarget(user, input.pageId);
   const rowId = input.rowId ?? null;
   if (!rowId && page.kind === "database") throw new HttpError(400, ct("Hierhin kann nicht erfasst werden.", "Cannot capture here."));
+  if (input.page) {
+    if (rowId || page.created_by !== user.id) throw new HttpError(403, ct("Keine Berechtigung für diese Seite.", "No permission for this page."));
+    // Written on since, or with pages below it: it stays.
+    if (!(await onlyCaptured(page.id, input)) || await one("SELECT 1 FROM pages WHERE parent_id=? AND deleted_at IS NULL", page.id)) return { undone: false, reason: "changed" as const };
+    await command(writer, { action: "page.delete", pageId: page.id });
+    return { undone: true };
+  }
   let undone = false;
   let publish: () => void = () => {};
   await transaction(async () => {

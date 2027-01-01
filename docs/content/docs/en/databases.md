@@ -38,10 +38,10 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 - **Open as page** (arrows at the top of the record) shows a record once as a full page, in a new tab with ++⌘/Ctrl++-click or the middle mouse button. Path, back button or arrows lead back.
 - Also at the top right: the star for favourites, **Copy link**, **Share** for only this record ([Share a single record](/sharing#share-a-single-record)), and **⋯**, with permissions, layout and **Full width** under **More** {since=0.18.0}. **Icon** (emoji, icon library in ten colours {since=0.12.4} or image) and **Cover** appear on hovering the title.
 - **Reading mode** (book icon or ++⌘ ⌥ E++) opens the text for reading only, remembered per record. As a full page, **Full width** gives the text the whole screen.
-- An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). It can be shared, bookmarked or linked with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
+- An open record has its own address (`/#page=<database>&row=<record>`, as a full page with `&full=1`). Share, bookmark or link it with `@`; back and forward work. Below the properties, **Linked from** shows the records and pages that refer or link to it.
 - **Record templates** give new records properties and content. One template can be the default for new records.
 - Select several records (checkboxes on the left) to edit, duplicate or delete up to 500 at once; the version history keeps the state before. {since=0.16.0} The checkbox in the table's header selects only the [page](/views#table) or the records loaded so far, **Select all 501** in the selection bar the rest.
-- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (a two-way link to a record deleted meanwhile is dropped). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
+- Deleted records sit in the database's trash and come back with their versions, visitor comments and reactions (without two-way links to records deleted meanwhile). Quicker right after deleting: **Undo** in the notice (or ++⌘ Z++) – also for bulk edits, drags into another column, removed dates and deleted properties.
 - **Activity** {since=0.14.3}: Above the comments are **Comments**, **Activity** and **History** {since=0.16.0}. The activity shows by day who changed what when (old→new), plus created, duplicated, moved, imported, deleted and restored – only readable properties, kept as long as the versions.
 
 {{screenshot:record-dialog-desktop}}
@@ -50,13 +50,14 @@ Below are **Your templates**: saved database templates, like your own "Notes (PA
 
 A record can hold pages of its own, such as notes and flowcharts:
 
-- **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record and opens it.
-- **Every page type** {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in the record's document is placed below the record too.
+- **Add sub-page** below the record's document (in the dialog and as a full page) creates a page below the record.
+- **Every page type** {since=0.17.1}, such as a whiteboard, folder or dashboard. What you create in its document lands there too.
 - **Adjust layout → Position of sub-pages** {since=0.11.4}: **Above the content** shows them right below the properties, before the document – everywhere, shared records too.
-- Move existing pages there with **Page actions → Move …** (database as parent, then **Below record**) or by dragging them onto the record's sub-pages or onto the record in the sidebar – several at once too.
+- **Linked records too** {since=0.18.0}: switch on **Show with the sub-pages** in a [relation's](/properties-and-formulas#relations) settings. Its records then follow the sub-pages, foldable under the property's name. They stay in their database with their own permissions; the relation decides what is listed. **Only unlinked** in the [sub-page list](/pages-and-spaces) counts too.
+- Move existing pages there with **Page actions → Move …** (database as parent, then **Below record**) or drag them onto the record's sub-pages or the record in the sidebar, several at once too.
 - In the **sidebar**, an expanded database lists the records with sub-pages and their sub-pages. The top bar shows database → record → sub-page.
-- Sub-pages follow the **record's permissions**: whoever does not see a private record does not see its sub-pages either; a read-only record makes them read-only for editors. Adding or moving pages there needs edit rights on the record.
-- **Move to trash** takes the record's sub-pages along; **restoring** brings them back, deleting for good removes them. **Move to …** another database takes them along; **Convert to page** makes them sub-pages of the new page. **Duplicate** and **Copy to …** copy only the record; copying the database includes the sub-pages.
+- Sub-pages follow the **record's permissions**: a private record hides them too, a read-only one makes them read-only for editors. Adding or moving pages there needs edit rights.
+- **Move to trash** takes the record's sub-pages along; **restoring** brings them back, deleting for good removes them. **Move to …** another database takes them along; **Convert to page** makes them sub-pages of the new page. **Duplicate** and **Copy to …** copy only the record; a copy of the database has the sub-pages.
 - Stand-in pages from an earlier Notion migration: move their sub-pages below the record, then delete them.
 
 ### Move a page into a database
@@ -76,13 +77,13 @@ A record can hold pages of its own, such as notes and flowcharts:
 
 ### Drop files onto a database {since=0.13.2}
 
-Drag files from your computer onto the empty area of a database view – or choose **Import → Files (one record each)**, also on phones {since=0.13.3}. Each file becomes a record named after it, with the file in the Files property and the default template; with several Files properties or none, Flowplan asks. {since=0.13.4} Pictures, PDFs and videos also show in the record's document. **Undo** removes the new records. It needs the right to create records.
+Drag files onto the empty area of a database view – or choose **Import → Files (one record each)**, also on phones {since=0.13.3}. Each file becomes a record named after it, with the file in the Files property and the default template; with several Files properties or none, Flowplan asks. {since=0.13.4} Pictures, PDFs and videos also show in the record's document. **Undo** removes them. It needs the right to create records.
 
 ### Turn a record into a page
 
-**Turn into page …** (record menu, **More**) takes a record out of its database and makes it a standalone document page. You need edit access to the record and write access at the target location:
+**Turn into page …** (record menu, **More**) makes a record a standalone document page. You need edit access to the record and write access at the target:
 
-- Title, icon and cover come along, the record's document becomes the page's content; files and images stay the same (they then belong to the page).
+- Title, icon and cover come along, the record's document becomes the page's content; files and images then belong to the page.
 - The properties stay as a "Property: value" list at the top of the page (also in Markdown exports); the dialog can drop them.
 - The tags from multi-selects with the [workspace's tags](/database-properties#multi-select-with-the-workspace-tags) become the page's tags.
 - Comments, text comments, tasks and versions come along; record favourites become page favourites.
@@ -94,19 +95,19 @@ To show a record elsewhere, such as on a whiteboard ([Link page](/whiteboards#im
 
 ### Copy and move records
 
-A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.18.0}. With several selected, it applies to all; the selection's bar stays while you scroll.
+A **right-click** on a record opens its menu in every view: **Open**, **Duplicate**, **Move to …**, **Copy to …**, **More** and **Move to trash**; the record's **⋯** has the same {since=0.18.0}. It applies to all selected; their bar stays while you scroll.
 
-**Copying records:** select records and choose **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). They go to the clipboard with the visible columns as header row and the values as shown.
+**Copying records:** select them, then **Copy** in the selection bar (or ++⌘/Ctrl C++ with no text selected). The clipboard gets the visible columns as header row and the values as shown.
 
-In the dialog you choose the target database in the same workspace:
+The dialog asks for the target database in the same workspace:
 
 - **Copy** creates new records – with properties, content, icon and cover. Files and images of the source database that you may see are copied too, except from the trash; references to other files keep their permissions.
-- **Move** takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the new database it gets the next number (ticket ID).
+- **Move** takes the record itself: content, comments, version history, tracked time and Git links stay with it. In the target it gets the next number (ticket ID).
 - Properties are matched **by name**, the title always to the title. Compatible types are converted (text ↔ e-mail, select ↔ multi-select, number → text …); missing select options are added. **Create missing properties in the target** adds the rest.
 - Text in a number property and further options of a single select end up below the record's text; read-restricted values are missing. {since=0.17.1}
 - Calculated values (formulas, rollups, progress, created/edited) are worked out again in the target.
 
-Dragging is quicker: **drag records by their handle (with the mouse also by the card) onto a database in the sidebar** to move them there; with <kbd>Alt</kbd> held they are copied. Flowplan saves a state of the source beforehand.
+Quicker: **drag records by their handle (with the mouse also by the card) onto a database in the sidebar** to move them; <kbd>Alt</kbd> copies. Flowplan saves a state of the source beforehand.
 
 ## Large databases
 

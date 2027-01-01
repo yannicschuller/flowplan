@@ -184,3 +184,140 @@ test("Decision matrix: a winner once every option is rated", async ({ page }) =>
   await expect(app.locator("li.winner")).toContainText("Option A");
   await expect(app).toContainText("Option A gewinnt mit 60 Prozentpunkten Vorsprung vor Option B.");
 });
+
+test("Custom calendar: an event of the database, a new one by clicking a day, both moved without a mouse", async ({ page }) => {
+  const { database, open } = await setup(page);
+  const events = await database(
+    "Ereignisse",
+    [
+      { id: "title", name: "Event", type: "text" },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
+    ],
+    [{ title: "Rat der Neun", day: 12 }],
+  );
+  const rows = async () => ((await (await page.request.get(`/api/pages/${events}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells);
+  const app = await open("custom-calendar", { events: { database: events, properties: { title: "title", day: "day", dateText: "text" } } });
+  await app.getByRole("button", { name: /Zehntage/ }).click(SLOW);
+  await expect(app.locator(".chip")).toHaveText("Rat der Neun", SLOW);
+  await app.locator('[data-focus="day-22"]').click();
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).fill("Duell <b>");
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).press("Enter");
+  await expect(app.locator(".chip").getByText("Duell <b>")).toBeVisible();
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 22, text: "3-ten of 3rd, Tethmarifrin, Jahr 1" }));
+  await app.getByRole("button", { name: "Datum von „Duell <b>“ ändern" }).press("Enter");
+  // Dates written with the week are given by weekday and week.
+  await app.getByRole("combobox", { name: "Woche", exact: true }).selectOption({ label: "4th" });
+  await app.getByRole("combobox", { name: "Wochentag", exact: true }).selectOption({ label: "10-ten" });
+  await app.getByRole("button", { name: "Datum speichern" }).press("Enter");
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Duell <b>", day: 39, text: "10-ten of 4th, Tethmarifrin, Jahr 1" }));
+  // A name for the year, as the last piece of a date.
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("button", { name: "Einem Jahr einen Namen geben" }).click();
+  await app.getByRole("textbox", { name: "Name in Zeile 1" }).fill("Jahr der Schreie");
+  await app.getByRole("textbox", { name: "Text nach Stück 4" }).fill(", ");
+  await app.getByRole("button", { name: "Stück hinzufügen" }).click();
+  await app.getByRole("combobox", { name: "Stück 5", exact: true }).selectOption({ label: "Name des Jahres" });
+  await app.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie" })).toBeVisible();
+  // An era before it: today's dates stay, the earlier one counts for itself.
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("n. R.");
+  await app.getByRole("button", { name: "Früheres Zeitalter hinzufügen" }).click();
+  await app.getByRole("textbox", { name: "Name von Zeitalter 1" }).fill("v. R.");
+  await app.getByRole("spinbutton", { name: "Erstes Jahr von Zeitalter 1" }).fill("");
+  await app.getByRole("spinbutton", { name: "Letztes Jahr von Zeitalter 1" }).fill("1");
+  await app.getByRole("button", { name: /^Speichern/ }).click();
+  await expect(app.getByRole("heading", { name: "Tethmarifrin, Jahr 1, Jahr der Schreie n. R." })).toBeVisible();
+  await app.getByRole("button", { name: "Monat davor" }).click();
+  await expect(app.getByRole("heading", { name: "Monat 15, Jahr 1, v. R." })).toBeVisible();
+  await app.getByRole("button", { name: "Monat danach" }).click();
+  // The calendar is the block's state: there after loading the page again.
+  await expect(page.getByText("Gespeichert").first()).toBeAttached(SLOW);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(app.locator(".chip")).toHaveText(["Rat der Neun", "Duell <b>"], SLOW);
+  // Added and opened: the record, for everything the calendar does not ask.
+  await app.locator('[data-focus="day-5"]').click();
+  await app.getByRole("textbox", { name: "Neues Ereignis" }).fill("Vorgeschichte");
+  await app.getByRole("button", { name: "Hinzufügen und öffnen" }).click();
+  await expect(page).toHaveURL(new RegExp(`page=${events}&row=`), SLOW);
+  await expect.poll(rows, SLOW).toContainEqual(expect.objectContaining({ title: "Vorgeschichte", day: 5 }));
+});
+
+test("Custom calendar: a date changed in the record, and a second calendar with the same settings", async ({ page }, info) => {
+  const { database, open } = await setup(page);
+  const events = await database(
+    "Ereignisse",
+    [
+      { id: "title", name: "Event", type: "text" },
+      { id: "day", name: "Day", type: "number" },
+      { id: "text", name: "Date as text", type: "text" },
+      { id: "year", name: "Year", type: "number" },
+      { id: "month", name: "Month", type: "number" },
+      { id: "week", name: "Week", type: "number" },
+      { id: "weekday", name: "Weekday", type: "number" },
+      { id: "era", name: "Era", type: "select", options: ["Andere"] },
+    ],
+    [{ title: "Rat der Neun", day: 12 }],
+  );
+  const record = async () => ((await (await page.request.get(`/api/pages/${events}`)).json()).rows as { id: string; version: number; cells: Record<string, unknown> }[])[0];
+  const cells = async () => (await record()).cells;
+  const change = async (values: Record<string, unknown>) => {
+    const { id, version } = await record();
+    await command(page, { action: "row.update", pageId: events, rowId: id, version, cells: values });
+  };
+  const app = await open("custom-calendar", { events: { database: events, properties: { title: "title", day: "day", dateText: "text", year: "year", month: "month", week: "week", weekday: "weekday", era: "era" } } });
+  await app.getByRole("button", { name: /Zehntage/ }).click(SLOW);
+  await app.getByRole("button", { name: "Einrichten" }).click();
+  await app.getByRole("textbox", { name: "Zeitalter", exact: true }).fill("n. R.");
+  await app.getByRole("button", { name: /^Speichern/ }).click();
+  // An event from before gets its numbers with a click.
+  await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
+  await expect.poll(cells, SLOW).toMatchObject({ day: 12, year: 1, month: 1, week: 2, weekday: 3, text: "3-ten of 2nd, Tethmarifrin, Jahr 1" });
+  // The select has no option with the era's name: everything else is written,
+  // and with the option the era is too.
+  const missing = app.getByText("Die verknüpfte Eigenschaft für das Zeitalter kennt „n. R.“ nicht.");
+  await expect(missing).toBeVisible(SLOW);
+  const { database: made } = await (await page.request.get(`/api/pages/${events}`)).json();
+  await command(page, { action: "database.update", pageId: events, version: made.version, fields: made.fields.map((f: Field) => (f.id === "era" ? { ...f, options: ["Andere", "n. R."] } : f)), views: made.views });
+  await app.getByRole("button", { name: "Noch einmal versuchen" }).click();
+  await expect(missing).toHaveCount(0);
+  await app.getByRole("button", { name: "Datum eintragen" }).click(SLOW);
+  await expect.poll(cells, SLOW).toMatchObject({ day: 12, era: "n. R." });
+  // Typed into the record: the event moves, the rest follows by itself, and
+  // so does the month shown, as nobody has turned the page yet.
+  await change({ month: 2, week: 4 });
+  await expect(app.getByRole("heading", { name: "Monat 2, Jahr 1" })).toBeVisible(SLOW);
+  await expect.poll(cells, SLOW).toMatchObject({ day: 72, month: 2, week: 4, weekday: 3, text: "3-ten of 4th, Monat 2, Jahr 1" });
+  await expect(app.locator(".chip")).toHaveText("Rat der Neun");
+  // A date the calendar does not have changes nothing, and is said.
+  await change({ month: 16 });
+  await expect(app.getByText("Das Datum im Eintrag „Rat der Neun“ gibt es nicht.")).toBeVisible(SLOW);
+  await expect(app.locator(".chip")).toHaveText("Rat der Neun");
+  await change({ month: 2 });
+  await expect(app.getByText("Das Datum im Eintrag „Rat der Neun“ gibt es nicht.")).toHaveCount(0, SLOW);
+
+  // The block duplicated: its settings and the story's today come along, and
+  // from then on each has its own.
+  if (info.project.name !== "desktop") return;
+  await app.locator('[data-focus="day-41"]').click();
+  await app.getByRole("button", { name: "Als Heute der Geschichte setzen" }).click();
+  await expect(app.getByRole("button", { name: "Heute", exact: true })).toBeVisible();
+  await page.locator(".document-editor .flowlet-block").hover({ position: { x: 20, y: 5 } });
+  await page.getByRole("button", { name: "Blockaktionen: pluginBlock" }).click();
+  await page.getByRole("menuitem", { name: "Duplizieren" }).click();
+  const frames = page.locator(".document-editor .flowlet-block iframe.plugin-block-frame");
+  await expect(frames).toHaveCount(2, SLOW);
+  const second = frames.nth(1).contentFrame().locator("#app");
+  await expect(second.getByRole("button", { name: "Heute", exact: true })).toBeVisible(SLOW);
+  const era = (app: typeof second) => app.getByRole("textbox", { name: "Zeitalter", exact: true });
+  await second.getByRole("button", { name: "Einrichten" }).click();
+  await expect(era(second)).toHaveValue("n. R.");
+  await era(second).fill("anders");
+  await second.getByRole("button", { name: /^Speichern/ }).click();
+  await expect(era(second)).toHaveCount(0);
+  const first = frames.nth(0).contentFrame().locator("#app");
+  await first.getByRole("button", { name: "Einrichten" }).click();
+  await expect(era(first)).toHaveValue("n. R.");
+});

@@ -35,20 +35,21 @@ The top right shows where the capture goes. You can choose:
 | a **database** | a new record; its default template applies, shorthand fills its properties |
 | a **journal** | appended to **today's entry** – if the day does not exist yet, Flowplan creates it |
 | a **page** | appended at its end, as a paragraph or a task – into the task list it ends with {since=0.14.3} |
+| a **book** or **chapter** | a [new page](/library#capture-into-a-book) {since=0.18.0} |
 | an existing **record** | the same in its text, found by title (server 0.17.1, next app) |
 
-The list only shows where you may write. Recently used targets come first; per profile the app starts with the last one.
+The list only shows where you may write, recent targets first; per profile the app starts with the last one.
 
 > [!NOTE]
 > **End-to-end encrypted spaces are not in the list.** The server cannot write into them, and the capture window has no keys. The list says how many pages are missing for that reason. For those, capture in the Flowplan window. Journals behind a PIN are left out too.
 
 **As a task** turns the first line into an open task, assigned to you or to the person from the text. It shows up at once under **My tasks**.
 
-It gets **no due date of its own** – only a date in the text (`today`, `tomorrow 3pm`) makes it due, shown as a **📅 Due** chip. Targets ticked before keep making tasks, no longer due today. {since=0.14.2}
+It gets **no due date of its own** – only a date in the text (`today`, `tomorrow 3pm`) makes it due, shown as a **📅 Due** chip. {since=0.14.2}
 
 The app remembers **As a task** per target, shown by *(remembered)*: tick it once for the journal and every capture there is a task until you untick it.
 
-Everything you capture into your own page **Tasks** of My tasks is a task, with the box ticked or not. There the box is ticked and greyed out, with *(always here)*. {since=0.12.5}
+Everything you capture into your own page **Tasks** of My tasks is a task: the box there is ticked and greyed out, with *(always here)*. {since=0.12.5}
 
 ## Shorthand in the text
 

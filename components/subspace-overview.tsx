@@ -37,11 +37,13 @@ import {
   spaceAncestors,
   spaceDescendants,
   SUBSPACE_DEPTH,
+  subspaceHash,
   wikiLists,
   type CardFields,
   type ListSort,
   type Overview,
 } from "@/lib/subspace-tree";
+import { libraryHash } from "@/lib/library";
 import type { Page, Space } from "@/lib/types";
 
 type Props = {
@@ -235,7 +237,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
                     <section key={child.id} className="subspace-card" aria-label={child.name}>
                       <a
                         className="subspace-card-head"
-                        href={`#space/${child.id}`}
+                        href={`#${child.library ? libraryHash(child.id) : subspaceHash(child.id)}`}
                         onClick={(e) => {
                           e.preventDefault();
                           onOpenSpace(child.id);

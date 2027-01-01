@@ -478,11 +478,13 @@
   .ux-table thead {
     display: none;
   }
+  /* The details in two columns, at the same place on every card. */
   .ux-table tr {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
+    justify-items: start;
     gap: 6px 12px;
     padding: 12px 52px 12px 48px;
     border-top: 1px solid var(--border);
@@ -532,7 +534,16 @@
     height: 18px;
   }
   .ux-table td.who {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  /* A badge goes below a name it leaves no room for. */
+  .ux-table .admin-who strong {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .ux-table .ux-name {
+    max-width: 100%;
   }
   .ux-table .admin-who small {
     font-size: var(--text-sm);
@@ -679,6 +690,10 @@
   margin-top: 6px;
   font-size: var(--text-sm);
 }
+/* No place for a dot that is not there: nothing lines up with it here. */
+.ux-drawer-who .presence:not(.presence-active) > i {
+  display: none;
+}
 .admin-user-note {
   margin: 12px 20px 0;
   padding: 10px 14px;
@@ -767,6 +782,11 @@
 .ux-row-text :is(strong, label) {
   font-size: var(--text-md);
   font-weight: 550;
+}
+/* A name beside its control, not a field's label above it. */
+.ux-row-text label {
+  display: block;
+  margin: 0;
 }
 .ux-row-text small {
   color: var(--secondary);
@@ -893,11 +913,47 @@
   .ux-drawer-head {
     padding-top: 8px;
   }
-  .ux-row-item {
-    flex-wrap: wrap;
+  .ux-facts {
+    gap: 16px;
+    padding: 18px 20px;
   }
-  .ux-row-control {
+  .ux-block {
+    padding-block: 18px;
+  }
+  .ux-rows {
+    padding-block: 6px;
+  }
+  /* A row: name and control on one line, the explanation below them over the
+     whole width – beside the control it was a narrow column of many lines. */
+  .ux-row-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(62%);
+    gap: 6px 14px;
+    padding: 12px 0;
+  }
+  .ux-row-text {
+    display: contents;
+  }
+  .ux-row-text > :is(strong, label) {
+    align-self: center;
+    min-width: 0;
+  }
+  .ux-row-text > small {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    line-height: 1.45;
+  }
+  .ux-row-item > :not(.ux-row-text) {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
     max-width: 100%;
+  }
+  /* A field that opened in the row, or several badges: below everything. */
+  .ux-row-item:is(.wide, :has(> .ux-row-control > .admin-user-badges)) > :not(.ux-row-text) {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: stretch;
   }
   .modal.ux-drawer :is(.button, .number-field input, .fp-select) {
     min-height: 44px;
