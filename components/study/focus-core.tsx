@@ -251,8 +251,12 @@ export function FocusSession({
     [menuOpen, setMenuOpen] = useState(false),
     sheetMenu = useMedia(SHEET_MEDIA),
     // The scratchpad (#812): open until closed, blank with every card.
-    [scratch, setScratch] = useState(false);
-  const busy = useRef(false),
+    [scratch, setScratch] = useState(false),
+    [undoTurn, setUndoTurn] = useState(0);
+  const busy = useRef<false | "save" | "undo">(false),
+    // Undo asked for while a rating or an action is still being saved: done
+    // as soon as it is (`undoTurn`), not dropped.
+    undoSoon = useRef(false),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
     backRef = useRef<HTMLDivElement>(null),
@@ -400,7 +404,7 @@ export function FocusSession({
   const rate = useCallback(
     async (rating: StudyRating) => {
       if (!shown?.revealed || busy.current || !deck) return;
-      busy.current = true;
+      busy.current = "save";
       const state = timer.current;
       const durationMs = Math.min(MAX_DURATION, Math.round(state.spent + (state.since === null ? 0 : performance.now() - state.since)));
       try {
@@ -427,9 +431,11 @@ export function FocusSession({
           setQueue(queue.slice(1));
         } else await load();
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
         busy.current = false;
+        if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, deck, queue, show, load, t],
@@ -444,7 +450,7 @@ export function FocusSession({
         setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
         return;
       }
-      busy.current = true;
+      busy.current = "save";
       try {
         const answer = await actions.run(shown.card, request);
         if (answer.deck) {
@@ -463,7 +469,10 @@ export function FocusSession({
           due: t("Fälligkeit festgelegt.", "Due date set."),
         };
         if (!LEAVES.has(request.op) || !answer.id || !queue.length) setAnnounce(said[request.op]);
-        if (!answer.id) return;
+        if (!answer.id) {
+          undoSoon.current = false;
+          return;
+        }
         setHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
         if (request.op === "flag") {
           setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
@@ -476,17 +485,24 @@ export function FocusSession({
           } else await load();
         }
       } catch (e) {
+        undoSoon.current = false;
         setError((e as Error).message);
       } finally {
         busy.current = false;
+        if (undoSoon.current) setUndoTurn((n) => n + 1);
       }
     },
     [shown, queue, show, load, t],
   );
   const undo = useCallback(async () => {
+    if (busy.current) {
+      if (busy.current === "save") undoSoon.current = true;
+      return;
+    }
+    undoSoon.current = false;
     const last = history.at(-1);
-    if (!last || busy.current) return;
-    busy.current = true;
+    if (!last) return;
+    busy.current = "undo";
     if (last.action) {
       const undone = t("Letzte Aktion rückgängig gemacht.", "Last action undone.");
       try {
@@ -530,6 +546,9 @@ export function FocusSession({
       busy.current = false;
     }
   }, [history, shown, phase, show, t]);
+  useEffect(() => {
+    if (undoSoon.current && !busy.current) void undo();
+  }, [undoTurn, undo]);
   // Keys win over the app's shortcuts while the session is open. Renewed with
   // the card shown, not a moment later: a quick Z takes back what is seen.
   const actions = backend.actions;

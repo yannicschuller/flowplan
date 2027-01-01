@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Lernen: „Z“ direkt nach einer Wertung nimmt sie zurück, auch wenn sie noch gespeichert wird. Bisher ging der Tastendruck verloren.",
+  "en": "Studying: “Z” right after a rating takes it back, even while it is still being saved. Before, the key press was lost.",
+  "fr": "Révision : « Z » juste après une évaluation l’annule, même pendant son enregistrement. Auparavant, la touche était ignorée.",
+  "zh": "学习：评分后立即按“Z”可撤销，即使评分仍在保存中。此前这次按键会被忽略。",
+  "issues": [
+    2081
+  ]
+}
