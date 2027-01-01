@@ -2266,9 +2266,14 @@ async function handlePOST(
       // Counted against the person's minutes (#817); the browser's length is
       // booked only when the service does not say how long it was.
       const seconds = Number(data.get("seconds"));
-      return NextResponse.json(
-        await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),
-      );
+      const words = (signal: AbortSignal) =>
+        transcribe(file, file instanceof File ? file.name : undefined, { user, signal, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) });
+      // Turned into text after the answer (lib/transcribe-job.ts).
+      if (data.get("job") === "1") {
+        const { launchTranscription } = await import("@/lib/transcribe-job");
+        return NextResponse.json({ job: await launchTranscription(user, words, (task) => after(task), req.signal) }, { status: 202 });
+      }
+      return NextResponse.json(await words(req.signal));
     }
     // Web clipper: the readable text of an article (server-side, SSRF-safe).
     if (path.length === 1 && path[0] === "clip") {
