@@ -161,6 +161,16 @@ test("the start checks size, fields, the number of open uploads and their bytes"
   await startUpload(randomUUID(), { purpose: "upload", name: "d", size: MB, type: "", fields: {} }, limits());
 });
 
+test("an archive on its way to be restored leaves room for the person's other uploads", async () => {
+  const user = randomUUID();
+  const restore = { purpose: "import" as const, name: "backup.zip", size: 1500 * MB, type: "", fields: { target: "archive" } };
+  await startUpload(user, restore, limits(2048 * MB));
+  await startUpload(user, { purpose: "upload", name: "a", size: 90 * MB, type: "", fields: {} }, limits());
+  assert.equal(await status(startUpload(user, { ...restore, size: 2000 * MB }, { ...limits(2048 * MB), maxOpenBytes: 3000 * MB })), 413);
+  // Named so, a file to store still counts with the others.
+  assert.equal(await status(startUpload(user, { purpose: "upload", name: "b", size: 120 * MB, type: "", fields: { target: "archive" } }, { ...limits(), maxBytes: 200 * MB })), 413);
+});
+
 // Parallel starts of one person take turns (a lock per person): they cannot
 // all pass the count of open uploads and their bytes.
 for (const mode of ["disk", "bucket"] as const)
