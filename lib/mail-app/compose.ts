@@ -26,9 +26,9 @@ export function composeBody(kind: "new" | "reply" | "forward", account: Signatur
   return `${start}\n\n${sig ? `${sig}\n\n` : ""}${quoted}\n`;
 }
 
-// How long after the last save a draft is saved again: it goes up whole each
-// time, and the account's connection is taken meanwhile. Nothing up to 1 MB
-// of attachments, then 30 to 60 seconds.
+// How long after a save with this much attached a draft is saved again: it
+// goes up whole each time, and the account's connection is taken meanwhile.
+// Nothing up to 1 MB, then 30 to 60 seconds.
 export function autosaveGap(attachmentBytes: number): number {
   const mb = attachmentBytes / (1 << 20);
   return mb <= 1 ? 0 : Math.min(60_000, 30_000 + mb * 2_000);

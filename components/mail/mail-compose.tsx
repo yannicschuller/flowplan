@@ -268,9 +268,9 @@ export function MailCompose({
   const settled = useRef(false);
   const failure = useRef<unknown>(null);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
-  // On its way to "Entwürfe" now, and when the last save ended.
+  // On its way to "Entwürfe" now, and when it may go there again by itself.
   const storing = useRef(false);
-  const storedAt = useRef(0);
+  const againAt = useRef(0);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
@@ -395,7 +395,7 @@ export function MailCompose({
         setSavedAt(null);
       }
       storing.current = false;
-      storedAt.current = Date.now();
+      againAt.current = Date.now() + autosaveGap(current.attachments.reduce((n, a) => n + a.content.length, 0));
     });
     return savingRef.current;
   };
@@ -404,7 +404,7 @@ export function MailCompose({
     let timer: ReturnType<typeof setTimeout>;
     const saveIn = (ms: number) => {
       timer = setTimeout(() => {
-        const left = storing.current ? gap : storedAt.current + gap - Date.now();
+        const left = storing.current ? 4000 : againAt.current - Date.now();
         if (left > 0) saveIn(left);
         else void saveDraft();
       }, ms);

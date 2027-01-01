@@ -46,11 +46,11 @@ let close: () => Promise<void> = async () => {};
 afterEach(() => close());
 async function writing(t: import("node:test").TestContext, attachment: number, takes = 0) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1e12 });
-  const saves: { at: number; text: string }[] = [];
+  const saves: { at: number; text: string; files: number }[] = [];
   let now = 0;
   Object.assign(runtime, {
-    saveDraft: async (_account: string, message: { text: string }) => {
-      saves.push({ at: now, text: message.text });
+    saveDraft: async (_account: string, message: { text: string; attachments?: unknown[] }) => {
+      saves.push({ at: now, text: message.text, files: message.attachments?.length ?? 0 });
       if (takes) await new Promise((done) => setTimeout(done, takes * 1000));
       return { folder: "Drafts", uid: saves.length };
     },
@@ -72,6 +72,13 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
       Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value")!.set!.call(area, text);
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
+  const attach = (bytes: number) =>
+    act(async () => {
+      const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
+      Object.defineProperty(input, "files", { value: [new File([new Uint8Array(bytes)], "plan.zip")], configurable: true });
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((done) => setImmediate(done));
+    });
   const seconds = async (n: number) => {
     for (let i = 0; i < n; i++) {
       now++;
@@ -90,7 +97,7 @@ async function writing(t: import("node:test").TestContext, attachment: number, t
     window.dispatchEvent(event);
     return !event.defaultPrevented;
   };
-  return { saves, type, seconds, keepTyping, leaves, host };
+  return { saves, type, attach, seconds, keepTyping, leaves };
 }
 
 test("how long a draft waits, by its attachments", () => {
@@ -122,14 +129,25 @@ test("with large ones once a minute at most, with the newest text, and the brows
   assert.equal(leaves(), true);
 });
 
+test("the first time with a large file it does not wait", async (t) => {
+  const { saves, type, seconds, attach } = await writing(t, 0);
+  await type("Text");
+  await seconds(5);
+  await attach(20 * MB);
+  await seconds(5);
+  assert.deepEqual(saves.map((s) => s.files), [0, 1]);
+});
+
 test("closed or put in the background: saved at once", async (t) => {
-  const { saves, type } = await writing(t, 20 * MB);
+  const { saves, type, seconds } = await writing(t, 20 * MB);
   await type("eins");
   Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
   await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
   Reflect.deleteProperty(document, "visibilityState");
   assert.deepEqual(saves.map((s) => s.text.trim()), ["eins"]);
   await type("zwei");
+  await seconds(20);
+  assert.equal(saves.length, 1, "otherwise it waits");
   await close();
   assert.deepEqual(saves.map((s) => s.text.trim()), ["eins", "zwei"]);
 });
