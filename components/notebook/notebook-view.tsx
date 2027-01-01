@@ -1411,11 +1411,11 @@ export default function NotebookView({
                   style={{ width, aspectRatio: `${size.width} / ${size.height}` }}
                 >
                   {sheet.background ? (
-                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} text={!sheet.tapes?.some((tape) => !revealed.has(tape.id))} />
+                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} keep={!index} text={!sheet.tapes?.some((tape) => !revealed.has(tape.id))} />
                   ) : (
                     <>
                       <PaperSvg layout={look.layout!} />
-                      {look.layout?.image && <PaperImageLayer image={look.layout.image} size={size} width={width} eager={index < 2} />}
+                      {look.layout?.image && <PaperImageLayer image={look.layout.image} size={size} width={width} eager={index < 2} keep={!index} />}
                     </>
                   )}
                   <InkLayer

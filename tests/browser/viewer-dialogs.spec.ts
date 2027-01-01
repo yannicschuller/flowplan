@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { linkedPdf } from "../helpers/pdf-links";
 import { stlCube } from "../helpers/model-fixtures";
@@ -222,6 +222,21 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
   // Opened at a page: the viewer shows that page.
   await openFrom(page, "flowplan:pdf", urls["Lang.pdf"], "Lang.pdf", { page: 6 });
   await expect(viewer).toContainText("Seite 6 von 8", { timeout: 20_000 });
+
+  // Only pages near the visible area hold their pixels; the place of the
+  // others stays, and back at them they are drawn again.
+  const drawn = (canvas: Locator) => canvas.evaluate((c: HTMLCanvasElement) => c.width);
+  await area.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(() => drawn(first), { timeout: 15_000 }).toBeGreaterThan(300);
+  const before = await first.boundingBox();
+  const height = await area.evaluate((el) => el.scrollHeight);
+  await area.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect.poll(() => drawn(last), { timeout: 15_000 }).toBeGreaterThan(300);
+  await expect.poll(() => drawn(first)).toBe(0);
+  expect(await area.evaluate((el) => el.scrollHeight)).toBe(height);
+  await area.evaluate((el) => el.scrollTo(0, 0));
+  await expect.poll(() => drawn(first), { timeout: 15_000 }).toBeGreaterThan(300);
+  expect(await first.boundingBox()).toEqual(before);
 });
 
 // A record in the centre (on phones: any record) is a modal dialog; a viewer

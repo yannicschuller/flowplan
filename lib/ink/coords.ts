@@ -24,11 +24,18 @@ export function pageToClient(x: number, y: number, rect: Rect, page: PageSize) {
   return { x: rect.left + (x * rect.width) / (page.width || 1), y: rect.top + (y * rect.height) / (page.height || 1) };
 }
 
+// A canvas larger than this stays blank on older iPads (4096 × 4096), and one
+// page would take more than 64 MB.
+export const MAX_CANVAS_PIXELS = 16_000_000;
+
 // The size of a canvas showing the page `cssWidth` wide: device pixels, at
-// most `maxRatio` per CSS pixel (as the PDF pages are drawn).
+// most `maxRatio` per CSS pixel (as the PDF pages are drawn) and never more
+// than MAX_CANVAS_PIXELS; `ratio` is what comes out.
 export function canvasSize(page: PageSize, cssWidth: number, dpr: number, maxRatio = 2) {
-  const ratio = Math.min(dpr || 1, maxRatio);
-  const scale = pageScale(page, cssWidth) * ratio;
+  const fit = pageScale(page, cssWidth);
+  const pixels = page.width * page.height * fit * fit;
+  const ratio = Math.min(dpr || 1, maxRatio, pixels > 0 ? Math.sqrt(MAX_CANVAS_PIXELS / pixels) : Infinity);
+  const scale = fit * ratio;
   return { width: Math.floor(page.width * scale), height: Math.floor(page.height * scale), scale, ratio };
 }
 // Page units ↔ device pixels of such a canvas (zoom and pixel ratio).

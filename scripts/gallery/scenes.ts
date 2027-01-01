@@ -2050,7 +2050,7 @@ const fileVersionScenes: Scene[] = [
     id: "file-version-viewer",
     group: "Dialogs",
     title: "PDF viewer with annotations and versions",
-    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "components/pdf-links.tsx"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (viewer)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
@@ -2062,7 +2062,7 @@ const fileVersionScenes: Scene[] = [
     id: "pdf-side-panel",
     group: "Dialogs",
     title: "PDF side panel with annotations",
-    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "app/side-panel.css"],
+    covers: ["components/pdf-panel.tsx", "components/pdf-annotations.tsx", "components/pdf-canvas.ts", "app/side-panel.css"],
     steps: async (page, ctx) => {
       await versionedPdf(page, ctx, "Offers (side panel)", true);
       await page.getByRole("link", { name: "Offer kitchen.pdf" }).click({ button: "right" });

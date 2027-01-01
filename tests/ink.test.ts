@@ -9,6 +9,7 @@ import { samplePdf } from "./helpers/pdf";
 import {
   applyMatrix,
   canvasSize,
+  MAX_CANVAS_PIXELS,
   clientToPage,
   deviceToPage,
   pageToClient,
@@ -70,6 +71,11 @@ test("page units ↔ device pixels of a canvas at zoom and device pixel ratio", 
   // Ratios above 2 are drawn at 2 (as the PDF pages); 1 when unknown.
   assert.equal(canvasSize(page, 900, 3).ratio, 2);
   assert.equal(canvasSize(page, 300, 0).scale, 0.5);
+  // Zoomed in so far that a tablet would show nothing: less sharp, the same page.
+  const large = canvasSize(page, 2700, 2);
+  assert.ok(large.width * large.height <= MAX_CANVAS_PIXELS && large.width * large.height > MAX_CANVAS_PIXELS * 0.99, `${large.width} × ${large.height}`);
+  assert.ok(Math.abs(large.height / large.width - 800 / 600) < 0.001);
+  assert.ok(Math.abs(large.scale - (2700 / 600) * large.ratio) < 1e-9);
   // The same point at another zoom: same page units.
   const a = deviceToPage(...(Object.values(pageToDevice(55.5, 70.25, page, 450, 1.5)) as [number, number]), page, 450, 1.5);
   assert.deepEqual(a, { x: 55.5, y: 70.25 });
