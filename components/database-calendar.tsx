@@ -26,6 +26,8 @@ import {
 } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import { useMedia } from "./use-media";
+import { barColor, timelineColorField } from "@/lib/timeline-groups";
+import { tagByName, useTagOptions } from "./tag-options-context";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { nextHourSlot, type HourSlot } from "@/lib/menu-keys";
 import { dragCursor, usePointerDrag } from "./pointer-drag";
@@ -288,9 +290,22 @@ export default function DatabaseCalendar({
   // all-day rows carry data-day).
   const [touchTarget, setTouchTarget] = useState<string | null>(null);
   const startDrag = usePointerDrag();
-  const tinted = (row: Row) => (colorOf?.(row) ? " calendar-tinted" : "");
+  // "Farbe nach" (#2093): the option's colour, as on its chip; else the
+  // entry's own colour.
+  const colorField = timelineColorField(fields, view.calendar?.colorField);
+  const { tags } = useTagOptions();
+  const optionTint = (row: Row) => barColor(colorField, row, (name) => tagByName(tags, name).color);
+  // Its name in the tooltip: the colour alone says nothing to some.
+  const optionName = (row: Row) => {
+    const text = colorField && cellText(row.cells[colorField.id]);
+    return text ? ` · ${colorField.name}: ${text}` : "";
+  };
+  const tinted = (row: Row) => {
+    const option = optionTint(row);
+    return option ? ` calendar-option opt-${option}` : colorOf?.(row) ? " calendar-tinted" : "";
+  };
   const tint = (row: Row) => {
-    const color = colorOf?.(row);
+    const color = optionTint(row) ? undefined : colorOf?.(row);
     return color ? ({ "--swatch": color } as CSSProperties) : undefined;
   };
   const dayAt = (x: number, y: number) =>
@@ -634,7 +649,7 @@ export default function DatabaseCalendar({
           }
           title={
             range
-              ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}`
+              ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}${optionName(row)}`
               : title(row)
           }
           // By touch a month cell's entry is held and moved itself (#1569: no
@@ -1171,11 +1186,11 @@ export default function DatabaseCalendar({
                         >
                           <button
                             className="calendar-all-day-label"
-                            aria-label={planOn(day.date) ? addTo(day.date)!.label : undefined}
+                            aria-label={planOn(day.date) ? `${t("Ganztägig", "All day")}: ${addTo(day.date)!.label}` : undefined}
                             disabled={(!canEdit && !planOn(day.date)) || busy}
                             onClick={addTo(day.date)?.run}
                           >
-                            {t("Ganztägig", "All day")}{canEdit || planOn(day.date) ? " +" : ""}
+                            {t("Ganztägig", "All day")}{(canEdit || planOn(day.date)) && <span aria-hidden> +</span>}
                           </button>
                           {rows
                             .filter((r) => {
@@ -1327,7 +1342,7 @@ export default function DatabaseCalendar({
                                 <button
                                   className="calendar-time-body"
                                   aria-disabled={busy}
-                                  title={label}
+                                  title={label + optionName(actual)}
                                   style={{
                                     touchAction: movable(actual) ? "none" : "auto",
                                   }}

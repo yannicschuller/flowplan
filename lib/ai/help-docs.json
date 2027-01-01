@@ -21273,14 +21273,15 @@
    "anchor": "kalender",
    "paragraphs": [
     "Monat, Woche und Tag nach einem Datumsfeld.",
-    "– Woche und Tag zeigen ein Stundenraster mit Ganztagszeile und nebeneinander angeordneten Überschneidungen.",
-    "– Die Wochenübersicht zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy in zwei Spalten, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}",
+    "– Woche und Tag zeigen ein Stundenraster mit Ganztagszeile, Überschneidungen nebeneinander.",
+    "– Die Wochenübersicht zeigt die Tage als große Felder ohne Stundenraster: erst ganztägige Einträge, dann nach Uhrzeit. Auf dem Handy zweispaltig, das achte Feld ist der erste Tag der Folgewoche. {since=0.17.1}",
     "– Kalenderwochen zeigt die Wochennummern: ab Montag nach ISO 8601, ab Sonntag ist die Woche mit dem 1. Januar die erste. {since=0.17.1}",
+    "– Farbe nach (Ansichtseinstellungen → Allgemein) zeigt Einträge in der Farbe ihrer Option, etwa eine pro Person. {since=0.18.0}",
     "– Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.",
     "– Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; Esc bricht ab. Mit der Tastatur verschiebt Alt ←/→ einen fokussierten Eintrag um einen Tag, Alt ↑/↓ in der Monatsansicht um eine Woche.",
     "– Klick auf eine Stunde legt einen Termin an, Ganztägig + einen ganztägigen.",
-    "– Jede Ansicht hat eine eigene Zeitzone; ohne Einstellung gilt die des Browsers. Weicht sie von der deines Geräts ab, steht sie unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
-    "– Wochenbeginn (Montag oder Sonntag) lässt sich pro Ansicht festlegen; ohne Einstellung folgt er der Sprache der lesenden Person – Sonntag in English (US), sonst Montag.",
+    "– Jede Ansicht hat eine eigene Zeitzone, zunächst die des Browsers. Eine abweichende steht unter der Kopfzeile; sonst öffnet Zeitzone bei den Optionen das Feld. {since=0.11.0}",
+    "– Wochenbeginn (Montag oder Sonntag) gilt pro Ansicht; ohne Einstellung folgt er deiner Sprache: Sonntag in English (US), sonst Montag.",
     "– Tastatur: Alt ↑/↓ verschiebt um 15 Minuten, Alt ←/→ um einen Tag. Pfeiltasten wechseln die Stunde, Enter legt einen Termin an. {since=0.18.0}",
     "– Auf dem Smartphone {since=0.11.0}: Das Symbol neben dem Monat (Kalenderoptionen) öffnet Ansicht, Datum und die übrigen Optionen. Tippe auf einen Tag, um seine Einträge darunter zu sehen, mit Griff ⋮⋮ zum Verschieben und + Neu. Die Woche zeigt drei Tage auf einmal und lässt sich seitlich wischen."
    ]
@@ -44345,15 +44346,16 @@
    "paragraphs": [
     "Month, week and day by a date field.",
     "– Week and day show an hourly grid with an all-day row and overlaps side by side.",
-    "– The Week overview shows the days as large cells without an hour grid: all-day records first, then those with a time. On phones in two columns, the eighth cell being the next week's first day. {since=0.17.1}",
+    "– The Week overview shows the days as large cells without an hour grid: all-day records first, then those with a time. Two columns on phones, the eighth cell being the next week's first day. {since=0.17.1}",
     "– Week numbers shows the calendar weeks: from Monday by ISO 8601, from Sunday week 1 is the one with 1 January. {since=0.17.1}",
-    "– Move appointments in 15-minute steps, extend or shorten them at their edges.",
-    "– Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
+    "– Colour by (view settings → General) shows records in their option's colour, e.g. one per person. {since=0.18.0}",
+    "– Move appointments in 15-minute steps, resize them at their edges.",
+    "– Drag whole-day entries (month view and all-day row) to another day, on touch devices after a short hold {since=0.16.1}; Esc cancels. With the keyboard, Alt ←/→ moves a focused entry by one day, Alt ↑/↓ in the month view by one week.",
     "– A click on an hour creates an appointment, All day + an all-day record.",
-    "– Every view has its own time zone, by default the browser's. When it differs from your device's, it shows below the header; otherwise it is in the options. {since=0.11.0}",
-    "– The week start (Monday or Sunday) can be set per view; by default it follows the reader's language – Sunday in English (US), Monday otherwise.",
+    "– Every view has its own time zone, by default the browser's. A differing one shows below the header; otherwise it is in the options. {since=0.11.0}",
+    "– The week start (Monday or Sunday) is set per view; by default it follows your language: Sunday in English (US), else Monday.",
     "– Keyboard: Alt ↑/↓ moves by 15 minutes, Alt ←/→ by one day. Arrow keys change the hour, Enter creates an appointment. {since=0.18.0}",
-    "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens view, date and the other options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
+    "– On a phone {since=0.11.0}: the icon beside the month (Calendar options) opens the options. Tap a day to see its records below, with the ⋮⋮ handle to move them and + New. The week shows three days at a time and swipes sideways."
    ]
   },
   {

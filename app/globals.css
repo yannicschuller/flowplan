@@ -4987,6 +4987,8 @@ button.check-display {
   max-height: 73px;
 }
 .calendar-all-day-label {
+  min-width: 24px;
+  min-height: 24px;
   font-size: var(--badge-text);
   color: var(--muted);
   padding: 2px 0;
@@ -7216,6 +7218,30 @@ kbd.shortcut-badge {
 }
 .calendar-grid.compact .calendar-tinted {
   border-left-width: 2px;
+}
+/* "Farbe nach" (#2093): the entry in its option's colour, as the option's
+   chip (app/option-colors.css). In dark the fill is translucent: it lies on
+   the page colour, so the hour lines do not show through. */
+.calendar-option,
+.calendar-overview .calendar-chip.calendar-option {
+  background: linear-gradient(var(--opt-bg), var(--opt-bg)) var(--bg);
+  color: var(--opt-fg);
+}
+[data-theme="dark"] .calendar-option {
+  --opt-fg: #f4f4f6;
+}
+.calendar-overview .calendar-chip.timed.calendar-option {
+  border-left-color: color-mix(in srgb, var(--opt-fg) 45%, var(--opt-bg));
+}
+.calendar-option :is(.calendar-event, .calendar-agenda-event, .calendar-time-body),
+.calendar-option :is(.calendar-event-time, .calendar-time-body span, .calendar-drag, .calendar-edit),
+.calendar-overview .calendar-chip.calendar-option :is(.calendar-event, .calendar-event-time) {
+  background: none;
+  color: inherit;
+}
+.calendar-time-event.calendar-option,
+.public-calendar-entry.occurrence.calendar-option {
+  border-color: color-mix(in srgb, var(--opt-fg) 30%, transparent);
 }
 .relation-links {
   display: inline-flex;
