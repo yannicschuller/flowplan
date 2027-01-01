@@ -5444,8 +5444,13 @@ function DatabaseViewBody({
       // A long table draws only a part of its rows (#1417).
       let next = rowBeside(boardRef.current, row, by);
       if (next === undefined) {
-        const rows = drawnRows();
-        next = rows[rows.indexOf(row) + by];
+        const beside = () => {
+          const rows = drawnRows();
+          return rows[rows.indexOf(row) + by];
+        };
+        if (by > 0) drawGroup(row, false);
+        next = beside();
+        if (by < 0 && next && drawGroup(next, true)) next = beside();
       }
       if (next) toRow(next, column);
       else if (by > 0 || !focusHeading(row.closest("table")!, column)) return;
@@ -5481,10 +5486,20 @@ function DatabaseViewBody({
     toRow(first, cell.cellIndex);
   }
   const drawnRows = () => [...(boardRef.current?.querySelectorAll<HTMLElement>("tr[data-row-id]") || [])];
+  // A group draws its records in steps (MoreRows): from `row`, the last one
+  // drawn, the keys go on to the next step, and from below to its real end.
+  const drawGroup = (row: HTMLElement, whole: boolean) => {
+    const key = row.dataset.rowGroup;
+    if (key === undefined || !row.nextElementSibling?.matches(".more-rows-row")) return false;
+    flushSync(() => setGroupLimits((l) => ({ ...l, [key]: whole ? Number.MAX_SAFE_INTEGER : (l[key] ?? ROW_STEP) + ROW_STEP })));
+    return true;
+  };
   const endOfTable = (last: boolean) => {
     // Drawn in steps (MoreRows): the last row needs all of them.
     if (last && !virtual && !grouped && shown.length > rowLimit) flushSync(() => setRowLimit(shown.length));
-    return endRow(boardRef.current, last) ?? drawnRows().at(last ? -1 : 0);
+    const end = () => endRow(boardRef.current, last) ?? drawnRows().at(last ? -1 : 0);
+    const row = end();
+    return last && row && drawGroup(row, true) ? end() : row;
   };
   // The docked record follows the row.
   function toRow(row: HTMLElement, column: number) {

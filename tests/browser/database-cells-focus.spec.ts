@@ -255,6 +255,30 @@ test("Ctrl+End reaches the last record of a table drawn in steps (#2033)", async
   await expect(open(1)).toBeFocused();
 });
 
+test("the arrow keys go through every record of a group drawn in steps (#2081)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "A keyboard.");
+  const { db, command } = await setup(
+    page,
+    "Lange Gruppen 2081",
+    [{ id: "title", name: "Name", type: "text" }, { id: "status", name: "Status", type: "select", options: ["Offen", "Fertig"] }],
+    [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], groupBy: "status" }],
+  );
+  await command({ action: "profile.onboarded" });
+  await command({ action: "rows.import", pageId: db.id, rows: Array.from({ length: 232 }, (_, i) => ({ title: `Zeile ${i + 1}`, status: i < 230 ? "Offen" : "Fertig" })) });
+  await page.goto(`/#page=${db.id}`);
+  const open = (n: number) => page.getByRole("button", { name: `Eintrag öffnen: Zeile ${n}`, exact: true });
+  await expect(open(100)).toBeVisible({ timeout: 30_000 });
+  await expect(open(101)).toHaveCount(0);
+  await open(100).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(open(101)).toBeFocused();
+  // From below: the group's last record, not the last one drawn.
+  await open(231).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(open(230)).toBeFocused();
+  await expect(open(230)).toBeInViewport();
+});
+
 test("the file upload of a table cell works with the keyboard (#712)", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "Cell clicks with a pointer on wide screens.");
   const { db, command, rows } = await setup(page, "Dateien 712", [
