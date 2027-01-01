@@ -146,13 +146,15 @@ function unlocked(key: CryptoKey) {
   // next time the holder is here and unlocked.
   void syncEmergencyKeys().catch(() => {});
 }
+// Only this error is about what was typed: the keys may also not have loaded.
+export class WrongPassphrase extends Error {}
 export async function unlock(passphrase: string) {
   const identity = await knownIdentity();
   if (!identity) throw new Error(t("Die Verschlüsselung ist noch nicht eingerichtet.", "Encryption is not set up yet."));
   try {
     unlocked(await e2ee.importPrivateKey(await e2ee.unwrapWithPassphrase(identity.wrappedPrivate, passphrase)));
   } catch (error) {
-    if (error instanceof e2ee.DecryptError) throw new Error(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
+    if (error instanceof e2ee.DecryptError) throw new WrongPassphrase(t("Die Passphrase stimmt nicht.", "The passphrase is wrong."));
     throw error;
   }
 }

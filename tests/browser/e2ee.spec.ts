@@ -135,6 +135,8 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await unlock.getByLabel("Passphrase").fill("falsch falsch falsch");
   await unlock.getByRole("button", { name: "Entsperren" }).click();
   await expect(unlock.getByRole("alert")).toHaveText(/Passphrase stimmt nicht/, { timeout: 20000 });
+  await expect(unlock.getByLabel("Passphrase")).toBeFocused();
+  await expect(unlock.getByLabel("Passphrase")).toHaveAccessibleDescription(/Passphrase stimmt nicht/);
   await unlock.getByLabel("Passphrase").fill("bob sein langer satz");
   await unlock.getByRole("button", { name: "Entsperren" }).click();
   const editorB = bob.page.locator(".e2ee-editor");
@@ -216,6 +218,21 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   expect(titled.title_cipher).toMatch(/^\{"v":1,"d":"/);
   expect(titled.title_cipher.includes(MARKER)).toBe(false);
 
+  // The keys do not load: that is not the passphrase's fault (#2081).
+  await alice.page.route("**/api/e2ee/identity", (route) => route.abort("connectionreset"));
+  await alice.page.reload();
+  await alice.page.getByTitle("Seite in Notizen hinzufügen").click();
+  await newPage.getByLabel("Name").fill("Ohne Verbindung");
+  await newPage.getByRole("button", { name: "Seite erstellen" }).click();
+  const unlockA = alice.page.getByRole("dialog", { name: "Verschlüsselte Bereiche entsperren" });
+  await unlockA.getByLabel("Passphrase").fill("alice ihr langer satz");
+  await unlockA.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(unlockA.locator("#e2ee-unlock-error")).toBeVisible();
+  await expect(unlockA.getByLabel("Passphrase")).not.toHaveAttribute("aria-invalid", "true");
+  await alice.page.unroute("**/api/e2ee/identity");
+  await unlockA.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(unlockA).toBeHidden({ timeout: 20000 });
+
   // Locking forgets the keys in this tab.
   await bob.page.goto(`${origin}/#settings/account`);
   await bob.page.getByRole("button", { name: "Jetzt sperren" }).click();
@@ -257,6 +274,8 @@ test("a new passphrase is typed twice, a new recovery key counts only once it is
   await change.getByLabel("Passphrase wiederholen").fill("dora ihr neuer sazt");
   await change.getByRole("button", { name: "Ändern", exact: true }).click();
   await expect(change.getByText("Die Passphrasen stimmen nicht überein.")).toBeVisible();
+  await expect(change.getByLabel("Passphrase wiederholen")).toBeFocused();
+  await expect(change.getByLabel("Passphrase wiederholen")).toHaveAccessibleDescription("Die Passphrasen stimmen nicht überein.");
   expect(keys()).toEqual(before);
   await page.keyboard.press("Escape");
   await expect(change).toHaveCount(0);

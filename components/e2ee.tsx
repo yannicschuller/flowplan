@@ -36,6 +36,7 @@ import {
   setAutoLockMinutes,
   unlock,
   useE2ee,
+  WrongPassphrase,
   type IdentityChange,
   type SpaceInfo,
 } from "./e2ee-store";
@@ -258,12 +259,13 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     [recovery, setRecovery] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const field = useRef<HTMLInputElement>(null);
-  // The passphrase was wrong or, a new one, too short.
-  const [wrong, setWrong] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // The field the message is about: the passphrase was wrong or, a new one,
+  // too short, or the repeated one differs. Without a connection neither.
+  const [wrong, setWrong] = useState<"passphrase" | "repeat" | null>(null);
   const [change, changeDialog] = useIdentityChange();
   useEffect(() => {
-    setWrong(false);
+    setWrong(null);
   }, [open, mode]);
   useEffect(() => {
     if (!open) {
@@ -278,31 +280,31 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     <>
       <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
         <form
+          ref={form}
           method="post"
           action="/api/auth/no-script"
           className="e2ee-form"
           onSubmit={async (e) => {
             e.preventDefault();
-            const short = mode === "recovery" && passphrase.length < MIN_PASSPHRASE;
-            setWrong(false);
+            let field = mode === "passphrase" ? null : passphrase.length < MIN_PASSPHRASE ? ("passphrase" as const) : passphrase !== repeat ? ("repeat" as const) : null;
+            setWrong(null);
             setBusy(true);
             setError("");
             try {
               if (mode === "passphrase") await unlock(passphrase);
               else {
-                if (short)
+                if (field === "passphrase")
                   throw new Error(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
-                if (passphrase !== repeat) throw new Error(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+                if (field) throw new Error(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
                 await recover(recovery, passphrase, change);
               }
               onClose();
               onDone?.();
             } catch (err) {
               setError((err as Error).message);
-              if (mode === "passphrase" || short) {
-                setWrong(true);
-                field.current?.focus();
-              }
+              if (err instanceof WrongPassphrase) field = "passphrase";
+              setWrong(field);
+              if (field) form.current?.querySelector<HTMLInputElement>(`[data-field="${field}"]`)?.focus();
             } finally {
               setBusy(false);
             }
@@ -317,8 +319,8 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
           <label>
             {mode === "passphrase" ? t("Passphrase", "Passphrase") : t("Neue Passphrase", "New passphrase")}
             <PasswordInput
-              ref={field}
-              {...invalid("e2ee-unlock-error", wrong)}
+              data-field="passphrase"
+              {...invalid("e2ee-unlock-error", wrong === "passphrase")}
               autoFocus={mode === "passphrase"}
               autoComplete={mode === "passphrase" ? "current-password" : "new-password"}
               value={passphrase}
@@ -329,7 +331,7 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
           {mode === "recovery" && (
             <label>
               {t("Passphrase wiederholen", "Repeat passphrase")}
-              <PasswordInput autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+              <PasswordInput data-field="repeat" {...invalid("e2ee-unlock-error", wrong === "repeat")} autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
             </label>
           )}
           <p className="muted">
@@ -644,6 +646,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     [current, setCurrent] = useState(""),
     [next, setNext] = useState(""),
     [repeat, setRepeat] = useState(""),
+    [wrong, setWrong] = useState<{ field: "next" | "repeat"; text: string } | null>(null),
     [prepared, setPrepared] = useState<Awaited<ReturnType<typeof prepareRecoveryKey>> | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -656,6 +659,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
     setCurrent("");
     setNext("");
     setRepeat("");
+    setWrong(null);
     setPrepared(null);
   };
   // Closed after the new key was shown: whoever wrote it down has to know.
@@ -745,8 +749,14 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           className="e2ee-form"
           onSubmit={(e) => {
             e.preventDefault();
-            if (next.length < MIN_PASSPHRASE) return onError(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
-            if (next !== repeat) return onError(t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match."));
+            const problem =
+              next.length < MIN_PASSPHRASE
+                ? { field: "next" as const, text: t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`) }
+                : next !== repeat
+                  ? { field: "repeat" as const, text: t("Die Passphrasen stimmen nicht überein.", "The passphrases do not match.") }
+                  : null;
+            setWrong(problem);
+            if (problem) return e.currentTarget.querySelector<HTMLInputElement>(`[data-field="${problem.field}"]`)?.focus();
             void act(async () => {
               await changePassphrase(current, next, change);
               setMessage(t("Die Passphrase wurde geändert.", "The passphrase was changed."));
@@ -760,12 +770,13 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           </label>
           <label>
             {t("Neue Passphrase", "New passphrase")}
-            <PasswordInput autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
+            <PasswordInput data-field="next" {...invalid("e2ee-change-error", wrong?.field === "next")} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
           </label>
           <label>
             {t("Passphrase wiederholen", "Repeat passphrase")}
-            <PasswordInput autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+            <PasswordInput data-field="repeat" {...invalid("e2ee-change-error", wrong?.field === "repeat")} autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
           </label>
+          {wrong && <p id="e2ee-change-error" className="form-error" role="alert">{wrong.text}</p>}
           <button className="button primary" disabled={busy}>
             {t("Ändern", "Change")}
           </button>
