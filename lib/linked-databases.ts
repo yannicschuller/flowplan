@@ -338,6 +338,12 @@ export async function mutateLinkedDatabase(
         throw new HttpError(400, "Eigenschaften bitte in der Quelldatenbank ändern.");
       result = await command(user, { ...(await checkedMutation(user, context.source, d.fields, mutation)), pageId: context.source.id }, true);
     }
+    // The record's version after it, as every other change of one record
+    // answers (lib/api.ts command()): its next change carries it.
+    if (mutation.action === "row.move" || mutation.action === "row.schedule") {
+      const changed = await one<{ version: number }>("SELECT version FROM rows WHERE id=?", String(mutation.rowId));
+      if (changed) result = { ...(result as object), rowVersion: changed.version };
+    }
     const stored = rowId
       ? (await one<{ state: Uint8Array }>(
           "SELECT state FROM row_documents WHERE row_id=?",

@@ -435,8 +435,10 @@ test("linked calendars use independent time zones and protect source and embed v
   await assert.rejects(async () => await act({ ...(await input()), sourceVersion: 0 }), /Datenquelle/);
   await assert.rejects(async () => await act(await input(), viewer), /Berechtigung/);
   await run("UPDATE pages SET locked=1 WHERE id=?", host);
-  await act(await input());
+  const moved = await act(await input());
   assert.equal((await rows(f.pid))[0].cells.start, "2026-03-29T12:00:00Z");
+  // The record's version after it, for its next change.
+  assert.equal(moved.result.rowVersion, (await rows(f.pid))[0].version);
   assert.equal((await database(f.pid)).views[0].calendar?.timeZone, "Europe/Berlin");
   await run("UPDATE pages SET locked=1 WHERE id=?", f.pid);
   await assert.rejects(async () => await act(await input()), /schreibgeschützt/);
