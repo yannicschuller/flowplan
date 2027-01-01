@@ -199,6 +199,7 @@
 /* Free content in a group (a list, an embedded control). */
 .sd-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
   padding: 12px 16px;

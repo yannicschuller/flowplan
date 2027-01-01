@@ -327,7 +327,10 @@ async function main() {
     // fields (the "mm/dd/yyyy" of <input type="date">) in the language of
     // the browser itself, which on Linux comes from the process locale.
     const launch = async () => {
-      const launched = await launchChromium({ env: { ...process.env, ...LANGUAGE.processEnv } });
+      // Sandboxed frames (Flowlets) in the page's own process: in one of their
+      // own they take the emulated pixel density twice, and a phone's picture
+      // shows them at half their width.
+      const launched = await launchChromium({ args: ["--disable-site-isolation-trials"], env: { ...process.env, ...LANGUAGE.processEnv } });
       if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}. Run \`npx playwright install chromium\`.`);
       return launched.browser as Browser;
     };

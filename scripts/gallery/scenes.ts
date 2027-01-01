@@ -4621,7 +4621,7 @@ const pages: Scene[] = [
       await loaded(page);
     },
   },
-  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], steps: loaded },
+  { id: "journal", group: "Pages", title: "Journal", path: (c) => `#page=${c.ids.journalId}`, covers: ["components/journal-view.tsx", "components/journal-day.ts"], realTime: true, steps: loaded },
   { id: "notebook", group: "Pages", title: "Notebook", path: (c) => `#page=${c.ids.notebookId}`, steps: loaded },
   { id: "dashboard", group: "Pages", title: "Dashboard", path: (c) => `#page=${c.ids.dashboardId}`, steps: loaded },
   { id: "workflow", group: "Pages", title: "Workflow", path: (c) => `#page=${c.ids.workflowId}`, covers: ["components/workflow/start.tsx", "components/workflow/workflow-view.tsx"], steps: loaded },
@@ -9078,6 +9078,8 @@ const whiteboardScenes: Scene[] = [
   },
 ];
 
+// On the real day: opening a journal creates today's page, and the server
+// takes no day but its own.
 const journalScenes: Scene[] = [
   {
     id: "journal-today",
@@ -9110,6 +9112,7 @@ const journalScenes: Scene[] = [
     title: "Journal settings",
     path: (c) => `#page=${c.ids.journalId}`,
     covers: ["components/journal-parts.tsx"],
+    realTime: true,
     steps: async (page) => {
       await button(page, "Set up journal").click();
       await waitDialog(page, "Set up journal");
@@ -9217,6 +9220,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Journal settings: days",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await button(page, "Set up journal").click();
       await waitDialog(page, "Set up journal");
@@ -9230,6 +9234,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Review",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await button(page, "Review").click();
       await waitDialog(page, "Review");
@@ -9240,6 +9245,7 @@ const journalScenes: Scene[] = [
     group: "Journal",
     title: "Journal as a calendar",
     path: (c) => `#page=${c.ids.journalId}`,
+    realTime: true,
     steps: async (page) => {
       await page.getByRole("group", { name: "Display" }).getByRole("button", { name: "Calendar" }).click();
     },
