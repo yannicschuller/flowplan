@@ -45353,9 +45353,11 @@ label.ws-search input {
 .notebook-menu button:disabled {
   opacity: var(--disabled-opacity);
 }
-/* A tablet's menu; phones show a sheet. */
+/* A tablet's menus, a sheet's (components/notebook/sheet-menu.tsx) as well;
+   phones show a sheet from the bottom. */
 @media (pointer: coarse) {
-  .notebook-menu button {
+  .notebook-menu button,
+  .notebook-view .record-menu .dropdown-item {
     min-height: var(--control-touch);
   }
 }

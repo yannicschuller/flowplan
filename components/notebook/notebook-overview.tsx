@@ -13,7 +13,7 @@
 //  - the menu of each sheet, and the tab "Inhalt" (notebook-outline.tsx).
 // Pure helpers: lib/notebook-organize-model.ts.
 import { haptic } from "@/lib/haptics";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowsDownUp,
   BookmarkSimple,
@@ -40,6 +40,7 @@ import type { Paper, PaperLayout } from "@/lib/notebook-paper";
 import type { NotebookSheet } from "@/lib/notebook";
 import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { NotebookOutline } from "./notebook-outline";
+import { sheetMenuAt, type SheetMenuAt } from "./sheet-menu";
 import { shortcutLetter } from "@/lib/keymap";
 import { useBackLayer } from "../use-back-layer";
 
@@ -91,7 +92,7 @@ export function NotebookOverview({
   onTab: (tab: "pages" | "outline") => void;
   actions: OverviewActions;
   // The menu of one sheet (the same as in the side strip).
-  sheetMenu: (sheet: NotebookSheet, index: number, close: () => void, opener?: RefObject<HTMLElement | null>) => React.ReactNode;
+  sheetMenu: (at: SheetMenuAt, close: () => void) => React.ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -244,8 +245,9 @@ export function NotebookOverview({
       setSelected(new Set(shown.map((s) => s.id)));
     } else if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && canEdit && !selecting) {
       event.preventDefault();
-      opener.current = event.currentTarget as HTMLElement;
-      setMenu(sheet.id);
+      const cell = event.currentTarget as HTMLElement;
+      const button = cell.closest(".notebook-cell")?.querySelector<HTMLElement>(".notebook-menu-anchor button");
+      if (button) setMenu(sheetMenuAt(sheet.id, button, cell));
     }
   };
 
@@ -296,8 +298,7 @@ export function NotebookOverview({
   };
   const onPointerDown = (event: React.PointerEvent, sheet: NotebookSheet) => {
     if (!canReorder || (event.pointerType === "mouse" && event.button !== 0)) return;
-    // The tools, and the sheet of their menu on phones.
-    if (!event.currentTarget.contains(event.target as Node) || (event.target as Element).closest(".notebook-cell-tools")) return;
+    if ((event.target as Element).closest(".notebook-cell-tools")) return;
     endPress();
     const p: Press = { pointer: event.pointerId, sheet: sheet.id, x: event.clientX, y: event.clientY, type: event.pointerType, timer: null };
     if (event.pointerType !== "mouse")
@@ -369,15 +370,14 @@ export function NotebookOverview({
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
 
   // ---- Menus ----
-  const [menu, setMenu] = useState<string | null>(null);
-  // What opened it (its button, or the sheet with the menu key).
-  const opener = useRef<HTMLElement | null>(null);
+  const [menu, setMenu] = useState<SheetMenuAt | null>(null);
   useBackLayer(true, onClose);
-  // Escape: the menu, then the selection, then the overview.
+  // Escape: the menu (by itself while the focus is in it: a second level
+  // closes alone), then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if ((event.target as HTMLElement | null)?.closest?.("[role=dialog]:not(.notebook-overview)")) return;
+      if ((event.target as HTMLElement | null)?.closest?.("[role=dialog]:not(.notebook-overview), [role=menu]")) return;
       event.stopPropagation();
       if (menu) setMenu(null);
       else if (selecting) endSelection();
@@ -488,15 +488,11 @@ export function NotebookOverview({
                   tabIndex={i === focus ? 0 : -1}
                   aria-label={t(`Aktionen für Blatt ${index + 1}`, `Actions for sheet ${index + 1}`)}
                   aria-haspopup="menu"
-                  aria-expanded={menu === sheet.id}
-                  onClick={(e) => {
-                    opener.current = e.currentTarget;
-                    setMenu(menu === sheet.id ? null : sheet.id);
-                  }}
+                  aria-expanded={menu?.sheet === sheet.id}
+                  onClick={(e) => setMenu(menu?.sheet === sheet.id ? null : sheetMenuAt(sheet.id, e.currentTarget))}
                 >
                   <DotsThreeVertical size={16} weight="bold" />
                 </button>
-                {menu === sheet.id && sheetMenu(sheet, index, () => setMenu(null), opener)}
               </div>
             )}
           </div>
@@ -678,6 +674,7 @@ export function NotebookOverview({
           </button>
         </form>
       )}
+      {menu && sheetMenu(menu, () => setMenu(null))}
     </section>
   );
 }

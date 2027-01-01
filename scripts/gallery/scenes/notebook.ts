@@ -8,7 +8,7 @@ import type { StickerEntry, TemplateEntry } from "../../../lib/notebook-library"
 import type { NotebookTape } from "../../../lib/notebook-organize-model";
 import type { PaperOverride } from "../../../lib/notebook-paper";
 import { FIXED_TIME } from "../../../tests/visual/shared";
-import { button, dialog, documentReady, loaded, menuEntry, waitDialog } from "../helpers";
+import { button, dialog, documentReady, loaded, menuEntry, secondLevel, waitDialog } from "../helpers";
 import type { Scene, SceneContext } from "../types";
 
 // Notebooks, ink, presenting a page and meetings on a page.
@@ -204,10 +204,10 @@ async function sheetStrip(page: Page) {
   await strip.waitFor();
   return strip;
 }
-// An entry of a sheet's ⋮ menu in the strip.
+// A sheet's ⋮ menu in the strip, and an entry of it.
 async function sheetAction(page: Page, sheet: number, name?: string) {
   await button(await sheetStrip(page), `Actions for sheet ${sheet}`).click();
-  if (name) await page.getByRole("menuitem", { name, exact: true }).click();
+  if (name) await menuEntry(page, name);
 }
 async function moreAction(page: Page, name: string) {
   await button(controls(page), "More actions").click();
@@ -402,11 +402,37 @@ export const notebookScenes: Scene[] = [
     id: "notebook-sheet-menu",
     group: "Documents & editor",
     title: "Notebook – the menu of a sheet",
-    covers: ["components/notebook/notebook-view.tsx", "components/notebook/sheet-thumb.tsx", "components/ink/ink-toolbar.tsx"],
+    covers: ["components/notebook/notebook-view.tsx", "components/notebook/sheet-menu.tsx", "components/notebook/sheet-thumb.tsx", "components/ink/ink-toolbar.tsx"],
     steps: async (page, ctx) => {
       await biology(page, ctx);
       await sheetAction(page, 2);
+      await page.getByRole("menuitem", { name: "Duplicate" }).waitFor();
+    },
+  },
+  // The rarer entries (#2099).
+  {
+    id: "notebook-sheet-menu-more",
+    group: "Documents & editor",
+    title: "Notebook – the menu of a sheet, More",
+    covers: ["components/notebook/sheet-menu.tsx"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await sheetAction(page, 2);
+      await secondLevel(page);
       await page.getByRole("menuitem", { name: "Mark page as a chapter …" }).waitFor();
+    },
+  },
+  {
+    id: "notebook-overview-menu",
+    group: "Documents & editor",
+    title: "Notebook – all sheets, the menu of one",
+    covers: ["components/notebook/notebook-overview.tsx", "components/notebook/sheet-menu.tsx"],
+    steps: async (page, ctx) => {
+      await biology(page, ctx);
+      await button(controls(page), "All sheets and contents").click();
+      const overview = dialog(page, "Page overview");
+      await button(overview, "Actions for sheet 2").click();
+      await page.getByRole("menuitem", { name: "Duplicate" }).waitFor();
     },
   },
   {

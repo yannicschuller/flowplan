@@ -159,6 +159,56 @@ test("the notebook's menus by keyboard: arrows, Escape, and the ink tools keep s
   }
 });
 
+test("a sheet's menu: about eight entries, the rarer ones under \"Mehr\", deleting last", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The phone's sheet is below.");
+  const { create, command } = await setup(page);
+  const id = await create(`Heft Menü ${Date.now()}`, "notebook");
+  await command({ action: "notebook.sheet.add", pageId: id, count: 1 });
+  await openNotebook(page, id, 2);
+  const thumbs = page.getByRole("navigation", { name: "Seitenübersicht" });
+  if (!(await thumbs.isVisible())) await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();
+  const button = thumbs.getByRole("button", { name: "Aktionen für Blatt 1" });
+  const menu = page.getByRole("menu", { name: "Blatt 1", exact: true });
+  const level = page.getByRole("menu", { name: "Mehr", exact: true });
+  const entry = (name: string) => menu.getByRole("menuitem", { name, exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Als Lesezeichen", "Umbenennen …", "Neues Blatt danach", "Duplizieren", "Nach oben", "Nach unten", "Mehr", "Löschen"]);
+  await expect(entry("Löschen")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("End");
+  await expect(entry("Löschen")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(entry("Mehr")).toBeFocused();
+
+  // Right or Enter into the second level, Left or Escape out of it alone.
+  await page.keyboard.press("ArrowRight");
+  await expect(level.getByRole("menuitem")).toHaveText(["Seite als Kapitel markieren …", "Link einfügen …", "PDF davor einfügen …", "PDF danach einfügen …", "Papier ändern …", "In anderes Notizbuch …"]);
+  await expect(level.getByRole("menuitem").first()).toBeFocused();
+  for (const [back, again] of [["ArrowLeft", "Enter"], ["Escape", "ArrowRight"]]) {
+    await page.keyboard.press(back);
+    await expect(level).toHaveCount(0);
+    await expect(entry("Mehr")).toBeFocused();
+    await page.keyboard.press(again);
+    await expect(level.getByRole("menuitem").first()).toBeFocused();
+  }
+  // After the dialog of an entry the focus is at the sheet's button again.
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Seite als Kapitel markieren" });
+  await expect(dialog.getByLabel("Titel des Kapitels")).toBeFocused();
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  // The button opens it under itself, and closes it when pressed again.
+  await button.click();
+  await expect(menu).toBeVisible();
+  const [at, box] = [(await button.boundingBox())!, (await menu.boundingBox())!];
+  expect(box.y).toBeGreaterThanOrEqual(at.y + at.height);
+  await button.click();
+  await expect(menu).toHaveCount(0);
+});
+
 test("a PDF becomes a notebook: one sheet per page, ink on top, exported again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "One run is enough.");
   const { create } = await setup(page);
@@ -200,6 +250,7 @@ test("a PDF becomes a notebook: one sheet per page, ink on top, exported again",
   // A second PDF goes in front of the first sheet; the written sheet keeps its ink.
   await thumbs.getByRole("button", { name: "Aktionen für Blatt 1" }).click();
   const front = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Mehr", exact: true }).click();
   await page.getByRole("menuitem", { name: "PDF davor einfügen …" }).click();
   await (await front).setFiles({ name: "Deckblatt.pdf", mimeType: "application/pdf", buffer: samplePdf(["Deckblatt", "Inhalt"]) });
   await expect(page.locator(".notebook-sheet")).toHaveCount(5, { timeout: 20_000 });
@@ -456,6 +507,14 @@ test("notebooks on the phone: sheets fit the width, the overview opens over them
   const menu = page.getByRole("dialog", { name: "Blatt 1" });
   await isSheet(menu);
   expect((await menu.getByRole("menuitem", { name: "Duplizieren" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(menu.getByRole("menuitem", { name: "Löschen", exact: true })).toBeInViewport({ ratio: 1 });
+  // The rarer entries take the sheet's place, with a way back.
+  await menu.getByRole("menuitem", { name: "Mehr …" }).tap();
+  const level = page.getByRole("dialog", { name: "Mehr", exact: true });
+  await isSheet(level);
+  await expect(level.getByRole("menuitem", { name: "Papier ändern …" })).toBeVisible();
+  await level.getByRole("menuitem", { name: "Zurück", exact: true }).tap();
+  await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeVisible();
   await beside();
   await expect(menu).toHaveCount(0);
   await page.getByRole("toolbar", { name: "Notizbuch" }).getByRole("button", { name: "Seitenübersicht" }).click();

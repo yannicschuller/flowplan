@@ -263,10 +263,17 @@ test("notebook: the overview's tools are in the Tab order, the menu key opens a 
   await expect(first.locator(".notebook-cell-mark")).toHaveAttribute("tabindex", "0");
   await expect(overview.locator('.notebook-cell[data-index="1"] .notebook-cell-mark')).toHaveAttribute("tabindex", "-1");
   await page.keyboard.press("Shift+F10");
-  const menu = overview.getByRole("menu");
+  const menu = overview.getByRole("menu", { name: "Blatt 1", exact: true });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
-  // Escape closes the menu only.
+  // Escape closes the second level alone, then the menu only.
+  const more = menu.getByRole("menuitem", { name: "Mehr", exact: true });
+  await more.press("ArrowRight");
+  const level = overview.getByRole("menu", { name: "Mehr", exact: true });
+  await expect(level.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(level).toHaveCount(0);
+  await expect(more).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(overview).toBeVisible();

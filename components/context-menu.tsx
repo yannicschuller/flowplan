@@ -45,7 +45,10 @@ export function MenuShortcut({ combo }: { combo: string }) {
 // one would look to it as if someone had gone there.
 // `above`: the top of the button that opened it below itself (`y`). Without
 // room there the menu stands above the button instead of over it.
-type ContextMenuProps = { x: number; y: number; above?: number; label: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean };
+// `button`: that button, where pressing it again closes the menu: the press
+// is not one beside the menu, which would close it before the click opens it
+// again.
+type ContextMenuProps = { x: number; y: number; above?: number; button?: HTMLElement; label: string; items: ContextMenuItem[]; onClose: () => void; onlyOpener?: boolean };
 
 // A small menu at the pointer (right-click, a long press): on phones the
 // one sheet of dialogs and menus (#1354) – the same items as rows, the
@@ -65,7 +68,7 @@ export function ContextMenu(props: ContextMenuProps) {
 // click elsewhere close it. The focus goes back to where it was, unless the
 // chosen entry or the caller moved it. A second level opens on pointing at
 // its entry, a click, Right or Enter; Left and Escape close it alone.
-function FloatingContextMenu({ x, y, above, label, items, onClose, onlyOpener }: ContextMenuProps) {
+function FloatingContextMenu({ x, y, above, button, label, items, onClose, onlyOpener }: ContextMenuProps) {
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -78,7 +81,7 @@ function FloatingContextMenu({ x, y, above, label, items, onClose, onlyOpener }:
     // Scrolling closes the menu – not the layout settling right after opening.
     const opened = Date.now();
     const scrolled = (e: Event) => Date.now() - opened > 300 && !root.current?.contains(e.target as Node) && shut();
-    const away = (e: Event) => !root.current?.contains(e.target as Node) && shut();
+    const away = (e: Event) => !root.current?.contains(e.target as Node) && !button?.contains(e.target as Node) && shut();
     // Not the Escape that closed the second level (React listens on the
     // document as well, so stopping it there is not enough).
     const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && shut();
@@ -132,6 +135,13 @@ function FloatingContextMenu({ x, y, above, label, items, onClose, onlyOpener }:
   const left = Math.max(8 + safe.left, Math.min(x, (typeof window === "undefined" ? 1200 : window.innerWidth) - 240 - safe.right));
   const top = Math.max(8 + safe.top, Math.min(y, (typeof window === "undefined" ? 800 : window.innerHeight) - height - 16 - safe.bottom));
   const at = above !== undefined && top < y && above - height > 8 + safe.top ? { left, bottom: window.innerHeight - above } : { left, top };
+  // Rows taller than reckoned (44 px for a finger): up, until the last one,
+  // which deletes, is inside the window.
+  useLayoutEffect(() => {
+    const el = menu.current!,
+      bottom = window.innerHeight - 8 - safeInsets().bottom;
+    if (el.style.top && el.offsetTop + el.offsetHeight > bottom) el.style.top = `${Math.max(8 + safeInsets().top, bottom - el.offsetHeight)}px`;
+  });
   const rows = (list: ContextMenuItem[], first: boolean) =>
     list.map((item, index) =>
       item === "separator" ? (
