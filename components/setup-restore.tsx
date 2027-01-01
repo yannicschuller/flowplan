@@ -4,15 +4,17 @@
 // an S3 bucket or SFTP server, with the key when it is encrypted. Only
 // offered while the instance has no account; the setup link's token (when
 // FLOWPLAN_SETUP_TOKEN is set) goes along with every request.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CheckCircle, CloudArrowDown, ShieldCheck, SpinnerGap, UploadSimple } from "@phosphor-icons/react";
 import { jsonPost, serverJson } from "@/lib/server-fetch";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { formatDateTime } from "@/lib/clock";
 import type { RestoreProgress, RestoreResult } from "@/lib/setup-restore";
+import { choiceKeys } from "./choice-keys";
+import { FileButton } from "./file-button";
 import { useT } from "./i18n";
-import { PasswordInput } from "./password-input";
+import { PasswordField } from "./password-input";
 import { counted } from "@/lib/counted";
 
 type Source = "file" | "s3" | "sftp";
@@ -23,6 +25,7 @@ const size = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} G
 export function SetupRestore({ onCancel }: { onCancel: () => void }) {
   const t = useT();
   const [source, setSource] = useState<Source>("file");
+  const tabsId = useId();
   const [key, setKey] = useState("");
   const [askKey, setAskKey] = useState(false);
   const [error, setError] = useState("");
@@ -219,7 +222,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           {error}
         </div>
       )}
-      <div className="setup-restore-tabs" role="tablist" aria-label={t("Woher die Sicherung kommt", "Where the backup comes from")}>
+      <div className="setup-restore-tabs" role="tablist" aria-label={t("Woher die Sicherung kommt", "Where the backup comes from")} onKeyDown={choiceKeys}>
         {(
           [
             ["file", t("Datei", "File")],
@@ -231,7 +234,10 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
             key={value}
             type="button"
             role="tab"
+            id={`${tabsId}-${value}`}
+            aria-controls={`${tabsId}-panel`}
             aria-selected={source === value}
+            tabIndex={source === value ? 0 : -1}
             className={source === value ? "active" : ""}
             disabled={busy}
             onClick={() => {
@@ -243,35 +249,23 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           </button>
         ))}
       </div>
-      <label className={askKey ? "setup-restore-key asked" : "setup-restore-key"}>
-        {askKey ? t("Schlüssel der Sicherung", "Key of the backup") : t("Schlüssel, falls verschlüsselt (optional)", "Key if encrypted (optional)")}
-        <PasswordInput
-          ref={keyInput}
-          autoComplete="off"
-          spellCheck={false}
-          value={key}
-          onChange={(e) => setKey(e.currentTarget.value)}
-          placeholder="FLOWPLAN_ENCRYPTION_KEY"
-          disabled={busy}
-        />
-      </label>
+      <PasswordField
+        groupClass={askKey ? "setup-restore-key asked" : "setup-restore-key"}
+        label={askKey ? t("Schlüssel der Sicherung", "Key of the backup") : t("Schlüssel, falls verschlüsselt (optional)", "Key if encrypted (optional)")}
+        ref={keyInput}
+        autoComplete="off"
+        spellCheck={false}
+        value={key}
+        onChange={(e) => setKey(e.currentTarget.value)}
+        placeholder="FLOWPLAN_ENCRYPTION_KEY"
+        disabled={busy}
+      />
+      <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${source}`}>
       {source === "file" ? (
-        <label className={`button primary wide file-label${busy ? " disabled" : ""}`}>
+        <FileButton className="button primary wide" accept=".sqlite,.dump,.enc,.zip,application/zip,application/octet-stream" inputLabel={t("Sicherung hochladen", "Upload backup")} disabled={busy} onFiles={([file]) => upload(file)}>
           {busy ? <SpinnerGap className="spin" aria-hidden /> : <UploadSimple size={18} aria-hidden />}
           {busy ? t("Läuft …", "Working …") : t("Sicherung auswählen", "Choose backup")}
-          <input
-            type="file"
-            accept=".sqlite,.dump,.enc,.zip,application/zip,application/octet-stream"
-            hidden
-            aria-label={t("Sicherung hochladen", "Upload backup")}
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              if (file) upload(file);
-            }}
-          />
-        </label>
+        </FileButton>
       ) : (
         <form method="post" action="/api/auth/no-script" className="login-form setup-restore-form" onSubmit={remote} key={source}>
           {source === "s3" ? (
@@ -298,10 +292,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
                 {t("Zugangsschlüssel (Access Key ID)", "Access key ID")}
                 <input name="accessKeyId" required autoComplete="off" spellCheck={false} />
               </label>
-              <label>
-                {t("Geheimer Schlüssel", "Secret access key")}
-                <PasswordInput name="secretAccessKey" required autoComplete="off" />
-              </label>
+              <PasswordField label={t("Geheimer Schlüssel", "Secret access key")} name="secretAccessKey" required autoComplete="off" />
             </>
           ) : (
             <>
@@ -319,20 +310,14 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
                 {t("Benutzer", "User")}
                 <input name="username" required autoComplete="off" spellCheck={false} />
               </label>
-              <label>
-                {t("Passwort", "Password")}
-                <PasswordInput name="password" autoComplete="off" />
-              </label>
+              <PasswordField label={t("Passwort", "Password")} name="password" autoComplete="off" />
               <details>
                 <summary>{t("Stattdessen mit privatem Schlüssel", "With a private key instead")}</summary>
                 <label>
                   {t("Privater Schlüssel", "Private key")}
                   <textarea name="privateKey" rows={3} spellCheck={false} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" />
                 </label>
-                <label>
-                  {t("Passphrase (optional)", "Passphrase (optional)")}
-                  <PasswordInput name="passphrase" autoComplete="off" />
-                </label>
+                <PasswordField label={t("Passphrase (optional)", "Passphrase (optional)")} name="passphrase" autoComplete="off" />
               </details>
               <label>
                 {t("Ordner auf dem Server", "Folder on the server")}
@@ -359,6 +344,7 @@ export function SetupRestore({ onCancel }: { onCancel: () => void }) {
           </button>
         </form>
       )}
+      </div>
       {(uploaded || running) && (
         <div className="move-progress">
           <div className="move-progress-head">

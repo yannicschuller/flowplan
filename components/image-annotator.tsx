@@ -41,6 +41,8 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
+import { colorName } from "@/lib/color-names";
 import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction, palmLikely, penOnlySetting, samples, stylusTouch } from "@/lib/stylus";
 import { FRAME_VIEW, distance, frameZoom, framePan, framePinch, midpoint, pinchFactor, resizeView, settleView, wheelFactor, type FrameView, type XY } from "@/lib/pinch-zoom";
 import { MARKUP_ZOOM, clampView, imageToScreen, pixelScale, screenToImage, stepView, wheelPan } from "@/lib/image-markup-view";
@@ -73,8 +75,7 @@ import {
   type Shape,
 } from "@/lib/image-markup-edit";
 import { Modal } from "./ui";
-import { useToolbarKeys } from "./toolbar-keys";
-import { shortcutLetter } from "@/lib/keymap";
+import { shortcutLetter, singleKeyOff, singleKeysOn } from "@/lib/keymap";
 
 export { parseShapes, shapeHit, type Shape };
 type Tool = "select" | "pen" | "marker" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
@@ -189,7 +190,6 @@ export function ImageAnnotator({
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  const toolbarKeys = useToolbarKeys<HTMLDivElement>();
   // Markings are drawn on the original; an image without one is its own.
   const base = original || src;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -849,6 +849,7 @@ export function ImageAnnotator({
           return;
         }
       }
+      if (singleKeyOff(event)) return;
       if (event.key === "+" || event.key === "=") zoomBy(1);
       else if (event.key === "-" || event.key === "−") zoomBy(-1);
       else if (event.key === "0") fitView();
@@ -900,7 +901,7 @@ export function ImageAnnotator({
   }
 
   // A single key in a title, where keyboard hints are shown.
-  const plainKey = (key: string) => (keyHints.visible ? ` (${key})` : "");
+  const plainKey = (key: string) => (keyHints.visible && singleKeysOn() ? ` (${key})` : "");
   const scale = pixelScale(view, layout.fit);
   // Where the text being typed sits on the canvas (it follows the view), in
   // the size it is drawn in.
@@ -998,14 +999,15 @@ export function ImageAnnotator({
   return (
     <Modal sheet={false} open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} dirty={dirty} onEscapeKeyDown={escape}>
       <div className="annotator">
-        <div ref={toolbarKeys} className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
-          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
-            {tools.map(([id, label, icon]) => (
+        <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
+          <div role="radiogroup" aria-label={t("Werkzeug", "Tool")} onKeyDown={choiceKeys}>
+            {tools.map(([id, label, icon], i) => (
               <button
                 key={id}
                 type="button"
                 role="radio"
                 aria-checked={tool === id}
+                tabIndex={tabStop(i, tools.findIndex(([x]) => x === tool))}
                 aria-label={label}
                 title={label}
                 className={tool === id ? "active" : ""}
@@ -1015,27 +1017,30 @@ export function ImageAnnotator({
               </button>
             ))}
           </div>
-          <div role="radiogroup" aria-label={t("Farbe", "Colour")}>
-            {COLORS.map((c) => (
+          <div role="radiogroup" aria-label={t("Farbe", "Colour")} onKeyDown={choiceKeys}>
+            {COLORS.map((c, i) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={color === c}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                tabIndex={tabStop(i, COLORS.indexOf(color))}
+                aria-label={t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`)}
+                title={colorName(c, t)}
                 className={`annotator-color${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
                 onClick={() => pickColor(c)}
               />
             ))}
           </div>
-          <div role="radiogroup" aria-label={t("Strichstärke", "Line width")}>
-            {WIDTHS.map((w) => (
+          <div role="radiogroup" aria-label={t("Strichstärke", "Line width")} onKeyDown={choiceKeys}>
+            {WIDTHS.map((w, i) => (
               <button
                 key={w}
                 type="button"
                 role="radio"
                 aria-checked={width === w}
+                tabIndex={tabStop(i, WIDTHS.indexOf(width))}
                 aria-label={t(`Strichstärke ${w}`, `Line width ${w}`)}
                 className={width === w ? "active" : ""}
                 onClick={() => pickWidth(w)}

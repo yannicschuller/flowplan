@@ -380,28 +380,31 @@ export function RulesDialog({ org, onClose }: { org: Organiser; onClose: () => v
           <EmptyState size="sm" title={t("Noch keine Regeln", "No rules yet")} text={t("Zum Beispiel: Mails von einem Newsletter als gelesen markieren und in einen Ordner verschieben.", "For example: mark mail from a newsletter as read and move it into a folder.")} />
         ) : (
           <ol className="mail-rules-list">
-            {rules.map((rule, index) => (
+            {rules.map((rule, index) => {
+              const name = rule.name || t(`Regel ${index + 1}`, `Rule ${index + 1}`);
+              return (
               <li key={rule.id} className="mail-rule" data-off={rule.enabled ? undefined : ""}>
                 <label className="checkbox-label mail-check">
                   <input type="checkbox" checked={rule.enabled} onChange={(e) => run(`on:${rule.id}`, () => save(rules.map((r) => (r.id === rule.id ? { ...r, enabled: e.target.checked } : r))))} />
-                  <span className="mail-rule-name">{nameOf(rule, index)}</span>
+                  <span className="mail-rule-name">{name}</span>
                 </label>
                 <span className="muted mail-rule-summary">
                   {accountName(rule.accountId)} · {summary(rule)}
                 </span>
                 <div className="mail-actions-row">
-                  <IconButton size="sm" label={t("Nach oben", "Move up")} icon={<CaretUp size={14} />} disabled={index === 0} onClick={() => move(index, -1)} />
-                  <IconButton size="sm" label={t("Nach unten", "Move down")} icon={<CaretDown size={14} />} disabled={index === rules.length - 1} onClick={() => move(index, 1)} />
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(rule)}>
+                  <IconButton size="sm" label={`${t("Nach oben", "Move up")}: ${name}`} icon={<CaretUp size={14} />} disabled={index === 0} onClick={() => move(index, -1)} />
+                  <IconButton size="sm" label={`${t("Nach unten", "Move down")}: ${name}`} icon={<CaretDown size={14} />} disabled={index === rules.length - 1} onClick={() => move(index, 1)} />
+                  <Button size="sm" variant="ghost" aria-label={`${t("Bearbeiten", "Edit")}: ${name}`} onClick={() => setEditing(rule)}>
                     {t("Bearbeiten", "Edit")}
                   </Button>
-                  <Button size="sm" variant="ghost" loading={busy === `apply:${rule.id}`} onClick={() => void apply(rule, index)}>
+                  <Button size="sm" variant="ghost" aria-label={`${t("Auf vorhandene Mails anwenden", "Apply to existing mail")}: ${name}`} loading={busy === `apply:${rule.id}`} onClick={() => void apply(rule, index)}>
                     {t("Auf vorhandene Mails anwenden", "Apply to existing mail")}
                   </Button>
-                  <IconButton size="sm" label={t("Regel löschen", "Delete rule")} icon={<Trash size={14} />} onClick={() => remove(rule, index)} />
+                  <IconButton size="sm" label={`${t("Regel löschen", "Delete rule")}: ${name}`} icon={<Trash size={14} />} onClick={() => remove(rule, index)} />
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ol>
         )}
         {status && (

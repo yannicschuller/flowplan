@@ -22,6 +22,7 @@
 // (lib/start-screen.ts, profile, all devices). "Funktionen" (#378) has its
 // own section since 0.13.0 (#836, components/settings/user/feature-modules.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { singleKeysOn } from "@/lib/keymap";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Keyboard, Megaphone, Moon, Sun } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -718,7 +719,9 @@ export default function AppearanceSection() {
                 label={t("Alle Tastenkürzel", "All keyboard shortcuts")}
                 description={
                   keyHints.visible
-                    ? t(`Die Übersicht öffnet sich überall mit ? oder ${keyHints.keys("Mod+/")}.`, `The overview opens anywhere with ? or ${keyHints.keys("Mod+/")}.`)
+                    ? !singleKeysOn()
+                      ? t(`Die Übersicht öffnet sich überall mit ${keyHints.keys("Mod+/")}.`, `The overview opens anywhere with ${keyHints.keys("Mod+/")}.`)
+                      : t(`Die Übersicht öffnet sich überall mit ? oder ${keyHints.keys("Mod+/")}.`, `The overview opens anywhere with ? or ${keyHints.keys("Mod+/")}.`)
                     : t("Für eine angeschlossene Tastatur.", "For an attached keyboard.")
                 }
               >

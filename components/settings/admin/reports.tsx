@@ -17,6 +17,8 @@ import { useLoad } from "../../use-load";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
+import { Select } from "../../select";
+import { serverMessage } from "@/lib/server-message";
 import { EmptyState, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useAdmin, useAdminData } from "../admin-context";
 import { AdminLoading, AdminPending } from "../shell";
@@ -120,22 +122,22 @@ function ReportList() {
       <div className="content-report-filters">
         <label>
           {t("Status", "Status")}
-          <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
+          <Select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as Filter["status"] })}>
             <option value="open">{t("Offen", "Open||task status")}</option>
             <option value="closed">{t("Entschieden", "Decided")}</option>
             <option value="all">{t("Alle", "All")}</option>
-          </select>
+          </Select>
         </label>
         <label>
           {t("Grund", "Reason")}
-          <select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
+          <Select value={filter.reason} onChange={(e) => setFilter({ ...filter, reason: e.target.value })}>
             <option value="all">{t("Alle Gründe", "All reasons")}</option>
             {REPORT_REASONS.map((r) => (
               <option key={r} value={r}>
                 {reasonText(r, t)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="content-report-search">
           {t("Suchen", "Search")}

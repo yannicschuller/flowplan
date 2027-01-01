@@ -9,7 +9,7 @@ Streak, heatmap and tracker history on the journal page, and the review of a wee
 ## Overview on the journal page
 
 - **Streak**: how many days in a row you have written, plus the longest streak, entries and words.
-- **Heatmap**: the last year as squares, the darker the more you wrote. A click opens the day.
+- **Heatmap**: the last year as squares, the darker the more you wrote. A click opens the day; on a phone a tap shows the month as a calendar, where you open the day. With the keyboard, <kbd>↑</kbd>/<kbd>↓</kbd> go from entry to entry, <kbd>←</kbd>/<kbd>→</kbd> by a week, <kbd>Home</kbd>/<kbd>End</kbd> to the first and last one. {since=0.18.0}
 - **On this day**: entries from a week, a month, half a year and whole years ago.
 - **Last 30 days**: the course of every tracker.
 - **List or calendar**: the list shows an excerpt, place, mood and the first photo of each day; the calendar shows a month with photos as backgrounds.

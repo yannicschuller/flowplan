@@ -246,7 +246,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
                   {d.label || t("App", "App")}
                   {d.id === thisApp && device ? ` · ${t("dieses Gerät", "this device")}` : ""}
                 </span>
-                <Button variant="ghost" loading={busy === `app-${d.id}`} onClick={() => void removeDevice(d)}>
+                <Button variant="ghost" aria-label={`${t("Entfernen", "Remove")}: ${d.label || t("App", "App")}`} loading={busy === `app-${d.id}`} onClick={() => void removeDevice(d)}>
                   {t("Entfernen", "Remove")}
                 </Button>
               </li>

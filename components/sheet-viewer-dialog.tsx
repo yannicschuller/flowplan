@@ -15,9 +15,10 @@
 // file stays as it is. Offered only when the preview says the person may
 // create a page there – never on published pages (their preview route
 // does not say so).
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { focusKeys, tabStop } from "./choice-keys";
 import { OfficeEditLink } from "./office-edit-link";
 import { useViewerDialog } from "./use-viewer-dialog";
 import { sheetAsDatabase } from "./sheet-as-database";
@@ -56,6 +57,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const name = title || "CSV";
   const kind = sheetKindOf(name);
   const [sheet, setSheet] = useState(0);
+  const tabsId = useId();
   const [state, setState] = useState<State>({ status: "loading" });
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
@@ -244,7 +246,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
           </span>
         </p>
       )}
-      <div className="viewer3d-stage sheet-viewer-stage">
+      <div className="viewer3d-stage sheet-viewer-stage" {...(sheets.length > 1 ? { role: "tabpanel", id: `${tabsId}-panel`, "aria-labelledby": `${tabsId}-${sheet}` } : {})}>
         {data && (
           <div className="sheet-viewer-scroll" ref={scroller} tabIndex={0} aria-label={t("Tabelle", "Spreadsheet")}>
             {columns === 0 ? (
@@ -344,14 +346,17 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
         )}
       </div>
       {sheets.length > 1 && (
-        <div className="sheet-tabs" role="tablist" aria-label={t("Tabellenblätter", "Sheets||table")}>
+        <div className="sheet-tabs" role="tablist" aria-label={t("Tabellenblätter", "Sheets||table")} onKeyDown={focusKeys}>
           {sheets.map((label, i) => (
             <button
               key={i}
               type="button"
               role="tab"
+              id={`${tabsId}-${i}`}
               className="sheet-tab"
               aria-selected={i === sheet}
+              aria-controls={`${tabsId}-panel`}
+              tabIndex={tabStop(i, sheet)}
               onClick={() => setSheet(i)}
             >
               {label || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)}

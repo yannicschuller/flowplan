@@ -35,7 +35,7 @@ test("the import assistant imports a Notion-style Markdown/CSV ZIP", async ({
     ]),
   );
   await page.goto("/#settings/data");
-  await page.getByRole("button", { name: "Importieren …" }).click();
+  await page.getByRole("button", { name: "Importieren …", exact: true }).click();
   const wizard = page.getByRole("dialog", { name: "Importieren" });
   await wizard.getByLabel("Datei für den Import").setInputFiles({
     name: "notion.zip",

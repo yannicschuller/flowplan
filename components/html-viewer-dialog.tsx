@@ -101,28 +101,49 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
   // (the window here hears "blur"): shown inert, nothing in it takes keys,
   // so the focus comes back to the dialog at once and Escape closes. With
   // scripts running, the page may want its keys (a field, a game): it
-  // keeps them, and the note says how to get out.
+  // keeps them, and the note says how to get out. So does a page reached
+  // with Tab: only the frame itself can scroll it with the keys.
   const scriptsRef = useRef(scripts);
   scriptsRef.current = scripts;
   const [inFrame, setInFrame] = useState(false);
   useEffect(() => {
-    let timer = 0;
-    const blur = () => {
+    let timer = 0,
+      tabbed = -Infinity,
+      kept = false;
+    const tab = (event: KeyboardEvent) => {
+      tabbed = event.key === "Tab" ? event.timeStamp : -Infinity;
+    };
+    const blur = (event: FocusEvent) => {
+      const byTab = event.timeStamp - tabbed < 500;
       clearTimeout(timer);
       // The frame is the active element only once the blur is through.
       timer = window.setTimeout(() => {
         const box = dialog.current;
         const active = document.activeElement;
         if (!box || !(active instanceof HTMLIFrameElement) || !box.contains(active)) return;
-        if (scriptsRef.current) setInFrame(true);
+        kept = scriptsRef.current || byTab;
+        if (kept) setInFrame(true);
         else box.focus({ preventScroll: true });
       });
     };
-    const back = () => setInFrame(false);
+    const back = () => {
+      setInFrame(false);
+      if (!kept) return;
+      kept = false;
+      clearTimeout(timer);
+      // Tab past the end of the frame goes on behind the viewer: back into it.
+      timer = window.setTimeout(() => {
+        const box = dialog.current;
+        const active = document.activeElement;
+        if (box && active && active !== document.body && !box.contains(active)) box.focus({ preventScroll: true });
+      });
+    };
+    window.addEventListener("keydown", tab, true);
     window.addEventListener("blur", blur);
     window.addEventListener("focus", back);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("keydown", tab, true);
       window.removeEventListener("blur", blur);
       window.removeEventListener("focus", back);
     };
@@ -171,9 +192,11 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
             </span>
           )}
         </span>
-        {inFrame && scripts && (
+        {inFrame && (
           <span className="html-viewer-keys" role="status">
-            {t("Tasten gehen jetzt an die Vorschau – Esc schließt, sobald du daneben klickst.", "Keys go to the preview now – Esc closes once you click beside it.")}
+            {scripts
+              ? t("Tasten gehen jetzt an die Vorschau – Esc schließt, sobald du daneben klickst.", "Keys go to the preview now – Esc closes once you click beside it.")
+              : t("Tasten gehen jetzt an die Vorschau – mit Umschalt+Tab kommst du zurück.", "Keys go to the preview now – Shift+Tab leads back.")}
           </span>
         )}
         {problem && (

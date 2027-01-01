@@ -12,7 +12,7 @@
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
 import { postUpload } from "@/lib/upload-progress";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { loadView } from "../load-view";
 import dynamic from "next/dynamic";
 import {
@@ -45,10 +45,12 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys } from "../choice-keys";
 import { FileSrcContext, fileSrc } from "../ink/ink-picture";
 import { shareFileUrl, shareNotebookUrl, type ShareGuest } from "../share-guest";
 import { api, downloadBlob, Modal, needsConnection } from "../ui";
 import { InkLayer } from "../ink/ink-layer";
+import { InkWords } from "../ink/ink-words";
 import type { InkAiInsert } from "../ink/ai-convert";
 import { InkToolbar } from "../ink/ink-toolbar";
 import { InkMenu } from "../ink/ink-menu";
@@ -64,7 +66,10 @@ import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/lib/
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { emptyInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { recognitionAvailable } from "@/lib/ink/recognition";
-import type { PageSize } from "@/lib/ink/coords";
+import { clientToPage, type PageSize } from "@/lib/ink/coords";
+import { itemBounds } from "@/lib/ink/geometry";
+import { isShape, nextPick } from "@/lib/ink/selection";
+import { announce } from "@/lib/announce";
 import {
   effectivePaper,
   moveTo,
@@ -100,7 +105,7 @@ import { clipFileName, pdfFileId, registerClipTarget, trackClipTarget, type PdfC
 import type { NotebookAttachment } from "@/lib/notebook";
 import { notebookStructure, sheetAfterGone, type NotebookStructure } from "@/lib/notebook-structure";
 import { addOutlineHeading, NOTEBOOK_STRUCTURE_EVENT, type NotebookStructureEvent } from "./outline-api";
-import { TAPE_COLORS, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/lib/notebook-organize-model";
+import { freeBox, TAPE_COLORS, tapeId, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/lib/notebook-organize-model";
 import { shortcutLetter } from "@/lib/keymap";
 
 export type { NotebookPayload };
@@ -887,6 +892,65 @@ export default function NotebookView({
     return () => window.removeEventListener("keydown", key);
   }, [addSheet, canEdit, show, sync, zoomStep]);
 
+  // Enter on a sheet does what a pen or the mouse does there with the tool
+  // in hand: sticks tape, opens a text box or picks the next item (Shift:
+  // the one before).
+  const sheetKey = (event: ReactKeyboardEvent) => {
+    const el = event.target as HTMLElement;
+    if (event.key !== "Enter" || event.repeat || event.metaKey || event.ctrlKey || event.altKey || !el.matches(".notebook-sheet")) return;
+    const id = el.dataset.sheet!;
+    const size = sizes.get(id);
+    if (!size || !scroller.current) return;
+    // The middle of what is visible of the sheet, a little to its left.
+    const box = el.getBoundingClientRect(),
+      view = scroller.current.getBoundingClientRect();
+    const left = Math.max(box.left, view.left),
+      right = Math.min(box.right, view.right);
+    const seen = clientToPage(left + (right - left) / 6, (Math.max(box.top, view.top) + Math.min(box.bottom, view.bottom)) / 2, box, size);
+    // Always on the sheet, also when it was scrolled away.
+    const at = { x: Math.max(0, Math.min(size.width * 0.75, seen.x)), y: Math.max(0, Math.min(size.height - 48, seen.y)) };
+    const items = editor.docRef.current.pages[id] || [];
+    if (taping && member) {
+      const tapes = sheets.find((s) => s.id === id)?.tapes || [];
+      const tape: NotebookTape = { ...freeBox({ id: tapeId(), x: at.x, y: at.y, w: size.width / 4, h: 24 }, tapes, size), ...(tapeColor !== "blue" ? { color: tapeColor } : {}) };
+      void saveTapes(id, [...tapes, tape]);
+      requestAnimationFrame(() => el.querySelector<HTMLElement>(`[data-tape="${tape.id}"]`)?.focus({ preventScroll: true }));
+    } else if (editor.tool === "text") {
+      const line = editor.style.width * 1.5;
+      const texts = items.filter((item) => item.type === "text").map(itemBounds);
+      editor.typeAt.current.get(id)?.(freeBox({ x: at.x, y: at.y, w: size.width / 4, h: line }, texts, size));
+    } else if (editor.tool === "lasso") {
+      const now = editor.selection?.page === id ? editor.selection.ids[0] : editor.picked?.page === id ? editor.picked.id : null;
+      const next = nextPick(items, now, event.shiftKey);
+      if (!next) return;
+      const { item } = next;
+      if (item.type === "image") editor.pick({ page: id, id: item.id });
+      else editor.setSelection({ page: id, ids: [item.id] });
+      requestAnimationFrame(() => el.querySelector(".ink-selection, .ink-image-frame")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+      const name =
+        item.type === "text"
+          ? `${t("Text", "Text")} ${item.text.slice(0, 200)}`
+          : item.type === "image"
+            ? item.sticker
+              ? t("Sticker", "Sticker")
+              : t("Bild", "Picture")
+            : isShape(item)
+              ? t("Form", "Shape")
+              : t("Strich", "Stroke");
+      announce(t(`${name}, ${next.index + 1} von ${next.count} ausgewählt`, `${name}, ${next.index + 1} of ${next.count} selected`));
+    } else return;
+    event.preventDefault();
+  };
+  const sheetKeyHint = !canEdit
+    ? undefined
+    : taping && member
+      ? t("Enter klebt einen Streifen auf.", "Enter sticks a strip of tape.")
+      : editor.tool === "text"
+        ? t("Enter öffnet ein Textfeld.", "Enter opens a text box.")
+        : editor.tool === "lasso"
+          ? t("Enter wählt nacheinander aus, was auf dem Blatt steht.", "Enter selects what is on the sheet, one after the other.")
+          : undefined;
+
   // ---- Rendering ----
   const layouts = useMemo(
     () =>
@@ -1185,13 +1249,14 @@ export default function NotebookView({
         // The tape tool (#814): drag over a sheet to stick a strip.
         <div className="notebook-tape-bar ink-ui" role="toolbar" aria-label={t("Klebeband", "Tape")}>
           <span className="notebook-tape-hint">{t("Über das Blatt ziehen, um Klebeband aufzukleben. Antippen wählt einen Streifen aus.", "Drag over the sheet to stick tape. Tap a strip to select it.")}</span>
-          <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")}>
+          <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")} onKeyDown={choiceKeys}>
             {TAPE_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={tapeColor === c}
+                tabIndex={tapeColor === c ? 0 : -1}
                 className={`notebook-tape-swatch tape-${c}${tapeColor === c ? " is-chosen" : ""}`}
                 aria-label={{ blue: t("Blau", "Blue"), yellow: t("Gelb", "Yellow"), green: t("Grün", "Green"), pink: t("Rosa", "Pink"), grey: t("Grau", "Grey") }[c]}
                 onClick={() => setTapeColor(c)}
@@ -1246,6 +1311,19 @@ export default function NotebookView({
                       void move(moving, at > from ? at - 1 : at);
                     }}
                   >
+                    {/* Beside the button, whose area covers it: what is written on the sheet is not its label. */}
+                    <span className="notebook-thumb-frame" aria-hidden="true">
+                      <SheetPicture
+                        sheet={sheet}
+                        size={size}
+                        layout={look.layout}
+                        dark={look.paper.color === "dark" && !sheet.background}
+                        doc={editor.doc}
+                        width={120}
+                        label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
+                      />
+                      {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
+                    </span>
                     <button
                       type="button"
                       className="notebook-thumb-open"
@@ -1269,18 +1347,6 @@ export default function NotebookView({
                         void move(sheet.id, index + (e.key === "ArrowUp" ? -1 : 1));
                       }}
                     >
-                      <span className="notebook-thumb-frame">
-                        <SheetPicture
-                          sheet={sheet}
-                          size={size}
-                          layout={look.layout}
-                          dark={look.paper.color === "dark" && !sheet.background}
-                          doc={editor.doc}
-                          width={120}
-                          label={t(`Vorschau von Blatt ${index + 1}`, `Preview of sheet ${index + 1}`)}
-                        />
-                        {sheet.bookmark && <BookmarkRibbon label={t("Lesezeichen", "Bookmark")} />}
-                      </span>
                       <span className="notebook-thumb-number">
                         {index + 1}
                         {sheet.title && <span className="notebook-thumb-title">{sheet.title}</span>}
@@ -1329,7 +1395,7 @@ export default function NotebookView({
           />
         )}
         <div className="notebook-scroll" ref={scroller} onScroll={onScroll} {...insert.dropProps}>
-          <div className="notebook-sheets" ref={sheetsBox} style={{ width }}>
+          <div className="notebook-sheets" ref={sheetsBox} style={{ width }} onKeyDown={canEdit ? sheetKey : undefined}>
             {sheets.map((sheet, index) => {
               const size = sizes.get(sheet.id)!;
               const look = layouts.get(sheet.id)!;
@@ -1339,12 +1405,13 @@ export default function NotebookView({
                   key={sheet.id}
                   className={`notebook-sheet${dark ? " is-dark" : ""}`}
                   data-sheet={sheet.id}
-                  tabIndex={-1}
+                  tabIndex={sheet.id === current ? 0 : -1}
                   aria-label={t(`Blatt ${index + 1} von ${sheets.length}`, `Sheet ${index + 1} of ${sheets.length}`)}
+                  aria-description={sheetKeyHint}
                   style={{ width, aspectRatio: `${size.width} / ${size.height}` }}
                 >
                   {sheet.background ? (
-                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} />
+                    <PdfBackground src={fileUrl(sheet.background.file)} page={sheet.background.page} width={width} eager={index < 2} text={!sheet.tapes?.some((tape) => !revealed.has(tape.id))} />
                   ) : (
                     <>
                       <PaperSvg layout={look.layout!} />
@@ -1379,7 +1446,9 @@ export default function NotebookView({
                     aiInsert={canEdit && member ? aiDiagram(sheet.id) : undefined}
                     onOutline={canEdit && member ? (title, y) => outlineFromSelection(sheet.id, title, y) : undefined}
                     label={t(`Handschrift auf Blatt ${index + 1}`, `Handwriting on sheet ${index + 1}`)}
+                    words={false}
                   />
+                  <InkWords items={editor.doc.pages[sheet.id]} recognized={recognized[sheet.id]} tapes={sheet.tapes} revealed={revealed} />
                   <SheetSources items={editor.doc.pages[sheet.id]} size={size} fileUrl={fileUrl} />
                   {sheet.background && (
                     // The PDF's own links (#813): they take taps when no
@@ -1591,6 +1660,7 @@ export default function NotebookView({
           sizes={sizes}
           layouts={layouts}
           doc={editor.doc}
+          recognized={recognized}
           start={current}
           follow={presentation.follow ? followed : null}
           onPoint={live.onPoint}

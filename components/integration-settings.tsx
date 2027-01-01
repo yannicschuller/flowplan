@@ -10,6 +10,7 @@ import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useId, useState } from "react";
 import { Key, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
+import { choiceKeys } from "./choice-keys";
 import { Select } from "./select";
 import { useLoad } from "./use-load";
 import { CONTROL, EmptyState, GroupLoading, ResponsiveTable, SettingGroup, SettingRow, StatusBadge, type Tone } from "./settings-ui";
@@ -105,7 +106,7 @@ function McpSettings({ url, token, signIn }: { url: string; token: string; signI
           <small>{hints[client]}</small>
         </div>
         <div className="setting-control mcp-client-control">
-          <div className="segmented mcp-clients" role="tablist" aria-labelledby="mcp-client-label">
+          <div className="segmented mcp-clients" role="tablist" aria-labelledby="mcp-client-label" onKeyDown={choiceKeys}>
             {(
               [
                 ["claude-code", "Claude Code"],
@@ -114,18 +115,20 @@ function McpSettings({ url, token, signIn }: { url: string; token: string; signI
                 ["other", t("Andere", "Other")],
               ] as [McpClient, string][]
             ).map(([id, label]) => (
-              <button key={id} role="tab" type="button" aria-selected={client === id} data-active={client === id} onClick={() => setClient(id)}>
+              <button key={id} role="tab" type="button" id={`mcp-tab-${id}`} aria-selected={client === id} aria-controls="mcp-client-panel" tabIndex={client === id ? 0 : -1} data-active={client === id} onClick={() => setClient(id)}>
                 {label}
               </button>
             ))}
           </div>
-          <pre className="mcp-config" aria-label={t("Beispielkonfiguration", "Example configuration")}>
-            {config}
-          </pre>
-          <div className="api-row-actions">
-            <CopyButton className="button" value={config}>
-              {t("Konfiguration kopieren", "Copy configuration")}
-            </CopyButton>
+          <div className="mcp-client-control" role="tabpanel" id="mcp-client-panel" aria-labelledby={`mcp-tab-${client}`}>
+            <pre className="mcp-config" aria-label={t("Beispielkonfiguration", "Example configuration")}>
+              {config}
+            </pre>
+            <div className="api-row-actions">
+              <CopyButton className="button" value={config}>
+                {t("Konfiguration kopieren", "Copy configuration")}
+              </CopyButton>
+            </div>
           </div>
         </div>
       </div>

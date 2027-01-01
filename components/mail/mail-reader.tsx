@@ -275,7 +275,7 @@ export function MailReader({
         <IconButton label={removeText(t, finalRemoval([envelope], snapshot.folders), true)} icon={<Trash size={18} />} onClick={() => void remove()} />
         <IconButton
           label={flagged ? t("Markierung entfernen (S)", "Unflag (S)") : t("Markieren (S)", "Flag (S)")}
-          pressed={flagged}
+          active={flagged}
           icon={<Flag size={18} weight={flagged ? "fill" : "regular"} />}
           onClick={() => act(() => runtime.setFlag(account, folder, [uid], "\\Flagged", !flagged))}
         />

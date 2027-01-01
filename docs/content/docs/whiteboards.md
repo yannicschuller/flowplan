@@ -73,7 +73,7 @@ In Zetteln, Formen und Texten gibt es einfache Formatierungen im Text selbst:
 | `1. Punkt` | Nummerierte Liste; <kbd>Enter</kbd> setzt die Liste fort, eine leere Zeile beendet sie |
 | `**fett**`, `*kursiv*`, `__unterstrichen__` | Einzelne Wörter hervorheben – beim Schreiben mit ++⌘ B++, ++⌘ I++, ++⌘ U++ |
 | `[Text](https://…)` | Link – oder **Link in den Text einfügen** in der Leiste |
-| **Mehr** (**…** neben den Listen) | Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2} |
+| **Mehr** (**…** neben den Listen) | Größe des markierten Texts (klein bis sehr groß), ein Emoji oder Symbol an der Schreibmarke, die Schrift des ganzen Elements (Standard, Serif, Mono, Handschrift) und bei Zetteln ein Titelbild über dem Text {since=0.14.2}; unten [**Größe …**](/whiteboard-diagrams#groesse-und-verbindungen-ohne-ziehen) {since=0.18.0} |
 
 Links dürfen nur auf `https://`, `http://` und `mailto:` zeigen oder auf ein Element desselben Boards (siehe unten); andere Adressen bleiben einfacher Text. Web-Links öffnen sich in einem neuen Tab. Daneben kann jedes Element einen eigenen **Link** tragen (Kettensymbol in der Leiste); ein kleines Symbol an der Ecke führt dorthin.
 
@@ -140,7 +140,7 @@ Exporte zeigen statt des Players eine Karte mit Anbieter und Link; Videos von Yo
 - Rückgängig ++⌘ Z++, Wiederholen ++⇧ ⌘ Z++; auf iPhone und iPad auch mit den Rückgängig-Gesten des Systems. {since=0.16.0}
 - **Dunkle Fläche** (im Menü **…** der Leiste unten, **Ansicht und Aktionen**, nur im Dunkelmodus): Im Dunkelmodus liegt das Board auf einer dunklen Fläche. Schwarze Striche, Texte und Umrisse erscheinen hell, helle Notizen und Formen gedämpft, Text darauf bleibt gut lesbar; Bilder, Einbettungen und PDFs bleiben unverändert. Nur die Anzeige ändert sich: die Farben werden unverändert gespeichert, andere sehen das Board nach ihrer Einstellung, Exporte sind immer hell. Auch unter **Einstellungen → Darstellung & Sprache → Whiteboard-Fläche**. {since=0.11.0} Dort gibt es dieselben drei Möglichkeiten wie beim Design: **Wie das Gerät** (dunkel im Dunkelmodus), **Hell** und **Dunkel** – dunkel auch im hellen Modus; dann zeigt das Menü **…** die **Dunkle Fläche** ebenfalls. {since=0.16.0}
 - **Minikarte** (im Menü **…** der Leiste unten, **Ansicht und Aktionen**): eine kleine Übersicht aller Elemente mit dem sichtbaren Ausschnitt. Klicken oder Ziehen springt dorthin; mit dem Fokus auf der Minikarte verschieben die Pfeiltasten die Ansicht.
-- **Auf dem Board suchen** (++⌘ F++ auf dem Board, oder im Menü **…** unten): durchsucht alle Texte, Kommentare und Karten. <kbd>Enter</kbd> und ++⇧ Enter++ (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; <kbd>Esc</kbd> schließt die Suche.
+- **Auf dem Board suchen** (++⌘ F++ auf dem Board, oder im Menü **…** unten): durchsucht alle Texte, Kommentare und Karten. <kbd>Enter</kbd> und ++⇧ Enter++ (oder die Pfeile) springen zum nächsten bzw. vorigen Treffer, der hervorgehoben wird; <kbd>Esc</kbd> schließt die Suche und wählt den Treffer aus {since=0.18.0}.
 
 Weit herausgezoomt bleibt das Punktraster sichtbar: Es zeigt dann nur jeden 5. (später jeden 25.) Punkt und blendet weich zwischen den Stufen über. {since=0.13.4}
 

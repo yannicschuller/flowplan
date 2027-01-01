@@ -144,14 +144,19 @@ export function PageHeader({
   }, [titles, page.id]);
   const shownTitle = applied?.pageId === page.id ? applied.title : page.title;
   const chip = titles && !!aiTitle?.hasContent && !suggest && !dismissed && !page.journal_date && looksLikeFileName(shownTitle);
+  const pageIcon = <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />;
   const noIcon = !!hideDefaultIcon && !hasChosenIcon(page.icon, page.kind);
   return (
     <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}${noIcon ? " no-icon" : ""}`}>
-      {!noIcon && (
-        <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={() => onIcon?.()}>
-          <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
-        </button>
-      )}
+      {/* A button only where the icon can be changed. */}
+      {!noIcon &&
+        (onIcon ? (
+          <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={onIcon}>
+            {pageIcon}
+          </button>
+        ) : (
+          <span className="large-page-icon">{pageIcon}</span>
+        ))}
       {((noIcon && onIcon) || (onAddCover && !page.cover) || onAddComment) && (
         <div className="page-header-actions">
           {noIcon && onIcon && (

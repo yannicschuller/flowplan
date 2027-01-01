@@ -131,7 +131,7 @@ test("move, resize and edit text and a rectangle after saving, with undo (#856)"
 
   // 1. A green text in the widest line, and a rectangle.
   let m = await openMarkup(page, false);
-  await m.dialog.getByRole("radio", { name: `Farbe ${GREEN}` }).click();
+  await m.dialog.getByRole("radio", { name: "Farbe Grün" }).click();
   await m.dialog.getByRole("radio", { name: "Strichstärke 4" }).click();
   await m.dialog.getByRole("radio", { name: "Text", exact: true }).click();
   const at = m.screen({ x: 200, y: 200 });
@@ -226,7 +226,7 @@ test("move, resize and edit text and a rectangle after saving, with undo (#856)"
   m = await openMarkup(page, false);
   await m.dialog.getByRole("radio", { name: "Auswählen" }).click();
   // The toolbar's colour and width are others now – they must not reach the text.
-  await m.dialog.getByRole("radio", { name: "Farbe #e03131" }).click();
+  await m.dialog.getByRole("radio", { name: "Farbe Rot" }).click();
   await m.dialog.getByRole("radio", { name: "Strichstärke 1" }).click();
   const word = await centre(m.dialog.getByRole("button", { name: /^Text „Hallo“/ }));
   await page.mouse.dblclick(word.x, word.y);
@@ -289,7 +289,7 @@ test("touch: a finger picks, moves and double-taps; pen-only moves through the h
 
   // A text and a rectangle, with a finger (without pen-only it draws).
   let m = await openMarkup(page, true);
-  await m.dialog.getByRole("radio", { name: `Farbe ${GREEN}` }).click();
+  await m.dialog.getByRole("radio", { name: "Farbe Grün" }).click();
   await m.dialog.getByRole("radio", { name: "Text", exact: true }).click();
   await tap(cdp, m.screen({ x: 150, y: 150 }));
   const field = m.dialog.getByLabel("Text auf dem Bild");

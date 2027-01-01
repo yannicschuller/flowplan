@@ -77,6 +77,10 @@ Ausgeblendetes bleibt über die [Schnellsuche](/search-and-notifications) erreic
 
 **App installieren:** Im Browser führt eine kleine Karte unten in der Seitenleiste zu **Einstellungen → Offline & Geräte → Apps**. Das **×** schließt sie bis zum nächsten Besuch; nach dreimal Schließen, oder mit **Hinweis „App installieren“ in der Seitenleiste** aus, bleibt sie weg. Nicht in den Apps. {since=0.16.0}
 
+## Kürzel aus einer Taste {since=0.18.0}
+
+Bei Spracheingabe oder nach einem Vertipper kann ein einzelner Buchstabe etwas auslösen, etwa <kbd>E</kbd> in der [Mail](/mail-client). Schalte dann in der [Übersicht der Tastenkürzel](/keyboard-shortcuts#eigene-tastenkuerzel) unter **Überall** den Schalter **Kürzel aus einer Taste** aus: Buchstaben, Ziffern und Satzzeichen allein lösen außerhalb von Textfeldern nichts mehr aus, auch nicht <kbd>G</kbd>, dann <kbd>T</kbd>. Kombinationen mit <kbd>Strg</kbd>, <kbd>⌘</kbd> oder <kbd>Alt</kbd>, die Leertaste, <kbd>Enter</kbd>, <kbd>Esc</kbd>, die Pfeiltasten und <kbd>Entf</kbd> wirken weiter. Das gilt für dich auf allen Geräten.
+
 ## Hilfe und Feedback {since=0.13.0}
 
 Das **?** unten in der Seitenleiste öffnet das Hilfe-Menü mit **Tastenkürzel**, **Dokumentation** und **Feedback**:

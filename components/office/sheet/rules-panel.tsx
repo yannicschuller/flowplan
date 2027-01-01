@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { ArrowUp, CaretDown, Plus, Trash } from "@phosphor-icons/react";
 import type { CfRuleInput, Color, Dxf } from "@ironcalc/wasm";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { Select } from "../../select";
 import { Button, IconButton } from "../../ui-kit";
 import { holds, newId, type Rule } from "./own";
@@ -354,7 +355,7 @@ function Form({ view, rule, start, terms, hex, back, close }: { view: SheetView;
           <>
             <div className="sheet-choices" role="group" aria-label={t("Farbe der Balken", "Colour of the bars")}>
               {BARS.map((one) => (
-                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${one}`, `Colour ${one}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
+                <button key={one} type="button" className="sheet-choice" aria-label={t(`Farbe ${colorName(one, t)}`, `Colour ${colorName(one, t)}`)} aria-pressed={one === draft.bar} ref={barred(one)} onClick={() => set({ bar: one })} />
               ))}
             </div>
             {color(t("Andere Farbe", "Other colour"), draft.bar, t("Blau", "Blue"), (next) => set({ bar: next || BARS[0] }))}

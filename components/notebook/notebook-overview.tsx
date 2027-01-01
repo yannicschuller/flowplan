@@ -31,6 +31,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { choiceKeys } from "../choice-keys";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { gridColumns, gridWindow, moveMany, rangeSelect, searchSheets, type OutlineEntry } from "@/lib/notebook-organize-model";
 import type { InkDoc } from "@/lib/ink/model";
@@ -41,6 +42,7 @@ import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { NotebookOutline } from "./notebook-outline";
 import { shortcutLetter } from "@/lib/keymap";
 import { useBackLayer } from "../use-back-layer";
+import { useMenuKeys } from "../menu-keys";
 
 export type OverviewActions = {
   show: (sheetId: string, y?: number) => void;
@@ -241,6 +243,10 @@ export function NotebookOverview({
       event.preventDefault();
       setSelecting(true);
       setSelected(new Set(shown.map((s) => s.id)));
+    } else if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && canEdit && !selecting) {
+      event.preventDefault();
+      opener.current = event.currentTarget as HTMLElement;
+      setMenu(sheet.id);
     }
   };
 
@@ -364,7 +370,10 @@ export function NotebookOverview({
 
   // ---- Menus ----
   const [menu, setMenu] = useState<string | null>(null);
+  // What opened it (its button, or the sheet with the menu key).
+  const opener = useRef<HTMLElement | null>(null);
   useBackLayer(true, onClose);
+  const menuKeys = useMenuKeys<HTMLDivElement>({ open: !!menu, close: () => setMenu(null), trigger: opener });
   // Escape: the menu, then the selection, then the overview.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -458,13 +467,12 @@ export function NotebookOverview({
           </span>
         </button>
         {!selecting && (
-          <div className="notebook-cell-tools">
+          <div className="notebook-cell-tools" onContextMenu={(e) => e.preventDefault()}>
             {canEdit && (
               <button
                 type="button"
                 className={`icon-button notebook-cell-mark${sheet.bookmark ? " active" : ""}`}
-                tabIndex={-1}
-                aria-pressed={!!sheet.bookmark}
+                tabIndex={i === focus ? 0 : -1}
                 aria-label={sheet.bookmark ? t(`Lesezeichen von ${name} entfernen`, `Remove bookmark of ${name}`) : t(`${name} als Lesezeichen`, `Bookmark ${name}`)}
                 title={sheet.bookmark ? t("Lesezeichen entfernen", "Remove bookmark") : t("Als Lesezeichen", "Bookmark||action")}
                 onClick={() => void actions.bookmark([sheet.id], !sheet.bookmark)}
@@ -473,15 +481,18 @@ export function NotebookOverview({
               </button>
             )}
             {canEdit && (
-              <div className="notebook-menu-anchor">
+              <div className="notebook-menu-anchor" ref={menu === sheet.id ? menuKeys.ref : undefined} onKeyDown={menu === sheet.id ? menuKeys.onKeyDown : undefined}>
                 <button
                   type="button"
                   className="icon-button"
-                  tabIndex={-1}
+                  tabIndex={i === focus ? 0 : -1}
                   aria-label={t(`Aktionen für Blatt ${index + 1}`, `Actions for sheet ${index + 1}`)}
                   aria-haspopup="menu"
                   aria-expanded={menu === sheet.id}
-                  onClick={() => setMenu(menu === sheet.id ? null : sheet.id)}
+                  onClick={(e) => {
+                    opener.current = e.currentTarget;
+                    setMenu(menu === sheet.id ? null : sheet.id);
+                  }}
                 >
                   <DotsThreeVertical size={16} weight="bold" />
                 </button>
@@ -507,11 +518,11 @@ export function NotebookOverview({
   return (
     <section className="notebook-overview" role="dialog" aria-modal="false" aria-label={t("Seitenübersicht", "Page overview")}>
       <header className="notebook-overview-head">
-        <div className="notebook-tabs" role="tablist" aria-label={t("Ansicht", "View")}>
-          <button type="button" role="tab" aria-selected={tab === "pages"} className={tab === "pages" ? "active" : ""} onClick={() => onTab("pages")}>
+        <div className="notebook-tabs" role="tablist" aria-label={t("Ansicht", "View")} onKeyDown={choiceKeys}>
+          <button type="button" role="tab" aria-selected={tab === "pages"} tabIndex={tab === "pages" ? 0 : -1} className={tab === "pages" ? "active" : ""} onClick={() => onTab("pages")}>
             {t("Seiten", "Pages")}
           </button>
-          <button type="button" role="tab" aria-selected={tab === "outline"} className={tab === "outline" ? "active" : ""} onClick={() => onTab("outline")}>
+          <button type="button" role="tab" aria-selected={tab === "outline"} tabIndex={tab === "outline" ? 0 : -1} className={tab === "outline" ? "active" : ""} onClick={() => onTab("outline")}>
             {t("Inhalt", "Contents")}
           </button>
         </div>

@@ -90,11 +90,11 @@ export function StartScreen(props: Props) {
         </div>
       </div>
       <h3 className="wf-start-sub">{t("Vorlagen", "Templates")}</h3>
-      <div className="template-grid wf-templates" role="list">
+      <div className="template-grid wf-templates">
         {templates.map((x) => {
           const Icon = ICONS[x.icon] || MagicWand;
           return (
-            <button key={x.id} type="button" role="listitem" data-template={x.id} onClick={() => setTemplate(x)}>
+            <button key={x.id} type="button" data-template={x.id} onClick={() => setTemplate(x)}>
               <Icon size={22} aria-hidden />
               <strong>{x.name}</strong>
               <small>{x.description}</small>

@@ -94,7 +94,7 @@ test("plan a meeting, check the devices, admit a waiting guest from the banner i
     await expect(panel.getByRole("region", { name: "Gerätetest" })).toBeVisible({ timeout: 15_000 });
     await expect(panel.getByRole("meter", { name: "Pegel des Mikrofons" })).toBeVisible();
     await panel.getByRole("button", { name: "Stumm" }).click();
-    await expect(panel.getByRole("button", { name: "Mit Mikrofon" })).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("button", { name: "Mit Mikrofon" })).toHaveAttribute("data-on", "true");
     await panel.getByRole("button", { name: "Beitreten", exact: true }).click();
     await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
     await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible({ timeout: 15_000 });

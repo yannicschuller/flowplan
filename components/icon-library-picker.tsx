@@ -1,6 +1,8 @@
 "use client";
+import { choiceKeys, gridKeys, tabStop } from "./choice-keys";
 import { useT } from "./i18n";
 import { useState } from "react";
+import { colorName } from "@/lib/color-names";
 import {
   iconColors,
   iconLibrary,
@@ -34,6 +36,8 @@ export function IconLibraryPicker({
       name.toLowerCase().includes(term) ||
       iconLibrary[name].includes(term),
   );
+  const valueOf = (name: string) => (tinted ? `icon:${name}` : libraryIconValue(name, color));
+  const chosen = names.findIndex((name) => valueOf(name) === current);
   return (
     <div className={`icon-library${tinted ? " icon-library-tinted" : ""}`}>
       <input
@@ -44,14 +48,15 @@ export function IconLibraryPicker({
         onChange={(e) => setQuery(e.target.value)}
       />
       {!tinted && (
-        <div className="icon-colors" role="radiogroup" aria-label={t("Symbolfarbe", "Icon colour")}>
-          {iconColors.map(([label, value]) => (
+        <div className="icon-colors" role="radiogroup" aria-label={t("Symbolfarbe", "Icon colour")} onKeyDown={choiceKeys}>
+          {iconColors.map(([, value], i) => (
             <button
               key={value}
               type="button"
               role="radio"
               aria-checked={color === value}
-              aria-label={t(`Farbe ${label}`, `Colour ${label}`)}
+              tabIndex={tabStop(i, iconColors.findIndex(([, c]) => c === color))}
+              aria-label={t(`Farbe ${colorName(value, t)}`, `Colour ${colorName(value, t)}`)}
               className="icon-color"
               style={{ background: value }}
               onClick={() => setColor(value)}
@@ -59,16 +64,17 @@ export function IconLibraryPicker({
           ))}
         </div>
       )}
-      <div className="icon-grid" role="listbox" aria-label={t("Symbole", "Icons")}>
-        {names.map((name) => {
+      <div className="icon-grid" role="listbox" aria-label={t("Symbole", "Icons")} onKeyDown={gridKeys}>
+        {names.map((name, i) => {
           const Symbol = libraryIcons[name];
-          const value = tinted ? `icon:${name}` : libraryIconValue(name, color);
+          const value = valueOf(name);
           return (
             <button
               key={name}
               type="button"
               role="option"
               aria-selected={current === value}
+              tabIndex={tabStop(i, chosen)}
               aria-label={t(`Symbol ${name}`, `Icon ${name}`)}
               title={iconLibrary[name]}
               onClick={() => onSelect(value)}

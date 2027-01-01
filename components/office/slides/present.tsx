@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, CornersOut, Notepad, X } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { enterFullscreen, fullscreenElement, leaveFullscreen, watchFullscreen } from "@/lib/fullscreen";
+import { singleKeyOff } from "@/lib/keymap";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { Deck, Slide } from "./model";
 import { slideText } from "./model";
@@ -117,7 +118,7 @@ export default function Present({ deck, start, frame, fonts, presenter, second, 
       else if (event.key === "Home" || event.key === "End") {
         jump(event.key === "Home" ? 0 : last);
       } else if (event.key === "Escape") close();
-      else if (event.key.toLowerCase() === "f" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      else if (event.key.toLowerCase() === "f" && !event.metaKey && !event.ctrlKey && !event.altKey && !singleKeyOff(event)) {
         if (fullscreenElement()) leaveFullscreen();
         else enterFullscreen(el);
       }

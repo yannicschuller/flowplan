@@ -2287,7 +2287,7 @@ body:has(.modal.study-over) .modal-overlay {
   float: right;
   margin: 0 0 4px 8px;
 }
-.study-speak .icon-button[aria-pressed="true"] {
+.study-speak .icon-button.speaking {
   color: var(--blue);
 }
 /* A phone: each card a block of its own, the columns as labelled lines. */

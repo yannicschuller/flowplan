@@ -3035,6 +3035,7 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Call – device check before joining",
     realTime: true,
+    covers: ["components/calls/device-check.tsx"],
     steps: async (page, ctx) => {
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
@@ -3152,6 +3153,41 @@ const pages: Scene[] = [
       await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
       await panel.getByRole("button", { name: /^(React or raise your hand|Reagieren oder Hand heben)$/ }).click();
       await page.getByRole("menuitem", { name: /^(Raise hand|Hand heben)$/ }).waitFor();
+    },
+  },
+  // One's own shared screen, enlarged with the buttons of its tile (#2033);
+  // a drawn picture stands in for the screen.
+  {
+    id: "call-screen-zoom",
+    group: "Pages",
+    title: "Call – a shared screen, enlarged",
+    devices: ["desktop"],
+    covers: ["components/calls/call-stage.tsx", "lib/calls/screen-zoom.ts", "app/call-view.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      // As text, not a function (see fakeBiometricApp).
+      await page.addInitScript(`if (navigator.mediaDevices) navigator.mediaDevices.getDisplayMedia = async () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1280;
+        canvas.height = 720;
+        const c = canvas.getContext("2d");
+        const draw = () => {
+          c.fillStyle = "white";
+          c.fillRect(0, 0, 1280, 720);
+          c.fillStyle = "black";
+          c.font = "48px sans-serif";
+          for (let i = 0; i < 9; i++) c.fillText("Budget 2027, line " + (i + 1), 80, 90 + i * 72);
+        };
+        draw();
+        setInterval(draw, 100);
+        return canvas.captureStream(10);
+      };`);
+      await openSentCall(page, ctx);
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Share screen|Bildschirm teilen)$/ }).click();
+      await panel.locator(".call-view-stage .call-screen").waitFor();
+      await panel.getByRole("button", { name: /^(Zoom in|Vergrößern)$/ }).click();
+      await panel.locator(".call-screen.zoomed").waitFor();
     },
   },
   // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
@@ -4419,7 +4455,7 @@ const pages: Scene[] = [
     id: "admin-monitoring-errors-empty",
     group: "Admin",
     title: "Monitoring: errors in detail, none in 14 days",
-    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
+    covers: ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css", "components/select.tsx"],
     steps: async (page, ctx) => {
       await ctx.open("#settings/instance/monitoring/errors");
       await page.locator("#errors").waitFor();
@@ -5083,7 +5119,7 @@ const editorScenes: Scene[] = [
     id: "page-icon-picker",
     group: "Documents & editor",
     title: "Page icon picker (emoji)",
-    covers: ["components/page-icon-picker.tsx"],
+    covers: ["components/page-icon-picker.tsx", "components/icon-choice.tsx", "components/emoji-picker.tsx", "components/choice-keys.ts"],
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await pageAction(page, "Change icon");
@@ -7972,6 +8008,44 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // Size, rotation and the ends of lines without dragging (#2026).
+  ...(
+    [
+      ["menu", "Whiteboard: the ⋯ menu of a connector", ["components/whiteboard/element-menu.tsx", "components/whiteboard/whiteboard.tsx"], ""],
+      ["end", "Whiteboard: what a connector ends at", ["components/whiteboard/element-menu.tsx"], "End …"],
+      ["more", "Whiteboard: More, with the element's size", ["components/whiteboard/item-tools.tsx"], ""],
+      ["size", "Whiteboard: size and rotation of an element", ["components/size-dialog.tsx"], "Size …"],
+    ] as const
+  ).map(
+    ([id, title, covers, entry]): Scene => ({
+      id: `whiteboard-element-${id}`,
+      group: "Whiteboard",
+      title,
+      covers: [...covers],
+      steps: async (page, ctx) => {
+        const line = id === "menu" || id === "end";
+        const board = await ctx.fixture({ kind: "whiteboard", title: "Order process" });
+        await boardItems(ctx, board, {
+          order: { type: "shape", shape: "rounded", x: 0, y: 0, w: 180, h: 90, z: 1, text: "Order received", fill: "#dbe4ff" },
+          check: { type: "shape", shape: "diamond", x: 0, y: 260, w: 180, h: 120, z: 2, rotation: line ? 0 : 15, text: "In stock?", fill: "#fff3bf" },
+          ...(line ? { line: { type: "connector", x: 0, y: 0, w: 0, h: 0, z: 3, from: { id: "order", x: 90, y: 90 }, to: { id: "check", x: 90, y: 260 } } } : {}),
+        });
+        await ctx.open(`#page=${board}`);
+        await loaded(page);
+        await page.locator('[data-item="check"]').waitFor();
+        // Selected by keyboard: a line is hard to hit.
+        await page.locator(".whiteboard").focus();
+        await page.keyboard.press(line ? "ControlOrMeta+Home" : "ControlOrMeta+End");
+        if (line) await page.keyboard.press("ControlOrMeta+ArrowDown");
+        await page.locator(".wb-style-bar").getByRole("button", { name: "More", exact: true }).click();
+        if (entry) {
+          await page.locator(".wb-arrange-menu").getByRole(line ? "menuitem" : "button", { name: entry, exact: true }).click();
+          await page.getByRole("dialog").last().waitFor();
+        }
+        await ctx.settle();
+      },
+    }),
+  ),
   {
     // #1799: vocabulary terms marked on a board, the same card.
     id: "vocabulary-whiteboard",
@@ -8110,7 +8184,7 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "components/file-button.tsx", "app/marketplace.css"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
       await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
@@ -8678,9 +8752,24 @@ const databaseScenes: Scene[] = [
     title: "Select cell editor",
     path: dbPath,
     devices: ["desktop"],
+    covers: ["components/option-picker.tsx", "components/inline-cell-editor.tsx"],
     steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "In progress" }).click();
       await page.keyboard.press("Enter");
+    },
+  },
+  // The cell the arrow keys reached, with its focus ring (#2033).
+  {
+    id: "record-cell-focus",
+    group: "Databases",
+    title: "Table cell reached with the arrow keys",
+    path: dbPath,
+    devices: ["desktop"],
+    covers: ["components/table-cell-keys.ts"],
+    steps: async (page) => {
+      await page.locator(".data-table tbody .row-title-link").first().focus();
+      await page.keyboard.press("ArrowRight");
+      await page.locator(".data-table tbody td:focus-visible").waitFor();
     },
   },
   // A table's date opens its editor in a popover beside the cell (#607),
@@ -9071,6 +9160,7 @@ const whiteboardScenes: Scene[] = [
     group: "Whiteboard",
     title: "Pen options",
     path: (c) => `#page=${c.ids.whiteboardId}`,
+    covers: ["components/whiteboard/pen-options.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
     },
@@ -9616,6 +9706,25 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.getByRole("button", { name: /My workspace/ }).first().click();
       await menu(page).waitFor();
+    },
+  },
+  // "Arrange" of the workspaces, for a finger: handles and, beside them, up
+  // and down (#2033). Two more workspaces, in this page only.
+  {
+    id: "workspace-arrange",
+    group: "Mobile-only",
+    title: "Workspace menu: arrange the workspaces",
+    devices: ["phone"],
+    covers: ["components/workspace-menu-list.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, ctx.ids.documentId, (boot) => {
+        const [own] = boot.workspaces as { id: string }[];
+        const more = ["Allotment garden association", "Family"].map((name, i) => ({ ...own, id: `00000000-0000-4000-8000-0000000000d${i}`, name, icon: "" }));
+        return { workspaces: [own, ...more] };
+      });
+      await accountMenu(page, ctx);
+      await page.getByRole("menuitem", { name: "Arrange", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Move down: Family", exact: true }).waitFor();
     },
   },
   {
@@ -10621,7 +10730,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Notebook: pen settings",
     path: (c) => `#page=${c.ids.notebookId}`,
-    covers: ["components/ink/ink-panel.tsx"],
+    covers: ["components/ink/ink-panel.tsx", "components/ink/ink-toolbar.tsx", "components/ink/panel-parts.tsx", "components/notebook/notebook-view.tsx"],
     steps: async (page) => {
       await button(page, "Pen settings").click();
       await page.getByRole("dialog").last().waitFor();
@@ -10638,6 +10747,63 @@ const dialogScenes: Scene[] = [
       await page.getByRole("dialog").or(page.getByRole("menu")).last().waitFor();
     },
   },
+  // Size and rotation of what is selected, without dragging (#2026).
+  ...(["menu", "dialog"] as const).map(
+    (id): Scene => ({
+      id: `notebook-size-${id}`,
+      group: "Dialogs",
+      title: id === "menu" ? "Notebook: More, over a selection" : "Notebook: size and rotation of a selection",
+      covers: id === "menu" ? ["components/ink/ink-size-menu.tsx", "components/ink/ink-selection-bar.tsx"] : ["components/size-dialog.tsx"],
+      steps: async (page, ctx) => {
+        const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
+        await ctx.open(`#page=${notebook}`);
+        const sheet = page.locator(".notebook-sheet").first();
+        await sheet.waitFor();
+        await sheet.focus();
+        await page.keyboard.press("t");
+        await page.keyboard.press("Enter");
+        const field = page.getByRole("textbox", { name: "Text on the page" });
+        await field.fill("Cells divide");
+        await field.press("Enter");
+        await page.keyboard.press("l");
+        await page.keyboard.press("Enter");
+        await page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "More", exact: true }).click();
+        if (id === "dialog") {
+          await page.getByRole("menuitem", { name: "Size …" }).click();
+          await page.getByRole("dialog").last().waitFor();
+        }
+        await ctx.settle();
+      },
+    }),
+  ),
+  ...(["picture", "shape"] as const).map(
+    (id): Scene => ({
+      id: `notebook-size-${id}`,
+      group: "Dialogs",
+      title: `Notebook: More, over a ${id}`,
+      covers: [id === "picture" ? "components/ink/ink-picture.tsx" : "components/ink/shape-editor.tsx"],
+      steps: async (page, ctx) => {
+        const notebook = await ctx.fixture({ kind: "notebook", title: "Biology" });
+        const surface = (await (await ctx.api.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+        const item =
+          id === "picture"
+            ? { id: "heart", type: "image", sticker: "heart", x: 160, y: 200, w: 120, h: 120 }
+            : { id: "box", type: "pen", color: "#1f1f1f", width: 2, shape: { kind: "rect", box: [260, 250, 200, 100, 0] }, points: [160, 200, 0.5, 360, 200, 0.5, 360, 300, 0.5, 160, 300, 0.5, 160, 200, 0.5] };
+        const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { [surface]: [item] } };
+        const saved = await ctx.api.post(`/api/pages/${notebook}/ink?surface=${surface}`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
+        if (!saved.ok()) throw new Error(await saved.text());
+        await ctx.open(`#page=${notebook}`);
+        const sheet = page.locator(".notebook-sheet").first();
+        await sheet.waitFor();
+        await sheet.focus();
+        await page.keyboard.press("l");
+        await page.keyboard.press("Enter");
+        await page.getByRole("toolbar", { name: id === "picture" ? "Sticker" : "Edit shape" }).getByRole("button", { name: "More", exact: true }).click();
+        await page.getByRole("menuitem", { name: "Size …" }).waitFor();
+        await ctx.settle();
+      },
+    }),
+  ),
   // Settings → Appearance & language → Editor: where the page's comments go
   // (#1282); Appearance: the sub-page list (#1283).
   {
@@ -11656,6 +11822,14 @@ const authScenes: Scene[] = [
   { id: "connect-app-sign-in", group: "Auth", title: "Connect an app – sign in first", path: "/oauth/authorize?client_id=app_unknown", signedOut: true, covers: ["components/login.tsx"] },
   { id: "register", group: "Auth", title: "Register", path: "/register", signedOut: true },
   { id: "reset", group: "Auth", title: "Reset password", path: "/reset", signedOut: true },
+  {
+    id: "reset-password",
+    group: "Auth",
+    title: "Reset password: the new password",
+    path: "/reset?token=gallery-example",
+    signedOut: true,
+    covers: ["components/reset-password.tsx", "components/password-input.tsx"],
+  },
   // The links of a change of the e-mail address (#405): nothing happens before the button.
   { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
   { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
@@ -13773,10 +13947,22 @@ const themeScenes: Scene[] = [
     group: "Settings",
     title: "Workspace appearance: hidden by the person's own theme",
     path: "#settings/look",
-    covers: ["components/settings/user/workspace-look.tsx"],
+    covers: ["components/settings/user/workspace-look.tsx", "components/settings/user/look-pickers.tsx"],
     steps: async (page, ctx) => {
       await withTheme(page, ctx, "atelier", ATELIER_THEME, "settings/look");
       await page.getByRole("button", { name: "Show it for me" }).waitFor();
+    },
+  },
+  {
+    // Windows' contrast themes (#2024): switches, focus and what is chosen in system colours.
+    id: "settings-forced-colors",
+    group: "Settings",
+    title: "Notifications in a contrast theme",
+    path: "#settings/notifications",
+    covers: ["app/forced-colors.css"],
+    steps: async (page) => {
+      await page.emulateMedia({ forcedColors: "active" });
+      await page.locator(".sv-scope").first().waitFor();
     },
   },
   {

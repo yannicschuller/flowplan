@@ -155,10 +155,10 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
               )}
               <label className="mon-range">
                 <span>{t("Sortieren", "Sort")}</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
+                <Select value={sort} onChange={(e) => setSort(e.target.value as "last" | "count")}>
                   <option value="last">{t("zuletzt aufgetreten", "last seen")}</option>
                   <option value="count">{t("Anzahl", "count")}</option>
-                </select>
+                </Select>
               </label>
             </div>
             {!groups.length ? (

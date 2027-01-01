@@ -104,6 +104,14 @@ export function useKeepFocus(dialog: RefObject<HTMLElement | null>, on = true) {
       if (now && now !== document.body && !root.contains(now)) return;
       const list = stops(root);
       if (!list.length) return event.preventDefault();
+      // Chrome passes over a frame of another origin that has nothing to
+      // focus, and the focus left the page: only the frame scrolls it.
+      const at = now instanceof HTMLElement ? list.indexOf(now) : -1;
+      const next = at < 0 ? undefined : list[at + (back ? -1 : 1)];
+      if (next instanceof HTMLIFrameElement) {
+        event.preventDefault();
+        return next.focus();
+      }
       const edge = back ? list[0] : list[list.length - 1];
       if (now !== edge && now !== document.body && !(back && now === root)) return;
       event.preventDefault();

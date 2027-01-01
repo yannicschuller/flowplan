@@ -32,8 +32,8 @@ export function InvitationAnswer({ token }: { token: string }) {
   const { data: inv, error: failed, reload, set: setInv } = useLoad(() => ask<Invitation>(`/api/meet/invite?t=${encodeURIComponent(token)}`), { key: token });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  // Emptied first: no old message beside the new one, and the same words
-  // are said again.
+  // Each try starts afresh: an old error does not stay beside the new
+  // confirmation, and the same confirmation is said again.
   const begin = () => {
     setError(null);
     setSaved(null);
@@ -58,6 +58,7 @@ export function InvitationAnswer({ token }: { token: string }) {
       setError((e as Error).message);
     }
   };
+  const slotTime = (at: number) => formatWhen(at, inv!.duration, inv!.timeZone, LOCALE_TAG);
   return (
     <main className="meet-public">
       <div className="meet-card">
@@ -92,9 +93,9 @@ export function InvitationAnswer({ token }: { token: string }) {
                 <tbody>
                   {inv.poll.map((s) => (
                     <tr key={s.id}>
-                      <td>{formatWhen(s.startsAt, inv.duration, inv.timeZone, LOCALE_TAG)}</td>
+                      <th scope="row">{slotTime(s.startsAt)}</th>
                       <td>
-                        <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
+                        <select className="input" aria-label={t(`Deine Stimme: ${slotTime(s.startsAt)}`, `Your vote: ${slotTime(s.startsAt)}`)} value={s.vote ?? ""} onChange={(e) => void vote(s.id, e.target.value)}>
                           <option value="" disabled>
                             –
                           </option>
@@ -115,9 +116,7 @@ export function InvitationAnswer({ token }: { token: string }) {
                 </a>
               </p>
             )}
-            <p className={saved ? undefined : "sr-only"} role="status">
-              {saved}
-            </p>
+            <p role="status" className="meet-said">{saved}</p>
             {error && <p role="alert">{error}</p>}
           </>
         )}

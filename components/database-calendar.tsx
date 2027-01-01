@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -26,6 +27,7 @@ import {
 import { Modal } from "./ui";
 import { useMedia } from "./use-media";
 import { PHONE_MEDIA } from "@/lib/phone-media";
+import { nextHourSlot, type HourSlot } from "@/lib/menu-keys";
 import { dragCursor, usePointerDrag } from "./pointer-drag";
 import { CalendarSubscribe } from "./calendar-subscribe";
 import { CalendarOverview } from "./calendar-overview";
@@ -295,6 +297,9 @@ export default function DatabaseCalendar({
     dragging = useRef<Drag | null>(null),
     suppressed = useRef(false),
     scroller = useRef<HTMLDivElement>(null);
+  // The hour Tab reaches in the week and day views: one stop, the arrow keys
+  // move from there.
+  const [hourAt, setHourAt] = useState<{ date: string; hour: number } | null>(null);
   const title = (row: Row) =>
     (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   // While an entry is dragged the cursor is the closed hand everywhere, and
@@ -717,12 +722,30 @@ export default function DatabaseCalendar({
       day: "numeric",
       month: "long",
     });
+  // How many hours of each day can be chosen: 0 where nothing can be made.
+  const hoursOf = days.map((day) => (canEdit || planOn(day.date) ? Math.ceil(day.minutes / 60) : 0));
+  const hourStop = (() => {
+    const at = (date?: string) => days.findIndex((day, i) => day.date === date && hoursOf[i] > 0);
+    const known = at(hourAt?.date),
+      day = [known, at(today)].find((i) => i >= 0) ?? hoursOf.findIndex(Boolean);
+    // Eight o'clock, where the view starts, until another one was chosen.
+    return { day, hour: Math.min(known >= 0 ? hourAt!.hour : 8, (hoursOf[day] ?? 1) - 1) };
+  })();
+  const moveHour = (e: ReactKeyboardEvent<HTMLElement>, at: HourSlot) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const next = nextHourSlot(e.key, at, hoursOf);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    scroller.current?.querySelector<HTMLElement>(`.calendar-hours-day[data-day="${days[next.day].date}"] [data-hour="${next.hour}"]`)?.focus();
+  };
+  const newOn = (day: string) => t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`);
   // What adds something to a day: a record, or a meeting in "Alle Kalender".
   const addTo = (day: string) =>
     planOn(day)
       ? { label: t(`Meeting am ${dayLabel(day)} planen`, `Plan a meeting on ${dayLabel(day)}`), run: () => plan!(day) }
       : canEdit
-        ? { label: t(`Neuer Eintrag am ${dayLabel(day)}`, `New record on ${dayLabel(day)}`), run: () => void onCreate({ [start!.id]: day }) }
+        ? { label: newOn(day), run: () => void onCreate({ [start!.id]: day }) }
         : undefined;
   function navigate(delta: number) {
     const date = Temporal.PlainDate.from(anchor).add(
@@ -1007,20 +1030,28 @@ export default function DatabaseCalendar({
                           : undefined
                       }
                     >
-                      <button
-                        className={day.date === today ? "today calendar-today" : ""}
-                        aria-current={day.date === today ? "date" : undefined}
-                        aria-pressed={
-                          compact ? day.date === shownDay?.date : undefined
-                        }
-                        onClick={() =>
-                          compact
-                            ? setAnchor(day.date)
-                            : canEdit && onCreate({ [start.id]: day.date })
-                        }
-                      >
-                        {Number(day.date.slice(-2))}
-                      </button>
+                      {compact || canEdit ? (
+                        <button
+                          className={day.date === today ? "today calendar-today" : ""}
+                          aria-current={day.date === today ? "date" : undefined}
+                          aria-pressed={
+                            compact ? day.date === shownDay?.date : undefined
+                          }
+                          aria-label={compact ? undefined : newOn(day.date)}
+                          title={compact ? undefined : newOn(day.date)}
+                          onClick={() =>
+                            compact
+                              ? setAnchor(day.date)
+                              : onCreate({ [start.id]: day.date })
+                          }
+                        >
+                          {Number(day.date.slice(-2))}
+                        </button>
+                      ) : (
+                        <span className={`calendar-day-number${day.date === today ? " today calendar-today" : ""}`} aria-current={day.date === today ? "date" : undefined}>
+                          {Number(day.date.slice(-2))}
+                        </span>
+                      )}
                       {!compact && planOn(day.date) && (
                         <button type="button" className="calendar-add" aria-label={addTo(day.date)!.label} title={addTo(day.date)!.label} onClick={addTo(day.date)!.run}>
                           <Plus size={16} aria-hidden />
@@ -1102,7 +1133,7 @@ export default function DatabaseCalendar({
                     } as CSSProperties
                   }
                 >
-                  {days.map((day) => (
+                  {days.map((day, dayIndex) => (
                     <div key={day.date} className="calendar-hours-column">
                       <header
                         className={`calendar-hours-heading${day.date === today ? " calendar-today" : ""}`}
@@ -1164,6 +1195,10 @@ export default function DatabaseCalendar({
                               <button
                                 key={i}
                                 className="calendar-hour"
+                                data-hour={i}
+                                tabIndex={dayIndex === hourStop.day && i === hourStop.hour ? 0 : -1}
+                                onFocus={() => setHourAt({ date: day.date, hour: i })}
+                                onKeyDown={(e) => moveHour(e, { day: dayIndex, hour: i })}
                                 style={{ top: i * 60 * PX }}
                                 aria-label={plan ? t(`Meeting am ${day.date} um ${text} planen`, `Plan a meeting on ${day.date} at ${text}`) : t(`Termin am ${day.date} um ${text} UTC${label.offset} erstellen`, `Create event on ${day.date} at ${text} UTC${label.offset}`)}
                                 title={planOn(day.date) ? t("Doppelklick: Meeting planen", "Double-click to plan a meeting") : undefined}

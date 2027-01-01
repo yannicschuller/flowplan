@@ -5,7 +5,7 @@
 // page's publication (side bar, copying, arrow after links, look, password,
 // end date, custom domain). Loaded on demand (components/workspace-app.tsx).
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ArrowSquareOut, Globe } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, Globe } from "@phosphor-icons/react";
 import { CopyButton } from "./confirm-button";
 import { useT } from "./i18n";
 import { api, Modal } from "./ui";
@@ -263,10 +263,12 @@ export default function SpacePublishDialog({
                           className="sh-value"
                           aria-expanded={protection === key}
                           aria-controls={`${id}-${key}-panel`}
-                          aria-describedby={`${id}-${key}`}
+                          id={`${id}-${key}-value`}
+                          aria-labelledby={`${id}-${key} ${id}-${key}-value`}
                           onClick={() => setProtection(protection === key ? null : key)}
                         >
                           {value}
+                          <CaretRight className="sh-caret" aria-hidden />
                         </button>
                       ) : (
                         <span className="sh-value">{value}</span>

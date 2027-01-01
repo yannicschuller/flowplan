@@ -141,7 +141,10 @@ test("two people see each other's board changes live", async ({
     });
     // B changes the colour; A sees it.
     await b.locator(".wb-sticky").click();
-    await b.getByRole("button", { name: "Farbe #b2f2bb" }).click();
+    const green = b.getByRole("button", { name: "Farbe Grün", exact: true });
+    await expect(green).toHaveAttribute("aria-pressed", "false");
+    await green.click();
+    await expect(green).toHaveAttribute("aria-pressed", "true");
     await expect(a.locator(".wb-sticky rect").first()).toHaveAttribute(
       "fill",
       "#b2f2bb",

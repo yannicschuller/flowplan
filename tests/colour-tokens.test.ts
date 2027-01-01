@@ -38,6 +38,21 @@ test("grey text keeps 4.5:1 on every ground it stands on, selected rows and tint
     }
 });
 
+test("the border of a focused field and a switch that is off reach 3:1, light and dark (#2024)", () => {
+  for (const [name, block] of [["light", light], ["dark", dark]] as const) {
+    for (const ground of ["bg", "surface", "sidebar", "hover", "border"]) {
+      const ratio = contrast(token(block, "focus-border"), token(block, ground));
+      assert.ok(ratio >= 3, `${name}: --focus-border on --${ground} ${ratio.toFixed(2)}`);
+    }
+  }
+  // The switch's ring and knob are --muted, whose contrast is tested above.
+  for (const [file, selector] of [["app/globals.css", ".switch"], ["app/settings-dialog.css", "input.sd-switch"]]) {
+    const sheet = readFileSync(file, "utf8");
+    const from = sheet.indexOf(`\n${selector} {`);
+    assert.match(sheet.slice(from, sheet.indexOf("}", from)), /box-shadow: inset 0 0 0 1px var\(--muted\);/, selector);
+  }
+});
+
 test("no style sheet uses the undefined --red or --background, nor a fallback for --danger (#678)", () => {
   for (const [file, text] of stylesheets()) {
     assert.ok(!/var\(--red\b/.test(text), `${file}: var(--red)`);

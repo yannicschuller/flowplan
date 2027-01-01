@@ -208,7 +208,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                   >
                     <span />
                   </button>
-                  <button type="button" className="icon-button" aria-label={t("Bearbeiten", "Edit")} onClick={() => setDraft(rule)}>
+                  <button type="button" className="icon-button" aria-label={t(`„${rule.name || t("Regel", "Rule")}“ bearbeiten`, `Edit “${rule.name || t("Regel", "Rule")}”`)} onClick={() => setDraft(rule)}>
                     <PencilSimple />
                   </button>
                   {pageId && (
@@ -240,7 +240,7 @@ export function DatabaseAutomations({ fields, settings, members, editable, save,
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={t("Löschen", "Delete")}
+                    aria-label={t(`„${rule.name || t("Regel", "Rule")}“ löschen`, `Delete “${rule.name || t("Regel", "Rule")}”`)}
                     disabled={busy}
                     onClick={async () => {
                       const name = rule.name || t("Regel", "Rule");

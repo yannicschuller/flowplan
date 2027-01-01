@@ -738,7 +738,7 @@ export function JournalSettingsDialog({
                 wide
               >
                 <div className="journal-inline-form">
-                  <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label="iCal-Adresse" />
+                  <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label={t("iCal-Adresse", "iCal address")} />
                   <ConfirmButton
                     className="button"
                     disabled={busy || ics === (current.icsUrl || "")}

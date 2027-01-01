@@ -39,6 +39,11 @@ export function daysLeft(deletedAt: string, days: number, now: number) {
   return Math.min(days, Math.max(0, Math.ceil((at + days * DAY - now) / DAY)));
 }
 
+// The buttons of a row name what they act on.
+type T = (de: string, en: string) => string;
+const restoreLabel = (t: T, name: string) => t(`Wiederherstellen: „${name}“`, `Restore: “${name}”`);
+const purgeLabel = (t: T, name: string) => t(`Endgültig löschen: „${name}“`, `Delete permanently: “${name}”`);
+
 function useLeft(days: number, clock: number | null) {
   const t = useT();
   return (deletedAt: string) => {
@@ -224,13 +229,14 @@ export default function TrashView({
           <div className="lifecycle-buttons">
             <button
               className="button compact"
+              aria-label={t(`Bereich wiederherstellen: „${space.name}“`, `Restore space: “${space.name}”`)}
               onClick={async (event) => {
                 if (await leave(event.currentTarget, () => act({ action: "space.restore", spaceId: space.id, version: space.version }))) restored(space.name);
               }}
             >
               {t("Bereich wiederherstellen", "Restore space")}
             </button>
-            <button className="button danger compact" onClick={() => onPurgeSpace(space)}>
+            <button className="button danger compact" aria-label={purgeLabel(t, space.name)} onClick={() => onPurgeSpace(space)}>
               {t("Endgültig löschen", "Delete permanently")}
             </button>
           </div>
@@ -251,6 +257,7 @@ export default function TrashView({
           <div className="lifecycle-buttons">
             <button
               className="button compact"
+              aria-label={restoreLabel(t, p.title || t("Ohne Titel", "Untitled"))}
               onClick={async (event) => {
                 if (await leave(event.currentTarget, () => act({ action: "page.restore", pageId: p.id })))
                   restored(p.title || t("Ohne Titel", "Untitled"), { label: t("Öffnen", "Open"), pageId: p.id });
@@ -261,7 +268,7 @@ export default function TrashView({
             </button>
             <button
               className="button danger compact"
-              aria-label={t(`„${p.title}“ endgültig löschen`, `Delete permanently: “${p.title}”`)}
+              aria-label={purgeLabel(t, p.title || t("Ohne Titel", "Untitled"))}
               onClick={() => setPurging(p)}
             >
               {t("Endgültig löschen", "Delete permanently")}
@@ -408,6 +415,7 @@ function RowTrash({
           <div className="lifecycle-buttons">
             <button
               className="button compact"
+              aria-label={restoreLabel(t, e.title)}
               onClick={async () => {
                 if (await act({ action: "row.trash.restore", trashId: e.id })) {
                   load();
@@ -420,7 +428,7 @@ function RowTrash({
             </button>
             <button
               className="button danger compact"
-              aria-label={t(`„${e.title}“ endgültig löschen`, `Delete permanently: “${e.title}”`)}
+              aria-label={purgeLabel(t, e.title)}
               onClick={async (event) => {
                 const button = event.currentTarget;
                 if (!(await confirmDanger(t(`„${e.title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.`, `Delete “${e.title}” permanently? This cannot be undone.`), t("Endgültig löschen", "Delete permanently")))) return;
@@ -525,6 +533,7 @@ function FileTrash({
             <div className="lifecycle-buttons">
               <button
                 className="button compact"
+                aria-label={restoreLabel(t, e.name)}
                 onClick={async (event) => {
                   if (!(await leave(event.currentTarget, () => act({ action: "file.restore", fileId: e.id })))) return;
                   load();
@@ -536,7 +545,7 @@ function FileTrash({
               </button>
               <button
                 className="button danger compact"
-                aria-label={t(`„${e.name}“ endgültig löschen`, `Delete permanently: “${e.name}”`)}
+                aria-label={purgeLabel(t, e.name)}
                 onClick={() => setPurging(e)}
               >
                 {t("Endgültig löschen", "Delete permanently")}

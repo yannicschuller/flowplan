@@ -62,6 +62,11 @@ test("workspace, documents, databases and mobile navigation", async ({
     .getByRole("button", { name: "Produkt-Roadmap", exact: true })
     .first()
     .click();
+  // The database opens in the view this account used last, on the same server
+  // the calendar this test ends with in the other project.
+  // (Not tapped when it is open already: that opens the view's menu.)
+  await expect(page.locator(".data-table, .calendar-grid")).toBeVisible();
+  if (await page.locator(".calendar-grid").isVisible()) await page.getByRole("button", { name: "Alle Aufgaben", exact: true }).click();
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();
@@ -3413,7 +3418,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       .getByRole("button", { name: "Cover ändern", exact: true })
       .click();
     await dialog
-      .getByRole("button", { name: "Cover #dce7f5", exact: true })
+      .getByRole("button", { name: "Cover Hellblau", exact: true })
       .click();
     await command({
       action: "page.update",
@@ -3427,7 +3432,7 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
       "inzwischen geändert",
     );
     await expect(
-      dialog.getByRole("button", { name: "Cover #dce7f5", exact: true }),
+      dialog.getByRole("button", { name: "Cover Hellblau", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     expect((await guest.request.get(publicUrl)).status()).toBe(404);
     await dialog

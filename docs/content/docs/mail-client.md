@@ -67,7 +67,7 @@ Ein Rechtsklick auf eine Mail in der Liste (auf dem Handy lange drücken, dann *
 
 Auf dem Handy: langes Drücken wählt eine Mail aus, Tippen weitere. Unten: **Verschieben**, **Mehr** und **In den Papierkorb**. Zurück beendet die Auswahl.
 
-Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails).
+Siehe auch: [Neue Mails trotz Sperre](/mail-privacy#neue-mails-die-der-server-abruft), [Website-Symbole](/mail-privacy#website-symbole-neben-mails), [Kürzel aus einer Taste ausschalten](/settings#kuerzel-aus-einer-taste).
 
 ## Unterhaltungen {since=0.16.0}
 

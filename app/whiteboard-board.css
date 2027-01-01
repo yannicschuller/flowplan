@@ -377,7 +377,7 @@ a.wb-mention:has(.wb-mention-icon)::before {
   object-fit: contain;
   background: var(--white);
 }
-.wb-pdf .wb-embed-bar .wb-pdf-ink[aria-pressed="true"] {
+.wb-pdf .wb-embed-bar .wb-pdf-ink.active {
   color: var(--paint-orange-70-2);
 }
 .wb-pdf-failed {
@@ -720,10 +720,15 @@ p.wb-frame-notes {
   padding-left: 6px;
   color: var(--muted);
 }
+.wb-search-row:has(input:focus) {
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--focus-border);
+}
 .wb-search-row input {
   flex: 1;
   min-width: 0;
   border: 0;
+  box-shadow: none;
   background: transparent;
   color: var(--text);
   outline: none;
@@ -1536,6 +1541,13 @@ p.wb-frame-notes {
 .wb-more-menu .wb-font-patrick {
   font-family: "Patrick Hand", "Comic Sans MS", cursive;
   font-size: var(--text-base);
+}
+/* "Größe …", "Start …" and "Ende …" (#2026, element-menu.tsx). */
+@media (pointer: coarse) {
+  .whiteboard .wb-style-bar .wb-arrange-menu.wb-element-menu button,
+  .whiteboard .wb-style-bar .wb-arrange-menu button.wb-element-entry {
+    min-height: 44px;
+  }
 }
 
 /* ---------- Mind maps (components/whiteboard/mindmap.tsx) ---------- */

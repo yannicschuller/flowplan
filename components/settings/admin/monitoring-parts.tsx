@@ -8,6 +8,7 @@ import type { MonitoringEvent } from "@/lib/admin-monitoring";
 import type { OpsOverview } from "@/lib/admin-ops";
 import { useT } from "../../i18n";
 import { api } from "../../ui";
+import { Select } from "../../select";
 import { EmptyState, type Tone } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { useLoad } from "../../use-load";
@@ -72,11 +73,11 @@ export function RangePicker({ range, onRange }: { range: Range; onRange: (range:
   return (
     <label className="mon-range">
       <span>{t("Zeitraum", "Range")}</span>
-      <select value={range} onChange={(e) => onRange(e.target.value as Range)}>
+      <Select value={range} onChange={(e) => onRange(e.target.value as Range)}>
         <option value="1h">{t("1 Stunde", "1 hour")}</option>
         <option value="24h">{t("24 Stunden", "24 hours")}</option>
         <option value="7d">{t("7 Tage", "7 days")}</option>
-      </select>
+      </Select>
     </label>
   );
 }

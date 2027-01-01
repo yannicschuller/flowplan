@@ -170,3 +170,45 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await expect(trashed).toHaveCount(0);
   expect(errors, info.project.name).toEqual([]);
 });
+
+// The squares of the year are too small for a finger: a tap shows the month
+// as the calendar, whose days are large enough (#2026).
+test("journal on a phone: a tap in the year shows the month, a day there opens", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "With a mouse a click opens the day (surface-keys.spec.ts).");
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const date = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+  const journal = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Jahr ${Date.now()}`, kind: "journal" })).id;
+  const { dayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journal, date });
+  // Written on: an empty day goes when the next one is made.
+  const { generation } = await (await page.request.get(`/api/pages/${dayId}`)).json();
+  const { htmlState } = await import("../../lib/document-server");
+  await command({ action: "document.sync", workspaceId: boot.workspace.id, pageId: dayId, generation, update: Buffer.from(htmlState("<p>Gestern war gut</p>")).toString("base64") });
+  await page.goto(`/#page=${journal}`);
+  const square = page.locator(`.journal-heatmap [data-date="${date}"]`);
+  await expect(square).toHaveAccessibleName(/im Kalender zeigen, /, { timeout: 30_000 });
+  await square.tap();
+  // Still the journal: the month of that day, the day in view with the focus.
+  const calendar = page.getByRole("region", { name: "Kalender", exact: true });
+  await expect(calendar.getByRole("heading")).toHaveText(yesterday.toLocaleDateString("de-DE", { month: "long", year: "numeric" }));
+  const day = calendar.locator(`[data-day="${date}"]`);
+  await expect(day).toBeFocused();
+  await expect(day).toBeInViewport({ ratio: 1 });
+  const box = (await day.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+  await day.tap();
+  await expect(page).toHaveURL(new RegExp(dayId));
+  // Only for that visit: the list stays the chosen layout.
+  await page.goto(`/#page=${journal}`);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+});

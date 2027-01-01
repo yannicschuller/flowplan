@@ -37,6 +37,7 @@ import {
 } from "@phosphor-icons/react";
 import { api, Avatar } from "./ui";
 import { confirmDanger } from "./confirm-dialog";
+import { choiceKeys } from "./choice-keys";
 import { EmptyState } from "./ui-kit";
 import { safeCollisionPadding } from "./safe-area";
 import { useT } from "./i18n";
@@ -481,11 +482,11 @@ export function Inbox(props: InboxProps) {
           <p>{unreadTotal ? t(`${unreadTotal} ungelesen`, `${unreadTotal} unread`) : t("Alles gelesen", "All caught up")}</p>
         </div>
         <div className="inbox-toolbar">
-          <div className="inbox-filter" role="radiogroup" aria-label={t("Benachrichtigungen filtern", "Filter notifications")}>
-            <button type="button" role="radio" aria-checked={filter === "all"} onClick={() => setFilter("all")}>
+          <div className="inbox-filter" role="radiogroup" aria-label={t("Benachrichtigungen filtern", "Filter notifications")} onKeyDown={choiceKeys}>
+            <button type="button" role="radio" aria-checked={filter === "all"} tabIndex={filter === "all" ? 0 : -1} onClick={() => setFilter("all")}>
               {t("Alle", "All")}
             </button>
-            <button type="button" role="radio" aria-checked={filter === "unread"} onClick={() => setFilter("unread")}>
+            <button type="button" role="radio" aria-checked={filter === "unread"} tabIndex={filter === "unread" ? 0 : -1} onClick={() => setFilter("unread")}>
               {t("Ungelesen", "Unread")} <span className="inbox-count">{unreadTotal}</span>
             </button>
           </div>

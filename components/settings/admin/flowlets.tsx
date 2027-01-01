@@ -82,6 +82,7 @@ export function FlowletAdminSettings() {
                   <button
                     type="button"
                     className="button"
+                    aria-label={`${row.blocked ? t("Freigeben", "Unblock") : t("Sperren", "Block||account")}: ${row.name}`}
                     onClick={() => {
                       setError("");
                       void api("/api/command", { action: "admin.flowlet.block", pluginId: row.id, blocked: !row.blocked }).then(load, (e: Error) => setError(e.message));

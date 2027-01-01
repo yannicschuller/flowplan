@@ -41,7 +41,6 @@ export function CallViewActions() {
       <button
         type="button"
         className="icon-button"
-        aria-pressed={gallery}
         title={gallery ? t("Sprecheransicht", "Speaker view") : t("Galerieansicht", "Gallery view")}
         aria-label={gallery ? t("Zur Sprecheransicht wechseln", "Switch to the speaker view") : t("Zur Galerieansicht wechseln", "Switch to the gallery view")}
         onClick={() => setCallLayout(gallery ? "speaker" : "gallery")}
@@ -56,7 +55,6 @@ export function CallViewActions() {
       <button
         type="button"
         className="icon-button"
-        aria-pressed={prefs.full}
         title={prefs.full ? t("Wieder neben der Seite zeigen", "Back beside the page") + keyHints.suffix("Escape") : t("Groß anzeigen", "Show large")}
         aria-label={prefs.full ? t("Wieder neben der Seite zeigen", "Back beside the page") : t("Groß anzeigen", "Show large")}
         onClick={() => setCallFull(!prefs.full)}

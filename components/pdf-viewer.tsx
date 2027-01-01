@@ -91,6 +91,16 @@ export function loadPdf(src: string) {
   }
   return doc;
 }
+// The text layer of one page.
+export async function pageText(doc: PdfDocument, page: number) {
+  const content = await (await doc.getPage(page)).getTextContent();
+  let text = "";
+  for (const item of content.items) {
+    if (!("str" in item)) continue;
+    text += item.str + (item.hasEOL ? "\n" : "");
+  }
+  return text.replace(/[ \t]+\n/g, "\n").trim();
+}
 // The text layer of pages `from`–`to` (within the document), a paragraph
 // break between pages – for flashcards from a page range
 // (components/study/ai-cards.tsx). Scans without a text layer give "".
@@ -99,15 +109,7 @@ export async function pdfPagesText(src: string, from: number, to: number) {
   const first = Math.max(1, Math.min(from, to, doc.numPages)),
     last = Math.min(doc.numPages, Math.max(from, to));
   const pages: string[] = [];
-  for (let n = first; n <= last; n++) {
-    const content = await (await doc.getPage(n)).getTextContent();
-    let text = "";
-    for (const item of content.items) {
-      if (!("str" in item)) continue;
-      text += item.str + (item.hasEOL ? "\n" : "");
-    }
-    pages.push(text.replace(/[ \t]+\n/g, "\n").trim());
-  }
+  for (let n = first; n <= last; n++) pages.push(await pageText(doc, n));
   return { text: pages.filter(Boolean).join("\n\n"), from: first, to: last, total: doc.numPages };
 }
 export const pdfPageCount = async (src: string) => (await loadPdf(src)).numPages;

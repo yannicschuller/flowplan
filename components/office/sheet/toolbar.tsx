@@ -45,6 +45,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadRecentColors, rememberColor } from "@/lib/ink/presets";
 import { useT } from "../../i18n";
 import { useMedia } from "../../use-media";
+import { colorName } from "@/lib/color-names";
 import { ColorPicker } from "../../ink/color-picker";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
@@ -132,8 +133,9 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
   const [own, setOwn] = useState(false),
     [recent, setRecent] = useState(loadRecentColors),
     [picked, setPicked] = useState(/^#[\da-f]{6}$/i.test(value) ? value.toLowerCase() : "#1c6fd6");
-  const one = (colour: string) => (
-    <Dropdown.Item key={colour} className="sheet-swatch" role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} ref={swatch(colour)} aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)} title={colour} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
+  // The palette by name, somebody's own colours by their code.
+  const one = (colour: string, name: string) => (
+    <Dropdown.Item key={colour} role="menuitemradio" aria-checked={colour.toLowerCase() === value.toLowerCase()} className="sheet-swatch" ref={swatch(colour)} aria-label={t(`Farbe ${name}`, `Colour ${name}`)} title={name} data-active={colour.toLowerCase() === value.toLowerCase() || undefined} onSelect={() => onPick(colour)} />
   );
   if (own)
     return (
@@ -152,13 +154,13 @@ export function Colours({ value, none, onPick, t }: { value: string; none: strin
         {none}
       </Item>
       <div className="sheet-swatches" role="group" aria-label={t("Farben", "Colours")}>
-        {COLOURS.flat().map(one)}
+        {COLOURS.flat().map((colour) => one(colour, colorName(colour, t)))}
       </div>
       {recent.length > 0 && (
         <>
           <Label>{t("Zuletzt verwendet", "Recently used")}</Label>
           <div className="sheet-swatches" role="group" aria-label={t("Zuletzt verwendet", "Recently used")}>
-            {recent.map(one)}
+            {recent.map((colour) => one(colour, colour))}
           </div>
         </>
       )}
@@ -376,11 +378,11 @@ export function Toolbar({ view, grid, show, find }: { view: SheetView; grid: Gri
           {[...COLOURS[0].slice(0, 6), ...COLOURS[1].slice(1, 9).filter((_, i) => i % 2 === 0)].map((colour) => (
             <Dropdown.Item
               key={colour}
-              className="sheet-swatch"
               role="menuitemradio"
               aria-checked={line.colour === colour}
+              className="sheet-swatch"
               ref={swatch(colour)}
-              aria-label={t(`Farbe ${colour}`, `Colour ${colour}`)}
+              aria-label={t(`Farbe ${colorName(colour, t)}`, `Colour ${colorName(colour, t)}`)}
               data-active={line.colour === colour || undefined}
               onSelect={(event) => {
                 event.preventDefault();

@@ -251,7 +251,6 @@ export function FramesPanel({
                       {editable && (
                         <button
                           type="button"
-                          aria-pressed={!frame.presentHidden}
                           aria-label={frame.presentHidden ? t("In der Präsentation zeigen", "Show in the presentation") : t("In der Präsentation ausblenden", "Hide from the presentation")}
                           title={frame.presentHidden ? t("In der Präsentation zeigen", "Show in the presentation") : t("In der Präsentation ausblenden", "Hide from the presentation")}
                           onClick={() => onToggleHidden(frame.id)}

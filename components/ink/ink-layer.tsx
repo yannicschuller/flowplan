@@ -90,6 +90,7 @@ import {
   type PressureTrack,
 } from "@/lib/stylus";
 import type { InkEditor } from "./use-ink-editor";
+import { InkWords } from "./ink-words";
 import { ImageFrame, InkImageItem, useFileSrc, type ImageAction } from "./ink-picture";
 import { splitHighlights } from "@/lib/ink/svg";
 import { useLocale } from "../i18n";
@@ -273,6 +274,8 @@ export function InkLayer({
   onSaveSticker,
   imageSrc: givenSrc,
   playback = null,
+  words = true,
+  recognized,
 }: {
   page: string;
   size: PageSize;
@@ -311,6 +314,10 @@ export function InkLayer({
   imageSrc?: (file: string) => string;
   // Notebook audio playing: items written later in it are dimmed.
   playback?: Playback;
+  // The typed text for screen readers, with recognised handwriting where it
+  // is known; off where the text is named elsewhere, and in thumbnails.
+  words?: boolean;
+  recognized?: string;
 }) {
   const t = useT();
   const sharedSrc = useFileSrc();
@@ -343,6 +350,7 @@ export function InkLayer({
     typingRef.current = next;
     setTypingState(next);
   };
+  const byKeys = useRef(false);
   // The text field and its style bar (text-style-bar.tsx): a tap on the bar
   // keeps the field open (it may take the focus away for a moment).
   const textField = useRef<HTMLTextAreaElement>(null);
@@ -482,8 +490,15 @@ export function InkLayer({
     setTyping(null);
   }, [active]);
 
+  const typeAt = useRef<(at: XY) => void>(() => {});
+  typeAt.current = (at) => {
+    if (!active || typingRef.current) return;
+    byKeys.current = true;
+    newText(at);
+  };
   useEffect(() => {
     editor?.pageSizes.current.set(page, size);
+    editor?.typeAt.current.set(page, (at) => typeAt.current(at));
   }, [editor, page, size]);
 
   const toPage = (clientX: number, clientY: number) => clientToPage(clientX, clientY, root.current!.getBoundingClientRect(), size);
@@ -949,11 +964,14 @@ export function InkLayer({
   // ---- Text ----
   const typingOf = (item: InkText): Typing => ({ id: item.id, x: item.x, y: item.y, rotation: item.rotation, text: item.text, look: textLook(item) });
   function openText(at: XY) {
-    const ed = editor!;
     const hit = [...items].reverse().find((item): item is InkText => item.type === "text" && hitItem(item, at, tolerance(4)));
+    byKeys.current = false;
     if (hit) return setTyping(typingOf(hit));
-    // New text: the text tool's style (ink-panel.tsx).
-    const s = ed.style;
+    newText(at);
+  }
+  // New text: the text tool's style (ink-panel.tsx).
+  function newText(at: XY) {
+    const s = editor!.style;
     const look: TextLook = {
       font: s.font,
       size: s.width,
@@ -970,8 +988,13 @@ export function InkLayer({
   function editText(id: string) {
     const hit = items.find((i): i is InkText => i.id === id && i.type === "text");
     if (!hit || !editor) return;
+    byKeys.current = !!document.activeElement?.matches(":focus-visible");
     editor.setTool("text");
     setTyping(typingOf(hit));
+  }
+  // Enter and Escape in a box the keys opened: the sheet has the focus again.
+  function backToSheet() {
+    if (byKeys.current) root.current?.closest<HTMLElement>("[tabindex]")?.focus({ preventScroll: true });
   }
   // The style bar while typing: the box's look; for new text also the text
   // tool's (the next box starts so).
@@ -1098,7 +1121,8 @@ export function InkLayer({
       onPointerMove={onPointerMove}
       onPointerUp={(e) => onPointerUp(e)}
       onPointerCancel={(e) => onPointerUp(e, true)}
-      onContextMenu={active ? (e) => e.preventDefault() : undefined}
+      // Not in a dialog opened from a bar: its fields keep the browser's menu.
+      onContextMenu={active ? (e) => e.currentTarget.contains(e.target as Node) && e.preventDefault() : undefined}
     >
       <svg className="ink-highlights" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">
         <defs>
@@ -1164,6 +1188,7 @@ export function InkLayer({
           </g>
         )}
       </svg>
+      {words && <InkWords items={items} recognized={recognized} />}
       {rulerHere && <InkRuler page={page} size={size} scale={scale} state={rulerHere} items={items} />}
       {shapeItem && editor && (
         <ShapeEditor key={shapeItem.id} page={page} size={size} scale={scale} item={shapeItem} items={items} editor={editor} unit={unit} onHide={setHiddenId} />
@@ -1243,10 +1268,12 @@ export function InkLayer({
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               commitText();
+              backToSheet();
             }
             if (e.key === "Escape") {
               e.stopPropagation();
               setTyping(null);
+              backToSheet();
             }
           }}
           onBlur={(e) => {

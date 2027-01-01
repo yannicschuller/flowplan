@@ -50,6 +50,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { colorName } from "@/lib/color-names";
 import { MenuContent } from "../../menu-sheet";
 import { safeCollisionPadding } from "../../safe-area";
 import { ToolbarDropdown } from "../../format-menus";
@@ -113,7 +114,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
   const own = useRef<HTMLInputElement>(null);
   const names = [t("Hintergrund", "Background"), t("Text", "Text"), t("Hintergrund 2", "Background 2"), t("Text 2", "Text 2"), ...[1, 2, 3, 4, 5, 6].map((n) => t(`Akzent ${n}`, `Accent ${n}`))];
   const swatch = (colour: string, name: string) => (
-    <Dropdown.Item key={name + colour} className="os-swatch" role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
+    <Dropdown.Item key={name + colour} role="menuitemradio" aria-checked={value?.toLowerCase() === colour.toLowerCase()} className="os-swatch" aria-label={name} title={name} data-on={value?.toLowerCase() === colour.toLowerCase() || undefined} ref={css({ "--os-ink": colour })} onSelect={() => onPick(colour)} />
   );
   const tints = [0, 0.75, 0.5, -0.25];
   return (
@@ -124,7 +125,7 @@ export function ColourMenu({ label, icon, value, theme, none, onPick, onClosed, 
         {tints.flatMap((tint) => theme.colours.map((c, i) => swatch(tint ? mix(c, tint > 0 ? 255 : 0, Math.abs(tint)) : c, tint ? `${names[i]}, ${tint > 0 ? t(`${tint * 100} % heller`, `${tint * 100}% lighter`) : t(`${-tint * 100} % dunkler`, `${-tint * 100}% darker`)}` : names[i])))}
       </div>
       <Dropdown.Label className="menu-label">{t("Standardfarben", "Standard colours")}</Dropdown.Label>
-      <div className="os-swatches">{STANDARD.map((c) => swatch(c, c))}</div>
+      <div className="os-swatches">{STANDARD.map((c) => swatch(c, colorName(c, t)))}</div>
       <Dropdown.Item
         className="dropdown-item"
         onSelect={(event) => {

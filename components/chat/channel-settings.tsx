@@ -629,12 +629,12 @@ function MembersSection({
                 </span>
                 <span className="cs-person-actions">
                   {isChannel && channel.mayAdmin && p.admin === null && (
-                    <button type="button" className="button compact" onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, add: [p.id] })}>
+                    <button type="button" className="button compact" aria-label={`${t("Zum Admin machen", "Make admin")}: ${p.name}`} onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, add: [p.id] })}>
                       {t("Zum Admin machen", "Make admin")}
                     </button>
                   )}
                   {isChannel && channel.mayAdmin && p.admin === "promoted" && (
-                    <button type="button" className="button compact" onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, remove: [p.id] })}>
+                    <button type="button" className="button compact" aria-label={`${t("Admin entfernen", "Remove admin")}: ${p.name}`} onClick={() => void act({ action: "chat.channel.admins", channelId: channel.id, remove: [p.id] })}>
                       {t("Admin entfernen", "Remove admin")}
                     </button>
                   )}
@@ -1018,11 +1018,11 @@ function WebhooksSection({ channel }: { channel: ChannelSummary }) {
                   </small>
                 </span>
                 <span className="cs-person-actions">
-                  <button type="button" className="button compact" onClick={() => void regenerate(w)} disabled={channel.archived}>
+                  <button type="button" className="button compact" aria-label={`${t("Neu erzeugen", "Regenerate")}: ${w.name}`} onClick={() => void regenerate(w)} disabled={channel.archived}>
                     <ArrowsClockwise size={14} aria-hidden="true" />
                     {t("Neu erzeugen", "Regenerate")}
                   </button>
-                  <button type="button" className="button compact danger" onClick={() => void revoke(w)}>
+                  <button type="button" className="button compact danger" aria-label={`${t("Widerrufen", "Revoke")}: ${w.name}`} onClick={() => void revoke(w)}>
                     <Trash size={14} aria-hidden="true" />
                     {t("Widerrufen", "Revoke")}
                   </button>

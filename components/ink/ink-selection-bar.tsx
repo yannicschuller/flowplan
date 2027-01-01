@@ -5,7 +5,8 @@
 // duplicate, to the front or back, "In Text umwandeln" or "Mit KI auswerten"
 // (ai-convert.tsx), "Als Überschrift
 // ins Inhaltsverzeichnis" (text in the selection, notebooks), "Als Sticker
-// speichern" (notebooks) and delete; with text in the selection a second
+// speichern" (notebooks), "Mehr" with the size (ink-size-menu.tsx) and
+// delete; with text in the selection a second
 // row for its look (components/ink/text-style-bar.tsx). Every
 // button is one undo step. Kept inside the page surface's width.
 import dynamic from "next/dynamic";
@@ -29,11 +30,14 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import type { Box } from "@/lib/ink/geometry";
 import type { InkItem } from "@/lib/ink/model";
+import { colorName } from "@/lib/color-names";
 import { PEN_COLORS } from "@/lib/ink/presets";
 import { sharedWidthStep, WIDTH_STEPS } from "@/lib/ink/selection";
+import { resizeInk } from "@/lib/ink/size";
 import { sharedTextLook } from "@/lib/ink/text-style";
 import { TextStyleBar } from "./text-style-bar";
 import { MenuAvoid } from "./menu-placement";
+import { InkSizeMenu } from "./ink-size-menu";
 import { useAiAvailability, useAiBlockedHint } from "../ai-context";
 import { ColorPicker } from "./color-picker";
 import { InkPopover } from "./ink-style-picker";
@@ -167,7 +171,7 @@ export function InkSelectionBar({
                 type="button"
                 className={`ink-swatch${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
-                aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
+                aria-label={PEN_COLORS.includes(c) ? t(`Farbe ${colorName(c, t)}`, `Colour ${colorName(c, t)}`) : t(`Farbe ${c}`, `Colour ${c}`)}
                 aria-pressed={color === c}
                 onClick={() => editor.recolorSelection(c)}
               />
@@ -209,6 +213,7 @@ export function InkSelectionBar({
         {onOutline && heading && button(t("Als Überschrift ins Inhaltsverzeichnis", "Add to the contents as a heading"), <TextHOne size={17} />, () => onOutline(heading, Math.max(0, box.y)), "", { className: "ink-outline" })}
         {onSticker && button(t("Als Sticker speichern", "Save as sticker"), <Sticker size={17} />, () => onSticker(items), "", { className: "ink-sticker" })}
         </div>
+        <InkSizeMenu items={items} onSave={(to) => editor.change(page, (list) => resizeInk(list, new Set(items.map((i) => i.id)), to))} />
         {button(t("Auswahl löschen", "Delete selection"), <Trash size={17} />, () => editor.deleteSelection(), "Delete", { className: "ink-bar-delete" })}
       </div>
       {look && <TextStyleBar className="ink-selection-row" look={look} onChange={(patch, merge) => editor.styleSelectionText(patch, merge)} />}

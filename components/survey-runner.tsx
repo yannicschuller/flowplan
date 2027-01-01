@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
+import { choiceKeys, tabStop } from "./choice-keys";
 import { useAfterMove } from "./focus-after";
 import { describedBy, FormFiles, QuestionLegend } from "./form-questions";
 import { NumberTextInput } from "./number-text-input";
@@ -404,13 +405,14 @@ function Answer({
     }
     case "rating":
       return (
-        <div className="survey-stars" role="radiogroup" aria-label={label}>
-          {Array.from({ length: r.max! }, (_, i) => i + 1).map((n) => (
+        <div className="survey-stars" role="radiogroup" aria-label={label} onKeyDown={choiceKeys}>
+          {Array.from({ length: r.max! }, (_, i) => i + 1).map((n, i, all) => (
             <button
               key={n}
               type="button"
               role="radio"
               aria-checked={value === n}
+              tabIndex={tabStop(i, all.indexOf(value as number))}
               aria-label={t(`${n} von ${r.max} Sternen`, `${n} of ${r.max} stars`)}
               className={typeof value === "number" && n <= value ? "on" : ""}
               disabled={disabled}
@@ -426,13 +428,14 @@ function Answer({
       const numbers = Array.from({ length: r.max! - r.min! + 1 }, (_, i) => r.min! + i);
       return (
         <div className="survey-scale-wrap">
-          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties}>
-            {numbers.map((n) => (
+          <div className={`survey-scale${q.type === "nps" ? " nps" : ""}`} role="radiogroup" aria-label={label} style={{ "--scale-count": numbers.length, "--scale-half": numbers.length > 7 ? Math.ceil(numbers.length / 2) : numbers.length } as React.CSSProperties} onKeyDown={choiceKeys}>
+            {numbers.map((n, i) => (
               <button
                 key={n}
                 type="button"
                 role="radio"
                 aria-checked={value === n}
+                tabIndex={tabStop(i, numbers.indexOf(value as number))}
                 aria-label={`${label}: ${n}`}
                 data-band={q.type === "nps" ? (n <= 6 ? "low" : n <= 8 ? "mid" : "high") : undefined}
                 className={value === n ? "active" : ""}

@@ -31,6 +31,7 @@ Dekoration, die beim Arbeiten stört.
 | `--blue-light` | `#ecebfc` | `#2a2a55` | aktive Einträge, Hinweisflächen |
 | `--accent-strong` | `#2c2fb5` | `#b9bcff` | Akzent auf Akzentflächen, Hover des Hauptknopfs |
 | `--on-accent` | `#ffffff` | `#121117` | Schrift/Symbol auf `--blue` |
+| `--focus-border` | `#6a7bc9` | `#9fb3ff` | Rahmen eines Eingabefelds mit Fokus (3:1 auf jeder Fläche und gegen `--border`); Akzentthemen leiten ihn ab (`lib/workspace-theme.ts`) |
 | `--signal` | `#f0663a` | `#ff8a5c` | nur Markenmomente (Punkt der Begrüßung) |
 | `--danger` | `#b42318` | `#ff8f96` | Fehlertexte, Pflicht-`*`, rote Schrift destruktiver Aktionen, „voll“ bei Speicher und Kontingent |
 | `--danger-solid` | `#b42318` | `#c62f33` | gefüllte destruktive Knöpfe (`.button.danger-solid`), Schrift `--on-danger` (weiß) |
@@ -141,10 +142,18 @@ Tab) zeigt dieselben Zustände (#1354):
 
 | Zustand | So sieht er aus |
 | --- | --- |
-| Fokus (Tastatur) | `:focus-visible` mit `outline: 2px solid var(--blue)`; der Abstand (`outline-offset`) passt sich an, in Listen und Tabs nach innen (`-2px`). Nicht `--focus-border` oder `--focus-ring`: die sind für den Rahmen und Schein von Eingabefeldern und auf Knöpfen kaum zu sehen. Ausnahmen nur auf dunklen Flächen (Anruf, Bildschirm-Bühne) |
+| Fokus (Tastatur) | `:focus-visible` mit `outline: 2px solid var(--blue)`; der Abstand (`outline-offset`) passt sich an, in Listen und Tabs nach innen (`-2px`). Nicht `--focus-border` oder `--focus-ring`: die sind für den Rahmen und Schein von Eingabefeldern und auf Knöpfen kaum zu sehen. Auswahlfelder (`.fp-select`) haben keinen Textcursor und bekommen deshalb mit der Tastatur auch den Ring; liegt ein unsichtbares Feld über seinem Label (`.segmented`), zeigt das Label ihn. Ausnahmen nur auf dunklen Flächen (Anruf, Bildschirm-Bühne) |
 | Hover | `--hover`-Fläche, nur in `@media (hover: hover)` |
 | Gedrückt | Maus: `scale: 0.98`; Finger: `data-pressing` (`components/touch-feedback.tsx`) |
 | Deaktiviert | `opacity: var(--disabled-opacity)` (0,45), Zeiger `not-allowed` |
+| Schalter aus | Rand und Knopf in `--muted` auf `--hover`; an: `--blue` mit Knopf in `--bg` |
+| Kontrastthemen | `app/forced-colors.css` (`forced-colors: active`): Fokus, Gewähltes, Schalter und Farbfelder in Systemfarben; Neues, das nur Hintergrund oder Schatten zeigt, kommt dort dazu |
+
+Gemeinsame Bausteine statt eigener Lösungen: Pfeiltasten, Pos1, Ende und ein
+Tab-Halt in Gruppen aus Radios und Tabs (`components/choice-keys.ts`),
+Hochladen als echter Knopf (`components/file-button.tsx`), Namen der Farben
+der eigenen Paletten (`lib/color-names.ts`). Ein Umschalter behält seinen
+Namen und hat `aria-pressed`, oder er wechselt den Namen und hat keins.
 
 ## Bewegung
 
