@@ -110,6 +110,9 @@ export type OfflineMarker = {
   desktopLimit?: number;
   desktopPages?: string[];
   pageBytes?: Record<string, number>;
+  // The position (cursor) of the last complete refresh and what it made the
+  // copy from (settledOn): the same again, and there is nothing to do.
+  settled?: string;
 };
 export type OfflineApp = {
   build: string;
@@ -292,7 +295,7 @@ export async function setOfflineRecords(on: boolean) {
     const keys = await data.keys();
     const tree = await storedTree(data, marker.workspace);
     const kept = keptPageIds(marker.keep, tree.pages, tree.encrypted);
-    const refs = await scanRefs(data, keys);
+    const refs = await scanRefs(keys, (key) => refsIn(data, key));
     const locked = lockedKeys(marker.user);
     for (const key of keys)
       if ((isRowKey(key) || isFileKey(key)) && !locked(key) && !keptKey(key, kept, refs.referrers)) await data.delete(key);
@@ -331,7 +334,8 @@ async function storedTree(data: OfflineCache, workspace?: string): Promise<Tree>
 }
 // Which stored page and record answers refer to which files (file id →
 // page ids; "cards" for a flashcard deck's pictures).
-async function scanRefs(data: OfflineCache, keys: string[]) {
+const refsIn = async (data: OfflineCache, key: string) => fileRefs((await (await data.match(key))?.text()) || "");
+async function scanRefs(keys: string[], refsOf: (key: string) => Promise<Iterable<string>>) {
   const referrers = new Map<string, Set<string>>();
   const referenced = new Set<string>(),
     cards = new Set<string>();
@@ -339,7 +343,7 @@ async function scanRefs(data: OfflineCache, keys: string[]) {
     if (!key.startsWith("/api/pages/") && !key.startsWith("/api/bootstrap")) continue;
     try {
       const page = isStudyKey(key) ? "cards" : (/^\/api\/pages\/([0-9a-f-]{36})/i.exec(key)?.[1]?.toLowerCase() ?? "");
-      for (const ref of fileRefs((await (await data.match(key))?.text()) || "")) {
+      for (const ref of await refsOf(key)) {
         (isStudyKey(key) ? cards : referenced).add(ref);
         if (!page) continue;
         const set = referrers.get(ref) || new Set<string>();
@@ -387,10 +391,27 @@ async function entryBytes(response: Response | undefined) {
   if (Number.isFinite(length) && length > 0) return length;
   return (await response.blob()).size;
 }
+// null: the store cannot say without reading the entries.
+const knownSizes = async (cache: OfflineCache) => (await cache.sizes?.().catch(() => null)) ?? null;
 async function cacheBytes(cache: OfflineCache) {
+  const known = await knownSizes(cache);
   let total = 0;
-  for (const key of await cache.keys()) total += await entryBytes(await cache.match(key));
+  for (const key of await cache.keys()) total += known?.get(key) ?? (await entryBytes(await cache.match(key)));
   return total;
+}
+
+// What a refresh makes the copy from – the settings, the page tree, what is
+// readable and studied – and what it left, as one short text (FNV-1a, twice).
+function settledOn(parts: unknown[]) {
+  const text = JSON.stringify(parts);
+  let a = 0x811c9dc5,
+    b = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x85ebca6b);
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${text.length.toString(36)}`;
 }
 
 class SignedOut extends Error {}
@@ -621,7 +642,81 @@ async function refreshNow({
     const data = await copies.open(DATA_CACHE);
     await data.put(`/api/bootstrap?workspace=${workspaceId}`, stored(boot.response, boot.text));
     if (!workspace) await data.put("/api/bootstrap", stored(boot.response, boot.text));
+    const includeRecords = !!marker.includeRecords;
+    const tree = treeOf(bootData);
+    // The person's own items, then the pages the desktop app wants kept
+    // (desktop 1.5.0, "Available offline"): those are kept alone, without
+    // the pages below them, after the person's and before everything else.
+    const personal = keptPageIds(marker.keep, tree.pages, tree.encrypted);
+    const wish = await desktopWish();
+    const desktopPages = wish ? desktopKeptPages(wish.pages, tree.pages, tree.encrypted, personal) : desktopKeptPages(marker.desktopPages || [], tree.pages, tree.encrypted, personal);
+    const desktopSet = new Set(desktopPages);
+    const kept = new Set([...personal, ...desktopPages]);
+    const rank = keepRank(personal, desktopSet);
+    const desktopLimit = wish?.limit ?? marker.desktopLimit;
+    const budget = budgetOf({ budget: marker.budget, desktopLimit });
+    // Nothing changed since a complete refresh, neither on the server nor
+    // here (every entry is still there, no setting is another): only the
+    // position and the date move on. The rest would read the whole copy to
+    // find that out – through the bridge in the iPhone and iPad app, at every
+    // return to it.
+    const settled = async () =>
+      settledOn([
+        workspaceId,
+        includeRecords,
+        budget,
+        [...personal],
+        desktopPages,
+        tree.pages.map((p) => [p.id, p.parent_id, p.space_id]),
+        [...tree.encrypted],
+        changes.pages,
+        changes.study,
+        (await data.keys()).sort(),
+      ]);
+    if (
+      !everything &&
+      !newBuild &&
+      !missed.size &&
+      !before.length &&
+      !changes.changed.length &&
+      !Object.keys(changes.rows).length &&
+      !changes.files?.length &&
+      !marker.released?.length &&
+      !marker.trim &&
+      marker.settled?.startsWith(`${marker.cursor} `) &&
+      !(assets?.files?.length && missingAssets(assets.files, await (await copies.open(staticCacheName(assets.build))).keys()).length)
+    ) {
+      const state = await settled();
+      if (marker.settled === `${marker.cursor} ${state}` && (await live())) {
+        const current = (await offlineMarker()) || marker;
+        await writeMarker({ ...current, workspace: workspaceId, cursor: changes.now, settled: `${changes.now} ${state}`, lastRefresh: Date.now() });
+        return result;
+      }
+    }
+    // What the run needs to know of a stored answer (its records, the files
+    // it refers to, its size), read once – again after it was stored anew.
+    const facts = new Map<string, Promise<{ rows: string[] | null; refs: string[]; size: number }>>();
+    const factsOf = (key: string) => {
+      let known = facts.get(key);
+      if (!known) {
+        known = (async () => {
+          const answer = await data.match(key);
+          const length = Number(answer?.headers.get("content-length"));
+          const text = (await answer?.text()) || "";
+          let rows: string[] | null = null;
+          try {
+            rows = isPageKey(key) ? pageRows(JSON.parse(text)) : [];
+          } catch {}
+          return { rows, refs: [...fileRefs(text)], size: Number.isFinite(length) && length > 0 ? length : new Blob([text]).size };
+        })();
+        known.catch(() => facts.delete(key));
+        facts.set(key, known);
+      }
+      return known;
+    };
+    const refsOf = async (key: string) => (await factsOf(key)).refs;
     const drop = async (key: string) => {
+      facts.delete(key);
       if (await data.delete(key)) result.dropped++;
     };
     // A stored copy the device cannot read or remove right now must not end
@@ -631,7 +726,8 @@ async function refreshNow({
     };
     const sizeOf = async (key: string) => {
       try {
-        return await entryBytes(await data.match(key));
+        // Page answers and the workspace were read for their references already.
+        return isFileKey(key) || key === "/" ? await entryBytes(await data.match(key)) : (await factsOf(key)).size;
       } catch {
         return 0;
       }
@@ -647,6 +743,7 @@ async function refreshNow({
         const answer = await fetchJson(url);
         if (answer.text !== null && noCopy(answer.response)) await drop(url);
         else if (answer.text !== null) {
+          facts.delete(url);
           if (await live()) await data.put(url, stored(answer.response, answer.text));
           result.fetched++;
         } else if ([403, 404, 410, 423].includes(answer.response.status)) await drop(url);
@@ -715,23 +812,9 @@ async function refreshNow({
     const rows: Record<string, string[]> = {};
     for (const key of keys.filter(isPageKey)) {
       const id = key.slice("/api/pages/".length);
-      try {
-        rows[id] = pageRows(await (await data.match(key))?.json());
-      } catch {}
+      const known = await factsOf(key).catch(() => null);
+      if (known?.rows) rows[id] = known.rows;
     }
-    const includeRecords = !!marker.includeRecords;
-    const tree = treeOf(bootData);
-    // The person's own items, then the pages the desktop app wants kept
-    // (desktop 1.5.0, "Available offline"): those are kept alone, without
-    // the pages below them, after the person's and before everything else.
-    const personal = keptPageIds(marker.keep, tree.pages, tree.encrypted);
-    const wish = await desktopWish();
-    const desktopPages = wish ? desktopKeptPages(wish.pages, tree.pages, tree.encrypted, personal) : desktopKeptPages(marker.desktopPages || [], tree.pages, tree.encrypted, personal);
-    const desktopSet = new Set(desktopPages);
-    const kept = new Set([...personal, ...desktopPages]);
-    const rank = keepRank(personal, desktopSet);
-    const desktopLimit = wish?.limit ?? marker.desktopLimit;
-    const budget = budgetOf({ budget: marker.budget, desktopLimit });
     // The desktop app's limit went down while nothing was chosen here.
     const lowered = budget < budgetOf(marker);
     const locked = lockedKeys(marker.user);
@@ -744,7 +827,7 @@ async function refreshNow({
     // What counts against the budget: the records and files of kept items,
     // and with "Also store record contents and files" all of them.
     keys = await data.keys();
-    let refs = await scanRefs(data, keys);
+    let refs = await scanRefs(keys, refsOf);
     // Switched off since the last refresh: what only those items kept goes.
     const released = marker.released || [];
     // Pages the desktop app no longer wants: freed like a released item.
@@ -753,7 +836,7 @@ async function refreshNow({
       const freed = new Set([...keptPageIds(released, tree.pages, tree.encrypted), ...desktopReleased]);
       for (const key of planRelease({ keys, released: freed, kept, referrers: refs.referrers, locked })) await drop(key);
       keys = await data.keys();
-      refs = await scanRefs(data, keys);
+      refs = await scanRefs(keys, refsOf);
     }
     const budgeted = new Map<string, BudgetEntry>();
     let used = 0;
@@ -763,8 +846,10 @@ async function refreshNow({
       budgeted.set(key, { key, size, kept: isKept, locked: locked(key) });
       used += size;
     };
-    if (includeRecords || kept.size)
-      for (const key of keys.filter((k) => isRowKey(k) || isFileKey(k))) count(key, await sizeOf(key));
+    if (includeRecords || kept.size) {
+      const known = await knownSizes(data);
+      for (const key of keys.filter((k) => isRowKey(k) || isFileKey(k))) count(key, known?.get(key) ?? (await sizeOf(key)));
+    }
     const forget = async (key: string) => {
       const entry = budgeted.get(key);
       if (entry) {
@@ -778,13 +863,16 @@ async function refreshNow({
     if (marker.trim || lowered) for (const key of planTrim(budgeted.values(), budget)) await forget(key);
     // Room for one more entry: within the budget – a kept one by dropping
     // entries outside kept items – and within the browser's room.
+    let crowded = false;
     const room = async (size: number, isKept: boolean, counted: boolean) => {
       if (counted) {
         const plan = planRoom({ entries: budgeted.values(), used, budget, size, kept: isKept });
         if (!plan.fits) return false;
         for (const key of plan.drop) await forget(key);
       }
-      return fitsQuota(size, await copies.estimate());
+      const fits = fitsQuota(size, await copies.estimate());
+      if (!fits) crowded = true;
+      return fits;
     };
     if (records.add.length) {
       total += records.add.length;
@@ -825,7 +913,7 @@ async function refreshNow({
     // 3. Files: drop the ones no stored page refers to, add the others –
     // those of kept items first.
     keys = await data.keys();
-    refs = await scanRefs(data, keys);
+    refs = await scanRefs(keys, refsOf);
     const keptFiles = [...refs.referrers].filter(([, pages]) => [...pages].some((p) => kept.has(p))).map(([file]) => file);
     const keptFileSet = new Set(keptFiles);
     for (const entry of budgeted.values()) if (isFileKey(entry.key) && keptKey(entry.key, kept, refs.referrers)) entry.kept = true;
@@ -893,7 +981,8 @@ async function refreshNow({
     if (!(await live())) return { ...result, status: "disabled" };
     // Storage per space, for Settings → Offline & devices.
     const sizes: [string, number][] = [];
-    for (const key of await data.keys()) sizes.push([key, await sizeOf(key)]);
+    const known = await knownSizes(data);
+    for (const key of await data.keys()) sizes.push([key, known?.get(key) ?? budgeted.get(key)?.size ?? (await sizeOf(key))]);
     const spaceOf = new Map(tree.pages.map((p) => [p.id.toLowerCase(), p.space_id]));
     const fileOwner = new Map([...refs.referrers].map(([file, pages]) => [file, [...pages].find((p) => kept.has(p)) || [...pages][0]]));
     const pageCount = sizes.filter(([key]) => isPageKey(key)).length;
@@ -922,6 +1011,7 @@ async function refreshNow({
       // date only when the copy is up to date but for a few items.
       cursor: changes.now,
       failed: failed.length ? failed : undefined,
+      settled: failed.length || app?.space || crowded ? undefined : `${changes.now} ${await settled()}`,
       ...(updated ? { lastRefresh: Date.now() } : {}),
     });
     return {
