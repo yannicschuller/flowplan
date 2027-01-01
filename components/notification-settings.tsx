@@ -22,7 +22,7 @@ import { securityRules } from "@/lib/security-kinds";
 import { SaveState, SettingGroup, Switch, useSaveState } from "./settings-ui";
 
 // i18n-table: 1 – what each kind is about
-const kindHints: Record<NotificationKind, [string, string]> = {
+const kindHints: Partial<Record<NotificationKind, [string, string]>> = {
   mention: ["Jemand erwähnt dich mit @ oder weist dir eine Aufgabe zu.", "Someone @mentions you or assigns you a task."],
   share: ["Eine Seite oder ein Arbeitsbereich wurde mit dir geteilt.", "A page or workspace was shared with you."],
   share_request: [
@@ -217,7 +217,7 @@ export function NotificationSettings({
           <div className="notif-kind" key={kind} id={`kind-${kind}`}>
             <div className="setting-text">
               <span className="setting-label">{t(notificationKinds[kind])}</span>
-              <small>{t(...kindHints[kind])}</small>
+              <small>{t(...(kindHints[kind] ?? ["", ""]))}</small>
               {kind === "incident" && onThreshold && (
                 <div className="segmented notif-threshold" role="radiogroup" aria-label={t("Welche Vorfälle", "Which incidents")}>
                   {offeredThresholds.map((th) => (

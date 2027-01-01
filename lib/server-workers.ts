@@ -40,6 +40,7 @@ import { startRoomCalendarWorker } from "./rooms/external";
 import { startOpsWorker } from "./admin-ops";
 import { startWarningsWorker } from "./ops-warnings-server";
 import { startErrorDigestWorker } from "./error-digest";
+import { startFlowletUpdatesWorker } from "./flowlet-updates";
 import { startMetricsWorker } from "./metrics-worker";
 
 export async function startWorkers() {
@@ -113,6 +114,8 @@ export async function startWorkers() {
   startWarningsWorker();
   // The weekly error digest for the administrators (lib/error-digest.ts).
   startErrorDigestWorker();
+  // New versions of Flowlets, only for workspaces that switched it on.
+  startFlowletUpdatesWorker();
   // Usage statistics: requests per minute, active people, storage per day
   // (lib/metrics.ts; FLOWPLAN_METRICS=off switches them off).
   startMetricsWorker();

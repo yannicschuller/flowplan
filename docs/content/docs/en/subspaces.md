@@ -21,12 +21,14 @@ In the sidebar a sub-space shows as a folder with the number of its pages, its p
 
 Give a sub-space an icon or a colour under **⋯ → Space settings …** and it shows everywhere instead of the folder: in the sidebar, in the tab, at the top of its overview page and on the cards, in the list and on the wiki home of the space above. {since=0.13.2}
 
+Show a sub-space as a [library](/library#gather-shelves-in-one-space) in its settings under **Reading and library**, and a click on its name opens its shelf instead of the overview page. That way you gather many shelves in one space. {since=0.18.0}
+
 > [!TIP]
 > A sub-space inside a sub-space opens as an overview page of its own when you click its name. To expand and collapse it like a folder, use the arrow in front of it in the sidebar – its pages and sub-spaces then show right below.
 
 ## Order and menu {since=0.13.2}
 
-The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; that is done in the sub-space's settings.
+The sub-spaces of a space stand in the sidebar in an order everyone sees – on the overview page above as well. Drag a sub-space with the mouse above or below another in the same space; a line shows where it lands. Or use **Move up** or **Move down** in the sub-space's menu. Anyone who may edit in the parent space can reorder – as with pages. Dragging never moves it into another space; you do that [in its settings](#move-into-another-space).
 
 Open the menu by right-clicking the sub-space, with **⋯** on its row, with the context menu key or, on a phone, with a long press. It shows only what you may do:
 
@@ -36,6 +38,21 @@ Open the menu by right-clicking the sub-space, with **⋯** on its row, with the
 - **Expand all** / **Collapse all**: its pages and the sub-spaces below
 - **Copy link**, [Keep offline](/what-works-offline#keep-offline), **Export as Markdown …** and **Publish on the web …** ([publish a whole space](/publishing#publish-a-whole-space)) {since=0.16.0}
 - **Delete** (for whoever manages it), with the same question as below
+
+## Move into another space {since=0.18.0}
+
+Under **⋯ → Space settings … → General → Parent space** you put a space into another one, a sub-space into another parent, or with **No parent space** at the top level. Its pages and sub-spaces move along. Only spaces you may edit in and that it fits into are offered: at most three levels deep, not encrypted, not itself and nothing below it. Whoever manages the space and sees it can move it; out of a private space only someone who manages that one too.
+
+After **Save**, Flowplan asks first and names who gets or loses access:
+
+- **Without access of its own**, the space follows its new place: everyone who sees the parent space sees it, at the top level the whole team. Permissions a top-level space gave to single people, groups or guests rest while it lies in another one.
+- **With access of its own**, still only the people listed see it.
+- Whoever manages the parent space also manages the space in it.
+- When a space is [closed to AI](/ai#close-pages-and-spaces-to-ai), so are the spaces in it. The question says so if AI can read the space after the move, or no longer can.
+- It also names a [Git export](/markdown-git-export#git-export-of-a-space) at the new place that takes the space along and, for your own private space, the emergency access of your trusted contacts, which covers only private top-level spaces.
+- Inside a private space it also says: if the account that space belongs to is deleted, all spaces in it go too.
+
+The question shows names only if you may see the access lists of both spaces. **Undo** in the message afterwards puts the space back. The message offers it only if you may move the space back.
 
 ## Who sees what {since=0.13.0}
 

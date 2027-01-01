@@ -22,7 +22,7 @@ import { parseTaskAssignees } from "./task-assignee";
 import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
-import { badgeText } from "./page-blocks-node";
+import { badgeText, discoveryBlockOf } from "./page-blocks-node";
 import { embedSyntax } from "./page-embed";
 import { columnsDepth, formatAttributes } from "./markdown-directives";
 import { fileBlockDisplay, isFileCardKind } from "./file-blocks";
@@ -277,6 +277,13 @@ function markHtml(mark: Mark) {
   const [open, close] = html.split("\u0000");
   return close === undefined ? null : { open, close };
 }
+// "Verlinkt von" and "Nicht verlinkte Erwähnungen" (#2011) are lists of
+// the block "recentPages".
+const blockLabel = (node: Node) => {
+  const list = node.type.name === "recentPages" && discoveryBlockOf(node.attrs.config);
+  if (list) return list === "backlinks" ? tr("Verlinkt von", "Linked from") : tr("Nicht verlinkte Erwähnungen", "Unlinked mentions");
+  return blockLabels[node.type.name]?.() || node.type.name;
+};
 const blockLabels: Record<string, () => string> = {
   linkedDatabase: () => tr("Verknüpfte Datenbank", "Linked database"),
   syncedBlock: () => tr("Synchronisierter Block", "Synced block"),
@@ -400,7 +407,7 @@ export function htmlToMarkdown(
       (node.type.name === "image" && !!(node.attrs.width || node.attrs.height || node.attrs.annotations || node.attrs.occlusion || node.attrs.title || node.attrs.align || node.attrs.crop || node.attrs.rotate || node.attrs.flip));
     if (!keep) return null;
     const index = source.blocks.length;
-    const label = (blockLabels[node.type.name]?.() || node.type.name).replace(/-{2,}|>/g, " ");
+    const label = blockLabel(node).replace(/-{2,}|>/g, " ");
     source.blocks.push({
       html: jsonHtml({ type: "doc", content: [node.toJSON()] }),
       label,
@@ -691,6 +698,7 @@ export function htmlToMarkdown(
       }
       case "recentPages": {
         const config = recentConfig(attrs.config);
+        if (config.list) return config.list === "backlinks" ? "::backlinks" : "::mentions";
         return `::recent${formatAttributes({ scope: config.scope, limit: config.limit, journal: config.journal ? "true" : "" })}`;
       }
       case "libraryNav": {
@@ -953,7 +961,7 @@ export function htmlToMarkdown(
       case "subPages":
       case "recentPages":
       case "libraryNav":
-        return `*${markdownText(`${blockLabels[node.type.name]()} (${ct("nur in Flowplan", "only in Flowplan")})`)}*`;
+        return `*${markdownText(`${blockLabel(node)} (${ct("nur in Flowplan", "only in Flowplan")})`)}*`;
       // The button cannot work in Markdown: its label as a note.
       case "workflowButton":
         return `*${markdownText(`${ct("Workflow-Knopf", "Workflow button")}: ${String(node.attrs.label || "")}`.trim())}*`;

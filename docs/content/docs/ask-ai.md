@@ -70,3 +70,15 @@ Unter einer Seite und im Eintrag einer Datenbank zeigt **Verwandte Seiten** bis 
 Angezeigt wird nur, was du lesen darfst – keine privaten Bereiche anderer, keine verborgenen Einträge, nichts aus dem Papierkorb oder gesperrten Journalen. Die eigenen Einträge einer Datenbank fehlen unter ihr; passt nichts, fehlt der ganze Abschnitt. {since=0.17.0}
 
 Unter einer Seite klappt der Pfeil vor **Verwandte Seiten · 3** die Liste zu und wieder auf, wie bei **Nicht verlinkte Erwähnungen**. Offen ist der Standard; Flowplan merkt sich deine Wahl für alle Seiten in deinem Konto, auf allen Geräten. Unter den Eigenschaften eines Eintrags gilt die Wahl je Datenbank. {since=0.15.0}
+
+## Rückverweise filtern und ordnen {since=0.18.0}
+
+Unter **Einstellungen → Darstellung & Sprache → Verwandte Seiten und Rückverweise** legst du fest, was **Verwandte Seiten**, **Verlinkt von** (bei Einträgen **Verknüpft von**) und **Nicht verlinkte Erwähnungen** zeigen. Die Wahl gilt für dein Konto auf allen Geräten; ohne Änderung bleibt alles wie bisher.
+
+- **Schon in Eigenschaften Verknüpftes weglassen:** Einträge, die in einer Relation derselben Seite oder desselben Eintrags stehen, erscheinen nicht noch einmal – auch wenn ihr Text den Titel zusätzlich nennt. Verknüpft nur der andere Eintrag hierher und gibt es hier keine Eigenschaft dafür, bleibt er in der Liste.
+- **Bereiche in diesen Listen:** Seiten und Einträge aus ausgeschalteten Bereichen fehlen in allen drei Listen.
+- **Listen gruppieren:** nach Bereich oder nach Datenbank. Jede Gruppe zeigt ihre Anzahl und lässt sich einklappen; das Einklappen gilt bis zum Neuladen.
+- **Darstellung der Erwähnungen:** als Karte mit dem Satz oder nur als Link.
+- **Platz in Einträgen:** unter den Eigenschaften oder unter dem Inhalt.
+
+**Als Block im Text:** `/verlinkt` fügt **Verlinkt von** ein, `/erwähnungen` **Nicht verlinkte Erwähnungen**. Der Block zeigt die Liste dieser Seite oder dieses Eintrags mit deinen Einstellungen, auch wenn der Abschnitt darunter ausgeschaltet ist; steht er im Text, wiederholt sich die Liste unten nicht. Jede Person sieht nur, was sie lesen darf, und auf veröffentlichten Seiten steht dort nichts.

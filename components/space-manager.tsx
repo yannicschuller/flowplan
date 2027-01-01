@@ -4,6 +4,7 @@ import { useT } from "./i18n";
 import { Select } from "./select";
 import { SpaceAppearance } from "./space-appearance";
 import { SpaceGitExport } from "./space-git-export";
+import { SpaceParentRow, askSpaceMove, type SpaceParent } from "./space-parent";
 import { useId, useState } from "react";
 import { loadView } from "./load-view";
 import { BookOpen, GearSix, PaintBrush, Trash, UsersThree } from "@phosphor-icons/react";
@@ -31,8 +32,10 @@ export function SpaceManager({
   manageAccess = false,
   parentName,
   pages = [],
+  mayMove = false,
   onClose,
   onDone,
+  onMoved,
 }: {
   space: Space;
   // A sub-space (#818): the name of the space it sits in, and its pages
@@ -51,6 +54,10 @@ export function SpaceManager({
   counts?: { pages: number; days: number };
   onClose: () => void;
   onDone: () => Promise<unknown>;
+  // Whether the caller manages the space and sees it: shows "Übergeordneter
+  // Bereich" (#2014). `back`: whether they could move it back.
+  mayMove?: boolean;
+  onMoved?: (to: SpaceParent, back: boolean) => void;
 }) {
   const t = useT();
   const [removing, setRemoving] = useState(purge || remove),
@@ -65,6 +72,11 @@ export function SpaceManager({
     // "Seiten in diesem Bereich öffnen zum" (#938, lib/page-mode.ts).
     [pageMode, setPageMode] = useState<SpacePageMode>(spacePageModeOf(space.page_mode) ?? "personal"),
     [confirmation, setConfirmation] = useState(""),
+    // The space it lies in, moved with "Speichern".
+    [current] = useState<SpaceParent>({ id: space.parent_id ?? null, name: parentName ?? "" }),
+    [parent, setParent] = useState(current),
+    // Goes up with a saved change when what follows it is refused.
+    [version, setVersion] = useState(space.version || 1),
     // A sub-space's overview page and where its pages go when it is deleted.
     [description, setDescription] = useState(space.description ?? ""),
     [overview, setOverview] = useState(space.overview || "wiki"),
@@ -88,15 +100,15 @@ export function SpaceManager({
       options={[
         {
           value: "team",
-          title: t(`Wie „${parentName ?? ""}“`, `Like “${parentName ?? ""}”`),
+          title: t(`Wie „${parent.name}“`, `Like “${parent.name}”`),
           hint: t("Alle, die den übergeordneten Bereich sehen – Änderungen dort gelten auch hier", "Everyone who sees the parent space – changes there apply here too"),
         },
         {
           value: "private",
           title: t("Eigene Rechte", "Own access"),
           hint: t(
-            `Nur die unten Genannten – auch wer „${parentName ?? ""}“ sieht, sieht „${space.name}“ nicht`,
-            `Only those listed below – even someone who sees “${parentName ?? ""}” does not see “${space.name}”`,
+            `Nur die unten Genannten – auch wer „${parent.name}“ sieht, sieht „${space.name}“ nicht`,
+            `Only those listed below – even someone who sees “${parent.name}” does not see “${space.name}”`,
           ),
         },
       ]}
@@ -120,12 +132,16 @@ export function SpaceManager({
   async function submit() {
     setBusy(true);
     setError("");
+    let updated = false;
     try {
+      const moving = managing && parent.id !== current.id;
+      const move = moving ? await askSpaceMove(t, space, parent, visibility === "private" ? "private" : "team") : null;
+      if (moving && !move) return;
       if ((removing && !purge) || duplicating) await flushOpenDocuments();
       await api("/api/command", {
         action: duplicating ? "space.duplicate" : purge ? "space.purge" : removing ? "space.delete" : "space.update",
         spaceId: space.id,
-        version: space.version || 1,
+        version,
         name: name.trim(),
         private: visibility === "private",
         visibility,
@@ -136,13 +152,23 @@ export function SpaceManager({
         confirmName: confirmation,
         ...(sub && removing && !purge ? { pagesTo } : {}),
       });
+      if (managing) {
+        updated = true;
+        setVersion(version + 1);
+      }
       // The overview of a sub-space (#818), when changed.
       if (sub && !removing && !duplicating && (description !== (space.description ?? "") || overview !== (space.overview || "wiki") || (overview === "page" && overviewPage !== space.overview_page)))
         await api("/api/command", { action: "space.overview", spaceId: space.id, description, overview, ...(overview === "page" ? { overviewPage } : {}) });
+      if (move) {
+        await api("/api/command", { action: "space.move", workspaceId: space.workspace_id, spaceId: space.id, parentId: parent.id });
+      }
       await onDone();
       onClose();
+      if (move) onMoved?.(parent, move.back);
     } catch (error) {
       setError((error as Error).message);
+      // Saved, but not moved: what is behind the dialog shows the former.
+      if (updated) void onDone();
     } finally {
       setBusy(false);
     }
@@ -152,7 +178,7 @@ export function SpaceManager({
     { id: "general", label: t("Allgemein", "General"), icon: GearSix },
     { id: "access", label: t("Zugriff", "Access"), icon: UsersThree },
     { id: "appearance", label: t("Aussehen", "Appearance"), icon: PaintBrush },
-    { id: "reading", label: sub ? t("Lesen", "Reading") : t("Lesen und Bibliothek", "Reading and library"), icon: BookOpen },
+    { id: "reading", label: t("Lesen und Bibliothek", "Reading and library"), icon: BookOpen },
   ];
   const countText = counts
     ? [counted(t, "pages", counts.pages), ...(counts.days ? [counted(t, "journalDays", counts.days)] : [])].join(" · ")
@@ -280,24 +306,27 @@ export function SpaceManager({
                     <SettingsRow label={t("Beschreibung", "Description")} htmlFor={`${formId}-description`} wide>
                       <textarea id={`${formId}-description`} rows={2} maxLength={2000} value={description} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
                     </SettingsRow>
-                    <SettingsBlock>
-                      <fieldset className="subspace-overview-choice">
-                        <legend>{t("Übersichtsseite", "Overview page")}</legend>
-                        {(
-                          [
-                            ["wiki", t("Wiki-Startseite", "Wiki home")],
-                            ["cards", t("Karten", "Cards")],
-                            ["list", t("Liste", "List")],
-                            ["page", t("Eigene Seite", "Own page")],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>
-                            {label}
-                          </button>
-                        ))}
-                      </fieldset>
-                    </SettingsBlock>
-                    {overview === "page" && (
+                    {/* A library is the overview itself (#2014). */}
+                    {!library && space.own_library === undefined && (
+                      <SettingsBlock>
+                        <fieldset className="subspace-overview-choice">
+                          <legend>{t("Übersichtsseite", "Overview page")}</legend>
+                          {(
+                            [
+                              ["wiki", t("Wiki-Startseite", "Wiki home")],
+                              ["cards", t("Karten", "Cards")],
+                              ["list", t("Liste", "List")],
+                              ["page", t("Eigene Seite", "Own page")],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>
+                              {label}
+                            </button>
+                          ))}
+                        </fieldset>
+                      </SettingsBlock>
+                    )}
+                    {!library && space.own_library === undefined && overview === "page" && (
                       <SettingsRow label={t("Seite als Übersicht", "Page as overview")}>
                         <Select aria-label={t("Seite als Übersicht", "Page as overview")} value={overviewPage} disabled={busy} onChange={(event) => setOverviewPage(event.target.value)}>
                           {pages.map((p) => (
@@ -310,6 +339,7 @@ export function SpaceManager({
                     )}
                   </>
                 )}
+                {mayMove && <SpaceParentRow spaceId={space.id} current={current} value={parent} disabled={busy} onChange={setParent} onError={setError} />}
               </SettingsGroup>
               <SettingsGroup className="sd-embed">
                 <SettingsBlock>
@@ -372,7 +402,7 @@ export function SpaceManager({
               hint={t("Wer den Bereich sieht, der Schutz seiner Seiten und was KI darin darf.", "Who sees the space, the protection of its pages and what AI may do in it.")}
             >
               {errorLine}
-              {sub ? (
+              {parent.id ? (
                 <SettingsGroup title={t("Wer hat Zugriff?", "Who has access?")}>
                   <SettingsBlock>{visibilityCards}</SettingsBlock>
                   {visibility === "private" && space.visibility !== "private" && (
@@ -429,37 +459,37 @@ export function SpaceManager({
           )}
           {section === "reading" && (
             <SettingsSection
-              title={sub ? t("Lesen", "Reading") : t("Lesen und Bibliothek", "Reading and library")}
+              title={t("Lesen und Bibliothek", "Reading and library")}
               hint={t("Wie Seiten in diesem Bereich öffnen und wie er in der Seitenleiste steht.", "How pages in this space open and how it shows in the sidebar.")}
             >
               {errorLine}
-              {!sub && (
-                // "Als Bibliothek anzeigen" (#329, lib/library.ts).
-                <SettingsGroup title={t("Bibliothek", "Library")}>
-                  <SettingsToggle
-                    label={t("Als Bibliothek anzeigen", "Show as library")}
-                    checked={library}
-                    disabled={busy}
-                    onChange={setLibrary}
-                    hint={
-                      <>
-                        {t(
-                          "Seiten oben im Bereich werden zu Büchern, ihre Unterseiten zu Kapiteln. In der Seitenleiste steht dann nur „Bibliothek öffnen“ – der Seitenbaum bleibt aufklappbar.",
-                          "Pages at the top of the space become books, their sub-pages chapters. The sidebar then shows just “Open library” – the page tree can still be expanded.",
-                        )}
-                        {space.own_library !== undefined && (
-                          <span className="space-library-workspace">
-                            {t(
-                              "Der Arbeitsbereich zeigt gerade alle Bereiche als Bibliothek. Deine Wahl hier gilt, sobald das ausgeschaltet ist.",
-                              "The workspace currently shows every space as a library. Your choice here applies once that is switched off.",
-                            )}
-                          </span>
-                        )}
-                      </>
-                    }
-                  />
-                </SettingsGroup>
-              )}
+              {/* "Als Bibliothek anzeigen" (#329, lib/library.ts), for a
+                  sub-space too (#2014). */}
+              <SettingsGroup title={t("Bibliothek", "Library")}>
+                <SettingsToggle
+                  label={t("Als Bibliothek anzeigen", "Show as library")}
+                  checked={library}
+                  disabled={busy}
+                  onChange={setLibrary}
+                  hint={
+                    <>
+                      {t(
+                        "Seiten oben im Bereich werden zu Büchern, ihre Unterseiten zu Kapiteln. Der Name in der Seitenleiste öffnet dann die Bibliothek, der Pfeil davor klappt den Seitenbaum auf.",
+                        "Pages at the top of the space become books, their sub-pages chapters. The name in the sidebar then opens the library, the arrow in front of it expands the page tree.",
+                      )}
+                      {sub && ` ${t("Die Bibliothek ersetzt die Übersichtsseite.", "The library replaces the overview page.")}`}
+                      {space.own_library !== undefined && (
+                        <span className="space-library-workspace">
+                          {t(
+                            "Der Arbeitsbereich zeigt gerade alle Bereiche als Bibliothek. Deine Wahl hier gilt, sobald das ausgeschaltet ist.",
+                            "The workspace currently shows every space as a library. Your choice here applies once that is switched off.",
+                          )}
+                        </span>
+                      )}
+                    </>
+                  }
+                />
+              </SettingsGroup>
               <SettingsGroup title={t("Seiten öffnen", "Opening pages")}>
                 <SettingsRow
                   label={t("Seiten in diesem Bereich öffnen zum", "Open pages in this space for")}

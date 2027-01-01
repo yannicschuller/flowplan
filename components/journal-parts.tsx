@@ -5,6 +5,7 @@
 import { ConfirmButton, CopyButton, useConfirm } from "./confirm-button";
 import { MeetingNoteButton } from "./meeting-note-button";
 import { JournalDaysPanel } from "./journal-days-settings";
+import { JournalOverviewPanel } from "./journal-overview-settings";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { AppUnlockButton, AppUnlockCancelled, AppUnlockOffer, acceptAppUnlockOffer, unlockWithApp, useAppUnlock, type AppUnlockInfo } from "./app-unlock-light";
 import { useT } from "./i18n";
@@ -22,6 +23,7 @@ import {
   CaretLeft,
   ChartLineUp,
   Rows,
+  SquaresFour,
   CaretRight,
   Check,
   Copy,
@@ -42,6 +44,8 @@ import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, type SidebarMode } from "@/lib/journal-nav";
 import { DAY_TITLE_FORMATS, MAX_DAY_TITLE_PATTERN, dayTitle, validDayTitlePattern, type DayTitleFormat } from "@/lib/journal-title";
+import type { OverviewOptions } from "@/lib/journal-overview";
+import type { PagePropertyDef } from "@/lib/page-properties";
 import dynamic from "next/dynamic";
 import { focusAdded, focusSoon } from "./focus-after";
 
@@ -82,7 +86,7 @@ export type JournalSettings = {
     // the date property chosen per database.
     eventsOff?: string[];
     eventDates?: Record<string, string>;
-  };
+  } & OverviewOptions;
 };
 // A database that can give appointments (GET /api/journals/{id}/event-sources).
 type EventSource = { id: string; title: string; icon: string; space: string; dateFields: { id: string; name: string }[]; dateField: string };
@@ -178,7 +182,7 @@ export const templatePresets: { name: string; description: string; html: string 
 
 // ---- Settings ----
 
-type SettingsTab = "template" | "trackers" | "bar" | "days" | "lock";
+type SettingsTab = "template" | "trackers" | "bar" | "overview" | "days" | "lock";
 const trackerSuggestions: Omit<Tracker, "id">[] = [
   { name: tr("Stimmung", "Mood"), kind: "mood" },
   { name: tr("Schlaf", "Sleep"), kind: "number", unit: "h" },
@@ -200,6 +204,7 @@ export function JournalSettingsDialog({
   workspaceId,
   spaceId,
   settings,
+  properties,
   todayId,
   onClose,
   onChanged,
@@ -210,6 +215,8 @@ export function JournalSettingsDialog({
   workspaceId?: string;
   spaceId?: string;
   settings: JournalSettings;
+  // The page properties of the journal's space, for its list (#2015).
+  properties: PagePropertyDef[];
   todayId?: string;
   onClose: () => void;
   onChanged: () => Promise<unknown> | void;
@@ -313,6 +320,12 @@ export function JournalSettingsDialog({
     const before = current;
     setCurrent({ ...current, options: { ...options, [key]: value } });
     if (!(await save({ options: { [key]: value } }))) setCurrent(before);
+  };
+  // "Übersicht" (#2015): what the journal's page and its list show.
+  const setOverview = async (change: OverviewOptions) => {
+    const before = current;
+    setCurrent({ ...current, options: { ...options, ...change } });
+    if (!(await save({ options: change }))) setCurrent(before);
   };
   // "Übernommene Aufgaben" (#247): one select – top, after the template, or
   // below one of its headings ("heading:<text>").
@@ -430,6 +443,7 @@ export function JournalSettingsDialog({
     { id: "template", label: t("Vorlage", "Template"), icon: FileText },
     { id: "trackers", label: t("Tracker", "Trackers"), icon: ChartLineUp },
     { id: "bar", label: t("Tagesleiste", "Day bar"), icon: Rows },
+    { id: "overview", label: t("Übersicht", "Overview"), icon: SquaresFour },
     { id: "days", label: t("Tage", "Days"), icon: CalendarBlank },
     { id: "lock", label: t("Sperre", "Lock||setting"), icon: LockKey, badge: current.locked ? <LockKey size={12} weight="fill" className="js-locked" /> : undefined },
   ];
@@ -729,6 +743,13 @@ export function JournalSettingsDialog({
               checked={options.completed !== false}
               onChange={(on) => void setOption("completed", on)}
             />
+            <SettingsToggle
+              role="switch"
+              label={t("Heatmap", "Heatmap")}
+              hint={t("Über jedem Tag alle Tage als Kästchen, zum Aufklappen – so kommst du zu jedem Tag", "Above each day all days as squares, to unfold – so you can get to any day")}
+              checked={options.dayOverview === true}
+              onChange={(on) => void setOverview({ dayOverview: on })}
+            />
           </SettingsGroup>
           {options.events && (
             <SettingsGroup labelled title={t("Termine aus", "Appointments from")} className="js-sources">
@@ -817,6 +838,8 @@ export function JournalSettingsDialog({
           )}
         </SettingsSection>
       )}
+
+      {tab === "overview" && <JournalOverviewPanel options={options} trackers={current.trackers} properties={properties} busy={busy} onChange={(change) => void setOverview(change)} />}
 
       {tab === "days" && (
         <SettingsSection

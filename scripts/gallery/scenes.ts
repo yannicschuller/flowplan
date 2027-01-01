@@ -65,6 +65,55 @@ async function lockedJournal(page: Page, ctx: SceneContext, edit: (locked: Recor
   );
   await ctx.open(`#page=${journal}`);
 }
+// A journal of two and a half years (#2015), its days put into the server's
+// answer: a day can only be rolled around the server's own date.
+async function longJournal(page: Page, ctx: SceneContext) {
+  const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+  const texts = ["Walked along the river and read for an hour.", "Long day at the office, dinner with Ada.", "Rain all day. Finished the first chapter."];
+  const days: Record<string, unknown>[] = [];
+  for (let i = 0; i < 900; i++) {
+    const date = new Date(Date.UTC(2026, 9, 15 - i)).toISOString().slice(0, 10);
+    if (i % 7 === 3 || i % 11 === 5) continue;
+    days.push({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      title: "",
+      journal_date: date,
+      updated_at: `${date} 20:00:00`,
+      values: { mood: 1 + (i % 5), sleep: 6 + (i % 3) },
+      place: i % 4 === 0 ? "Hamburg" : "",
+      image: null,
+      words: (i * 137) % 700,
+      excerpt: texts[i % 3],
+      properties: { met: i % 2 ? "Ada" : "Ada, Grace" },
+    });
+  }
+  await page.route(
+    (url) => url.pathname === `/api/pages/${journal}`,
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (data.journal) {
+        data.journal.days = days;
+        data.journal.settings.trackers = [
+          { id: "mood", name: "Mood", kind: "mood" },
+          { id: "sleep", name: "Sleep", kind: "number", unit: "h" },
+        ];
+        Object.assign(data.journal.settings.options, { listTrackers: ["sleep"], listProperties: ["met"], showMemories: false });
+      }
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/bootstrap",
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.taxonomy?.properties?.push({ id: "met", name: "Met", type: "relation", options: [], position: 99, spaceId: null });
+      await route.fulfill({ response, json: data });
+    },
+  );
+  await ctx.open(`#page=${journal}`);
+}
 // A journal with a PIN, locked, its lock screen's app unlock as given.
 async function lockedJournalWithApp(page: Page, ctx: SceneContext, appUnlock: { allowed: boolean; key: boolean; ready: boolean }) {
   const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
@@ -534,6 +583,16 @@ async function pageWithRecords(ctx: SceneContext) {
   const page = await ctx.fixture({ title: "Kick-off notes", html: "<p>Everyone we meet this week.</p>" });
   await ctx.command({ action: "page.properties", pageId: page, values: { [def.id]: rows.slice(0, 2).map((r: { id: string }) => r.id) } });
   return page;
+}
+// A record with two sub-pages of its own and the records of a relation that
+// show with them (#2013).
+async function recordWithLinkedSubPages(ctx: SceneContext) {
+  const { orders, order } = await relationFilterExample(ctx);
+  const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+  await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, showWithSubPages: true } : f)) });
+  for (const title of ["Briefing", "Schedule"])
+    await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title, kind: "document", parentId: orders, parentRowId: order });
+  return { orders, order };
 }
 // A page of a book, with the book's contents and the shelf's books in its
 // text (#1980).
@@ -3947,6 +4006,36 @@ const pages: Scene[] = [
       await waitDialog(page, "New book");
     },
   },
+  // Shelves gathered in one space (#2014): in the sidebar and as an overview
+  // with a sub-space of its own; the switch in a sub-space's settings.
+  ...([["library-subspace", false], ["library-subspace-settings", true]] as const).map(([id, part]) => ({
+    id,
+    group: "Pages" as const,
+    title: part ? "Sub-space settings: show as library" : "Library in a sub-space: shelf and sidebar",
+    covers: part ? ["components/space-manager.tsx"] : ["components/library-view.tsx", "components/space-appearance.tsx", "components/subspace-overview.tsx", "components/workspace-app.tsx", "app/library.css", "app/sidebar.css", "app/ui-theme.css"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const create = async (name: string, parentId?: string) => (await ctx.command({ action: "space.create", ...at, name, ...(parentId ? { parentId } : {}) })).id as string;
+      const show = (spaceId: string, name: string) => ctx.command({ action: "space.update", spaceId, name, private: false, library: true });
+      // A top-level library too: its arrow beside its name.
+      await show(await create("Company handbook"), "Company handbook");
+      const parent = await create("Libraries");
+      const shelf = await create("Travel guides", parent);
+      const recipes = await create("Recipes", parent);
+      await create("Drafts", shelf);
+      await show(recipes, "Recipes");
+      await show(shelf, "Travel guides");
+      for (const title of ["Norway by train", "A week in Lisbon", "Islands in the north"]) await ctx.command({ action: "page.create", ...at, spaceId: shelf, title });
+      await ctx.open(`#library/${shelf}`);
+      await page.getByRole("heading", { name: "Travel guides", level: 1 }).waitFor();
+      if (part) {
+        await button(page, "Who can see this shelf?").click();
+        await page.getByRole("menuitem", { name: "Visibility of the space …" }).click();
+        await page.getByRole("tab", { name: "Reading and library" }).click();
+        await page.getByRole("checkbox", { name: /Show as library/ }).waitFor();
+      } else if (ctx.phone) await openDrawer(page);
+    },
+  })),
   // A book and a shelf inside a page (#1980), the page itself marked.
   {
     id: "library-in-page",
@@ -4162,6 +4251,18 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/users");
       await button(page, "Create account").first().click();
       await waitDialog(page, "Create account");
+    },
+  },
+  // One account in the side panel, a bottom sheet on phones.
+  {
+    id: "admin-user-panel",
+    group: "Admin",
+    title: "One account: facts, limits, blocking",
+    covers: ["components/settings/admin/users.tsx", "app/admin-users.css"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/users");
+      await page.locator(".admin-user-table .ux-name").first().click();
+      await page.locator(".ux-drawer .ux-rows").waitFor();
     },
   },
   // Errors in detail: "Open GitHub issue" shows exactly what goes to
@@ -5528,6 +5629,22 @@ const editorScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  {
+    id: "discovery-lists-record",
+    group: "Databases",
+    title: "Linked from below a record's content",
+    covers: ["components/record-lists.tsx", "components/discovery-groups.tsx"],
+    steps: async (page, ctx) => {
+      const made = await relationFilterExample(ctx);
+      await withBootstrap(page, ctx, ctx.ids.documentId, () => ({ discoveryLists: { skipLinked: false, group: "database", spaces: [], mentions: "card", records: "bottom" } }));
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, `page=${made.customers}&row=${made.records[0]}&full=1`);
+      const list = page.locator(".record-lists-bottom .discovery-group").first();
+      await list.waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
   // The automatic sub-page list (#1283): with "Only unlinked" (the default)
   // the sub-pages the text already links or mentions are left out.
   {
@@ -5552,6 +5669,42 @@ const editorScenes: Scene[] = [
       await page.locator(".subpages").scrollIntoViewIfNeeded();
     },
   },
+  // "Linked from", "Unlinked mentions" and "Related pages" as the person
+  // chose to see them (#2011): in groups that fold, and as blocks in the text.
+  ...(["below", "blocks"] as const).map(
+    (place): Scene => ({
+      id: place === "below" ? "discovery-lists-grouped" : "discovery-lists-blocks",
+      group: "Documents & editor",
+      title: place === "below" ? "Linked from below a page, grouped by space" : "Linked from and Unlinked mentions as blocks",
+      covers:
+        place === "below"
+          ? ["components/discovery-groups.tsx", "components/page-chrome.tsx", "components/unlinked-mentions.tsx", "lib/discovery-lists.ts"]
+          : ["components/page-blocks-view.tsx", "components/unlinked-mentions.tsx", "components/discovery-groups.tsx"],
+      steps: async (page, ctx) => {
+        const { htmlState } = await import("../../lib/document-server");
+        const write = async (id: string, html: string) => {
+          const { generation } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+          await ctx.command({ action: "document.sync", pageId: id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+        };
+        const title = `Crestvale ${ctx.variant.id}`;
+        const target = await ctx.fixture({ title });
+        const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "World history" })).id as string;
+        const link = `<p>See <a href="/#page=${target}">the city</a>.</p>`;
+        for (const [name, space, html] of [
+          ["Travel notes", ctx.ids.spaceId, link],
+          ["Market day", ctx.ids.spaceId, link],
+          ["The great fire", spaceId, link],
+          ["Songs of the lake", spaceId, `<p>They sang on the road to ${title} until dawn.</p>`],
+        ])
+          await write((await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: space, title: name, kind: "document" })).id as string, html);
+        if (place === "blocks") await write(target, `<p>A town on the northern lake.</p><div data-recent-pages='{"list":"backlinks"}'></div><div data-recent-pages='{"list":"mentions"}'></div>`);
+        await withBootstrap(page, ctx, target, () => ({ discoveryLists: { skipLinked: false, group: "space", spaces: [], mentions: "card", records: "properties" } }));
+        const group = page.locator(place === "below" ? ".linked-from .discovery-group" : ".page-list-view .discovery-group").first();
+        await group.waitFor();
+        await group.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      },
+    }),
+  ),
   // Text comments (#314): one button, one panel with the threads and
   // "New" for a comment on the selection; a hard line break stays a line
   // break in the quote. The button shows only with open text comments
@@ -5825,6 +5978,26 @@ const editorScenes: Scene[] = [
       await ctx.open(`#page=${await pageWithRecords(ctx)}`);
       await page.getByRole("button", { name: "Customers: choose records", exact: true }).click();
       await dialog(page, "Customers").getByRole("checkbox").first().waitFor();
+    },
+  },
+  // The records of such a relation below the page (#2013). A relation of its
+  // own: the shared one keeps showing among the properties alone.
+  {
+    id: "properties-relation-sub-pages",
+    group: "Documents & editor",
+    title: "Below a page: linked records after its sub-pages",
+    covers: ["components/page-linked-sub-pages.tsx", "components/linked-sub-pages.tsx", "components/page-chrome.tsx"],
+    steps: async (page, ctx) => {
+      const { customers, records } = await relationFilterExample(ctx);
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const spaceId = (await ctx.command({ action: "space.create", ...at, name: `Workshops ${ctx.variant.id}` })).id as string;
+      const relation = (await ctx.command({ action: "property.save", ...at, spaceId, name: "Attendees", type: "relation", relationPage: customers, showWithSubPages: true })).id as string;
+      const id = (await ctx.command({ action: "page.create", ...at, spaceId, title: "Workshop", kind: "document" })).id as string;
+      await ctx.command({ action: "page.create", ...at, spaceId, title: "Agenda", kind: "document", parentId: id });
+      await ctx.command({ action: "page.properties", pageId: id, values: { [relation]: records.slice(0, 2) } });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".linked-subpage").nth(1).waitFor();
+      await page.locator(".subpages").scrollIntoViewIfNeeded();
     },
   },
   {
@@ -6874,6 +7047,33 @@ const databaseScenes: Scene[] = [
       await openRequiredWhen(page, ctx);
       await page.getByRole("button", { name: "Edit conditions" }).click();
       await waitDialog(page, "“Quantity” is required if …");
+    },
+  },
+  // A relation's records after the sub-pages (#2013), and its switch.
+  {
+    id: "record-linked-sub-pages",
+    group: "Databases",
+    title: "Record – linked records after its sub-pages",
+    covers: ["components/linked-sub-pages.tsx", "components/record-sub-pages.tsx", "lib/linked-sub-pages.ts"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await recordWithLinkedSubPages(ctx);
+      await ctx.open(`#page=${orders}&row=${order}&full=1`);
+      await page.locator(".linked-subpage").nth(1).waitFor();
+      await page.locator(".record-subpages").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "relation-show-with-sub-pages",
+    group: "Databases",
+    title: "Property settings (relation shown with the sub-pages)",
+    devices: ["desktop"],
+    covers: ["components/database-view.tsx"],
+    steps: async (page, ctx) => {
+      const { orders } = await recordWithLinkedSubPages(ctx);
+      await ctx.open(`#page=${orders}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await waitDialog(page, "Edit property");
+      await page.getByRole("checkbox", { name: /^Show with the sub-pages/ }).scrollIntoViewIfNeeded();
     },
   },
   // The filter the picker opens with (#1709), in the relation's settings.
@@ -8033,9 +8233,31 @@ const databaseScenes: Scene[] = [
         await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
       });
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
-      const updates = page.getByRole("link", { name: "Look for updates" });
-      await updates.waitFor();
-      await updates.scrollIntoViewIfNeeded();
+      const source = page.getByRole("link", { name: "View in the marketplace" });
+      await source.waitFor();
+      await source.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-updates",
+    group: "Settings",
+    title: "Flowlets – looking for updates found a new version",
+    covers: ["components/flowlet-settings.tsx", "lib/flowlet-updates.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      await fixedFlowletDates(page);
+      await page.route("**/api/plugins?workspace=*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: { slug: "task-list", version: 1, publisher: "mara" } });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route("**/api/flowlets/updates?workspace=*", (route) =>
+        route.fulfill({ json: { may: true, daily: true, checkedAt: null, updates: { [flowlet.id]: { version: 2, needs: null } } } }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      await page.getByRole("button", { name: "Get the new version" }).waitFor();
+      await page.getByRole("button", { name: "Look for updates" }).scrollIntoViewIfNeeded();
     },
   },
   // Submitting straight from the publish dialog (#1542): before connecting,
@@ -9027,13 +9249,60 @@ const whiteboardScenes: Scene[] = [
 
 const journalScenes: Scene[] = [
   {
+    // #2015: the heatmap with earlier years, the list by month and year with
+    // a tracker and a relation on each day.
+    id: "journal-years",
+    group: "Journal",
+    title: "Journal of several years",
+    covers: ["components/journal-view.tsx", "components/journal-heatmap.tsx", "components/journal-list.tsx", "app/journal-overview.css"],
+    steps: async (page, ctx) => {
+      await longJournal(page, ctx);
+      await page.getByRole("button", { name: "Earlier year" }).waitFor();
+      await ctx.shot("list", "The days by month and year");
+      await page.getByLabel("Jump to a month or year").selectOption("2025");
+      await page.getByRole("button", { name: /^2025, / }).waitFor();
+    },
+  },
+  {
+    // #2015: what the journal's page and its list show.
+    id: "journal-settings-overview",
+    group: "Journal",
+    title: "Journal settings: overview",
+    path: (c) => `#page=${c.ids.journalId}`,
+    covers: ["components/journal-overview-settings.tsx", "app/journal-overview.css"],
+    steps: async (page) => {
+      await button(page, "Set up journal").click();
+      await waitDialog(page, "Set up journal");
+      const settings = dialog(page, "Set up journal").first();
+      await settings.getByRole("tab", { name: "Overview" }).click();
+      await settings.getByRole("group", { name: "Above the days" }).waitFor();
+    },
+  },
+  {
+    // #2015: the heatmap above a day, unfolded.
+    id: "journal-day-heatmap",
+    group: "Journal",
+    title: "Heatmap above a day",
+    covers: ["components/journal-nav.tsx", "components/journal-heatmap.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const journal = await ctx.fixture({ kind: "journal", title: "Diary" });
+      await ctx.command({ action: "journal.settings", pageId: journal, options: { dayOverview: true } });
+      await ctx.open(`#page=${journal}`);
+      await page.locator(".journal-today").click();
+      await editor(page).waitFor();
+      await page.getByRole("button", { name: "Heatmap", exact: true }).click();
+      await page.locator(".journal-heatmap").waitFor();
+    },
+  },
+  {
     id: "journal-today",
     group: "Journal",
     title: "Today's page",
     path: (c) => `#page=${c.ids.journalId}`,
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page.locator(".journal-today").click();
       await editor(page).waitFor();
     },
   },
@@ -9045,7 +9314,7 @@ const journalScenes: Scene[] = [
     covers: ["components/journal-nav.tsx"],
     realTime: true,
     steps: async (page) => {
-      await page.getByRole("button", { name: /^Today/ }).first().click();
+      await page.locator(".journal-today").click();
       await editor(page).waitFor();
       await page.getByRole("button", { name: /^Choose a day/ }).click();
       await waitDialog(page, "Choose a day in the journal");
@@ -9869,6 +10138,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Space settings");
     },
   },
+  // "Parent space" in a space's settings and its question about access (#2014).
+  ...([["space-parent", false], ["space-parent-question", true]] as const).map(([id, part]) => ({
+    id,
+    group: "Dialogs" as const,
+    title: part ? "Move a space into another: who gets or loses access" : "Space settings: parent space",
+    covers: ["components/space-parent.tsx", ...(part ? [] : ["components/space-manager.tsx"])],
+    steps: async (page: Page, ctx: SceneContext) => {
+      const at = { workspaceId: ctx.ids.workspaceId };
+      const name = `Travel guides ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", ...at, name });
+      const parent = (await ctx.command({ action: "space.create", ...at, name: `Libraries ${ctx.variant.id}`, private: true })).id as string;
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await openSpaceMenu(page, name);
+      await page.getByRole("menuitem", { name: "Edit space …" }).click();
+      const settings = dialog(page, "Manage space").first();
+      const choice = settings.getByRole("combobox", { name: "Parent space" });
+      await choice.locator(`option[value="${parent}"]`).waitFor({ state: "attached" });
+      await choice.selectOption(parent);
+      if (!part) return void (await choice.scrollIntoViewIfNeeded());
+      await settings.getByRole("button", { name: "Save", exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Move", exact: true }).waitFor();
+    },
+  })),
   // Git export of a space (#35) with its switch for sub-spaces (#1708).
   {
     id: "space-git-export",
@@ -10582,6 +10875,28 @@ const dialogScenes: Scene[] = [
     path: "#settings/appearance/page-comments",
     steps: async (page) => {
       await page.getByRole("radiogroup", { name: "Page comments" }).waitFor();
+    },
+  },
+  // What "Linked from" and its neighbours show (#2011).
+  {
+    id: "settings-discovery-lists",
+    group: "Settings",
+    title: "Appearance: related pages and backlinks",
+    path: "#settings/appearance/discovery-group",
+    covers: ["components/settings/user/discovery-lists.tsx"],
+    steps: async (page) => {
+      await page.getByRole("radiogroup", { name: "Group the lists" }).waitFor();
+    },
+  },
+  {
+    id: "settings-discovery-spaces",
+    group: "Settings",
+    title: "Appearance: spaces in the backlink lists",
+    path: "#settings/appearance/discovery-spaces",
+    covers: ["components/settings/user/discovery-lists.tsx"],
+    steps: async (page) => {
+      await page.locator("#discovery-spaces").getByRole("button").click();
+      await waitDialog(page, "Spaces in these lists");
     },
   },
   {

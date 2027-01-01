@@ -5,6 +5,8 @@
 // person may see (the bootstrap's, or lib/library-server.ts on the server),
 // tested in tests/library.test.ts.
 
+import { accessSpace, inTreeOrder } from "./subspace-tree";
+
 export type LibraryPage = {
   id: string;
   parent_id: string | null;
@@ -238,7 +240,7 @@ export function libraryIndex<P extends LibraryPage>(pages: readonly P[], spaceId
   return { books, places };
 }
 
-export type LibrarySpace = { id: string; name: string; visibility: "team" | "private"; owner_id: string; library?: number | boolean | null; deleted_at?: string | null };
+export type LibrarySpace = { id: string; name: string; visibility: "team" | "private"; owner_id: string; parent_id?: string | null; library?: number | boolean | null; deleted_at?: string | null };
 export type LibraryShelf<S extends LibrarySpace = LibrarySpace, P extends LibraryPage = LibraryPage> = {
   space: S;
   books: LibraryBook<P>[];
@@ -259,19 +261,23 @@ function bySpace<P extends LibraryPage>(pages: readonly P[]) {
 
 // The workspace's library: every space shown as a library is a shelf, its
 // books on it. "Meine Regale" are the person's own private spaces, "Geteilt"
-// the team's spaces and private ones shared with them – in the order the
-// spaces are given (the sidebar's). Only the pages given count (those the
-// person may see); a shelf without a visible page is listed when its space
-// is given (the person may open it).
-export function libraryShelves<S extends LibrarySpace, P extends LibraryPage>(spaces: readonly S[], pages: readonly P[], userId: string) {
+// the team's spaces and private ones shared with them – in the sidebar's
+// order, a sub-space after the space it sits in (#2014). A sub-space is a
+// shelf of its own when it is shown as a library, whatever its parent is;
+// with its parent's access it belongs to the group of the parent, looked up
+// in `all` (the spaces known, shelves or not). Only the pages given count
+// (those the person may see); a shelf without a visible page is listed when
+// its space is given (the person may open it).
+export function libraryShelves<S extends LibrarySpace, P extends LibraryPage>(spaces: readonly S[], pages: readonly P[], userId: string, all: readonly LibrarySpace[] = spaces) {
   const grouped = bySpace(pages);
   const personal: LibraryShelf<S, P>[] = [],
     shared: LibraryShelf<S, P>[] = [];
-  for (const space of spaces) {
+  for (const space of inTreeOrder(spaces)) {
     if (!space.library || space.deleted_at) continue;
     const books = libraryBooks(grouped.get(space.id) || [], space.id);
     const shelf = { space, books, pages: books.reduce((n, b) => n + b.pages, 0) };
-    (space.visibility === "private" && space.owner_id === userId ? personal : shared).push(shelf);
+    const access = accessSpace(all, space);
+    (access.visibility === "private" && access.owner_id === userId ? personal : shared).push(shelf);
   }
   return { personal, shared };
 }

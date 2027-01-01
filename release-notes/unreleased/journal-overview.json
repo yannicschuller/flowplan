@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Journal: Unter „Journal einrichten → Übersicht“ wählst du, was die Journalseite und jeder Tag in der Liste zeigen, auch Tracker und Seiteneigenschaften. Die Heatmap wächst mit und steht auf Wunsch über jedem Tag, die Liste ist nach Monat und Jahr gegliedert.",
+  "en": "Journal: under “Set up journal → Overview” choose what the journal page and each day in its list show, trackers and page properties included. The heatmap grows with you and can sit above every day; the list is grouped by month and year.",
+  "fr": "Journal : sous « Configurer le journal → Vue d’ensemble », choisissez ce qu’affichent la page du journal et chaque jour de sa liste, suivis et propriétés de page compris. La carte de chaleur grandit avec vous et la liste est classée par mois et par année.",
+  "zh": "日记：在“设置日记 → 概览”中选择日记页面和列表中每一天显示的内容，包括追踪器和页面属性。热力图会随日记增长，也可显示在每一天上方；列表按月份和年份分组。",
+  "issues": [
+    2015
+  ]
+}

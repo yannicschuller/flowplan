@@ -883,6 +883,8 @@ export function PropertyDialog({
         type,
         ...(choices ? { options: options.split(/\n|,/).map((o) => o.trim()).filter(Boolean) } : {}),
         ...(linkType ? linkConfig({ type, ...config }) : {}),
+        // Off is said as well: what is missing stays as it was.
+        ...(type === "relation" ? { showWithSubPages: !!config.showWithSubPages } : {}),
       })) as { id?: string } | null;
       if (result?.id) {
         onSaved?.(result.id);

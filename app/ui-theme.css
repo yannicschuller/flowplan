@@ -168,7 +168,7 @@
 }
 
 /* ---------- quietActiveRow: grey and bold, quiet titles ---------- */
-[data-ui-active-row="quiet"] .sidebar :is(.main-nav > button, .main-nav-tabs > button, .page-nav, .favorite-nav, .collection-nav).selected {
+[data-ui-active-row="quiet"] .sidebar :is(.main-nav > button, .main-nav-tabs > button, .page-nav, .favorite-nav, .collection-nav, .space-open).selected {
   background: color-mix(in srgb, var(--text) 8%, var(--sidebar)) !important;
 }
 [data-ui-active-row="quiet"] .sidebar :is(.main-nav .selected, .page-nav.selected .page-nav-title, .favorite-nav.selected) {
@@ -209,6 +209,22 @@
   order: 1;
   margin-left: 0;
   opacity: 1;
+}
+/* A library's name is a link beside its arrow (#2014, app/sidebar.css). */
+[data-ui-tree="quiet"] .sidebar .nav-section-title:has(> .space-fold) {
+  flex-wrap: nowrap;
+}
+[data-ui-tree="quiet"] .sidebar .nav-section-title > .space-open {
+  flex: 0 1 auto;
+}
+[data-ui-tree="quiet"] .sidebar .nav-section-title > .space-fold {
+  order: 1;
+  justify-content: center;
+  margin: 0 auto 0 -4px;
+}
+[data-ui-tree="quiet"] .sidebar .nav-section-title:has(> .space-fold) > .nav-section-tools {
+  order: 2;
+  flex-shrink: 0;
 }
 /* With a mouse a row's arrow lies over its icon and shows in its place while
    the row is pointed at or has the focus. Not while pages are being selected

@@ -258,7 +258,7 @@ export function documentTypst(html: string, context: TypstContext): string {
       case "subPages":
       case "recentPages":
       case "libraryNav":
-        return placeholder(blockOnly(node.type.name));
+        return placeholder(blockOnly(node.type.name, node.attrs.config));
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {

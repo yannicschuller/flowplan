@@ -125,6 +125,15 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   }, [messageId]);
   const conv = useConversation(channelId, targetReady ? target.seq : -1);
   const channel = conv.channel ?? conversationOf(ctx.workspaceId, channelId) ?? null;
+  // A link into another workspace: the app follows, else nothing new would
+  // arrive (its live signal is per workspace). Once per opened conversation,
+  // so that switching the workspace by hand is not undone.
+  const home = conv.channel?.workspaceId;
+  const follow = useRef(ctx);
+  follow.current = ctx;
+  useEffect(() => {
+    if (!pane && home && home !== follow.current.workspaceId) follow.current.onOtherWorkspace?.(home);
+  }, [home, pane]);
   const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [thread, setThread] = useState<string | null>(null);
   useEffect(() => setThread(null), [channelId]);

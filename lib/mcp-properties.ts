@@ -68,6 +68,7 @@ const SETTING_TYPES: Record<string, readonly FieldType[]> = {
   timeFormat: ["date", "created_at", "updated_at"],
   multiple: ["person"],
   relationDatabaseId: ["relation"],
+  showWithSubPages: ["relation"],
   twoWay: ["relation"],
   inverseName: ["relation"],
   relationProperty: ["rollup"],
@@ -106,6 +107,7 @@ export const propertySettings = {
   timeFormat: z.enum(["24", "12"]).optional().describe("date/created_at/updated_at: 24- or 12-hour clock"),
   multiple: z.boolean().optional().describe("person: several people per record"),
   relationDatabaseId: z.uuid().optional().describe("relation: page ID of the database it links to (in the same workspace; the database itself for links between its own records)"),
+  showWithSubPages: z.boolean().optional().describe("relation: the linked records also show below the record's sub-pages, under the property's name (display only)"),
   relationProperty: z.string().max(500).optional().describe("rollup: the relation property of this database (name or ID)"),
   rollupProperty: z.string().max(500).optional().describe("rollup: the property of the linked database to compute over (name or ID); not needed for aggregate count"),
   aggregate: z.enum(rollupAggregates).optional().describe("rollup: what to compute (default count)"),
@@ -199,6 +201,7 @@ function applySettings(field: Field, change: PropertyChange) {
   if (change.timeFormat !== undefined) field.timeFormat = change.timeFormat;
   if (change.multiple !== undefined) field.multiPerson = change.multiple || undefined;
   if (change.relationDatabaseId !== undefined) field.relationPage = change.relationDatabaseId;
+  if (change.showWithSubPages !== undefined) field.showWithSubPages = change.showWithSubPages || undefined;
   if (change.aggregate !== undefined) field.aggregate = change.aggregate;
   if (change.prefix !== undefined) field.prefix = change.prefix;
   if (field.type === "select" || field.type === "multiselect") field.options ??= [];
