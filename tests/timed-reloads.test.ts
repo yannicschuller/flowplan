@@ -343,6 +343,24 @@ test("an open record asks with the last answer's tag, and once a minute while it
   appCache().clear();
 });
 
+test("a record asks on after a proxy's 404 while the server restarts, and no more once it is gone", async (t) => {
+  clock(t);
+  appCache().scope("u1");
+  answerOf = () => text();
+  asked.length = 0;
+  const view = await show(record());
+  answerOf = () => PROXY;
+  await pass(t, 8_000);
+  answerOf = () => text();
+  await pass(t, 8_000);
+  assert.deepEqual(since(1).map((a) => a.status), [304]);
+  answerOf = () => new Error("Eintrag nicht gefunden.");
+  await pass(t, 24_000);
+  assert.deepEqual(since(2).map((a) => a.status), [404]);
+  await view.close();
+  appCache().clear();
+});
+
 test("a version restored elsewhere: the record's new text comes at once, also with the live channel open", async (t) => {
   clock(t);
   appCache().scope("u1");

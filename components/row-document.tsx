@@ -156,7 +156,8 @@ export default function RowDocument({
     // a tab left open would ask every 8 s for ever, which also looked like
     // probing to the security monitor (#535).
     const lost = (e: unknown) => {
-      if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 403)) return false;
+      // Not on the word of a proxy while the server restarts (#284).
+      if (!(e instanceof ApiError) || e.transient || (e.status !== 404 && e.status !== 403)) return false;
       clearInterval(timer);
       setGone(true);
       return true;
