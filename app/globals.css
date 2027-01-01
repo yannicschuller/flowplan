@@ -46663,12 +46663,13 @@ html:not([data-modality="pointer"]) .notebook-thumb-open:focus-visible::after {
   background: var(--light-14);
 }
 @media (hover: hover) {
-  .notebook-presentation-bar button:hover:not(:disabled) {
+  .notebook-presentation-bar button:hover:not([aria-disabled="true"]) {
     background: var(--light-14);
   }
 }
-.notebook-presentation-bar button:disabled {
+.notebook-presentation-bar button[aria-disabled="true"] {
   opacity: var(--disabled-opacity);
+  cursor: not-allowed;
 }
 .notebook-presentation-tools {
   display: flex;

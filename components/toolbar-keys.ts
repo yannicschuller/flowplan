@@ -14,6 +14,10 @@
 // radiogroup inside the bar (the tools of the ink bars) Left and Right go on
 // through the bar, Up and Down choose in the group (choiceKeys).
 //
+// A button that its own press can switch off (the next sheet, on the last
+// one) says aria-disabled where the button beside it must not take the next
+// press: it keeps the focus.
+//
 // On a surface whose arrow keys move what is selected (whiteboard, notebook)
 // they are the bar's once the keyboard brought the focus there, and the
 // surface's after a click on a button: a board hears the keys after the bar
@@ -21,7 +25,7 @@
 // asks ownToolbarKey.
 import { useCallback, useEffect, useRef } from "react";
 import { nextMenuIndex } from "@/lib/menu-keys";
-import { afterPress } from "./choice-keys";
+import { afterPress, passFocus } from "./choice-keys";
 
 const BUTTONS = "button, a[href], [tabindex]";
 const FIELDS = "input, select, textarea, [contenteditable='true'], iframe, audio, video";
@@ -64,9 +68,9 @@ export function useToolbarKeys<T extends HTMLElement = HTMLElement>(leave?: () =
         return choose(stop);
       }
       const next = now[Math.min(at, now.length - 1)] ?? null;
-      const focused = !!stop?.isConnected && document.activeElement === stop;
+      const left = stop?.isConnected && document.activeElement === stop ? stop : null;
       choose(next);
-      if (focused) next?.focus({ preventScroll: true });
+      if (left && next) passFocus(left, next);
     };
     const focus = (event: FocusEvent) => {
       const now = usable();
