@@ -89,6 +89,7 @@ test("a document's image opens with the view it has in the page", async () => {
   const win = new Window({ url: "https://flowplan.test/" });
   Object.assign(globalThis, {
     window: win,
+    EventTarget: win.EventTarget,
     document: win.document,
     HTMLElement: win.HTMLElement,
     HTMLImageElement: win.HTMLImageElement,

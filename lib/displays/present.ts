@@ -12,6 +12,9 @@
 //   or is not heard of for two minutes (present-store.ts). Somebody else
 //   takes a display over only by naming the presentation they end – the one
 //   they were asked about.
+// - A person presents in one place: one of their own that runs already, on
+//   this or another display and from any device, is asked about as well, and
+//   ends at once when the new one starts (#2099).
 // - A step to another slide is stored (the state is the truth after a
 //   reconnect); pointer and zoom are events only.
 import { z } from "zod";
@@ -23,7 +26,7 @@ import { isGuest, memberRole, requirePage } from "../permissions";
 import type { Identity } from "../types";
 import { renderContext } from "./context";
 import { signalDisplay } from "./events";
-import { endPresentations, presentationById, presentationOn, remoteChannel, type PresentationRow } from "./present-store";
+import { endPresentations, presentationById, presentationOn, presentationsOf, remoteChannel, type PresentationRow } from "./present-store";
 import { Reader, renderMedia, slideDeck, within, type SlideDeck } from "./render";
 import { DisplayError, ONLINE_MS, displayRow, displaysOn, ownPresenting, presentable, tooMany, type DisplayRow } from "./store";
 import type { Block, MediaWidth } from "./types";
@@ -141,6 +144,11 @@ const startInput = z.object({
   index: slideIndex.default(0),
   // The presentation of somebody else that this one ends: confirmed by name.
   takeover: z.uuid().optional(),
+  // The person's own presentations that this one ends, confirmed one by one;
+  // [] when they know of none. Left out by a client that does not ask (apps
+  // and tabs from before 0.18.0): then one on another display goes on until
+  // its remote is silent for two minutes, as it did before.
+  ends: z.array(z.uuid()).max(50).optional(),
 });
 export async function startPresenting(who: Presenter, input: unknown, now = Date.now()): Promise<{ id: string }> {
   requirePresenter(who);
@@ -157,18 +165,23 @@ export async function startPresenting(who: Presenter, input: unknown, now = Date
   await within(ctx, async () => await new Reader(ctx, b.pageId).require(b.pageId));
   const count = await within(ctx, async () => (await slideDeck(b.pageId, ctx)).count);
   const id = newId();
-  const replaced = await transaction(async () => {
+  const { replaced, elsewhere } = await transaction(async () => {
+    await lockFor(`present-own:${who.user.id}`);
     await lockFor(`display-present:${display.id}`);
     const running = await presentationOn(display.id, now);
     if (running && running.user_id !== who.user.id && running.id !== b.takeover)
       throw new PresentBusy(running.id, running.by_name);
+    const own = b.ends ? await presentationsOf(who.user.id, now) : [];
+    const unasked = own.find((row) => !b.ends!.includes(row.id));
+    if (unasked) throw new PresentOwn(unasked.id, unasked.display_name);
     await run("DELETE FROM display_presentations WHERE display_id=?", display.id);
     await run("INSERT INTO display_presentations(id,display_id,page_id,user_id,session_token,slide,started_at,seen_at) VALUES(?,?,?,?,?,?,?,?)", id, display.id, b.pageId, who.user.id, who.session, clamp(b.index, count), now, now);
     await audit(who.user.id, "display.present", display.id, b.pageId);
-    return running?.id;
+    return { replaced: running?.id, elsewhere: own.filter((row) => row.display_id !== display.id) };
   });
   if (replaced) signalDisplay(remoteChannel(replaced), "end");
   signalDisplay(display.id, "state");
+  for (const row of elsewhere) await endPresentations(row.display_id, row.id);
   return { id };
 }
 export class PresentBusy extends DisplayError {
@@ -177,6 +190,15 @@ export class PresentBusy extends DisplayError {
     public by: string,
   ) {
     super(409, "busy", ct(`${by} präsentiert gerade auf diesem Bildschirm.`, `${by} is presenting on this display right now.`));
+  }
+}
+// One of the person's own runs already, here or on another display.
+export class PresentOwn extends DisplayError {
+  constructor(
+    public presentation: string,
+    public display: string,
+  ) {
+    super(409, "own_running", ct(`Auf „${display}“ läuft schon deine Präsentation.`, `You are already presenting on “${display}”.`));
   }
 }
 

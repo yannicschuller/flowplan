@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Notizbücher: Das Menü eines Blatts ist kürzer. Lesezeichen, Umbenennen, neues Blatt, Duplizieren, Verschieben und Löschen stehen direkt darin; Kapitel, Link, PDF, Papier und „In anderes Notizbuch …“ sind unter „Mehr“.",
+  "en": "Notebooks: the menu of a sheet is shorter. Bookmark, rename, new sheet, duplicate, move and delete are right in it; chapter, link, PDF, paper and “To another notebook …” are under “More”.",
+  "fr": "Carnets : le menu d’une feuille est plus court. Signet, renommer, nouvelle feuille, dupliquer, déplacer et supprimer y sont directement ; chapitre, lien, PDF, papier et « Vers un autre carnet … » se trouvent sous « Plus ».",
+  "zh": "笔记本：单张纸的菜单更简短。书签、重命名、新建、复制、移动和删除直接显示；章节、链接、PDF、纸张和“移到其他笔记本…”位于“更多”中。",
+  "issues": [
+    2099
+  ]
+}

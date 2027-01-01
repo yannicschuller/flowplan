@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "„Eingang sortieren“ schneidet lange Regeln und „Speichern“ nicht mehr ab. Auf dem Handy passt „Neue Regel“ der Mail wieder in die Breite, und die Tabellenblätter beim Import stehen enger beisammen. Unter einer getippten Antwort beim Lernen steht kein leerer blauer Rahmen mehr.",
+  "en": "“Sort the inbox” no longer cuts off long rules and “Save”. On phones, mail's “New rule” dialog fits the width again, and the sheets to choose from when importing stand closer together. Below a typed answer when studying there is no empty blue frame any more.",
+  "fr": "« Trier la boîte de réception » ne coupe plus les longues règles ni « Enregistrer ». Sur téléphone, « Nouvelle règle » des mails tient de nouveau en largeur et les feuilles à choisir lors d’un import sont plus rapprochées. Plus de cadre bleu vide sous une réponse saisie.",
+  "zh": "“整理收件箱”不再截断较长的规则和“保存”按钮。在手机上，邮件的“新规则”对话框宽度恢复正常，导入时可选的工作表排列更紧凑。学习时，输入的答案下方不再出现空的蓝色边框。",
+  "issues": [
+    2060
+  ]
+}

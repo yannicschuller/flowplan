@@ -190,8 +190,8 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // workspace-app.tsx EDITOR_IDLE_MARK).
 const IDLE_PRELOAD_MARK = "flowplan:editor-idle-preload";
 const PAGES = [
-  { path: "/login", measuredKb: 267.9 },
-  { path: "/register", measuredKb: 267.9 },
+  { path: "/login", measuredKb: 278.0, budgetKb: 280 },
+  { path: "/register", measuredKb: 278.0, budgetKb: 280 },
   { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1649.2 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
@@ -248,7 +248,9 @@ const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
 const JS_HEADROOM = 0.02;
 const JS_WARN_KB = 1;
-const jsBudgetOf = (entry) => (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
+// `budgetKb`: a limit set by hand, tighter than the headroom (sign-in and
+// sign-up grew with Radix dialog 1.3.8, menu 2.3.3, 2027-01-01).
+const jsBudgetOf = (entry) => entry.budgetKb ?? (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
 

@@ -260,14 +260,15 @@ p {
 .with-banner .transcribed {
   bottom: calc(var(--u) * 6 + var(--space-1));
 }
+/* In line with the page's own buttons at the bottom; a button has a margin. */
 .offer {
   position: absolute;
   z-index: 2;
-  right: calc(var(--u) * 3);
-  bottom: calc(var(--u) * 3);
+  right: calc(var(--u) * 3 - var(--space-1));
+  bottom: calc(var(--space-3) - var(--space-1));
 }
 .with-banner > .offer {
-  bottom: calc(var(--u) * 7.5);
+  bottom: calc(var(--u) * 6 + var(--space-3) - var(--space-1));
 }
 .toast {
   top: var(--space-4);

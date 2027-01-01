@@ -469,14 +469,14 @@ export const whiteboardToolScenes: Scene[] = [
   {
     id: "whiteboard-text-formats",
     group: "Whiteboard",
-    title: "More text formats: size, font, cover",
+    title: "More about a note: size, font, cover",
     covers: ["components/whiteboard/item-tools.tsx"],
     timeout: MANY_STEPS,
     steps: async (page, ctx) => {
       await openBoard(page, ctx, "Autumn retro", retroNotes(ctx));
       await item(page, "flaky").click();
       await page.locator(".wb-style-bar").getByRole("button", { name: "More", exact: true }).click();
-      await waitDialog(page, "More text formats");
+      await waitDialog(page, "More");
     },
   },
   {
@@ -489,7 +489,7 @@ export const whiteboardToolScenes: Scene[] = [
       await openBoard(page, ctx, "Autumn retro", retroNotes(ctx));
       await item(page, "breakfast").click();
       await page.locator(".wb-style-bar").getByRole("button", { name: "More", exact: true }).click();
-      await button(dialog(page, "More text formats"), "Insert emoji or icon …").click();
+      await button(dialog(page, "More"), "Insert emoji or icon …").click();
       // The library of emojis comes after the dialog.
       await dialog(page, "Insert emoji or icon").getByRole("group", { name: "Emoji picker" }).getByRole("button").first().waitFor();
       if (ctx.phone) await leaveField(page);

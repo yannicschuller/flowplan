@@ -52,8 +52,8 @@ block of documents (`components/ink/draw-block*.tsx`,
 | `components/ink/ink-ruler.tsx` | `<InkRuler>` on its page, `rulerGuide` (strokes along it) |
 | `components/ink/shape-panel.tsx` | The shape tool's panel sections (preview, kind grid, line style, fill on/off + colour), `<RulerSection>` (off, ruler, set square, compass; shape and gear panel), `<RulerToggle>` (the ruler's button in the toolbar row) |
 | `components/ink/ink-stores.ts` | The ruler's place and the shape tool's choices (per device, outside React state) |
-| `components/ink/ink-toolbar.tsx` | `<InkToolbar editor page?>`: tools, favourites, colours, widths, ruler button, undo/redo, paste, gear; tapping the tool in hand again (or the gear) opens its panel; children go at the end |
-| `components/ink/ink-panel.tsx` | `<InkPanel>`: a tool's panel – favourites, live preview, width (presets + slider), text face, colour (picker beside the panel), eraser kinds and size, "clear page", the shape tool's sections, input settings (switches) |
+| `components/ink/ink-toolbar.tsx` | `<InkToolbar editor page?>`: tools, favourites, colours, widths, ruler button, undo/redo, paste, gear; tapping the tool in hand again (or the gear) opens its panel, on phones a bottom sheet; children go at the end |
+| `components/ink/ink-panel.tsx` | `<InkPanel>` (floating) and `<InkPanelSheet>` (on phones, in `<InkSheet>`): a tool's panel – favourites, live preview, width (presets + slider), text face, colour (picker beside the panel or in it), eraser kinds and size, "clear page", the shape tool's sections, input settings (switches) |
 | `components/ink/ink-style-picker.tsx` | `<InkCustomColor editor>` ("+" after the colours in the toolbar row: colour picker in a menu) |
 | `components/ink/color-picker.tsx` | `<ColorPicker value onChange onCommit recent>`: saturation/brightness area, hue slider, hex field, eyedropper (EyeDropper API, hidden where missing), recent colours (pointer, Pencil, keyboard) |
 | `components/ink/panel-parts.tsx` | Building blocks of the panels: segmented radio buttons, slider, section head, setting switch |

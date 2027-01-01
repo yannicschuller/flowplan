@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "PDF anmerken im Seitenfenster oder in einem schmalen Fenster: „Gespeichert“, Versionen und Speichern stehen jetzt rechts in der ersten Zeile der Leiste, nicht mehr allein in einer letzten Zeile. Die übrigen Werkzeuge folgen darunter.",
+  "en": "Annotating a PDF in the side panel or in a narrow window: “Saved”, versions and save are now at the right of the bar's first row, no longer alone in a last row. The other tools follow below.",
+  "fr": "Annoter un PDF dans le panneau latéral ou une fenêtre étroite : « Enregistré », les versions et l’enregistrement sont maintenant à droite de la première ligne de la barre, et non plus seuls sur une dernière ligne. Les autres outils suivent en dessous.",
+  "zh": "在侧边面板或较窄的窗口中批注 PDF：“已保存”、版本和保存按钮现在位于工具栏第一行的右侧，不再单独占据最后一行。其余工具排在下面。",
+  "issues": [
+    2099
+  ]
+}

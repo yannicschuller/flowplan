@@ -21,7 +21,8 @@ const { run, one, all, id } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command } = await import("../lib/api");
 const { withContentLocale } = await import("../lib/content-locale");
-const { setMailSender, flushMailQueue } = await import("../lib/mail");
+const { setMailSender } = await import("../lib/mail");
+const { mailsSent } = await import("./helpers/mail-queue");
 const { drainWorkflows } = await import("../lib/workflows/queue");
 const { nodeSpec } = await import("../lib/workflows/catalog");
 const inbound = await import("../lib/inbound-mail");
@@ -38,7 +39,7 @@ after(() => {
 });
 const flush = async () => {
   await new Promise((r) => setTimeout(r, 30));
-  await flushMailQueue(Date.now() + 1000);
+  await mailsSent();
   const out = [...sent];
   sent.length = 0;
   return out;

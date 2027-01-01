@@ -96,7 +96,7 @@ test("'Mehr': a larger word, a symbol, handwriting and a cover picture", async (
   await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length - 9, el.value.length));
   const more = wb.getByRole("button", { name: "Mehr", exact: true });
   await more.click();
-  const menu = wb.getByRole("dialog", { name: "Mehr Textformate" });
+  const menu = wb.getByRole("dialog", { name: "Mehr", exact: true });
   await menu.getByRole("button", { name: "Groß", exact: true }).click();
   await expect(field).toHaveValue("# Sprint-Ziele\nLogin wird [schneller](size:l)");
   await expect(field).toBeFocused();
@@ -115,6 +115,17 @@ test("'Mehr': a larger word, a symbol, handwriting and a cover picture", async (
   const note = wb.locator(".wb-sticky", { hasText: "Sprint-Ziele" });
   await expect(note.locator(".wb-size-l")).toHaveText("schneller");
   await expect(note.locator(".wb-inline-icon svg")).toHaveCount(1);
+
+  // The whole note: its parts differ in size, so none is marked; then one is.
+  const size = (name: string) => menu.getByRole("button", { name, exact: true });
+  await more.click();
+  await expect(size("Serif")).toBeVisible();
+  for (const name of ["Klein", "Normal", "Groß", "Sehr groß"]) await expect(size(name)).toHaveAttribute("aria-pressed", "false");
+  await size("Normal").click();
+  await more.click();
+  await expect(size("Normal")).toHaveAttribute("aria-pressed", "true");
+  await expect(size("Klein")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
 
   // Handwriting for the whole note.
   await more.click();

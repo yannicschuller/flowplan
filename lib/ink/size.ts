@@ -30,9 +30,10 @@ function shapeSize(shape: InkShape): InkSize {
 }
 
 // The values of the selected items and whether width and height follow each
-// other, as at their corner handles. Several items, or handwriting, are
-// turned as a whole: that starts at 0.
-export function inkSize(items: InkItem[]): { values: InkSize; keepRatio: boolean; min: number } {
+// other, as at their corner handles; `line`: the width is a line's length
+// (arrows are lines too). Several items, or handwriting, are turned as a
+// whole: that starts at 0.
+export function inkSize(items: InkItem[]): { values: InkSize; keepRatio: boolean; min: number; line?: boolean } {
   const item = items.length === 1 ? items[0] : null;
   let values: InkSize,
     keepRatio = true;
@@ -48,7 +49,7 @@ export function inkSize(items: InkItem[]): { values: InkSize; keepRatio: boolean
     values = { w: box?.w ?? 0, h: box?.h ?? 0, rotation: 0 };
     keepRatio = false;
   }
-  return { values: { ...values, rotation: ((Math.round(values.rotation!) % 360) + 360) % 360 }, keepRatio, min: item?.type === "image" ? MIN_IMAGE_SIDE : 1 };
+  return { values: { ...values, rotation: ((Math.round(values.rotation!) % 360) + 360) % 360 }, keepRatio, min: item?.type === "image" ? MIN_IMAGE_SIDE : 1, ...(item?.type === "pen" && item.shape?.kind === "line" ? { line: true } : {}) };
 }
 
 // One factor for both sides, from the longer one: the shorter one is

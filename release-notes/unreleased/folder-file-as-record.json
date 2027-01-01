@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Ordner: Das Menü einer Datei hat unter „Mehr“ jetzt auch „Als Eintrag in Datenbank …“, wie in Medien. Die Datei bleibt im Ordner und wird nicht kopiert.",
+  "en": "Folders: a file’s menu now also has “As a record in a database …” under “More”, as in Media. The file stays in the folder and isn’t copied.",
+  "fr": "Dossiers : le menu d’un fichier propose maintenant aussi « Comme enregistrement dans une base de données… » sous « Plus », comme dans Médias. Le fichier reste dans le dossier et n’est pas copié.",
+  "zh": "文件夹：文件菜单的“更多”里现在也有“作为数据库中的记录…”，和“媒体”里一样。文件留在文件夹中，不会被复制。",
+  "issues": [
+    2099
+  ]
+}

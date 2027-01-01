@@ -77,6 +77,9 @@ export type SceneContext = {
   // A page of its own signed in as a session of the seed, or signed out –
   // the second person of a way.
   person: (session?: string) => Promise<Page>;
+  // Puts back what the scene changed for all scenes, once its picture is
+  // taken: an open page follows such a change at once.
+  later: (work: () => Promise<unknown>) => void;
 };
 
 export type Scene = {
@@ -101,6 +104,9 @@ export type Scene = {
   // The real clock instead of FIXED_TIME (screens that wait for time to
   // pass, like the journal creating today's page).
   realTime?: boolean;
+  // The address answers 404 on purpose (a page that says so); otherwise a
+  // scene whose address does not exist fails.
+  notFound?: boolean;
   // The whole page instead of the window.
   fullPage?: boolean;
   // Component files whose dialog/menu/popover this scene shows

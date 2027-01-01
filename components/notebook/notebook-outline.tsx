@@ -63,7 +63,7 @@ export function NotebookOutline({
     <div className="notebook-outline">
       <section aria-labelledby="notebook-outline-heading">
         <div className="notebook-outline-head">
-          <h3 id="notebook-outline-heading">{t("Inhaltsverzeichnis", "Table of contents")}</h3>
+          <h2 id="notebook-outline-heading">{t("Inhaltsverzeichnis", "Table of contents")}</h2>
           {canEdit && current && (
             <button type="button" className="notebook-chip" onClick={() => onAddChapter(current)}>
               <Plus size={15} /> {t(`Blatt ${number.get(current) ?? 1} als Kapitel`, `Sheet ${number.get(current) ?? 1} as a chapter`)}
@@ -154,7 +154,7 @@ export function NotebookOutline({
         )}
       </section>
       <section aria-labelledby="notebook-bookmarks-heading">
-        <h3 id="notebook-bookmarks-heading">{t("Lesezeichen", "Bookmarks")}</h3>
+        <h2 id="notebook-bookmarks-heading">{t("Lesezeichen", "Bookmarks")}</h2>
         {bookmarks.length ? (
           <ol className="notebook-outline-list">
             {bookmarks.map((sheet) => (

@@ -167,6 +167,9 @@
   gap: 12px;
   width: 100%;
 }
+.print-preset-manager > .button {
+  justify-self: start;
+}
 .print-preset-empty {
   margin: 0;
 }

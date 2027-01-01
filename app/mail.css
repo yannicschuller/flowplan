@@ -1560,7 +1560,7 @@ label.mail-search-scope {
   font-size: var(--text-sm);
 }
 .mail-scheduled-fired {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .mail-rule[data-off] .mail-rule-name {
   color: var(--secondary);
@@ -1577,6 +1577,8 @@ label.mail-search-scope {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* A fieldset is as wide as its fields ask for otherwise. */
+  min-width: 0;
   margin: 0;
   padding: var(--space-3);
   border: 1px solid var(--border);
@@ -1698,6 +1700,9 @@ label.mail-search-scope {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--secondary);
+}
+.mail-team-field > span:first-child {
+  flex: none;
 }
 .mail-team-status {
   display: flex;

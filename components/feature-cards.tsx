@@ -261,6 +261,9 @@ export type CardNote = { text: string; ai?: boolean };
 
 export function FeatureCards({ level, off, resolved, onChange, counts, disabled, workspaceBy, hideWord = level === "person", confirmIntro, notes }: FeatureCardsProps) {
   const t = useT();
+  // The cards can stand on a page twice (the settings and the assistant's
+  // suggestion over them).
+  const uid = useId();
   const toggle = async (id: FeatureModule, on: boolean) => {
     const { off: next, also } = switchBlock(off, id, on);
     if (!on) {
@@ -288,9 +291,9 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
   return (
     <div className="feature-groups">
       {FEATURE_GROUPS.map((group) => (
-        <section key={group} className="feature-group" aria-labelledby={`feature-group-${level}-${group}`}>
+        <section key={group} className="feature-group" aria-labelledby={`${uid}-${group}`}>
           <header>
-            <h3 id={`feature-group-${level}-${group}`}>{blockText(t, GROUP_TEXTS[group].title)}</h3>
+            <h3 id={`${uid}-${group}`}>{blockText(t, GROUP_TEXTS[group].title)}</h3>
             <p>{blockText(t, GROUP_TEXTS[group].description)}</p>
           </header>
           <ul className="feature-cards">

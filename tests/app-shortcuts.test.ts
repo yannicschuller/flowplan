@@ -9,6 +9,8 @@ test("the global shortcuts become the app's key commands, with ⌘ on the iPad",
   const commands = appKeyCommands(DEFAULT_KEYMAP, title);
   assert.deepEqual(commands.find((c) => c.action === "search"), { action: "search", title: "T:search", input: "k", modifiers: ["command"] });
   assert.deepEqual(commands.find((c) => c.action === "capture"), { action: "capture", title: "T:capture", input: "n", modifiers: ["alternate", "command"] });
+  // An incoming call (#2099): the app reports the key, the card answers.
+  assert.deepEqual(commands.find((c) => c.action === "callAccept"), { action: "callAccept", title: "T:callAccept", input: "a", modifiers: ["alternate", "command", "shift"] });
   // "?" stays with the page (typing), ⌘/ is the key command of the overview.
   assert.deepEqual(commands.filter((c) => c.action === "shortcuts"), [{ action: "shortcuts", title: "T:shortcuts", input: "/", modifiers: ["command"] }]);
   // Actions without a combination have no key command.

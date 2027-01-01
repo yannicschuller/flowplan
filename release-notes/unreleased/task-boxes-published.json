@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Barrierefreiheit: Auf veröffentlichten Seiten, in Vorlagen und in Exporten haben die Kästchen von Aufgaben für Screenreader einen Namen und ihren Status, wie im Editor.",
+  "en": "Accessibility: on published pages, in templates and in exports, the boxes of tasks have a name and their status for screen readers, as in the editor.",
+  "fr": "Accessibilité : sur les pages publiées, dans les modèles et les exports, les cases des tâches ont un nom et leur état pour les lecteurs d’écran, comme dans l’éditeur.",
+  "zh": "无障碍：在已发布的页面、模板和导出文件中，任务复选框像在编辑器中一样，为屏幕阅读器提供名称和状态。",
+  "issues": [
+    2025
+  ]
+}

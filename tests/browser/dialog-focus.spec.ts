@@ -97,6 +97,29 @@ for (const how of ["click", "Enter"] as const)
     await page.keyboard.press("Escape");
   });
 
+// A space's and a row's menu open at the pointer and hang on a hidden point.
+test("a dialog from a menu that opens at the pointer gives the focus back to its button", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "the sidebar's menu");
+  await signedIn(page);
+  await page.goto("/#home");
+  const button = page.getByRole("button", { name: /^Bereich .* verwalten$/ }).first();
+  for (const how of ["click", "Enter"] as const) {
+    await button.focus();
+    await (how === "Enter" ? page.keyboard.press("Enter") : button.click());
+    const more = page.getByRole("menuitem", { name: "Mehr", exact: true });
+    await more.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("menuitem", { name: "Als Markdown exportieren …", exact: true }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Bereich exportieren" });
+    await expect(dialog).toBeVisible();
+    // The closed menu looks a frame later whether the focus got lost.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(button, how).toBeFocused();
+  }
+});
+
 test("a dialog whose field has the focus from the start gives it back to the text", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "⌘K on a keyboard");
   const { create } = await signedIn(page);
@@ -186,4 +209,25 @@ test("Tab stays in a study session, and its button has the focus again afterward
   await page.keyboard.press("Escape");
   await expect(session).toHaveCount(0);
   await expect(button).toBeFocused();
+});
+
+test("a menu opened in the navigation while it still slides in stays open", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "the navigation as a drawer");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { create } = await signedIn(page);
+  await page.goto(`/#page=${await create("document", `Dialogtest ${Date.now()}`)}`);
+  await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // A slow device: the app learns that the drawer is open only after the menu.
+  await page.addStyleTag({ content: ".app-shell > .sidebar { transition: transform 2.5s linear !important; }" });
+  await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  const button = page.locator(".sidebar [data-space-menu]").first();
+  await button.evaluate((el: HTMLElement) => el.click());
+  const menu = page.getByRole("menu", { name: /^Aktionen für / });
+  await expect(menu).toBeVisible();
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  // The drawer takes the focus in the frame after that, if nothing has it.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(menu).toBeVisible();
+  await expect(page.locator(".menu-sheet")).toBeFocused();
 });
