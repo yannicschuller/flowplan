@@ -28,7 +28,7 @@ import { changeRequiredRules } from "./field-required";
 import { followInPickerFilters } from "./relation-default-filter-server";
 import { databaseSnapshot } from "./database-operations";
 import { groupKey } from "./database-groups";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { canCreateTags, contextTags, listTags, resolveTag, scopeOf, workspaceTags } from "./page-properties-server";
 import { cleanTagName, foldName, isTagField, MAX_OPTIONS } from "./page-properties";
 import type { Field, FilterGroup, FilterNode, Identity, Page, View } from "./types";
@@ -508,6 +508,7 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
   const byName = (spaceId: string, name: string) => tags.find((t) => (!t.spaceId || t.spaceId === spaceId) && foldName(t.name) === name)?.id;
   const locked = await lockedPageIds(user, workspaceId);
   const out: TaggedRecord[] = [];
+  const names = new Map<string, string>();
   for (const db of databases) {
     if (locked.has(db.page.id) || await isEncryptedPage(db.page)) continue;
     const role = await pageRole(user, db.page);
@@ -516,7 +517,6 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
     const tagFields = db.fields.filter((f) => isTagField(f) && !hidden.has(f.id));
     if (!tagFields.length) continue;
     const resolve = await rowRoleResolver(user, db.page, role);
-    const titleField = db.fields[0]?.id || "title";
     for (const row of await all<{ id: string; cells: string; access: string; created_by: string; updated_at: string; icon: string | null }>(
       "SELECT id,cells,access,created_by,updated_at,icon FROM rows WHERE page_id=? ORDER BY position",
       db.page.id,
@@ -535,7 +535,7 @@ export async function taggedRecords(user: Identity, workspaceId: string): Promis
       out.push({
         pageId: db.page.id,
         rowId: row.id,
-        title: cellText(cells[titleField]) || "",
+        title: await recordTitle(db.fields, cells, undefined, { reader: user, names }),
         icon: row.icon || "",
         databaseTitle: db.page.title,
         spaceId: db.page.space_id,

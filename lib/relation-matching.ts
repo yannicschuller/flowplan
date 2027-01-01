@@ -6,10 +6,11 @@
 //     answer as one on a property that does not exist – the matching records
 //     would tell its values,
 //   - formulas and rollups are computed from what they may see.
+import { mapAsync } from "./each-async";
+import { recordTitle } from "./record-title";
 import { HttpError } from "./auth";
 import { all } from "./db";
 import { toPlain } from "./inline-markdown";
-import { cellText } from "./cell-text";
 import { queryDatabaseRows } from "./database-query";
 import { visibleRows } from "./row-access";
 import { readableDatabase } from "./row-window";
@@ -48,7 +49,7 @@ async function relationTitles(user: Identity, workspaceId: string, target: strin
   }
   const { page, stored } = database;
   if (page.workspace_id !== workspaceId) return [];
-  const title = stored.fields[0]?.id || "title";
+  const names = new Map<string, string>();
   const records = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", target)).map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] }));
-  return (await visibleRows(user, page, records)).map((r) => ({ id: r.id, title: toPlain(cellText(r.cells[title])) }));
+  return await mapAsync(await visibleRows(user, page, records), async (r) => ({ id: r.id, title: toPlain(await recordTitle(stored.fields, r.cells, undefined, { reader: user, names })) }));
 }

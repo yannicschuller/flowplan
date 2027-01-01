@@ -12,7 +12,7 @@ import { pageRole, requirePage } from "./permissions";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { rowRoleResolver } from "./row-access";
 import { visibleFields } from "./field-access";
-import { cellText } from "./cell-text";
+import { recordTitle } from "./record-title";
 import { relationPairs } from "./relation-sync";
 import {
   refKey,
@@ -107,10 +107,11 @@ function reader(user: Identity, workspaceId: string) {
       return out;
     },
   };
+  const names = new Map<string, string>();
   const title = async (ref: RowRef) => {
     const db = await database(ref.pageId),
       r = await row(ref);
-    return db && r ? cellText(r.cells[db.fields[0]?.id || ""]) : "";
+    return db && r ? recordTitle(db.fields, r.cells, undefined, { reader: user, names }) : "";
   };
   return { database, row, relation, source, title };
 }

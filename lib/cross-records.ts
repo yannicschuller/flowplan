@@ -1,6 +1,7 @@
 // Records from all databases of a workspace in one list: "everything open
 // that is assigned to me, in every project". Filters can be saved as named
 // views per person (shown in "My tasks").
+import { recordTitle } from "./record-title";
 import { optionColor, type OptionColor } from "./option-colors";
 import { z } from "zod";
 import { all, id, one, run, sql } from "./db";
@@ -102,6 +103,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     workspaceId,
     ...(narrow ? [like] : []),
   )).filter((p) => (!filter.databases.length || filter.databases.includes(p.id)) && (!only.page || only.page(p)));
+  // The people who are some task's title, read once each.
+  const titled = new Map<string, string>();
   const out: {
     pageId: string;
     database: string;
@@ -285,7 +288,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       }))];
       const urgency = priority ? priorityRank(priority, r.cells[priority.id]) : null;
       if (only.record && !only.record({ due: date, done, people: given, priority: urgency })) continue;
-      const title = titleField ? cellText(r.cells[titleField.id]) : "";
+      const title = titleField ? await recordTitle([titleField], r.cells, undefined, { reader: user, names: titled }) : "";
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
       const status = rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "";

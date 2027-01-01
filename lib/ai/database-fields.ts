@@ -149,7 +149,7 @@ export function relationTitlesFor(user: Identity) {
     const fields = schemas.get(field.relationPage)!;
     return await mapAsync(readable, async (r) => {
       const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", r.rowId!);
-      return row ? recordTitle(fields, JSON.parse(row.cells)) : "";
+      return row ? await recordTitle(fields, JSON.parse(row.cells)) : "";
     });
   };
 }

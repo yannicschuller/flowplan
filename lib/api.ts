@@ -1,3 +1,4 @@
+import { recordTitle } from "./record-title";
 import { MAX_PROPERTIES } from "./page-properties";
 import { slaCommented } from "./sla-server";
 import { fillPagePlaceholders } from "./page-placeholders";
@@ -829,19 +830,14 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
        WHERE f.user_id=? AND p.workspace_id=? AND p.deleted_at IS NULL`,
       user.id,
       workspace.id,
-    ), async (p) => await pageRole(user, p)))
-      .map((p) => ({
+    ), async (p) => await pageRole(user, p)).then((list) =>
+      mapAsync(list, async (p) => ({
         pageId: p.id,
         rowId: p.row_id,
         // The record's own icon (the sidebar shows the file icon without one).
         icon: p.row_icon || "",
-        title:
-          cellText(
-            JSON.parse(p.cells)[
-              (JSON.parse(p.fields) as Field[])[0]?.id || "title"
-            ],
-          ) || "Ohne Titel",
-      })),
+        title: (await recordTitle(JSON.parse(p.fields), JSON.parse(p.cells), undefined, { reader: user })) || "Ohne Titel",
+      })))),
     members,
     // Behind a journal PIN not entered: only that the journal is locked.
     // The newest 100 (older ones: GET /api/notifications/inbox) and
@@ -4710,7 +4706,8 @@ async function runCommand(
         await afterContactWrite(pid(), rid);
         const titleField = fieldsNow[0]?.id || "title";
         const [oldTitle, newTitle] = [cellText(before[titleField]), cellText(cells[titleField])];
-        if (oldTitle !== newTitle)
+        // People and linked records are stored as ids, which no link may show.
+        if (oldTitle !== newTitle && fieldsNow[0]?.type !== "person" && fieldsNow[0]?.type !== "relation")
           afterCommit.push(...await followRename(user, p.workspace_id, { pageId: p.id, rowId: rid }, oldTitle, newTitle));
         break;
       }

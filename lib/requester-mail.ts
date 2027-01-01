@@ -42,6 +42,7 @@ import sanitize from "sanitize-html";
 import { all, audit, id, nowText, one, run } from "./db";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
+import { recordTitle } from "./record-title";
 import { cellText } from "./cell-text";
 import { ticketId } from "./ticket-ids";
 import { mailConfig, mailEscape, newMessageId, queueMail, headerSafe, dispatchMail } from "./mail";
@@ -375,7 +376,8 @@ export function commentMailHtml(node: CommentNode): string {
 export async function queueReply(user: Identity, ctx: ReplyContext, commentId: string, body: string, content: CommentNode | null, now = Date.now()) {
   const thread = await ensureThread(ctx.row.id, ctx.page.id, ctx.addressId, now);
   const ticket = ticketLabel(ctx.fields, ctx.row as Row & { number?: number | null });
-  const title = cellText(cellsOf(ctx.row)[ctx.fields[0]?.id || "title"]).replace(/\s+/g, " ").trim();
+  // A title that is a person stays inside (lib/service-desk.ts leaves it out as well).
+  const title = (ctx.fields[0]?.type === "person" ? "" : cellText(cellsOf(ctx.row)[ctx.fields[0]?.id || "title"])).replace(/\s+/g, " ").trim();
   const subject = headerSafe(`[${ticket}] ${title || ct("Deine Anfrage", "Your request")}`).slice(0, 250);
   const earlier = (await all<{ message_id: string }>("SELECT message_id FROM requester_mails WHERE row_id=? ORDER BY at", ctx.row.id)).map((m) => m.message_id);
   const messageId = newMessageId();
@@ -586,7 +588,7 @@ export async function storeAnswer(input: {
   await emitWebhook(page.workspace_id, "comment.created", { pageId: page.id, rowId: row.id, text: body, external: true, ...(input.files.length ? { attachments: input.files.length } : {}) }, ct("Anfragende Person", "Requester"));
   // The record's people as for a normal comment – nobody is the author.
   const fields = await fieldsOf(page.id);
-  const title = cellText(cellsOf(row)[fields[0]?.id || "title"]).slice(0, 200) || page.title;
+  const title = (await recordTitle(fields, cellsOf(row))).slice(0, 200) || page.title;
   const actor = ct("Anfragende Person", "Requester");
   for (const recipient of await commentRecipients({ id: "" } as Identity, page, row.id))
     await run(

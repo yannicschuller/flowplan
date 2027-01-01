@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordTitle } from "./record-title";
 import { purgeRecordInk } from "./page-ink-store";
 import { all, id, one, run, nowText, daysAgoText, sql } from "./db";
 import { HttpError } from "./auth";
@@ -8,7 +9,6 @@ import { maintainRowOrders } from "./row-order-server";
 import { reindexRowTasks } from "./doc-tasks";
 import { rowGrants, storedRoleResolver, type RowGrant } from "./row-access";
 import { keepTrashHead, readTrashHead, trashHead, TRASH_WITH_HEADS, type TrashHead } from "./row-trash-head";
-import { cellText } from "./cell-text";
 import { raiseTicketCounter } from "./ticket-numbers";
 import { ct } from "./content-locale";
 import type { Field, Identity, Page, Role } from "./types";
@@ -99,7 +99,7 @@ export async function trashRow(user: Identity, page: Page, rowId: string) {
     rowId,
     page.id,
     page.workspace_id,
-    cellText(JSON.parse(row.cells)[fields[0]?.id || "title"]).slice(0, 300) ||
+    (await recordTitle(fields, JSON.parse(row.cells), undefined, { reader: user })).slice(0, 300) ||
       ct("Ohne Titel", "Untitled"),
     JSON.stringify(payload),
     user.id,

@@ -10,16 +10,16 @@
 // A target that is gone for everybody, or in the trash for somebody who
 // could open it, keeps its text. Documents without page links are returned
 // as they are, without a query.
+import { recordTitle } from "./record-title";
 import { all, one } from "./db";
 import { appUrl } from "./auth";
-import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
 import { pageRole } from "./permissions";
 import { rowRoleResolver } from "./row-access";
 import { pageShields } from "./journal-extras";
 import { HIDDEN_LINK_LABELS, isLabelPlaceholder, labelWithTitle, pageLinksIn, relabelLinks, showsTitle } from "./link-labels";
 import { documentPreview, type DocumentPreview } from "./document-preview";
-import type { Identity, Page } from "./types";
+import type { Field, Identity, Page } from "./types";
 import { relabelMentions } from "./whiteboard-richtext";
 
 export type LabelTarget = { pageId: string; rowId?: string };
@@ -29,15 +29,18 @@ export type LabelReader = (target: LabelTarget) => Promise<Known>;
 type RowPart = { id: string; access: string; created_by: string | null; cells: string };
 
 const keyOf = (t: LabelTarget) => `${t.pageId}:${t.rowId || ""}`.toLowerCase();
-async function rowTitle(pageId: string, cells: string) {
+// Nobody's name is written on a published page that did not have it
+// (lib/shared-content.ts publicFieldIds).
+const NO_PUBLIC_NAME = ["person", "created_by", "updated_by"];
+async function rowTitle(pageId: string, cells: string, published: boolean) {
   try {
-    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as { id: string }[];
-    return cellText((JSON.parse(cells) as Record<string, unknown>)[fields[0]?.id || "title"]);
+    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
+    return published && NO_PUBLIC_NAME.includes(fields[0]?.type) ? "" : await recordTitle(fields, JSON.parse(cells));
   } catch {
     return "";
   }
 }
-function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>): LabelReader {
+function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, row: RowPart) => Promise<boolean>, published = false): LabelReader {
   const known = new Map<string, Promise<Known>>();
   const pages = new Map<string, Promise<{ page: Page; may: boolean } | null>>();
   const pageOf = (id: string) => {
@@ -54,7 +57,8 @@ function reader(mayPage: (page: Page) => Promise<boolean>, mayRow: (page: Page, 
     if (!target.rowId) return { title: found.page.title || "", may: found.may };
     const row = await one<RowPart>("SELECT id,access,created_by,cells FROM rows WHERE id=? AND page_id=?", target.rowId, target.pageId);
     if (!row) return null;
-    return { title: await rowTitle(target.pageId, row.cells), may: found.may && (await mayRow(found.page, row)) };
+    const may = found.may && (await mayRow(found.page, row));
+    return { title: await rowTitle(target.pageId, row.cells, published && may), may };
   };
   return (target) => {
     const key = keyOf(target);
@@ -77,7 +81,7 @@ export function memberLabels(user: Identity): LabelReader {
 // A link or publication: its own pages, and of their databases the records
 // everybody sees.
 export function publicLabels(pageIds: ReadonlySet<string>): LabelReader {
-  return reader(async (page) => pageIds.has(page.id), async (_page, row) => row.access !== "private");
+  return reader(async (page) => pageIds.has(page.id), async (_page, row) => row.access !== "private", true);
 }
 // What everybody sees who may read this document (the search index, a
 // screen on the wall): only targets no reader of it is kept from.

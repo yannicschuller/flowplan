@@ -53,6 +53,7 @@ import {
   sharedContent,
   publicFieldIds,
   publicFieldsOf,
+  publicTitles,
 } from "@/lib/shared-content";
 import { fileIdOf, fileUrls } from "@/lib/file-cells";
 import { defaultColumnWidth } from "@/lib/column-widths";
@@ -358,6 +359,8 @@ async function renderPublishedPage({
   // Times of date properties without their own format (#1276).
   const hours = await requestClockHours(readerLocale);
   const reader: PublicReader = { t, tag, hours, sprints: d?.settings?.sprints };
+  const titles = publicTitles(d?.fields || [], reader);
+  const titleOf = (r: Row) => titles(r.cells) || t("Ohne Titel", "Untitled");
   const date = (value: string | null | undefined) => value && <LocalDay long at={Date.parse(value.replace(" ", "T") + "Z")} tag={tag} />;
   const href = (id: string) =>
     customHost ? `/${id === root.id ? "" : id}` : `/share/${token}${id === root.id ? "" : "/" + id}`;
@@ -571,7 +574,7 @@ async function renderPublishedPage({
       ) : (
         <>
           {!record && <PageIcon name={shownPageIcon(iconUrl, page.kind)} size={40} />}
-          <h1 id="page-title" tabIndex={-1}>{record ? cellText(record.cells["title"]) : page.title}</h1>
+          <h1 id="page-title" tabIndex={-1}>{record && d ? titles(computedCells(record, d.fields)) || t("Ohne Titel", "Untitled") : page.title}</h1>
         </>
       )}
       {d && !record && !compactHead && viewTabs}
@@ -606,6 +609,7 @@ async function renderPublishedPage({
       ) : d && !record && activeView?.type === "calendar" ? (
         <PublicCalendar
           records={records}
+          titleOf={titleOf}
           fields={d.fields}
           view={activeView}
           month={month}
@@ -621,6 +625,7 @@ async function renderPublishedPage({
         <PublicTimeline
           pageId={page.id}
           records={records}
+          titleOf={titleOf}
           fields={d.fields}
           view={activeView}
           recordLink={(r) => rowHref(r.id)}
@@ -637,7 +642,7 @@ async function renderPublishedPage({
               <article key={r.id} className="public-feed-entry">
                 <h2>
                   <a href={rowHref(r.id)}>
-                    {cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}
+                    {titleOf(r)}
                   </a>
                 </h2>
                 <p className="public-feed-meta">
@@ -669,6 +674,7 @@ async function renderPublishedPage({
       ) : d && !record && activeView?.type === "checklist" ? (
         <PublicChecklist
           records={records}
+          titleOf={titleOf}
           fields={d.fields}
           view={activeView}
           settings={d.settings}
@@ -680,6 +686,7 @@ async function renderPublishedPage({
       ) : d && !record && activeView?.type === "board" ? (
         <PublicBoard
           records={records}
+          titleOf={titleOf}
           fields={d.fields}
           view={activeView}
           visible={visible || []}
@@ -710,7 +717,7 @@ async function renderPublishedPage({
                   </span>
                 )}
                 <strong>
-                  {cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}
+                  {titleOf(r)}
                 </strong>
                 <span className="card-properties">
                   {cardRows(cardFields(visible || [], r.cells, [d.fields[0]?.id])).map((row) => (
@@ -738,7 +745,7 @@ async function renderPublishedPage({
               className="record-list-item"
               href={rowHref(r.id)}
             >
-              <span>{cellText(r.cells[d.fields[0]?.id]) || t("Ohne Titel", "Untitled")}</span>
+              <span>{titleOf(r)}</span>
               <span className="record-list-properties">
                 {cardFields(visible || [], r.cells, [d.fields[0]?.id], { unticked: false })
                   .map((f) => (
@@ -771,7 +778,7 @@ async function renderPublishedPage({
                     const value =
                       f.id === "title" ? (
                         <a href={rowHref(r.id)}>
-                          {cellText(r.cells[f.id]) || t("Ohne Titel", "Untitled")}
+                          {(f.id === d.fields[0].id ? titles(r.cells) : cellText(r.cells[f.id])) || t("Ohne Titel", "Untitled")}
                         </a>
                       ) : filesFields.includes(f) ? (
                         publicFileCell(f, r.cells[f.id])
@@ -806,6 +813,7 @@ async function renderPublishedPage({
                         <PublicRelation
                           ids={record.cells[f.id]}
                           target={f.relationPage!}
+                          reader={reader}
                           link={(pid, rid) => `${href(pid)}?row=${rid}`}
                         />
                       ) : f.type === "files" ? (
@@ -867,6 +875,7 @@ async function renderPublishedPage({
 }
 async function PublicBoard({
   records,
+  titleOf,
   fields,
   view,
   visible,
@@ -880,6 +889,7 @@ async function PublicBoard({
   view: View;
   visible: Field[];
   link: (row: Row) => string;
+  titleOf: (row: Row) => string;
   reader: PublicReader;
   // So many cards per column, and the address of the same board with more.
   show: number;
@@ -912,7 +922,7 @@ async function PublicBoard({
           {g.rows.slice(0, show).map((r, i) => (
             <a key={r.id} id={i && i === show - PUBLIC_RECORDS ? `more-${column}` : undefined} className="record-card" href={link(r)}>
               <strong>
-                {cellText(r.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled")}
+                {titleOf(r)}
               </strong>
               {/* In fixed lines, as in the app (#1014). */}
               <span className="card-properties">
@@ -948,22 +958,26 @@ async function PublicRelation({
   ids,
   target,
   link,
+  reader,
 }: {
   ids: unknown;
   target: string;
+  reader: PublicReader;
   link: (pageId: string, rowId: string) => string;
 }) {
   const t = await serverT();
   const list = Array.isArray(ids) ? (ids as string[]).slice(0, 50) : [];
   if (!list.length) return <>—</>;
   const titles = await publicRowTitles(target, list);
+  const { fields } = await database(target);
+  const titleOf = publicTitles(fields, reader);
   return (
     <span className="public-relations">
       {list
         .filter((rid) => titles.has(rid))
         .map((rid) => (
           <a key={rid} href={link(target, rid)}>
-            {cellText(titles.get(rid)) || t("Ohne Titel", "Untitled")}
+            {titleOf({ [fields[0]?.id]: titles.get(rid) }) || t("Ohne Titel", "Untitled")}
           </a>
         ))}
     </span>

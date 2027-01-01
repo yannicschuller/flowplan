@@ -81,7 +81,7 @@ export async function renderPublicRecord(scope: RecordScope) {
   const coverUrl = coverColor ? undefined : await shareImage(row.cover);
   // A cover from the image library (#831) names its photographer.
   const coverCredit = coverUrl ? await fileCredit(imageFileId(row.cover || "")) : null;
-  const title = recordTitle(scope) || t("Ohne Titel", "Untitled");
+  const title = recordTitle(scope, reader) || t("Ohne Titel", "Untitled");
   // Formulas see the record's public cells; visitors see only the chosen ones.
   const base = stripCells(JSON.parse(row.cells || "{}"), publicHiddenFieldIds(scope.fields)) as Record<string, unknown>;
   const values = computedCells({ ...(row as unknown as Row), cells: base }, scope.fields);

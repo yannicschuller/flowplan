@@ -22,6 +22,7 @@
 // to the trash with it and come back with it. Not part of the workspace
 // export (an import would name other people's accounts); instance backups
 // have it like every table.
+import { recordTitle as titleText } from "./record-title";
 import { all, one, run, sql, inSavepoint } from "./db";
 import { readerThread } from "./db-driver/context";
 import { HttpError } from "./auth";
@@ -259,7 +260,7 @@ const texts = (raw: unknown) => {
 type Reader = {
   user: Identity;
   names: Map<string, string | null>;
-  pages: Map<string, { page: Page; hidden: Set<string>; title: string | null; titleField: string } | null>;
+  pages: Map<string, { page: Page; hidden: Set<string>; title: string | null; fields: Field[] } | null>;
   sprints: Map<string, string>;
   fields: Field[];
   // Numbers as they are (assistants), not as the reader's language writes them.
@@ -277,7 +278,7 @@ async function readablePage(r: Reader, pageId: string) {
     if (!page || !role) r.pages.set(pageId, null);
     else {
       const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
-      r.pages.set(pageId, { page, hidden: page.kind === "database" ? await hiddenRowIds(r.user, page) : new Set(), title: page.title ?? null, titleField: fields[0]?.id || "title" });
+      r.pages.set(pageId, { page, hidden: page.kind === "database" ? await hiddenRowIds(r.user, page) : new Set(), title: page.title ?? null, fields });
     }
   }
   return r.pages.get(pageId) ?? null;
@@ -287,7 +288,7 @@ async function recordTitle(r: Reader, pageId: string, rowId: string) {
   if (!db || db.hidden.has(rowId)) return null;
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", rowId, pageId);
   if (!row) return null;
-  return cellText(parse(row.cells)[db.titleField]).slice(0, SHORT) || "";
+  return (await titleText(db.fields, parse(row.cells), undefined, { reader: r.user })).slice(0, SHORT);
 }
 
 async function display(r: Reader, f: Field, stored: string | null): Promise<ActivityValue> {

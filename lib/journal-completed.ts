@@ -22,6 +22,7 @@
 // is a calendar). Always the reader's own, under "Alle" as well: nobody
 // sees another person's learning (lib/study-stats.ts studiedOn).
 import { z } from "zod";
+import { recordTitle } from "./record-title";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
@@ -30,7 +31,6 @@ import { dayOrDraft } from "./journal-days";
 import { hiddenRowIds, visibleRows } from "./row-access";
 import { databaseSettings } from "./database-settings";
 import { doneRule, isDone } from "./database-settings-schema";
-import { cellText } from "./cell-text";
 import { Temporal, validZone } from "./date-values";
 import type { Field, Identity, Page } from "./types";
 
@@ -143,7 +143,7 @@ export async function completedOn(
       items.push({
         pageId,
         rowId: row.id,
-        title: cellText(row.cells[fields[0]?.id || ""]).slice(0, 200),
+        title: (await recordTitle(fields, row.cells, undefined, { reader: user })).slice(0, 200),
         database: page.title,
         icon: page.icon,
         at: times.get(row.id)!.at,

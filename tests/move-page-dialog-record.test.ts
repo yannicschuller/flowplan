@@ -47,16 +47,14 @@ const { MovePageDialog } = await import("../components/move-page-dialog");
 const page = (id: string, title: string, extra: Record<string, unknown> = {}) =>
   ({ id, title, space_id: "s1", parent_id: null, parent_row_id: null, kind: "document", position: 0, deleted_at: null, ...extra }) as never;
 
-function setup() {
+const TEXT = { fields: [{ id: "title", name: "Name", type: "text" }], rows: [{ id: "r1", cells: { title: "U3a Schnittstelle" } }, { id: "r2", cells: { title: "Andere Anforderung" } }] };
+function setup(stored: { fields: unknown[]; rows: unknown[] } = TEXT, names = ["Andere Anforderung", "U3a Schnittstelle"]) {
   globalThis.fetch = (async (url: string) => {
     assert.equal(url, "/api/pages/db");
     return new Response(
       JSON.stringify({
-        rows: [
-          { id: "r1", cells: { title: "U3a Schnittstelle" } },
-          { id: "r2", cells: { title: "Andere Anforderung" } },
-        ],
-        database: { fields: [{ id: "title", name: "Name", type: "text" }] },
+        rows: stored.rows,
+        database: { fields: stored.fields },
       }),
       { headers: { "Content-Type": "application/json" } },
     );
@@ -78,6 +76,7 @@ function setup() {
           workspaces: [{ id: "w1", name: "W", role: "owner" }],
           currentWorkspace: "w1",
           current: { spaces, pages: loose ? [...others, loose as never] : others },
+          members: [{ id: "u1", name: "Mara Brandt" }],
           onMove: async (m) => {
             moves.push(m);
             return true;
@@ -98,7 +97,7 @@ function setup() {
     });
     await act(async () => new Promise((r) => setTimeout(r, 20)));
     const select = [...document.body.querySelectorAll("select")].at(-1) as unknown as HTMLSelectElement;
-    assert.deepEqual([...select.options].map((o) => o.text), ["Keiner – direkt in der Datenbank", "Andere Anforderung", "U3a Schnittstelle"]);
+    assert.deepEqual([...select.options].map((o) => o.text), ["Keiner – direkt in der Datenbank", ...names]);
     // As Playwright's selectOption does.
     await act(async () => {
       select.value = "r1";
@@ -144,5 +143,15 @@ test("once the page is known, the dialog starts at its place, its record include
   await act(async () => new Promise((r) => setTimeout(r, 20)));
   const select = [...document.body.querySelectorAll("select")].at(-1) as unknown as HTMLSelectElement;
   assert.equal(select.value, "r2", "the page's own record to start with");
+  await done();
+});
+
+test("records titled by a person are offered by name (#2081)", async () => {
+  const id = "u1";
+  const { render, moveButton, chooseRecord, moves, done } = setup({ fields: [{ id: "title", name: "Wer", type: "person" }], rows: [{ id: "r1", cells: { title: id } }, { id: "r2", cells: { title: "gone" } }] }, ["Ohne Titel", "Mara Brandt"]);
+  await render(page("loose", "Flussdiagramme"));
+  await chooseRecord();
+  await act(async () => moveButton().click());
+  assert.equal((moves[0] as { parentRowId: string }).parentRowId, "r1");
   await done();
 });

@@ -471,7 +471,7 @@ export function SubPages({
     linked,
   );
   const { taxonomy, meta } = linkedOf;
-  const groups = taxonomy && meta?.related ? linkedSubPageGroups(contextOf(taxonomy.properties, page.space_id), meta.values, meta.related, pref, linked) : [];
+  const groups = taxonomy && meta?.related ? linkedSubPageGroups(contextOf(taxonomy.properties, page.space_id), meta.values, meta.related, pref, linked, { related: meta.related, schemas: meta.relatedSchemas, members: linkedOf.members }) : [];
   if (!listed.length && !groups.length && !onAdd) return null;
   const list = listed.map((p) => (
     <button key={p.id} onClick={() => onOpen(p.id)}>

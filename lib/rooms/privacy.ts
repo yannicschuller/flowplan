@@ -5,10 +5,10 @@
 // of a record only some may see. Worked out on every read, from the event as
 // it is now; everything that leaves a room (state, room plan, events) goes
 // through here.
+import { recordTitle } from "../record-title";
 import { one } from "../db";
 import { isEncryptedPage } from "../e2ee-server";
 import { pageShielded } from "../journal-extras";
-import { cellText } from "../cell-text";
 import { translate, type Locale } from "../i18n";
 import type { Field } from "../types";
 import type { BookingRow, SlotRow } from "./store";
@@ -39,7 +39,7 @@ export async function shownDetails(b: BookingRow, lang: Locale, slot: Pick<SlotR
       : undefined;
     if (!r || r.access === "private" || (await hidden([r.page_id]))) return null;
     const fields = JSON.parse(r.fields) as Field[];
-    title = cellText((JSON.parse(r.cells) as Record<string, unknown>)[fields[0]?.id || "title"]);
+    title = await recordTitle(fields, JSON.parse(r.cells));
   }
   const organizer = b.organizer_id ? (await one<{ name: string }>("SELECT name FROM users WHERE id=?", b.organizer_id))?.name : undefined;
   return { title: title.replace(/\s+/g, " ").trim().slice(0, 200) || translate(lang)("Ohne Titel", "Untitled"), ...(organizer ? { organizer } : {}) };

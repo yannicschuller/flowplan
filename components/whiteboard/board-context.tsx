@@ -55,6 +55,7 @@ export type BoardApi = {
   fit: (items: WhiteboardItem[]) => void;
   center: () => Point;
   pages: PageRef[];
+  members: readonly { id: string; name: string }[];
   onError: (message: string) => void;
   open: (panel: DiagramPanel) => void;
   close: () => void;

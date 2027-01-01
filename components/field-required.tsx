@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { Funnel, WarningCircle } from "@phosphor-icons/react";
 import { canBeRequired, conditionFields, isConditional, missingCount } from "@/lib/field-required";
-import { cellText } from "@/lib/cell-text";
+import { cellLabel } from "@/lib/cell-label";
 import { filterCount } from "@/lib/database-filters";
 import { filterChipText } from "@/lib/database-phone";
 import { cleanDefault } from "@/lib/field-defaults";
@@ -110,7 +110,7 @@ function RequiredWhen({
         if (rule.kind === "group") return filterCount(rule) > 1 ? `(${words(rule)})` : words(rule);
         const target = fields.find((f) => f.id === rule.field);
         const record = (value: string) =>
-          target?.type === "relation" ? cellText(related[target.relationPage || ""]?.find((r) => r.id === value)?.cells[relatedSchemas?.[target.relationPage || ""]?.[0]?.id ?? "title"]) || t("Ohne Titel", "Untitled") : undefined;
+          target?.type === "relation" ? cellLabel(target, [value], { related, schemas: relatedSchemas, members, t }) : undefined;
         return filterChipText({ index: 0, field: rule.field, condition: rule }, fields, t, members, record);
       })
       .join(node.join === "and" ? t(" und ", " and ") : t(" oder ", " or "));

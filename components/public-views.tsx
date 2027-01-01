@@ -162,11 +162,9 @@ async function MonthNav({
     </nav>
   );
 }
-const title = (row: Row, fields: Field[], untitled: string) =>
-  cellText(row.cells[fields[0]?.id]) || untitled;
-
 export async function PublicCalendar({
   records,
+  titleOf,
   fields,
   view,
   month,
@@ -177,6 +175,7 @@ export async function PublicCalendar({
   pageId = "",
 }: {
   records: Row[];
+  titleOf: (row: Row) => string;
   fields: Field[];
   view: View;
   month: string;
@@ -226,7 +225,7 @@ export async function PublicCalendar({
         endField={schedule.end?.id}
         entries={entries.map((e) => ({
           rowId: e.row.id,
-          title: title(e.row, fields, t("Ohne Titel", "Untitled")),
+          title: titleOf(e.row),
           href: recordLink(e.row),
           start: e.start,
           end: e.end,
@@ -248,6 +247,7 @@ export async function PublicCalendar({
 // public.
 export async function PublicChecklist({
   records,
+  titleOf,
   fields,
   view,
   settings,
@@ -255,6 +255,7 @@ export async function PublicChecklist({
   recordLink,
 }: {
   records: Row[];
+  titleOf: (row: Row) => string;
   fields: Field[];
   view: View;
   settings?: DatabaseSettings;
@@ -271,14 +272,13 @@ export async function PublicChecklist({
   const meta = checklistConfig(view)
     .meta.map((id) => fields.find((f) => f.id === id))
     .filter((f): f is Field => !!f && f.id !== fields[0]?.id && publicIds.has(f.id));
-  const untitled = t("Ohne Titel", "Untitled");
   const item = (row: Row, ticked: boolean) => (
     <li key={row.id} className={`checklist-item${ticked ? " checklist-item-done" : ""}`}>
       <span className="checklist-check">
         <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open||task status")} />
       </span>
       <a className="checklist-title" href={recordLink(row)}>
-        <span className="checklist-title-text">{title(row, fields, untitled)}</span>
+        <span className="checklist-title-text">{titleOf(row)}</span>
         {meta.some((f) => cellText(row.cells[f.id])) && (
           <span className="checklist-meta">
             {meta
@@ -322,6 +322,7 @@ export async function PublicChecklist({
 export async function PublicTimeline({
   pageId,
   records,
+  titleOf,
   fields,
   view,
   recordLink,
@@ -329,6 +330,7 @@ export async function PublicTimeline({
 }: {
   pageId: string;
   records: Row[];
+  titleOf: (row: Row) => string;
   fields: Field[];
   view: View;
   sprints?: PublicReader["sprints"];
@@ -344,7 +346,7 @@ export async function PublicTimeline({
         id={view.id}
         entries={rows.map(({ row, ...range }) => ({
           id: row.id,
-          title: title(row, fields, t("Ohne Titel", "Untitled")),
+          title: titleOf(row),
           href: recordLink(row),
           ...range,
         }))}

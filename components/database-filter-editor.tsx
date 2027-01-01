@@ -42,7 +42,7 @@ import {
   valuelessOperators,
   withoutUnfinished,
 } from "@/lib/database-filters";
-import { cellText, queryRows } from "@/lib/database";
+import { queryRows } from "@/lib/database";
 import type {
   Field,
   Filter,
@@ -52,7 +52,8 @@ import type {
   User,
   View,
 } from "@/lib/types";
-import { comparesText, conditionOperators, recordTitle, rollupChoices, rollupDatabase } from "@/lib/rollup-records";
+import { linkedTitle } from "@/lib/cell-label";
+import { comparesText, conditionOperators, rollupChoices, rollupDatabase } from "@/lib/rollup-records";
 import { withoutButtons } from "@/lib/record-button";
 import { serverMessage } from "@/lib/server-message";
 // A fresh condition on the first property (or the one named), with its first
@@ -144,7 +145,7 @@ export function FilterConditionFields({
     zoned = isZonedDateCondition(node, field) || moving,
     isEmpty = valuelessOperators.has(node.op),
     multi = multiValueOperators.has(node.op),
-    records = { fields, related, schemas: relatedSchemas },
+    records = { fields, related, schemas: relatedSchemas, members },
     listed = rollupDatabase(field, records),
     operators = conditionOperators(field, records);
   // "Dieser Eintrag" (#649): in a linked view in a record's content, a
@@ -166,13 +167,13 @@ export function FilterConditionFields({
     field && listed
       ? comparesText(node)
         ? null
-        : rollupChoices(field, node, rows, records).map((r) => ({ value: r.id, name: recordTitle(r, listed, relatedSchemas) || t("Ohne Titel", "Untitled") }))
+        : rollupChoices(field, node, rows, records).map((r) => ({ value: r.id, name: linkedTitle(r, listed, records) || t("Ohne Titel", "Untitled") }))
       : field?.type === "relation"
       ? [
           ...selfChoice,
           ...(related[field.relationPage || ""] || []).map((r) => ({
             value: r.id,
-            name: cellText(r.cells.title) || t("Ohne Titel", "Untitled"),
+            name: linkedTitle(r, field.relationPage, records) || t("Ohne Titel", "Untitled"),
           })),
         ]
       : field && ["select", "multiselect"].includes(field.type)

@@ -260,3 +260,18 @@ test("a file with one column, short or long rows reads; a broken quote does not"
   assert.deepEqual(ragged.rows.map((r) => [r.Name, r.Notiz]), [["A", undefined], ["B", "x"]]);
   assert.equal(parseCsvFile('Name,Notiz\r\n"A,x\r\n').unreadable, true);
 });
+
+test("linked records titled by a person: the file has the name, the import finds them by it (#2081)", () => {
+  const linked: Field[] = [
+    { id: "title", name: "Name", type: "text" },
+    { id: "who", name: "Mit", type: "relation", relationPage: "team" },
+  ];
+  const people: CsvContext = {
+    ...ctx,
+    related: { team: [{ id: "t1", cells: { person: "u1" } }, { id: "t2", cells: { person: ["u5"] } }] },
+    relatedSchemas: { team: [{ id: "person", name: "Wer", type: "person" }] },
+  };
+  const csv = databaseCsv(linked, linked, [{ cells: { title: "A", who: ["t1"] } }], people);
+  assert.deepEqual(csv.split("\r\n"), ["Name,Mit", "A,Dana Reyes"]);
+  assert.deepEqual(csvImporter(linked, linked, people)({ Name: "A", Mit: "Dana Reyes" }).who, ["t1"]);
+});

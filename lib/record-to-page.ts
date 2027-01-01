@@ -4,6 +4,7 @@
 // properties can stay as a short list at the top of the text, and the new
 // page follows the permissions of the place it goes to. The record goes to
 // the trash, so nothing is lost if the change was a mistake.
+import { recordTitle } from "./record-title";
 import { adoptRecordSubPages, recordSubTree } from "./record-pages";
 import { hiddenFieldsFor } from "./field-access";
 import { recordAliases, storedAliases } from "./aliases";
@@ -103,13 +104,12 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
         continue;
       }
       const hidden = await hiddenRowIds(user, related);
-      const titleField =
-        (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]") as Field[])[0]?.id || "title";
+      const schema = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]") as Field[];
       const rows = (await mapAsync(list, async (rid) => (hidden.has(String(rid)) ? undefined : (await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", String(rid), related.id)))))
         .filter((r): r is { id: string; cells: string } => !!r);
       listed = rows.map((r) => r.id);
-      parts = rows.map((r) => {
-          const text = cellText(JSON.parse(r.cells)[titleField]) || ct("Ohne Titel", "Untitled");
+      parts = await mapAsync(rows, async (r) => {
+          const text = (await recordTitle(schema, JSON.parse(r.cells), undefined, { reader: user })) || ct("Ohne Titel", "Untitled");
           return { text, html: link(`/#page=${related.id}&row=${r.id}`, text) };
         });
     } else if (field.type === "files")
@@ -167,7 +167,7 @@ export async function recordToPagePlan(user: Identity, databaseId: string, rowId
     database,
     row,
     cells,
-    title: cellText(cells[fields[0]?.id || "title"]),
+    title: await recordTitle(fields, cells, undefined, { reader: user }),
     properties: await recordProperties(user, database, fields, cells),
     comments: await count("SELECT COUNT(*) n FROM comments WHERE page_id=? AND row_id=?", database.id, row.id),
     versions: await count("SELECT COUNT(*) n FROM row_snapshots WHERE row_id=?", row.id),

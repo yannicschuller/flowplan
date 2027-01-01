@@ -1,3 +1,5 @@
+import { mapAsync } from "./each-async";
+import { recordTitle } from "./record-title";
 import { withoutPickerFilters } from "./relation-default-filter";
 import { escapeInline, isFormattedText } from "./inline-markdown";
 import { cleanRichAnswer, FILE_REF, richAnswerEmpty, richAnswerHtml, richAnswerImages, richAnswerInline, richAnswerPlain, richTarget } from "./form-rich-text";
@@ -11,7 +13,6 @@ import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
 import { isGuest, pageRole, requireMember, requirePage } from "./permissions";
 import { inPinJournal, journalLocked } from "./journal-extras";
-import { cellText } from "./cell-text";
 import {
   EMPTY_FORM_ANSWER,
   emptyFormAnswer,
@@ -130,25 +131,18 @@ async function relationChoices(user: Identity, fields: Field[]) {
       f.relationPage,
     );
     if (!target || !(await pageRole(user, target)) || await journalLocked(user, target)) continue;
-    const title =
-      (
-        JSON.parse(
-          (await one<{ fields: string }>(
-            "SELECT fields FROM databases WHERE page_id=?",
-            target.id,
-          ))?.fields || "[]",
-        ) as Field[]
-      )[0]?.id || "title";
-    related[target.id] = (await visibleRows(
+    const schema = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", target.id))?.fields || "[]") as Field[];
+    const names = new Map<string, string>();
+    related[target.id] = await mapAsync(await visibleRows(
       user,
       target,
       await all<{ id: string; cells: string; access: string; created_by: string }>(
         "SELECT id,cells,access,created_by FROM rows WHERE page_id=? ORDER BY position LIMIT 1000",
         target.id,
       ),
-    )).map((r) => ({
+    ), async (r) => ({
       id: r.id,
-      cells: { title: cellText(JSON.parse(r.cells)[title]) },
+      cells: { title: await recordTitle(schema, JSON.parse(r.cells), undefined, { reader: user, names }) },
     }));
   }
   return related;

@@ -4,7 +4,7 @@
 // of a database with date properties (reusing lib/database-timeline.ts).
 // Everything here is pure: layout, dragging, bound records and the SVG.
 import { DAY, dateDay, dayKey, rowRange } from "./database-timeline";
-import { cellText } from "./cell-text";
+import { namedTitle } from "./cell-label";
 import type { Field, Row } from "./types";
 import type { TimelineBar, TimelineData, TimelineLane, TimelineSource } from "./whiteboard-diagram-model";
 import { contrastRatio } from "./whiteboard-display-colors";
@@ -201,7 +201,7 @@ export const newId = (prefix: string, taken: { id: string }[]) => {
 
 // Lanes and bars from the records: the select property's options are the
 // lanes, records without a valid period are left out.
-export function boundTimeline(source: TimelineSource, fields: Field[], rows: Row[], noLane = "–") {
+export function boundTimeline(source: TimelineSource, fields: Field[], rows: Row[], noLane = "–", members: readonly { id: string; name: string }[] = []) {
   const start = fields.find((f) => f.id === source.startField && f.type === "date");
   const end = source.endField ? fields.find((f) => f.id === source.endField && f.type === "date" && f.id !== start?.id) : undefined;
   const laneField = source.laneField ? fields.find((f) => f.id === source.laneField && f.type === "select") : undefined;
@@ -219,7 +219,7 @@ export function boundTimeline(source: TimelineSource, fields: Field[], rows: Row
       id: row.id,
       rowId: row.id,
       lane,
-      title: (title ? cellText(row.cells[title.id]) : "").slice(0, 200),
+      title: (title ? namedTitle(row.cells, fields, { members }) : "").slice(0, 200),
       start: dayKey(range.start),
       end: dayKey(range.end),
       color: barColors[Math.max(0, lanes.findIndex((l) => l.id === lane)) % barColors.length],

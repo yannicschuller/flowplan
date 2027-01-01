@@ -21,7 +21,6 @@ import { all, one } from "./db";
 import { HttpError } from "./auth";
 import { aiFilter } from "./ai/access";
 import { cellLabel, rollupTarget, type CellLabelContext } from "./cell-label";
-import { cellText } from "./cell-text";
 import type { ClockHours } from "./clock-pref";
 import { contentLocale, ct } from "./content-locale";
 import { computedCells } from "./database";
@@ -121,9 +120,10 @@ async function valuesOf(user: Identity, database: Database, rows: Row[], wanted:
     if (lists) ({ related, relatedSchemas } = await relatedData(user, page));
     ctx.schemas = relatedSchemas;
     cells = new Map(rows.map((r) => [r.id, computedCells(r, fields, related, relatedSchemas)]));
+    const known: Record<string, Field[]> = { ...relatedSchemas };
     const titled = (pageId: string, own: Field[], records: readonly Row[]) => {
-      const known = (names[pageId] ??= []);
-      for (const r of records) known.push({ id: r.id, cells: { title: cellText(r.cells[own[0]?.id || "title"]) } });
+      known[pageId] ??= own;
+      (names[pageId] ??= []).push(...records);
     };
     if (lists) for (const [pageId, records] of Object.entries(related)) titled(pageId, relatedSchemas[pageId] || [], records);
     // Related records by title, as far as this person may read them.
@@ -140,8 +140,10 @@ async function valuesOf(user: Identity, database: Database, rows: Row[], wanted:
       if (there) titled(pageId, there.fields, await readableRows(user, there, [...ids]));
     }
     ctx.related = names;
-    // A rollup may list people and sprints of the linked database.
-    if (computes || shown.some((f) => PEOPLE.has(f.type)))
+    ctx.schemas = known;
+    // A rollup may list people and sprints of the linked database, and a
+    // linked record be named by a person.
+    if (computes || linked.size || shown.some((f) => PEOPLE.has(f.type)))
       ctx.members = await all<{ id: string; name: string }>("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=?", page.workspace_id);
     if (shown.some((f) => f.type === "sprint")) ctx.sprints = (await databaseSettings(page.id)).sprints || [];
   }

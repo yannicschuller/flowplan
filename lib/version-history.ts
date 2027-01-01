@@ -17,7 +17,7 @@ import {
   type BlockChange,
   type DiffLimit,
 } from "./text-diff";
-import { cellText } from "./cell-text";
+import { namedTitle } from "./cell-label";
 import type { Field, Identity } from "./types";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
@@ -57,12 +57,12 @@ export type DatabaseChanges = {
     changed: { title: string; fields: string[] }[];
   };
 };
-function databaseChanges(before: DatabaseState, after: DatabaseState) {
+function databaseChanges(before: DatabaseState, after: DatabaseState, members: { id: string; name: string }[]) {
   const oldFields = new Map(before.database.fields.map((f) => [f.id, f]));
   const newFields = new Map(after.database.fields.map((f) => [f.id, f]));
   const title = (row: { cells: Record<string, unknown> }) =>
-    cellText(row.cells[after.database.fields[0]?.id || "title"]) ||
-    cellText(row.cells[before.database.fields[0]?.id || "title"]) ||
+    namedTitle(row.cells, after.database.fields, { members }) ||
+    namedTitle(row.cells, before.database.fields, { members }) ||
     "Ohne Titel";
   const oldRows = new Map(before.rows.map((r) => [r.id, r]));
   const newRows = new Map(after.rows.map((r) => [r.id, r]));
@@ -168,6 +168,7 @@ export async function snapshotChanges(
       changes: databaseChanges(
         await parse(before),
         against ? (await parse(await load(against))) : (await withoutHidden(await current())),
+        await all<{ id: string; name: string }>("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=?", page.workspace_id),
       ),
     };
   }

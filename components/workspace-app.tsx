@@ -10937,6 +10937,7 @@ export default function WorkspaceApp({
       )}
       <OfflineConflicts
         conflicts={offlineQueue.conflicts}
+        members={boot.members}
         fields={(pid) =>
           data?.page.id === pid ? data.database?.fields || [] : []
         }
@@ -11813,6 +11814,7 @@ export default function WorkspaceApp({
       {move !== null && (
         <MovePageDialog
           open={move}
+          members={boot.members}
           onClose={() => setMove(false)}
           page={activePages.find((p) => p.id === pageId)}
           workspaces={boot.workspaces}

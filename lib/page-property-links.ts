@@ -7,7 +7,7 @@
 // A value is a list of record ids, as in a database. A record the reader may
 // not read – or one of a database behind a password they have not entered –
 // comes without a name, and rollups leave it out.
-import { cellLabel, listedDatabase, ROLLUP_ERROR_TEXT } from "./cell-label";
+import { cellLabel, listedDatabase, namedTitle, ROLLUP_ERROR_TEXT, type CellLabelContext } from "./cell-label";
 import { ct } from "./content-locale";
 import { computedCells } from "./database";
 import { all, one, run } from "./db";
@@ -48,7 +48,8 @@ export async function pageLinks(user: Identity, workspaceId: string, defs: reado
       const cells = computedCells(row, fields, related, relatedSchemas, undefined, rollups);
       results.set(row.id, Object.fromEntries([...rollups].map((id) => [id, cells[id]])));
     }
-  const ctx = { fields, members, related, schemas: relatedSchemas, t: ct };
+  const named = members.length || !Object.values(relatedSchemas).some(titledByPerson) ? members : await workspacePeople(workspaceId);
+  const ctx = { fields, members: named, related, schemas: relatedSchemas, t: ct };
   const byDatabase = new Map(Object.entries(related).map(([id, list]) => [id, new Map(list.map((r) => [r.id, r]))]));
   const def = (id: string) => fields.find((f) => f.id === id);
   return {
@@ -60,11 +61,11 @@ export async function pageLinks(user: Identity, workspaceId: string, defs: reado
     titles: (d: PagePropertyDef, value: unknown): string[] =>
       linkedIds(value).flatMap((id) => {
         const row = byDatabase.get(d.relationPage ?? "")?.get(id);
-        return row ? [recordTitle(row, relatedSchemas[d.relationPage!])] : [];
+        return row ? [recordTitle(row, relatedSchemas[d.relationPage!], ctx)] : [];
       }),
     title: (d: PagePropertyDef, id: string): string | undefined => {
       const row = byDatabase.get(d.relationPage ?? "")?.get(id);
-      return row && recordTitle(row, relatedSchemas[d.relationPage!]);
+      return row && recordTitle(row, relatedSchemas[d.relationPage!], ctx);
     },
     // Whether the reader may open the database of a relation at all.
     readable: (d: PagePropertyDef) => !!relatedSchemas[d.relationPage ?? ""],
@@ -117,9 +118,12 @@ export async function pageLinks(user: Identity, workspaceId: string, defs: reado
     },
   };
 }
+const titledByPerson = (schema: readonly Field[] | undefined) => schema?.[0]?.type === "person";
+const workspacePeople = (workspaceId: string) => all<{ id: string; name: string }>("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=?", workspaceId);
 const titleField = (schema: readonly Field[] | undefined) => schema?.[0]?.id ?? "title";
 // The title as the relation picker shows it (lib/relation-matching.ts).
-const recordTitle = (row: Pick<Row, "cells">, schema: readonly Field[] | undefined) => toPlain(cellText(row.cells[titleField(schema)] ?? row.cells.title)) || ct("Ohne Titel", "Untitled");
+const recordTitle = (row: Pick<Row, "cells">, schema: readonly Field[] | undefined, names: CellLabelContext) =>
+  toPlain((row.cells[titleField(schema)] ?? null) === null ? cellText(row.cells.title) : namedTitle(row.cells, schema, names)) || ct("Ohne Titel", "Untitled");
 function titleOnly(row: Row, schema: readonly Field[] | undefined): Row {
   const key = titleField(schema);
   return { id: row.id, page_id: row.page_id, icon: row.icon, cells: { title: row.cells.title, [key]: row.cells[key] } } as unknown as Row;
@@ -171,8 +175,9 @@ export async function recordsByName(user: Identity, def: PagePropertyDef, worksp
     unknown: string[] = [],
     several: string[] = [];
   const byTitle = new Map<string, string[]>();
+  const members = titledByPerson(found?.fields) ? await workspacePeople(workspaceId) : [];
   for (const r of found?.rows ?? []) {
-    const key = foldName(recordTitle(r, found!.fields));
+    const key = foldName(recordTitle(r, found!.fields, { members }));
     byTitle.set(key, [...(byTitle.get(key) ?? []), r.id]);
   }
   const readable = new Set(found?.rows.map((r) => r.id));

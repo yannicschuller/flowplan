@@ -15,8 +15,8 @@
 // The values are the same for everyone who reads the record, so only linked
 // records all of them may know count (sharedView); the History works its
 // own out with the reader's rights (lib/record-history.ts).
+import { recordTitle } from "./record-title";
 import { all, one, run } from "./db";
-import { cellText } from "./cell-text";
 import { doneRule, isDone } from "./database-settings-schema";
 import { databaseSettings } from "./database-settings";
 import { leaderDuty } from "./cluster/leader";
@@ -129,7 +129,7 @@ export async function linkedDated(pageId: string, view: LinkedView, only?: Reado
       const cells = parse<Cells>(row.cells, {});
       const date = dateOf(fields, cells);
       if (!date) continue;
-      const item = { pageId: source.id, rowId: row.id, title: cellText(cells[fields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) };
+      const item = { pageId: source.id, rowId: row.id, title: (await recordTitle(fields, cells)).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) };
       const targets = new Set(relations.flatMap((f) => idsOf(cells[f.id])));
       for (const target of targets) if (target !== row.id) add(target, item);
     }
@@ -162,7 +162,7 @@ export async function linkedDated(pageId: string, view: LinkedView, only?: Reado
     for (const [rowId, target] of links) {
       const cells = targets.get(target);
       const date = cells && dateOf(seen.fields, cells);
-      if (cells && date) add(rowId, { pageId: f.relationPage, rowId: target, title: cellText(cells[seen.fields[0]?.id || "title"]).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) });
+      if (cells && date) add(rowId, { pageId: f.relationPage, rowId: target, title: (await recordTitle(seen.fields, cells)).slice(0, 200), date, task: !!rule, done: isDone(rule, cells) });
     }
   }
   return out;

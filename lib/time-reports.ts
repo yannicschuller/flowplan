@@ -18,7 +18,8 @@ import { memberRole, isGuest, pageRole, requireMember, requirePage } from "./per
 import { hiddenRowIds, rowRoleResolver } from "./row-access";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { hiddenFieldsFor, readOnlyFieldIds } from "./field-access";
-import { cellText, CSV_FORMULA } from "./cell-text";
+import { recordTitle } from "./record-title";
+import { CSV_FORMULA } from "./cell-text";
 import { hours } from "./durations";
 import type { Field, Identity, Page, Role } from "./types";
 import { mapAsync } from "./each-async";
@@ -171,13 +172,14 @@ function contexts(user: Identity) {
 function projectTitles(user: Identity) {
   const pages = contexts(user);
   const cache = new Map<string, { id: string; title: string } | null>();
+  const names = new Map<string, string>();
   return async (rowId: string) => {
     if (cache.has(rowId)) return cache.get(rowId)!;
     const row = await one<{ id: string; page_id: string; cells: string }>("SELECT id,page_id,cells FROM rows WHERE id=?", rowId);
     const context = row ? (await pages(row.page_id)) : null;
     const result =
       row && context?.role && !context.hiddenRows.has(row.id)
-        ? { id: row.id, title: cellText(JSON.parse(row.cells)[context.fields[0]?.id || "title"]) || ct("Ohne Titel", "Untitled") }
+        ? { id: row.id, title: (await recordTitle(context.fields, JSON.parse(row.cells), undefined, { reader: user, names })) || ct("Ohne Titel", "Untitled") }
         : null;
     cache.set(rowId, result);
     return result;
@@ -248,6 +250,7 @@ async function reportEntries(user: Identity, filter: z.infer<typeof reportFilter
 async function evaluate(user: Identity, workspaceId: string, raw: RawEntry[], now: number, project?: string) {
   const pages = contexts(user);
   const titles = projectTitles(user);
+  const names = new Map<string, string>();
   const rate = await rates(workspaceId);
   const amounts = await seeAmounts(user, workspaceId);
   const result: ReportEntry[] = [];
@@ -271,7 +274,7 @@ async function evaluate(user: Identity, workspaceId: string, raw: RawEntry[], no
       pageId: e.page_id,
       database: context.role ? e.page_title : "",
       rowId: e.row_id,
-      title: readable ? cellText(cells[context.fields[0]?.id || "title"]) || ct("Ohne Titel", "Untitled") : "",
+      title: readable ? (await recordTitle(context.fields, cells, undefined, { reader: user, names })) || ct("Ohne Titel", "Untitled") : "",
       restricted: !readable,
       userId: e.user_id,
       person: e.name || "?",

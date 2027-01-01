@@ -342,7 +342,7 @@ import { CoverPicker } from "./cover-picker";
 import { CoverCreditLine } from "./cover-credit";
 import { coverCredit } from "@/lib/cover-credit";
 import { fileIdOf, fileLabel, fileUrls } from "@/lib/file-cells";
-import { cellLabel, listedDatabase, numberField } from "@/lib/cell-label";
+import { cellLabel, linkedTitle, listedDatabase, numberField } from "@/lib/cell-label";
 import {
   parseRecurrence,
   parseRepeat,
@@ -1790,22 +1790,6 @@ function DatabaseViewBody({
     const table = boardRef.current?.querySelector("table.configurable-table");
     if (table && table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: "start" });
   }
-  // How the event settings' preview names people, related records and sprints (#844).
-  const eventLabels = useMemo(
-    () => ({
-      fields,
-      members,
-      sprints: data.database.settings?.sprints,
-      schemas: data.relatedSchemas,
-      related: Object.fromEntries(
-        Object.entries(related).map(([pid, rows]) => {
-          const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
-          return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
-        }),
-      ),
-    }),
-    [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
-  );
   // (Outside a large database's window: loaded on its own.)
   const selected = data.rows.find((r) => r.id === rowId) ?? paging.extra ?? undefined;
   const rowIdNow = useRef(rowId);
@@ -1962,7 +1946,7 @@ function DatabaseViewBody({
     editable && (data.role === "owner" || row.created_by === userId);
   // What a record's menu does (components/record-menu.tsx), wherever it opens.
   const recordMenuActions = (row: Row): RecordMenuActions => {
-    const name = cellText(row.cells[fields[0]?.id || "title"]);
+    const name = recordTitleText(row);
     const title = name || t("Ohne Titel", "Untitled");
     const writes = rowEditable(row) && !page.locked;
     const creates = editable && !page.locked;
@@ -2122,7 +2106,7 @@ function DatabaseViewBody({
             className={pageRecord ? "button compact share-button record-share-button" : "icon-button record-share-button"}
             aria-label={t("Eintrag teilen", "Share record")}
             title={t("Eintrag teilen", "Share record")}
-            onClick={() => setShareRecord({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
+            onClick={() => setShareRecord({ id: row.id, title: recordTitleText(row) || t("Ohne Titel", "Untitled") })}
           >
             <ShareNetwork size={pageRecord ? 15 : 17} />
             {pageRecord && t("Teilen", "Share")}
@@ -2137,7 +2121,7 @@ function DatabaseViewBody({
             title={aiSummarize === "blocked" ? aiBlockedHint : t("Mit KI zusammenfassen", "Summarise with AI")}
             onClick={() => {
               if (aiSummarize !== "ok") return;
-              setAiSummary({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Eintrag", "Record"), kind: "record" });
+              setAiSummary({ pageId: page.id, rowId: row.id, title: recordTitleText(row) || t("Eintrag", "Record"), kind: "record" });
             }}
           >
             <Sparkle size={17} />
@@ -2179,7 +2163,7 @@ function DatabaseViewBody({
   const [phoneArrange, setPhoneArrange] = useState(false);
   const phoneRecordBar = (row: Row) => {
     const starred = favoriteRows.some((f) => f.rowId === row.id);
-    const title = cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(row) || t("Ohne Titel", "Untitled");
     const changes = editable && row.role !== "viewer";
     const quick: SheetAction[] = [
       {
@@ -3694,7 +3678,7 @@ function DatabaseViewBody({
     );
   }
   function handleKey(e: React.KeyboardEvent<HTMLElement>, row: Row, groupKey?: string) {
-    const title = cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(row) || t("Ohne Titel", "Untitled");
     const lift = keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? keyLift : null;
     if (!lift) {
       if (e.key !== " " || e.altKey || e.ctrlKey || e.metaKey || !editable) return false;
@@ -3783,7 +3767,7 @@ function DatabaseViewBody({
       <button
         type="button"
         className="row-order-handle"
-        aria-label={t(`Eintrag verschieben: ${cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`, `Move record: ${cellText(row.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}`)}
+        aria-label={t(`Eintrag verschieben: ${recordTitleText(row) || t("Ohne Titel", "Untitled")}`, `Move record: ${recordTitleText(row) || t("Ohne Titel", "Untitled")}`)}
         title={t("Ziehen (auf Touchscreens kurz halten) oder Position wählen · Leertaste hebt an, Pfeiltasten verschieben · Alt + Pfeil hoch/runter", "Drag (on touch screens hold briefly) or choose a position · Space lifts, arrow keys move · Alt + arrow up/down")}
         aria-keyshortcuts="Space Alt+ArrowUp Alt+ArrowDown"
         aria-pressed={keyLift?.rowId === row.id && keyLift.groupKey === groupKey ? true : undefined}
@@ -4223,7 +4207,7 @@ function DatabaseViewBody({
       );
     if (f.type === "relation" || f.type === "rollup") {
       const ids = Array.isArray(v) ? (v as string[]) : [];
-      const nameOf = (target: Row | undefined) => (target ? cellText(target.cells.title) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
+      const nameOf = (target: Row | undefined) => (target ? linkedTitle(target, linkedPage, labelContext) || t("Ohne Titel", "Untitled") : t("Nicht verfügbar", "Not available"));
       // Each related record links to its own entry.
       return (
         <span className="relation-links">
@@ -4372,7 +4356,7 @@ function DatabaseViewBody({
               // Opens the linked record, as in the table (#1942); beside it the row edits.
               <a key={rid} className="relation-chip" href={pageLocationHash({ pageId: linkedPage!, rowId: rid })} onClick={(e) => openRelated(e, linkedPage!, rid)}>
                 {target.icon && <PageIcon name={target.icon} size={14} className="relation-icon" />}
-                {cellText(target.cells.title) || t("Ohne Titel", "Untitled")}
+                {linkedTitle(target, linkedPage, labelContext) || t("Ohne Titel", "Untitled")}
               </a>
             ) : (
               <span key={rid} className="relation-chip muted">
@@ -4394,7 +4378,7 @@ function DatabaseViewBody({
     if (f.type === "checkbox" || f.type === "checklist" || (f.type === "number" && f.rollupDisplay === "rating"))
       return (
         <span className={`record-value-direct record-value-${f.type}`}>
-          <CellInput field={f} value={v} members={members} related={related} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired={requiredIn(f, r.cells, fields)} />
+          <CellInput field={f} value={v} members={members} related={related} schemas={labelContext.schemas} disabled={locked} onChange={(next) => updateCell(r, f, next)} keepRequired={requiredIn(f, r.cells, fields)} />
         </span>
       );
     if (locked)
@@ -4515,6 +4499,7 @@ function DatabaseViewBody({
             value={v}
             members={members}
             related={related}
+            schemas={labelContext.schemas}
             links
             editing
             onCancel={done}
@@ -5514,7 +5499,7 @@ function DatabaseViewBody({
     if (docked && row.dataset.rowId) setRowId(row.dataset.rowId);
   }
   function tableRow(r: Row, groupKey?: string, tree?: { depth: number; children: number }, at?: number) {
-    const title = cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled");
+    const title = recordTitleText(r) || t("Ohne Titel", "Untitled");
     return (
       <tr
         key={r.id}
@@ -5585,6 +5570,7 @@ function DatabaseViewBody({
                     value={r.cells[f.id]}
                     members={members}
                     related={related}
+                    schemas={labelContext.schemas}
                     onChange={(v, from) => (active() ? updateCell(r, f, v, from) : undefined)}
                     keepRequired={requiredIn(f, r.cells, fields)}
                   />
@@ -5613,6 +5599,7 @@ function DatabaseViewBody({
                   value={r.cells[f.id]}
                   members={members}
                   related={related}
+                  schemas={labelContext.schemas}
                   // A multi-select's search stays open for more (#423), several people (#535), linked records (#1941) and a checklist too.
                   onChange={(v, from) => updateCell(r, f, v, from, f.type === "checklist" || (f.type === "multiselect" && !f.tagOptions) || isMultiPerson(f) || (f.type === "relation" && !f.parent))}
                   keepRequired={requiredIn(f, r.cells, fields)}
@@ -5889,6 +5876,7 @@ function DatabaseViewBody({
         value={value}
         members={members}
         related={related}
+        schemas={labelContext.schemas}
         onChange={onChange}
         optionPicker={optionPicker(f)}
         // One choice in a sheet of its own: the options are there at once.
@@ -6330,7 +6318,7 @@ function DatabaseViewBody({
         sheet={phoneSheet}
         onSheet={openPhoneSheet}
         active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
-        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, { fields, related, schemas: data.relatedSchemas }, t)) }))}
+        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members, recordNames(chip.field, labelContext, t)) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
@@ -7613,6 +7601,7 @@ function DatabaseViewBody({
                         value={r.cells[f.id]}
                         members={members}
                         related={related}
+                        schemas={labelContext.schemas}
                         onChange={(v, from) => updateCell(r, f, v, from)}
                         keepRequired={requiredIn(f, r.cells, fields)}
                         upload={uploadFile}
@@ -7799,12 +7788,7 @@ function DatabaseViewBody({
           editable={editable}
           act={act}
           members={members}
-          related={
-            related as unknown as Record<
-              string,
-              { id: string; cells: { title: string } }[]
-            >
-          }
+          related={Object.fromEntries(Object.entries(related).map(([pid, rows]) => [pid, rows.map((r) => ({ id: r.id, cells: { title: linkedTitle(r, pid, labelContext) } }))]))}
           upload={editable ? uploadFile : undefined}
           rows={data.rows}
           version={data.database.version}
@@ -8646,7 +8630,7 @@ function DatabaseViewBody({
                         value={view.eventText}
                         disabled={!viewEditable}
                         sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
-                        labels={eventLabels}
+                        labels={labelContext}
                         onChange={(eventText) => void updateView({ eventText })}
                       />
                     </SettingsBlock>
@@ -8805,6 +8789,7 @@ function DatabaseViewBody({
               value={bulkValue}
               members={members}
               related={related}
+              schemas={labelContext.schemas}
               relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
               relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
               onChange={setBulkValue}
@@ -8844,7 +8829,7 @@ function DatabaseViewBody({
       >
         <p>
           {(() => {
-            const title = moveRow ? cellText(moveRow.cells[fields[0].id]) || t("Ohne Titel", "Untitled") : t("Eintrag", "Record");
+            const title = moveRow ? recordTitleText(moveRow) || t("Ohne Titel", "Untitled") : t("Eintrag", "Record");
             return t(`„${title}“ in Ansicht „${view.name}“ anordnen.`, `Arrange “${title}” in the view “${view.name}”.`);
           })()}
         </p>
@@ -9657,6 +9642,7 @@ function DatabaseViewBody({
               rows={data.rows}
               related={related}
               schemas={data.relatedSchemas || {}}
+              titleText={recordTitleText}
               disabled={!editable || !allowFieldChanges || schemaBusy}
               onChange={(formula) => setFieldDraft((f) => ({ ...f, formula }))}
             />
@@ -10513,6 +10499,7 @@ function DatabaseViewBody({
                     value={selected.cells[fields[0].id]}
                     members={members}
                     related={related}
+                    schemas={labelContext.schemas}
                     links
                     optionPicker={optionPicker(fields[0])}
                     relationFilter={relationFilter(fields[0])}
@@ -10684,7 +10671,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
-                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
+                    linkedOf={{ fields, cells: selected.cells, names: labelContext, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}
@@ -10716,7 +10703,7 @@ function DatabaseViewBody({
                     database={page}
                     rowId={selected.id}
                     pages={pages}
-                    linkedOf={{ fields, cells: selected.cells, related, onOpen: openRelated }}
+                    linkedOf={{ fields, cells: selected.cells, names: labelContext, related, onOpen: openRelated }}
                     editable={selectedEditable && !readingRecord && !page.locked}
                     mutate={mutate}
                     onError={onError}
@@ -10745,6 +10732,7 @@ function DatabaseViewBody({
                         row={selected}
                         rows={data.rows}
                         database={data.database}
+                        titleText={recordTitleText}
                         parent={subtaskParent}
                         // A new subtask names this record in that relation.
                         editable={selectedEditable && fieldWritable(rights, subtaskParent)}
@@ -10898,7 +10886,7 @@ function DatabaseViewBody({
           images={data.images || []}
           positioned={false}
           rowId={selected.id}
-          title={cellText(selected.cells[fields[0]?.id || "title"])}
+          title={recordTitleText(selected)}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
           restoreImage={(fileId) => mutate({ action: "file.restore", fileId })}
           onClose={() => setRowCoverPicker(false)}
@@ -11024,7 +11012,7 @@ function DatabaseViewBody({
         <PdfTemplateEditor
           workspaceId={page.workspace_id}
           databaseId={page.id}
-          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
+          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: recordTitleText(r) }))}
           onClose={() => setPdfTemplates(false)}
         />
       )}
@@ -11034,6 +11022,7 @@ function DatabaseViewBody({
       {linkCheck && (
         <LinkCheckDialog
           pageId={page.id}
+          titleText={recordTitleText}
           view={{ id: view.id, name: view.name }}
           query={appliedQuery}
           searchIn={searchField}
@@ -11048,6 +11037,7 @@ function DatabaseViewBody({
       {qrLabels && (
         <QrLabelsDialog
           pageId={page.id}
+          titleText={recordTitleText}
           rows={viewOrder(qrLabels.rowIds ? new Set(qrLabels.rowIds) : undefined)}
           fields={fields}
           context={clipboardContext()}

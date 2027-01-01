@@ -430,7 +430,7 @@ export function FilterChipBody({
           return (
             <div key={index} role="group" aria-label={label} className="phone-condition">
               <div className="phone-condition-head">
-                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members, recordNames(node.field, { fields, related, schemas: relatedSchemas }, t))}</strong>
+                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members, recordNames(node.field, { fields, related, schemas: relatedSchemas, members }, t))}</strong>
                 {removeButton}
               </div>
               <div className="chip-condition">

@@ -266,7 +266,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       if (page.locked) throw new HttpError(409, "Diese Seite ist schreibgeschützt.");
       touches.push(page);
       const { cells: patch, fields } = await cellPatch(user, page, step.cells);
-      return { step: { ...step, cells: patch }, view: { target: page.title, title: recordTitle(fields, patch), cells: await display(fields, patch) }, needs, touches };
+      return { step: { ...step, cells: patch }, view: { target: page.title, title: await recordTitle(fields, patch), cells: await display(fields, patch) }, needs, touches };
     }
     case "update_record": {
       const page = await databaseTarget(user, workspaceId, step.databaseId);
@@ -274,7 +274,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       if (!(await aiMayRead(user, page.id, row.id))) throw new HttpError(403, AI_BLOCKED_MESSAGE);
       touches.push(page);
       const { cells: patch, fields } = await cellPatch(user, page, step.cells);
-      return { step: { ...step, cells: patch }, view: { target: `${page.title} / ${recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, patch) }, needs, touches };
+      return { step: { ...step, cells: patch }, view: { target: `${page.title} / ${await recordTitle(fields, storedCells(row.cells))}`, cells: await display(fields, patch) }, needs, touches };
     }
     case "insert_link": {
       const doc = await documentOrRef(ctx, step.pageId, needs);
@@ -287,7 +287,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
           if (isRef(step.targetPageId)) bad(REF_KIND);
           const { page, row } = await requireRow(user, step.targetPageId, step.targetRowId);
           const fields = (await readableDatabase(user, page, await database(page.id))).fields;
-          to = `${page.title} / ${recordTitle(fields, storedCells(row.cells))}`;
+          to = `${page.title} / ${await recordTitle(fields, storedCells(row.cells))}`;
         }
       } else if (isRef(step.targetPageId)) to = virtual(ctx, step.targetPageId, ["page", "database"], needs).title;
       else {
@@ -321,7 +321,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
       } else {
         const { row } = await requireRow(user, page.id, step.recordId, true);
         if (!(await aiMayRead(user, page.id, row.id))) throw new HttpError(403, AI_BLOCKED_MESSAGE);
-        record = recordTitle(fields, storedCells(row.cells));
+        record = await recordTitle(fields, storedCells(row.cells));
       }
       const relationPage = await requirePage(user, field!.relationPage!);
       const relationFields = (await readableDatabase(user, relationPage, await database(relationPage.id))).fields;
@@ -333,7 +333,7 @@ async function checkStep(ctx: Ctx, step: PlanStep): Promise<Checked> {
           titles.push(v.title);
         } else {
           const { row } = await requireRow(user, relationPage.id, target).catch(() => bad("Verknüpfter Eintrag fehlt."));
-          titles.push(recordTitle(relationFields, storedCells(row.cells)));
+          titles.push(await recordTitle(relationFields, storedCells(row.cells)));
         }
       }
       return {
